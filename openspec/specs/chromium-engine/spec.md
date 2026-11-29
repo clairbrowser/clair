@@ -45,7 +45,7 @@ Clair SHALL ship ungoogled-chromium's default settings and Google-service remova
 - **THEN** each check named only the certificate revocation list and the PKI metadata component, and no other component was checked, downloaded or updated
 
 ### Requirement: Browser behavior as in ungoogled-chromium outside Clair's interface
-Apart from what Clair's own capabilities specify (`app-identity`, `native-layer`, `software-updates`, `browser-window`, `sidebar`, `command-bar`, `spaces`, `profiles`, `link-rules`, `extensions`) and the password and autofill features it turns off, Clair SHALL behave as its ungoogled-chromium release: page rendering, settings, `chrome://` pages, each profile's data, history, extensions' APIs, and the menus and shortcuts the native window keeps.
+Apart from what Clair's own capabilities specify (`app-identity`, `native-layer`, `software-updates`, `browser-window`, `sidebar`, `command-bar`, `spaces`, `profiles`, `link-rules`, `extensions`, `browser-import`) and the password and autofill features it turns off, Clair SHALL behave as its ungoogled-chromium release: page rendering, settings, `chrome://` pages, each profile's data, history, extensions' APIs, and the menus and shortcuts the native window keeps.
 
 #### Scenario: Stock browser UI
 - **WHEN** a user opens a window in a bare engine build
@@ -71,7 +71,7 @@ Clair's patches to existing Chromium source files SHALL be limited to macOS buil
 - **THEN** the service is on "Google services Clair turns back on"'s list, and each hunk puts back code that ungoogled-chromium's patches removed for it, routes its requests through that code, or removes data from what it sends, and adds no other behavior
 
 ### Requirement: What Clair's Chromium hooks may do
-Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature off. The hooks load the native layer, hand browser windows and extension alerts to Clair, register its component extensions and preferences, tag its tabs in saved sessions, free its shortcuts, turn off or hide passwords, autofill and extensions' uninstall pages, restore the last session by default, and offer links from other apps to its link rules first.
+Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature off. The hooks load the native layer, hand browser windows and extension alerts to Clair, register its component extensions and preferences, tag its tabs in saved sessions, free its shortcuts, turn off or hide passwords, autofill, extensions' uninstall pages and Chromium's import menu item, restore the last session by default, and offer links from other apps to its link rules first.
 
 #### Scenario: Reviewing a window hook
 - **WHEN** a hunk of the native-window hook patch is read
@@ -88,6 +88,10 @@ Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium f
 #### Scenario: Reviewing the extension alert hook
 - **WHEN** the hunk that hooks Chromium's blocklisted-extension alert is read
 - **THEN** it hands the alert to Clair's overlay files, and decides nothing itself
+
+#### Scenario: Reviewing the importer hook
+- **WHEN** a hunk of the patch that hides Chromium's import menu item is read
+- **THEN** it removes that menu item, and adds no other behavior
 
 ### Requirement: Engine updates without third-party macOS packaging
 Clair SHALL be able to move to any newer ungoogled-chromium release tag without waiting for a matching `ungoogled-chromium-macos` release. Moving to a new tag SHALL only require changing the pinned engine tag, plus adjusting a macOS or Clair patch where one no longer applies.
