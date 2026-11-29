@@ -435,24 +435,4 @@ final class ImportFlow {
 
   /// The summary's lines' text.
   var summaryLines: [String] { summaryRows.map(\.text) }
-
-  /// The summary's skipped items, each with why.
-  var skippedLines: [String] {
-    (summary?.skipped ?? []).map { skip in
-      switch skip.reason {
-      case .notFromWebStore: "\(skip.name): not from the Chrome Web Store"
-      case .themeOrApp: "\(skip.name): a theme or an app"
-      case .alreadyInstalled: "\(skip.name): already installed"
-      case .storeFailed: "\(skip.name): the Chrome Web Store couldn't provide it"
-      case .unsupportedItem: "\(skip.name): Clair has no place for it"
-      case .sidebarUnreadable:
-        source.requirement == .keychain(service: "Dia Safe Storage")
-          ? "\(skip.name) couldn't be read without access to “Dia Safe Storage”, or in this version of \(source.name)"
-          : "\(skip.name) couldn't be read"
-      case .unreadableData: "\(skip.name): couldn't be read"
-      case .invalidURL: "\(skip.name): not a web address"
-      case .importFailed: "The import from \(skip.name) couldn't run"
-      }
-    }
-  }
 }

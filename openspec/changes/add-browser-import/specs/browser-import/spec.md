@@ -139,7 +139,7 @@ Dia's second step SHALL say, above its columns: "Choose Allow when your Mac asks
 
 #### Scenario: Access denied
 - **WHEN** the user denies the keychain request
-- **THEN** Dia's bookmarks, history and extensions are still imported, and the summary says that Dia's Spaces, favorites, pinned and Today tabs couldn't be read without that access
+- **THEN** Dia's bookmarks, history and extensions are still imported
 
 ### Requirement: Choosing extensions
 When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, unticked. Its buttons SHALL be Cancel, Back and Import. Only ticked extensions SHALL be installed, in each ticked profile that had them. Without such extensions, the step SHALL NOT show.
@@ -180,15 +180,15 @@ Safari's second step SHALL first say "Open Safari and follow these steps to impo
 - **THEN** a file panel opens for the .zip or the folder it unpacks to
 
 ### Requirement: Importing and its summary
-Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and a list of what was skipped and why, extensions that failed to install included, with one Done button that Return and Esc choose.
+Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and of what was already in Clair, with one Done button that Return and Esc choose. The summary SHALL NOT list what wasn't imported: the second step already shows what comes over.
 
 #### Scenario: Summary
 - **WHEN** an import from Arc finishes
-- **THEN** the dialog shows how many Spaces, favorites, pinned tabs, Today tabs, bookmarks, history entries and extensions came over, and what was skipped
+- **THEN** the dialog shows how many Spaces, favorites, pinned tabs, Today tabs, bookmarks, history entries and extensions came over
 
 #### Scenario: Unreadable data
 - **WHEN** a source's sidebar data can't be read, for example after the source changed its format
-- **THEN** everything else is imported, and the summary says which items couldn't be read
+- **THEN** everything else is imported
 
 ### Requirement: Spaces from an import
 Each Space of an Arc or Dia profile SHALL come over as a Space of the Clair profile it imports into ("Where profiles go"), after the existing Spaces, with its name and, from Arc, its emoji icon. Each of Dia's "profiles" SHALL be a Space, and each Chrome profile SHALL be one Space named after it. A Space whose name matches one in that Clair profile SHALL merge into it. Colours and themes SHALL NOT come over.
@@ -287,7 +287,7 @@ A source profile's history SHALL come over into the destination profile's histor
 - **THEN** the command bar suggests that page from history
 
 ### Requirement: Extensions from an import
-Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be installed from the store in the Clair profile its source profile imports into, without a prompt per extension, keeping whether it was turned on and whether it was pinned. One already installed there SHALL be skipped. One not from the store, a theme or an app SHALL NOT be offered, and SHALL be listed in the summary. One the store can't provide SHALL be listed in the summary.
+Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be installed from the store in the Clair profile its source profile imports into, without a prompt per extension, keeping whether it was turned on and whether it was pinned. One already installed there SHALL be skipped. One not from the store, a theme or an app SHALL NOT be offered.
 
 #### Scenario: Store extension
 - **WHEN** Arc's "Work" has Dark Reader from the store, turned on and pinned, and the user ticks it
@@ -295,7 +295,7 @@ Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be
 
 #### Scenario: Unpacked extension
 - **WHEN** a source profile has an extension loaded unpacked
-- **THEN** it isn't installed, and the summary lists it as not from the Chrome Web Store
+- **THEN** it isn't offered or installed
 
 ### Requirement: Importing again
 Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.

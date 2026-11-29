@@ -425,37 +425,16 @@ private struct ProgressStep: View {
   }
 }
 
+/// Each count with its item's icon; what wasn't imported isn't listed, since
+/// the second step showed what comes over (browser-import "Importing and its
+/// summary").
 private struct SummaryView: View {
   let flow: ImportFlow
-  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      VStack(alignment: .leading, spacing: 8) {
-        ForEach(Array(flow.summaryRows.enumerated()), id: \.offset) { _, row in
-          ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importCount")
-        }
-      }
-      if !flow.skippedLines.isEmpty {
-        Text("Not imported")
-          .font(.system(size: 13, weight: .semibold))
-        ScrollView {
-          VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(flow.skippedLines.enumerated()), id: \.offset) { _, line in
-              Text(line)
-                .font(.system(size: 12))
-                .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("clair.importSkipped")
-            }
-          }
-          .padding(10)
-        }
-        // Its content's height up to 140: a scroll view alone takes none.
-        .frame(maxHeight: 140)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
+    VStack(alignment: .leading, spacing: 8) {
+      ForEach(Array(flow.summaryRows.enumerated()), id: \.offset) { _, row in
+        ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importCount")
       }
     }
     .padding(.top, 4)

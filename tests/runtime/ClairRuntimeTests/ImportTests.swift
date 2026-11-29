@@ -70,9 +70,6 @@ extension Browser {
     return lines("clair.importCount")
   }
 
-  /// What the summary lists as not imported.
-  var importSkipped: String { lines("clair.importSkipped") }
-
   /// The texts with `identifier` on the dialog, one per line.
   private func lines(_ identifier: String) -> String {
     dialog.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
@@ -194,7 +191,7 @@ final class ImportTests: NativeWindowTestCase {
     for count in ["3 Spaces", "3 favorites", "3 pinned tabs", "8 Today tabs", "2 bookmarks", "1 history entry"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
-    XCTAssertTrue(browser.importSkipped.contains("Trip Board"), "The Easel isn't listed as skipped")
+    XCTAssertFalse(browser.importElement("clair.importSkipped").exists, "The summary lists what wasn't imported")
     try await browser.finishImport()
     XCTAssertEqual(leftoverFolders(), [], "The import left its private folder")
 
@@ -396,7 +393,7 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual((browser.importElement(box).value as? NSNumber)?.boolValue, false, "Dark Reader starts ticked")
     try browser.setImportCheckbox(box, to: true)
     let counts = try await browser.runImport(seconds: 300)
-    XCTAssertTrue(counts.contains("1 extension"), "Summary: \(counts); skipped: \(browser.importSkipped)")
+    XCTAssertTrue(counts.contains("1 extension"), "Summary: \(counts)")
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")
     try await browser.finishImport()
 

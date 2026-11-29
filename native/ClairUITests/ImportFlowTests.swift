@@ -343,9 +343,10 @@ struct ImportFlowTests {
       ])
     // Each with the second step's icon, and a checkmark for what was there.
     #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.allCases.map(\.symbol) + ["checkmark"])
-    // The reader's skips come first, then the engine's.
-    #expect(flow.skippedLines.first == "Trip Board: Clair has no place for it")
-    #expect(flow.skippedLines.last == "Gone: the Chrome Web Store couldn't provide it")
+    // The reader's skips come first, then the engine's, kept though the
+    // summary doesn't list them.
+    #expect(flow.summary?.skipped.first?.name == "Trip Board")
+    #expect(flow.summary?.skipped.last?.name == "Gone")
   }
 
   @Test func untickedProfilesAndExtensionsStayOut() async throws {
@@ -380,10 +381,7 @@ struct ImportFlowTests {
     let plan = try #require(host.importPlans.first)
     #expect(plan.profiles.first?.spaces.isEmpty == true)
     #expect(plan.profiles.first?.destination == .named("Profile 2"))
-    #expect(
-      flow.skippedLines == [
-        "Dia's Spaces, favorites, pinned and Today tabs couldn't be read without access to “Dia Safe Storage”, or in this version of Dia"
-      ])
+    #expect(flow.summary?.skipped.map(\.reason) == [.sidebarUnreadable])
   }
 
   @Test func aFailedPlanEndsWithASummarySayingSo() async throws {
@@ -405,7 +403,7 @@ struct ImportFlowTests {
     flow.startImport()
     await flow.importTask?.value
     #expect(host.importPlans.isEmpty)
-    #expect(flow.skippedLines == ["The import from Safari couldn't run"])
+    #expect(flow.summary?.skipped == [ImportSkip(reason: .importFailed, name: "Safari")])
     // Its private folder is gone.
     #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.temporary.path).isEmpty)
   }

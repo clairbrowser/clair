@@ -102,7 +102,7 @@ Presence: Arc when `StorableSidebar.json` exists, Dia when its `Local State` lis
 
 `named` is the Clair profile of that name, created when missing (D8 step 1); `profile` names Clair's only profile for a Safari import. The plan holds only the ticked profiles, and only the ticked extensions. `folder` names the private folder (D10), which the engine removes when the import ends; `manifest` is the installed version's manifest as JSON text (D8 step 8); `skipped` lists what the reader left out, which the summary lists before the engine's own skips. Bookmarks travel in the plan (small); history and favicons travel as paths to private copies (D7), since they can hold hundreds of thousands of rows. Splits of three or more panes become tabs in the plan, stacked splits plain splits, and nested folders top-level folders named with their path (`Parent / Child`, after their parent; a folder holding only folders dropped), in one shared pass over every reader's tree, so the engine sees only what Clair can show (`browser-import`, "Splits from an import"). A split's `ratio` is the leading pane's share: Arc's first `itemWidthFactors` share, Dia's first `split_view_widths` entry normalised to the sum.
 
-The contract gains one method on `ClairHost`, with progress (a fraction and a phase name) and a completion carrying the summary as JSON (counts per item kind, and skips with a reason code and the item's name or URL). The fake host in `ClairUITests` records the plan, which is where most unit tests assert.
+The contract gains one method on `ClairHost`, with progress (a fraction and a phase name) and a completion carrying the summary as JSON (counts per item kind, and skips with a reason code and the item's name or URL, which the dialog doesn't list: the second step already shows what comes over). The fake host in `ClairUITests` records the plan, which is where most unit tests assert.
 
 **Alternatives:** Objective-C protocol objects per item (many new protocols for one call, and every source change would touch the contract); a file path to the plan (one more temporary file).
 
@@ -122,7 +122,7 @@ No keychain item is needed.
 
 **Mapping:** each Dia Chromium profile is a plan profile whose Spaces are the `spaces` rows; its row label joins their names. Favorites of every Space go to the profile's favorites, de-duplicated by URL. Dia's Space colours are dropped.
 
-A wrong key, a denied prompt or an unexpected schema yields no sidebar, and the summary says so; the rest of the profile still imports (`browser-import`, "Dia's privacy note").
+A wrong key, a denied prompt or an unexpected schema yields no sidebar; the rest of the profile still imports (`browser-import`, "Dia's privacy note").
 
 **Alternatives:** Dia's Markdown export (lossy, see Context); decrypting to a temporary file (plaintext on disk); SQLCipher as a dependency (a package the owner would rather not add, for one read).
 
@@ -147,7 +147,7 @@ The chosen .zip unpacks with `/usr/bin/ditto -x -k` into the import's private fo
 5. **Bookmarks:** through `BookmarkModel`, appended to Other Bookmarks as they are, never into the Bookmarks Bar, so the Heads Up dialog doesn't show. A folder named like one at the same place merges into it.
 6. **History:** read from the copy's `urls` table (or Safari's JSON) in batches, written with `ProfileWriter::AddHistoryPage` (`HistoryService::AddPagesWithDetails`), which keeps title, visit count and typed count and adds one visit at the last visit time.
 7. **Favicons:** for the imported URLs, from the copy's `favicons` and `icon_mapping`, with `ProfileWriter::AddFavicons`.
-8. **Extensions:** `WebstoreInstaller`, as Clair's restored store uses it, downloads each ID from the Chrome Web Store, with an `InstallApproval::CreateWithNoInstallPrompt` built from the manifest of the version the user installed in the source and a loose manifest check, and no post-install UI: no prompt shows, and the install fails, reported as one the store couldn't provide, if the store's version asks for more permissions than that one. Once installed, its enabled state and pin are set. The summary waits for them, each install counting in the progress. `WebstoreStandaloneInstaller` isn't used: its first step fetches the item's snippet with Google's API key, which ungoogled-chromium builds don't have.
+8. **Extensions:** `WebstoreInstaller`, as Clair's restored store uses it, downloads each ID from the Chrome Web Store, with an `InstallApproval::CreateWithNoInstallPrompt` built from the manifest of the version the user installed in the source and a loose manifest check, and no post-install UI: no prompt shows, and the install fails if the store's version asks for more permissions than that one. Once installed, its enabled state and pin are set. The summary waits for them, each install counting in the progress. `WebstoreStandaloneInstaller` isn't used: its first step fetches the item's snippet with Google's API key, which ungoogled-chromium builds don't have.
 
 **Repeat imports:** an item is skipped when its URL is already in the same favorites, Space section or folder, and a bookmark when its URL is in the same folder, after same-named folders merge. A history page is skipped when the destination's history already has a visit to its URL at or after the source's last visit, looked up in its visits (not the page's `last_visit`, which `AddPagesWithDetails` doesn't update for an existing page) on the history thread before each batch is written; otherwise `AddPagesWithDetails` adds the source's last visit as a visit to the existing page, so a newer visit is never lost and a repeated one never doubled. Clair stores nothing about past imports: repeat imports rely on these comparisons alone.
 
@@ -195,13 +195,13 @@ Copying a database while its browser writes it can tear the copy, and Chromium h
 ## Risks / Trade-offs
 
 - [Dia changes its database or key scheme, as it did in 1.55] → The reader validates the schema and reports Dia's sidebar as unreadable, importing everything else; a fixture test pins the format, and fixing it is a `ClairUI` change without an engine build.
-- [Arc's JSON changes] → Arc is in maintenance, so it's unlikely; unknown item kinds are skipped and reported.
+- [Arc's JSON changes] → Arc is in maintenance, so it's unlikely; unknown item kinds are skipped.
 - [The keychain prompt reads "Clair wants to use your confidential information stored in 'Dia Safe Storage'", which can alarm] → The second step explains it before Import (spec wording), as Dia's own importer does.
-- [Installing extensions without a prompt grants their permissions silently] → Only Chrome Web Store extensions the user already installed in the source, into the profile the user chose; the summary lists them.
-- [A source the user reopens during the import could write while Clair copies] → The copies are checked with `quick_check` and skipped with a note when torn (D7).
+- [Installing extensions without a prompt grants their permissions silently] → Only Chrome Web Store extensions the user already installed in the source, each of which the user ticks.
+- [A source the user reopens during the import could write while Clair copies] → The copies are checked with `quick_check` and skipped when torn (D7).
 - [Large histories take time] → Batched writes with progress; the dialog shows the phase.
 - [macOS protects more browsers' data] → Any source can set `accessFolder`; a refused read without it shows the source as unreadable, and the fix is a descriptor change.
-- [Chrome stops writing clear session files] → Chrome's `EncryptSessionStorage` feature now writes both `Sessions` and `Sessions_Encrypted` and reads the clear one; a later stage writes only the encrypted one, whose key is "Chrome Safe Storage". Then Chrome's tabs couldn't be read without that keychain item, and the summary would say Chrome's tabs couldn't be read; bookmarks, history and extensions still import.
+- [Chrome stops writing clear session files] → Chrome's `EncryptSessionStorage` feature now writes both `Sessions` and `Sessions_Encrypted` and reads the clear one; a later stage writes only the encrypted one, whose key is "Chrome Safe Storage". Then Chrome's tabs couldn't be read without that keychain item, and Chrome's tabs couldn't be read; bookmarks, history and extensions still import.
 - [History older than 90 days] → `AddPagesWithDetails` drops visits history would expire; the import counts only the pages it writes.
 - [Imported Today tabs could be many] → They're created unloaded.
 
