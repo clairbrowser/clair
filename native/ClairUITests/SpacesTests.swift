@@ -108,7 +108,7 @@ struct SpacesLogicTests {
   // MARK: The header's menu (spaces spec, "Space header", "Deleting a Space")
 
   @Test func headerMenuOffersArcsItems() {
-    let titles = SpacesLogic.headerMenu(spaceCount: 2).map { $0?.title }
+    let titles = SpacesLogic.headerMenu(spaceCount: 2, hasIcon: false).map { $0?.title }
     // add-tab-folders: New Folder between dividers after Set Profile.
     #expect(
       titles == [
@@ -117,11 +117,17 @@ struct SpacesLogicTests {
       ])
   }
 
+  @Test func headerMenuOffersRemoveSpaceIconOnlyWithAnIcon() {
+    let titles = SpacesLogic.headerMenu(spaceCount: 2, hasIcon: true).map { $0?.title }
+    #expect(Array(titles.prefix(3)) == ["Change Space Icon…", "Remove Space Icon", "Rename Space…"])
+    #expect(!SpacesLogic.headerMenu(spaceCount: 2, hasIcon: false).contains { $0?.command == .removeIcon })
+  }
+
   @Test func deleteSpaceIsOffForTheOnlySpace() {
-    let delete = { (count: Int) in SpacesLogic.headerMenu(spaceCount: count).compactMap { $0 }.first { $0.command == .delete } }
+    let delete = { (count: Int) in SpacesLogic.headerMenu(spaceCount: count, hasIcon: true).compactMap { $0 }.first { $0.command == .delete } }
     #expect(delete(1)?.isEnabled == false)
     #expect(delete(2)?.isEnabled == true)
-    let others = SpacesLogic.headerMenu(spaceCount: 1).compactMap { $0 }.filter { $0.command != .delete }
+    let others = SpacesLogic.headerMenu(spaceCount: 1, hasIcon: true).compactMap { $0 }.filter { $0.command != .delete }
     #expect(others.allSatisfy { $0.isEnabled })
   }
 
@@ -196,21 +202,52 @@ struct SpaceIconTests {
     #expect(SpaceIcon.edit(for: "") == .clear)
   }
 
-  /// A Space that has an icon keeps its field, and its coordinator, between
-  /// edits: each edit ends once, also one that changes nothing.
+  /// A command the field editor sends, such as Delete or Return.
+  @MainActor
+  private func command(_ selector: Selector, to view: IconPickerView) {
+    _ = view.control(NSTextField(), textView: NSTextView(), doCommandBy: selector)
+  }
+
+  /// Only the emoji picker changes the icon: it keeps the first emoji, and
+  /// typing changes nothing (spaces spec, "Space icon").
+  @MainActor
+  @Test func onlyThePickerChangesTheIcon() {
+    var changes: [String?] = []
+    let view = IconPickerView()
+    view.icon = "📚"
+    view.onChange = { changes.append($0) }
+    view.receive("✈️")
+    #expect(changes.isEmpty)
+    view.beginPicking()
+    view.receive("a")
+    #expect(changes.isEmpty)
+    view.receive("x✈️🌴")
+    #expect(changes == ["✈️"])
+    #expect(view.icon == "✈️")
+    command(#selector(NSResponder.deleteBackward(_:)), to: view)
+    #expect(changes == ["✈️", nil])
+    #expect(view.icon == nil)
+  }
+
+  /// Each edit ends once, by Return or Esc, and one that something else ends
+  /// isn't reported.
   @MainActor
   @Test func everyEditEndsOnce() {
     var ends = 0
-    let field = SpaceIconField(icon: "📚", isEditing: true, onChange: { _ in }, onEnd: { ends += 1 })
-    let coordinator = field.makeCoordinator()
-    let ended = Notification(name: NSControl.textDidEndEditingNotification)
-    coordinator.begin()
-    coordinator.controlTextDidEndEditing(ended)
-    coordinator.controlTextDidEndEditing(ended)
+    let view = IconPickerView()
+    view.onEnd = { ends += 1 }
+    view.beginPicking()
+    command(#selector(NSResponder.insertNewline(_:)), to: view)
+    command(#selector(NSResponder.cancelOperation(_:)), to: view)
     #expect(ends == 1)
-    coordinator.begin()
-    coordinator.controlTextDidEndEditing(ended)
+    #expect(!view.isPicking)
+    view.beginPicking()
+    command(#selector(NSResponder.cancelOperation(_:)), to: view)
     #expect(ends == 2)
+    view.beginPicking()
+    view.cancelPicking()
+    #expect(ends == 2)
+    #expect(!view.isPicking)
   }
 }
 
@@ -311,6 +348,21 @@ struct SpaceActionsTests {
     #expect(browser.shownSpaceID == FakeHost.homeID)
     controller.showSpace(number: 2)
     #expect(browser.shownSpaceID == host.spaces[1].spaceID)
+  }
+
+  @Test func removeSpaceIconClearsTheIcon() throws {
+    let (host, _, controller) = spacesWindow()
+    host.setIcon("💼", forSpace: FakeHost.homeID)
+    let space = try #require(controller.model.shownSpace)
+    #expect(space.icon == "💼")
+    let items = SpaceHeaderView.menuItems(for: space, model: controller.model, actions: controller)
+    let remove = items.compactMap { item -> (() -> Void)? in
+      if case .action("Remove Space Icon", let run) = item { return run }
+      return nil
+    }
+    try #require(remove.count == 1)
+    remove[0]()
+    #expect(host.spaces[0].icon == nil)
   }
 
   @Test func creatingASpaceShowsIt() {

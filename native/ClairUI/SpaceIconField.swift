@@ -5,10 +5,8 @@
 import AppKit
 import SwiftUI
 
-/// A Space's icon as a one-emoji field (add-spaces design D10). While it has
-/// focus, macOS's emoji picker is open; it keeps the first emoji of whatever
-/// is entered (`SpaceIcon.edit(for:)`), ignores text that isn't an emoji and
-/// clears on Delete. Return, Esc or losing focus ends the edit.
+/// A Space's icon, where choosing one opens macOS's emoji picker (add-spaces
+/// design D10). It wraps `IconPickerView`, which holds the behavior.
 struct SpaceIconField: NSViewRepresentable {
   /// The icon it shows, or nil for none.
   let icon: String?
@@ -17,136 +15,185 @@ struct SpaceIconField: NSViewRepresentable {
   /// Whether it takes focus, and opens the emoji picker, as it appears or
   /// when this becomes true.
   var isEditing: Bool
-  /// What to show where there's no icon while it isn't being edited.
-  var placeholder: String = ""
   /// The icon changed: a new emoji, or nil once deleted.
   let onChange: (String?) -> Void
-  /// The edit ended, by Return, Esc or focus leaving the field.
+  /// The edit ended, by Return, Esc or focus leaving it.
   var onEnd: () -> Void = {}
 
-  func makeNSView(context: Context) -> IconTextField {
-    let field = IconTextField()
-    field.delegate = context.coordinator
-    field.isBordered = false
-    field.drawsBackground = false
-    field.focusRingType = .none
-    field.alignment = .center
-    field.cell?.usesSingleLineMode = true
-    field.cell?.lineBreakMode = .byClipping
-    field.setAccessibilityIdentifier("clair.spaceIconField")
-    return field
+  func makeNSView(context: Context) -> IconPickerView {
+    let view = IconPickerView()
+    view.setAccessibilityIdentifier("clair.spaceIconField")
+    return view
   }
 
-  func updateNSView(_ field: IconTextField, context: Context) {
-    context.coordinator.parent = self
-    field.font = .systemFont(ofSize: size)
-    field.placeholderString = placeholder
-    if field.currentEditor() == nil, field.stringValue != (icon ?? "") {
-      field.stringValue = icon ?? ""
-    }
-    field.isEditable = isEditing
-    field.isSelectable = isEditing
-    if isEditing, !context.coordinator.wasEditing {
-      context.coordinator.begin()
-      // Now if the field is in a window, or else once SwiftUI puts it in
-      // one, as when editing makes the field appear.
-      field.wantsPicking = true
-      DispatchQueue.main.async { [weak field] in field?.beginPickingIfWanted() }
-    } else if !isEditing {
-      field.wantsPicking = false
-    }
-    context.coordinator.wasEditing = isEditing
-  }
-
-  func makeCoordinator() -> Coordinator {
-    Coordinator(parent: self)
-  }
-
-  final class Coordinator: NSObject, NSTextFieldDelegate {
-    var parent: SpaceIconField
-    var wasEditing = false
-    private var ended = false
-
-    init(parent: SpaceIconField) {
-      self.parent = parent
-    }
-
-    /// An edit starts. Not `controlTextDidBeginEditing`, which waits for the
-    /// first change: an edit that changes nothing has to end too.
-    func begin() {
-      ended = false
-    }
-
-    func controlTextDidChange(_ notification: Notification) {
-      guard let field = notification.object as? NSTextField else { return }
-      switch SpaceIcon.edit(for: field.stringValue) {
-      case .set(let emoji):
-        field.stringValue = emoji
-        if emoji != parent.icon {
-          parent.onChange(emoji)
-        }
-      case .clear:
-        if parent.icon != nil {
-          parent.onChange(nil)
-        }
-      case .unchanged:
-        field.stringValue = parent.icon ?? ""
-      }
-      // Before the emoji again, so the next one picked comes first and
-      // replaces it.
-      field.currentEditor()?.selectedRange = NSRange(location: 0, length: 0)
-    }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-      if selector == #selector(NSResponder.insertNewline(_:)) || selector == #selector(NSResponder.cancelOperation(_:)) {
-        end(control)
-        return true
-      }
-      // The insertion point sits before the emoji, where Delete alone would
-      // find nothing to remove.
-      if selector == #selector(NSResponder.deleteBackward(_:)) || selector == #selector(NSResponder.deleteForward(_:)) {
-        textView.string = ""
-        control.stringValue = ""
-        if parent.icon != nil {
-          parent.onChange(nil)
-        }
-        return true
-      }
-      return false
-    }
-
-    func controlTextDidEndEditing(_ notification: Notification) {
-      guard !ended else { return }
-      ended = true
-      parent.onEnd()
-    }
-
-    private func end(_ control: NSControl) {
-      guard !ended else { return }
-      ended = true
-      control.window?.makeFirstResponder(nil)
-      parent.onEnd()
+  func updateNSView(_ view: IconPickerView, context: Context) {
+    view.size = size
+    view.icon = icon
+    view.onChange = onChange
+    view.onEnd = onEnd
+    if isEditing {
+      view.beginPicking()
+    } else {
+      view.cancelPicking()
     }
   }
 }
 
-/// The field behind `SpaceIconField`: on focus it puts the insertion point
-/// before its emoji, so the next one picked replaces it, and opens the emoji
-/// picker. Not a selection: macOS doesn't open the picker while an emoji is
-/// selected, so a Space that had an icon got none.
-final class IconTextField: NSTextField {
-  /// An edit started, and the field takes focus once it's in a window.
-  var wantsPicking = false
+/// A Space's icon that only the emoji picker changes: no visible text field,
+/// caret or typing. The picker needs a text view to insert into, so while
+/// picking an invisible field behind the icon has focus; whatever arrives in
+/// it is cleared at once, and the first emoji kept (`SpaceIcon.edit(for:)`).
+/// Delete removes the icon, Return or Esc ends the edit, and other keys do
+/// nothing. Clicks pass through to the views behind it.
+final class IconPickerView: NSView, NSTextFieldDelegate {
+  /// The icon it shows, or nil for none.
+  var icon: String? {
+    didSet { label.stringValue = icon ?? "" }
+  }
+
+  /// The point size of the emoji.
+  var size: CGFloat = 18 {
+    didSet { label.font = .systemFont(ofSize: size) }
+  }
+
+  /// The picker chose an emoji, different from `icon`, or Delete removed it.
+  var onChange: (String?) -> Void = { _ in }
+  /// The edit ended, by Return, Esc or focus leaving the view.
+  var onEnd: () -> Void = {}
+
+  /// Whether an edit is under way.
+  private(set) var isPicking = false
+  /// An edit started, and the view takes focus once it's in a window.
+  private var wantsFocus = false
+  private let label = NSTextField(labelWithString: "")
+  /// Where the picker inserts its emoji. Never drawn.
+  private let input = NSTextField()
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    input.alphaValue = 0
+    input.isBordered = false
+    input.drawsBackground = false
+    input.focusRingType = .none
+    input.isEditable = false
+    input.isSelectable = false
+    input.cell?.usesSingleLineMode = true
+    input.delegate = self
+    input.setAccessibilityElement(false)
+    input.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(input)
+
+    label.font = .systemFont(ofSize: size)
+    label.alignment = .center
+    label.lineBreakMode = .byClipping
+    label.setAccessibilityElement(false)
+    label.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(label)
+
+    NSLayoutConstraint.activate([
+      input.leadingAnchor.constraint(equalTo: leadingAnchor),
+      input.trailingAnchor.constraint(equalTo: trailingAnchor),
+      input.centerYAnchor.constraint(equalTo: centerYAnchor),
+      label.centerXAnchor.constraint(equalTo: centerXAnchor),
+      label.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
+    setAccessibilityElement(true)
+    setAccessibilityRole(.image)
+    setAccessibilityLabel("Space Icon")
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) is not used")
+  }
+
+  override func accessibilityValue() -> Any? {
+    icon
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    nil
+  }
+
+  /// Starts an edit: focuses the invisible field and opens the emoji picker,
+  /// now if the view is in a window, or else once SwiftUI puts it in one.
+  func beginPicking() {
+    guard !isPicking else { return }
+    isPicking = true
+    wantsFocus = true
+    input.isEditable = true
+    DispatchQueue.main.async { [weak self] in self?.takeFocusIfWanted() }
+  }
+
+  /// Ends an edit that something else ended, without reporting it.
+  func cancelPicking() {
+    guard isPicking else { return }
+    isPicking = false
+    wantsFocus = false
+    stopEditing()
+  }
+
+  /// Text arrived: the picker's emoji, or typing, which changes nothing.
+  func receive(_ text: String) {
+    guard isPicking, case .set(let emoji) = SpaceIcon.edit(for: text), emoji != icon else { return }
+    icon = emoji
+    onChange(emoji)
+  }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    DispatchQueue.main.async { [weak self] in self?.beginPickingIfWanted() }
+    DispatchQueue.main.async { [weak self] in self?.takeFocusIfWanted() }
   }
 
-  func beginPickingIfWanted() {
-    guard wantsPicking, let window, window.makeFirstResponder(self) else { return }
-    wantsPicking = false
-    currentEditor()?.selectedRange = NSRange(location: 0, length: 0)
-    NSApp.orderFrontCharacterPalette(self)
+  private func takeFocusIfWanted() {
+    guard wantsFocus, isPicking, let window, window.makeFirstResponder(input) else { return }
+    wantsFocus = false
+    NSApp.orderFrontCharacterPalette(input)
+  }
+
+  private func stopEditing() {
+    if input.currentEditor() != nil {
+      window?.makeFirstResponder(nil)
+    }
+    input.stringValue = ""
+    input.isEditable = false
+  }
+
+  /// Ends the edit and reports it, once.
+  private func finish() {
+    guard isPicking else { return }
+    isPicking = false
+    wantsFocus = false
+    stopEditing()
+    onEnd()
+  }
+
+  // MARK: NSTextFieldDelegate, for the invisible field
+
+  func controlTextDidChange(_ notification: Notification) {
+    let text = input.stringValue
+    input.stringValue = ""
+    receive(text)
+  }
+
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    switch selector {
+    case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.cancelOperation(_:)):
+      finish()
+    case #selector(NSResponder.deleteBackward(_:)), #selector(NSResponder.deleteForward(_:)):
+      if isPicking, icon != nil {
+        icon = nil
+        onChange(nil)
+      }
+    default:
+      // Moving, selecting and the rest have nothing to act on.
+      break
+    }
+    return true
+  }
+
+  /// Focus left the field.
+  func controlTextDidEndEditing(_ notification: Notification) {
+    finish()
   }
 }

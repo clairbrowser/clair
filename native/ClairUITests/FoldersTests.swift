@@ -382,7 +382,7 @@ struct FolderWindowTests {
     let w = PinWindow()
     let space = try #require(w.model.shownSpace)
     let titles = SpaceHeaderView.menuItems(for: space, model: w.model, actions: w.controller).map(\.title)
-    #expect(titles == SpacesLogic.headerMenu(spaceCount: 1).map { $0?.title })
+    #expect(titles == SpacesLogic.headerMenu(spaceCount: 1, hasIcon: space.icon != nil).map { $0?.title })
     #expect(titles.contains("New Folder"))
   }
 

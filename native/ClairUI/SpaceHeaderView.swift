@@ -249,7 +249,7 @@ struct SpaceHeaderView: View {
   static func menuItems(for space: any ClairSpace, model: BrowserWindowModel, actions: (any SpaceActions)?)
     -> [RowClickCatcher.Item]
   {
-    SpacesLogic.headerMenu(spaceCount: model.spaces.spaces.count).map { item in
+    SpacesLogic.headerMenu(spaceCount: model.spaces.spaces.count, hasIcon: space.icon != nil).map { item in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       if item.command == .setProfile {
@@ -258,6 +258,7 @@ struct SpaceHeaderView: View {
       return .action(item.title) { [weak actions] in
         switch item.command {
         case .changeIcon: actions?.beginChangingSpaceIcon()
+        case .removeIcon: actions?.setIcon(nil, forSpace: space.spaceID)
         case .rename: actions?.beginRenamingSpace()
         case .setProfile: break
         case .newFolder: actions?.newFolder()
