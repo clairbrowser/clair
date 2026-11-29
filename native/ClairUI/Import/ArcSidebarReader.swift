@@ -65,16 +65,21 @@ nonisolated enum ArcSidebarReader {
   private struct Walker {
     let items: [String: [String: Any]]
     var skipped: [ImportSkip] = []
+    /// The folders being walked, so one listing itself or an ancestor among
+    /// its children ends there instead of recursing forever.
+    var path: Set<String> = []
 
     /// The items under `id`, in `childrenIds`' order, so items in no
     /// container are never reached.
     mutating func children(of id: String) -> [ImportItem] {
       let ids = items[id]?["childrenIds"] as? [String] ?? []
+      path.insert(id)
+      defer { path.remove(id) }
       return ids.compactMap { item(id: $0) }
     }
 
     private mutating func item(id: String) -> ImportItem? {
-      guard let item = items[id], let data = item["data"] as? [String: Any] else { return nil }
+      guard !path.contains(id), let item = items[id], let data = item["data"] as? [String: Any] else { return nil }
       let customName = (item["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
       if let tab = data["tab"] as? [String: Any] {
         guard let tab = Self.tab(tab, name: customName) else { return nil }

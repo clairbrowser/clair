@@ -854,6 +854,30 @@ class ClairImport {
     return urls;
   }
 
+  // A split's two URLs in either order, so a split is already there only
+  // when one holds both, not when two tabs or two splits do.
+  using SplitKey = std::pair<GURL, GURL>;
+  static SplitKey KeyOf(const GURL& a, const GURL& b) {
+    return a < b ? SplitKey(a, b) : SplitKey(b, a);
+  }
+
+  // The splits a container already holds.
+  static std::set<SplitKey> SplitsIn(const PinContainer& container) {
+    std::map<std::string, std::vector<GURL>> panes;
+    for (const Pin* pin : ClairPinStore::Get()->PinsIn(container)) {
+      if (!pin->split.empty()) {
+        panes[pin->split].push_back(pin->url);
+      }
+    }
+    std::set<SplitKey> splits;
+    for (const auto& [id, urls] : panes) {
+      if (urls.size() == 2) {
+        splits.insert(KeyOf(urls[0], urls[1]));
+      }
+    }
+    return splits;
+  }
+
   // Writes tabs and splits at the end of `container`, skipping URLs it
   // already holds.
   void WritePins(const PinContainer& container,
@@ -861,6 +885,7 @@ class ClairImport {
                  int Counts::* field) {
     ClairPinStore* store = ClairPinStore::Get();
     std::set<GURL> urls = URLsIn(container);
+    std::set<SplitKey> splits = SplitsIn(container);
     for (const PlanItem& item : items) {
       const size_t end = store->ChildrenOf(container).size();
       if (item.kind == PlanItem::Kind::kTab) {
@@ -887,7 +912,7 @@ class ClairImport {
           summary_.Skip("invalidURL", lead.url.possibly_invalid_spec());
           continue;
         }
-        if (urls.contains(lead.url) && urls.contains(trail.url)) {
+        if (splits.contains(KeyOf(lead.url, trail.url))) {
           summary_.already.*field += 2;
           continue;
         }
@@ -899,6 +924,7 @@ class ClairImport {
         }
         urls.insert(lead.url);
         urls.insert(trail.url);
+        splits.insert(KeyOf(lead.url, trail.url));
         for (const Pin* pin : store->PinsOfSplit(split)) {
           pin_urls_.emplace_back(pin->id, pin->url);
         }
@@ -995,9 +1021,13 @@ class ClairImport {
         continue;
       }
       std::set<GURL> urls;
+      std::set<SplitKey> splits;
       const std::vector<tabs::TabInterface*> existing = lists->TabsIn(space);
       for (tabs::TabInterface* tab : existing) {
         urls.insert(URLOf(tab));
+        if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab)) {
+          splits.insert(KeyOf(URLOf(tab), URLOf(partner)));
+        }
       }
       int rank = static_cast<int>(existing.size());
       for (const PlanItem& item : planned.spaces[i].today) {
@@ -1022,7 +1052,7 @@ class ClairImport {
             summary_.Skip("invalidURL", lead.url.possibly_invalid_spec());
             continue;
           }
-          if (urls.contains(lead.url) && urls.contains(trail.url)) {
+          if (splits.contains(KeyOf(lead.url, trail.url))) {
             summary_.already.today_tabs += 2;
             continue;
           }
@@ -1036,6 +1066,7 @@ class ClairImport {
           }
           urls.insert(lead.url);
           urls.insert(trail.url);
+          splits.insert(KeyOf(lead.url, trail.url));
           summary_.imported.today_tabs += (leading ? 1 : 0) + (trailing ? 1 : 0);
         }
       }

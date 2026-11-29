@@ -45,8 +45,10 @@ nonisolated struct SafariExportSource: ImportSource {
       let parsed = SafariBookmarks.parse(html)
       profile.bookmarks = parsed.isEmpty ? nil : parsed
     }
-    if let history = files.history {
-      profile.history = .safariJSON(history.path)
+    if files.histories.count == 1 {
+      profile.history = .safariJSON(files.histories[0].path)
+    } else if !files.histories.isEmpty {
+      profile.history = .safariJSON(try SafariExport.mergeHistories(files.histories, into: context.folder).path)
     }
     return ImportPlan(source: id, sourceName: name, folder: context.folder.url.path, profiles: [profile])
   }
@@ -75,7 +77,7 @@ nonisolated struct SafariExport: Equatable, Sendable {
     if isDirectory.boolValue {
       kind = .folder
       let found = files(in: url)
-      names = [found.bookmarks, found.history].compactMap { $0?.lastPathComponent }
+      names = ([found.bookmarks].compactMap { $0 } + found.histories).map(\.lastPathComponent)
     } else {
       kind = .zip
       names = zipEntries(url).map { ($0 as NSString).lastPathComponent }
@@ -94,9 +96,10 @@ nonisolated struct SafariExport: Equatable, Sendable {
     name.lowercased().hasPrefix("history") && name.lowercased().hasSuffix(".json")
   }
 
-  /// Safari's files in a folder or the folders under it; `History.json` is
-  /// preferred over another history file.
-  static func files(in folder: URL) -> (bookmarks: URL?, history: URL?) {
+  /// Safari's files in a folder or the folders under it: its bookmarks, and
+  /// each profile's history, `History.json` first, as an All Profiles export
+  /// writes one per profile.
+  static func files(in folder: URL) -> (bookmarks: URL?, histories: [URL]) {
     var bookmarks: URL?
     var histories: [URL] = []
     // Relative paths keep the folder's own spelling of its path.
@@ -110,8 +113,28 @@ nonisolated struct SafariExport: Equatable, Sendable {
         histories.append(file)
       }
     }
-    let history = histories.first { $0.lastPathComponent == "History.json" } ?? histories.sorted { $0.path < $1.path }.first
-    return (bookmarks, history)
+    let sorted = histories.sorted { lhs, rhs in
+      (lhs.lastPathComponent == "History.json" ? 0 : 1, lhs.path) < (rhs.lastPathComponent == "History.json" ? 0 : 1, rhs.path)
+    }
+    return (bookmarks, sorted)
+  }
+
+  /// One history file holding every profile's visits, in the import's
+  /// private folder, mode 0600: the first file's with the others' `history`
+  /// entries added.
+  static func mergeHistories(_ files: [URL], into folder: ImportWorkFolder) throws -> URL {
+    var merged: [String: Any] = [:]
+    var entries: [Any] = []
+    for file in files {
+      guard let json = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] else { continue }
+      if merged.isEmpty { merged = json }
+      entries += json["history"] as? [Any] ?? []
+    }
+    merged["history"] = entries
+    let url = folder.url.appending(path: "Safari History.json")
+    try JSONSerialization.data(withJSONObject: merged).write(to: url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    return url
   }
 
   /// The paths in a .zip, without unpacking it; empty when it isn't one.

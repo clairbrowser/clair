@@ -222,13 +222,15 @@ nonisolated struct ImportWorkFolder: Sendable {
     return url
   }
 
-  /// Copies `source` into `directory` with its name, mode 0600, and returns
-  /// the copy; nil when the source doesn't exist.
+  /// Copies `source`'s contents into `directory` with its name, mode 0600,
+  /// and returns the copy; nil when it isn't a file. A symbolic link's target
+  /// is copied, not the link, which would still lead to the source's file.
   @discardableResult
   static func copy(_ source: URL, into directory: URL) throws -> URL? {
-    guard FileManager.default.fileExists(atPath: source.path) else { return nil }
+    let target = source.resolvingSymlinksInPath()
+    guard (try? target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
     let copy = directory.appending(path: source.lastPathComponent)
-    try FileManager.default.copyItem(at: source, to: copy)
+    try FileManager.default.copyItem(at: target, to: copy)
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy.path)
     return copy
   }
@@ -253,9 +255,7 @@ nonisolated struct ImportWorkFolder: Sendable {
     let copy = directory.appending(path: source.lastPathComponent, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
     for file in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: [.isRegularFileKey]) {
-      if (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
-        try Self.copy(file, into: copy)
-      }
+      try Self.copy(file, into: copy)
     }
     return copy
   }

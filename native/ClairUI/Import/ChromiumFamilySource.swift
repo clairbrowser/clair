@@ -325,15 +325,17 @@ nonisolated enum ChromiumExtensions {
 
   /// Turned on unless a reason other than the manifest version's disables it.
   /// Newer Chromium keeps a list of reasons, older a bit mask, older still a
-  /// `state` of 0.
+  /// `state` of 0, which, with no reason, Chromium's own migration reads as
+  /// turned off by the user.
   static func isEnabled(_ entry: [String: Any]) -> Bool {
     var reasons: [Int] = []
     if let list = entry["disable_reasons"] as? [Int] {
       reasons = list
     } else if let mask = entry["disable_reasons"] as? Int {
       reasons = (0..<31).map { 1 << $0 }.filter { mask & $0 != 0 }
-    } else if entry["state"] as? Int == 0 {
-      return false
+    }
+    if reasons.isEmpty {
+      return entry["state"] as? Int != 0
     }
     return reasons.allSatisfy { $0 == unsupportedManifestVersion }
   }

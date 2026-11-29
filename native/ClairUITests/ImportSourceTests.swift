@@ -269,6 +269,34 @@ struct ChromiumFamilyTests {
     #expect(mode(original) == originalMode)
   }
 
+  @Test func legacyExtensionStates() {
+    #expect(!ChromiumExtensions.isEnabled(["state": 0, "disable_reasons": 0]))
+    #expect(!ChromiumExtensions.isEnabled(["state": 0]))
+    #expect(ChromiumExtensions.isEnabled(["state": 1, "disable_reasons": 0]))
+    #expect(ChromiumExtensions.isEnabled(["disable_reasons": [Int]()]))
+    #expect(!ChromiumExtensions.isEnabled(["disable_reasons": [1]]))
+  }
+
+  @Test func aLinkedDatabaseIsCopiedNotLinked() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    // History moved elsewhere, a link left in its place.
+    let profile = fixture.applicationSupport.appending(path: "Google/Chrome/Default")
+    let moved = fixture.root.appending(path: "Moved History")
+    try FileManager.default.moveItem(at: profile.appending(path: "History"), to: moved)
+    try FileManager.default.createSymbolicLink(at: profile.appending(path: "History"), withDestinationURL: moved)
+    let context = try fixture.context()
+    let plan = try ChromiumFamilySource(.chrome, environment: fixture.environment()).makePlan(context)
+    guard case .chromiumDB(let history) = plan.profiles.first?.history else {
+      Issue.record("no history copy")
+      return
+    }
+    let values = try URL(fileURLWithPath: history).resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+    #expect(values.isSymbolicLink == false)
+    #expect(values.isRegularFile == true)
+    #expect(try Data(contentsOf: URL(fileURLWithPath: history)) == Data(contentsOf: moved))
+  }
+
   @Test func aProfileWithoutHistoryHasNone() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -292,6 +320,30 @@ struct ChromiumFamilyTests {
 // MARK: Arc's sidebar (design D4)
 
 struct ArcSidebarTests {
+  @Test func aFolderListingItselfEndsThere() {
+    let tab: [String: Any] = ["data": ["tab": ["savedURL": "https://a.example/", "savedTitle": "A"]]]
+    let json: [String: Any] = [
+      "sidebar": [
+        "containers": [
+          [
+            "spaces": ["s1", ["title": "S", "profile": ["default": true], "containerIDs": ["pinned", "p", "unpinned", "u"]]],
+            "items": [
+              "p", ["childrenIds": ["f"], "data": ["itemContainer": [String: Any]()]],
+              "f", ["title": "Loop", "childrenIds": ["f", "t"], "data": ["list": [String: Any]()]],
+              "t", tab,
+              "u", ["childrenIds": [String](), "data": ["itemContainer": [String: Any]()]],
+            ],
+          ]
+        ]
+      ]
+    ]
+    let sidebar = ArcSidebarReader.read(json)
+    #expect(
+      sidebar.profiles["Default"]?.spaces.first?.pinned == [
+        .folder(name: "Loop", children: [.tab(ImportTab(url: "https://a.example/", title: "A", name: nil))])
+      ])
+  }
+
   private func plan() throws -> ImportPlan {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -544,6 +596,32 @@ struct SafariExportTests {
     let profile = try plan(ImportFixture.safariFolder, fixture: fixture)
     #expect(profile.history == .safariJSON(ImportFixture.safariFolder.appending(path: "History.json").path))
     #expect(profile.bookmarks?.count == 4)
+  }
+
+  @Test func anAllProfilesExportBringsEveryProfilesHistory() throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    let folder = fixture.root.appending(path: "All Profiles")
+    try FileManager.default.copyItem(at: ImportFixture.safariFolder, to: folder)
+    let second: [String: Any] = [
+      "metadata": ["browser_name": "Safari", "data_type": "history"],
+      "history": [["url": "https://example.org/work", "title": "Work Page", "time_usec": 1_764_100_000_000_000, "visit_count": 1]],
+    ]
+    try JSONSerialization.data(withJSONObject: second).write(to: folder.appending(path: "History - Work.json"))
+    let profile = try plan(folder, fixture: fixture)
+    guard case .safariJSON(let path) = profile.history else {
+      Issue.record("no history")
+      return
+    }
+    // One file, private, with both profiles' entries.
+    #expect(path.hasPrefix(fixture.temporary.path))
+    #expect(mode(URL(fileURLWithPath: path)) == 0o600)
+    let merged = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any]
+    let urls = (merged?["history"] as? [[String: Any]] ?? []).compactMap { $0["url"] as? String }
+    let first = try JSONSerialization.jsonObject(
+      with: Data(contentsOf: ImportFixture.safariFolder.appending(path: "History.json"))) as? [String: Any]
+    #expect(urls.count == ((first?["history"] as? [Any])?.count ?? 0) + 1)
+    #expect(urls.last == "https://example.org/work")
   }
 
   @Test func aBookmarksOnlyExport() throws {

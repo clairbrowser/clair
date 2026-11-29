@@ -93,10 +93,10 @@ The second step's buttons SHALL be Cancel, Back and Continue, or Import when no 
 - **THEN** the second step's default button reads Continue
 
 ### Requirement: Quitting the source browser
-While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> to import from it." and its default button SHALL read "Quit <browser>" in place of Continue or Import. Clicking it SHALL ask the browser to quit, as its own Quit command would, and once it has quit the button SHALL read Import. If the browser is opened again before Import, the step SHALL ask again.
+While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> to import from it." and its default button SHALL read "Quit <browser>" in place of Continue or Import. Clicking it SHALL ask the browser to quit, as its own Quit command would, and once it has quit the button SHALL read Continue or Import as "The second step's buttons" says. If the browser is opened again before Import, the step SHALL ask again.
 
 #### Scenario: Quitting Arc
-- **WHEN** Arc is running and the user reaches Arc's second step
+- **WHEN** Arc is running, its ticked profiles have store extensions, and the user reaches Arc's second step
 - **THEN** it says "Quit Arc to import from it." with a "Quit Arc" button, and clicking it quits Arc and turns the button back into Continue
 
 #### Scenario: Quit cancelled
@@ -305,18 +305,18 @@ Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be
 - **THEN** it isn't offered or installed
 
 ### Requirement: Importing again
-Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.
+Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, a split when a split there holds both its URLs, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.
 
 #### Scenario: Second import
 - **WHEN** the user imports Arc's profiles twice, so the second import merges into the profiles the first created
 - **THEN** the second import adds nothing that the first brought, and its summary says those items were already in Clair
 
 ### Requirement: Import privacy
-Before the user clicks Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, and a chosen Safari file to check it; a protected source's folder only after the user allows access. It SHALL read only from this Mac, never change a source's files or keychain items, and send nothing over the network but Chrome Web Store downloads. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
+Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen Safari file to check it, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and send nothing over the network but Chrome Web Store downloads and the page of a new profile window's selected Today tab. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
 
 #### Scenario: Before Import
 - **WHEN** the user opens the dialog, picks Dia and clicks Back
-- **THEN** no keychain request shows, and Clair has read none of Dia's data
+- **THEN** no keychain request shows, and Clair has read only Dia's profile names and store extensions, not its tabs.db or history
 
 #### Scenario: After the import
 - **WHEN** an import from Dia ends
