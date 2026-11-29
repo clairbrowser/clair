@@ -40,7 +40,7 @@ A dialog's buttons SHALL sit at its bottom trailing corner, the default button l
 - **THEN** the dialog stays open
 
 #### Scenario: A leading button
-- **WHEN** a dialog has a button at its bottom leading corner
+- **WHEN** a dialog that isn't stepped ("Stepped dialogs") has a button at its bottom leading corner
 - **THEN** it shows no key, and Esc and Return leave it alone
 
 ### Requirement: Destructive dialog buttons
