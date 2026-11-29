@@ -65,6 +65,40 @@ struct ImportPresenceTests {
     #expect(!ChromiumFamilySource(.chrome, environment: fixture.environment()).isPresent)
   }
 
+  // MARK: Access to protected data (design D15)
+
+  @Test func protectedChromeShowsFromItsFolderAlone() throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    let folder = fixture.applicationSupport.appending(path: "Google/Chrome")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // Nothing inside is read: an empty folder is enough.
+    let chrome = ChromiumFamilySource(.chrome, environment: fixture.environment(asksForAccess: true))
+    #expect(chrome.isPresent)
+    #expect(chrome.accessFolder?.standardizedFileURL == folder.standardizedFileURL)
+    try FileManager.default.removeItem(at: folder)
+    #expect(!chrome.isPresent)
+  }
+
+  @Test func onlyChromeAsksForAccess() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let environment = fixture.environment(asksForAccess: true)
+    let asking = ImportSources.all(environment).filter { $0.accessFolder != nil }.map(\.id)
+    #expect(asking == ["chrome"])
+  }
+
+  @Test func theRootOverrideAsksForNoAccess() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let environment = ImportEnvironment(
+      infoDictionary: [UpdateConfiguration.nonOfficialPackageKey: true],
+      environment: [ImportEnvironment.rootOverrideVariable: fixture.home.path])
+    #expect(!environment.asksForAccess)
+    #expect(ChromiumFamilySource(.chrome, environment: environment).accessFolder == nil)
+    #expect(ImportEnvironment(infoDictionary: [:], environment: [:]).asksForAccess)
+  }
+
   @Test func theRootOverridePointsEverySourceAtTheFixtures() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -116,7 +150,7 @@ struct ChromiumFamilyTests {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let dia = ChromiumFamilySource(.dia, environment: fixture.environment())
-    #expect(dia.profiles() == [ImportSourceProfile(key: "Profile 4", name: "Profile 2, Profile 3", newProfileName: "Profile 2")])
+    #expect(dia.profiles() == [ImportSourceProfile(key: "Profile 4", name: "Profile 2, Profile 3", profileName: "Profile 2")])
   }
 
   @Test func chromeBookmarksBarFirstWithNoFolderAdded() throws {
@@ -173,6 +207,35 @@ struct ChromiumFamilyTests {
         ImportSkip(reason: .notFromWebStore, name: "My Unpacked Extension"),
         ImportSkip(reason: .themeOrApp, name: "Just Black"),
       ])
+  }
+
+  @Test func storeExtensionsForTheExtensionsStep() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let chrome = ChromiumFamilySource(.chrome, environment: fixture.environment())
+    #expect(
+      chrome.storeExtensions(profileKeys: ["Default"]).map(\.name) == ["uBlock Origin", "Dark Reader", "AdBlock"])
+    #expect(chrome.storeExtensions(profileKeys: []).isEmpty)
+    let arc = ChromiumFamilySource(.arc, environment: fixture.environment())
+    #expect(arc.storeExtensions(profileKeys: ["Default", "Profile 6"]).map(\.name) == ["Dark Reader"])
+  }
+
+  @Test func thePlanHoldsOnlyTickedProfilesAndExtensions() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let base = try fixture.context()
+    let context = ImportContext(
+      destinations: [:], folder: base.folder, keychain: base.keychain, profiles: ["Default"],
+      extensions: ["eimadpbcbfnmbkopoojfekhnkhdbieeh"])
+    let plan = try ChromiumFamilySource(.chrome, environment: fixture.environment()).makePlan(context)
+    #expect(plan.profiles.map(\.sourceKey) == ["Default"])
+    #expect(plan.profiles.first?.extensions.map(\.name) == ["Dark Reader"])
+    // Profiles go to the Clair profile of their name by default.
+    #expect(plan.profiles.first?.destination == .named("Person 1"))
+
+    let arc = try ChromiumFamilySource(.arc, environment: fixture.environment()).makePlan(
+      ImportContext(destinations: [:], folder: base.folder, keychain: base.keychain, profiles: ["Profile 6"]))
+    #expect(arc.profiles.map(\.sourceName) == ["Work"])
   }
 
   @Test func copiesArePrivateAndTheOriginalsUntouched() throws {
@@ -233,7 +296,7 @@ struct ArcSidebarTests {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     return try ChromiumFamilySource(.arc, environment: fixture.environment()).makePlan(
-      try fixture.context(destinations: ["Default": .profile("Default"), "Profile 6": .newProfile("Work")]))
+      try fixture.context(destinations: ["Default": .profile("Default"), "Profile 6": .named("Work")]))
   }
 
   @Test func spacesWithTheirEmojiAndProfile() throws {
@@ -242,7 +305,7 @@ struct ArcSidebarTests {
     #expect(plan.profiles[0].spaces.map(\.name) == ["Space 1", "Space 2"])
     #expect(plan.profiles[0].spaces.map(\.icon) == [nil, "😀"])
     #expect(plan.profiles[1].spaces.map(\.name) == ["Space 3"])
-    #expect(plan.profiles[1].destination == .newProfile("Work"))
+    #expect(plan.profiles[1].destination == .named("Work"))
   }
 
   @Test func pinnedFoldersFlattenWithTheirPathAndCustomNames() throws {
@@ -398,7 +461,7 @@ struct DiaSidebarTests {
     let profile = try #require(try plan(secret: nil, fixture: fixture).profiles.first)
     #expect(profile.spaces.isEmpty)
     #expect(profile.skipped.map(\.reason) == [.sidebarUnreadable])
-    #expect(profile.destination == .newProfile("Profile 2"))
+    #expect(profile.destination == .named("Profile 2"))
   }
 
   @Test func theLogsOlderGenerationIsIgnored() throws {

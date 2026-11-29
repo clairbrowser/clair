@@ -18,9 +18,14 @@ nonisolated struct SafariExportSource: ImportSource {
   var requirement: ImportRequirement { .exportFile }
   /// Always: its data comes from a file the user exports.
   var isPresent: Bool { true }
+  /// The file the user chooses needs no other access.
+  var accessFolder: URL? { nil }
+
+  /// Safari's extensions aren't Chrome's.
+  func storeExtensions(profileKeys: [String]) -> [ImportPlan.Extension] { [] }
 
   func profiles() -> [ImportSourceProfile] {
-    [ImportSourceProfile(key: "Safari", name: "Safari", newProfileName: "Safari")]
+    [ImportSourceProfile(key: "Safari", name: "Safari", profileName: "Safari")]
   }
 
   func makePlan(_ context: ImportContext) throws -> ImportPlan {
@@ -35,7 +40,7 @@ nonisolated struct SafariExportSource: ImportSource {
     }
     let files = SafariExport.files(in: folder)
     var profile = ImportPlan.Profile(
-      sourceKey: "Safari", sourceName: "Safari", destination: context.destinations["Safari"] ?? .newProfile("Safari"))
+      sourceKey: "Safari", sourceName: "Safari", destination: context.destinations["Safari"] ?? .named("Safari"))
     if let bookmarks = files.bookmarks, let html = try? String(contentsOf: bookmarks, encoding: .utf8) {
       let parsed = SafariBookmarks.parse(html)
       profile.bookmarks = parsed.isEmpty ? nil : parsed

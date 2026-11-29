@@ -37,8 +37,12 @@ nonisolated struct ImportFixture {
 
   var applicationSupport: URL { home.appending(path: "Library/Application Support") }
 
-  func environment(keychain: any ImportKeychain = FixedKeychain(secret: Data())) -> ImportEnvironment {
-    ImportEnvironment(home: home, keychain: keychain, temporaryDirectory: temporary)
+  /// The fixture home, which nothing protects, so sources ask for no access
+  /// unless `asksForAccess` says to, as Chrome's on a real Mac does.
+  func environment(
+    keychain: any ImportKeychain = FixedKeychain(secret: Data()), asksForAccess: Bool = false
+  ) -> ImportEnvironment {
+    ImportEnvironment(home: home, keychain: keychain, temporaryDirectory: temporary, asksForAccess: asksForAccess)
   }
 
   func context(

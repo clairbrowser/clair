@@ -40,12 +40,20 @@ struct ImportFlowTests {
   let host = FakeHost()
   let apps = FakeAppWatcher()
 
-  private func flow(_ fixture: ImportFixture, keychain: any ImportKeychain = FixedKeychain(secret: Data())) -> ImportFlow {
-    ImportFlow(host: host, environment: fixture.environment(keychain: keychain), shownProfile: FakeHost.defaultProfileID, apps: apps)
+  private func flow(
+    _ fixture: ImportFixture, keychain: any ImportKeychain = FixedKeychain(secret: Data()), asksForAccess: Bool = false
+  ) -> ImportFlow {
+    ImportFlow(host: host, environment: fixture.environment(keychain: keychain, asksForAccess: asksForAccess), apps: apps)
   }
 
   private func select(_ id: String, in flow: ImportFlow) {
     flow.selectedIndex = flow.sources.firstIndex { $0.id == id }!
+  }
+
+  private func waitForPlan() async throws {
+    for _ in 0..<200 where host.importPlans.isEmpty {
+      try await Task.sleep(for: .milliseconds(10))
+    }
   }
 
   // MARK: Choosing a browser
@@ -71,15 +79,62 @@ struct ImportFlowTests {
     flow.continueToDetails()
     #expect(flow.step == .details)
     #expect(flow.title == "Import from Arc")
-    #expect(flow.defaultButtonTitle == "Import")
     flow.back()
     #expect(flow.step == .choose)
     #expect(flow.source.id == "arc")
   }
 
-  // MARK: What comes over, and where
+  // MARK: Access to protected data (design D15)
 
-  @Test func arcsRowsStartOnTheShownProfileThenNewProfile() throws {
+  @Test func chromeAsksForAccessBeforeReadingAnything() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture, asksForAccess: true)
+    var asked: [URL] = []
+    var answer: (@MainActor (Bool) -> Void)?
+    flow.requestAccess = { folder, _, done in
+      asked.append(folder)
+      answer = done
+    }
+    select("chrome", in: flow)
+    flow.continueToDetails()
+    #expect(asked.map(\.lastPathComponent) == ["Chrome"])
+    #expect(flow.step == .choose)
+    #expect(flow.rows.isEmpty)
+    answer?(true)
+    #expect(flow.step == .details)
+    #expect(flow.rows.map(\.profile.name) == ["Person 1"])
+  }
+
+  @Test func cancellingAccessStaysOnTheFirstStep() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture, asksForAccess: true)
+    flow.requestAccess = { _, _, done in done(false) }
+    select("chrome", in: flow)
+    flow.continueToDetails()
+    #expect(flow.step == .choose)
+    #expect(flow.source.id == "chrome")
+  }
+
+  @Test func unprotectedSourcesDontAsk() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture, asksForAccess: true)
+    var asked = 0
+    flow.requestAccess = { _, _, done in
+      asked += 1
+      done(true)
+    }
+    select("arc", in: flow)
+    flow.continueToDetails()
+    #expect(asked == 0)
+    #expect(flow.step == .details)
+  }
+
+  // MARK: Choosing profiles and extensions
+
+  @Test func everyProfileStartsTicked() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let flow = flow(fixture)
@@ -87,9 +142,49 @@ struct ImportFlowTests {
     flow.continueToDetails()
     #expect(flow.source.items == ImportItemKind.allCases)
     #expect(flow.rows.map(\.profile.name) == ["Your Arc", "Work"])
-    #expect(flow.rows.map(\.destination) == [.profile(FakeHost.defaultProfileID), .newProfile])
-    #expect(flow.profiles.map(\.name) == ["Default"])
+    #expect(flow.rows.allSatisfy { $0.isTicked })
     #expect(flow.privacyNote == nil)
+  }
+
+  @Test func noTickedProfileCantGoOn() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.setTicked(false, profileAt: 0)
+    flow.setTicked(false, profileAt: 1)
+    #expect(!flow.canProceed)
+    flow.proceed()
+    #expect(flow.step == .details)
+  }
+
+  @Test func storeExtensionsGetAStepOfTheirOwnUnticked() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    // Arc's "Work" has Dark Reader.
+    #expect(flow.defaultButtonTitle == "Continue")
+    flow.proceed()
+    #expect(flow.step == .extensions)
+    #expect(flow.title == "Import your extensions")
+    #expect(flow.extensionRows.map(\.extensionInfo.name) == ["Dark Reader"])
+    #expect(flow.extensionRows.allSatisfy { !$0.isTicked })
+    #expect(flow.defaultButtonTitle == "Import")
+    flow.back()
+    #expect(flow.step == .details)
+  }
+
+  @Test func untickingTheProfileWithExtensionsSkipsTheStep() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.setTicked(false, profileAt: 1)
+    #expect(flow.defaultButtonTitle == "Import")
   }
 
   @Test func chromesListAndRows() throws {
@@ -116,7 +211,7 @@ struct ImportFlowTests {
 
   // MARK: Quitting the source
 
-  @Test func aRunningSourceAsksToQuitThenImports() throws {
+  @Test func aRunningSourceAsksToQuitThenContinues() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     apps.running = ["company.thebrowser.Browser"]
@@ -129,9 +224,9 @@ struct ImportFlowTests {
     // Import does nothing while Arc runs.
     flow.startImport()
     #expect(flow.step == .details)
-    flow.quitSource()
+    flow.proceed()
     #expect(apps.terminated == ["company.thebrowser.Browser"])
-    #expect(flow.defaultButtonTitle == "Import")
+    #expect(flow.defaultButtonTitle == "Continue")
     #expect(flow.quitNotice == nil)
     // Opened again before Import: it asks again.
     apps.launch("company.thebrowser.Browser")
@@ -150,13 +245,14 @@ struct ImportFlowTests {
     #expect(flow.defaultButtonTitle == "Quit Chrome")
   }
 
-  @Test func aSourceNotRunningImports() throws {
+  @Test func aSourceNotRunningGoesOn() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let flow = flow(fixture)
     select("chrome", in: flow)
     flow.continueToDetails()
-    #expect(flow.defaultButtonTitle == "Import")
+    #expect(flow.detailsAction == .continueToExtensions)
+    #expect(flow.quitNotice == nil)
   }
 
   // MARK: Safari's file
@@ -181,10 +277,9 @@ struct ImportFlowTests {
     #expect(flow.defaultButtonTitle == "Import")
     #expect(flow.source.items.map(\.title) == ["Bookmarks", "History"])
     #expect(flow.rows.map(\.profile.name) == ["Safari"])
-    #expect(flow.rows.map(\.destination) == [.profile(FakeHost.defaultProfileID)])
   }
 
-  @Test func safariImportsTheChosenFile() async throws {
+  @Test func safariGoesIntoTheOnlyProfile() async throws {
     let fixture = try ImportFixture(empty: true)
     defer { fixture.remove() }
     let flow = flow(fixture)
@@ -200,9 +295,21 @@ struct ImportFlowTests {
     #expect(plan.profiles.first?.bookmarks?.isEmpty == false)
   }
 
+  @Test func safariGoesIntoSafariWhenClairHasSeveralProfiles() async throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    host.createProfile(named: "Work") { _ in }
+    let flow = flow(fixture)
+    flow.continueToDetails()
+    flow.chooseSafariFile(ImportFixture.safariFolder)
+    flow.startImport()
+    await flow.importTask?.value
+    #expect(host.importPlans.first?.profiles.first?.destination == .named("Safari"))
+  }
+
   // MARK: Importing
 
-  @Test func importingSendsThePlanWithTheRowsDestinations() async throws {
+  @Test func importingSendsTheTickedProfilesAndExtensions() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     host.importSummary = ImportSummary(
@@ -213,17 +320,16 @@ struct ImportFlowTests {
     let flow = flow(fixture)
     select("arc", in: flow)
     flow.continueToDetails()
-    flow.setDestination(.newProfile, forRow: 0)
-    flow.setDestination(.profile(FakeHost.defaultProfileID), forRow: 1)
-    flow.startImport()
+    flow.proceed()
+    flow.setTicked(true, extensionAt: 0)
+    flow.proceed()
     #expect(flow.step == .importing)
     #expect(flow.defaultButtonTitle == nil)
-    // Wait for the plan to reach the host.
-    for _ in 0..<200 where host.importPlans.isEmpty {
-      try await Task.sleep(for: .milliseconds(10))
-    }
+    try await waitForPlan()
     let plan = try #require(host.importPlans.first)
-    #expect(plan.profiles.map(\.destination) == [.newProfile("Your Arc"), .profile(FakeHost.defaultProfileID)])
+    // Each into the Clair profile of its name.
+    #expect(plan.profiles.map(\.destination) == [.named("Your Arc"), .named("Work")])
+    #expect(plan.profiles[1].extensions.map(\.name) == ["Dark Reader"])
     host.finishImport()
     await flow.importTask?.value
     #expect(flow.step == .summary)
@@ -235,11 +341,27 @@ struct ImportFlowTests {
         "3 Spaces", "3 favorites", "2 pinned tabs", "6 Today tabs", "2 bookmarks", "0 history entries", "1 extension",
         "Already in Clair: 1 bookmark",
       ])
-    // The reader's skips come first, then the engine's.
     // Each with the second step's icon, and a checkmark for what was there.
     #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.allCases.map(\.symbol) + ["checkmark"])
+    // The reader's skips come first, then the engine's.
     #expect(flow.skippedLines.first == "Trip Board: Clair has no place for it")
     #expect(flow.skippedLines.last == "Gone: the Chrome Web Store couldn't provide it")
+  }
+
+  @Test func untickedProfilesAndExtensionsStayOut() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.setTicked(false, profileAt: 0)
+    flow.proceed()
+    // Dark Reader left unticked.
+    flow.proceed()
+    try await waitForPlan()
+    let plan = try #require(host.importPlans.first)
+    #expect(plan.profiles.map(\.sourceName) == ["Work"])
+    #expect(plan.profiles[0].extensions.isEmpty)
   }
 
   @Test func aDeniedDiaKeyStillImportsTheRest() async throws {
@@ -257,6 +379,7 @@ struct ImportFlowTests {
     #expect(keychain.reads == ["Dia Safe Storage"])
     let plan = try #require(host.importPlans.first)
     #expect(plan.profiles.first?.spaces.isEmpty == true)
+    #expect(plan.profiles.first?.destination == .named("Profile 2"))
     #expect(
       flow.skippedLines == [
         "Dia's Spaces, favorites, pinned and Today tabs couldn't be read without access to “Dia Safe Storage”, or in this version of Dia"
@@ -298,7 +421,7 @@ struct ImportDialogTests {
   @Test func eachStepsButtons() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
-    let flow = ImportFlow(host: host, environment: fixture.environment(), shownProfile: "Default", apps: apps)
+    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps)
     var page = ImportDialog.page(for: flow) { _ in }
     #expect(page.isStepped)
     #expect(page.width == ImportDialog.width)
@@ -309,9 +432,17 @@ struct ImportDialogTests {
     flow.continueToDetails()
     page = ImportDialog.page(for: flow) { _ in }
     #expect(page.title == "Import from Arc")
+    #expect(page.message == ImportFlow.profilesMessage)
+    #expect(page.backButton?.title == "Back")
+    #expect(page.buttons.map(\.title) == ["Cancel", "Continue"])
+    #expect(page.width == ImportDialog.width)
+
+    flow.proceed()
+    page = ImportDialog.page(for: flow) { _ in }
+    #expect(page.title == "Import your extensions")
+    #expect(page.message == ImportFlow.extensionsMessage)
     #expect(page.backButton?.title == "Back")
     #expect(page.buttons.map(\.title) == ["Cancel", "Import"])
-    #expect(page.width == ImportDialog.width)
 
     flow.startImport()
     page = ImportDialog.page(for: flow) { _ in }
@@ -327,7 +458,7 @@ struct ImportDialogTests {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let presenter = ClairDialogPresenter(host: .init(begin: { _ in }, end: { _ in }))
-    let flow = ImportFlow(host: host, environment: fixture.environment(), shownProfile: "Default", apps: apps)
+    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps)
     let dialog = ImportDialog.show(flow, on: presenter) { _ in }
     dialog.press(dialog.page.buttons[1])
     try await Task.sleep(for: .milliseconds(50))
@@ -337,6 +468,13 @@ struct ImportDialogTests {
     try await Task.sleep(for: .milliseconds(50))
     #expect(dialog.page.title == "Import from your old browser")
     #expect(presenter.showing === dialog)
+  }
+
+  @Test func theAccessPanelSaysWhatItAllows() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let chrome = ChromiumFamilySource(.chrome, environment: fixture.environment())
+    #expect(ImportDialog.accessMessage(for: chrome) == "Select “Allow Access” to let Clair access your Google Chrome data.")
   }
 
   @Test func theItemGoesWhereChromiumsImportItemStood() {

@@ -35,7 +35,7 @@ enum ImportDialog {
     _ flow: ImportFlow, in dialog: ClairDialog, chooseFile: @escaping @MainActor (ImportFlow) -> Void
   ) {
     withObservationTracking {
-      _ = (flow.step, flow.title, flow.defaultButtonTitle, flow.detailsAction, flow.sources.count)
+      _ = (flow.step, flow.title, flow.defaultButtonTitle, flow.detailsAction, flow.canProceed, flow.sources.count)
     } onChange: { [weak dialog, weak flow] in
       Task { @MainActor in
         guard let dialog, let flow, dialog.presenter != nil else { return }
@@ -67,18 +67,22 @@ enum ImportDialog {
             action: { _ in flow.continueToDetails() }),
         ],
         width: width, isStepped: true)
-    case .details:
+    case .details, .extensions:
+      let isDetails = flow.step == .details
       return ClairDialogPage(
-        title: flow.title, content: AnyView(DetailsView(flow: flow, chooseFile: { chooseFile(flow) })),
+        title: flow.title,
+        message: isDetails ? (flow.needsSafariFile ? nil : ImportFlow.profilesMessage) : ImportFlow.extensionsMessage,
+        content: isDetails
+          ? AnyView(DetailsView(flow: flow, chooseFile: { chooseFile(flow) })) : AnyView(ExtensionsList(flow: flow)),
         buttons: [
           cancel,
           ClairDialogButton(
-            title: flow.defaultButtonTitle ?? "Import", role: .default,
+            title: flow.defaultButtonTitle ?? "Import", role: .default, isEnabled: flow.canProceed,
             action: { _ in
-              switch flow.detailsAction {
-              case .chooseFile: chooseFile(flow)
-              case .quitSource: flow.quitSource()
-              case .importNow: flow.startImport()
+              if flow.detailsAction == .chooseFile {
+                chooseFile(flow)
+              } else {
+                flow.proceed()
               }
             }),
         ],
@@ -92,6 +96,36 @@ enum ImportDialog {
         buttons: [ClairDialogButton(title: "Done", role: .default)], width: width, escapePressesDefault: true,
         isStepped: true)
     }
+  }
+
+  /// Asks the user to allow access to a protected source's data folder (design
+  /// D15), with an open panel on `window` opened on the folder, as Dia does:
+  /// choosing it is what macOS takes as the user's consent.
+  static func requestAccess(
+    to folder: URL, of source: any ImportSource, on window: NSWindow?, done: @escaping @MainActor (Bool) -> Void
+  ) {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.allowsMultipleSelection = false
+    panel.canCreateDirectories = false
+    panel.directoryURL = folder
+    panel.message = accessMessage(for: source)
+    panel.prompt = "Allow Access"
+    let finish: (NSApplication.ModalResponse) -> Void = { response in
+      MainActor.assumeIsolated { done(response == .OK) }
+    }
+    if let window = window?.attachedSheet ?? window {
+      panel.beginSheetModal(for: window, completionHandler: finish)
+    } else {
+      panel.begin(completionHandler: finish)
+    }
+  }
+
+  /// The access panel's message (browser-import "Access to protected data").
+  static func accessMessage(for source: any ImportSource) -> String {
+    let name = source.id == "chrome" ? "Google Chrome" : source.name
+    return "Select “Allow Access” to let Clair access your \(name) data."
   }
 
   /// Asks for Safari's export with an open panel on `window`.
@@ -183,11 +217,11 @@ private struct DetailsView: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("clair.importPrivacyNote")
         }
-        // What comes over on the left, where each profile goes on the right.
+        // What comes over on the left, the profiles to import on the right.
         HStack(alignment: .top, spacing: 16) {
           ItemsList(kinds: flow.source.items)
             .frame(width: 180, alignment: .leading)
-          ProfileRows(flow: flow)
+          ProfileChecklist(flow: flow)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         if let notice = flow.quitNotice {
@@ -239,47 +273,66 @@ private struct ItemLabel: View {
   }
 }
 
-/// Where each source profile goes: a grid under "From" and "Into", a row per
-/// profile with its name and its popup. Whole strings and a grid, rather than
-/// a sentence around the popup, so it can be translated in any word order.
-private struct ProfileRows: View {
+/// The source's profiles, each with a checkbox (browser-import "Choosing
+/// profiles"); a long name wraps.
+private struct ProfileChecklist: View {
   @Bindable var flow: ImportFlow
 
   var body: some View {
-    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
-      GridRow {
-        Text("From")
-        Text("Into")
-      }
-      .font(.system(size: 12, weight: .semibold))
-      .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
+    VStack(alignment: .leading, spacing: 10) {
       ForEach(Array(flow.rows.enumerated()), id: \.offset) { index, row in
-        GridRow(alignment: .firstTextBaseline) {
-          // A source's names aren't Clair's to shorten: a long one wraps.
+        Toggle(
+          isOn: Binding(get: { flow.rows[index].isTicked }, set: { flow.setTicked($0, profileAt: index) })
+        ) {
           Text(row.profile.name)
             .font(.system(size: 13, weight: .medium))
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          Picker(
-            "Import \(row.profile.name) into",
-            selection: Binding(get: { flow.rows[index].destination }, set: { flow.setDestination($0, forRow: index) })
-          ) {
-            ForEach(flow.profiles, id: \.id) { profile in
-              Text(profile.name).tag(ImportFlow.Destination.profile(profile.id))
-            }
-            Divider()
-            Text("New Profile").tag(ImportFlow.Destination.newProfile)
-          }
-          .pickerStyle(.menu)
-          .labelsHidden()
-          .fixedSize()
-          .accessibilityIdentifier("clair.importDestination.\(index)")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("clair.importRow.\(index)")
+        .toggleStyle(.checkbox)
+        .accessibilityIdentifier("clair.importProfile.\(index)")
       }
     }
+  }
+}
+
+/// The ticked profiles' store extensions, each with a checkbox, unticked
+/// (browser-import "Choosing extensions").
+private struct ExtensionsList: View {
+  @Bindable var flow: ImportFlow
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(Array(flow.extensionRows.enumerated()), id: \.offset) { index, row in
+            Toggle(
+              isOn: Binding(
+                get: { flow.extensionRows[index].isTicked }, set: { flow.setTicked($0, extensionAt: index) })
+            ) {
+              Text(row.extensionInfo.name)
+                .font(.system(size: 13))
+                .lineLimit(1)
+            }
+            .toggleStyle(.checkbox)
+            .accessibilityIdentifier("clair.importExtension.\(row.extensionInfo.id)")
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+      }
+      .frame(maxHeight: 220)
+      .fixedSize(horizontal: false, vertical: true)
+      .background(
+        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
+      if let notice = flow.quitNotice {
+        Label(notice, systemImage: "exclamationmark.circle")
+          .font(.system(size: 13, weight: .medium))
+          .accessibilityIdentifier("clair.importQuitNotice")
+      }
+    }
+    .padding(.top, 4)
   }
 }
 
@@ -480,9 +533,11 @@ final class ImportMenu: NSObject {
 
   func show(on controller: BrowserWindowController) {
     guard dialog?.presenter == nil else { return }
-    let flow = ImportFlow(
-      host: host, environment: environment(), shownProfile: controller.model.shownSpace?.profileID)
+    let flow = ImportFlow(host: host, environment: environment())
     let window = controller.window
+    flow.requestAccess = { folder, source, done in
+      ImportDialog.requestAccess(to: folder, of: source, on: window, done: done)
+    }
     dialog = ImportDialog.show(flow, on: controller.dialogs) { flow in
       ImportDialog.chooseSafariFile(for: flow, on: window)
     }

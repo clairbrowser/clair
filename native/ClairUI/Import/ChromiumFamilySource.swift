@@ -23,6 +23,9 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
   /// The user data folder under Application Support.
   var userDataPath: String
   var sidebar: Sidebar
+  /// Whether macOS protects the browser's data from other apps, so the user
+  /// allows Clair to read it through an open panel first (design D15).
+  var isProtected = false
 
   static let arc = ChromiumFamilyDescriptor(
     id: "arc", name: "Arc", bundleID: "company.thebrowser.Browser", userDataPath: "Arc/User Data",
@@ -31,7 +34,8 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
     id: "dia", name: "Dia", bundleID: "company.thebrowser.dia", userDataPath: "Dia/User Data",
     sidebar: .dia(keychainService: "Dia Safe Storage"))
   static let chrome = ChromiumFamilyDescriptor(
-    id: "chrome", name: "Chrome", bundleID: "com.google.Chrome", userDataPath: "Google/Chrome", sidebar: .session)
+    id: "chrome", name: "Chrome", bundleID: "com.google.Chrome", userDataPath: "Google/Chrome", sidebar: .session,
+    isProtected: true)
 }
 
 /// A Chromium-based browser's data (design D2, D7): `Local State`'s profiles
@@ -67,8 +71,14 @@ nonisolated struct ChromiumFamilySource: ImportSource {
   var userData: URL { environment.applicationSupport.appending(path: descriptor.userDataPath, directoryHint: .isDirectory) }
 
   /// Arc when its sidebar exists, Dia when a profile has its `tabs.db`,
-  /// Chrome when `Local State` lists a profile (D2).
+  /// Chrome when `Local State` lists a profile (D2). A protected browser
+  /// shows when its user data folder exists: nothing inside it is read before
+  /// the user allows it (D15).
   var isPresent: Bool {
+    if accessFolder != nil {
+      var isDirectory: ObjCBool = false
+      return FileManager.default.fileExists(atPath: userData.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
     switch descriptor.sidebar {
     case .arc(let path):
       return FileManager.default.fileExists(atPath: environment.applicationSupport.appending(path: path).path)
@@ -83,13 +93,15 @@ nonisolated struct ChromiumFamilySource: ImportSource {
 
   var localState: ChromiumLocalState { ChromiumLocalState(userData: userData) }
 
+  var accessFolder: URL? { descriptor.isProtected && environment.asksForAccess ? userData : nil }
+
   func profiles() -> [ImportSourceProfile] {
     localState.profiles.map { key, name in
       if case .dia = descriptor.sidebar {
         let names = Self.diaProfileNames(name)
-        return ImportSourceProfile(key: key, name: names.joined(separator: ", "), newProfileName: names[0])
+        return ImportSourceProfile(key: key, name: names.joined(separator: ", "), profileName: names[0])
       }
-      return ImportSourceProfile(key: key, name: name, newProfileName: name)
+      return ImportSourceProfile(key: key, name: name, profileName: name)
     }
   }
 
@@ -111,8 +123,15 @@ nonisolated struct ChromiumFamilySource: ImportSource {
       }
   }
 
+  func storeExtensions(profileKeys: [String]) -> [ImportPlan.Extension] {
+    var seen: Set<String> = []
+    return profileKeys.flatMap { key in
+      ChromiumExtensions.read(profile: userData.appending(path: key, directoryHint: .isDirectory)).kept
+    }.filter { seen.insert($0.id).inserted }
+  }
+
   func makePlan(_ context: ImportContext) throws -> ImportPlan {
-    let sourceProfiles = profiles()
+    let sourceProfiles = profiles().filter { context.profiles?.contains($0.key) ?? true }
     var sidebar = ImportSidebar()
     switch descriptor.sidebar {
     case .arc(let path):
@@ -129,7 +148,7 @@ nonisolated struct ChromiumFamilySource: ImportSource {
       let copies = try context.folder.subfolder("\(index)")
       var profile = ImportPlan.Profile(
         sourceKey: source.key, sourceName: source.name,
-        destination: context.destinations[source.key] ?? .newProfile(source.newProfileName))
+        destination: context.destinations[source.key] ?? .named(source.profileName))
       if let content = sidebar.profiles[source.key] {
         profile.spaces = content.spaces.map {
           ImportPlan.Space(name: $0.name, icon: $0.icon, pinned: ImportShape.pinned($0.pinned), today: ImportShape.flat($0.today))
@@ -154,7 +173,7 @@ nonisolated struct ChromiumFamilySource: ImportSource {
         profile.session = ImportPlan.Session(chromiumSessions: sessions.path, space: source.name)
       }
       let extensions = ChromiumExtensions.read(profile: directory)
-      profile.extensions = extensions.kept
+      profile.extensions = extensions.kept.filter { context.extensions?.contains($0.id) ?? true }
       profile.skipped += extensions.skipped
       planProfiles.append(profile)
     }

@@ -45,13 +45,14 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     var skipped: [ImportSkip] = []
   }
 
-  /// The Clair profile a source profile goes to.
+  /// The Clair profile a source profile goes to (browser-import "Where
+  /// profiles go").
   enum Destination: Codable, Equatable, Sendable {
-    /// An existing profile, by ID.
+    /// An existing profile, by ID, as Clair's only profile for Safari.
     case profile(String)
-    /// A profile to create, named after the source profile (the engine adds
-    /// " 2", " 3" until the name is free).
-    case newProfile(String)
+    /// The profile of this name, which the engine creates when Clair has
+    /// none (design D8 step 1).
+    case named(String)
   }
 
   struct Space: Codable, Equatable, Sendable {
@@ -110,14 +111,14 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
 // The enums encode as one-key objects, `{"profile": "…"}`, as the design's
 // JSON reads, rather than Swift's default `{"profile": {"_0": "…"}}`.
 nonisolated extension ImportPlan.Destination {
-  private enum CodingKeys: String, CodingKey { case profile, newProfile }
+  private enum CodingKeys: String, CodingKey { case profile, named }
 
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     if let id = try container.decodeIfPresent(String.self, forKey: .profile) {
       self = .profile(id)
     } else {
-      self = .newProfile(try container.decode(String.self, forKey: .newProfile))
+      self = .named(try container.decode(String.self, forKey: .named))
     }
   }
 
@@ -125,7 +126,7 @@ nonisolated extension ImportPlan.Destination {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
     case .profile(let id): try container.encode(id, forKey: .profile)
-    case .newProfile(let name): try container.encode(name, forKey: .newProfile)
+    case .named(let name): try container.encode(name, forKey: .named)
     }
   }
 }

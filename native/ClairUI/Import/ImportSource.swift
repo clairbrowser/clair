@@ -51,8 +51,9 @@ nonisolated struct ImportSourceProfile: Equatable, Sendable {
   var key: String
   /// What its row reads.
   var name: String
-  /// The name a new Clair profile for it takes.
-  var newProfileName: String
+  /// The name of the Clair profile it imports into (for Dia, its first Dia
+  /// profile's).
+  var profileName: String
 }
 
 /// Reads a keychain item's password; a fake in tests (D5).
@@ -98,25 +99,35 @@ nonisolated struct ImportEnvironment: Sendable {
   var keychain: any ImportKeychain
   /// Where the import's private folder goes.
   var temporaryDirectory: URL
+  /// Whether sources whose data macOS protects ask for access through an
+  /// open panel first (design D15). Off under `CLAIR_TEST_IMPORT_ROOT`, whose
+  /// fixtures nothing protects.
+  var asksForAccess: Bool
 
-  init(home: URL, keychain: any ImportKeychain = SystemKeychain(), temporaryDirectory: URL = FileManager.default.temporaryDirectory) {
+  init(
+    home: URL, keychain: any ImportKeychain = SystemKeychain(),
+    temporaryDirectory: URL = FileManager.default.temporaryDirectory, asksForAccess: Bool = true
+  ) {
     self.home = home
     self.keychain = keychain
     self.temporaryDirectory = temporaryDirectory
+    self.asksForAccess = asksForAccess
   }
 
   init(infoDictionary: [String: Any], environment: [String: String]) {
     var home = FileManager.default.homeDirectoryForCurrentUser
     var keychain: any ImportKeychain = SystemKeychain()
+    var asksForAccess = true
     if infoDictionary[UpdateConfiguration.nonOfficialPackageKey] as? Bool == true {
       if let root = environment[Self.rootOverrideVariable], !root.isEmpty {
         home = URL(fileURLWithPath: root, isDirectory: true)
+        asksForAccess = false
       }
       if let secret = environment[Self.diaSecretOverrideVariable], !secret.isEmpty {
         keychain = FixedKeychain(secret: Data(secret.utf8))
       }
     }
-    self.init(home: home, keychain: keychain)
+    self.init(home: home, keychain: keychain, asksForAccess: asksForAccess)
   }
 
   static var current: ImportEnvironment {
@@ -129,10 +140,25 @@ nonisolated struct ImportEnvironment: Sendable {
 /// What making a plan is given once the user clicks Import.
 nonisolated struct ImportContext: Sendable {
   /// Each source profile's destination, by its key; a profile missing here
-  /// goes to a new profile.
+  /// goes to the Clair profile of its name.
   var destinations: [String: ImportPlan.Destination]
   var folder: ImportWorkFolder
   var keychain: any ImportKeychain
+  /// The keys of the ticked profiles; nil for all.
+  var profiles: Set<String>?
+  /// The IDs of the ticked extensions; nil for all.
+  var extensions: Set<String>?
+
+  init(
+    destinations: [String: ImportPlan.Destination], folder: ImportWorkFolder, keychain: any ImportKeychain,
+    profiles: Set<String>? = nil, extensions: Set<String>? = nil
+  ) {
+    self.destinations = destinations
+    self.folder = folder
+    self.keychain = keychain
+    self.profiles = profiles
+    self.extensions = extensions
+  }
 }
 
 /// A browser Clair imports from (design D2).
@@ -148,8 +174,15 @@ nonisolated protocol ImportSource: Sendable {
   /// Whether it has something to import on this Mac. Reads only what finding
   /// it needs (D10).
   var isPresent: Bool { get }
+  /// The folder macOS protects, which the user allows Clair to read through
+  /// an open panel before anything in it is read (design D15); nil when
+  /// nothing needs allowing.
+  var accessFolder: URL? { get }
   /// Its profiles, the second step's rows. Reads only their names (D10).
   func profiles() -> [ImportSourceProfile]
+  /// The store extensions of the profiles with these keys, each once, in
+  /// order, for the extensions step (browser-import "Choosing extensions").
+  func storeExtensions(profileKeys: [String]) -> [ImportPlan.Extension]
   /// Reads the source and makes the plan. Runs off the main thread; it may
   /// read the keychain.
   func makePlan(_ context: ImportContext) throws -> ImportPlan

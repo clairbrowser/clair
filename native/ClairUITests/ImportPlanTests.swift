@@ -129,7 +129,7 @@ struct ImportPlanJSONTests {
           favicons: .chromiumDB("/tmp/clair-import/Favicons"),
           extensions: [ImportPlan.Extension(id: "eimadpbcbfnmbkopoojfekhnkhdbieeh", name: "Dark Reader", enabled: true, pinned: true)]),
         ImportPlan.Profile(
-          sourceKey: "Profile 6", sourceName: "Work", destination: .newProfile("Work"),
+          sourceKey: "Profile 6", sourceName: "Work", destination: .named("Work"),
           history: .safariJSON("/tmp/clair-import/History.json"),
           session: ImportPlan.Session(chromiumSessions: "/tmp/clair-import/Sessions", space: "Work"),
           skipped: [ImportSkip(reason: .notFromWebStore, name: "Unpacked")]),
@@ -147,7 +147,7 @@ struct ImportPlanJSONTests {
     let profiles = try #require(json["profiles"] as? [[String: Any]])
     let first = profiles[0]
     #expect((first["destination"] as? [String: String]) == ["profile": "Default"])
-    #expect((profiles[1]["destination"] as? [String: String]) == ["newProfile": "Work"])
+    #expect((profiles[1]["destination"] as? [String: String]) == ["named": "Work"])
 
     let space = try #require((first["spaces"] as? [[String: Any]])?.first)
     #expect(space["icon"] as? String == "😀")

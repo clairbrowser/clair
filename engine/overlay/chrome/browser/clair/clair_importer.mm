@@ -137,7 +137,8 @@ struct PlanExtension {
 
 struct PlanProfile {
   std::string source_name;
-  // Exactly one is set: an existing profile's ID, or a new profile's name.
+  // Exactly one is set: a profile's ID, or the name of the profile to import
+  // into, created when no profile has it.
   std::string existing;
   std::string new_name;
   std::vector<PlanSpace> spaces;
@@ -259,7 +260,7 @@ std::optional<Plan> ParsePlan(const std::string& json) {
     PlanProfile profile;
     profile.source_name = StringOf(*dict, "sourceName");
     profile.existing = StringOf(*destination, "profile");
-    profile.new_name = StringOf(*destination, "newProfile");
+    profile.new_name = StringOf(*destination, "named");
     if (profile.existing.empty() == profile.new_name.empty()) {
       continue;
     }
@@ -716,27 +717,24 @@ class ClairImport {
     }
     const PlanProfile& planned = plan_.profiles[index_];
     Report("profiles");
+    created_ = false;
     if (!planned.existing.empty()) {
       LoadProfile(planned.existing);
       return;
     }
-    ClairProfiles::Get()->Create(
-        FreeProfileName(planned.new_name),
-        base::BindOnce(&ClairImport::LoadProfile, weak_factory_.GetWeakPtr()));
-  }
-
-  // " 2", " 3" and so on until no profile has the name.
-  static std::string FreeProfileName(const std::string& name) {
-    std::set<std::string> taken;
+    // D8 step 1: the profile of that name, so a repeat import merges into it.
+    const std::string name =
+        planned.new_name.empty() ? "Imported" : planned.new_name;
     for (const ClairProfiles::Info& info : ClairProfiles::Get()->List()) {
-      taken.insert(info.name);
+      if (info.name == name) {
+        LoadProfile(info.id);
+        return;
+      }
     }
-    std::string candidate = name.empty() ? "Imported" : name;
-    for (int n = 2; taken.contains(candidate); ++n) {
-      candidate = (name.empty() ? "Imported" : name) + " " +
-                  base::NumberToString(n);
-    }
-    return candidate;
+    created_ = true;
+    ClairProfiles::Get()->Create(
+        name,
+        base::BindOnce(&ClairImport::LoadProfile, weak_factory_.GetWeakPtr()));
   }
 
   void LoadProfile(const std::string& id) {
@@ -804,7 +802,7 @@ class ClairImport {
     Report("sidebar");
     PlanProfile& planned = plan_.profiles[index_];
     // A new profile left with no Space gets one named after it.
-    if (planned.spaces.empty() && !planned.new_name.empty() &&
+    if (planned.spaces.empty() && created_ &&
         ClairSpaceStore::Get()->SpaceCountOf(profile_id_) == 0) {
       planned.spaces.push_back({ProfileName(), "", {}, {}});
     }
@@ -1443,6 +1441,8 @@ class ClairImport {
   size_t index_ = 0;
   raw_ptr<Profile> profile_ = nullptr;
   std::string profile_id_;
+  // Whether the import created the current profile.
+  bool created_ = false;
   // Each planned Space's ID, or empty when it couldn't be made.
   std::vector<std::string> space_ids_;
   // The pins written, with their URLs, for their icons.

@@ -220,6 +220,10 @@ fi
 if [[ -z "$identity" ]]; then
   plist_set ClairNonOfficialPackage bool true
 fi
+# add-browser-import: what macOS's "would like to access data from other
+# apps" prompt says when the import reads another browser's data, such as
+# Chrome's. Without it, macOS blocks the read instead of asking.
+plist_set NSAppDataUsageDescription string "Clair reads data from your other browsers on this Mac only to import it."
 # The type ClairUI's sidebar rows and tiles carry while dragged
 # (SidebarDragItem.type), declared as an exported type must be, as text: a
 # list row dragged with a type that's only data carries a file promise, which
