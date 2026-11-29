@@ -563,10 +563,12 @@ final class FullscreenTests: NativeWindowTestCase {
   }
 
   /// The notice's text, without its key's bars, or "none" when no notice
-  /// shows. The popup's text is its value, as a toast's is.
+  /// shows. The popup's text is its value, as a toast's is. One snapshot,
+  /// which throws rather than fails the test when the notice goes between
+  /// finding it and reading it, as it does when it times out.
   func noticeText(_ browser: Browser) -> String {
-    let notice = notice(browser)
-    return notice.exists ? notice.value as? String ?? "" : "none"
+    guard let snapshot = try? notice(browser).snapshot() else { return "none" }
+    return snapshot.value as? String ?? ""
   }
 
   func waitForNotice(_ browser: Browser, _ label: String) async -> Bool {
