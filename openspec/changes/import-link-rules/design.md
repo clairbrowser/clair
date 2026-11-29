@@ -89,9 +89,9 @@ It reuses `DiaSidebarReader`'s key derivation and in-memory decryption (`rootKey
 
 ### D4. The engine appends them
 
-`clair_importer.mm` handles `linkRules` after every profile's Spaces exist, and before extension installs, which are the slow part:
+`clair_importer.mm` handles `linkRules` once every profile is done, just before the summary. The import runs each profile through all its steps, extension installs included, before the next, so this is the first point at which every profile's Spaces exist. As each profile's Spaces are made, it records them by the plan profile's `sourceKey` and the planned Space's name.
 
-1. For each rule, it finds the plan profile's destination Clair profile (`add-browser-import` D8 step 1), then the Space of that name there. The import has just created or merged it, so a Space of the same name is the one it merged into. A rule that doesn't resolve is skipped.
+1. For each rule, it finds the Clair Space recorded for its plan profile and Space name: the one the import created, or the existing Space of that name it merged into (`add-browser-import` D8 step 2). A rule that doesn't resolve, such as one whose profile couldn't be imported, is skipped, as is one whose text its option doesn't accept (D5).
 2. A rule whose match and text equal an existing Clair rule's, or an earlier imported one's, is counted as already in Clair. Equality uses the texts as D6 reads them, so `example.com` and `example.com ` are the same.
 3. `ClairLinkRuleStore::Append(rules)` adds the rest after the existing ones and saves once. The store's existing checks drop anything invalid.
 4. The summary JSON gains `linkRules` in its imported and already-in-Clair counts. `ImportFlow`'s summary lines gain ("link rule", "link rules").
