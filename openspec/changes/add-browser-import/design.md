@@ -159,7 +159,7 @@ Step 1's cards are a two-column grid of rounded, bordered cards with the app ico
 
 ### D10. Privacy
 
-Each import gets a private folder in the user's temporary directory, mode 0700, for the copies and the unpacked .zip; it's removed when the import ends, and any left by a crash are removed at the next launch. Dia's plaintext never touches the disk (D5). Before Import, Clair reads only what finding sources, labelling their profiles and listing their store extensions needs (`Local State`, Arc's `StorableSidebar.json` existing, Dia's `tabs.db` existing, each profile's `Preferences` and `Secure Preferences`) and the Safari file the user chooses, to check it; everything else, and the keychain, waits for Import. Clair writes nothing to a source, and makes no network request but the Chrome Web Store downloads and the page of the Today tab a new profile's window selects (D8 step 4).
+Each import gets a private folder in the user's temporary directory, mode 0700, for the copies and the unpacked .zip; it's removed when the import ends, and any left by a crash are removed at the next launch. Dia's plaintext never touches the disk (D5). Before Import, Clair reads only what finding sources, labelling their profiles and listing their store extensions needs (`Local State`, Arc's `StorableSidebar.json` existing, Dia's `tabs.db` existing, each profile's `Preferences` and `Secure Preferences`) and the Safari file the user chooses, to check it; everything else, and the keychain, waits for Import. Clair writes nothing to a source, and makes no network request but the Chrome Web Store downloads and the pages of the Today tab or split a new profile's window selects, both panes of a split (D8 step 4).
 
 ### D11. Hiding Chromium's import menu item
 

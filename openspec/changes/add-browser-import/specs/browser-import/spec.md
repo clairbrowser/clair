@@ -312,7 +312,7 @@ Importing from the same source again SHALL NOT duplicate what came over before. 
 - **THEN** the second import adds nothing that the first brought, and its summary says those items were already in Clair
 
 ### Requirement: Import privacy
-Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen Safari file to check it, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and send nothing over the network but Chrome Web Store downloads and the page of a new profile window's selected Today tab. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
+Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen Safari file to check it, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and request nothing but Chrome Web Store downloads and the pages a new profile window's selected Today tab or split shows. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
 
 #### Scenario: Before Import
 - **WHEN** the user opens the dialog, picks Dia and clicks Back
