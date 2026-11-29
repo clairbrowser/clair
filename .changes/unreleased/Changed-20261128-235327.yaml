@@ -1,0 +1,3 @@
+kind: Changed
+body: Choosing a Space's icon opens only the emoji picker, with no text field to type in, and the Space menu offers Remove Space Icon when the Space has an icon.
+time: 2026-11-28T23:53:27.073443-05:00

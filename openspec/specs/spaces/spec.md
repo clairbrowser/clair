@@ -17,15 +17,19 @@ Clair SHALL keep an ordered list of Spaces. Each Space SHALL have a name and an 
 - **THEN** the Spaces "Home", "Work" and "Travel" exist in that order, each with its name and icon
 
 ### Requirement: Space header
-Above the tab list, the sidebar SHALL show the current Space's icon, if it has one, and its name. Right-clicking the header SHALL open a menu offering Change Space Icon…, Rename Space…, Set Profile (`profiles`), then between dividers New Folder (`tab-folders`), then Manage Spaces… and Delete Space. Hovering the header SHALL show a More button (…) at its trailing end, as in Arc, which opens the same menu. An incognito or guest window SHALL show no Space header.
+Above the tab list, the sidebar SHALL show the current Space's icon, if it has one, and its name. Right-clicking the header SHALL open a menu offering Change Space Icon…, Remove Space Icon if it has one, Rename Space…, Set Profile (`profiles`), then between dividers New Folder (`tab-folders`), then Manage Spaces… and Delete Space. Hovering the header SHALL show a More button (…) at its end, as in Arc, which opens the same menu. An incognito or guest window SHALL show no Space header.
 
 #### Scenario: Header shows the Space
 - **WHEN** a window shows the Space "Work", whose icon is 💼
 - **THEN** the sidebar shows 💼 and "Work" above the "New Tab" row
 
 #### Scenario: Header menu
-- **WHEN** the user right-clicks the header
-- **THEN** the menu lists Change Space Icon…, Rename Space…, Set Profile, New Folder, Manage Spaces… and Delete Space, in that order
+- **WHEN** the user right-clicks the header of a Space with an icon
+- **THEN** the menu lists Change Space Icon…, Remove Space Icon, Rename Space…, Set Profile, New Folder, Manage Spaces… and Delete Space, in that order
+
+#### Scenario: Header menu of a Space without an icon
+- **WHEN** the user right-clicks the header of a Space without an icon
+- **THEN** the menu offers no Remove Space Icon
 
 #### Scenario: Incognito window
 - **WHEN** the user opens an incognito window
@@ -103,7 +107,7 @@ Rename Space… SHALL turn the header's name into a field with its text selected
 - **THEN** the Space keeps its earlier name
 
 ### Requirement: Space icon
-Change Space Icon…, and the icon button in the New Space form, SHALL open macOS's emoji picker, and the emoji the user chooses SHALL become the Space's icon. Only one emoji SHALL be kept, and text that isn't an emoji SHALL be ignored. Deleting the icon SHALL leave the Space without one. The header SHALL show the icon before the name, and the switcher SHALL show a Space's icon, or a dot for a Space without one.
+Change Space Icon…, and the icon buttons in the New Space form and Manage Spaces, SHALL open macOS's emoji picker, and the emoji the user chooses SHALL become the Space's icon. Choosing an icon SHALL show no text field: typing SHALL NOT change the icon, and only one emoji SHALL be kept. Delete while choosing, or Remove Space Icon, SHALL remove the icon. The header SHALL show the icon before the name, and the switcher SHALL show a Space's icon, or a dot for a Space without one.
 
 #### Scenario: Choosing an icon
 - **WHEN** the user chooses Change Space Icon… and picks 📚 in the emoji picker
@@ -119,6 +123,10 @@ Change Space Icon…, and the icon button in the New Space form, SHALL open macO
 
 #### Scenario: Removing the icon
 - **WHEN** the user chooses Change Space Icon… and presses Delete
+- **THEN** the header shows the name alone, and the switcher shows a dot for the Space
+
+#### Scenario: Remove Space Icon
+- **WHEN** a Space's icon is 📚 and the user chooses Remove Space Icon in the header's menu
 - **THEN** the header shows the name alone, and the switcher shows a dot for the Space
 
 ### Requirement: Reordering Spaces

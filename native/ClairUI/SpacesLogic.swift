@@ -81,7 +81,7 @@ enum SpacesLogic {
   struct MenuItem: Equatable {
     enum Command: Equatable {
       /// Set Profile is a submenu of `profileMenu(_:checked:)`.
-      case changeIcon, rename, setProfile, newFolder, manage, delete
+      case changeIcon, removeIcon, rename, setProfile, newFolder, manage, delete
     }
 
     let title: String
@@ -100,10 +100,10 @@ enum SpacesLogic {
     showsSpaces ? [.newSpace, .newFolder, .divider, .newTab] : [.newTab]
   }
 
-  /// The header's menu, a nil for each separator: Delete Space is off for the
-  /// only Space.
-  static func headerMenu(spaceCount: Int) -> [MenuItem?] {
-    [
+  /// The header's menu, a nil for each separator: Remove Space Icon only for
+  /// a Space with an icon, and Delete Space off for the only Space.
+  static func headerMenu(spaceCount: Int, hasIcon: Bool) -> [MenuItem?] {
+    var items: [MenuItem?] = [
       MenuItem(title: "Change Space Icon…", command: .changeIcon, isEnabled: true),
       MenuItem(title: "Rename Space…", command: .rename, isEnabled: true),
       MenuItem(title: "Set Profile", command: .setProfile, isEnabled: true),
@@ -115,6 +115,10 @@ enum SpacesLogic {
       nil,
       MenuItem(title: "Delete Space", command: .delete, isEnabled: spaceCount > 1),
     ]
+    if hasIcon {
+      items.insert(MenuItem(title: "Remove Space Icon", command: .removeIcon, isEnabled: true), at: 1)
+    }
+    return items
   }
 
   /// An item of a profile menu: Set Profile, Change Profile and the profile
