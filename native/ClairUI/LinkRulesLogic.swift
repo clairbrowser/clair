@@ -22,22 +22,35 @@ final class LinkRuleValue: NSObject, ClairLinkRule {
 }
 
 extension LinkRuleMatch {
-  /// The match popup's items, in Dia's order.
-  static let menuOrder: [LinkRuleMatch] = [.contains, .exact, .prefix]
+  /// The match popup's items, in Dia 1.58.2's order (import-link-rules D7).
+  static let menuOrder: [LinkRuleMatch] = [.contains, .prefix, .domain]
 
   /// The popup's title for it, as Dia's.
   var title: String {
     switch self {
     case .contains: "URLs containing"
-    case .exact: "this exact URL"
     case .prefix: "URLs starting with"
+    case .domain: "domains matching"
     @unknown default: "URLs containing"
+    }
+  }
+
+  /// The row's field placeholder for it, as Dia's: none for "URLs
+  /// containing".
+  var placeholder: String? {
+    switch self {
+    case .prefix: "https://example.com/path"
+    case .domain: "example.com"
+    default: nil
     }
   }
 }
 
 /// The Link Rules dialog's rows and what Done and Cancel do with them
-/// (add-link-rules design D5). Edits stay here until Done saves them all.
+/// (add-link-rules design D5, import-link-rules D7). Edits stay here until
+/// Done saves them all. A row's text is rewritten as its option keeps it
+/// (`-[ClairHost linkRuleText:forMatch:]`) on choosing an option, on leaving
+/// its field and on Done.
 @MainActor
 @Observable
 final class LinkRulesState {
@@ -64,7 +77,6 @@ final class LinkRulesState {
   static let invalidText = "Enter a valid domain or URL."
   static let duplicate = "Each domain or URL and matching option can only appear once."
   static let noSpace = "Choose a Space for each rule."
-  static let placeholder = "example.com"
   static let removeLabel = "Remove Link Rule"
   static let chooseSpace = "Choose a Space"
 
@@ -90,7 +102,7 @@ final class LinkRulesState {
     self.spaces = spaces
     let rows = host.linkRules.map { Row(id: UUID(), match: $0.match, text: $0.text, spaceID: $0.spaceID) }
     self.rows = rows
-    original = rows.map(Self.saved)
+    original = rows.map { Self.saved($0, host: host) }
   }
 
   // MARK: Showing
@@ -138,12 +150,37 @@ final class LinkRulesState {
     edited()
   }
 
+  /// Choosing an option rewrites the text as that option keeps it. An empty
+  /// field stays empty.
   func setMatch(_ match: LinkRuleMatch, of id: Row.ID) {
-    change(id) { $0.match = match }
+    change(id) { row in
+      row.match = match
+      row.text = kept(row.text, match)
+    }
   }
 
+  /// Typing: the text as typed, rewritten only once the field is left.
   func setText(_ text: String, of id: Row.ID) {
     change(id) { $0.text = text }
+  }
+
+  /// Leaving a row's field (Tab, a click elsewhere, Return) rewrites its text
+  /// as its option keeps it.
+  func finishEditing(_ id: Row.ID) {
+    change(id) { $0.text = kept($0.text, $0.match) }
+  }
+
+  /// Every row's text as its option keeps it: a rewrite counts as an edit
+  /// only when it changes a text.
+  func finishEditing() {
+    for row in rows {
+      finishEditing(row.id)
+    }
+  }
+
+  /// `text` as `match` keeps it. An empty or blank field stays as it is.
+  private func kept(_ text: String, _ match: LinkRuleMatch) -> String {
+    Self.trimmed(text).isEmpty ? text : host.linkRuleText(text, for: match)
   }
 
   func setSpace(_ spaceID: SpaceID, of id: Row.ID) {
@@ -171,9 +208,9 @@ final class LinkRulesState {
   // MARK: Cancel and Done
 
   /// Whether the rows differ from the rules read when the dialog opened, in
-  /// match, trimmed text, Space or order.
+  /// match, text as its option keeps it, Space or order.
   var hasUnsavedEdits: Bool {
-    rows.map(Self.saved) != original
+    rows.map { Self.saved($0, host: host) } != original
   }
 
   /// Whether the cancelling button shows as a red "Discard Changes".
@@ -190,13 +227,16 @@ final class LinkRulesState {
     return false
   }
 
-  /// Done's checks, in order: rows with an empty field are dropped, then
-  /// every text must be valid, every row's Space must exist, and no two rows
-  /// may share a match and text. Returns the rules to save, in order, or nil
-  /// with `error` set to the first failing check's message.
+  /// Done's checks, in order, once every row's text is rewritten as its
+  /// option keeps it, so a row still being edited saves as it would show:
+  /// rows with an empty field are dropped, then every text must be valid for
+  /// its option, every row's Space must exist, and no two rows may share a
+  /// match and text. Returns the rules to save, in order, or nil with `error`
+  /// set to the first failing check's message.
   func validatedRules() -> [LinkRuleValue]? {
+    finishEditing()
     let filled = rows.filter { !Self.trimmed($0.text).isEmpty }
-    if filled.contains(where: { !host.isValidLinkRuleText(Self.trimmed($0.text)) }) {
+    if filled.contains(where: { !host.isValidLinkRuleText(Self.trimmed($0.text), for: $0.match) }) {
       return fail(Self.invalidText)
     }
     if filled.contains(where: { space(of: $0) == nil }) {
@@ -231,7 +271,7 @@ final class LinkRulesState {
     text.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  private static func saved(_ row: Row) -> Saved {
-    Saved(match: row.match, text: trimmed(row.text), spaceID: row.spaceID)
+  private static func saved(_ row: Row, host: any ClairHost) -> Saved {
+    Saved(match: row.match, text: host.linkRuleText(row.text, for: row.match), spaceID: row.spaceID)
   }
 }

@@ -133,6 +133,10 @@ struct ImportPlanJSONTests {
           history: .safariJSON("/tmp/clair-import/History.json"),
           session: ImportPlan.Session(chromiumSessions: "/tmp/clair-import/Sessions", space: "Work"),
           skipped: [ImportSkip(reason: .notFromWebStore, name: "Unpacked")]),
+      ],
+      linkRules: [
+        ImportPlan.LinkRule(match: .contains, text: "meet.google", profile: "Default", space: "Space 2"),
+        ImportPlan.LinkRule(match: .domain, text: "example.com", profile: "Profile 6", space: "Work"),
       ])
   }
 
@@ -182,6 +186,16 @@ struct ImportPlanJSONTests {
     #expect(extensions[0]["id"] as? String == "eimadpbcbfnmbkopoojfekhnkhdbieeh")
     #expect(extensions[0]["enabled"] as? Bool == true)
     #expect(extensions[0]["pinned"] as? Bool == true)
+
+    // import-link-rules D3: app-wide, in order, by profile key and Space name.
+    let rules = try #require(json["linkRules"] as? [[String: String]])
+    #expect(
+      rules == [
+        ["match": "contains", "text": "meet.google", "profile": "Default", "space": "Space 2"],
+        ["match": "domain", "text": "example.com", "profile": "Profile 6", "space": "Work"],
+      ])
+    // A plan without rules sends none.
+    #expect(try object(try ImportPlan(source: "chrome", sourceName: "Chrome", profiles: []).json())["linkRules"] == nil)
   }
 
   @Test func roundTrips() throws {
@@ -193,9 +207,9 @@ struct ImportPlanJSONTests {
     let json = Data(
       """
       {"imported": {"spaces": 2, "favorites": 2, "pinnedTabs": 3, "todayTabs": 5, "bookmarks": 10,
-                    "history": 120, "extensions": 1},
+                    "history": 120, "extensions": 1, "linkRules": 3},
        "alreadyInClair": {"spaces": 0, "favorites": 1, "pinnedTabs": 0, "todayTabs": 0, "bookmarks": 2,
-                          "history": 0, "extensions": 0},
+                          "history": 0, "extensions": 0, "linkRules": 1},
        "skipped": [{"reason": "storeFailed", "name": "Gone Extension"},
                    {"reason": "unreadableData", "name": "History"}]}
       """.utf8)
@@ -203,6 +217,8 @@ struct ImportPlanJSONTests {
     #expect(summary.imported.spaces == 2)
     #expect(summary.imported.history == 120)
     #expect(summary.alreadyInClair.bookmarks == 2)
+    #expect(summary.imported.linkRules == 3)
+    #expect(summary.alreadyInClair.linkRules == 1)
     #expect(
       summary.skipped == [
         ImportSkip(reason: .storeFailed, name: "Gone Extension"), ImportSkip(reason: .unreadableData, name: "History"),

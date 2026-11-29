@@ -86,6 +86,32 @@ nonisolated struct DiaDatabaseBuilder {
   /// Writes `Profile <n>/tabs.db` and `tabs.db-wal` under `userData`, the
   /// main file holding `base` and the log holding `walOnly`.
   static func write(userData: URL, profile: String, secret: Data = secret, base: [String], walOnly: [String]) throws {
+    try write(
+      userData.appending(path: "\(profile)/tabs.db"), label: "profile/\(profile)/tabs", schema: schema, secret: secret,
+      base: base, walOnly: walOnly)
+  }
+
+  /// Writes `external_link_rules.db` and its `-wal` under `userData`, as Dia
+  /// 1.58.2 keeps its link rules (import-link-rules design D2): each row a
+  /// `host`, `match_scope` and `space_id`, the last in the log.
+  static func writeLinkRules(
+    userData: URL, secret: Data = secret, rules: [(host: String, scope: String, space: String)]
+  ) throws {
+    let rows = rules.map { "INSERT INTO external_link_destination_rules VALUES ('\($0.host)', '\($0.scope)', '\($0.space)')" }
+    try write(
+      userData.appending(path: DiaLinkRulesReader.file), label: DiaLinkRulesReader.label, schema: linkRulesSchema,
+      secret: secret, base: Array(rows.dropLast()), walOnly: Array(rows.suffix(1)))
+  }
+
+  static let linkRulesSchema = """
+    CREATE TABLE external_link_destination_rules (
+      host TEXT NOT NULL, match_scope TEXT NOT NULL, space_id TEXT NOT NULL, PRIMARY KEY (host, match_scope));
+    """
+
+  /// Writes `file` and `file-wal`, encrypted with the key of `label`.
+  static func write(
+    _ file: URL, label: String, schema: String, secret: Data, base: [String], walOnly: [String]
+  ) throws {
     let scratch = FileManager.default.temporaryDirectory.appending(path: "ClairDiaPlain-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: scratch) }
@@ -108,12 +134,10 @@ nonisolated struct DiaDatabaseBuilder {
     let walImage = (try? Data(contentsOf: URL(fileURLWithPath: plain.path + "-wal"))) ?? Data()
     sqlite3_close(db)
 
-    let key = DiaSidebarReader.databaseKey(
-      rootKey: DiaSidebarReader.rootKey(secret: secret), label: "profile/\(profile)/tabs")
-    let folder = userData.appending(path: profile)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try encrypt(main: mainImage, key: key).write(to: folder.appending(path: "tabs.db"))
-    try encrypt(wal: walImage, key: key).write(to: folder.appending(path: "tabs.db-wal"))
+    let key = DiaSidebarReader.databaseKey(rootKey: DiaSidebarReader.rootKey(secret: secret), label: label)
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try encrypt(main: mainImage, key: key).write(to: file)
+    try encrypt(wal: walImage, key: key).write(to: URL(fileURLWithPath: file.path + "-wal"))
   }
 
   static let schema = """

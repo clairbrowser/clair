@@ -423,6 +423,74 @@ struct ArcSidebarTests {
   }
 }
 
+// MARK: Arc's routes (import-link-rules design D1, D3)
+
+struct ArcLinkRoutingTests {
+  static let space1 = "EB92A980-8142-4538-8833-D0E799987CE9"
+  static let space2 = "464DAA0F-88C6-4943-972F-4A142F5FEB8E"
+  static let space3 = "490355B8-8B02-45B0-9959-5F0AB748678E"
+
+  private func plan(ticked: Set<String>? = nil, _ change: (ImportFixture) throws -> Void = { _ in }) throws -> ImportPlan {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try change(fixture)
+    var context = try fixture.context(destinations: ["Default": .profile("Default"), "Profile 6": .named("Work")])
+    context.profiles = ticked
+    return try ChromiumFamilySource(.arc, environment: fixture.environment()).makePlan(context)
+  }
+
+  @Test func onlyRoutesToASpaceComeOverInOrder() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let routes = ArcLinkRoutingReader.read(fixture.applicationSupport.appending(path: "Arc/StorableLinkRouting.json"))
+    // Not Most Recent Space, Little Arc, or a match kind other than contains.
+    #expect(
+      routes == [
+        .init(text: "a1.example", spaceID: Self.space1), .init(text: "a3.example", spaceID: Self.space3),
+        .init(text: "a2.example", spaceID: Self.space2),
+      ])
+  }
+
+  @Test func eachOpensInItsSpaceOfItsProfile() throws {
+    #expect(
+      try plan().linkRules == [
+        .init(match: .contains, text: "a1.example", profile: "Default", space: "Space 1"),
+        .init(match: .contains, text: "a3.example", profile: "Profile 6", space: "Space 3"),
+        .init(match: .contains, text: "a2.example", profile: "Default", space: "Space 2"),
+      ])
+  }
+
+  @Test func anUntickedProfilesRoutesStayOut() throws {
+    #expect(try plan(ticked: ["Default"]).linkRules?.map(\.text) == ["a1.example", "a2.example"])
+  }
+
+  @Test func otherConditionsStayOut() {
+    let component = { (kind: String, text: String) -> [String: Any] in
+      ["componentType": ["urlMatch": ["_0": [kind: [:]], "_1": text]]]
+    }
+    let destination: [String: Any] = ["space": ["_0": ["space": ["_0": Self.space1]]]]
+    let json: [String: Any] = [
+      "rules": [
+        ["sourceComponents": [component("contains", "a.example"), component("contains", "b.example")], "destination": destination],
+        ["sourceComponents": [["componentType": ["app": ["_0": "com.apple.mail"]]]], "destination": destination],
+        ["sourceComponents": [component("contains", " ")], "destination": destination],
+        ["sourceComponents": [component("contains", "c.example")], "destination": destination],
+      ]
+    ]
+    #expect(ArcLinkRoutingReader.read(json) == [.init(text: "c.example", spaceID: Self.space1)])
+  }
+
+  @Test func missingOrUnreadableRoutesBringNone() throws {
+    let path = "Arc/StorableLinkRouting.json"
+    let missing = try plan { try FileManager.default.removeItem(at: $0.applicationSupport.appending(path: path)) }
+    #expect(missing.linkRules == nil)
+    #expect(missing.profiles[0].spaces.count == 2)
+    let unreadable = try plan { try Data("{".utf8).write(to: $0.applicationSupport.appending(path: path)) }
+    #expect(unreadable.linkRules == nil)
+    #expect(unreadable.profiles.flatMap(\.skipped).allSatisfy { $0.reason != .sidebarUnreadable })
+  }
+}
+
 // MARK: Dia's sidebar (design D5)
 
 @Suite(.serialized)
@@ -538,6 +606,89 @@ struct DiaSidebarTests {
     #expect(after.subtracting(before).isEmpty)
     #expect(try FileManager.default.contentsOfDirectory(atPath: profileFolder.path).sorted() == profileBefore)
     #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.temporary.path).isEmpty)
+  }
+
+  // MARK: Dia's link rules (import-link-rules design D2, D3)
+
+  /// Every scope, the shared folder's two Spaces, a scope Clair doesn't know,
+  /// a Space in no ticked profile, and a rule committed only to the log.
+  static func writeLinkRules(_ fixture: ImportFixture, secret: Data = B.secret) throws {
+    try B.writeLinkRules(
+      userData: fixture.applicationSupport.appending(path: "Dia/User Data"), secret: secret,
+      rules: [
+        ("d1.example", "url_contains", "s1"),
+        ("https://d2.example/start", "url_starts_with", "s2"),
+        ("d3.example", "host_and_subdomains", "s1"),
+        ("d6.example", "exact_host", "s2"),
+        ("d7.example", "url_regex", "s1"),
+        ("d9.example", "url_contains", "s9"),
+        ("d5.example", "url_contains", "s2"),
+      ])
+  }
+
+  @Test func rulesComeOverWithTheirOptionInDiasOrder() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try Self.write(fixture)
+    try Self.writeLinkRules(fixture)
+    #expect(
+      try plan(secret: B.secret, fixture: fixture).linkRules == [
+        .init(match: .contains, text: "d1.example", profile: "Profile 4", space: "Profile 2"),
+        .init(match: .prefix, text: "https://d2.example/start", profile: "Profile 4", space: "Profile 3"),
+        .init(match: .domain, text: "d3.example", profile: "Profile 4", space: "Profile 2"),
+        .init(match: .domain, text: "d6.example", profile: "Profile 4", space: "Profile 3"),
+        .init(match: .contains, text: "d5.example", profile: "Profile 4", space: "Profile 3"),
+      ])
+  }
+
+  @Test func anUntickedProfilesRulesStayOut() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try Self.write(fixture)
+    try Self.writeLinkRules(fixture)
+    let userData = fixture.applicationSupport.appending(path: "Dia/User Data")
+    try B.write(userData: userData, profile: "Profile 5", base: [B.space("s9", "Elsewhere", created: "2026-11-03 10:00:00")], walOnly: [])
+    try Data(
+      #"{"profile": {"info_cache": {"Profile 4": {"name": "Profile 2 (sharing data with 3)"}, "Profile 5": {"name": "Profile 5"}}}}"#
+        .utf8
+    ).write(to: userData.appending(path: "Local State"))
+    let dia = ChromiumFamilySource(.dia, environment: fixture.environment())
+    let keychain = FixedKeychain(secret: B.secret)
+    var context = try fixture.context(keychain: keychain)
+    #expect(try dia.makePlan(context).linkRules?.last == .init(match: .contains, text: "d5.example", profile: "Profile 4", space: "Profile 3"))
+    #expect(try dia.makePlan(context).linkRules?.contains { $0.space == "Elsewhere" } == true)
+    context.profiles = ["Profile 4"]
+    let ticked = try dia.makePlan(context)
+    #expect(ticked.linkRules?.count == 5)
+    #expect(ticked.linkRules?.allSatisfy { $0.profile == "Profile 4" } == true)
+  }
+
+  @Test func unreadableRulesBringNoneAndTheRestComesOver() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try Self.write(fixture)
+    // A database of another key, as when Dia changes its label.
+    try Self.writeLinkRules(fixture, secret: Data("another".utf8))
+    let plan = try plan(secret: B.secret, fixture: fixture)
+    #expect(plan.linkRules == nil)
+    #expect(plan.profiles.first?.spaces.count == 2)
+    #expect(plan.profiles.first?.skipped.isEmpty == true)
+  }
+
+  @Test func aDeniedKeychainBringsNoRules() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try Self.write(fixture)
+    try Self.writeLinkRules(fixture)
+    #expect(try plan(secret: nil, fixture: fixture).linkRules == nil)
+  }
+
+  @Test func diasScopes() {
+    #expect(DiaLinkRulesReader.match("url_contains") == .contains)
+    #expect(DiaLinkRulesReader.match("url_starts_with") == .prefix)
+    #expect(DiaLinkRulesReader.match("host_and_subdomains") == .domain)
+    #expect(DiaLinkRulesReader.match("exact_host") == .domain)
+    #expect(DiaLinkRulesReader.match("url_regex") == nil)
   }
 }
 
