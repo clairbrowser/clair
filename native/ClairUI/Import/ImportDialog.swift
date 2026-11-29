@@ -239,23 +239,30 @@ private struct ItemLabel: View {
   }
 }
 
-/// A line per source profile: "Import <profile> into <popup>".
+/// Where each source profile goes: a grid under "From" and "Into", a row per
+/// profile with its name and its popup. Whole strings and a grid, rather than
+/// a sentence around the popup, so it can be translated in any word order.
 private struct ProfileRows: View {
   @Bindable var flow: ImportFlow
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+      GridRow {
+        Text("From")
+        Text("Into")
+      }
+      .font(.system(size: 12, weight: .semibold))
+      .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
       ForEach(Array(flow.rows.enumerated()), id: \.offset) { index, row in
-        HStack(spacing: 6) {
-          Text("Import")
+        GridRow(alignment: .firstTextBaseline) {
+          // A source's names aren't Clair's to shorten: a long one wraps.
           Text(row.profile.name)
-            .fontWeight(.semibold)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .layoutPriority(-1)
-          Text("into")
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
           Picker(
-            "Import into",
+            "Import \(row.profile.name) into",
             selection: Binding(get: { flow.rows[index].destination }, set: { flow.setDestination($0, forRow: index) })
           ) {
             ForEach(flow.profiles, id: \.id) { profile in
@@ -269,7 +276,6 @@ private struct ProfileRows: View {
           .fixedSize()
           .accessibilityIdentifier("clair.importDestination.\(index)")
         }
-        .font(.system(size: 13))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("clair.importRow.\(index)")
       }
