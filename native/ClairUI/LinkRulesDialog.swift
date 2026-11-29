@@ -150,15 +150,22 @@ struct LinkRulesList: View {
     // (import-link-rules D7): focus moving to another row's field or away...
     .onChange(of: focusedField) { old, _ in
       if let old {
-        state.finishEditing(old)
+        Self.afterTheField { state.finishEditing(old) }
       }
     }
     // ...or Tab back into the same field, the only one in the key view loop,
     // which ends its editing without moving focus. Rows already left are in
     // their kept form, so rewriting them all changes only the edited one.
     .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidEndEditingNotification)) { _ in
-      state.finishEditing()
+      Self.afterTheField { state.finishEditing() }
     }
+  }
+
+  /// Runs `rewrite` on the next turn of the main actor: the field may still
+  /// write its last text into the row as its editing ends, which would undo
+  /// a rewrite made now.
+  private static func afterTheField(_ rewrite: @escaping @MainActor () -> Void) {
+    Task { @MainActor in rewrite() }
   }
 
   private var rows: some View {
