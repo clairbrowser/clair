@@ -190,6 +190,13 @@ Import SHALL show the import's progress in the dialog, with no buttons, until ev
 - **WHEN** a source's sidebar data can't be read, for example after the source changed its format
 - **THEN** everything else is imported
 
+### Requirement: A failed import
+When nothing came over because the import, or each of its profiles, couldn't run, the summary SHALL be titled "Import Failed" and say "Clair couldn't import your data from <browser>. Try again." in place of the counts, with the same Done button.
+
+#### Scenario: Failed import
+- **WHEN** the import can't run, for example because Safari's export was deleted after it was chosen
+- **THEN** the dialog shows "Import Failed" and "Clair couldn't import your data from Safari. Try again.", with Done
+
 ### Requirement: Spaces from an import
 Each Space of an Arc or Dia profile SHALL come over as a Space of the Clair profile it imports into ("Where profiles go"), after the existing Spaces, with its name and, from Arc, its emoji icon. Each of Dia's "profiles" SHALL be a Space, and each Chrome profile SHALL be one Space named after it. A Space whose name matches one in that Clair profile SHALL merge into it. Colours and themes SHALL NOT come over.
 

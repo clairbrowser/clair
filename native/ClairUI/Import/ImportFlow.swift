@@ -145,6 +145,7 @@ final class ImportFlow {
   static let diaNote = "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain."
   static let wrongFile = "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to."
   static let summaryTitle = "Import Complete"
+  static let failedTitle = "Import Failed"
   /// Where Safari's export goes when Clair has several profiles.
   static let safariProfileName = "Safari"
 
@@ -359,7 +360,7 @@ final class ImportFlow {
     case .details: "Import from \(source.name)"
     case .extensions: Self.extensionsTitle
     case .importing: "Importing your data from \(source.name)…"
-    case .summary: Self.summaryTitle
+    case .summary: failed ? Self.failedTitle : Self.summaryTitle
     }
   }
 
@@ -404,11 +405,22 @@ final class ImportFlow {
     }
   }
 
+  /// Whether nothing came over because the import, or each of its profiles,
+  /// couldn't run (browser-import "Importing and its summary").
+  var failed: Bool {
+    guard let summary else { return false }
+    return summary.imported.isEmpty && summary.alreadyInClair.isEmpty
+      && summary.skipped.contains { $0.reason == .importFailed }
+  }
+
   /// The summary's lines, each with its symbol: a count per kind imported,
   /// in the second step's order and with its icon, then what was already in
-  /// Clair, with a checkmark.
+  /// Clair, with a checkmark; or, when the import failed, a line saying so.
   var summaryRows: [(symbol: String, text: String)] {
     guard let summary else { return [] }
+    if failed {
+      return [("exclamationmark.triangle", "Clair couldn't import your data from \(source.name). Try again.")]
+    }
     let kinds: [(ImportItemKind, KeyPath<ImportSummary.Counts, Int>, String, String)] = [
       (.spaces, \.spaces, "Space", "Spaces"),
       (.favorites, \.favorites, "favorite", "favorites"),

@@ -349,6 +349,22 @@ struct ImportFlowTests {
     #expect(flow.summary?.skipped.last?.name == "Gone")
   }
 
+  @Test func aProfileThatFailedBesideOneThatRanIsStillComplete() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    host.importSummary = ImportSummary(
+      imported: .init(bookmarks: 2), skipped: [ImportSkip(reason: .importFailed, name: "Work")])
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    flow.proceed()
+    await flow.importTask?.value
+    #expect(!flow.failed)
+    #expect(flow.title == "Import Complete")
+    #expect(flow.summaryLines.contains("2 bookmarks"))
+  }
+
   @Test func untickedProfilesAndExtensionsStayOut() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -404,6 +420,10 @@ struct ImportFlowTests {
     await flow.importTask?.value
     #expect(host.importPlans.isEmpty)
     #expect(flow.summary?.skipped == [ImportSkip(reason: .importFailed, name: "Safari")])
+    #expect(flow.title == "Import Failed")
+    #expect(flow.summaryLines == ["Clair couldn't import your data from Safari. Try again."])
+    #expect(flow.summaryRows.map(\.symbol) == ["exclamationmark.triangle"])
+    #expect(flow.defaultButtonTitle == "Done")
     // Its private folder is gone.
     #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.temporary.path).isEmpty)
   }
