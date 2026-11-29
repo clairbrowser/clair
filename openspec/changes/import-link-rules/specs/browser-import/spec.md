@@ -64,7 +64,7 @@ Import SHALL show the import's progress in the dialog, with no buttons, until ev
 ## ADDED Requirements
 
 ### Requirement: Link rules from an import
-An import from Arc or Dia SHALL bring the source's link rules whose Space comes over from a ticked profile ("Spaces from an import"), each opening links in the Clair Space its source Space imported into. They SHALL follow Clair's existing rules, in the source's order, so Clair's own rules keep winning. A rule whose Space belongs to an unticked profile SHALL NOT come over.
+An import from Arc or Dia SHALL bring the source's link rules whose Space comes over from a ticked profile ("Spaces from an import"), each opening links in the Clair Space its source Space imported into. They SHALL follow Clair's existing rules, in the source's order, so Clair's own rules keep winning. A rule whose Space belongs to an unticked profile, or whose text Clair wouldn't accept for its match option (`link-rules`), SHALL NOT come over.
 
 #### Scenario: Rules after Clair's own
 - **WHEN** Clair has a rule opening URLs containing `meet.google` in Home, and Dia's rules open URLs containing `d1.example` in Profile 1, then domains matching `d3.example` in Work
@@ -73,6 +73,10 @@ An import from Arc or Dia SHALL bring the source's link rules whose Space comes 
 #### Scenario: Unticked profile
 - **WHEN** Arc's rule opens URLs containing `example.com` in Space 3 of Arc's profile "Work", and the user imports Arc with "Work" unticked
 - **THEN** no rule for `example.com` comes over
+
+#### Scenario: A text Clair doesn't accept
+- **WHEN** Arc has a route "URL contains `?utm_source=email`, open in Space 1", which isn't a valid domain or URL
+- **THEN** no rule for it comes over, and the rest of the import goes on
 
 #### Scenario: A merged Space
 - **WHEN** Clair's profile "Your Arc" already has a Space "Space 1", and Arc's rule opens URLs containing `example.com` in its "Space 1"
