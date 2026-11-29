@@ -78,6 +78,9 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
     input.isEditable = false
     input.isSelectable = false
     input.cell?.usesSingleLineMode = true
+    // The picker points at the insertion point: centered, it points at the
+    // icon.
+    input.alignment = .center
     input.delegate = self
     input.setAccessibilityElement(false)
     input.translatesAutoresizingMaskIntoConstraints = false
