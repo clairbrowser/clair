@@ -134,8 +134,11 @@
     (void)std::string(rule.text.UTF8String);
   }
 }
-- (BOOL)isValidLinkRuleText:(NSString*)text {
+- (BOOL)isValidLinkRuleText:(NSString*)text forMatch:(ClairLinkRuleMatch)match {
   return text.length > 0;
+}
+- (NSString*)linkRuleText:(NSString*)text forMatch:(ClairLinkRuleMatch)match {
+  return text;
 }
 @synthesize warnsBeforeQuitting = _warnsBeforeQuitting;
 - (void)quitWithoutWarning {
@@ -217,12 +220,14 @@
   [host setPinnedURL:[NSURL URLWithString:@"https://example.com/"] forPin:pin];
   // The pinned split calls (add-split-view design D10).
   [host separatePinnedSplit:@(std::string("0e4b2a10-0000-4000-8000-000000000000").c_str())];
-  // The link rule calls (add-link-rules design D4).
+  // The link rule calls (add-link-rules design D4, import-link-rules D6).
   XCTAssertEqual(host.linkRules.count, 0u);
   [host replaceLinkRules:@[ [[ObjCxxLinkRule alloc] init] ]];
-  XCTAssertTrue([host isValidLinkRuleText:@"example.com"]);
-  std::string matches[] = {"contains", "exact", "prefix"};
-  XCTAssertEqual(matches[ClairLinkRuleMatchExact], "exact");
+  XCTAssertTrue([host isValidLinkRuleText:@"example.com" forMatch:ClairLinkRuleMatchDomain]);
+  XCTAssertEqual(std::string([host linkRuleText:@"example.com" forMatch:ClairLinkRuleMatchPrefix].UTF8String),
+                 "example.com");
+  std::string matches[] = {"contains", "prefix", "domain"};
+  XCTAssertEqual(matches[ClairLinkRuleMatchDomain], "domain");
   ClairBrowserID browser = 7;
   XCTAssertEqual(browser, 7);
 }

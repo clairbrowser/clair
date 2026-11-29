@@ -30,9 +30,10 @@ constexpr char kMatchKey[] = "match";
 constexpr char kTextKey[] = "text";
 constexpr char kSpaceKey[] = "space";
 
+// import-link-rules D5: "exact", from before "domain", is no longer read.
 constexpr char kContains[] = "contains";
-constexpr char kExact[] = "exact";
 constexpr char kPrefix[] = "prefix";
+constexpr char kDomain[] = "domain";
 
 // Longer texts are dropped as invalid.
 constexpr size_t kMaxTextLength = 2048;
@@ -41,11 +42,11 @@ std::optional<LinkRuleMatch> MatchFromString(std::string_view match) {
   if (match == kContains) {
     return LinkRuleMatch::kContains;
   }
-  if (match == kExact) {
-    return LinkRuleMatch::kExact;
-  }
   if (match == kPrefix) {
     return LinkRuleMatch::kPrefix;
+  }
+  if (match == kDomain) {
+    return LinkRuleMatch::kDomain;
   }
   return std::nullopt;
 }
@@ -54,10 +55,10 @@ const char* MatchToString(LinkRuleMatch match) {
   switch (match) {
     case LinkRuleMatch::kContains:
       return kContains;
-    case LinkRuleMatch::kExact:
-      return kExact;
     case LinkRuleMatch::kPrefix:
       return kPrefix;
+    case LinkRuleMatch::kDomain:
+      return kDomain;
   }
   return kContains;
 }
@@ -96,9 +97,16 @@ std::string ComparisonForm(const GURL& url, bool scheme_free) {
   return spec;
 }
 
+// Whether `text` holds nothing but a host: none of the characters that
+// start a scheme, port, path, query, fragment or user, nor an escape.
+bool IsHostAlone(std::string_view text) {
+  return text.find_first_of(":/\\?#@%") == std::string_view::npos;
+}
+
 }  // namespace
 
-std::optional<LinkRuleURL> ReadLinkRuleText(std::string_view text) {
+std::optional<LinkRuleURL> ReadLinkRuleText(std::string_view text,
+                                            LinkRuleMatch match) {
   const std::string trimmed = Trim(text);
   if (trimmed.empty() || trimmed.size() > kMaxTextLength ||
       base::UTF8ToUTF16(trimmed).find_first_of(base::kWhitespaceUTF16) !=
@@ -106,8 +114,24 @@ std::optional<LinkRuleURL> ReadLinkRuleText(std::string_view text) {
     return std::nullopt;
   }
   LinkRuleURL read;
-  read.scheme_free = !HasScheme(trimmed);
-  read.url = GURL(read.scheme_free ? "https://" + trimmed : trimmed);
+  if (match == LinkRuleMatch::kDomain) {
+    // GURL lowercases the host and converts an IDN to its ASCII form.
+    if (!IsHostAlone(trimmed)) {
+      return std::nullopt;
+    }
+    read.url = GURL("https://" + trimmed);
+    if (!read.url.is_valid() || read.url.host().empty() ||
+        read.url.HostIsIPAddress()) {
+      return std::nullopt;
+    }
+    return read;
+  }
+  const bool has_scheme = HasScheme(trimmed);
+  // Only "URLs containing" matches either scheme: a "URLs starting with" text
+  // always has one, https:// when it was left out (link-rules "Texts without
+  // a scheme").
+  read.scheme_free = match == LinkRuleMatch::kContains && !has_scheme;
+  read.url = GURL(has_scheme ? trimmed : "https://" + trimmed);
   if (!read.url.is_valid() || !read.url.SchemeIsHTTPOrHTTPS() ||
       !read.url.has_host() || read.url.host().empty()) {
     return std::nullopt;
@@ -115,24 +139,58 @@ std::optional<LinkRuleURL> ReadLinkRuleText(std::string_view text) {
   return read;
 }
 
+std::string LinkRuleText(std::string_view text, LinkRuleMatch match) {
+  const std::string trimmed = Trim(text);
+  switch (match) {
+    case LinkRuleMatch::kContains:
+      return trimmed;
+    case LinkRuleMatch::kPrefix: {
+      // The canonical spec: a lowercase host, and a bare domain's "/".
+      const std::optional<LinkRuleURL> read =
+          ReadLinkRuleText(trimmed, LinkRuleMatch::kPrefix);
+      return read ? read->url.spec() : trimmed;
+    }
+    case LinkRuleMatch::kDomain: {
+      if (ReadLinkRuleText(trimmed, LinkRuleMatch::kDomain)) {
+        return trimmed;
+      }
+      const std::optional<LinkRuleURL> read =
+          ReadLinkRuleText(trimmed, LinkRuleMatch::kContains);
+      return read ? std::string(read->url.host()) : trimmed;
+    }
+  }
+  return trimmed;
+}
+
 bool LinkRuleMatches(const LinkRule& rule, const GURL& link) {
   if (!link.is_valid() || !link.SchemeIsHTTPOrHTTPS()) {
     return false;
   }
-  const std::optional<LinkRuleURL> read = ReadLinkRuleText(rule.text);
+  const std::optional<LinkRuleURL> read =
+      ReadLinkRuleText(rule.text, rule.match);
   if (!read) {
     return false;
   }
-  const std::string form = ComparisonForm(link, read->scheme_free);
   switch (rule.match) {
     case LinkRuleMatch::kContains:
       // The raw text, so a part of a host such as "meet.google" matches.
-      return base::ToLowerASCII(form).find(base::ToLowerASCII(
-                 Trim(rule.text))) != std::string::npos;
-    case LinkRuleMatch::kExact:
-      return form == ComparisonForm(read->url, read->scheme_free);
+      return base::ToLowerASCII(ComparisonForm(link, read->scheme_free))
+                 .find(base::ToLowerASCII(Trim(rule.text))) !=
+             std::string::npos;
     case LinkRuleMatch::kPrefix:
-      return form.starts_with(ComparisonForm(read->url, read->scheme_free));
+      // GURL gives a bare domain its "/", so https://example.com doesn't
+      // match https://example.com.evil.net.
+      return ComparisonForm(link, false)
+          .starts_with(ComparisonForm(read->url, false));
+    case LinkRuleMatch::kDomain: {
+      // The domain or a subdomain: DomainIs wants a "." before the domain,
+      // so notgoogle.com isn't google.com.
+      std::string_view domain = read->url.host();
+      if (domain.ends_with('.')) {
+        domain.remove_suffix(1);
+      }
+      return !domain.empty() && link.DomainIs(domain);
+    }
   }
   return false;
 }
@@ -162,8 +220,11 @@ std::vector<LinkRule> ClairLinkRuleStore::Valid(std::vector<LinkRule> rules) {
   std::vector<LinkRule> valid;
   std::set<std::pair<LinkRuleMatch, std::string>> seen;
   for (LinkRule& rule : rules) {
-    rule.text = Trim(rule.text);
-    if (!ReadLinkRuleText(rule.text) || !spaces->Contains(rule.space) ||
+    // As the dialog shows it, so a "URLs starting with" text from before
+    // import-link-rules gains its https:// (D5), and repeats compare alike.
+    rule.text = LinkRuleText(rule.text, rule.match);
+    if (!ReadLinkRuleText(rule.text, rule.match) ||
+        !spaces->Contains(rule.space) ||
         !seen.insert({rule.match, rule.text}).second) {
       continue;
     }
@@ -237,6 +298,17 @@ void ClairLinkRuleStore::Replace(std::vector<LinkRule> rules) {
     used.insert(rule.id);
   }
   rules_ = std::move(valid);
+  Save();
+}
+
+void ClairLinkRuleStore::Append(std::vector<LinkRule> rules) {
+  std::vector<LinkRule> all = rules_;
+  for (LinkRule& rule : rules) {
+    rule.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+    all.push_back(std::move(rule));
+  }
+  // The existing rules come first, so a repeat drops the appended one.
+  rules_ = Valid(std::move(all));
   Save();
 }
 

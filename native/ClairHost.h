@@ -368,7 +368,8 @@ NS_SWIFT_NAME(ClairHost)
 // first Space. Ignored for a profile no Space uses.
 - (void)openURL:(NSURL *)url inProfile:(ClairProfileID)profileID NS_SWIFT_NAME(open(_:inProfile:));
 
-// --- Link rules (add-link-rules design D1, D3 and D4) ---
+// --- Link rules (add-link-rules design D1, D3 and D4; import-link-rules D5,
+// D6) ---
 // The rules that send links from other apps to a Space, app-wide and kept in
 // Chromium's Local State. Chromium matches every http or https link that
 // macOS hands it from outside against them, in order, and opens a matching
@@ -379,14 +380,28 @@ NS_SWIFT_NAME(ClairHost)
 // Every rule, in order.
 @property(nonatomic, readonly, copy) NSArray<id<ClairLinkRule>> *linkRules;
 // Replaces every rule with `rules`, in their order, copying each one's
-// properties. A rule with an unknown match, a text that -isValidLinkRuleText:
-// rejects or an unknown Space is dropped, as is one repeating an earlier
-// rule's match and text.
+// properties. A rule with an unknown match, a text that
+// -isValidLinkRuleText:forMatch: rejects or an unknown Space is dropped, as is
+// one repeating an earlier rule's match and text.
 - (void)replaceLinkRules:(NSArray<id<ClairLinkRule>> *)rules NS_SWIFT_NAME(replaceLinkRules(_:));
-// Whether `text` can be a rule's text (D3): once trimmed, it is not empty,
-// holds no whitespace, and reads, with "https://" in front when it has no
-// scheme, as a valid http or https URL with a host.
-- (BOOL)isValidLinkRuleText:(NSString *)text NS_SWIFT_NAME(isValidLinkRuleText(_:));
+// Whether `text` can be the text of a rule matching as `match` says
+// (import-link-rules D5). Once trimmed, it is not empty and holds no
+// whitespace, and then:
+// - Contains, Prefix: it reads, with "https://" in front when it has no
+//   scheme, as a valid http or https URL with a host.
+// - Domain: it is a host alone, with no scheme, port, path, query or user, and
+//   not an IP address.
+- (BOOL)isValidLinkRuleText:(NSString *)text
+                   forMatch:(ClairLinkRuleMatch)match NS_SWIFT_NAME(isValidLinkRuleText(_:for:));
+// `text` as a rule matching as `match` keeps it (import-link-rules D6), which
+// the Link Rules dialog shows on choosing an option or leaving the field:
+// - Prefix: "https://" in front when it has no scheme, then canonicalised, so
+//   a bare domain gains a trailing "/".
+// - Domain: a text that reads as a URL becomes its host; a valid domain stays.
+// Otherwise, or when the text doesn't read, it is returned trimmed and
+// unchanged.
+- (NSString *)linkRuleText:(NSString *)text
+                  forMatch:(ClairLinkRuleMatch)match NS_SWIFT_NAME(linkRuleText(_:for:));
 
 // --- App settings ---
 
@@ -798,14 +813,16 @@ NS_SWIFT_NAME(ClairProfile)
 @end
 
 // How a link rule matches a link's URL, ignoring its fragment
-// (add-link-rules design D3).
+// (add-link-rules design D3, import-link-rules D5).
 typedef NS_ENUM(NSInteger, ClairLinkRuleMatch) {
   // "URLs containing": the URL contains the text, ignoring case.
   ClairLinkRuleMatchContains = 0,
-  // "this exact URL": the URL is the text, read as a URL.
-  ClairLinkRuleMatchExact = 1,
-  // "URLs starting with": the URL starts with the text, read as a URL.
-  ClairLinkRuleMatchPrefix = 2,
+  // "URLs starting with": the URL starts with the text, read as a URL with its
+  // scheme.
+  ClairLinkRuleMatchPrefix = 1,
+  // "domains matching": the URL's host is the domain or one of its
+  // subdomains, over http or https.
+  ClairLinkRuleMatchDomain = 2,
 } NS_SWIFT_NAME(LinkRuleMatch);
 
 // A link rule (add-link-rules design D4): links from other apps that match
@@ -815,7 +832,7 @@ NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairLinkRule)
 @protocol ClairLinkRule <NSObject>
 @property(nonatomic, readonly) ClairLinkRuleMatch match;
-// As the user typed it, trimmed: a domain or URL, with or without a scheme.
+// As -linkRuleText:forMatch: keeps it, trimmed: a domain or URL.
 @property(nonatomic, readonly, copy) NSString *text;
 @property(nonatomic, readonly, copy) ClairSpaceID spaceID;
 @end
