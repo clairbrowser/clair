@@ -37,19 +37,31 @@ extension Browser {
     try require(shown, "Continue didn't show \(name)'s step: \(dialogTitle ?? "no title")")
   }
 
-  /// Chooses `title` in a row's "Import into" popup.
-  func setImportDestination(row: Int, to title: String) throws {
-    let popup = importElement("clair.importDestination.\(row)")
-    try require(popup.waitForExistence(timeout: 10), "There's no row \(row)")
-    popup.click()
-    let item = ui.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
-      .first { $0.isHittable }
-    try require(item != nil, "Row \(row)'s popup has no \(title)")
-    item?.click()
+  /// Continue on the profiles step, to the extensions step, when the ticked
+  /// profiles have store extensions.
+  func continueToExtensions() async throws {
+    let button = dialogButton("clair.dialogDefault")
+    try require(button.label == "Continue", "The default button reads \(button.label), not Continue")
+    button.click()
+    let shown = await waitForDialogTitle("Import your extensions")
+    try require(shown, "Continue didn't show the extensions step: \(dialogTitle ?? "no title")")
   }
 
-  /// Clicks Import and waits for the summary; returns its counts.
+  /// Ticks or unticks a checkbox of the dialog.
+  func setImportCheckbox(_ identifier: String, to ticked: Bool) throws {
+    let box = importElement(identifier)
+    try require(box.waitForExistence(timeout: 10), "There's no \(identifier)")
+    if ((box.value as? NSNumber)?.boolValue ?? false) != ticked {
+      box.click()
+    }
+  }
+
+  /// Clicks Import, after Continue when the ticked profiles have extensions,
+  /// which stay unticked, and waits for the summary; returns its counts.
   func runImport(seconds: TimeInterval = 240) async throws -> String {
+    if dialogButton("clair.dialogDefault").label == "Continue" {
+      try await continueToExtensions()
+    }
     let button = dialogButton("clair.dialogDefault")
     try require(button.label == "Import", "The default button reads \(button.label), not Import")
     button.click()
@@ -168,14 +180,16 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Esc didn't close the dialog")
   }
 
-  /// Arc into the shown profile and a new one, then again into the same ones
-  /// (task 5.2).
+  /// Arc's profiles into new profiles of their names, then again into the
+  /// same ones (task 5.2).
   func testArcImportAndImportingAgain() async throws {
     try home.addArc()
     let browser = try await start()
     try browser.openImportDialog()
     try await browser.chooseImportSource("arc", named: "Arc")
     XCTAssertTrue(browser.importElement("clair.importItem.spaces").exists)
+    XCTAssertTrue(browser.importElement("clair.importProfile.0").exists)
+    XCTAssertTrue(browser.importElement("clair.importProfile.1").exists)
     let counts = try await browser.runImport()
     for count in ["3 Spaces", "3 favorites", "3 pinned tabs", "8 Today tabs", "2 bookmarks", "1 history entry"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
@@ -190,11 +204,9 @@ final class ImportTests: NativeWindowTestCase {
       XCTAssertTrue(targets.contains { $0.contains(page) }, "There's no Today tab of \(page): \(targets)")
     }
 
-    // The history page is suggested in the new profile's Space.
-    // Again into the same profiles: nothing new.
+    // Again: into the profiles the first import created, with nothing new.
     try browser.openImportDialog()
     try await browser.chooseImportSource("arc", named: "Arc")
-    try browser.setImportDestination(row: 1, to: "Work")
     let again = try await browser.runImport()
     for count in ["0 Spaces", "0 favorites", "0 pinned tabs", "0 Today tabs", "0 bookmarks", "0 history entries"] {
       XCTAssertTrue(again.contains(count), "The second import says \(again), not \(count)")
@@ -205,6 +217,7 @@ final class ImportTests: NativeWindowTestCase {
     try await browser.quit()
     let profiles = try browser.profileNames()
     XCTAssertEqual(profiles.values.filter { $0.hasPrefix("Work") }, ["Work"], "Profiles: \(profiles)")
+    XCTAssertEqual(profiles.values.filter { $0.hasPrefix("Your Arc") }, ["Your Arc"], "Profiles: \(profiles)")
     let work = try XCTUnwrap(profiles.first { $0.value == "Work" }?.key)
     let spaces = try browser.spaceRecords().values
     XCTAssertEqual(spaces.filter { $0["name"] as? String == "Space 1" }.count, 1)
@@ -233,9 +246,8 @@ final class ImportTests: NativeWindowTestCase {
     try browser.openImportDialog()
     try await browser.chooseImportSource("dia", named: "Dia")
     XCTAssertTrue(browser.importElement("clair.importPrivacyNote").exists, "Dia's step has no privacy note")
-    let row = browser.importElement("clair.importRow.0")
+    let row = browser.importElement("clair.importProfile.0")
     XCTAssertTrue(row.label.contains("Profile 2, Profile 3") || row.staticTexts["Profile 2, Profile 3"].exists)
-    try browser.setImportDestination(row: 0, to: "New Profile")
     let counts = try await browser.runImport()
     for count in ["2 Spaces", "1 favorite", "1 pinned tab", "4 Today tabs"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
@@ -260,7 +272,8 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(leftoverFolders(), [])
   }
 
-  /// Safari's export, chosen through the file panel (task 5.2).
+  /// Safari's export, chosen through the file panel, into Clair's only
+  /// profile (task 5.2).
   func testSafariImport() async throws {
     let zip = try home.safariExport()
     let browser = try await start()
@@ -313,6 +326,8 @@ final class ImportTests: NativeWindowTestCase {
     try await browser.quit()
     let pins = try browser.pinRecords().values
     XCTAssertFalse(pins.contains { $0["profile"] != nil }, "Safari's Favorites became Clair favorites")
+    let profiles = try browser.profileNames()
+    XCTAssertEqual(profiles.count, 1, "Safari's import made a profile: \(profiles)")
   }
 
   /// Chrome's last session (task 5.2, design D13).
@@ -322,7 +337,6 @@ final class ImportTests: NativeWindowTestCase {
     try browser.openImportDialog()
     try await browser.chooseImportSource("chrome", named: "Chrome")
     XCTAssertFalse(browser.importElement("clair.importItem.favorites").exists)
-    try browser.setImportDestination(row: 0, to: "New Profile")
     let counts = try await browser.runImport()
     for count in ["1 pinned tab", "7 Today tabs", "3 bookmarks", "1 history entry"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
@@ -350,8 +364,9 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(bookmarks.other, ["Chrome Bar Page", "Chrome News", "Chrome Other Page"])
   }
 
-  /// A Web Store extension, turned on and pinned in the source, installs
-  /// without a prompt, turned on and pinned (task 5.3).
+  /// A Web Store extension, turned on and pinned in the source and ticked on
+  /// the extensions step, installs without a prompt, turned on and pinned
+  /// (task 5.3).
   func testAStoreExtensionInstallsWithoutAPrompt() async throws {
     // Dark Reader, with the manifest an installed copy keeps: its store
     // public key, and the permissions of its 4.9 releases, with a few more so
@@ -376,6 +391,10 @@ final class ImportTests: NativeWindowTestCase {
     let browser = try await start()
     try browser.openImportDialog()
     try await browser.chooseImportSource("chrome", named: "Chrome")
+    try await browser.continueToExtensions()
+    let box = "clair.importExtension.\(darkReader)"
+    XCTAssertEqual((browser.importElement(box).value as? NSNumber)?.boolValue, false, "Dark Reader starts ticked")
+    try browser.setImportCheckbox(box, to: true)
     let counts = try await browser.runImport(seconds: 300)
     XCTAssertTrue(counts.contains("1 extension"), "Summary: \(counts); skipped: \(browser.importSkipped)")
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")
@@ -384,14 +403,15 @@ final class ImportTests: NativeWindowTestCase {
     let toolbar = browser.element("clair.extensionAction.\(darkReader)")
     let pinned = toolbar.waitForExistence(timeout: 15)
     try await browser.quit()
-    let preferences = browser.dataDirectory.appending(path: "Default/Preferences")
+    let person = try XCTUnwrap(try browser.profileNames().first { $0.value == "Person 1" }?.key)
+    let preferences = browser.dataDirectory.appending(path: "\(person)/Preferences")
     let json = try JSONSerialization.jsonObject(with: Data(contentsOf: preferences)) as? [String: Any]
     let extensions = json?["extensions"] as? [String: Any]
     XCTAssertTrue(
       pinned || (extensions?["pinned_extensions"] as? [String] ?? []).contains(darkReader),
       "Dark Reader isn't pinned")
     let secure = try JSONSerialization.jsonObject(
-      with: Data(contentsOf: browser.dataDirectory.appending(path: "Default/Secure Preferences"))) as? [String: Any]
+      with: Data(contentsOf: browser.dataDirectory.appending(path: "\(person)/Secure Preferences"))) as? [String: Any]
     let settings = ((secure?["extensions"] as? [String: Any])?["settings"] as? [String: Any])?[darkReader] as? [String: Any]
     XCTAssertNotNil(settings, "Dark Reader isn't installed")
     XCTAssertEqual((settings?["disable_reasons"] as? [Int]) ?? [], [], "Dark Reader isn't turned on")
