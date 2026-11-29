@@ -65,7 +65,7 @@ Each source's file formats are read in Swift. The engine receives a neutral plan
 
 ### D2. Sources
 
-`ImportSource` gives an ID, a display name, the app icon (from the bundle ID through `NSWorkspace`, falling back to a bundled image), whether it's present, the items it brings (the second step's list), what it needs first (nothing, an export file with its steps, or a keychain item with its notice), and `makePlan(destinations:)`.
+`ImportSource` gives an ID, a display name, the app icon (from the bundle ID through `NSWorkspace`, falling back to a bundled image), whether it's present, the items it brings (the second step's list), what it needs first (nothing, an export file with its steps, or a keychain item with its notice), the folder to allow first when macOS protects it (D15), and `makePlan(_:)`, given the ticked profiles with their destinations and the ticked extensions.
 
 `ChromiumFamilySource` takes a descriptor: name, bundle ID, user data folder, and an optional sidebar reader with its keychain service. It reads `Local State`'s profiles and, per profile, bookmarks, history, favicons and extensions (D7). Arc's and Dia's descriptors add their sidebar readers (D4, D5); Chrome's adds its session (D13). Brave, Edge or Vivaldi would be descriptors like Chrome's, session included.
 
@@ -73,7 +73,7 @@ Each source's file formats are read in Swift. The engine receives a neutral plan
 
 Chrome's descriptor: bundle ID `com.google.Chrome`, user data folder `~/Library/Application Support/Google/Chrome`, no keychain item.
 
-Presence: Arc when `StorableSidebar.json` exists, Dia when its `Local State` lists a profile with a `tabs.db`, Chrome when its `Local State` lists a profile, Safari always.
+Presence: Arc when `StorableSidebar.json` exists, Dia when its `Local State` lists a profile with a `tabs.db`, Chrome when its user data folder exists (nothing inside it is read before the user allows access, D15), Safari always. `ImportSource.accessFolder` names the folder a protected source needs allowed; Chrome's descriptor marks it protected.
 
 ### D3. The plan crosses the contract as JSON
 
@@ -84,7 +84,7 @@ Presence: Arc when `StorableSidebar.json` exists, Dia when its `Local State` lis
   "folder": "<the import's private folder>" | null,
   "profiles": [ {
       "sourceKey": "Profile 6", "sourceName": "Work",
-      "destination": { "profile": "<Clair profile ID>" } | { "newProfile": "Work" },
+      "destination": { "profile": "<Clair profile ID>" } | { "named": "Work" },
       "spaces": [ { "name": "Space 3", "icon": "😀" | null,
                     "pinned": [<item>], "today": [<item>] } ],
       "favorites": [<item>],
@@ -100,7 +100,7 @@ Presence: Arc when `StorableSidebar.json` exists, Dia when its `Local State` lis
        | { "folder": { "name", "children": [<item>] } }
 ```
 
-`folder` names the private folder (D10), which the engine removes when the import ends; `manifest` is the installed version's manifest as JSON text (D8 step 8); `skipped` lists what the reader left out, which the summary lists before the engine's own skips. Bookmarks travel in the plan (small); history and favicons travel as paths to private copies (D7), since they can hold hundreds of thousands of rows. Splits of three or more panes become tabs in the plan, stacked splits plain splits, and nested folders top-level folders named with their path (`Parent / Child`, after their parent; a folder holding only folders dropped), in one shared pass over every reader's tree, so the engine sees only what Clair can show (`browser-import`, "Splits from an import"). A split's `ratio` is the leading pane's share: Arc's first `itemWidthFactors` share, Dia's first `split_view_widths` entry normalised to the sum.
+`named` is the Clair profile of that name, created when missing (D8 step 1); `profile` names Clair's only profile for a Safari import. The plan holds only the ticked profiles, and only the ticked extensions. `folder` names the private folder (D10), which the engine removes when the import ends; `manifest` is the installed version's manifest as JSON text (D8 step 8); `skipped` lists what the reader left out, which the summary lists before the engine's own skips. Bookmarks travel in the plan (small); history and favicons travel as paths to private copies (D7), since they can hold hundreds of thousands of rows. Splits of three or more panes become tabs in the plan, stacked splits plain splits, and nested folders top-level folders named with their path (`Parent / Child`, after their parent; a folder holding only folders dropped), in one shared pass over every reader's tree, so the engine sees only what Clair can show (`browser-import`, "Splits from an import"). A split's `ratio` is the leading pane's share: Arc's first `itemWidthFactors` share, Dia's first `split_view_widths` entry normalised to the sum.
 
 The contract gains one method on `ClairHost`, with progress (a fraction and a phase name) and a completion carrying the summary as JSON (counts per item kind, and skips with a reason code and the item's name or URL). The fake host in `ClairUITests` records the plan, which is where most unit tests assert.
 
@@ -140,7 +140,7 @@ The chosen .zip unpacks with `/usr/bin/ditto -x -k` into the import's private fo
 
 `clair_importer` runs one plan at a time, on the UI thread for the stores and on a blocking task runner for reading the copies:
 
-1. **Profiles:** each `newProfile` is created as `ClairHost`'s Create Profile is, with " 2", " 3" added until the name is free.
+1. **Profiles:** a `named` destination is the Clair profile with that name; when none has it, one is created as `ClairHost`'s Create Profile does. So a repeat import merges into the profile an earlier one created.
 2. **Spaces:** a Space named like one in the destination profile receives the import; others are created after the existing ones.
 3. **Pins, folders, pinned splits and favorites:** through `ClairPinStore`, at the end of their section, folders closed. Each pin's icon comes from the source's favicons for its URL.
 4. **Today tabs:** created in the Space's window group like session restore's background tabs, with their navigation entry set and their page not loaded until selected, below the existing Today tabs; splits through the split code with their ratio. A new profile's window, which the group makes hidden to hold them, has no tab yet, so the first one it gets becomes its selected tab and loads, with its split's other pane, as session restore loads each window's selected tab; the rest wait.
@@ -153,7 +153,7 @@ The chosen .zip unpacks with `/usr/bin/ditto -x -k` into the import's private fo
 
 ### D9. The flow and the dialog
 
-`ImportFlow` is an observable state machine (choose source → items, destinations and the source's requirement → importing → summary) that knows nothing of the window. `ImportDialog` presents it in a `ClairDialog` with the new stepped layout (`dialogs`, "Stepped dialogs"): Cancel at the leading corner, Back and the default button at the trailing one, the card's width fixed across steps. The onboarding dialog will host the same flow and step views in its own frame. The Clair menu item is added by `ClairUI` where Chromium's "Import Bookmarks and Settings…" stood, after Clear Browsing Data…, and shows the dialog on the frontmost window through the existing dialog queue. With no window open, it sends Chromium's New Window command and shows the dialog on the window that opens. (The Clair menu has no Set as Default Browser item, which the proposal's placement assumed; Settings › General has the default browser setting.)
+`ImportFlow` is an observable state machine that knows nothing of the window: choose a source → for a protected source, the Allow Access panel (D15) → the profiles to import, beside what the source brings, with the source's requirement (Safari's file, Dia's keychain note, quitting it) → the store extensions to install, when the ticked profiles have any → importing → summary. Every profile starts ticked and every extension unticked, as Dia's own import does; each ticked profile goes to the Clair profile of its name (D8 step 1), and Safari's to Clair's only profile when there is one, otherwise "Safari". `ImportDialog` presents it in a `ClairDialog` with the new stepped layout (`dialogs`, "Stepped dialogs"): Cancel at the leading corner, Back and the default button at the trailing one, the card's width fixed across steps. The onboarding dialog will host the same flow and step views in its own frame. The Clair menu item is added by `ClairUI` where Chromium's "Import Bookmarks and Settings…" stood, after Clear Browsing Data…, and shows the dialog on the frontmost window through the existing dialog queue. With no window open, it sends Chromium's New Window command and shows the dialog on the window that opens. (The Clair menu has no Set as Default Browser item, which the proposal's placement assumed; Settings › General has the default browser setting.)
 
 Step 1's cards are a two-column grid of rounded, bordered cards with the app icon at 40 points, the name in the system font and a trailing radio, the selected card's border in the accent colour. Clair's own type and spacing are used throughout; Dia's serif title, full-width black button and painted artwork are not.
 
@@ -166,6 +166,14 @@ Each import gets a private folder in the user's temporary directory, mode 0700, 
 A patch, `clair/hide-import-menu-item.patch`, removes the Clair menu's `IDC_IMPORT_SETTINGS` item in `main_menu_builder.mm` (a `.remove_if`), so "Import from Another Browser…" is the menu's only import item. Chromium's importer itself stays, reachable from `chrome://settings`. A patch is the clean way here: Chromium builds the item whether or not a window is open.
 
 **Alternative:** adding `IDC_IMPORT_SETTINGS` to `ClairIsRemovedCommand` hides it only while a native window is key.
+
+### D15. Protected browser data
+
+macOS protects some apps' data from other apps: a plain read of `~/Library/Application Support/Google/Chrome` by Clair is refused, with a "Data Access Blocked" notification and an unchecked entry under Files & Folders, even signed with Developer ID and notarized, and even with `NSAppDataUsageDescription`. The user's choice in an open panel is what macOS accepts as consent, as Dia does: its Continue opens an `NSOpenPanel` on Chrome's folder whose message reads "Select “Allow Access” to let Dia securely access your Google Chrome data." and whose button reads "Allow Access", and once allowed it reads Chrome's profiles (probed in Dia 1.58.2 on 2026-11-28).
+
+So for a source with an `accessFolder`, Continue on the first step opens the same panel, a sheet on the dialog: directory the source's user data folder, folders only, message "Select “Allow Access” to let Clair access your Google Chrome data.", button "Allow Access". The choice grants access for the session, and ClairUI's copies (D7) are read in the same process. Cancel stays on the first step. Nothing in the folder is read before, so finding Chrome only checks that the folder exists (D2). `package.sh` writes `NSAppDataUsageDescription` into Info.plist, which macOS shows when it does ask. Under `CLAIR_TEST_IMPORT_ROOT` nothing is protected, so the runtime suite skips the panel.
+
+**Alternatives:** reading first and asking only when refused (the refusal shows macOS's notification first); asking the user to grant access in System Settings (several steps outside Clair).
 
 ### D13. Chrome's tabs come from Chromium's own session reader
 
@@ -192,6 +200,7 @@ Copying a database while its browser writes it can tear the copy, and Chromium h
 - [Installing extensions without a prompt grants their permissions silently] → Only Chrome Web Store extensions the user already installed in the source, into the profile the user chose; the summary lists them.
 - [A source the user reopens during the import could write while Clair copies] → The copies are checked with `quick_check` and skipped with a note when torn (D7).
 - [Large histories take time] → Batched writes with progress; the dialog shows the phase.
+- [macOS protects more browsers' data] → Any source can set `accessFolder`; a refused read without it shows the source as unreadable, and the fix is a descriptor change.
 - [Chrome stops writing clear session files] → Chrome's `EncryptSessionStorage` feature now writes both `Sessions` and `Sessions_Encrypted` and reads the clear one; a later stage writes only the encrypted one, whose key is "Chrome Safe Storage". Then Chrome's tabs couldn't be read without that keychain item, and the summary would say Chrome's tabs couldn't be read; bookmarks, history and extensions still import.
 - [History older than 90 days] → `AddPagesWithDetails` drops visits history would expire; the import counts only the pages it writes.
 - [Imported Today tabs could be many] → They're created unloaded.
