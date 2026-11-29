@@ -203,6 +203,12 @@ else
   check "marks an ad hoc package as non-official" fail
 fi
 
+if [[ "$(plist_value "$info" NSAppDataUsageDescription)" == "Clair reads data from your other browsers on this Mac only to import it." ]]; then
+  check "says why the import reads other browsers' data" pass
+else
+  check "says why the import reads other browsers' data" fail
+fi
+
 declared="$(plutil -extract UTExportedTypeDeclarations json -o - "$info" 2>/dev/null)"
 if [[ "$declared" == *'"UTTypeIdentifier":"com.clairbrowser.clair.sidebar-item"'* \
     && "$declared" == *'"UTTypeConformsTo":["public.utf8-plain-text"]'* \

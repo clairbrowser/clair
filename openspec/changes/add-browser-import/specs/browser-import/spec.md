@@ -7,7 +7,7 @@ Brings a user's Spaces, favorites, pinned and Today tabs, bookmarks, history and
 ## ADDED Requirements
 
 ### Requirement: Import menu item
-The Clair menu SHALL offer "Import from Another Browser…" after Set as Default Browser. Choosing it SHALL open the import dialog (`dialogs`) on the frontmost browser window, or on a new window when none is open. While the dialog shows on one window, choosing the item again SHALL bring that window forward rather than open a second dialog.
+The Clair menu SHALL offer "Import from Another Browser…" after Clear Browsing Data…, where Chromium's "Import Bookmarks and Settings…" stood. Choosing it SHALL open the import dialog (`dialogs`) on the frontmost browser window, or on a new window when none is open. While the dialog shows on one window, choosing the item again SHALL bring that window forward rather than open a second dialog.
 
 #### Scenario: Opening the dialog
 - **WHEN** the user chooses Clair › Import from Another Browser…
@@ -33,7 +33,7 @@ The first step SHALL be titled "Import from your old browser", with the message 
 - **THEN** the dialog shows Arc's second step
 
 ### Requirement: Which sources show
-Arc SHALL show while its sidebar data is on this Mac, and Dia and Chrome while their profiles are, whether or not the app is installed or running. Safari SHALL always show, since its data comes from a file the user exports. A source with nothing Clair can read SHALL NOT show.
+Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is installed or running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari SHALL always show, since its data comes from a file the user exports. A source with nothing Clair can read SHALL NOT show.
 
 #### Scenario: Arc never used
 - **WHEN** Arc is installed but has never been opened, and Dia and Chrome aren't on this Mac
@@ -43,27 +43,61 @@ Arc SHALL show while its sidebar data is on this Mac, and Dia and Chrome while t
 - **WHEN** Arc is running
 - **THEN** Arc's card still shows, and its second step asks to quit Arc ("Quitting the source browser")
 
-### Requirement: What will come over
-The second step SHALL be titled "Import from <browser>" and list what that source brings, each with an icon: for Arc and Dia, Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History and Extensions; for Chrome, Pinned Tabs, Today Tabs, Bookmarks, History and Extensions; for Safari, Bookmarks and History. It SHALL show no counts, and SHALL have no option to leave an item out. Its buttons SHALL be Cancel, Back and Import (`dialogs`, stepped dialogs).
+### Requirement: Access to protected data
+For a source whose data macOS protects from other apps, Chrome, Continue on the first step SHALL open a macOS open panel on the source's user data folder, with the button "Allow Access", before anything in that folder is read. Allowing SHALL go on to the source's second step; cancelling SHALL leave the first step showing, with the source selected. Clair's Info.plist SHALL describe why it reads other apps' data (`NSAppDataUsageDescription`).
+
+#### Scenario: Allowing access
+- **WHEN** the user selects Chrome, presses Continue and clicks Allow Access in the panel
+- **THEN** Chrome's second step shows its profiles
+
+#### Scenario: Cancelling
+- **WHEN** the user cancels the panel
+- **THEN** the first step shows, with Chrome selected, and Clair has read nothing in Chrome's folder
+
+#### Scenario: The panel's message
+- **WHEN** the panel opens for Chrome
+- **THEN** it shows Chrome's user data folder and says "Select “Allow Access” to let Clair access your Google Chrome data."
+
+### Requirement: Choosing profiles
+The second step SHALL be titled "Import from <browser>", with the message "Select the profiles you want to import.". Its left column SHALL list what the source brings, each with an icon, with no counts or options. Its right column SHALL list the source's profiles, by their names in the source, each with a checkbox, all ticked. The step's default button SHALL be disabled while no profile is ticked.
 
 #### Scenario: Safari's list
 - **WHEN** the user has chosen Safari's export file
-- **THEN** the step lists Bookmarks and History only
+- **THEN** the step lists Bookmarks and History only, and the profile "Safari", ticked
 
 #### Scenario: Chrome's list
-- **WHEN** the user picks Chrome and continues
-- **THEN** the step lists Pinned Tabs, Today Tabs, Bookmarks, History and Extensions, and a row for each Chrome profile
+- **WHEN** the user picks Chrome, allows access and continues
+- **THEN** the step lists Pinned Tabs, Today Tabs, Bookmarks, History and Extensions, and each Chrome profile, ticked
+
+#### Scenario: Dia profiles sharing data
+- **WHEN** Dia's "Profile 2" and "Profile 3" share one data folder
+- **THEN** one profile reads "Profile 2, Profile 3"
+
+#### Scenario: None ticked
+- **WHEN** the user unticks every profile
+- **THEN** the default button is disabled
 
 #### Scenario: Back
 - **WHEN** the user clicks Back on Arc's second step
 - **THEN** the first step shows, with Arc selected
 
+#### Scenario: Arc's list
+- **WHEN** the user picks Arc and continues
+- **THEN** the step lists Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History and Extensions
+
+### Requirement: The second step's buttons
+The second step's buttons SHALL be Cancel, Back and Continue, or Import when no extensions step follows ("Choosing extensions"), as a stepped dialog's (`dialogs`).
+
+#### Scenario: Extensions to pick
+- **WHEN** Arc's ticked profiles have store extensions
+- **THEN** the second step's default button reads Continue
+
 ### Requirement: Quitting the source browser
-While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> to import from it." and its default button SHALL read "Quit <browser>" in place of Import. Clicking it SHALL ask the browser to quit, as its own Quit command would, and once it has quit the button SHALL read Import. If the browser is opened again before Import, the step SHALL ask again.
+While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> to import from it." and its default button SHALL read "Quit <browser>" in place of Continue or Import. Clicking it SHALL ask the browser to quit, as its own Quit command would, and once it has quit the button SHALL read Continue or Import as "The second step's buttons" says. If the browser is opened again before Import, the step SHALL ask again.
 
 #### Scenario: Quitting Arc
-- **WHEN** Arc is running and the user reaches Arc's second step
-- **THEN** it says "Quit Arc to import from it." with a "Quit Arc" button, and clicking it quits Arc and turns the button into Import
+- **WHEN** Arc is running, its ticked profiles have store extensions, and the user reaches Arc's second step
+- **THEN** it says "Quit Arc to import from it." with a "Quit Arc" button, and clicking it quits Arc and turns the button back into Continue
 
 #### Scenario: Quit cancelled
 - **WHEN** Arc asks to confirm quitting and the user cancels there
@@ -71,51 +105,67 @@ While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> t
 
 #### Scenario: Not running
 - **WHEN** Chrome isn't running and the user reaches Chrome's second step
-- **THEN** the default button reads Import
+- **THEN** the default button reads Continue, or Import when Chrome's profiles have no store extensions
 
-### Requirement: Choosing destination profiles
-The second step SHALL list each profile of the source, by the name the source gives it (for Dia, the names of the Dia profiles that share its data), with an "Import into" popup listing every Clair profile and then "New Profile". The first row SHALL start on the profile of the Space the window shows, and the others on "New Profile". Several rows MAY choose the same profile. Everything from a source profile SHALL go to the profile its row chose.
+### Requirement: Where profiles go
+Each ticked source profile SHALL import into the Clair profile of the same name (for Dia, the name of its first Dia profile), which the import SHALL create when Clair has none, so a repeat import reaches the profile an earlier one created. Safari's export SHALL import into Clair's profile when Clair has only one, and otherwise into the profile named "Safari". A profile the import creates and leaves with no Space SHALL get one Space named after it.
 
-#### Scenario: Arc with two profiles
-- **WHEN** Arc has the profiles "Your Arc" and "Work", the window shows a Space of Clair's "Personal", and the user reaches Arc's second step
-- **THEN** "Your Arc" is set to import into "Personal" and "Work" into "New Profile"
+#### Scenario: New profile
+- **WHEN** Clair has no profile "Work" and the user imports Arc's "Work"
+- **THEN** a profile "Work" is created and holds the imported Spaces
 
-#### Scenario: Dia profiles sharing data
-- **WHEN** Dia's "Profile 2" and "Profile 3" share one data folder
-- **THEN** one row reads "Profile 2, Profile 3"
+#### Scenario: Profile of the same name
+- **WHEN** Clair has a profile "Work" and the user imports Arc's "Work"
+- **THEN** no new profile is created, and "Work" receives the import
 
-#### Scenario: Safari
-- **WHEN** the user reaches Safari's list
-- **THEN** it shows one row, "Safari", set to the profile of the Space the window shows
+#### Scenario: Safari with one profile
+- **WHEN** Clair has only the profile "Personal" and the user imports Safari's export
+- **THEN** "Personal" receives the bookmarks and history
 
-### Requirement: New profiles from an import
-A row set to "New Profile" SHALL create a Clair profile when the import runs, named after the source profile (for Dia, its first Dia profile), with " 2", " 3" and so on added when a profile of that name exists. Its Spaces SHALL be the source profile's. A new profile left with no Space, because its source profile had none, SHALL get one Space named after it.
-
-#### Scenario: Name taken
-- **WHEN** Clair has a profile "Work" and the user imports Arc's "Work" into "New Profile"
-- **THEN** a profile "Work 2" is created and holds the imported Spaces
+#### Scenario: Safari with several profiles
+- **WHEN** Clair has the profiles "Personal" and "Work" and the user imports Safari's export
+- **THEN** a profile "Safari" is created, with one Space "Safari", and receives the bookmarks and history
 
 #### Scenario: No Spaces
-- **WHEN** a source profile with bookmarks and history but no Spaces is imported into "New Profile"
+- **WHEN** a source profile with bookmarks and history but no Spaces is imported into a profile the import creates
 - **THEN** the new profile has one Space named after it, and the bookmarks and history
 
-### Requirement: Dia's privacy note
-Dia's second step SHALL say, above the profile list: "Clair reads your Dia data only on this Mac, to import it into Clair. Nothing is sent anywhere. Your Mac will ask to let Clair use “Dia Safe Storage” from your keychain: Clair needs it only to read Dia's tabs." The keychain SHALL be asked only after the user clicks Import.
+### Requirement: Dia's keychain note
+Dia's second step SHALL say, above its columns: "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain." The keychain SHALL be asked only after the user clicks Import.
 
 #### Scenario: Reading Dia's tabs
-- **WHEN** the user clicks Import on Dia's second step
+- **WHEN** the user clicks Import on Dia's last step
 - **THEN** macOS asks to let Clair use "Dia Safe Storage", and once allowed, the import runs
 
 #### Scenario: Access denied
 - **WHEN** the user denies the keychain request
-- **THEN** Dia's bookmarks, history and extensions are still imported, and the summary says that Dia's Spaces, favorites, pinned and Today tabs couldn't be read without that access
+- **THEN** Dia's bookmarks, history and extensions are still imported
+
+### Requirement: Choosing extensions
+When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, unticked. Its buttons SHALL be Cancel, Back and Import. Only ticked extensions SHALL be installed, in each ticked profile that had them. Without such extensions, the step SHALL NOT show.
+
+#### Scenario: Picking an extension
+- **WHEN** Arc's "Work" has Dark Reader and uBlock Origin Lite, and the user ticks Dark Reader and clicks Import
+- **THEN** Dark Reader is installed and uBlock Origin Lite isn't
+
+#### Scenario: None ticked
+- **WHEN** the user ticks no extension and clicks Import
+- **THEN** everything else is imported, and no extension is installed
+
+#### Scenario: Back
+- **WHEN** the user clicks Back on the extensions step
+- **THEN** the second step shows, with the profiles as they were ticked
+
+#### Scenario: No store extensions
+- **WHEN** the ticked profiles have no store extension
+- **THEN** the second step's default button reads Import, and no extensions step shows
 
 ### Requirement: Safari's export file
-Safari's second step SHALL first explain, as numbered steps, how to export from Safari (open Safari, choose File › Export Browsing Data to File…, export and save the file, then choose it here), with an area to drop the .zip or the folder it unpacks to, and a default button "Choose File…" that opens a file panel. Once a valid file is chosen, the step SHALL show what will come over and the profile row, and its default button SHALL read Import.
+Safari's second step SHALL first say "Open Safari and follow these steps to import your bookmarks and history." and number the steps to export ("Open Safari.", "Choose File › Export Browsing Data to File…", "Click Download and save the file.", "Upload the .zip file to Clair."), above an area reading "Choose .zip file or drag it here", and its default button SHALL read "Choose File…". Once a valid file is chosen, the step SHALL show its columns and Import.
 
 #### Scenario: Dropping the file
 - **WHEN** the user drops Safari's export .zip on the area
-- **THEN** the step lists Bookmarks and History, the "Safari" row, and Import
+- **THEN** the step lists Bookmarks and History, the "Safari" profile, and Import
 
 #### Scenario: Wrong file
 - **WHEN** the user chooses a file that isn't a Safari export
@@ -125,30 +175,41 @@ Safari's second step SHALL first explain, as numbered steps, how to export from 
 - **WHEN** the user exported only bookmarks from Safari
 - **THEN** the step accepts the file, and the import brings the bookmarks
 
+#### Scenario: Choosing the file
+- **WHEN** the user clicks the area or Choose File…
+- **THEN** a file panel opens for the .zip or the folder it unpacks to
+
 ### Requirement: Importing and its summary
-Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and a list of what was skipped and why, extensions that failed to install included, with one Done button that Return and Esc choose.
+Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and of what was already in Clair, with one Done button that Return and Esc choose. The summary SHALL NOT list what wasn't imported: the second step already shows what comes over.
 
 #### Scenario: Summary
 - **WHEN** an import from Arc finishes
-- **THEN** the dialog shows how many Spaces, favorites, pinned tabs, Today tabs, bookmarks, history entries and extensions came over, and what was skipped
+- **THEN** the dialog shows how many Spaces, favorites, pinned tabs, Today tabs, bookmarks, history entries and extensions came over
 
 #### Scenario: Unreadable data
 - **WHEN** a source's sidebar data can't be read, for example after the source changed its format
-- **THEN** everything else is imported, and the summary says which items couldn't be read
+- **THEN** everything else is imported
+
+### Requirement: A failed import
+When nothing came over because the import, or each of its profiles, couldn't run, the summary SHALL be titled "Import Failed" and say "Clair couldn't import your data from <browser>. Try again." in place of the counts, with the same Done button.
+
+#### Scenario: Failed import
+- **WHEN** the import can't run, for example because Safari's export was deleted after it was chosen
+- **THEN** the dialog shows "Import Failed" and "Clair couldn't import your data from Safari. Try again.", with Done
 
 ### Requirement: Spaces from an import
-Each Space of an Arc or Dia profile SHALL come over as a Space of the row's Clair profile, after the existing Spaces, with its name and, from Arc, its emoji icon. Each of Dia's "profiles" SHALL be a Space, and each Chrome profile SHALL be one Space named after it. A Space whose name matches one in that Clair profile SHALL merge into it. Colours and themes SHALL NOT come over.
+Each Space of an Arc or Dia profile SHALL come over as a Space of the Clair profile it imports into ("Where profiles go"), after the existing Spaces, with its name and, from Arc, its emoji icon. Each of Dia's "profiles" SHALL be a Space, and each Chrome profile SHALL be one Space named after it. A Space whose name matches one in that Clair profile SHALL merge into it. Colours and themes SHALL NOT come over.
 
 #### Scenario: Arc Spaces
-- **WHEN** Arc's "Your Arc" has the Spaces "Space 1" and "Space 2" with 😀, imported into "Personal"
-- **THEN** "Personal" gains "Space 1" and "Space 2" with 😀, after its own Spaces
+- **WHEN** Arc's "Your Arc" has the Spaces "Space 1" and "Space 2" with 😀, and Clair has a profile "Your Arc" with the Space "Home"
+- **THEN** "Your Arc" gains "Space 1" and "Space 2" with 😀, after "Home"
 
 #### Scenario: Dia profiles sharing data
-- **WHEN** Dia's "Profile 2" and "Profile 3" share one data folder, imported into "New Profile"
-- **THEN** one new profile holds two Spaces, "Profile 2" and "Profile 3"
+- **WHEN** Dia's "Profile 2" and "Profile 3" share one data folder, and Clair has no profile "Profile 2"
+- **THEN** one new profile, "Profile 2", holds two Spaces, "Profile 2" and "Profile 3"
 
 #### Scenario: Same name
-- **WHEN** "Personal" already has a Space "Space 1" and Arc's "Space 1" is imported into it
+- **WHEN** Clair's "Your Arc" already has a Space "Space 1" and Arc's "Your Arc" brings a "Space 1"
 - **THEN** no second "Space 1" is made, and Arc's pins and tabs join the existing one
 
 ### Requirement: Pinned tabs and folders from an import
@@ -173,8 +234,8 @@ A Space's Today tabs from Arc, Dia or Chrome SHALL come over below the Space's e
 Chrome's tabs SHALL come from the session Chrome saved last, in each profile's Space: its pinned tabs, of every window, at the end of the pinned section, each pinned at the URL it shows, and its other tabs as Today tabs. Chrome's split tabs SHALL come over as splits (`browser-import`, "Splits from an import"). Chrome's tab groups SHALL NOT come over as groups: their tabs come over in place.
 
 #### Scenario: Chrome's windows
-- **WHEN** Chrome's "Person 1" has a window with the pinned tab Gmail and the tabs A and B, and another window with C, imported into "New Profile"
-- **THEN** the new profile's Space "Person 1" has Gmail pinned, and A, B and C as Today tabs, in that order
+- **WHEN** Chrome's "Person 1" has a window with the pinned tab Gmail and the tabs A and B, and another window with C, and Clair has no profile "Person 1"
+- **THEN** the new profile "Person 1"'s Space "Person 1" has Gmail pinned, and A, B and C as Today tabs, in that order
 
 #### Scenario: A Chrome split
 - **WHEN** Chrome's window has the tabs Docs and Mail in a split, Docs taking 60% of the width
@@ -188,8 +249,8 @@ Chrome's tabs SHALL come from the session Chrome saved last, in each profile's S
 Arc's and Dia's favorites SHALL be added after the destination profile's own favorites, in the source's order. Dia's favorites of every Space using a profile SHALL go to that profile's favorites, in Space order. A bookmarks bar, Chrome's or Safari's Favorites, SHALL NOT become favorites: it comes over as bookmarks ("Bookmarks from an import").
 
 #### Scenario: Arc favorites
-- **WHEN** Arc's "Your Arc" has the favorites example.com and wiktionary.org, imported into "Personal"
-- **THEN** "Personal" shows them after its own favorites
+- **WHEN** Arc's "Your Arc" has the favorites example.com and wiktionary.org, and Clair's "Your Arc" has favorites of its own
+- **THEN** Clair's "Your Arc" shows them after its own favorites
 
 #### Scenario: Safari's Favorites bar
 - **WHEN** Safari's Favorites hold Apple, then the folder "News"
@@ -214,8 +275,8 @@ A split of two panes SHALL come over as a Clair split (`split-view`) of the same
 A source profile's bookmarks SHALL come over as they are, with no folder added around them, keeping their folders and order: the contents of its bookmarks bar, then its other bookmarks, after what the destination profile's Other Bookmarks already holds, as Clair empties its own Bookmarks Bar (`bookmarks`). None SHALL land in the Bookmarks Bar. Safari's Reading List SHALL NOT come over.
 
 #### Scenario: Arc bookmarks
-- **WHEN** Arc's "Work" has "Google" in its bookmarks bar and "Docs" in Other Bookmarks, imported into "Work 2"
-- **THEN** "Work 2"'s Bookmarks menu lists "Google" then "Docs", and no Heads Up dialog shows
+- **WHEN** Arc's "Work" has "Google" in its bookmarks bar and "Docs" in Other Bookmarks, and Clair has no profile "Work"
+- **THEN** the new profile "Work"'s Bookmarks menu lists "Google" then "Docs", and no Heads Up dialog shows
 
 ### Requirement: History from an import
 A source profile's history SHALL come over into the destination profile's history, with each page's URL, title, visit count and last visit, so History and the command bar's suggestions offer it. Safari's history SHALL come from its export. A page SHALL gain no visit when the destination profile's history already has it visited at the source's last visit or later; otherwise its newer visit SHALL be added to the existing page.
@@ -233,29 +294,29 @@ A source profile's history SHALL come over into the destination profile's histor
 - **THEN** the command bar suggests that page from history
 
 ### Requirement: Extensions from an import
-Each extension a source profile installed from the Chrome Web Store SHALL be installed in the destination profile from the Chrome Web Store, without a prompt per extension, keeping whether it was turned on and whether it was pinned. An extension already installed there, one not from the store, a theme or an app SHALL be skipped, and one the store can't provide SHALL be listed in the summary.
+Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be installed from the store in the Clair profile its source profile imports into, without a prompt per extension, keeping whether it was turned on and whether it was pinned. One already installed there SHALL be skipped. One not from the store, a theme or an app SHALL NOT be offered.
 
 #### Scenario: Store extension
-- **WHEN** Arc's "Work" has Dark Reader from the store, turned on and pinned, imported into "Work 2"
-- **THEN** Dark Reader installs in "Work 2" without asking, turned on and pinned
+- **WHEN** Arc's "Work" has Dark Reader from the store, turned on and pinned, and the user ticks it
+- **THEN** Dark Reader installs in Clair's "Work" without asking, turned on and pinned
 
 #### Scenario: Unpacked extension
 - **WHEN** a source profile has an extension loaded unpacked
-- **THEN** it isn't installed, and the summary lists it as not from the Chrome Web Store
+- **THEN** it isn't offered or installed
 
 ### Requirement: Importing again
-Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.
+Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, a split when a split there holds both its URLs, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.
 
 #### Scenario: Second import
-- **WHEN** the user imports from Arc twice into the same profiles
+- **WHEN** the user imports Arc's profiles twice, so the second import merges into the profiles the first created
 - **THEN** the second import adds nothing that the first brought, and its summary says those items were already in Clair
 
 ### Requirement: Import privacy
-Apart from finding which sources are on this Mac and their profiles' names, and checking a chosen Safari file, an import SHALL read a source's data only after the user clicks Import, only from this Mac, and SHALL never change the source's files or keychain items. Apart from downloading extensions from the Chrome Web Store, it SHALL send nothing over the network. Temporary copies Clair makes to read a source SHALL be readable by the user alone and deleted when the import ends.
+Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen Safari file to check it, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and request nothing but Chrome Web Store downloads and the pages a new profile window's selected Today tab or split shows. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
 
 #### Scenario: Before Import
 - **WHEN** the user opens the dialog, picks Dia and clicks Back
-- **THEN** no keychain request shows, and Clair has read none of Dia's data
+- **THEN** no keychain request shows, and Clair has read only Dia's profile names and store extensions, not its tabs.db or history
 
 #### Scenario: After the import
 - **WHEN** an import from Dia ends
