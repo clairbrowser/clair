@@ -38,7 +38,14 @@ enum ImportDialog {
     } onChange: { [weak dialog, weak flow] in
       Task { @MainActor in
         guard let dialog, let flow, dialog.presenter != nil else { return }
+        let stepChanged = dialog.page.title != flow.title
         dialog.update { $0 = page(for: flow, chooseFile: chooseFile) }
+        // A new step's default button takes the keyboard focus, as the first
+        // step's did.
+        if stepChanged {
+          // Once SwiftUI has laid out the new step's buttons.
+          Task { @MainActor in dialog.focusDefaultButton() }
+        }
         follow(flow, in: dialog, chooseFile: chooseFile)
       }
     }

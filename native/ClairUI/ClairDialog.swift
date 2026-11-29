@@ -503,7 +503,11 @@ struct ClairDialogView: View {
     .overlay(shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1), lineWidth: 1))
     .clipShape(shape)
     .onChange(of: dialog.defaultFocusRequests) {
-      focusedButton = dialog.page.buttons.last { $0.isDefault }?.role
+      let role = dialog.page.buttons.last { $0.isDefault }?.role
+      // Cleared first, so asking again after a page change, when AppKit has
+      // moved the focus on its own, moves it back.
+      focusedButton = nil
+      Task { @MainActor in focusedButton = role }
     }
     .accessibilityElement(children: .contain)
   }
