@@ -39,11 +39,13 @@ enum ImportDialog {
     } onChange: { [weak dialog, weak flow] in
       Task { @MainActor in
         guard let dialog, let flow, dialog.presenter != nil else { return }
-        let stepChanged = dialog.page.title != flow.title
+        let buttonChanged =
+          dialog.page.title != flow.title || dialog.page.buttons.last?.title != flow.defaultButtonTitle
         dialog.update { $0 = page(for: flow, chooseFile: chooseFile) }
-        // A new step's default button takes the keyboard focus, as the first
-        // step's did.
-        if stepChanged {
+        // A new step's default button, or a step's new one, as Choose File…
+        // turning into Import, takes the keyboard focus, so its ring is
+        // drawn around it rather than where the old button was.
+        if buttonChanged {
           // Once SwiftUI has laid out the new step's buttons.
           Task { @MainActor in dialog.focusDefaultButton() }
         }
@@ -237,18 +239,21 @@ private struct ItemLabel: View {
   }
 }
 
-/// A row per source profile: its name, then its "Import into" popup.
+/// A line per source profile: "Import <profile> into <popup>".
 private struct ProfileRows: View {
   @Bindable var flow: ImportFlow
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 10) {
       ForEach(Array(flow.rows.enumerated()), id: \.offset) { index, row in
-        VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 6) {
+          Text("Import")
           Text(row.profile.name)
-            .font(.system(size: 13, weight: .medium))
+            .fontWeight(.semibold)
             .lineLimit(1)
             .truncationMode(.middle)
+            .layoutPriority(-1)
+          Text("into")
           Picker(
             "Import into",
             selection: Binding(get: { flow.rows[index].destination }, set: { flow.setDestination($0, forRow: index) })
@@ -260,9 +265,11 @@ private struct ProfileRows: View {
             Text("New Profile").tag(ImportFlow.Destination.newProfile)
           }
           .pickerStyle(.menu)
+          .labelsHidden()
           .fixedSize()
           .accessibilityIdentifier("clair.importDestination.\(index)")
         }
+        .font(.system(size: 13))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("clair.importRow.\(index)")
       }

@@ -507,7 +507,9 @@ struct ClairDialogView: View {
       // Cleared first, so asking again after a page change, when AppKit has
       // moved the focus on its own, moves it back.
       focusedButton = nil
-      Task { @MainActor in focusedButton = role }
+      // A beat later, or SwiftUI folds the two into no change while AppKit
+      // has already moved the ring.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focusedButton = role }
     }
     .accessibilityElement(children: .contain)
   }
