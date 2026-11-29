@@ -236,6 +236,8 @@ struct ImportFlowTests {
         "Already in Clair: 1 bookmark",
       ])
     // The reader's skips come first, then the engine's.
+    // Each with the second step's icon, and a checkmark for what was there.
+    #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.allCases.map(\.symbol) + ["checkmark"])
     #expect(flow.skippedLines.first == "Trip Board: Clair has no place for it")
     #expect(flow.skippedLines.last == "Gone: the Chrome Web Store couldn't provide it")
   }

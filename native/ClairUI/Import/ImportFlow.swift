@@ -289,7 +289,7 @@ final class ImportFlow {
     switch step {
     case .choose: Self.chooseTitle
     case .details: "Import from \(source.name)"
-    case .importing: "Importing from \(source.name)…"
+    case .importing: "Importing your data from \(source.name)…"
     case .summary: Self.summaryTitle
     }
   }
@@ -333,9 +333,10 @@ final class ImportFlow {
     }
   }
 
-  /// The summary's lines: a count per kind imported, in the second step's
-  /// order, then what was already in Clair.
-  var summaryLines: [String] {
+  /// The summary's lines, each with its symbol: a count per kind imported,
+  /// in the second step's order and with its icon, then what was already in
+  /// Clair, with a checkmark.
+  var summaryRows: [(symbol: String, text: String)] {
     guard let summary else { return [] }
     let kinds: [(ImportItemKind, KeyPath<ImportSummary.Counts, Int>, String, String)] = [
       (.spaces, \.spaces, "Space", "Spaces"),
@@ -346,20 +347,23 @@ final class ImportFlow {
       (.history, \.history, "history entry", "history entries"),
       (.extensions, \.extensions, "extension", "extensions"),
     ]
-    var lines: [String] = []
+    var rows: [(symbol: String, text: String)] = []
     for (kind, path, one, many) in kinds where source.items.contains(kind) {
       let count = summary.imported[keyPath: path]
-      lines.append("\(count.formatted()) \(count == 1 ? one : many)")
+      rows.append((kind.symbol, "\(count.formatted()) \(count == 1 ? one : many)"))
     }
     let already = kinds.compactMap { _, path, one, many -> String? in
       let count = summary.alreadyInClair[keyPath: path]
       return count == 0 ? nil : "\(count.formatted()) \(count == 1 ? one : many)"
     }
     if !already.isEmpty {
-      lines.append("Already in Clair: " + already.joined(separator: ", "))
+      rows.append(("checkmark", "Already in Clair: " + already.joined(separator: ", ")))
     }
-    return lines
+    return rows
   }
+
+  /// The summary's lines' text.
+  var summaryLines: [String] { summaryRows.map(\.text) }
 
   /// The summary's skipped items, each with why.
   var skippedLines: [String] {

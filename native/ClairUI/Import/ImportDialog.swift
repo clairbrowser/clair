@@ -12,7 +12,8 @@ import UniformTypeIdentifiers
 /// a stepped `ClairDialog`, its card the same width on every step.
 @MainActor
 enum ImportDialog {
-  static let width: CGFloat = 520
+  /// Wide enough for the second step's two columns.
+  static let width: CGFloat = 560
   static var contentWidth: CGFloat { ClairDialogView.contentWidth(forCardWidth: width) }
 
   /// Shows the flow on `presenter`'s window. `chooseFile` asks for Safari's
@@ -66,7 +67,7 @@ enum ImportDialog {
         width: width, isStepped: true)
     case .details:
       return ClairDialogPage(
-        title: flow.title, content: AnyView(DetailsView(flow: flow)),
+        title: flow.title, content: AnyView(DetailsView(flow: flow, chooseFile: { chooseFile(flow) })),
         buttons: [
           cancel,
           ClairDialogButton(
@@ -166,11 +167,12 @@ private struct SourceCards: View {
 
 private struct DetailsView: View {
   @Bindable var flow: ImportFlow
+  let chooseFile: @MainActor () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       if flow.needsSafariFile {
-        SafariInstructions(flow: flow)
+        SafariInstructions(flow: flow, chooseFile: chooseFile)
       } else {
         if let note = flow.privacyNote {
           Text(note)
@@ -179,8 +181,13 @@ private struct DetailsView: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("clair.importPrivacyNote")
         }
-        ItemsList(kinds: flow.source.items)
-        ProfileRows(flow: flow)
+        // What comes over on the left, where each profile goes on the right.
+        HStack(alignment: .top, spacing: 16) {
+          ItemsList(kinds: flow.source.items)
+            .frame(width: 180, alignment: .leading)
+          ProfileRows(flow: flow)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
         if let notice = flow.quitNotice {
           Label(notice, systemImage: "exclamationmark.circle")
             .font(.system(size: 13, weight: .medium))
@@ -192,21 +199,19 @@ private struct DetailsView: View {
   }
 }
 
-/// What the source brings, each with its icon, two per row, with no counts
-/// and nothing to leave out.
+/// What the source brings, one per line with its icon, with no counts and
+/// nothing to leave out.
 private struct ItemsList: View {
   let kinds: [ImportItemKind]
   @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    let columns = [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)]
-    LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 8) {
       ForEach(kinds, id: \.self) { kind in
-        Label(kind.title, systemImage: kind.symbol)
-          .font(.system(size: 13))
-          .accessibilityIdentifier("clair.importItem.\(kind.rawValue)")
+        ItemLabel(text: kind.title, symbol: kind.symbol, identifier: "clair.importItem.\(kind.rawValue)")
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(12)
     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
     .accessibilityElement(children: .contain)
@@ -214,19 +219,36 @@ private struct ItemsList: View {
   }
 }
 
-/// A row per source profile with its "Import into" popup.
+/// An item with its symbol in a fixed-width column, so the texts line up.
+private struct ItemLabel: View {
+  let text: String
+  let symbol: String
+  var identifier = ""
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: symbol)
+        .frame(width: 18)
+        .accessibilityHidden(true)
+      Text(text)
+        .accessibilityIdentifier(identifier)
+    }
+    .font(.system(size: 13))
+  }
+}
+
+/// A row per source profile: its name, then its "Import into" popup.
 private struct ProfileRows: View {
   @Bindable var flow: ImportFlow
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 12) {
       ForEach(Array(flow.rows.enumerated()), id: \.offset) { index, row in
-        HStack {
+        VStack(alignment: .leading, spacing: 4) {
           Text(row.profile.name)
             .font(.system(size: 13, weight: .medium))
             .lineLimit(1)
             .truncationMode(.middle)
-          Spacer(minLength: 12)
           Picker(
             "Import into",
             selection: Binding(get: { flow.rows[index].destination }, set: { flow.setDestination($0, forRow: index) })
@@ -252,18 +274,20 @@ private struct ProfileRows: View {
 /// steps, in Clair's words).
 private struct SafariInstructions: View {
   @Bindable var flow: ImportFlow
+  let chooseFile: @MainActor () -> Void
   @State private var isTargeted = false
 
+  static let intro = "Open Safari and follow these steps to import your bookmarks and history."
   static let steps = [
     "Open Safari.",
     "Choose File › Export Browsing Data to File…",
-    "Export your bookmarks and history, and save the file.",
-    "Drop the file here, or choose it.",
+    "Click Download and save the file.",
+    "Upload the .zip file to Clair.",
   ]
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Safari keeps its data where only Safari can read it, so export it first:")
+      Text(Self.intro)
         .font(.system(size: 13))
         .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
         .fixedSize(horizontal: false, vertical: true)
@@ -280,10 +304,10 @@ private struct SafariInstructions: View {
       }
       let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
       VStack(spacing: 6) {
-        Image(systemName: "doc.zipper")
+        Image(systemName: "square.and.arrow.down")
           .font(.system(size: 22))
           .foregroundStyle(.secondary)
-        Text("Drop Safari's .zip here")
+        Text("Choose .zip file or drag it here")
           .font(.system(size: 13, weight: .medium))
         if let error = flow.safariError {
           Text(error)
@@ -298,6 +322,11 @@ private struct SafariInstructions: View {
       .frame(maxWidth: .infinity, minHeight: 96)
       .background(shape.fill(isTargeted ? Color.accentColor.opacity(0.12) : Color.clear))
       .overlay(shape.strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(.secondary))
+      // Clicking it chooses the file, as Choose File… does.
+      .contentShape(shape)
+      .onTapGesture { chooseFile() }
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { chooseFile() }
       .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
         guard let provider = providers.first else { return false }
         _ = provider.loadObject(ofClass: URL.self) { url, _ in
@@ -336,11 +365,9 @@ private struct SummaryView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      VStack(alignment: .leading, spacing: 4) {
-        ForEach(flow.summaryLines, id: \.self) { line in
-          Text(line)
-            .font(.system(size: 13))
-            .accessibilityIdentifier("clair.importCount")
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(Array(flow.summaryRows.enumerated()), id: \.offset) { _, row in
+          ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importCount")
         }
       }
       if !flow.skippedLines.isEmpty {
