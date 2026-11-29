@@ -105,6 +105,19 @@ typedef int64_t ClairBookmarkFolderID NS_SWIFT_NAME(BookmarkFolderID);
 // No bookmark folder, as when one couldn't be added.
 static const ClairBookmarkFolderID ClairBookmarkFolderIDNone = -1;
 
+// How a link rule matches a link's URL, ignoring its fragment
+// (add-link-rules design D3, import-link-rules D5).
+typedef NS_ENUM(NSInteger, ClairLinkRuleMatch) {
+  // "URLs containing": the URL contains the text, ignoring case.
+  ClairLinkRuleMatchContains = 0,
+  // "URLs starting with": the URL starts with the text, read as a URL with its
+  // scheme.
+  ClairLinkRuleMatchPrefix = 1,
+  // "domains matching": the URL's host is the domain or one of its
+  // subdomains, over http or https.
+  ClairLinkRuleMatchDomain = 2,
+} NS_SWIFT_NAME(LinkRuleMatch);
+
 @protocol ClairLinkRule;
 @protocol ClairPin;
 @protocol ClairPinnedItem;
@@ -811,19 +824,6 @@ NS_SWIFT_NAME(ClairProfile)
 // The name Chromium shows for it. Never empty.
 @property(nonatomic, readonly, copy) NSString *name;
 @end
-
-// How a link rule matches a link's URL, ignoring its fragment
-// (add-link-rules design D3, import-link-rules D5).
-typedef NS_ENUM(NSInteger, ClairLinkRuleMatch) {
-  // "URLs containing": the URL contains the text, ignoring case.
-  ClairLinkRuleMatchContains = 0,
-  // "URLs starting with": the URL starts with the text, read as a URL with its
-  // scheme.
-  ClairLinkRuleMatchPrefix = 1,
-  // "domains matching": the URL's host is the domain or one of its
-  // subdomains, over http or https.
-  ClairLinkRuleMatchDomain = 2,
-} NS_SWIFT_NAME(LinkRuleMatch);
 
 // A link rule (add-link-rules design D4): links from other apps that match
 // `text` as `match` says open in `spaceID`. Chromium implements it as a
