@@ -349,7 +349,7 @@ private func le<T: FixedWidthInteger>(_ value: T) -> Data {
 // MARK: Dia's tabs.db
 
 /// Dia's `tabs.db`: a SQLCipher 4 database, its key derived from the "Dia
-/// Safe Storage" secret as Dia does (design D5; Cra, MIT).
+/// Safe Storage" secret as Dia does (design D5).
 enum DiaDatabase {
   static func space(_ id: String, _ title: String) -> String {
     "INSERT INTO spaces VALUES ('\(id)', '\(title)', 'blue', '2026-11-01 10:00:00')"

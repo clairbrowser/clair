@@ -452,7 +452,9 @@ private struct SummaryView: View {
           }
           .padding(10)
         }
+        // Its content's height up to 140: a scroll view alone takes none.
         .frame(maxHeight: 140)
+        .fixedSize(horizontal: false, vertical: true)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
       }
     }

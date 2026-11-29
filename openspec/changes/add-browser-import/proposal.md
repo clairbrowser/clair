@@ -40,5 +40,4 @@ People switching to Clair come from Arc, Dia or Safari with months of Spaces, pi
 - `engine/overlay/chrome/browser/clair/`: a `clair_importer` that writes Spaces, pins, splits, favorites and Today tabs through Clair's stores, bookmarks and history through Chromium's services, and installs extensions from the Chrome Web Store.
 - `engine/patches/clair/`: a patch that hides Chromium's import menu item.
 - `tests/runtime/`: import tests against fixture copies of Arc, Dia, Safari and Chrome data.
-- `CREDITS.md` and `licenses/`: Cra (MIT), whose work showed how Dia's sidebar is encrypted.
 - A Changie fragment (user-facing).

@@ -1,10 +1,6 @@
 // Copyright 2026 The Clair Authors
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
-//
-// How Dia encrypts its sidebar, and the constant its key derivation uses, come
-// from Cra by Victor Kildahl (MIT, github.com/VictorKildahl/cra,
-// Sources/Cra/Services/Import/DiaSidebar.swift); see CREDITS.md.
 
 import CommonCrypto
 import CryptoKit
@@ -17,7 +13,7 @@ import SQLite3
 /// disk. Its Spaces are Dia's "profiles"; their favorites merge into the
 /// Chromium profile's.
 nonisolated enum DiaSidebarReader {
-  /// The HMAC key of Dia's database key derivation, from its binary (Cra).
+  /// The HMAC key of Dia's database key derivation, from its binary.
   private static let saltKey = Data(base64Encoded: "iOe1Ue/XtonbieE/5m1nAgewvWQlePHRcKnoU10EyOM=")!
   /// SQLCipher 4's defaults: 4096-byte pages ending in a 16-byte IV and a
   /// 64-byte HMAC-SHA512; page 1 starts with the 16-byte KDF salt.
@@ -80,7 +76,7 @@ nonisolated enum DiaSidebarReader {
 
   /// A database's key: HKDF-SHA256 of the root key, salted with
   /// HMAC-SHA256(saltKey, label), with the label as info; the label is
-  /// "profile/<profile folder>/tabs" (Cra).
+  /// "profile/<profile folder>/tabs".
   static func databaseKey(rootKey: Data, label: String) -> Data {
     let info = Data(label.utf8)
     let salt = Data(HMAC<SHA256>.authenticationCode(for: info, using: SymmetricKey(data: saltKey)))

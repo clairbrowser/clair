@@ -20,7 +20,7 @@ See proposal.md for why and `specs/browser-import/spec.md` for the behavior.
 - **Safari**: its own files need Full Disk Access. File › Export Browsing Data to File… writes a .zip with `Bookmarks.html` (Netscape format, the Favorites bar as a folder, the Reading List as one), `History.json` (`history[]` with `url`, `title`, `visit_count`, last visit time) and, if chosen, passwords and cards, which Clair ignores.
 - **Chrome**, `~/Library/Application Support/Google/Chrome/`: a Chromium user data folder, as Arc's `User Data/`, with `Local State`'s profile names and each profile's `Bookmarks` (and `AccountBookmarks` when signed in), `History`, `Favicons`, `Preferences` and `Secure Preferences`. Each profile's `Sessions/Session_<time>` files are Chromium's own session commands (SNSS), whose windows hold tabs with their navigations, `pinned`, `group` and `split_id`, and split visual data with a `split_ratio`. None of what Clair imports is encrypted, so no keychain item is read.
 
-**Prior art:** Cra (MIT, `VictorKildahl/cra`, `Sources/Cra/Services/Import/`) imports from these and other browsers. Its `DiaSidebar.swift` documents Dia's key derivation, which a spike on this Mac confirmed against Dia 1.58.2. Cra flattens splits, copies extensions' folders and loads them unpacked, and decrypts Dia's database to a temporary file; Clair does none of those (D5, D8). Dia's own importer (`dia-reference/`) takes Safari's .zip and primes the user for a keychain prompt.
+**Prior art:** Dia's key derivation (D5) was confirmed by a spike on this Mac against Dia 1.58.2. Dia's own importer (`dia-reference/`) takes Safari's .zip and primes the user for a keychain prompt.
 
 **Clair today:** Spaces (`ClairSpaceStore`), pins, folders, pinned splits and favorites (`ClairPinStore`) live in Local State; Today tabs are Chromium tabs tagged with their Space (`clair_space_session`). `ClairHost.h` already creates Spaces and profiles; nothing writes pins, history or extensions in bulk.
 
@@ -114,7 +114,7 @@ No keychain item is needed.
 
 ### D5. Dia's sidebar reader
 
-**Key:** the "Dia Safe Storage" password, read with `SecItemCopyMatching` only once the user clicks Import, so macOS's prompt names Clair. The root key is PBKDF2-HMAC-SHA1 of it, salt `saltysalt`, 1003 rounds, 16 bytes, as Chromium's. Each database's key is HKDF-SHA256 of the root key with salt `HMAC-SHA256(k, label)` and info `label`, where `label` is `profile/<profile folder>/tabs` and `k` is the 32-byte constant Cra found in Dia's binary, credited in the source and `CREDITS.md`.
+**Key:** the "Dia Safe Storage" password, read with `SecItemCopyMatching` only once the user clicks Import, so macOS's prompt names Clair. The root key is PBKDF2-HMAC-SHA1 of it, salt `saltysalt`, 1003 rounds, 16 bytes, as Chromium's. Each database's key is HKDF-SHA256 of the root key with salt `HMAC-SHA256(k, label)` and info `label`, where `label` is `profile/<profile folder>/tabs` and `k` is a 32-byte constant in Dia's binary.
 
 **Decryption in memory:** read `tabs.db` and `tabs.db-wal`, fold in the WAL's committed frames of its current salt, decrypt each page with AES-256-CBC (CommonCrypto), and check that page 1 now has SQLite's header. The plaintext is opened with `sqlite3_deserialize` from the system SQLite, so no decrypted copy ever touches the disk. The key and plaintext are zeroed after use.
 
@@ -124,7 +124,7 @@ No keychain item is needed.
 
 A wrong key, a denied prompt or an unexpected schema yields no sidebar, and the summary says so; the rest of the profile still imports (`browser-import`, "Dia's privacy note").
 
-**Alternatives:** Dia's Markdown export (lossy, see Context); decrypting to a temporary file as Cra does (plaintext on disk); SQLCipher as a dependency (a package the owner would rather not add, for one read).
+**Alternatives:** Dia's Markdown export (lossy, see Context); decrypting to a temporary file (plaintext on disk); SQLCipher as a dependency (a package the owner would rather not add, for one read).
 
 ### D6. Safari's export
 
@@ -179,7 +179,7 @@ So for a source with an `accessFolder`, Continue on the first step opens the sam
 
 Chrome's session format is Chromium's, so the engine reads it with Chromium's code rather than a Swift parser: the plan names a private copy of the profile's `Sessions` folder (D7, D10), and `clair_importer` reads its newest session with `sessions::CommandStorageBackend` (no encryptor) and turns the commands into windows with `sessions::RestoreSessionFromCommands`. In window order, each window's `pinned` tabs go to the end of the profile's Space's pinned section, pinned at their current navigation's URL with its title, and the others become Today tabs (D8 step 4). The two tabs sharing a `split_id` become a Clair split with the split's `split_ratio`, pinned or Today as Chrome had them; Chrome's splits hold two tabs, as Clair's do. `group` is ignored, so a group's tabs stay in place. The Space is named after the Chrome profile.
 
-**Alternatives:** parsing SNSS in Swift, as Cra does (a second reader of a format Chromium already reads, which would drift as Chrome adds commands); reading Chrome's `Current Session`/`Last Session` legacy names (Chrome writes `Sessions/` now).
+**Alternatives:** parsing SNSS in Swift (a second reader of a format Chromium already reads, which would drift as Chrome adds commands); reading Chrome's `Current Session`/`Last Session` legacy names (Chrome writes `Sessions/` now).
 
 ### D14. The source quits before Import
 
