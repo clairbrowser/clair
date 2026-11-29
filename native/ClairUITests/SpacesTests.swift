@@ -229,6 +229,44 @@ struct SpaceIconTests {
     #expect(view.icon == nil)
   }
 
+  /// In a live edit the field keeps editing as emoji arrive, so a later
+  /// emoji and Delete still reach it, and Tab moves focus on, ending it.
+  @MainActor
+  @Test func aLiveEditKeepsTakingEmoji() async throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
+      defer: false)
+    window.isReleasedWhenClosed = false
+    let other = NSTextField(frame: NSRect(x: 60, y: 10, width: 100, height: 22))
+    let view = IconPickerView(frame: NSRect(x: 10, y: 10, width: 26, height: 26))
+    window.contentView?.addSubview(view)
+    window.contentView?.addSubview(other)
+    view.input.nextKeyView = other
+    var changes: [String?] = []
+    var ends = 0
+    var opened = 0
+    view.onChange = { changes.append($0) }
+    view.onEnd = { ends += 1 }
+    view.openPicker = { opened += 1 }
+    view.beginPicking()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(opened == 1)
+    let editor = try #require(view.input.currentEditor() as? NSTextView)
+    editor.insertText("📚", replacementRange: editor.selectedRange())
+    #expect(changes == ["📚"])
+    #expect(view.input.currentEditor() != nil)
+    #expect(editor.string.isEmpty)
+    editor.insertText("✈️", replacementRange: editor.selectedRange())
+    #expect(changes == ["📚", "✈️"])
+    editor.doCommand(by: #selector(NSResponder.deleteBackward(_:)))
+    #expect(changes == ["📚", "✈️", nil])
+    #expect(ends == 0)
+    editor.doCommand(by: #selector(NSResponder.insertTab(_:)))
+    #expect(ends == 1)
+    #expect(!view.isPicking)
+    window.close()
+  }
+
   /// Each edit ends once, by Return or Esc, and one that something else ends
   /// isn't reported.
   @MainActor

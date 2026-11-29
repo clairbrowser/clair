@@ -67,7 +67,9 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
   private var wantsFocus = false
   private let label = NSTextField(labelWithString: "")
   /// Where the picker inserts its emoji. Never drawn.
-  private let input = NSTextField()
+  let input = NSTextField()
+  /// Opens macOS's emoji picker; tests replace it.
+  var openPicker: () -> Void = { NSApp.orderFrontCharacterPalette(nil) }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -151,7 +153,7 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
   private func takeFocusIfWanted() {
     guard wantsFocus, isPicking, let window, window.makeFirstResponder(input) else { return }
     wantsFocus = false
-    NSApp.orderFrontCharacterPalette(input)
+    openPicker()
   }
 
   private func stopEditing() {
@@ -175,7 +177,13 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
 
   func controlTextDidChange(_ notification: Notification) {
     let text = input.stringValue
-    input.stringValue = ""
+    // Through the field editor: setting the field's value would end the
+    // edit, and the picker would lose its place to insert.
+    if let editor = input.currentEditor() {
+      editor.string = ""
+    } else {
+      input.stringValue = ""
+    }
     receive(text)
   }
 
@@ -188,6 +196,9 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
         icon = nil
         onChange(nil)
       }
+    case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)):
+      // Focus moves on, which ends the edit.
+      return false
     default:
       // Moving, selecting and the rest have nothing to act on.
       break
