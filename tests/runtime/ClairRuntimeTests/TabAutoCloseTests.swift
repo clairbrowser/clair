@@ -133,7 +133,9 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let first = await browser.waitForTarget("index.html?private-a")
     try require(first, "The incognito window didn't open its first page")
     browser.ui.typeKey("t", modifierFlags: .command)
-    try await Task.sleep(for: .seconds(1))
+    let field = browser.ui.descendants(matching: .any).matching(identifier: "clair.commandBarField").firstMatch
+    let ready = await Harness.wait(for: 15) { field.exists && field.isHittable }
+    try require(ready, "Cmd+T didn't open the command bar in the incognito window")
     browser.ui.typeText(url("index.html?private-b") + "\n")
     let second = await browser.waitForTarget("index.html?private-b")
     try require(second, "The incognito window didn't open its second page")
@@ -210,10 +212,19 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     XCTAssertTrue(stays, "A tab hidden just before quitting closed at launch")
 
     // tab-auto-close, "Time while quit"; browser-window, "Tabs idle past
-    // the chosen time".
+    // the chosen time". A pinned page, never closed this way, comes back in
+    // the same restore and shows that it has run.
+    _ = try await browser.open(url("pins.html"))
+    let pinsActive = await browser.waitForActiveRow(pinsTitle)
+    try require(pinsActive, "The pins page isn't active: \(browser.activeRow ?? "none")")
+    browser.ui.typeKey("d", modifierFlags: .command)
+    let pinned = await browser.waitForPins { $0 == [self.pinsTitle] }
+    try require(pinned, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
     try await browser.quit()
     try await Task.sleep(for: .seconds(26))
     try await relaunch(browser)
+    let restoredAgain = await browser.waitForTarget("pins.html", seconds: 30)
+    try require(restoredAgain, "The session wasn't restored: the pinned page didn't come back")
     let closed = await Harness.wait(for: 30) { try await !self.isOpen(browser, "counter.html?long") }
     XCTAssertTrue(closed, "The tab idle while Clair was quit didn't close after the launch")
   }

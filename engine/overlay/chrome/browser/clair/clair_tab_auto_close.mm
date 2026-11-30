@@ -131,19 +131,21 @@ class TabAutoClose {
 
   void Sweep() {
     const std::set<content::WebContents*> shown = ShownPages();
-    // D3: every tab in use now, Peeks included, counts from now, whatever
-    // the setting, so turning it on doesn't close a tab used while it was
-    // Off.
-    for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
-      if (!lists->is_regular()) {
+    // D3: every tab in use now counts from now, whatever the setting, so
+    // turning it on doesn't close a tab used while it was Off. Every tab of
+    // every window, Peeks and pinned tabs included: a pinned tab may become
+    // a Today tab later, and keeps its time.
+    for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
+      ClairSpaceTabs* lists = window->space_tabs();
+      Browser* browser = window->browser();
+      if (!lists || !lists->is_regular() || !browser) {
         continue;
       }
-      for (const std::string& space : lists->SpacesWithTabs()) {
-        for (tabs::TabInterface* tab : lists->TabsIn(space)) {
-          content::WebContents* contents = tab->GetContents();
-          if (shown.contains(contents) || IsPlayingOrCapturing(contents)) {
-            lists->MarkInUse(contents);
-          }
+      TabStripModel* strip = browser->tab_strip_model();
+      for (int i = 0; i < strip->count(); ++i) {
+        content::WebContents* contents = strip->GetWebContentsAt(i);
+        if (shown.contains(contents) || IsPlayingOrCapturing(contents)) {
+          lists->MarkInUse(contents);
         }
       }
     }
@@ -211,7 +213,8 @@ class TabAutoClose {
 
 std::optional<int> AutoCloseHoursFor(std::optional<int> stored) {
   const int hours =
-      stored && std::ranges::contains(kChoices, *stored) ? *stored : kDefaultHours;
+      stored && std::ranges::contains(kChoices, *stored) ? *stored
+                                                         : kDefaultHours;
   return hours == 0 ? std::nullopt : std::optional<int>(hours);
 }
 
