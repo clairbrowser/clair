@@ -43,7 +43,7 @@ Commit the regenerated files together with the geometry change.
 
 Open `AppIcon.icon` in Icon Composer (Xcode 26 or later) to tune the sun's gradient, shadows and the light, dark, tinted and clear appearances. Both layers are flat (glass off). The disc's colours are drawn into `disc.svg`, so change them in `make_layers.py`; the sun's come from `icon.json`. Save it from Icon Composer and commit `icon.json`. Icon Composer's 1024 px canvas is the icon tile itself, and the layers fill it at scale 1, so don't move or rescale them there. Size and position belong to the geometry.
 
-The concepts this mark was chosen from are on the owner's private concept page, linked from the change's `design.md`. Rendering a document in any appearance without Icon Composer's window works with its command-line tool, `"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" AppIcon.icon --export-image --output-file out.png --platform macOS --rendition Default --width 1024 --height 1024 --scale 1` (renditions include `Dark`, `ClearLight`, `ClearDark`, `TintedLight` and `TintedDark`). `xcrun ictool` is a different tool.
+The concepts this mark was chosen from are on the owner's private concept page, linked from the change's `design.md`. Rendering a document in any appearance without Icon Composer's window works with its command-line tool, `"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" resources/icon/AppIcon.icon --export-image --output-file out.png --platform macOS --rendition Default --width 1024 --height 1024 --scale 1` (renditions include `Dark`, `ClearLight`, `ClearDark`, `TintedLight` and `TintedDark`). `xcrun ictool` is a different tool.
 
 ## Checking the compiled icon
 
