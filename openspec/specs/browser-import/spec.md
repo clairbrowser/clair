@@ -87,7 +87,11 @@ The second step SHALL be titled "Import from <browser>", with the message "Selec
 
 #### Scenario: Arc's list
 - **WHEN** the user picks Arc and continues
-- **THEN** the step lists Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History and Extensions
+- **THEN** the step lists Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History, Extensions and Link Rules
+
+#### Scenario: Dia's list
+- **WHEN** the user picks Dia and continues
+- **THEN** the step lists Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History, Extensions and Link Rules
 
 ### Requirement: The second step's buttons
 The second step's buttons SHALL be Cancel, Back and Continue, or Import when no extensions step follows ("Choosing extensions"), as a stepped dialog's (`dialogs`).
@@ -143,7 +147,7 @@ Dia's second step SHALL say, above its columns: "Choose Allow when your Mac asks
 
 #### Scenario: Access denied
 - **WHEN** the user denies the keychain request
-- **THEN** Dia's bookmarks, history and extensions are still imported
+- **THEN** Dia's bookmarks, history and extensions are still imported, and its link rules aren't
 
 ### Requirement: Choosing extensions
 When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, unticked. Its buttons SHALL be Cancel, Back and Import. Only ticked extensions SHALL be installed, in each ticked profile that had them. Without such extensions, the step SHALL NOT show.
@@ -188,11 +192,15 @@ Import SHALL show the import's progress in the dialog, with no buttons, until ev
 
 #### Scenario: Summary
 - **WHEN** an import from Arc finishes
-- **THEN** the dialog shows how many Spaces, favorites, pinned tabs, Today tabs, bookmarks, history entries and extensions came over
+- **THEN** the dialog shows how many Spaces, favorites, pinned tabs, Today tabs, bookmarks, history entries, extensions and link rules came over
 
 #### Scenario: Unreadable data
 - **WHEN** a source's sidebar data can't be read, for example after the source changed its format
 - **THEN** everything else is imported
+
+#### Scenario: Unreadable link rules
+- **WHEN** a source's link rules can't be read
+- **THEN** everything else is imported, and the summary counts no link rules
 
 ### Requirement: A failed import
 When nothing came over because the import, or each of its profiles, couldn't run, the summary SHALL be titled "Import Failed" and say "Clair couldn't import your data from <browser>. Try again." in place of the counts, with the same Done button.
@@ -307,6 +315,58 @@ Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be
 #### Scenario: Unpacked extension
 - **WHEN** a source profile has an extension loaded unpacked
 - **THEN** it isn't offered or installed
+
+### Requirement: Link rules from an import
+An import from Arc or Dia SHALL bring the source's link rules whose Space comes over from a ticked profile ("Spaces from an import"), each opening links in the Clair Space its source Space imported into. They SHALL follow Clair's existing rules, in the source's order, so Clair's own rules keep winning. A rule whose Space belongs to an unticked profile, or whose text Clair wouldn't accept for its match option (`link-rules`), SHALL NOT come over.
+
+#### Scenario: Rules after Clair's own
+- **WHEN** Clair has a rule opening URLs containing `meet.google` in Home, and Dia's rules open URLs containing `d1.example` in Profile 1, then domains matching `d3.example` in Work
+- **THEN** the Link Rules dialog lists Clair's rule, then the `d1.example` rule opening in Clair's Space "Profile 1", then the `d3.example` rule opening in "Work"
+
+#### Scenario: Unticked profile
+- **WHEN** Arc's rule opens URLs containing `example.com` in Space 3 of Arc's profile "Work", and the user imports Arc with "Work" unticked
+- **THEN** no rule for `example.com` comes over
+
+#### Scenario: A text Clair doesn't accept
+- **WHEN** Arc has a route "URL contains `?utm_source=email`, open in Space 1", which isn't a valid domain or URL
+- **THEN** no rule for it comes over, and the rest of the import goes on
+
+#### Scenario: A merged Space
+- **WHEN** Clair's profile "Your Arc" already has a Space "Space 1", and Arc's rule opens URLs containing `example.com` in its "Space 1"
+- **THEN** the imported rule opens links in Clair's existing "Space 1"
+
+### Requirement: Arc's routes
+An Arc route SHALL come over when it opens links in a specific Space and its only condition is that the URL contains a text, as a "URLs containing" rule with that text. A route that opens in the most recent Space or in Little Arc, one with any other condition, and Arc's default destination SHALL NOT come over, since Clair opens a link that matches no rule in the most recent window.
+
+#### Scenario: A route to a Space
+- **WHEN** Arc has a route "URL contains `a1.example`, open in Space 1"
+- **THEN** Clair has a rule opening URLs containing `a1.example` in Space 1
+
+#### Scenario: Most recent Space and Little Arc
+- **WHEN** Arc has the routes "URL contains `meet.google.com`, open in Most Recent Space" and "URL contains `a7.example`, open in Little Arc"
+- **THEN** neither comes over
+
+### Requirement: Dia's rules
+Each of Dia's rules SHALL come over with its own match option ("URLs containing", "URLs starting with" or "domains matching") and text. A Dia rule opening links in one of the Dia "profiles" that share a data folder SHALL open them in the Space that "profile" became.
+
+#### Scenario: Each option
+- **WHEN** Dia's rules open URLs containing `d1.example` in Profile 1, URLs starting with `https://d2.example/start` in Work, and domains matching `d3.example` in Your Chrome
+- **THEN** Clair has the same three rules, with the same options and texts, opening in its Spaces "Profile 1", "Work" and "Your Chrome"
+
+#### Scenario: Profiles sharing data
+- **WHEN** Dia's "Profile 2" and "Profile 3" share one data folder, and Dia's rules open URLs containing `d4.example` in Profile 2 and `d5.example` in Profile 3
+- **THEN** Clair's profile "Profile 2" holds the Spaces "Profile 2" and "Profile 3", and the rules open links in each
+
+### Requirement: Link rules imported again
+A link rule whose match option and text Clair already has SHALL be skipped, whichever Space either opens links in, and counted in the summary as already in Clair.
+
+#### Scenario: A rule Clair already has
+- **WHEN** Clair has a rule opening URLs containing `example.com` in Personal, and Dia brings one opening URLs containing `example.com` in Work
+- **THEN** Clair keeps its own rule, opening in Personal, and the summary counts Dia's as already in Clair
+
+#### Scenario: Second import
+- **WHEN** the user imports Dia's rules twice
+- **THEN** the second import adds no rule, and its summary counts each as already in Clair
 
 ### Requirement: Importing again
 Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, a split when a split there holds both its URLs, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.
