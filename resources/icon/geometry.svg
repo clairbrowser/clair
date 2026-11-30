@@ -4,6 +4,8 @@
      The horizon is a third of the disc's radius below the centre (y 645.33); below it three bands,
      each (gap, height) in disc radii: (0.065, 0.195), (0.075, 0.147), (0.085, 0.100), the last
      ending at the disc's bottom edge. The same bands cut the sun.
+     The C's opening: the sky is cut away right of the centre (x 512), from a quarter of the
+     disc's radius above the centre (y 412) down to the horizon, so the disc reads as a C.
      Edit the mark here and in make_layers.py together, then regenerate. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
@@ -13,9 +15,13 @@
       <rect x="0" y="779.33" width="1024" height="58.8"/>
       <rect x="0" y="872.13" width="1024" height="40"/>
     </clipPath>
+    <mask id="c-opening">
+      <rect x="0" y="0" width="1024" height="1024" fill="#fff"/>
+      <rect x="512" y="412" width="512" height="233.33" fill="#000"/>
+    </mask>
   </defs>
   <g clip-path="url(#solid)">
-    <circle cx="512" cy="512" r="400" fill="#908DDF"/>
+    <circle cx="512" cy="512" r="400" fill="#908DDF" mask="url(#c-opening)"/>
     <circle cx="512" cy="512" r="200" fill="#FAA814"/>
   </g>
 </svg>
