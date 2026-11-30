@@ -1,15 +1,15 @@
 # Clair icon and logos
 
-Everything here is drawn from one geometry: the gilded ring, a thick open gold ring with an inner hairline and bead, a curl at its lower end and a short flick at its upper end. The decisions behind it are in `openspec/changes/design-app-icon/` (or its archived copy).
+Everything here is drawn from one geometry: the twilight sun, a disc in twilight colours whose bottom third is cut into three bands, with a yellow sun half its size, set in the middle and cut by the same bands. The decisions behind it are in `openspec/changes/design-app-icon/` (or its archived copy).
 
 ## Files
 
 | File | What it is | Made by |
 |---|---|---|
-| `geometry.svg` | Reference drawing of the mark as strokes, on Icon Composer's 1024 px canvas | hand |
-| `make_layers.py` | Outlines the geometry into every vector form below | hand |
-| `AppIcon.icon/` | Icon Composer document: `icon.json` plus the `ring.svg` and `inlay.svg` layers | `icon.json` by hand (saved from Icon Composer), layers by `make_layers.py` |
-| `logo.svg`, `logo-mono.svg` | In-app logo: the gold mark, and a one-colour silhouette | `make_layers.py` |
+| `geometry.svg` | Reference drawing of the mark on Icon Composer's 1024 px canvas | hand |
+| `make_layers.py` | Draws the geometry in every vector form below | hand |
+| `AppIcon.icon/` | Icon Composer document: `icon.json` plus the `sun.svg` and `disc.svg` layers | `icon.json` by hand, layers by `make_layers.py` |
+| `logo.svg`, `logo-mono.svg` | In-app logo: the colour mark, and a one-colour silhouette | `make_layers.py` |
 | `logo-mono-white.svg` | The silhouette in white, for WebUI's dark-mode logo | `make_layers.py` |
 | `vector_icons/` | Chromium `.icon` vector icons, at the same paths as Chromium's | `make_layers.py` |
 | `webui-product-icon.svg` | The one-colour silhouette on a 24 px canvas, for WebUI's inline `chrome-product` icon | `make_layers.py` |
@@ -22,7 +22,7 @@ The app icon itself (`Assets.car` and `app.icns`) is not committed. `./build.sh 
 
 ## Changing the mark
 
-The geometry lives in two places that must agree: the strokes in `geometry.svg` and the constants at the top of `make_layers.py`. Change both, then regenerate everything, from the repository root:
+The geometry lives in two places that must agree: the shapes in `geometry.svg` and the constants at the top of `make_layers.py`. Change both, then regenerate everything, from the repository root:
 
 ```sh
 python3 resources/icon/make_layers.py
@@ -41,7 +41,9 @@ Commit the regenerated files together with the geometry change.
 
 ## Editing the icon's look
 
-Open `AppIcon.icon` in Icon Composer (Xcode 26 or later) to tune the gold gradients, glass, shadow and the light, dark, tinted and clear appearances. Save it from Icon Composer and commit `icon.json`. Icon Composer's 1024 px canvas is the icon tile itself, and the layers fill it at scale 1, so don't move or rescale them there. Size and position belong to the geometry.
+Open `AppIcon.icon` in Icon Composer (Xcode 26 or later) to tune the sun's gradient, shadows and the light, dark, tinted and clear appearances. Both layers are flat (glass off). The disc's colours are drawn into `disc.svg`, so change them in `make_layers.py`; the sun's come from `icon.json`. Save it from Icon Composer and commit `icon.json`. Icon Composer's 1024 px canvas is the icon tile itself, and the layers fill it at scale 1, so don't move or rescale them there. Size and position belong to the geometry.
+
+The concepts this mark was chosen from are on the owner's private concept page, linked from the change's `design.md`. Rendering a document in any appearance without Icon Composer's window works with its command-line tool, `"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" AppIcon.icon --export-image --output-file out.png --platform macOS --rendition Default --width 1024 --height 1024 --scale 1` (renditions include `Dark`, `ClearLight`, `ClearDark`, `TintedLight` and `TintedDark`). `xcrun ictool` is a different tool.
 
 ## Checking the compiled icon
 
@@ -51,4 +53,4 @@ iconutil -c iconset -o /tmp/clair-icon/app.iconset /tmp/clair-icon/app.icns
 open /tmp/clair-icon/app.iconset/icon_128x128@2x.png
 ```
 
-The ring should be 71% to 73% of the tile's width and sit about 2% right of center.
+The disc should be 77% to 79% of the tile's width, 635 to 651 px of the 824 px tile in the 1024 px image, and centred.
