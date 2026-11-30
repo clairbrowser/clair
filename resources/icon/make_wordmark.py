@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the Clair wordmark: the gold mark followed by "Clair" in Albert Sans.
+"""Write the Clair wordmark: the colour mark followed by "Clair" in Albert Sans.
 
 Writes wordmark.svg (dark text) and wordmark-white.svg (white text) on the
 171 x 32 canvas of Chromium's wordmark (design D7). The text is converted to
@@ -31,8 +31,8 @@ FONT_URL = ("https://raw.githubusercontent.com/google/fonts/%s/ofl/albertsans/Al
 WEIGHT = 500
 
 WIDTH, HEIGHT = 171, 32
-RING_HEIGHT = 28        # the ring's outer diameter, in canvas pixels
-RING_LEFT = 2           # the ring's left edge
+MARK_HEIGHT = 28        # the disc's diameter, in canvas pixels
+MARK_LEFT = 2           # the disc's left edge
 TEXT_LEFT = 38          # where "Clair" starts
 CAP_HEIGHT = 17         # height of the capital C, in canvas pixels
 TEXT = "Clair"
@@ -70,14 +70,12 @@ def main(argv):
     if text_right > WIDTH:
         sys.exit("make_wordmark: the text runs past the %d px canvas" % WIDTH)
 
-    scale = RING_HEIGHT / (2 * make_layers.RING_OUTER)
-    mapping = (scale, RING_LEFT + RING_HEIGHT / 2 - 50 * scale, HEIGHT / 2 - 50 * scale)
-    marks = "\n".join('  <path fill="url(#gold)" d="%s"/>' % make_layers.svg_d(s)
-                      for s in make_layers.mark(mapping, samples=24))
+    mapping = (MARK_HEIGHT / 2, MARK_LEFT + MARK_HEIGHT / 2, HEIGHT / 2)
+    defs, marks = make_layers.colour_mark(mapping)
     for name, colour in TEXT_COLOURS.items():
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">\n%s%s\n'
                '  <path fill="%s" d="%s"/>\n</svg>\n'
-               % (WIDTH, HEIGHT, WIDTH, HEIGHT, make_layers.gold_defs(mapping), marks, colour, text_d))
+               % (WIDTH, HEIGHT, WIDTH, HEIGHT, defs, marks, colour, text_d))
         make_layers.write(os.path.join(HERE, name), svg)
 
 
