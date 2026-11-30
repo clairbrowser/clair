@@ -139,7 +139,7 @@ A row's field SHALL have no placeholder for "URLs containing", `https://example.
 - **THEN** the field shows no placeholder, then `https://example.com/path`, then `example.com`
 
 ### Requirement: Texts as each option keeps them
-When the user chooses "URLs starting with" for a row, or leaves its field, a text without a scheme SHALL gain `https://`, and a bare domain a trailing `/`. When the user chooses "domains matching", or leaves its field, a text that reads as a URL SHALL become its host. "URLs containing" SHALL keep the text as typed, and a text that reads as neither a URL nor a domain SHALL stay as typed.
+When the user chooses "URLs starting with" for a row, or leaves its field, a text without a scheme that reads as a URL once `https://` is added SHALL gain `https://`, and a bare domain a trailing `/`. When the user chooses "domains matching", or leaves its field, a text that reads as a URL SHALL become its host. "URLs containing" SHALL keep the text as typed. Under any option, a text that reads as neither a URL nor a domain, such as `not a domain`, SHALL stay as typed, without `https://`.
 
 #### Scenario: Choosing "URLs starting with"
 - **WHEN** a row matching "URLs containing" holds `example.com/inbox` and the user chooses "URLs starting with"
@@ -163,6 +163,10 @@ When the user chooses "URLs starting with" for a row, or leaves its field, a tex
 
 #### Scenario: Not a domain
 - **WHEN** a row matching "domains matching" holds `not a domain` and the user tabs out of its field
+- **THEN** the field still reads `not a domain`
+
+#### Scenario: Not a URL
+- **WHEN** a row matching "URLs containing" holds `not a domain` and the user chooses "URLs starting with"
 - **THEN** the field still reads `not a domain`
 
 ### Requirement: Link Rules empty states
