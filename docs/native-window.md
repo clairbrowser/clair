@@ -127,7 +127,7 @@ The `add-tab-switcher-and-tabs-menu` change's `design.md` has the reasoning (D1�
 
 ## Automatically closing tabs
 
-The `auto-close-unpinned-tabs` change's `design.md` (`openspec/changes/auto-close-unpinned-tabs/`) has the reasoning (D1–D7). Settings › General's "Automatically close unpinned tabs" closes Today tabs nobody has looked at for the chosen time, as Arc archives them, without an archive.
+The `auto-close-unpinned-tabs` change's `design.md` (`openspec/changes/archive/2026-11-30-auto-close-unpinned-tabs/`) has the reasoning (D1–D7). Settings › General's "Automatically close unpinned tabs" closes Today tabs nobody has looked at for the chosen time, as Arc archives them, without an archive.
 
 - **The preference (D2, D6).** `ClairCloseUnpinnedTabsAfterHours` in `UserDefaults`: `0` (Off), `12`, `24`, `72` or `168`; a missing or other value means `72`, in `ClairUI` (`TabAutoClosePreference`) and in the engine (`clair::AutoCloseHoursFor`) alike. `GeneralSettingsView` shows it as a menu picker in a second card.
 - **Idle time (D3).** A row's idle start is the latest of `ClairBrowserWindow::LastActiveTime` (Chromium's last active time of the tab and its Peek, set when a page is shown) and Clair's own *last in use* time of each. `ClairSpaceTabs::MarkInUse` sets that one to now: its per-tab observer calls it when a page is hidden (`OnVisibilityChanged`) or falls silent (`OnAudioStateChanged`), and every sweep calls it for every page a window shows, holds a still of, or that plays sound or captures (`clair::IsPlayingOrCapturing`). It rides in the session as `clair_last_used`, microseconds since the Windows epoch, beside the other session tags, so the time while Clair is quit counts.

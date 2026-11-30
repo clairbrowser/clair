@@ -27,4 +27,4 @@ When Clair launches, it SHALL reopen the tabs that were open when it quit, as Ar
 
 #### Scenario: Tabs idle past the chosen time
 - **WHEN** "Automatically close unpinned tabs" is 24 hours, and the user quits with a Today tab last shown 20 hours earlier and relaunches 5 hours later
-- **THEN** the tab is restored and then closes shortly after the launch, and the other tabs stay open
+- **THEN** the tab is restored and then closes shortly after the launch, and the restored tabs that aren't idle for 24 hours, and the pinned tabs and favorites, stay open
