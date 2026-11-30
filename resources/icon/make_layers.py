@@ -3,6 +3,7 @@
 
 The mark is the twilight sun: a twilight disc whose bottom third is cut into
 three bands, and a sun, half the disc's size, cut by the same bands as it sets.
+A slot cut into the sky on the right, above the horizon, turns the disc into a C.
 
 Writes, relative to resources/icon/:
   AppIcon.icon/Assets/disc.svg, sun.svg     Icon Composer layers (design D1, D2)
@@ -34,6 +35,12 @@ BANDS = ((0.065, 0.195), (0.075, 0.147), (0.085, 0.100))
 SMALL_BANDS = ((0.11, 0.25), (0.12, 0.187))
 # In one colour the sun is set apart from the sky by a ring-shaped gap out to this radius.
 HALO, SMALL_HALO = 0.58, 0.63
+# The C's opening: the sky is cut from this x to the disc's right edge, between these
+# two heights. The sky below the slot, down to the horizon, is a sliver as thick as
+# the first gap (wider below 32 px, like the gaps). The slot's inner edge falls just
+# inside the sun, so the sun fills the C's counter.
+NOTCH = (0.46, -0.25, HORIZON - BANDS[0][0])
+SMALL_NOTCH = (0.46, -0.25, HORIZON - SMALL_BANDS[0][0])
 
 DISC_STOPS = ((0, "#5567CF"), (0.3, "#6F7BDE"), (0.5, "#908DDF"), (0.72, "#CBA6C4"), (1, "#E8B69C"))
 SUN_TOP, SUN_BOTTOM = "#FFE059", "#FAA814"
@@ -97,19 +104,46 @@ def slab_path(m, radius, top, bottom):
     return path
 
 
-def striped_circle(m, radius, bands):
-    return [slab_path(m, radius, top, bottom) for top, bottom in slabs(bands) if top < radius]
+def notched_sky_path(m, radius, notch):
+    """The sky (the circle above the horizon) with the C's slot cut out of its right side."""
+    scale, cx, cy = m
+    x, top, bottom = notch
+
+    def edge(y, side):
+        return cx + side * scale * math.sqrt(radius * radius - y * y), cy + scale * y
+
+    def at(px, y):
+        return cx + scale * px, cy + scale * y
+
+    r = radius * scale
+    # Clockwise from the top of the circle: round to the slot, in and out of it,
+    # round to the horizon, across it, and back up the left side.
+    return [("M", cx, cy - r), ("A", r, 0, 1) + edge(top, 1), ("L",) + at(x, top),
+            ("L",) + at(x, bottom), ("L",) + edge(bottom, 1), ("A", r, 0, 1) + edge(HORIZON, 1),
+            ("L",) + edge(HORIZON, -1), ("A", r, 0, 1, cx, cy - r), ("Z",)]
+
+
+def striped_circle(m, radius, bands, notch=None):
+    """A circle cut into the sky and bands; with a notch, the sky is cut into a C."""
+    paths = [slab_path(m, radius, top, bottom) for top, bottom in slabs(bands) if top < radius]
+    if notch:
+        paths[0] = notched_sky_path(m, radius, notch)
+    return paths
 
 
 def mark(m, bands=BANDS):
     """The mark's two shapes, each a list of paths: the disc and the sun."""
-    return striped_circle(m, 1.0, bands), striped_circle(m, SUN, bands)
+    notch = NOTCH if bands is BANDS else SMALL_NOTCH
+    return striped_circle(m, 1.0, bands, notch), striped_circle(m, SUN, bands)
 
 
 def silhouette(m, small=False):
-    """The one-colour mark: filled even-odd, the halo's slabs cut a gap round the sun."""
-    bands = SMALL_BANDS if small else BANDS
-    return (striped_circle(m, 1.0, bands) + striped_circle(m, SMALL_HALO if small else HALO, bands)
+    """The one-colour mark: filled even-odd, the halo's slabs cut a gap round the sun.
+
+    The halo is notched like the disc, so the slot stays empty where they overlap."""
+    bands, notch = (SMALL_BANDS, SMALL_NOTCH) if small else (BANDS, NOTCH)
+    return (striped_circle(m, 1.0, bands, notch)
+            + striped_circle(m, SMALL_HALO if small else HALO, bands, notch)
             + striped_circle(m, SUN, bands))
 
 

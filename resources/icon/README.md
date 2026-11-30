@@ -1,6 +1,6 @@
 # Clair icon and logos
 
-Everything here is drawn from one geometry: the twilight sun, a disc in twilight colours whose bottom third is cut into three bands, with a yellow sun half its size, set in the middle and cut by the same bands. The decisions behind it are in `openspec/changes/archive/2026-11-29-design-app-icon/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
+Everything here is drawn from one geometry: the twilight sun, a disc in twilight colours whose bottom third is cut into three bands, with a yellow sun half its size, set in the middle and cut by the same bands. A slot cut into the sky on the right, above the horizon, turns the disc into a C, with the sun in its counter. The decisions behind it are in `openspec/changes/archive/2026-11-29-design-app-icon/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
 
 ## Files
 
