@@ -107,14 +107,17 @@ struct SettingsWindowTests {
     #expect(!controller.opensPeekOnShiftClick)
   }
 
-  @Test func theProfilesPageIsWider() throws {
+  @Test func everyPageHasTheSameWidth() throws {
     let settings = SettingsWindowController(host: FakeHost(), defaults: defaults)
     settings.show()
     let window = try #require(settings.window)
     let tabs = try #require(window.contentViewController as? NSTabViewController)
-    tabs.selectedTabViewItemIndex = 1
-    #expect(window.title == "Profiles")
-    #expect(ProfilesSettingsView.width > SettingsWindowController.width)
+    for (index, page) in SettingsPage.allCases.enumerated() {
+      tabs.selectedTabViewItemIndex = index
+      #expect(window.title == page.label)
+      let view = try #require(tabs.tabViewItems[index].viewController?.view)
+      #expect(view.fittingSize.width == SettingsWindowController.width, "\(page.label)")
+    }
     window.close()
   }
 

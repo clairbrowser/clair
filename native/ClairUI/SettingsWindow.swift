@@ -112,13 +112,26 @@ struct GeneralSettingsView: View {
     Form {
       Section {
         LabeledContent {
-          if !defaultBrowser.isClair {
+          if defaultBrowser.isClair {
+            Image(systemName: "checkmark.circle.fill")
+              .foregroundStyle(.green)
+              .imageScale(.large)
+              .padding(.trailing, 4)
+              .accessibilityLabel("Default browser")
+          } else {
             Button("Make Default") { defaultBrowser.makeDefault() }
           }
         } label: {
-          Text("Default browser")
-          Text(defaultBrowser.isClair ? "Clair is your default browser." : "Clair isn't your default browser.")
+          // A title and subtitle as the form draws them, laid out here so
+          // the button can be centred on both.
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Default browser")
+            Text(defaultBrowser.isClair ? "Clair is your default browser." : "Clair isn't your default browser.")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+          }
         }
+        .labeledContentStyle(CenteredButtonRowStyle())
         LabeledContent(LocationBarPicker.label) {
           LocationBarPicker(showsToolbar: $showsToolbar)
             .frame(width: 2 * Self.thumbnailWidth + LocationBarPicker.spacing)
@@ -170,17 +183,10 @@ struct LinksSettingsView: View {
           .fontWeight(.regular)
           .foregroundStyle(.primary)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.bottom, 16)
+          // 16 pt above the card with the form's own header spacing, as the
+          // Profiles page's help text.
+          .padding(.bottom, 6)
           .accessibilityIdentifier("clair.peekExplanation")
-      } footer: {
-        // The divider between the cards, as Arc's Links page has. As the
-        // next card's header, it pushed that card's row off centre.
-        // 25 pt from each card, as Arc's: the section spacing below adds to
-        // the bottom.
-        Divider()
-          .padding(.top, 15)
-          .padding(.bottom, -5)
-          .accessibilityIdentifier("clair.linkRulesDivider")
       }
       // A card of its own below the Peek toggles, as Arc's Links page.
       Section {
@@ -254,8 +260,9 @@ final class SettingsWindowController: NSObject {
   /// Chromium's IDC_OPTIONS, the application menu's Settings item.
   static let menuTag = 40015
   static let menuTitle = "Settings…"
-  /// The window's width.
-  static let width: CGFloat = 520
+  /// The window's width, the same on every page so the window doesn't
+  /// change width between them.
+  static let width: CGFloat = 580
   static let moreSettingsURL = URL(string: "chrome://settings")!
 
   private let host: any ClairHost
