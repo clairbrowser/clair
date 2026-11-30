@@ -29,7 +29,7 @@ The application menu SHALL contain exactly one Settings item, titled "Settings�
 - **THEN** the Settings window opens, and no browser window opens
 
 ### Requirement: Default browser row
-The General page SHALL say whether Clair is the default web browser. When it isn't, the row SHALL offer "Make Default", which asks macOS to make Clair the default browser, leaving the confirmation to macOS. When it is, the row SHALL say so and offer no button. The row SHALL reflect a change made elsewhere, such as in System Settings, whenever the Settings window comes to the front.
+The General page SHALL say whether Clair is the default web browser. When it isn't, the row SHALL offer "Make Default", which asks macOS to make Clair the default browser, leaving the confirmation to macOS. When it is, the row SHALL say so and show a green checkmark in place of the button. The row SHALL reflect a change made elsewhere, such as in System Settings, whenever the Settings window comes to the front.
 
 #### Scenario: Clair isn't the default browser
 - **WHEN** another browser is the default and the user opens the General page
@@ -37,7 +37,7 @@ The General page SHALL say whether Clair is the default web browser. When it isn
 
 #### Scenario: Making Clair the default
 - **WHEN** the user chooses "Make Default" and confirms macOS's prompt
-- **THEN** Clair becomes the default web browser, and the row says Clair is the default browser, with no button
+- **THEN** Clair becomes the default web browser, and the row says Clair is the default browser, with a green checkmark in place of the button
 
 #### Scenario: Changed in System Settings
 - **WHEN** the Settings window is open on General, the user changes the default browser in System Settings, and then brings the Settings window to the front
@@ -139,7 +139,7 @@ The Advanced page SHALL have a toggle labelled "When opening Clair, restore wind
 - **THEN** both windows reopen
 
 ### Requirement: Pages of the Settings window
-The Settings window SHALL show a toolbar of pages, General, Profiles, Links and Advanced in that order, with each page's rows grouped in rounded cards. Choosing a toolbar item SHALL show that page in place of the current one, and the window's title SHALL be the shown page's name. The window SHALL open on General each time it opens; it SHALL NOT remember the page last shown.
+The Settings window SHALL show a toolbar of pages, General, Profiles, Links and Advanced in that order, with each page's rows grouped in rounded cards. Choosing a toolbar item SHALL show that page in place of the current one, and the window's title SHALL be the shown page's name. Every page SHALL have the same width, so the window keeps its width when the page changes. The window SHALL open on General each time it opens; it SHALL NOT remember the page last shown.
 
 #### Scenario: Opening
 - **WHEN** the user opens Settings
@@ -155,7 +155,7 @@ The Settings window SHALL show a toolbar of pages, General, Profiles, Links and 
 
 #### Scenario: Profiles page
 - **WHEN** the user chooses Profiles in the toolbar
-- **THEN** the window shows the Profiles page, wider than the other pages, and its title becomes "Profiles"
+- **THEN** the window shows the Profiles page at the same width as the other pages, and its title becomes "Profiles"
 
 ### Requirement: Peek on links to other sites toggle
 The Links page SHALL have, below the Peek toggle, a toggle labelled "Open a Peek window when clicking on links to other sites" with the note "Note: This only affects Favorites and Pinned tabs" in italics, as Arc's. It SHALL show and change the preference for links to other sites (`peek`), kept for the user across launches, on when no value is stored, and a change SHALL apply to open windows at once.
@@ -169,11 +169,11 @@ The Links page SHALL have, below the Peek toggle, a toggle labelled "Open a Peek
 - **THEN** the favorite navigates to the link, and no Peek opens
 
 ### Requirement: Link Rules button
-The Links page SHALL end with a card of its own below the Peek toggles, separated from them by a divider, laid out as Arc's Air Traffic Control row: one row labelled "Choose where links open inside Clair", without a full stop, with a "Link Rules…" button at its trailing edge, and no info button. The button SHALL open the Link Rules dialog on the Settings window (`link-rules`).
+The Links page SHALL end with a card of its own below the Peek toggles, with no divider between them and the same spacing as between the Advanced page's cards, laid out as Arc's Air Traffic Control row: one row labelled "Choose where links open inside Clair", without a full stop, with a "Link Rules…" button at its trailing edge, and no info button. The button SHALL open the Link Rules dialog on the Settings window (`link-rules`).
 
 #### Scenario: The row
 - **WHEN** the user opens the Links page
-- **THEN** below the Peek toggles' card and a divider, a separate card shows "Choose where links open inside Clair" and a "Link Rules…" button, with no info button
+- **THEN** below the Peek toggles' card, with no divider, a separate card shows "Choose where links open inside Clair" and a "Link Rules…" button, with no info button
 
 #### Scenario: Opening the dialog
 - **WHEN** the user chooses "Link Rules…"

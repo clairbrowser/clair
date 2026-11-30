@@ -217,7 +217,6 @@ struct ProfilesSettingsView: View {
   let state: ProfilesPageState
   weak var actions: (any ProfilesPageActions)?
 
-  static let width: CGFloat = 684
   static let listWidth: CGFloat = 205
   static let rowHeight: CGFloat = 40
   static let helpText =
@@ -227,17 +226,21 @@ struct ProfilesSettingsView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text(Self.helpText)
-        .font(.system(size: 13))
-        .foregroundStyle(.secondary)
+        .font(.body)
         .fixedSize(horizontal: false, vertical: true)
-      HStack(alignment: .top, spacing: 16) {
-        profileList
-          .frame(width: Self.listWidth)
-        details
-      }
+        // Inset as a grouped form's header, as the Links page's text.
+        .padding(.horizontal, 10)
+      // The list takes the details' height, scrolling when it has more
+      // profiles than fit.
+      details
+        .padding(.leading, Self.listWidth + 16)
+        .background(alignment: .topLeading) {
+          profileList
+            .frame(width: Self.listWidth)
+        }
     }
     .padding(20)
-    .frame(width: Self.width, alignment: .topLeading)
+    .frame(width: SettingsWindowController.width, alignment: .topLeading)
     .fixedSize(horizontal: false, vertical: true)
     .onAppear { state.reset() }
   }
@@ -282,7 +285,7 @@ struct ProfilesSettingsView: View {
         }
         .padding(.vertical, 4)
       }
-      .frame(height: 220)
+      .frame(maxHeight: .infinity)
       Divider()
       HStack(spacing: 0) {
         Button {
