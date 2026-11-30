@@ -556,7 +556,7 @@ When Clair launches, it SHALL reopen the tabs that were open when it quit, as Ar
 
 #### Scenario: Tabs idle past the chosen time
 - **WHEN** "Automatically close unpinned tabs" is 24 hours, and the user quits with a Today tab last shown 20 hours earlier and relaunches 5 hours later
-- **THEN** the tab is restored and then closes shortly after the launch, and the other tabs stay open
+- **THEN** the tab is restored and then closes shortly after the launch, and the restored tabs that aren't idle for 24 hours, and the pinned tabs and favorites, stay open
 
 ### Requirement: Both pages of a split are visible
 When the active tab is in a split, the page area SHALL show both tabs' pages in their panes (`split-view`), each resized with its pane, and both SHALL be reported to the page as visible. Selecting a tab outside the split SHALL report both as hidden.
