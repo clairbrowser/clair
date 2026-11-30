@@ -54,11 +54,11 @@ At 32 px, the sun and the bands SHALL stay recognisable on every supported macOS
 
 #### Scenario: Finder list view on macOS 26
 - **WHEN** Clair is shown in a Finder list view or in the Finder sidebar at 16 px on macOS 26
-- **THEN** the yellow sun is distinct from the disc
+- **THEN** the sun is distinct from the disc, in every icon appearance
 
 #### Scenario: Finder list view on macOS 15
 - **WHEN** Clair is shown in a Finder list view at 16 px on macOS 15.6
-- **THEN** the yellow sun is distinct from the disc
+- **THEN** the sun is distinct from the disc, in every icon appearance
 
 ### Requirement: Product logo inside the app
 Every in-app surface that Chromium brands with its product logo SHALL show the Clair mark instead, without the icon's rounded-square background. Where Chromium shows a color logo, the mark SHALL be in its own colours. Chromium's logo MUST NOT appear on any of these surfaces. Clair's native About window is not one of them: it shows the app icon itself, on its tile, as the Dock does.
