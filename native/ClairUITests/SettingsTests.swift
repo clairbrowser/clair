@@ -3,6 +3,7 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
+import ClairHost
 import Testing
 
 @testable import ClairUI
@@ -131,7 +132,7 @@ struct SettingsWindowTests {
 // MARK: Link rules (add-link-rules)
 
 /// FakeHost keeps the rules as the engine's store does (add-link-rules D1,
-/// D3, D4).
+/// D3, D4; import-link-rules D5, D6).
 @MainActor
 struct LinkRuleHostTests {
   @Test func replaceLinkRulesReplacesInOrderAndDropsWhatTheStoreWouldnt() {
@@ -140,27 +141,65 @@ struct LinkRuleHostTests {
     host.replaceLinkRules([
       LinkRuleValue(match: .contains, text: " example.com ", spaceID: work),
       LinkRuleValue(match: .prefix, text: "github.com/acme", spaceID: FakeHost.homeID),
-      LinkRuleValue(match: .exact, text: "example.org", spaceID: "gone"),
+      LinkRuleValue(match: .domain, text: "example.org", spaceID: "gone"),
       LinkRuleValue(match: .contains, text: "not a url", spaceID: work),
+      LinkRuleValue(match: .domain, text: "https://example.org/inbox", spaceID: work),
       LinkRuleValue(match: .contains, text: "example.com", spaceID: FakeHost.homeID),
     ])
-    #expect(host.linkRules.map(\.text) == ["example.com", "github.com/acme"])
-    #expect(host.linkRules.map(\.match) == [.contains, .prefix])
-    #expect(host.linkRules.map(\.spaceID) == [work, FakeHost.homeID])
+    #expect(host.linkRules.map(\.text) == ["example.com", "https://github.com/acme", "example.org"])
+    #expect(host.linkRules.map(\.match) == [.contains, .prefix, .domain])
+    #expect(host.linkRules.map(\.spaceID) == [work, FakeHost.homeID, work])
     host.replaceLinkRules([])
     #expect(host.linkRules.isEmpty)
   }
 
-  @Test func readsATextAsD3Does() {
+  @Test func readsATextAsEachOptionDoes() {
     let host = FakeHost()
-    for valid in [
+    let urls = [
       "example.com", "meet.google", "https://example.com/inbox", "http://EXAMPLE.com", "example.com:8080/a",
       "github.com/acme", " example.com\n",
-    ] {
-      #expect(host.isValidLinkRuleText(valid), "\(valid)")
+    ]
+    let notURLs = ["", "   ", "not a url", "ftp://example.com", "javascript:alert(1)", "https://", "file:///tmp"]
+    for match in [LinkRuleMatch.contains, .prefix] {
+      for valid in urls {
+        #expect(host.isValidLinkRuleText(valid, for: match), "\(match.title) \(valid)")
+      }
+      for invalid in notURLs {
+        #expect(!host.isValidLinkRuleText(invalid, for: match), "\(match.title) \(invalid)")
+      }
     }
-    for invalid in ["", "   ", "not a url", "ftp://example.com", "javascript:alert(1)", "https://", "file:///tmp"] {
-      #expect(!host.isValidLinkRuleText(invalid), "\(invalid)")
+    for valid in ["example.com", "Mail.Google.com", "localhost", " example.com\n"] {
+      #expect(host.isValidLinkRuleText(valid, for: .domain), "\(valid)")
+    }
+    for invalid in [
+      "", "not a domain", "https://example.com", "example.com/inbox", "example.com:8080", "user@example.com",
+      "example.com?q=1", "127.0.0.1", "?utm_source=email",
+    ] {
+      #expect(!host.isValidLinkRuleText(invalid, for: .domain), "\(invalid)")
+    }
+  }
+
+  /// Every row of `dia-reference/README.md`'s rewriting table: the text as
+  /// the row's new option keeps it.
+  @Test func rewritesATextAsDiaDoes() {
+    let host = FakeHost()
+    let table: [(LinkRuleMatch, String, String)] = [
+      (.prefix, "", ""),
+      (.prefix, "d7.example/x", "https://d7.example/x"),
+      (.prefix, "d12.example", "https://d12.example/"),
+      (.prefix, "http://d9.example/z", "http://d9.example/z"),
+      (.prefix, "d8.example/y", "https://d8.example/y"),
+      (.domain, "https://d7.example/x", "d7.example"),
+      (.domain, "https://d10.example/path", "d10.example"),
+      (.contains, "d10.example", "d10.example"),
+      (.contains, "https://d11.example/p?q=1", "https://d11.example/p?q=1"),
+      (.prefix, "https://d11.example/p?q=1", "https://d11.example/p?q=1"),
+      (.domain, "https://d11.example/p?q=1", "d11.example"),
+      (.prefix, "d11.example", "https://d11.example/"),
+      (.domain, "not a domain", "not a domain"),
+    ]
+    for (match, text, kept) in table {
+      #expect(host.linkRuleText(text, for: match) == kept, "\(match.title) \(text)")
     }
   }
 
@@ -219,7 +258,7 @@ final class LinkRulesDialogTests {
 
   @Test func addRuleAppendsAFocusedEmptyRowOnTheFirstSpace() throws {
     host.addSpaces("Work")
-    host.storeLinkRules([FakeLinkRule(.exact, "example.com/inbox", in: FakeHost.homeID)])
+    host.storeLinkRules([FakeLinkRule(.prefix, "https://example.com/inbox", in: FakeHost.homeID)])
     let (dialog, state) = open()
     dialog.pressLeading()
     let row = try #require(state.rows.last)
@@ -418,7 +457,7 @@ final class LinkRulesDialogTests {
     let work = host.addSpaces("Work")[0]
     host.storeLinkRules([FakeLinkRule(.contains, "example.com", in: work)])
     let (dialog, state) = open()
-    state.setMatch(.exact, of: state.rows[0].id)
+    state.setMatch(.domain, of: state.rows[0].id)
     cancel(dialog)
     #expect(presenter.showing === dialog)
     cancel(dialog)
@@ -442,6 +481,134 @@ final class LinkRulesDialogTests {
     #expect(LinkRulesDialog.buttons(for: state)[0].title == "Cancel")
     cancel(dialog)
     #expect(answers == [false])
+  }
+
+  // MARK: Options, placeholders and rewriting (import-link-rules D7)
+
+  @Test func theMatchPopupListsDiasOptions() {
+    #expect(LinkRuleMatch.menuOrder.map(\.title) == ["URLs containing", "URLs starting with", "domains matching"])
+  }
+
+  @Test func eachOptionHasDiasPlaceholder() throws {
+    host.addSpaces("Work")
+    let (dialog, state) = open()
+    dialog.pressLeading()
+    let id = try #require(state.rows.last).id
+    #expect(state.rows.last?.match.placeholder == nil)
+    state.setMatch(.prefix, of: id)
+    #expect(state.rows.last?.text == "")
+    #expect(state.rows.last?.match.placeholder == "https://example.com/path")
+    state.setMatch(.domain, of: id)
+    #expect(state.rows.last?.text == "")
+    #expect(state.rows.last?.match.placeholder == "example.com")
+  }
+
+  /// A new row matching `match` and holding `text`.
+  private func row(_ match: LinkRuleMatch, _ text: String) throws -> (LinkRulesState, LinkRulesState.Row.ID) {
+    host.addSpaces("Work")
+    let (dialog, state) = open()
+    dialog.pressLeading()
+    let id = try #require(state.rows.last).id
+    state.setText(text, of: id)
+    if match != .contains {
+      state.setMatch(match, of: id)
+      state.setText(text, of: id)
+    }
+    return (state, id)
+  }
+
+  @Test func choosingStartingWithAddsTheScheme() throws {
+    let (state, id) = try row(.contains, "example.com/inbox")
+    state.setMatch(.prefix, of: id)
+    #expect(state.rows.last?.text == "https://example.com/inbox")
+  }
+
+  @Test func leavingTheFieldRewritesIt() throws {
+    let (state, id) = try row(.prefix, "example.com")
+    #expect(state.rows.last?.text == "example.com")
+    state.finishEditing(id)
+    #expect(state.rows.last?.text == "https://example.com/")
+  }
+
+  @Test func anotherSchemeTypedStays() throws {
+    let (state, id) = try row(.prefix, "http://example.com/inbox")
+    state.finishEditing(id)
+    #expect(state.rows.last?.text == "http://example.com/inbox")
+  }
+
+  @Test func choosingDomainsKeepsTheHost() throws {
+    let (state, id) = try row(.prefix, "https://mail.example.com/inbox?x=1")
+    state.setMatch(.domain, of: id)
+    #expect(state.rows.last?.text == "mail.example.com")
+  }
+
+  @Test func choosingContainingKeepsTheText() throws {
+    let (state, id) = try row(.prefix, "https://example.com/p?q=1")
+    state.setMatch(.contains, of: id)
+    #expect(state.rows.last?.text == "https://example.com/p?q=1")
+  }
+
+  @Test func notADomainStays() throws {
+    let (state, id) = try row(.domain, "not a domain")
+    state.finishEditing(id)
+    #expect(state.rows.last?.text == "not a domain")
+  }
+
+  @Test func anInvalidDomainKeepsTheDialogOpen() throws {
+    host.addSpaces("Work")
+    let (dialog, state) = open()
+    dialog.pressLeading()
+    let id = try #require(state.rows.last).id
+    state.setMatch(.domain, of: id)
+    state.setText("not a domain", of: id)
+    done(dialog)
+    #expect(state.error == "Enter a valid domain or URL.")
+    #expect(presenter.showing === dialog)
+    #expect(host.linkRuleSaves == 0)
+  }
+
+  @Test func doneSavesTheRowsAsTheyWouldShow() throws {
+    let work = host.addSpaces("Work")[0]
+    let (dialog, state) = open()
+    dialog.pressLeading()
+    let id = try #require(state.rows.last).id
+    state.setMatch(.prefix, of: id)
+    state.setText("example.com/inbox", of: id)
+    state.setSpace(work, of: id)
+    done(dialog)
+    #expect(answers == [true])
+    #expect(host.linkRules.map(\.text) == ["https://example.com/inbox"])
+    #expect(host.linkRules.map(\.match) == [.prefix])
+  }
+
+  @Test func duplicatesCompareRewrittenTexts() throws {
+    host.addSpaces("Work")
+    host.storeLinkRules([FakeLinkRule(.domain, "example.com", in: FakeHost.homeID)])
+    let (dialog, state) = open()
+    dialog.pressLeading()
+    let id = try #require(state.rows.last).id
+    state.setMatch(.domain, of: id)
+    state.setText("https://example.com/inbox", of: id)
+    done(dialog)
+    #expect(state.error == LinkRulesState.duplicate)
+    #expect(state.rows.last?.text == "example.com")
+  }
+
+  @Test func storedRulesOpenWithoutEdits() {
+    host.addSpaces("Work")
+    host.storeLinkRules([
+      FakeLinkRule(.prefix, "https://example.com/", in: FakeHost.homeID),
+      FakeLinkRule(.domain, "example.org", in: FakeHost.homeID),
+    ])
+    let (_, state) = open()
+    #expect(!state.hasUnsavedEdits)
+    state.finishEditing()
+    #expect(!state.hasUnsavedEdits)
+    // A text that would be rewritten to what was stored is no edit either.
+    state.setText("example.com", of: state.rows[0].id)
+    #expect(!state.hasUnsavedEdits)
+    state.setText("example.com/inbox", of: state.rows[0].id)
+    #expect(state.hasUnsavedEdits)
   }
 
   @Test func addRuleFollowsTheSpaces() async {

@@ -102,6 +102,35 @@ extension Browser {
     return (titles("bookmark_bar"), titles("other"))
   }
 
+  /// The Link Rules dialog's rules, each as "<option> <text> in <Space>",
+  /// read through Settings › Links, which closes again.
+  func linkRuleList() async throws -> [String] {
+    try openLinksPage()
+    try openLinkRules()
+    let rows = linkRuleRows.map { row in
+      [
+        linkRulePart("clair.linkRuleMatch", of: row).value as? String ?? "",
+        linkRulePart("clair.linkRuleText", of: row).value as? String ?? "",
+        // The popup shows a Space's icon, then two spaces, then its name.
+        "in",
+        (linkRulePart("clair.linkRuleSpace", of: row).value as? String ?? "").components(separatedBy: "  ").last ?? "",
+      ].joined(separator: " ")
+    }
+    ui.typeKey(.escape, modifierFlags: [])
+    let closed = await Harness.wait(for: 10) { !self.dialog.exists }
+    try require(closed, "Esc didn't close the Link Rules dialog")
+    closeLinksPage()
+    return rows
+  }
+
+  /// Sends `link` from another app and waits for the window to show
+  /// `space`.
+  func expectRouted(_ link: String, to space: String) async throws -> Bool {
+    nativeWindow.click()
+    try await openFromAnotherApp(link)
+    return await Harness.wait(for: 30) { self.spaceName == space }
+  }
+
   /// How many times the suite's server has served a path containing `text`.
   func hits(_ text: String, baseURL: String) async throws -> Int {
     let query = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? text
@@ -188,7 +217,9 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(browser.importElement("clair.importProfile.0").exists)
     XCTAssertTrue(browser.importElement("clair.importProfile.1").exists)
     let counts = try await browser.runImport()
-    for count in ["3 Spaces", "3 favorites", "3 pinned tabs", "8 Today tabs", "2 bookmarks", "1 history entry"] {
+    for count in [
+      "3 Spaces", "3 favorites", "3 pinned tabs", "8 Today tabs", "2 bookmarks", "1 history entry", "2 link rules",
+    ] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
     XCTAssertFalse(browser.importElement("clair.importSkipped").exists, "The summary lists what wasn't imported")
@@ -201,15 +232,29 @@ final class ImportTests: NativeWindowTestCase {
       XCTAssertTrue(targets.contains { $0.contains(page) }, "There's no Today tab of \(page): \(targets)")
     }
 
+    // Arc's routes to a Space, each opening in the Space it came over to
+    // (import-link-rules D1, D4): not the text Clair doesn't accept, nor the
+    // route to the most recent Space.
+    let rules = try await browser.linkRuleList()
+    XCTAssertEqual(
+      rules, ["URLs containing arc-routed in Space 2", "URLs containing arc-work in Space 3"], "Link rules: \(rules)")
+    let routed = try await browser.expectRouted(home.page("arc-routed"), to: "Space 2")
+    XCTAssertTrue(routed, "A link containing arc-routed didn't open in Space 2: \(browser.spaceName)")
+
     // Again: into the profiles the first import created, with nothing new.
     try browser.openImportDialog()
     try await browser.chooseImportSource("arc", named: "Arc")
     let again = try await browser.runImport()
-    for count in ["0 Spaces", "0 favorites", "0 pinned tabs", "0 Today tabs", "0 bookmarks", "0 history entries"] {
+    for count in [
+      "0 Spaces", "0 favorites", "0 pinned tabs", "0 Today tabs", "0 bookmarks", "0 history entries", "0 link rules",
+    ] {
       XCTAssertTrue(again.contains(count), "The second import says \(again), not \(count)")
     }
     XCTAssertTrue(again.contains("Already in Clair"), "The second import doesn't say what was already in Clair: \(again)")
+    XCTAssertTrue(again.contains("2 link rules"), "The second import doesn't count the rules as in Clair: \(again)")
     try await browser.finishImport()
+    let rulesAgain = try await browser.linkRuleList()
+    XCTAssertEqual(rulesAgain, rules, "The second import changed the link rules")
 
     try await browser.quit()
     let profiles = try browser.profileNames()
@@ -246,7 +291,7 @@ final class ImportTests: NativeWindowTestCase {
     let row = browser.importElement("clair.importProfile.0")
     XCTAssertTrue(row.label.contains("Profile 2, Profile 3") || row.staticTexts["Profile 2, Profile 3"].exists)
     let counts = try await browser.runImport()
-    for count in ["2 Spaces", "1 favorite", "1 pinned tab", "4 Today tabs"] {
+    for count in ["2 Spaces", "1 favorite", "1 pinned tab", "4 Today tabs", "3 link rules"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
     try await browser.finishImport()
@@ -258,6 +303,18 @@ final class ImportTests: NativeWindowTestCase {
       XCTAssertEqual(loaded, 0, "\(page) loaded its page")
     }
 
+    // Dia's rules with their own options, each opening in the Space its Dia
+    // "profile" became (import-link-rules D2, D4).
+    let rules = try await browser.linkRuleList()
+    XCTAssertEqual(
+      rules,
+      [
+        "URLs containing dia-routed in Profile 3", "URLs starting with https://d2.example/start in Profile 3",
+        "domains matching d3.example in Profile 2",
+      ], "Link rules: \(rules)")
+    let routed = try await browser.expectRouted(home.page("dia-routed"), to: "Profile 3")
+    XCTAssertTrue(routed, "A link containing dia-routed didn't open in Profile 3: \(browser.spaceName)")
+
     try await browser.quit()
     let profiles = try browser.profileNames()
     XCTAssertTrue(profiles.values.contains("Profile 2"), "No profile named after Dia's first: \(profiles)")
@@ -266,6 +323,39 @@ final class ImportTests: NativeWindowTestCase {
     let pins = try browser.pinRecords().values
     XCTAssertTrue(pins.contains { $0["kind"] as? String == "folder" && $0["name"] as? String == "Outer / Inner" })
     XCTAssertTrue(pins.contains { $0["name"] as? String == "Dia Renamed" })
+    XCTAssertEqual(leftoverFolders(), [])
+  }
+
+  /// Arc's routes to a Space of an unticked profile stay out
+  /// (browser-import "Link rules from an import").
+  func testArcRulesOfAnUntickedProfileStayOut() async throws {
+    try home.addArc()
+    let browser = try await start()
+    try browser.openImportDialog()
+    try await browser.chooseImportSource("arc", named: "Arc")
+    try browser.setImportCheckbox("clair.importProfile.1", to: false)
+    let counts = try await browser.runImport()
+    XCTAssertTrue(counts.contains("1 link rule"), "The summary doesn't say 1 link rule: \(counts)")
+    try await browser.finishImport()
+    let rules = try await browser.linkRuleList()
+    XCTAssertEqual(rules, ["URLs containing arc-routed in Space 2"], "Link rules: \(rules)")
+  }
+
+  /// Dia's rules need its key: with one that doesn't open its databases, as
+  /// after a denied keychain request, the rest still comes over and no rule
+  /// does (browser-import "Dia's keychain note").
+  func testDiaWithoutItsKeyBringsNoLinkRules() async throws {
+    try home.addDia()
+    var environment = home.environment
+    environment["CLAIR_TEST_DIA_SECRET"] = "not-dias-secret"
+    let browser = try await startBrowser(environment: environment)
+    browser.ui.activate()
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try browser.openImportDialog()
+    try await browser.chooseImportSource("dia", named: "Dia")
+    let counts = try await browser.runImport()
+    XCTAssertTrue(counts.contains("0 link rules"), "The summary doesn't say 0 link rules: \(counts)")
+    try await browser.finishImport()
     XCTAssertEqual(leftoverFolders(), [])
   }
 

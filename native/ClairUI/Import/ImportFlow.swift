@@ -429,6 +429,7 @@ final class ImportFlow {
       (.bookmarks, \.bookmarks, "bookmark", "bookmarks"),
       (.history, \.history, "history entry", "history entries"),
       (.extensions, \.extensions, "extension", "extensions"),
+      (.linkRules, \.linkRules, "link rule", "link rules"),
     ]
     var rows: [(symbol: String, text: String)] = []
     for (kind, path, one, many) in kinds where source.items.contains(kind) {

@@ -32,7 +32,7 @@ nonisolated enum ArcSidebarReader {
     var walker = Walker(items: items)
     var sidebar = ImportSidebar()
 
-    for (_, value) in pairs(container["spaces"]) {
+    for (key, value) in pairs(container["spaces"]) {
       guard let space = value as? [String: Any] else { continue }
       let profile = profileKey(space["profile"])
       var sections: [String: String] = [:]
@@ -45,7 +45,8 @@ nonisolated enum ArcSidebarReader {
       let result = ImportSidebar.Space(
         name: name, icon: emoji(space["customInfo"]),
         pinned: sections["pinned"].map { walker.children(of: $0) } ?? [],
-        today: sections["unpinned"].map { walker.children(of: $0) } ?? [])
+        today: sections["unpinned"].map { walker.children(of: $0) } ?? [],
+        sourceID: space["id"] as? String ?? key as? String)
       sidebar.profiles[profile, default: ImportSidebar.Profile()].spaces.append(result)
     }
 

@@ -9,7 +9,7 @@ import Security
 /// A kind of item an import brings, as the second step lists it
 /// (browser-import "What will come over").
 nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
-  case spaces, favorites, pinnedTabs, todayTabs, bookmarks, history, extensions
+  case spaces, favorites, pinnedTabs, todayTabs, bookmarks, history, extensions, linkRules
 
   var title: String {
     switch self {
@@ -20,6 +20,7 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
     case .bookmarks: "Bookmarks"
     case .history: "History"
     case .extensions: "Extensions"
+    case .linkRules: "Link Rules"
     }
   }
 
@@ -32,6 +33,7 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
     case .bookmarks: "book"
     case .history: "clock"
     case .extensions: "puzzlepiece.extension"
+    case .linkRules: "arrow.triangle.branch"
     }
   }
 }

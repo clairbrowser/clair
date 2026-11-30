@@ -141,6 +141,10 @@ struct ImportFlowTests {
     select("arc", in: flow)
     flow.continueToDetails()
     #expect(flow.source.items == ImportItemKind.allCases)
+    #expect(
+      flow.source.items.map(\.title) == [
+        "Spaces", "Favorites", "Pinned Tabs", "Today Tabs", "Bookmarks", "History", "Extensions", "Link Rules",
+      ])
     #expect(flow.rows.map(\.profile.name) == ["Your Arc", "Work"])
     #expect(flow.rows.allSatisfy { $0.isTicked })
     #expect(flow.privacyNote == nil)
@@ -207,6 +211,10 @@ struct ImportFlowTests {
     flow.continueToDetails()
     #expect(flow.privacyNote == ImportFlow.diaNote)
     #expect(flow.rows.map(\.profile.name) == ["Profile 2, Profile 3"])
+    #expect(
+      flow.source.items.map(\.title) == [
+        "Spaces", "Favorites", "Pinned Tabs", "Today Tabs", "Bookmarks", "History", "Extensions", "Link Rules",
+      ])
   }
 
   // MARK: Quitting the source
@@ -313,8 +321,9 @@ struct ImportFlowTests {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     host.importSummary = ImportSummary(
-      imported: .init(spaces: 3, favorites: 3, pinnedTabs: 2, todayTabs: 6, bookmarks: 2, history: 0, extensions: 1),
-      alreadyInClair: .init(bookmarks: 1),
+      imported: .init(
+        spaces: 3, favorites: 3, pinnedTabs: 2, todayTabs: 6, bookmarks: 2, history: 0, extensions: 1, linkRules: 2),
+      alreadyInClair: .init(bookmarks: 1, linkRules: 1),
       skipped: [ImportSkip(reason: .storeFailed, name: "Gone")])
     host.importsAtOnce = false
     let flow = flow(fixture)
@@ -339,7 +348,7 @@ struct ImportFlowTests {
     #expect(
       flow.summaryLines == [
         "3 Spaces", "3 favorites", "2 pinned tabs", "6 Today tabs", "2 bookmarks", "0 history entries", "1 extension",
-        "Already in Clair: 1 bookmark",
+        "2 link rules", "Already in Clair: 1 bookmark, 1 link rule",
       ])
     // Each with the second step's icon, and a checkmark for what was there.
     #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.allCases.map(\.symbol) + ["checkmark"])

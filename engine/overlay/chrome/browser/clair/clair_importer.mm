@@ -38,6 +38,7 @@
 #include "base/values.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #import "chrome/browser/clair/clair_pin_store.h"
+#include "chrome/browser/clair/clair_link_rule_store.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -136,6 +137,8 @@ struct PlanExtension {
 };
 
 struct PlanProfile {
+  // The source's key for it, which a link rule names.
+  std::string source_key;
   std::string source_name;
   // Exactly one is set: a profile's ID, or the name of the profile to import
   // into, created when no profile has it.
@@ -152,10 +155,21 @@ struct PlanProfile {
   std::vector<PlanExtension> extensions;
 };
 
+// import-link-rules D3: a rule opening links in a Space of the plan.
+struct PlanLinkRule {
+  LinkRuleMatch match = LinkRuleMatch::kContains;
+  std::string text;
+  // A PlanProfile's source_key, and the name its Space came over with.
+  std::string profile;
+  std::string space;
+};
+
 struct Plan {
   std::string source;
   base::FilePath folder;
   std::vector<PlanProfile> profiles;
+  // In the source's order, app-wide.
+  std::vector<PlanLinkRule> link_rules;
 };
 
 std::string StringOf(const base::DictValue& dict, std::string_view key) {
@@ -258,6 +272,7 @@ std::optional<Plan> ParsePlan(const std::string& json) {
       continue;
     }
     PlanProfile profile;
+    profile.source_key = StringOf(*dict, "sourceKey");
     profile.source_name = StringOf(*dict, "sourceName");
     profile.existing = StringOf(*destination, "profile");
     profile.new_name = StringOf(*destination, "named");
@@ -310,6 +325,29 @@ std::optional<Plan> ParsePlan(const std::string& json) {
     }
     plan.profiles.push_back(std::move(profile));
   }
+  if (const base::ListValue* rules = root->FindList("linkRules")) {
+    for (const base::Value& value : *rules) {
+      const base::DictValue* rule = value.GetIfDict();
+      if (!rule) {
+        continue;
+      }
+      const std::string match = StringOf(*rule, "match");
+      PlanLinkRule planned;
+      if (match == "contains") {
+        planned.match = LinkRuleMatch::kContains;
+      } else if (match == "prefix") {
+        planned.match = LinkRuleMatch::kPrefix;
+      } else if (match == "domain") {
+        planned.match = LinkRuleMatch::kDomain;
+      } else {
+        continue;
+      }
+      planned.text = StringOf(*rule, "text");
+      planned.profile = StringOf(*rule, "profile");
+      planned.space = StringOf(*rule, "space");
+      plan.link_rules.push_back(std::move(planned));
+    }
+  }
   return plan;
 }
 
@@ -323,6 +361,7 @@ struct Counts {
   int bookmarks = 0;
   int history = 0;
   int extensions = 0;
+  int link_rules = 0;
 
   base::DictValue ToDict() const {
     return base::DictValue()
@@ -332,7 +371,8 @@ struct Counts {
         .Set("todayTabs", today_tabs)
         .Set("bookmarks", bookmarks)
         .Set("history", history)
-        .Set("extensions", extensions);
+        .Set("extensions", extensions)
+        .Set("linkRules", link_rules);
   }
 };
 
@@ -810,6 +850,12 @@ class ClairImport {
     for (const PlanSpace& space : planned.spaces) {
       const std::string id = FindOrCreateSpace(space);
       space_ids_.push_back(id);
+      // For the plan's link rules (import-link-rules D4): the first of the
+      // profile's Spaces of that name, which a later one merged into.
+      if (!id.empty()) {
+        imported_spaces_.try_emplace(
+            std::make_pair(planned.source_key, space.name), id);
+      }
       if (id.empty()) {
         continue;
       }
@@ -1418,9 +1464,48 @@ class ClairImport {
                                   weak_factory_.GetWeakPtr()));
   }
 
+  // --- Link rules (import-link-rules D4) ---
+
+  // Once every profile's Spaces exist: each rule opens links in the Clair
+  // Space its source Space came over to, after Clair's own rules. A rule
+  // whose match and text Clair already has is counted as already in Clair.
+  void WriteLinkRules() {
+    if (plan_.link_rules.empty()) {
+      return;
+    }
+    ClairLinkRuleStore* store = ClairLinkRuleStore::Get();
+    std::set<std::pair<LinkRuleMatch, std::string>> seen;
+    for (const LinkRule& rule : store->rules()) {
+      seen.insert({rule.match, LinkRuleText(rule.text, rule.match)});
+    }
+    std::vector<LinkRule> added;
+    for (const PlanLinkRule& planned : plan_.link_rules) {
+      auto space = imported_spaces_.find(
+          std::make_pair(planned.profile, planned.space));
+      const std::string text = LinkRuleText(planned.text, planned.match);
+      if (space == imported_spaces_.end() ||
+          !ReadLinkRuleText(text, planned.match)) {
+        continue;
+      }
+      if (!seen.insert({planned.match, text}).second) {
+        ++summary_.already.link_rules;
+        continue;
+      }
+      added.push_back({std::string(), planned.match, text, space->second});
+    }
+    if (added.empty()) {
+      return;
+    }
+    const size_t before = store->rules().size();
+    store->Append(std::move(added));
+    summary_.imported.link_rules +=
+        static_cast<int>(store->rules().size() - before);
+  }
+
   // --- The end ---
 
   void Finish() {
+    WriteLinkRules();
     progress_.Run(1, "extensions");
     RemoveFolder(plan_.folder);
     std::string summary = summary_.ToJSON();
@@ -1476,6 +1561,8 @@ class ClairImport {
   bool created_ = false;
   // Each planned Space's ID, or empty when it couldn't be made.
   std::vector<std::string> space_ids_;
+  // Every profile's Spaces by (source key, planned name), for link rules.
+  std::map<std::pair<std::string, std::string>, std::string> imported_spaces_;
   // The pins written, with their URLs, for their icons.
   std::vector<std::pair<std::string, GURL>> pin_urls_;
   // The pages whose icons come over.

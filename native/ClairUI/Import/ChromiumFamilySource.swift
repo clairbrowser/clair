@@ -8,8 +8,9 @@ import Foundation
 /// as Brave, Edge or Vivaldi, is a descriptor like Chrome's.
 nonisolated struct ChromiumFamilyDescriptor: Sendable {
   enum Sidebar: Sendable {
-    /// Arc's `StorableSidebar.json`, at this path under Application Support.
-    case arc(path: String)
+    /// Arc's `StorableSidebar.json`, at this path under Application Support,
+    /// and its `StorableLinkRouting.json` at `routingPath`.
+    case arc(path: String, routingPath: String)
     /// Dia's encrypted `tabs.db` in each profile, whose key is this keychain
     /// item's.
     case dia(keychainService: String)
@@ -29,7 +30,7 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
 
   static let arc = ChromiumFamilyDescriptor(
     id: "arc", name: "Arc", bundleID: "company.thebrowser.Browser", userDataPath: "Arc/User Data",
-    sidebar: .arc(path: "Arc/StorableSidebar.json"))
+    sidebar: .arc(path: "Arc/StorableSidebar.json", routingPath: "Arc/StorableLinkRouting.json"))
   static let dia = ChromiumFamilyDescriptor(
     id: "dia", name: "Dia", bundleID: "company.thebrowser.dia", userDataPath: "Dia/User Data",
     sidebar: .dia(keychainService: "Dia Safe Storage"))
@@ -80,7 +81,7 @@ nonisolated struct ChromiumFamilySource: ImportSource {
       return FileManager.default.fileExists(atPath: userData.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
     switch descriptor.sidebar {
-    case .arc(let path):
+    case .arc(let path, _):
       return FileManager.default.fileExists(atPath: environment.applicationSupport.appending(path: path).path)
     case .dia:
       return localState.keys.contains {
@@ -133,12 +134,19 @@ nonisolated struct ChromiumFamilySource: ImportSource {
   func makePlan(_ context: ImportContext) throws -> ImportPlan {
     let sourceProfiles = profiles().filter { context.profiles?.contains($0.key) ?? true }
     var sidebar = ImportSidebar()
+    // Asked once, for the sidebar and the link rules, and zeroed when read.
+    var secret: Data?
+    defer {
+      if let count = secret?.count {
+        secret?.resetBytes(in: 0..<count)
+      }
+    }
     switch descriptor.sidebar {
-    case .arc(let path):
+    case .arc(let path, _):
       sidebar = ArcSidebarReader.read(environment.applicationSupport.appending(path: path))
     case .dia(let service):
-      sidebar = DiaSidebarReader.read(
-        userData: userData, profiles: sourceProfiles.map(\.key), secret: context.keychain.password(service: service))
+      secret = context.keychain.password(service: service)
+      sidebar = DiaSidebarReader.read(userData: userData, profiles: sourceProfiles.map(\.key), secret: secret)
     case .session:
       break
     }
@@ -177,7 +185,38 @@ nonisolated struct ChromiumFamilySource: ImportSource {
       profile.skipped += extensions.skipped
       planProfiles.append(profile)
     }
-    return ImportPlan(source: id, sourceName: name, folder: context.folder.url.path, profiles: planProfiles)
+    var plan = ImportPlan(source: id, sourceName: name, folder: context.folder.url.path, profiles: planProfiles)
+    let rules = linkRules(sidebar: sidebar, profiles: sourceProfiles.map(\.key), secret: secret)
+    plan.linkRules = rules.isEmpty ? nil : rules
+    return plan
+  }
+
+  /// Arc's routes and Dia's rules whose Space comes over from a ticked
+  /// profile, by that profile's key and the Space's name (import-link-rules
+  /// design D3). The engine leaves out a text Clair doesn't accept.
+  private func linkRules(sidebar: ImportSidebar, profiles: [String], secret: Data?) -> [ImportPlan.LinkRule] {
+    var spaces: [String: (profile: String, name: String)] = [:]
+    for key in profiles {
+      for space in sidebar.profiles[key]?.spaces ?? [] {
+        if let id = space.sourceID, spaces[id] == nil {
+          spaces[id] = (key, space.name)
+        }
+      }
+    }
+    let rules: [(ImportPlan.LinkRule.Match, String, String)]
+    switch descriptor.sidebar {
+    case .arc(_, let routingPath):
+      rules = ArcLinkRoutingReader.read(environment.applicationSupport.appending(path: routingPath)).map {
+        (.contains, $0.text, $0.spaceID)
+      }
+    case .dia:
+      rules = DiaLinkRulesReader.read(userData: userData, secret: secret).map { ($0.match, $0.text, $0.spaceID) }
+    case .session:
+      rules = []
+    }
+    return rules.compactMap { match, text, spaceID in
+      spaces[spaceID].map { ImportPlan.LinkRule(match: match, text: text, profile: $0.profile, space: $0.name) }
+    }
   }
 }
 
@@ -188,6 +227,8 @@ nonisolated struct ImportSidebar: Sendable {
     var icon: String?
     var pinned: [ImportItem] = []
     var today: [ImportItem] = []
+    /// The source's ID for it, which its link rules name.
+    var sourceID: String?
   }
 
   struct Profile: Equatable, Sendable {

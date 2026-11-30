@@ -22,6 +22,25 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
   /// copied.
   var folder: String?
   var profiles: [Profile]
+  /// Arc's and Dia's link rules, app-wide and in the source's order, each
+  /// opening links in a Space of `profiles` (import-link-rules design D3).
+  /// Nil when the source has none.
+  var linkRules: [LinkRule]?
+
+  /// A link rule, by the profile and name of the Space it opens links in.
+  struct LinkRule: Codable, Equatable, Sendable {
+    /// `ClairLinkRuleStore`'s stored names for the match options.
+    enum Match: String, Codable, Sendable {
+      case contains, prefix, domain
+    }
+
+    var match: Match
+    var text: String
+    /// A `Profile.sourceKey` of this plan.
+    var profile: String
+    /// The name its Space came over with.
+    var space: String
+  }
 
   /// One profile of the source, and where it goes.
   struct Profile: Codable, Equatable, Sendable {
@@ -302,6 +321,7 @@ nonisolated struct ImportSummary: Codable, Equatable, Sendable {
     var bookmarks = 0
     var history = 0
     var extensions = 0
+    var linkRules = 0
 
     var isEmpty: Bool { self == Counts() }
   }

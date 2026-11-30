@@ -46,14 +46,44 @@ struct ImportHome {
   // MARK: Arc
 
   /// Arc's probed sidebar, with "Work" holding a bookmark bar, Other
-  /// Bookmarks and a history page.
+  /// Bookmarks and a history page, and its routes (import-link-rules D1):
+  /// pages containing "arc-routed" to Space 2 and "arc-work" to Work's
+  /// Space 3, a text Clair doesn't accept, and a route to the most recent
+  /// Space.
   func addArc() throws {
     try FileManager.default.copyItem(
       at: Self.unitFixtures.appending(path: "home/Library/Application Support/Arc"), to: support.appending(path: "Arc"))
     try ChromiumHistory.write(
       to: support.appending(path: "Arc/User Data/Profile 6/History"),
       pages: [(page("arc-history"), "Clair Arc History Page", Date.now.addingTimeInterval(-3600))])
+    func route(_ text: String, _ destination: [String: Any]) -> [String: Any] {
+      [
+        "id": UUID().uuidString,
+        "sourceComponents": [
+          ["id": UUID().uuidString, "componentType": ["urlMatch": ["_0": ["contains": [String: Any]()], "_1": text]]]
+        ],
+        "destination": destination,
+      ]
+    }
+    func space(_ id: String) -> [String: Any] { ["space": ["_0": ["space": ["_0": id]]]] }
+    let mostRecent: [String: Any] = ["space": ["_0": ["mostRecent": [String: Any]()]]]
+    try write(
+      [
+        "version": 1,
+        "rules": [
+          route("arc-routed", space(Self.arcSpace2)),
+          route("?utm_source=email", space(Self.arcSpace1)),
+          route("meet.google.com", mostRecent),
+          route("arc-work", space(Self.arcSpace3)),
+        ],
+        "defaultDestination": ["littleArc": ["_0": ["mostRecent": [String: Any]()]]],
+      ], to: support.appending(path: "Arc/StorableLinkRouting.json"))
   }
+
+  /// The Space IDs of Arc's fixture sidebar.
+  static let arcSpace1 = "EB92A980-8142-4538-8833-D0E799987CE9"
+  static let arcSpace2 = "464DAA0F-88C6-4943-972F-4A142F5FEB8E"
+  static let arcSpace3 = "490355B8-8B02-45B0-9959-5F0AB748678E"
 
   // MARK: Chrome
 
@@ -112,7 +142,10 @@ struct ImportHome {
   // MARK: Dia
 
   /// Dia's "Profile 2" and "Profile 3", sharing "Profile 4": a favorite, a
-  /// pinned group nest, and a window with a split and a tab.
+  /// pinned group nest, and a window with a split and a tab; and its link
+  /// rules (import-link-rules D2): pages containing "dia-routed" and those
+  /// starting with https://d2.example/start to Profile 3, and the domain
+  /// d3.example to Profile 2.
   func addDia() throws {
     let userData = support.appending(path: "Dia/User Data")
     try FileManager.default.createDirectory(at: userData, withIntermediateDirectories: true)
@@ -137,6 +170,13 @@ struct ImportHome {
     rows += B.tab(15, parent: 3, order: 1, space: "s1", pages: [(page("dia-today"), "Dia Today", nil)])
     rows += B.tab(16, parent: 4, order: 0, space: "s2", pages: [(page("dia-second"), "Dia Second Space", nil)])
     try B.write(rows, to: userData.appending(path: "Profile 4/tabs.db"), secret: Self.diaSecret, profile: "Profile 4")
+    try B.write(
+      [
+        B.linkRule("dia-routed", "url_contains", "s2"),
+        B.linkRule("https://d2.example/start", "url_starts_with", "s2"),
+        B.linkRule("d3.example", "host_and_subdomains", "s1"),
+      ], to: userData.appending(path: "external_link_rules.db"), secret: Self.diaSecret,
+      label: "global/external_link_rules", schema: B.linkRulesSchema)
   }
 
   // MARK: Safari
@@ -387,25 +427,43 @@ enum DiaDatabase {
     ]
   }
 
+  static let tabsSchema = """
+    CREATE TABLE spaces (id TEXT PRIMARY KEY, title TEXT, theme TEXT, creation_date TEXT);
+    CREATE TABLE nodes (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT, parent_id INTEGER,
+                        "order" REAL, deleted_at TEXT, space_id TEXT);
+    CREATE TABLE tabs (id TEXT PRIMARY KEY, split_view_widths TEXT, creation_date TEXT);
+    CREATE TABLE tab_groups (id TEXT PRIMARY KEY, title TEXT);
+    CREATE TABLE content_panes (id TEXT PRIMARY KEY, custom_title TEXT);
+    CREATE TABLE web_contents (id TEXT PRIMARY KEY, content_pane_id TEXT, url TEXT, title TEXT);
+    """
+
+  /// Dia 1.58.2's `external_link_rules.db` (import-link-rules design D2).
+  static let linkRulesSchema = """
+    CREATE TABLE external_link_destination_rules (
+      host TEXT NOT NULL, match_scope TEXT NOT NULL, space_id TEXT NOT NULL, PRIMARY KEY (host, match_scope));
+    """
+
+  static func linkRule(_ host: String, _ scope: String, _ space: String) -> String {
+    "INSERT INTO external_link_destination_rules VALUES ('\(host)', '\(scope)', '\(space)')"
+  }
+
+  /// A profile's `tabs.db`.
   static func write(_ rows: [String], to url: URL, secret: String, profile: String) throws {
+    try write(rows, to: url, secret: secret, label: "profile/\(profile)/tabs", schema: tabsSchema)
+  }
+
+  /// A database of `schema` holding `rows`, encrypted with the key of
+  /// `label`.
+  static func write(_ rows: [String], to url: URL, secret: String, label: String, schema: String) throws {
     let plain = FileManager.default.temporaryDirectory.appending(path: "clair-dia-plain-\(UUID().uuidString).db")
     defer { try? FileManager.default.removeItem(at: plain) }
     let db = try SQLiteFile(plain, reserveBytes: 80)
     try db.exec("PRAGMA page_size = 4096")
-    try db.exec(
-      """
-      CREATE TABLE spaces (id TEXT PRIMARY KEY, title TEXT, theme TEXT, creation_date TEXT);
-      CREATE TABLE nodes (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT, parent_id INTEGER,
-                          "order" REAL, deleted_at TEXT, space_id TEXT);
-      CREATE TABLE tabs (id TEXT PRIMARY KEY, split_view_widths TEXT, creation_date TEXT);
-      CREATE TABLE tab_groups (id TEXT PRIMARY KEY, title TEXT);
-      CREATE TABLE content_panes (id TEXT PRIMARY KEY, custom_title TEXT);
-      CREATE TABLE web_contents (id TEXT PRIMARY KEY, content_pane_id TEXT, url TEXT, title TEXT);
-      """)
+    try db.exec(schema)
     for row in rows { try db.exec(row) }
     db.close()
     let image = try Data(contentsOf: plain)
-    let key = databaseKey(secret: Data(secret.utf8), label: "profile/\(profile)/tabs")
+    let key = databaseKey(secret: Data(secret.utf8), label: label)
     let salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
     var out = Data()
     for index in 0..<image.count / 4096 {

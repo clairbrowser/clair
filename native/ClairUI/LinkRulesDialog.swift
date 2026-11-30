@@ -146,6 +146,26 @@ struct LinkRulesList: View {
       // focusing it now would be dropped.
       Task { @MainActor in focusedField = row }
     }
+    // Leaving a field rewrites its text as its option keeps it
+    // (import-link-rules D7): focus moving to another row's field or away...
+    .onChange(of: focusedField) { old, _ in
+      if let old {
+        Self.afterTheField { state.finishEditing(old) }
+      }
+    }
+    // ...or Tab back into the same field, the only one in the key view loop,
+    // which ends its editing without moving focus. Rows already left are in
+    // their kept form, so rewriting them all changes only the edited one.
+    .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidEndEditingNotification)) { _ in
+      Self.afterTheField { state.finishEditing() }
+    }
+  }
+
+  /// Runs `rewrite` on the next turn of the main actor: the field may still
+  /// write its last text into the row as its editing ends, which would undo
+  /// a rewrite made now.
+  private static func afterTheField(_ rewrite: @escaping @MainActor () -> Void) {
+    Task { @MainActor in rewrite() }
   }
 
   private var rows: some View {
@@ -199,13 +219,16 @@ private struct LinkRuleRow: View {
       .frame(width: 142, alignment: .leading)
       .accessibilityIdentifier("clair.linkRuleMatch")
       TextField(
-        LinkRulesState.placeholder,
+        row.match.placeholder ?? "",
         text: Binding(get: { row.text }, set: { state.setText($0, of: row.id) })
       )
       .textFieldStyle(.roundedBorder)
       .frame(width: 186)
       .focused(focusedField, equals: row.id)
-      .onSubmit { state.onSubmit?() }
+      .onSubmit {
+        state.finishEditing(row.id)
+        state.onSubmit?()
+      }
       .accessibilityLabel("Domain or URL")
       .accessibilityIdentifier("clair.linkRuleText")
       Text("in")

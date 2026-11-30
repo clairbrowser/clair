@@ -1535,19 +1535,19 @@ final class FakeHost: NSObject, ClairHost {
     openedURLsInProfiles.append((url, profileID))
   }
 
-  // MARK: ClairHost: Link rules (add-link-rules design D1, D3, D4)
+  // MARK: ClairHost: Link rules (add-link-rules design D1, D3, D4; import-link-rules D5, D6)
 
   var linkRules: [any ClairLinkRule] { rules }
 
-  /// Replaces the rules with copies, keeping their order and dropping those
-  /// the store wouldn't keep: an invalid text, an unknown Space, or a repeat
-  /// of an earlier rule's match and text.
+  /// Replaces the rules with copies in their kept form, keeping their order
+  /// and dropping those the store wouldn't keep: an invalid text, an unknown
+  /// Space, or a repeat of an earlier rule's match and text.
   func replaceLinkRules(_ newRules: [any ClairLinkRule]) {
     linkRuleSaves += 1
     var kept: [FakeLinkRule] = []
     for rule in newRules {
-      let text = rule.text.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard isValidLinkRuleText(text), isSpace(rule.spaceID),
+      let text = linkRuleText(rule.text, for: rule.match)
+      guard isValidLinkRuleText(text, for: rule.match), isSpace(rule.spaceID),
         !kept.contains(where: { $0.match == rule.match && $0.text == text })
       else { continue }
       kept.append(FakeLinkRule(rule.match, text, in: rule.spaceID))
@@ -1555,18 +1555,56 @@ final class FakeHost: NSObject, ClairHost {
     rules = kept
   }
 
-  /// D3's "reading a text", with `URLComponents` in place of `GURL`: trimmed,
-  /// not empty and without whitespace, then, with `https://` in front when it
-  /// has no scheme, an http or https URL with a host.
-  func isValidLinkRuleText(_ text: String) -> Bool {
+  func isValidLinkRuleText(_ text: String, for match: LinkRuleMatch) -> Bool {
+    Self.readLinkRuleText(text, for: match) != nil
+  }
+
+  /// D6's rewriting, on `readLinkRuleText`: "URLs starting with" gains
+  /// `https://` and is canonicalised, "domains matching" turns a URL into its
+  /// host, and anything else stays as typed, trimmed.
+  func linkRuleText(_ text: String, for match: LinkRuleMatch) -> String {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, trimmed.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return false }
+    switch match {
+    case .prefix:
+      guard var url = Self.readLinkRuleText(trimmed, for: .prefix) else { return trimmed }
+      // GURL's canonical form: a lowercase scheme and host, and a bare
+      // domain's "/".
+      url.scheme = url.scheme?.lowercased()
+      url.host = url.host?.lowercased()
+      if url.path.isEmpty {
+        url.path = "/"
+      }
+      return url.string ?? trimmed
+    case .domain:
+      if Self.readLinkRuleText(trimmed, for: .domain) != nil {
+        return trimmed
+      }
+      return Self.readLinkRuleText(trimmed, for: .contains)?.host?.lowercased() ?? trimmed
+    default:
+      return trimmed
+    }
+  }
+
+  /// D5's reading of a text, with `URLComponents` in place of `GURL`:
+  /// trimmed, not empty and without whitespace, then, for "domains matching",
+  /// a host alone that isn't an IP address, and otherwise, with `https://` in
+  /// front when it has no scheme, an http or https URL with a host.
+  static func readLinkRuleText(_ text: String, for match: LinkRuleMatch) -> URLComponents? {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
+    if match == .domain {
+      guard trimmed.rangeOfCharacter(from: CharacterSet(charactersIn: ":/\\?#@%")) == nil,
+        let url = URLComponents(string: "https://" + trimmed), let host = url.host, !host.isEmpty,
+        host.range(of: #"^[0-9]+(\.[0-9]+){3}$"#, options: .regularExpression) == nil
+      else { return nil }
+      return url
+    }
     let hasScheme = trimmed.range(of: "^[A-Za-z][A-Za-z0-9+.-]*://", options: .regularExpression) != nil
     guard let url = URLComponents(string: hasScheme ? trimmed : "https://" + trimmed),
       let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
       let host = url.host, !host.isEmpty
-    else { return false }
-    return true
+    else { return nil }
+    return url
   }
 
   /// Sets the rules directly, as rules stored by an earlier launch.

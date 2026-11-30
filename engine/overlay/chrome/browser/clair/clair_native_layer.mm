@@ -106,10 +106,10 @@ std::optional<clair::LinkRuleMatch> LinkRuleMatchOf(ClairLinkRuleMatch match) {
   switch (match) {
     case ClairLinkRuleMatchContains:
       return clair::LinkRuleMatch::kContains;
-    case ClairLinkRuleMatchExact:
-      return clair::LinkRuleMatch::kExact;
     case ClairLinkRuleMatchPrefix:
       return clair::LinkRuleMatch::kPrefix;
+    case ClairLinkRuleMatchDomain:
+      return clair::LinkRuleMatch::kDomain;
   }
   return std::nullopt;
 }
@@ -118,10 +118,10 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   switch (match) {
     case clair::LinkRuleMatch::kContains:
       return ClairLinkRuleMatchContains;
-    case clair::LinkRuleMatch::kExact:
-      return ClairLinkRuleMatchExact;
     case clair::LinkRuleMatch::kPrefix:
       return ClairLinkRuleMatchPrefix;
+    case clair::LinkRuleMatch::kDomain:
+      return ClairLinkRuleMatchDomain;
   }
   return ClairLinkRuleMatchContains;
 }
@@ -546,7 +546,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   ClairWindowGroup::OpenInSpace(space, gurl);
 }
 
-// --- Link rules (add-link-rules design D1, D3, D4) ---
+// --- Link rules (add-link-rules design D1, D3, D4; import-link-rules D6) ---
 
 - (NSArray<id<ClairLinkRule>>*)linkRules {
   CHECK([NSThread isMainThread]);
@@ -573,10 +573,23 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   clair::ClairLinkRuleStore::Get()->Replace(std::move(copies));
 }
 
-- (BOOL)isValidLinkRuleText:(NSString*)text {
+- (BOOL)isValidLinkRuleText:(NSString*)text
+                   forMatch:(ClairLinkRuleMatch)match {
   CHECK([NSThread isMainThread]);
-  return clair::ReadLinkRuleText(base::SysNSStringToUTF8(text ?: @""))
-      .has_value();
+  std::optional<clair::LinkRuleMatch> engine_match = LinkRuleMatchOf(match);
+  return engine_match &&
+         clair::ReadLinkRuleText(base::SysNSStringToUTF8(text ?: @""),
+                                 *engine_match)
+             .has_value();
+}
+
+- (NSString*)linkRuleText:(NSString*)text forMatch:(ClairLinkRuleMatch)match {
+  CHECK([NSThread isMainThread]);
+  const std::string utf8 = base::SysNSStringToUTF8(text ?: @"");
+  std::optional<clair::LinkRuleMatch> engine_match = LinkRuleMatchOf(match);
+  return base::SysUTF8ToNSString(
+      clair::LinkRuleText(utf8, engine_match.value_or(
+                                    clair::LinkRuleMatch::kContains)));
 }
 
 // --- App settings ---

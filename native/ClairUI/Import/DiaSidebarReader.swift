@@ -303,7 +303,7 @@ nonisolated enum DiaSidebarReader {
       profile.spaces.append(
         ImportSidebar.Space(
           name: row[1].flatMap { $0.isEmpty ? nil : $0 } ?? "Space", icon: nil,
-          pinned: contents("pinned_container", in: id), today: contents("window", in: id)))
+          pinned: contents("pinned_container", in: id), today: contents("window", in: id), sourceID: id))
       for favorite in contents("favorites", in: id) {
         let url = favorite.tabs.first?.url ?? ""
         if favoriteURLs.insert(url).inserted {
@@ -324,9 +324,10 @@ nonisolated enum DiaSidebarReader {
   }
 }
 
-/// A read-only SQLite database over a buffer, through `sqlite3_deserialize`.
-/// The buffer is zeroed and freed on `close()`.
-private nonisolated final class MemoryDatabase {
+/// A read-only SQLite database over a buffer, through `sqlite3_deserialize`,
+/// opened only once `PRAGMA quick_check` passes. The buffer is zeroed and
+/// freed on `close()`.
+nonisolated final class MemoryDatabase {
   private var handle: OpaquePointer?
   private let buffer: UnsafeMutableRawPointer
   private let size: Int
