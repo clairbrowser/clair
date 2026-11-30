@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "base/containers/contains.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
@@ -212,7 +211,7 @@ class TabAutoClose {
 
 std::optional<int> AutoCloseHoursFor(std::optional<int> stored) {
   const int hours =
-      stored && base::Contains(kChoices, *stored) ? *stored : kDefaultHours;
+      stored && std::ranges::contains(kChoices, *stored) ? *stored : kDefaultHours;
   return hours == 0 ? std::nullopt : std::optional<int>(hours);
 }
 
