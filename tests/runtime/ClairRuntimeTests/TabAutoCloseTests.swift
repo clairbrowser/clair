@@ -193,7 +193,15 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     executionTimeAllowance = 400
     // 24 seconds, so a relaunch takes well under the setting.
     try Harness.setAutoCloseHours(24)
-    let (browser, _) = try await start("counter.html?long")
+    // A pinned page, never closed this way, comes back with each restore and
+    // shows that it has run.
+    let (browser, _) = try await start("pins.html")
+    let pinsActive = await browser.waitForActiveRow(pinsTitle)
+    try require(pinsActive, "The pins page isn't active: \(browser.activeRow ?? "none")")
+    browser.ui.typeKey("d", modifierFlags: .command)
+    let pinned = await browser.waitForPins { $0 == [self.pinsTitle] }
+    try require(pinned, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
+    _ = try await browser.open(url("counter.html?long"))
     let longActive = await browser.waitForActiveRow("Counter long")
     try require(longActive, "Counter long isn't active: \(browser.activeRow ?? "none")")
     try await Task.sleep(for: .seconds(27))
@@ -209,17 +217,11 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     try require(restored, "Counter long wasn't restored")
     try await Task.sleep(for: .seconds(3))
     let stays = try await isOpen(browser, "counter.html?long")
-    XCTAssertTrue(stays, "A tab hidden just before quitting closed at launch")
+    try require(stays, "A tab hidden just before quitting closed at launch")
 
     // tab-auto-close, "Time while quit"; browser-window, "Tabs idle past
-    // the chosen time". A pinned page, never closed this way, comes back in
-    // the same restore and shows that it has run.
-    _ = try await browser.open(url("pins.html"))
-    let pinsActive = await browser.waitForActiveRow(pinsTitle)
-    try require(pinsActive, "The pins page isn't active: \(browser.activeRow ?? "none")")
-    browser.ui.typeKey("d", modifierFlags: .command)
-    let pinned = await browser.waitForPins { $0 == [self.pinsTitle] }
-    try require(pinned, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
+    // the chosen time": still open when Clair quits, it closes after the
+    // launch.
     try await browser.quit()
     try await Task.sleep(for: .seconds(26))
     try await relaunch(browser)
