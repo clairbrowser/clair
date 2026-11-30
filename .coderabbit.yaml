@@ -1,0 +1,29 @@
+inheritance: true
+
+reviews:
+  high_level_summary: false
+  high_level_summary_in_walkthrough: false
+  review_status: false
+  changed_files_summary: false
+  review_details: false
+  poem: false
+  sequence_diagrams: false
+  auto_approvals:
+    enabled: true
+
+issue_enrichment:
+  auto_enrich:
+    enabled: true
+  labeling:
+    auto_apply_labels: true
+    labeling_instructions:
+      - label: "bug"
+        instructions: "Apply when the issue reports broken functionality, crashes, errors, or regressions."
+      - label: "enhancement"
+        instructions: "Apply for feature requests, new functionality, or UX/performance improvements."
+      - label: "accessibility"
+        instructions: "Apply when the issue describes a barrier for people with disabilities, such as keyboard navigation, screen reader, ARIA, focus, or color contrast issues."
+      - label: "documentation"
+        instructions: "Apply when the issue requests additions or reports errors in docs, READMEs, guides, or examples."
+      - label: "question"
+        instructions: "Apply when the reporter is asking how something works, seeking clarification, or when an issue is missing reproduction steps or details needed to triage."
