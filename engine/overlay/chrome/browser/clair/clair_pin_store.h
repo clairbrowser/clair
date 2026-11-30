@@ -42,7 +42,7 @@ namespace clair {
 // Local State prefs (add-pinned-tabs-and-favorites design D1, add-tab-folders
 // design D1, D3).
 inline constexpr char kPinsPref[] = "clair.pins";
-inline constexpr char kClosedFoldersPref[] = "clair.closed_folders";
+inline constexpr char kClosedGroupsPref[] = "clair.closed_groups";
 
 // Where a pin is kept: a Space's pinned section, a folder in it, or a
 // profile's favorites. A folder container names its Space too. Exactly one of
@@ -121,23 +121,24 @@ struct Folder {
 //
 //   clair.pins  { "version": 1,
 //                 "items": {
-//                   "<uuid>": { "kind": "folder", "space": "<space uuid>",
+//                   "<uuid>": { "kind": "group", "space": "<space uuid>",
 //                               "order": "a0", "name": "Trip" },
 //                   "<uuid>": { "kind": "pin", "space": "<space uuid>",
-//                               "folder": "<folder uuid>", "order": "a0",
+//                               "group": "<group uuid>", "order": "a0",
 //                               "url": "https://…", "title": "…",
 //                               "name": "…" },
 //                   "<uuid>": { "kind": "pin", "profile": "<profile ID>",
 //                               "order": "a0", … },
 //                   "<uuid>": { "kind": "split", "space": "<space uuid>",
-//                               "folder": "<folder uuid>", "order": "a1",
+//                               "group": "<group uuid>", "order": "a1",
 //                               "ratio": 0.5 },
 //                   "<uuid>": { "kind": "pin", "split": "<split uuid>",
 //                               "index": 0, "url": "https://…", … } } }
-//   clair.closed_folders  ["<folder uuid>", …]   // this Mac's (D3)
+//   clair.closed_groups  ["<group uuid>", …]   // this Mac's (D3)
 //
-// A folder names its Space; a pinned tab its Space and, in a folder, the
-// folder; a favorite its profile, by the ID of ClairProfiles::StoredIDOf.
+// A folder is stored as a group ("kind": "group", and a pin's "group"), the
+// name tab groups will share. A folder names its Space; a pinned tab its Space
+// and, in a folder, the folder; a favorite its profile, by the ID of ClairProfiles::StoredIDOf.
 // Each record carries its sort key, and a container's children are sorted by
 // it, then by ID, so a move rewrites only the record that moved, except a
 // folder moving to another Space, which rewrites its pins' Space too. A pin

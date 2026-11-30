@@ -40,14 +40,14 @@ constexpr char kVersionKey[] = "version";
 constexpr char kItemsKey[] = "items";
 constexpr char kKindKey[] = "kind";
 constexpr char kPinKind[] = "pin";
-constexpr char kFolderKind[] = "folder";
+constexpr char kGroupKind[] = "group";
 // add-split-view D10.
 constexpr char kSplitKind[] = "split";
 constexpr char kSplitKey[] = "split";
 constexpr char kIndexKey[] = "index";
 constexpr char kRatioKey[] = "ratio";
 constexpr char kSpaceKey[] = "space";
-constexpr char kFolderKey[] = "folder";
+constexpr char kGroupKey[] = "group";
 constexpr char kProfileKey[] = "profile";
 constexpr char kOrderKey[] = "order";
 constexpr char kURLKey[] = "url";
@@ -228,7 +228,7 @@ bool SamePinnedURL(const GURL& url, const GURL& pinned) {
 // static
 void ClairPinStore::RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(kPinsPref);
-  registry->RegisterListPref(kClosedFoldersPref);
+  registry->RegisterListPref(kClosedGroupsPref);
 }
 
 // static
@@ -275,7 +275,7 @@ void ClairPinStore::Load() {
     for (const auto [id, value] : *items) {
       const base::DictValue* item = value.GetIfDict();
       const std::string* kind = item ? item->FindString(kKindKey) : nullptr;
-      if (!kind || *kind != kFolderKind || !IsPinID(id)) {
+      if (!kind || *kind != kGroupKind || !IsPinID(id)) {
         continue;
       }
       const std::string* space = item->FindString(kSpaceKey);
@@ -285,7 +285,7 @@ void ClairPinStore::Load() {
           !IsValidOrderKey(*order) || !name) {
         continue;
       }
-      // A folder's own "folder", which this change never writes, is
+      // A folder's own "group", which this change never writes, is
       // ignored: folders hold pins only.
       Folder folder{id, *space, *order, Clean(*name, kMaxNameLength)};
       if (!folder.name.empty()) {
@@ -304,7 +304,7 @@ void ClairPinStore::Load() {
         }
         // D1: in its folder, in the folder's Space, while the folder
         // exists; at its own Space's top level otherwise.
-        const std::string* folder = item.FindString(kFolderKey);
+        const std::string* folder = item.FindString(kGroupKey);
         auto found = folder ? folders_.find(*folder) : folders_.end();
         if (found != folders_.end()) {
           return PinContainer::OfFolder(found->second.space, found->first);
@@ -389,7 +389,7 @@ void ClairPinStore::Load() {
         pin.container = PinContainer::OfSpace(*space);
         // D1: in its folder, in the folder's Space, while the folder
         // exists; at its own Space's top level otherwise.
-        const std::string* folder = item->FindString(kFolderKey);
+        const std::string* folder = item->FindString(kGroupKey);
         auto found = folder ? folders_.find(*folder) : folders_.end();
         if (found != folders_.end()) {
           pin.container =
@@ -415,7 +415,7 @@ void ClairPinStore::Load() {
       pins_[pin.id] = std::move(pin);
     }
   }
-  for (const base::Value& value : prefs_->GetList(kClosedFoldersPref)) {
+  for (const base::Value& value : prefs_->GetList(kClosedGroupsPref)) {
     if (const std::string* id = value.GetIfString();
         id && folders_.contains(*id)) {
       closed_.insert(*id);
@@ -460,7 +460,7 @@ void ClairPinStore::Save() {
   base::DictValue items;
   for (const auto& [id, folder] : folders_) {
     base::DictValue item;
-    item.Set(kKindKey, kFolderKind);
+    item.Set(kKindKey, kGroupKind);
     item.Set(kSpaceKey, folder.space);
     item.Set(kOrderKey, folder.order);
     item.Set(kNameKey, folder.name);
@@ -474,7 +474,7 @@ void ClairPinStore::Save() {
     } else {
       item.Set(kSpaceKey, container.space);
       if (container.is_folder()) {
-        item.Set(kFolderKey, container.folder);
+        item.Set(kGroupKey, container.folder);
       }
     }
   };
@@ -516,7 +516,7 @@ void ClairPinStore::SaveClosed() {
   for (const std::string& id : closed_) {
     closed.Append(id);
   }
-  prefs_->SetList(kClosedFoldersPref, std::move(closed));
+  prefs_->SetList(kClosedGroupsPref, std::move(closed));
 }
 
 void ClairPinStore::Index() {

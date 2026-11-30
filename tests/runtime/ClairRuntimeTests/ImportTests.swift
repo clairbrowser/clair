@@ -267,13 +267,13 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(spaces.filter { $0["name"] as? String == "Space 3" }.count, 1)
 
     let pins = try browser.pinRecords().values
-    let folders = pins.filter { $0["kind"] as? String == "folder" }.compactMap { $0["name"] as? String }.sorted()
+    let folders = pins.filter { $0["kind"] as? String == "group" }.compactMap { $0["name"] as? String }.sorted()
     XCTAssertEqual(folders, ["Parent Folder", "Parent Folder / Child Folder"])
     XCTAssertTrue(pins.contains { $0["name"] as? String == "RENAMED TAB" }, "The renamed pin lost its name")
     XCTAssertEqual(pins.filter { $0["kind"] as? String == "split" }.count, 1, "The pinned split isn't one split")
     let favorites = pins.filter { $0["profile"] != nil }.compactMap { $0["url"] as? String }.sorted()
     XCTAssertEqual(favorites, ["https://example.com/", "https://www.wikipedia.org/", "https://www.wiktionary.org/"])
-    let closed = (try browser.clairState()["closed_folders"] as? [String]) ?? []
+    let closed = (try browser.clairState()["closed_groups"] as? [String]) ?? []
     XCTAssertEqual(closed.count, 2, "The imported folders aren't closed")
 
     let bookmarks = try browser.bookmarks(ofProfile: work)
@@ -321,7 +321,7 @@ final class ImportTests: NativeWindowTestCase {
     let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }
     XCTAssertTrue(spaces.contains("Profile 2") && spaces.contains("Profile 3"), "Spaces: \(spaces)")
     let pins = try browser.pinRecords().values
-    XCTAssertTrue(pins.contains { $0["kind"] as? String == "folder" && $0["name"] as? String == "Outer / Inner" })
+    XCTAssertTrue(pins.contains { $0["kind"] as? String == "group" && $0["name"] as? String == "Outer / Inner" })
     XCTAssertTrue(pins.contains { $0["name"] as? String == "Dia Renamed" })
     XCTAssertEqual(leftoverFolders(), [])
   }
