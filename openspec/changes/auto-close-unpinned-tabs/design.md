@@ -55,7 +55,7 @@ The last in use time rides in the session as tab extra data under `clair_last_us
 
 ### D4. The sweep
 
-`Sweep()` returns at once when the preference is `0`. Otherwise, for every regular `ClairSpaceTabs` (D1 of `add-profiles`: incognito and guest lists aren't regular), for every Space and every tab `TabsIn(space)` lists that isn't a Peek and has no `PinOf`:
+`Sweep()` always updates the last in use times (D3), so a tab used while the setting is Off counts from when that use stopped once the user turns it on. When the preference is `0`, it stops there and closes nothing. Otherwise, for every regular `ClairSpaceTabs` (D1 of `add-profiles`: incognito and guest lists aren't regular), for every Space and every tab `TabsIn(space)` lists that isn't a Peek and has no `PinOf`:
 - a tab in a Today split is looked at with its split partner: both must be idle, and both close;
 - a tab in use, or whose split partner is, is kept;
 - otherwise, if now minus its idle start is at least the chosen time, its handle is collected.
