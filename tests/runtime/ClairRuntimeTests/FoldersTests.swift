@@ -528,6 +528,10 @@ final class FoldersTests: NativeWindowTestCase {
   /// out of a folder", "Reordering folders"; add-tab-folders D12). It drags
   /// with the mouse's own events, and skips where the runner may not post them.
   func testDraggingIntoAndOutOfFolders() async throws {
+    // Before launching, so a runner that may not post events skips at once.
+    guard CGPreflightPostEventAccess() else {
+      throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
+    }
     executionTimeAllowance = 300
     let (browser, home) = try await startWithPage("counter.html?home")
     defer { home.close() }
