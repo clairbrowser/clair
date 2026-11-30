@@ -153,7 +153,7 @@ extension Browser {
         var items = pins["items"] as? [String: [String: Any]] ?? [:]
         guard
           let folder = items.first(where: {
-            $0.value["kind"] as? String == "folder" && $0.value["name"] as? String == name
+            $0.value["kind"] as? String == "group" && $0.value["name"] as? String == name
           })
         else {
           missing.append(name)
@@ -167,7 +167,7 @@ extension Browser {
             missing.append(title)
             continue
           }
-          items[id]?["folder"] = folder.key
+          items[id]?["group"] = folder.key
           items[id]?["space"] = folder.value["space"]
           items[id]?["order"] = "a\(index)"
         }
@@ -319,10 +319,10 @@ final class FoldersTests: NativeWindowTestCase {
 
     try await browser.relaunch()
     let records = try browser.pinRecords()
-    let folders = records.filter { $0.value["kind"] as? String == "folder" }
+    let folders = records.filter { $0.value["kind"] as? String == "group" }
     XCTAssertEqual(Set(folders.values.compactMap { $0["name"] as? String }), ["Trip", "Docs"])
-    let closedIDs = try browser.clairState()["closed_folders"] as? [String] ?? []
-    XCTAssertTrue(closedIDs.isEmpty, "Docs, opened again, is still in clair.closed_folders: \(closedIDs)")
+    let closedIDs = try browser.clairState()["closed_groups"] as? [String] ?? []
+    XCTAssertTrue(closedIDs.isEmpty, "Docs, opened again, is still in clair.closed_groups: \(closedIDs)")
   }
 
   /// Close This Folder, Duplicate, Delete with its confirmation and Restore
@@ -496,7 +496,7 @@ final class FoldersTests: NativeWindowTestCase {
       try browser.editClairState { clair in
         var pins = clair["pins"] as? [String: Any] ?? [:]
         var items = pins["items"] as? [String: Any] ?? [:]
-        for (id, value) in items where (value as? [String: Any])?["kind"] as? String == "folder" {
+        for (id, value) in items where (value as? [String: Any])?["kind"] as? String == "group" {
           items[id] = nil
         }
         pins["items"] = items
