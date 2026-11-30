@@ -97,6 +97,27 @@ struct SettingsWindowTests {
     #expect(PeekPreference(defaults: defaults).isEnabled)
   }
 
+  @Test func autoCloseOffersItsChoicesInOrder() {
+    #expect(TabAutoClosePreference.label == "Automatically close unpinned tabs")
+    #expect(TabAutoClosePreference.choices.map(\.title) == ["Off", "12 hours", "24 hours", "3 days", "7 days"])
+    #expect(TabAutoClosePreference.choices.map(\.hours) == [0, 12, 24, 72, 168])
+  }
+
+  @Test func autoCloseIsThreeDaysUntilChosen() {
+    #expect(TabAutoClosePreference.hours(in: defaults) == 72)
+    defaults.set(12, forKey: TabAutoClosePreference.key)
+    #expect(TabAutoClosePreference.hours(in: defaults) == 12)
+    defaults.set(0, forKey: TabAutoClosePreference.key)
+    #expect(TabAutoClosePreference.hours(in: defaults) == 0)
+  }
+
+  @Test func anUnknownAutoCloseValueShowsAsThreeDays() {
+    defaults.set(5, forKey: TabAutoClosePreference.key)
+    #expect(TabAutoClosePreference.hours(in: defaults) == 72)
+    defaults.set("soon", forKey: TabAutoClosePreference.key)
+    #expect(TabAutoClosePreference.hours(in: defaults) == 72)
+  }
+
   @Test func theWindowAnswersFromThePreferenceLive() {
     let browser = FakeBrowser()
     let controller = BrowserWindowController(

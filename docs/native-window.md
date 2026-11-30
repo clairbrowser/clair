@@ -125,6 +125,16 @@ The `add-tab-switcher-and-tabs-menu` change's `design.md` has the reasoning (D1�
 - **Previews (D4).** As the active tab changes, `KeepPreviews` copies each page that stops being shown (`CopyPage`), cuts it to the card's 3:2 shape from the top at 315 pixels wide, and keeps it on its `WebContents` (`ClairTabPreview`). `-requestPreviewOfTab:size:completion:` copies a shown page live and returns the kept copy otherwise.
 - **The Tabs menu (D5, D5a).** `InstallNativeWindowMenus` deletes Chromium's Tab menu (`IDC_TAB_MENU`) at start-up; `AppController`'s `TabMenuBridge` then fills nothing. `TabsMenu` goes before the Window menu: Pin Tab, Pin to Favorites, New Folder…, Next and Previous Tab (Chromium's `IDC_SELECT_NEXT_TAB` and `IDC_SELECT_PREVIOUS_TAB` through `commandDispatch:`), Split with Tab ›, Move to Space › and Clear Unpinned Tabs. The engine no longer handles commands only Chromium's Tab menu sent (Ctrl+Tab's cycle, Close Tabs to the Right, Close Other Tabs, a Peek's Duplicate Tab and Move Tab to New Window).
 
+## Automatically closing tabs
+
+The `auto-close-unpinned-tabs` change's `design.md` (`openspec/changes/auto-close-unpinned-tabs/`) has the reasoning (D1–D7). Settings › General's "Automatically close unpinned tabs" closes Today tabs nobody has looked at for the chosen time, as Arc archives them, without an archive.
+
+- **The preference (D2, D6).** `ClairCloseUnpinnedTabsAfterHours` in `UserDefaults`: `0` (Off), `12`, `24`, `72` or `168`; a missing or other value means `72`, in `ClairUI` (`TabAutoClosePreference`) and in the engine (`clair::AutoCloseHoursFor`) alike. `GeneralSettingsView` shows it as a menu picker in a second card.
+- **Idle time (D3).** A row's idle start is the latest of `ClairBrowserWindow::LastActiveTime` (Chromium's last active time of the tab and its Peek, set when a page is shown) and Clair's own *last in use* time of each. `ClairSpaceTabs::MarkInUse` sets that one to now: its per-tab observer calls it when a page is hidden (`OnVisibilityChanged`) or falls silent (`OnAudioStateChanged`), and every sweep calls it for every page a window shows, holds a still of, or that plays sound or captures (`clair::IsPlayingOrCapturing`). It rides in the session as `clair_last_used`, microseconds since the Windows epoch, beside the other session tags, so the time while Clair is quit counts.
+- **The sweep (D1, D4).** `clair_tab_auto_close.mm`'s timer, started from `StartNativeLayer`, runs every five minutes and once each profile's session restore finishes. It reads the preference each time, marks the pages in use, and, unless the setting is Off, collects every regular profile's Today rows that aren't Peeks or bound to a pin, a Today split's two panes together, whose idle start is at least the chosen time ago. A tab in use was marked just now, so it never qualifies.
+- **Closing (D5).** `ClairBrowserWindow::CloseTabsAutomatically` closes the rows' Peeks, then the rows through `TabStripModel::ExecuteCloseTabs` with `CLOSE_CREATE_HISTORICAL_TAB | CLOSE_SKIP_UNLOAD_LISTENERS`, so no leave-page confirmation shows, a split makes one recently closed entry, and Restore Last Closed Tab brings tabs back. `close-skipping-unload.patch` adds the flag to `tab_enums.h`, honours it in `TabStripModel::CloseWebContentses`, and makes `ExecuteCloseTabs` public.
+- **Testing (D7).** `CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS`, a positive integer in the launch environment, makes one hour of the setting that many seconds and the sweep run every second; `TabAutoCloseTests` sets it to 1.
+
 ## Where each piece lives
 
 | Piece | File |
@@ -150,6 +160,9 @@ The `add-tab-switcher-and-tabs-menu` change's `design.md` has the reasoning (D1�
 | The link rule store and the matcher | `engine/overlay/chrome/browser/clair/clair_link_rule_store.{h,mm}` |
 | Routing links from other apps | `engine/overlay/chrome/browser/clair/clair_link_rules.{h,mm}`, `engine/patches/clair/link-rules.patch` |
 | Peeks for links to other sites | `engine/overlay/chrome/browser/clair/window/clair_pinned_link_throttle.{h,mm}`, `engine/patches/clair/pinned-link-peek.patch` |
+| Closing idle Today tabs: the preference, the sweep, the test clock | `engine/overlay/chrome/browser/clair/clair_tab_auto_close.{h,mm}` |
+| Last in use times and their session tag | `engine/overlay/chrome/browser/clair/clair_space_tabs.{h,mm}` (`MarkInUse`), `window/clair_space_session.{h,mm}` |
+| Closing tabs without their unload handlers | `engine/overlay/chrome/browser/clair/window/clair_browser_window.{h,mm}` (`CloseTabsAutomatically`), `engine/patches/clair/close-skipping-unload.patch` |
 | Tabs always restored at launch | `engine/overlay/chrome/browser/clair/window/clair_window_hooks.{h,mm}` (`ApplyStartupPref`), `engine/patches/clair/always-restore.patch` |
 | Opt+Cmd+arrows freed for Spaces and Next and Previous Tab | `engine/patches/clair/space-shortcuts.patch` |
 | Command bar suggestions (Chromium's autocomplete, bookmarks included) | `engine/overlay/chrome/browser/clair/window/clair_autocomplete.{h,mm}` |
@@ -167,6 +180,7 @@ The `add-tab-switcher-and-tabs-menu` change's `design.md` has the reasoning (D1�
 | Sidebar, tab list, URL field, extensions and downloads | `native/ClairUI/SidebarView.swift`, `TabListLogic.swift`, `URLDisplay.swift`, `AnchorResolver.swift` |
 | The toolbar: its view, layout, preference, `PageHeaderPolicy` and View-menu item | `native/ClairUI/PageToolbar.swift`, `ToolbarLayout.swift`, `ToolbarPreference.swift`, `MainMenuTitles.swift` |
 | Settings › General's "Location bar" row and its drawings | `native/ClairUI/LocationBarPicker.swift`, `SettingsWindow.swift` |
+| Settings › General's "Automatically close unpinned tabs" row | `native/ClairUI/SettingsWindow.swift` (`TabAutoClosePreference`) |
 | Pinned rows, folders, favorites, the divider, renaming, the pin menus and dialogs | `native/ClairUI/PinsViews.swift`, `FolderViews.swift`, `PinsLogic.swift`, `FavoritesLayout.swift`, `PinsMenu.swift`, `PinDialogs.swift`, `PinsPreferences.swift`, `BrowserWindowController+Pins.swift` |
 | Spaces: the model, header, switcher, New Space form, icon field, Spaces menu and Manage Spaces | `native/ClairUI/SpacesModel.swift`, `SpacesLogic.swift`, `SpaceHeaderView.swift`, `SpaceSwitcher.swift`, `NewSpaceForm.swift`, `SpaceIconField.swift`, `SpacesMenu.swift`, `ManageSpacesDialog.swift` |
 | Profiles: the dialogs, Settings › Profiles, the Advanced toggles | `native/ClairUI/ProfileDialogs.swift`, `ProfilesSettingsView.swift`, `SettingsWindow.swift` |
@@ -177,7 +191,7 @@ The `add-tab-switcher-and-tabs-menu` change's `design.md` has the reasoning (D1�
 | Command bar | `native/ClairUI/CommandBarModel.swift`, `OverlayViews.swift` |
 | The bookmark dialog, the Bookmarks Bar notice, Manage Bookmarks' title | `native/ClairUI/BookmarkDialog.swift`, `BookmarksBarNotice.swift`, `MainMenuTitles.swift` |
 | Unit tests against a fake Chromium | `native/ClairUITests/` (`FakeBrowser.swift`, `FakeHost.swift`) |
-| Runtime tests on a packaged Clair | `tests/runtime/ClairRuntimeTests/NativeWindowTests.swift`, `SpacesTests.swift`, `SharedTabsTests.swift`, `ProfilesTests.swift`, `PinsTests.swift`, `LinkRulesTests.swift`, `BookmarksTests.swift`, `SplitViewTests.swift`, `TabSwitcherTests.swift` |
+| Runtime tests on a packaged Clair | `tests/runtime/ClairRuntimeTests/NativeWindowTests.swift`, `SpacesTests.swift`, `SharedTabsTests.swift`, `ProfilesTests.swift`, `PinsTests.swift`, `LinkRulesTests.swift`, `BookmarksTests.swift`, `SplitViewTests.swift`, `TabSwitcherTests.swift`, `TabAutoCloseTests.swift` |
 
 ## Working on it
 

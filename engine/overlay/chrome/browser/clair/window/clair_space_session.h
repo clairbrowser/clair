@@ -42,6 +42,9 @@ inline constexpr char kWindowSessionKey[] = "clair_window";
 // or empty, and the tab's custom name, or empty.
 inline constexpr char kPinSessionKey[] = "clair_pin";
 inline constexpr char kNameSessionKey[] = "clair_name";
+// auto-close-unpinned-tabs D3: when the tab was last in use, in microseconds
+// since the Windows epoch.
+inline constexpr char kLastUsedSessionKey[] = "clair_last_used";
 // add-profiles D6: set at restore, never saved, on the tab a window selects
 // in place of a new tab page DropNewTabPages() dropped.
 inline constexpr char kNewTabWasSelectedKey[] = "clair_new_tab_was_selected";

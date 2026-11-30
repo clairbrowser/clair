@@ -22,6 +22,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/bubble_anchor_util.h"
@@ -389,6 +390,10 @@ class ClairBrowserWindow : public BrowserWindow {
   // with unload handlers is asked first, and the next tab shows once it
   // agrees.
   void CloseTab(tabs::TabInterface* tab);
+  // auto-close-unpinned-tabs D5: closes the rows named by `rows`, which this
+  // window holds and doesn't show, and their Peeks, without asking their
+  // pages; a split's two make one entry in the recently closed list.
+  void CloseTabsAutomatically(const std::vector<tabs::TabHandle>& rows);
   // D4: `contents` answered a close. If Clair started it and the page agreed,
   // shows the next row before Chromium closes the tab.
   void BeforeUnloadFired(content::WebContents* contents, bool proceed);
@@ -525,6 +530,8 @@ class ClairBrowserWindow : public BrowserWindow {
   // --- Tabs shared across windows (share-tabs-across-windows D1, D2) ---
   // The window holding `tab`, or null.
   static ClairBrowserWindow* HolderOf(const tabs::TabInterface* tab);
+  // When the user last looked at `row`, or at its Peek.
+  static base::Time LastActiveTime(tabs::TabInterface* row);
   // Whether another window of the profile shows `row`.
   bool IsShownElsewhere(const tabs::TabInterface* row) const;
   // D1: moves `tab` and its Peek here from the window that holds them and
