@@ -2,9 +2,9 @@
 """Generate every vector form of the Clair mark from one geometry.
 
 The mark is the twilight sun: a twilight disc whose bottom third is cut into
-three bands, and a sun, half the disc's size, cut by the same bands as it sets.
-The sky's right side is cut away from the sun out to the disc's edge, down to the
-horizon, so the disc reads as the letter C, with the sun in its counter.
+two bands, and a sun, half the disc's size, cut by the same bands as it sets.
+The sky's right side is cut away from the sun out to the disc's edge, down to just
+above the horizon, so the disc reads as the letter C, with the sun in its counter.
 
 Writes, relative to resources/icon/:
   AppIcon.icon/Assets/disc.svg, sun.svg     Icon Composer layers (design D1, D2)
@@ -31,16 +31,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # is (gap above it, its height). The last band ends at the disc's bottom edge.
 SUN = 0.5
 HORIZON = 1 / 3
-BANDS = ((0.065, 0.195), (0.075, 0.147), (0.085, 0.100))
+BANDS = ((0.075, 0.29), (0.09, 0.212))
 # Below 32 px the gaps would be thinner than a pixel, so two wider gaps are drawn.
 SMALL_BANDS = ((0.11, 0.25), (0.12, 0.187))
 # In one colour the sun is set apart from the sky by a ring-shaped gap out to this radius.
 HALO, SMALL_HALO = 0.58, 0.63
-# The C's opening: the sky is cut away right of SLOT_X, from SLOT_TOP down to the
-# horizon, so the opening runs into the first gap and the bands are the C's lower
-# arm. SLOT_X lies inside the sun at every height of the opening, so no sky shows
+# The C's opening: the sky is cut away right of SLOT_X, from SLOT_TOP down to a
+# sliver of sky above the horizon, the C's lower arm, as thick as the first gap.
+# SLOT_X lies inside the sun at every height of the opening, so no sky shows
 # between the sun and the opening.
 SLOT_X, SLOT_TOP = 0.0, -0.25
+SLIVER, SMALL_SLIVER = BANDS[0][0], SMALL_BANDS[0][0]
 
 DISC_STOPS = ((0, "#5567CF"), (0.3, "#6F7BDE"), (0.5, "#908DDF"), (0.72, "#CBA6C4"), (1, "#E8B69C"))
 SUN_TOP, SUN_BOTTOM = "#FFE059", "#FAA814"
@@ -104,7 +105,7 @@ def slab_path(m, radius, top, bottom):
     return path
 
 
-def c_sky_path(m, radius):
+def c_sky_path(m, radius, sliver):
     """The sky (the circle above the horizon) with the C's opening cut out of its right side."""
     scale, cx, cy = m
 
@@ -112,10 +113,13 @@ def c_sky_path(m, radius):
         return cx + side * scale * math.sqrt(radius * radius - y * y), cy + scale * y
 
     r = radius * scale
+    bottom = HORIZON - sliver
     # Clockwise from the top of the circle: round to the opening, in to SLOT_X, down
-    # to the horizon, across it to the left edge, and back up the left side.
+    # to the sliver, out to the edge, round to the horizon, across it to the left
+    # edge, and back up the left side.
     return [("M", cx, cy - r), ("A", r, 0, 1) + edge(SLOT_TOP, 1),
-            ("L", cx + scale * SLOT_X, cy + scale * SLOT_TOP), ("L", cx + scale * SLOT_X, cy + scale * HORIZON),
+            ("L", cx + scale * SLOT_X, cy + scale * SLOT_TOP), ("L", cx + scale * SLOT_X, cy + scale * bottom),
+            ("L",) + edge(bottom, 1), ("A", r, 0, 1) + edge(HORIZON, 1),
             ("L",) + edge(HORIZON, -1), ("A", r, 0, 1, cx, cy - r), ("Z",)]
 
 
@@ -123,7 +127,7 @@ def striped_circle(m, radius, bands, c=False):
     """A circle cut into the sky and bands; with c, the sky is cut into a C."""
     paths = [slab_path(m, radius, top, bottom) for top, bottom in slabs(bands) if top < radius]
     if c:
-        paths[0] = c_sky_path(m, radius)
+        paths[0] = c_sky_path(m, radius, SLIVER if bands is BANDS else SMALL_SLIVER)
     return paths
 
 
