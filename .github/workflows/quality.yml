@@ -90,6 +90,7 @@ jobs:
               -only-testing:ClairRuntimeTests/RestoreTests
               -only-testing:ClairRuntimeTests/SharedTabsTests
               -only-testing:ClairRuntimeTests/CommandBarTests
+              -only-testing:ClairRuntimeTests/BookmarksTests
           - shard: profiles
             name: 2
             tests: >-
@@ -98,9 +99,7 @@ jobs:
               -only-testing:ClairRuntimeTests/ExtensionActionTests
               -only-testing:ClairRuntimeTests/DialogTests
               -only-testing:ClairRuntimeTests/FullscreenTests
-              -only-testing:ClairRuntimeTests/BookmarksTests
               -only-testing:ClairRuntimeTests/ToolbarTests
-              -only-testing:ClairRuntimeTests/ImportTests
           # Everything else, so it must skip every class named above.
           - shard: app
             name: 3
@@ -112,14 +111,13 @@ jobs:
               -skip-testing:ClairRuntimeTests/RestoreTests
               -skip-testing:ClairRuntimeTests/SharedTabsTests
               -skip-testing:ClairRuntimeTests/CommandBarTests
+              -skip-testing:ClairRuntimeTests/BookmarksTests
               -skip-testing:ClairRuntimeTests/ProfilesTests
               -skip-testing:ClairRuntimeTests/LinkRulesTests
               -skip-testing:ClairRuntimeTests/ExtensionActionTests
               -skip-testing:ClairRuntimeTests/DialogTests
               -skip-testing:ClairRuntimeTests/FullscreenTests
-              -skip-testing:ClairRuntimeTests/BookmarksTests
               -skip-testing:ClairRuntimeTests/ToolbarTests
-              -skip-testing:ClairRuntimeTests/ImportTests
     steps:
       - name: Check out
         uses: actions/checkout@v7
