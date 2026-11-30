@@ -42,14 +42,14 @@ A new `ClairTabAutoClose` (`engine/overlay/chrome/browser/clair/clair_tab_auto_c
 ### D3. Idle time
 
 A tab's idle start is the latest of:
-1. `LastActive(row)`, moved from `clair_browser_window.mm`'s anonymous namespace to a function `clair_space_tabs.h` declares, so both use it;
+1. `LastActive(row)`, moved from `clair_browser_window.mm`'s anonymous namespace to `ClairBrowserWindow::LastActiveTime(row)`, so both use it;
 2. its *last in use* time, which Clair keeps itself, defined below.
 
-A tab is *in use* while any `ClairBrowserWindow` shows it as its active row or as a pane of its split, whether minimized or not, or holds a still of it, or while it or its Peek is audible or capturing camera, microphone, tab, window or display (the same checks as `IndicatorsOf`, factored into a helper). Each sweep sets the last in use time of every tab in use to now; a tab's deactivation (`TabInterface::RegisterWillDeactivate`) sets it too, so hiding a tab counts from that moment rather than from the next sweep. A tab stopping its sound counts from the last sweep that saw it audible, which is at most five minutes early.
+A tab is *in use* while any `ClairBrowserWindow` shows it as its active row or as a pane of its split, whether minimized or not, or holds a still of it, or while it or its Peek is audible or capturing camera, microphone, tab, window or display (the same checks as `IndicatorsOf`, factored into `clair::IsPlayingOrCapturing`). Each sweep sets the last in use time of every tab in use to now. `ClairSpaceTabs`' per-tab `WebContentsObserver` sets it too when a page becomes hidden (`OnVisibilityChanged`) or falls silent (`OnAudioStateChanged`), so hiding a tab or stopping its sound counts from that moment rather than from the next sweep. A capture stopping counts from the last sweep that saw it, which is at most five minutes early.
 
 This is needed because Chromium's last active time is set when a tab is shown, not hidden: a tab shown for 13 hours and then hidden would otherwise close at the next sweep under a 12-hour setting.
 
-The last in use time rides in the session as tab extra data under `clair_last_used` (`base::Time` microseconds since the Windows epoch, as a decimal string), written through `SessionService::AddTabExtraData` when it changes and read back in `CreateRestoredTab` beside the other keys (`space-session.patch`). The patch also writes it in the rebuild. A restored tab without it uses `LastActive` alone. Time while Clair is quit counts, since both are wall-clock times.
+The last in use time rides in the session as tab extra data under `clair_last_used` (`base::Time` microseconds since the Windows epoch, as a decimal string), written through `SessionService::AddTabExtraData` when it changes. `ClairSpaceTabs::SessionTags` and `clair::ReadSpaceExtraData` carry it with the other keys, so `space-session.patch`'s existing hooks write it in the rebuild and for Reopen Closed Tab, and read it back in `CreateRestoredTab`, without a change to the patch. A restored tab without it uses `LastActive` alone. Time while Clair is quit counts, since both are wall-clock times.
 
 *Alternative:* only `GetLastActiveTime()`. Rejected for the reason above. *Alternative:* a separate store file. Rejected: the session already carries each tab's Clair values and is restored with the tab.
 
@@ -82,7 +82,7 @@ A launch environment variable, `CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS`, read once b
 
 ## Risks / Trade-offs
 
-- [A tab's sound stops between sweeps] → its idle time starts up to five minutes early. At the shortest setting, 12 hours, that's under 1%.
+- [A tab's capture stops between sweeps] → its idle time starts up to five minutes early. At the shortest setting, 12 hours, that's under 1%.
 - [Tabs close while the user is away and they didn't expect it] → the default is 3 days, not Arc's 12 hours; Restore Last Closed Tab and history bring tabs back, and Off is one choice away.
 - [Many tabs closing at once at launch flood Restore Last Closed Tab's stack] → accepted: it's the same as Clear Today closing a Space's tabs.
 - [Chromium's `last_active_time` isn't written for a tab Clair activates outside `TabStripModel`] → D3's own `clair_last_used`, written on deactivation and each sweep, covers it; `TabAutoCloseTests` checks the relaunch case.
