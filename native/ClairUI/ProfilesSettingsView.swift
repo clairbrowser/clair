@@ -327,20 +327,14 @@ struct ProfilesSettingsView: View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Text("Download location")
+          .layoutPriority(1)
         Spacer(minLength: 8)
-        Menu {
-          ForEach(Array(state.downloadItems.enumerated()), id: \.offset) { _, item in
-            if let item {
-              Toggle(item.title, isOn: Binding(get: { item.isChecked }, set: { _ in choose(item) }))
-            } else {
-              Divider()
-            }
-          }
-        } label: {
-          Text(state.downloadTitle).lineLimit(1)
+        // At its own width while it fits; a long folder name is truncated
+        // rather than pushing the menu out of the card.
+        ViewThatFits(in: .horizontal) {
+          downloadMenu.fixedSize()
+          downloadMenu
         }
-        .fixedSize()
-        .accessibilityIdentifier("clair.downloadLocation")
       }
       .padding(12)
       .background(SettingsCard.background)
@@ -387,6 +381,21 @@ struct ProfilesSettingsView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
+  }
+
+  private var downloadMenu: some View {
+    Menu {
+      ForEach(Array(state.downloadItems.enumerated()), id: \.offset) { _, item in
+        if let item {
+          Toggle(item.title, isOn: Binding(get: { item.isChecked }, set: { _ in choose(item) }))
+        } else {
+          Divider()
+        }
+      }
+    } label: {
+      Text(state.downloadTitle).lineLimit(1)
+    }
+    .accessibilityIdentifier("clair.downloadLocation")
   }
 
   private func choose(_ item: DownloadLocationLogic.Item) {
