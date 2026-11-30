@@ -90,7 +90,6 @@ jobs:
               -only-testing:ClairRuntimeTests/RestoreTests
               -only-testing:ClairRuntimeTests/SharedTabsTests
               -only-testing:ClairRuntimeTests/CommandBarTests
-              -only-testing:ClairRuntimeTests/BookmarksTests
           - shard: profiles
             name: 2
             tests: >-
@@ -111,7 +110,6 @@ jobs:
               -skip-testing:ClairRuntimeTests/RestoreTests
               -skip-testing:ClairRuntimeTests/SharedTabsTests
               -skip-testing:ClairRuntimeTests/CommandBarTests
-              -skip-testing:ClairRuntimeTests/BookmarksTests
               -skip-testing:ClairRuntimeTests/ProfilesTests
               -skip-testing:ClairRuntimeTests/LinkRulesTests
               -skip-testing:ClairRuntimeTests/ExtensionActionTests
