@@ -71,7 +71,8 @@ def main(argv):
         sys.exit("make_wordmark: the text runs past the %d px canvas" % WIDTH)
 
     mapping = (MARK_HEIGHT / 2, MARK_LEFT + MARK_HEIGHT / 2, HEIGHT / 2)
-    defs, marks = make_layers.colour_mark(mapping)
+    # The mark is MARK_HEIGHT px tall at 1x, so it takes that size's sea.
+    defs, marks = make_layers.colour_mark(mapping, make_layers.lines_for(MARK_HEIGHT))
     for name, colour in TEXT_COLOURS.items():
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">\n%s%s\n'
                '  <path fill="%s" d="%s"/>\n</svg>\n'
