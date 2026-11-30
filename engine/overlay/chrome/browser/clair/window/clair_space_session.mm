@@ -9,6 +9,7 @@
 
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/common/webui_url_constants.h"
@@ -62,6 +63,16 @@ void ReadSpaceExtraData(content::WebContents* contents,
     }
     if (!pin.empty() || !name.empty()) {
       ClairSpaceTabs::SetRestoredPinTag(contents, pin, name);
+    }
+  }
+  // auto-close-unpinned-tabs D3: when it was last in use, if it's a time.
+  if (auto found = extra_data.find(kLastUsedSessionKey);
+      contents && found != extra_data.end()) {
+    int64_t microseconds = 0;
+    if (base::StringToInt64(found->second, &microseconds) && microseconds > 0) {
+      ClairSpaceTabs::SetRestoredLastUsed(
+          contents, base::Time::FromDeltaSinceWindowsEpoch(
+                        base::Microseconds(microseconds)));
     }
   }
   auto space = extra_data.find(kSpaceSessionKey);

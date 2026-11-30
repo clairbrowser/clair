@@ -19,6 +19,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/supports_user_data.h"
+#include "base/time/time.h"
 #include "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
@@ -97,6 +98,11 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // tab page session restore dropped. Taking it forgets it.
   static void SetRestoredNewTabWasSelected(content::WebContents* contents);
   static bool TakeRestoredNewTabWasSelected(content::WebContents* contents);
+  // auto-close-unpinned-tabs D3: when `contents` was last in use, as Clair
+  // records it, or a null time. A restored tab's comes from the session.
+  static base::Time LastUsed(content::WebContents* contents);
+  static void SetRestoredLastUsed(content::WebContents* contents,
+                                  base::Time time);
   // The tags session restore and Reopen Closed Tab need to put `contents`
   // back: its Space, its index in the Space's list, its window's group, its
   // pin and its name. Empty for a tab with no Space, as an incognito one.
@@ -217,6 +223,11 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // D2: the placeholder `tab`, in `model`, becomes an ordinary tab at the top
   // of the Space its window shows.
   void ListPlaceholder(TabStripModel* model, tabs::TabInterface* tab);
+
+  // auto-close-unpinned-tabs D3: `contents`, one of the profile's tabs, is in
+  // use now, or stopped being in use just now: records the time in its tag
+  // and, for a regular profile, in its session.
+  void MarkInUse(content::WebContents* contents);
 
   // What to push at the end of this run-loop turn.
   void ListChanged(const std::string& space);
@@ -343,6 +354,9 @@ namespace clair {
 // what the bridge resolves.
 ClairTabID TabIDOf(content::WebContents* contents);
 NSInteger InfobarIDOf(const infobars::InfoBar* infobar);
+// auto-close-unpinned-tabs D3: whether `contents` plays sound or uses the
+// camera, microphone or screen capture.
+bool IsPlayingOrCapturing(content::WebContents* contents);
 
 // The host's Space calls (add-spaces design D9), for clair_native_layer.mm.
 // They keep the store, the lists and the windows in step.

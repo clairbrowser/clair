@@ -1140,17 +1140,6 @@ void GiveBackToStill(tabs::TabHandle handle) {
   target->ActivateRow(row);
 }
 
-// When the user last looked at `row`, or at its Peek.
-base::Time LastActive(tabs::TabInterface* row) {
-  base::Time time = row->GetLastActiveTime();
-  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(row);
-  ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
-  if (tabs::TabInterface* peek = peeks ? peeks->PeekOf(row) : nullptr) {
-    time = std::max(time, peek->GetLastActiveTime());
-  }
-  return time;
-}
-
 }  // namespace
 
 std::vector<tabs::TabInterface*> ClairBrowserWindow::SpaceTabs() const {
@@ -1707,22 +1696,65 @@ void ClairBrowserWindow::SeparateSplit(tabs::TabInterface* tab) {
   holder->splits()->Separate(tab);
 }
 
+namespace {
+
+// The tabs named by `handles` that `strip` still holds.
+std::vector<tabs::TabInterface*> TabsInStrip(
+    TabStripModel* strip,
+    const std::vector<tabs::TabHandle>& handles) {
+  std::vector<tabs::TabInterface*> tabs_to_close;
+  for (const tabs::TabHandle& handle : handles) {
+    tabs::TabInterface* tab = handle.Get();
+    if (tab && strip->GetIndexOfTab(tab) != TabStripModel::kNoTab) {
+      tabs_to_close.push_back(tab);
+    }
+  }
+  return tabs_to_close;
+}
+
+}  // namespace
+
+// static
+base::Time ClairBrowserWindow::LastActiveTime(tabs::TabInterface* row) {
+  base::Time time = row->GetLastActiveTime();
+  ClairBrowserWindow* holder = HolderOf(row);
+  ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
+  if (tabs::TabInterface* peek = peeks ? peeks->PeekOf(row) : nullptr) {
+    time = std::max(time, peek->GetLastActiveTime());
+  }
+  return time;
+}
+
 void ClairBrowserWindow::CloseTabsNow(std::vector<tabs::TabHandle> handles) {
   TabStripModel* strip = browser_->tab_strip_model();
   strip->ExecuteCloseTabsCommand(
-      base::BindRepeating(
-          [](TabStripModel* strip, std::vector<tabs::TabHandle> handles) {
-            std::vector<tabs::TabInterface*> tabs_to_close;
-            for (const tabs::TabHandle& handle : handles) {
-              tabs::TabInterface* tab = handle.Get();
-              if (tab && strip->GetIndexOfTab(tab) != TabStripModel::kNoTab) {
-                tabs_to_close.push_back(tab);
-              }
-            }
-            return tabs_to_close;
-          },
-          base::Unretained(strip), std::move(handles)),
+      base::BindRepeating(&TabsInStrip, base::Unretained(strip),
+                          std::move(handles)),
       /*delete_groups=*/false);
+}
+
+void ClairBrowserWindow::CloseTabsAutomatically(
+    const std::vector<tabs::TabHandle>& rows) {
+  TabStripModel* strip = browser_->tab_strip_model();
+  // A Peek ends with its tab and isn't kept for Restore Last Closed Tab, as
+  // when its parent closes (add-peek).
+  std::vector<tabs::TabHandle> peeks;
+  for (const tabs::TabHandle& handle : rows) {
+    tabs::TabInterface* row = handle.Get();
+    if (tabs::TabInterface* peek = row && peeks_ ? peeks_->PeekOf(row)
+                                                 : nullptr) {
+      peeks.push_back(peek->GetHandle());
+    }
+  }
+  if (!peeks.empty()) {
+    strip->ExecuteCloseTabs(
+        base::BindRepeating(&TabsInStrip, base::Unretained(strip), peeks),
+        TabCloseTypes::CLOSE_SKIP_UNLOAD_LISTENERS);
+  }
+  strip->ExecuteCloseTabs(
+      base::BindRepeating(&TabsInStrip, base::Unretained(strip), rows),
+      TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB |
+          TabCloseTypes::CLOSE_SKIP_UNLOAD_LISTENERS);
 }
 
 void ClairBrowserWindow::CloseSplit(tabs::TabInterface* tab) {
@@ -2255,7 +2287,8 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
   if (!target) {
     for (tabs::TabInterface* row : rows) {
       if (!IsShownElsewhere(row) &&
-          (!target || LastActive(row) > LastActive(target))) {
+          (!target || ClairBrowserWindow::LastActiveTime(row) >
+                          ClairBrowserWindow::LastActiveTime(target))) {
         target = row;
       }
     }

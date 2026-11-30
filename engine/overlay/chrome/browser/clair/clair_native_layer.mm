@@ -33,6 +33,7 @@
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
+#include "chrome/browser/clair/clair_tab_auto_close.h"
 #include "chrome/browser/clair/ungoogled_version.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_window_hooks.h"
@@ -781,6 +782,8 @@ void StartNativeLayer() {
   g_entry_point = (Class<ClairUIEntryPoint>)principal;
   // add-profiles D6: the restore setting, read once, before session restore.
   ClairWindowGroup::Start();
+  // auto-close-unpinned-tabs D1, D4: before session restore, so it hears it.
+  StartTabAutoClose();
   [g_entry_point startWithHost:g_host];
   clair::InstallNativeWindowMenus();
   LOG(INFO) << "ClairUI: started from " << path;

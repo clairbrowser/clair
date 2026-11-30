@@ -111,6 +111,10 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // add-split-view D7: when the tab was first listed, by a count; a split's
   // row keeps the place of the pane listed first.
   uint64_t listed = 0;
+  // auto-close-unpinned-tabs D3: when the tab was last in use, and what the
+  // session holds for it.
+  base::Time last_used;
+  base::Time written_last_used;
 };
 
 uint64_t NextListed() {
@@ -151,7 +155,8 @@ NSString* NSStringOrNil(const std::u16string& text) {
   return text.empty() ? nil : base::SysUTF16ToNSString(text);
 }
 
-ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
+// The camera, microphone and screen capture indicators of `contents`.
+ClairTabIndicators CaptureIndicatorsOf(content::WebContents* contents) {
   ClairTabIndicators indicators = ClairTabIndicatorsNone;
   scoped_refptr<MediaStreamCaptureIndicator> capture =
       MediaCaptureDevicesDispatcher::GetInstance()
@@ -169,6 +174,11 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
       indicators |= ClairTabIndicatorsScreenCapture;
     }
   }
+  return indicators;
+}
+
+ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
+  ClairTabIndicators indicators = CaptureIndicatorsOf(contents);
   auto* settings = content_settings::PageSpecificContentSettings::GetForFrame(
       contents->GetPrimaryMainFrame());
   if (settings) {
@@ -522,6 +532,17 @@ class ClairSpaceTabs::ProgressObserver
     }
   }
   void WebContentsDestroyed() override { favicon_observation_.Reset(); }
+  // auto-close-unpinned-tabs D3: a page stops being shown or playing sound.
+  void OnVisibilityChanged(content::Visibility visibility) override {
+    if (visibility == content::Visibility::HIDDEN) {
+      owner_->MarkInUse(web_contents());
+    }
+  }
+  void OnAudioStateChanged(bool audible) override {
+    if (!audible) {
+      owner_->MarkInUse(web_contents());
+    }
+  }
 
   // favicon::FaviconDriverObserver:
   void OnFaviconUpdated(favicon::FaviconDriver* favicon_driver,
@@ -618,6 +639,49 @@ void ClairSpaceTabs::SetRestoredWindowTag(content::WebContents* contents,
 }
 
 // static
+base::Time ClairSpaceTabs::LastUsed(content::WebContents* contents) {
+  SpaceTag* tag = GetTag(contents);
+  return tag ? tag->last_used : base::Time();
+}
+
+// static
+void ClairSpaceTabs::SetRestoredLastUsed(content::WebContents* contents,
+                                         base::Time time) {
+  if (contents && !time.is_null()) {
+    SpaceTag* tag = EnsureTag(contents);
+    tag->last_used = time;
+    tag->written_last_used = time;
+  }
+}
+
+void ClairSpaceTabs::MarkInUse(content::WebContents* contents) {
+  if (!contents || IsPlaceholder(contents)) {
+    return;
+  }
+  SpaceTag* tag = EnsureTag(contents);
+  tag->last_used = base::Time::Now();
+  tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+  BrowserWindowInterface* browser =
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  SessionService* service =
+      is_regular() ? SessionServiceFactory::GetForProfileIfExisting(profile_)
+                   : nullptr;
+  if (!service || !browser) {
+    return;
+  }
+  const SessionID window_id = browser->GetSessionID();
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(contents);
+  if (!window_id.is_valid() || !tab_id.is_valid()) {
+    return;
+  }
+  service->AddTabExtraData(
+      window_id, tab_id, clair::kLastUsedSessionKey,
+      base::NumberToString(
+          tag->last_used.ToDeltaSinceWindowsEpoch().InMicroseconds()));
+  tag->written_last_used = tag->last_used;
+}
+
+// static
 std::string ClairSpaceTabs::WindowTag(content::WebContents* contents) {
   SpaceTag* tag = GetTag(contents);
   return tag ? tag->window : std::string();
@@ -710,6 +774,11 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   }
   if (std::string name = lists->NameOf(tab); !name.empty()) {
     tags[clair::kNameSessionKey] = name;
+  }
+  // auto-close-unpinned-tabs D3.
+  if (!tag->last_used.is_null()) {
+    tags[clair::kLastUsedSessionKey] = base::NumberToString(
+        tag->last_used.ToDeltaSinceWindowsEpoch().InMicroseconds());
   }
   return tags;
 }
@@ -2167,6 +2236,11 @@ class StoreWatcher : public ClairSpaceStore::Observer {
 };
 
 }  // namespace
+
+bool IsPlayingOrCapturing(content::WebContents* contents) {
+  return contents && (contents->IsCurrentlyAudible() ||
+                      CaptureIndicatorsOf(contents) != ClairTabIndicatorsNone);
+}
 
 ClairTabID TabIDOf(content::WebContents* contents) {
   tabs::TabInterface* tab =

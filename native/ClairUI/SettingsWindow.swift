@@ -45,6 +45,31 @@ enum RestoreWindowsPreference {
   }
 }
 
+/// When Clair closes idle Today tabs (auto-close-unpinned-tabs design D2):
+/// hours, 0 for Off. A missing value, or one that isn't a choice, means 3
+/// days, as the engine reads it too. The engine reads it on every sweep, so a
+/// change applies within minutes.
+enum TabAutoClosePreference {
+  static let key = "ClairCloseUnpinnedTabsAfterHours"
+  static let label = "Automatically close unpinned tabs"
+  static let defaultHours = 72
+
+  /// The menu's choices, in order.
+  static let choices: [(hours: Int, title: String)] = [
+    (0, "Off"), (12, "12 hours"), (24, "24 hours"), (72, "3 days"), (168, "7 days"),
+  ]
+
+  /// The choice a stored value shows as.
+  static func choice(for stored: Int?) -> Int {
+    guard let stored, choices.contains(where: { $0.hours == stored }) else { return defaultHours }
+    return stored
+  }
+
+  static func hours(in defaults: UserDefaults) -> Int {
+    choice(for: defaults.object(forKey: key) as? Int)
+  }
+}
+
 /// Chromium's warn-before-quitting setting, through the host (add-profiles
 /// design D11).
 @MainActor
@@ -104,6 +129,8 @@ struct GeneralSettingsView: View {
   let defaultBrowser: DefaultBrowser
   /// Where the browser controls show (add-page-toolbar D9).
   @AppStorage(ToolbarPreference.key) private var showsToolbar = true
+  /// auto-close-unpinned-tabs D6.
+  @AppStorage(TabAutoClosePreference.key) private var autoCloseHours = TabAutoClosePreference.defaultHours
 
   /// A thumbnail's width in the row.
   static let thumbnailWidth: CGFloat = 140
@@ -137,6 +164,21 @@ struct GeneralSettingsView: View {
             .frame(width: 2 * Self.thumbnailWidth + LocationBarPicker.spacing)
             .padding(.vertical, 4)
         }
+      }
+      // A card of its own below the first, as the Advanced page's second.
+      Section {
+        Picker(
+          TabAutoClosePreference.label,
+          selection: Binding(
+            get: { TabAutoClosePreference.choice(for: autoCloseHours) },
+            set: { autoCloseHours = $0 })
+        ) {
+          ForEach(TabAutoClosePreference.choices, id: \.hours) { choice in
+            Text(choice.title).tag(choice.hours)
+          }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("clair.autoCloseTabsPicker")
       }
     }
     .formStyle(.grouped)
