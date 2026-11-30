@@ -1,6 +1,6 @@
 # Clair icon and logos
 
-Everything here is drawn from one geometry: the twilight sun, a disc in twilight colours whose bottom third is cut into two bands, with a yellow sun half its size, set in the middle and cut by the same bands. The sky's right side is cut away from the sun out to the disc's edge, down to a sliver of sky above the horizon, so the disc reads as the letter C with the sun in its counter. The decisions behind it are in `openspec/changes/archive/2026-11-29-design-app-icon/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
+Everything here is drawn from one geometry: the twilight sun, a disc in twilight colours cut into the letter C, with a whole yellow sun half its size in the C's counter, and below the sun the sea, two lines across the disc. The C's opening is mirrored about the sun's centre. In-app logos shown at 20 to 32 px draw one line, and at 16 px none; the app icon draws two at every size, since Icon Composer takes one design for all sizes. The decisions behind it are in `openspec/changes/archive/2026-11-29-design-app-icon/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
 
 ## Files
 
@@ -9,7 +9,8 @@ Everything here is drawn from one geometry: the twilight sun, a disc in twilight
 | `geometry.svg` | Reference drawing of the mark on Icon Composer's 1024 px canvas | hand |
 | `make_layers.py` | Draws the geometry in every vector form below | hand |
 | `AppIcon.icon/` | Icon Composer document: `icon.json` plus the `sun.svg` and `disc.svg` layers | `icon.json` by hand, layers by `make_layers.py` |
-| `logo.svg`, `logo-mono.svg` | In-app logo: the colour mark, and a one-colour silhouette | `make_layers.py` |
+| `logo.svg`, `logo-one-line.svg`, `logo-no-lines.svg` | In-app colour logo at 48 px and up, at 20 to 32 px, and at 16 px | `make_layers.py` |
+| `logo-mono.svg` | The one-colour silhouette, with one line, for the 22 px mono logo | `make_layers.py` |
 | `logo-mono-white.svg` | The silhouette in white, for WebUI's dark-mode logo | `make_layers.py` |
 | `vector_icons/` | Chromium `.icon` vector icons, at the same paths as Chromium's | `make_layers.py` |
 | `webui-product-icon.svg` | The one-colour silhouette on a 24 px canvas, for WebUI's inline `chrome-product` icon | `make_layers.py` |

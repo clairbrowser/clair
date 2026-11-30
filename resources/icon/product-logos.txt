@@ -7,17 +7,18 @@
 #                -  : copied as it is
 #   destination  path in the Chromium source tree
 
-# Colour mark
-logo.svg 16x16 chrome/app/theme/chromium/product_logo_16.png
-logo.svg 24x24 chrome/app/theme/chromium/product_logo_24.png
+# Colour mark. The sea has two lines at 48 px and up, one at 20 to 32 px and none
+# at 16 px, counted at 1x: a 200 percent image takes its 100 percent size's mark.
+logo-no-lines.svg 16x16 chrome/app/theme/chromium/product_logo_16.png
+logo-one-line.svg 24x24 chrome/app/theme/chromium/product_logo_24.png
 logo.svg 48x48 chrome/app/theme/chromium/product_logo_48.png
 logo.svg 64x64 chrome/app/theme/chromium/product_logo_64.png
 logo.svg 128x128 chrome/app/theme/chromium/product_logo_128.png
 logo.svg 256x256 chrome/app/theme/chromium/product_logo_256.png
-logo.svg 16x16 chrome/app/theme/default_100_percent/chromium/product_logo_16.png
-logo.svg 32x32 chrome/app/theme/default_100_percent/chromium/product_logo_32.png
-logo.svg 32x32 chrome/app/theme/default_200_percent/chromium/product_logo_16.png
-logo.svg 64x64 chrome/app/theme/default_200_percent/chromium/product_logo_32.png
+logo-no-lines.svg 16x16 chrome/app/theme/default_100_percent/chromium/product_logo_16.png
+logo-one-line.svg 32x32 chrome/app/theme/default_100_percent/chromium/product_logo_32.png
+logo-no-lines.svg 32x32 chrome/app/theme/default_200_percent/chromium/product_logo_16.png
+logo-one-line.svg 64x64 chrome/app/theme/default_200_percent/chromium/product_logo_32.png
 logo.svg - chrome/app/theme/chromium/product_logo.svg
 
 # Single-colour mark

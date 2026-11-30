@@ -1,27 +1,26 @@
-<!-- Reference drawing for the Clair mark, the twilight sun (design D1 of the design-app-icon change),
-     on Icon Composer's 1024 px canvas, which is the icon tile itself.
-     Disc: radius 400 at the centre (512, 512), 78% of the tile. Sun: radius 200, the same centre.
-     The horizon is a third of the disc's radius below the centre (y 645.33); below it two bands,
-     each (gap, height) in disc radii: (0.075, 0.29), (0.09, 0.212), the last ending at the
-     disc's bottom edge. The same bands cut the sun.
-     The C's opening: the sky is cut away right of the centre (x 512), from a quarter of the
-     disc's radius above the centre (y 412) down to a sliver of sky above the horizon, as thick
-     as the first gap (y 615.33), so the disc reads as a C.
-     Edit the mark here and in make_layers.py together, then regenerate. -->
+<!-- Reference drawing for the Clair mark, the twilight sun cut into a C (designs D1 of the
+     design-app-icon change and D1 to D3 of cut-sky-into-c), on Icon Composer's 1024 px canvas,
+     which is the icon tile itself. This is the two-line mark, used by the app icon at every size.
+     Disc: radius 400 at the centre (512, 512), 78% of the tile. Sun: radius 200, the same centre,
+     whole. The C's opening: the sky is cut away right of the centre (x 512), from 0.29 of the
+     disc's radius above the centre (y 396) to as far below it (y 628).
+     The sea: two lines, each 0.065 of the radius (26 px). The first starts 0.065 below the sun
+     (y 738), so it never touches it; the bands below each line are 0.165 and 0.14 (66 and 56 px),
+     the last ending at the disc's bottom edge.
+     In-app forms at 20 to 32 px draw one line, 0.11 thick and 0.11 below the sun; at 16 px and
+     below, none. Edit the mark here and in make_layers.py together, then regenerate. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <clipPath id="solid">
-      <rect x="0" y="0" width="1024" height="645.33"/>
-      <rect x="0" y="675.33" width="1024" height="116"/>
-      <rect x="0" y="827.33" width="1024" height="84.8"/>
+      <rect x="0" y="0" width="1024" height="738"/>
+      <rect x="0" y="764" width="1024" height="66"/>
+      <rect x="0" y="856" width="1024" height="56"/>
     </clipPath>
     <mask id="c-opening">
       <rect x="0" y="0" width="1024" height="1024" fill="#fff"/>
-      <rect x="512" y="412" width="512" height="203.33" fill="#000"/>
+      <rect x="512" y="396" width="512" height="232" fill="#000"/>
     </mask>
   </defs>
-  <g clip-path="url(#solid)">
-    <circle cx="512" cy="512" r="400" fill="#908DDF" mask="url(#c-opening)"/>
-    <circle cx="512" cy="512" r="200" fill="#FAA814"/>
-  </g>
+  <circle cx="512" cy="512" r="400" fill="#908DDF" clip-path="url(#solid)" mask="url(#c-opening)"/>
+  <circle cx="512" cy="512" r="200" fill="#FAA814"/>
 </svg>

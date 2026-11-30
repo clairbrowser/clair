@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs><linearGradient id="disc" gradientUnits="userSpaceOnUse" x1="0" y1="7.68" x2="0" y2="248.32"><stop offset="0" stop-color="#5567CF"/><stop offset="0.3" stop-color="#6F7BDE"/><stop offset="0.5" stop-color="#908DDF"/><stop offset="0.72" stop-color="#CBA6C4"/><stop offset="1" stop-color="#E8B69C"/></linearGradient><linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="67.84" x2="0" y2="188.16"><stop offset="0" stop-color="#FFE059"/><stop offset="1" stop-color="#FAA814"/></linearGradient></defs>
+  <path fill="url(#disc)" d="M128 7.68A120.32 120.32 0 0 1 243.15 93.11L128 93.11L128 162.89L243.15 162.89A120.32 120.32 0 0 1 223.34 201.4L32.66 201.4A120.32 120.32 0 0 1 128 7.68ZM44.5 214.63L211.5 214.63A120.32 120.32 0 0 1 128 248.32A120.32 120.32 0 0 1 44.5 214.63Z"/>
+  <path fill="url(#sun)" d="M128 67.84A60.16 60.16 0 0 1 128 188.16A60.16 60.16 0 0 1 128 67.84Z"/>
+</svg>
