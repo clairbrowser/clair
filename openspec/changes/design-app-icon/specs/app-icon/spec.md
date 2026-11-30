@@ -76,8 +76,12 @@ Every in-app surface that Chromium brands with its product logo SHALL show the C
 Where Chromium draws its product logo in a single color, the application SHALL draw a single-color silhouette of the Clair mark in that color: the disc and its bands, with the sun set apart from the sky by a thin gap around it.
 
 #### Scenario: Single-color logo surfaces
-- **WHEN** the user opens a `chrome://` page, so that the address bar shows the product icon
-- **THEN** the icon is the one-color silhouette of the twilight sun, with the sun visible inside the disc, not Chromium's logo
+- **WHEN** the user opens the menu of `chrome://settings`
+- **THEN** its "About Clair" item shows the one-color silhouette of the twilight sun, with the sun visible inside the disc, not Chromium's logo
+
+#### Scenario: White logo in Dark Mode
+- **WHEN** the system is in Dark Mode and the user opens the menu of `chrome://settings`, or `chrome://extensions` in a wide window
+- **THEN** the menu's header and the extensions toolbar show the white silhouette, not Chrome's logo
 
 ### Requirement: Clair wordmark
 Where Chromium shows its wordmark, the application SHALL show the Clair wordmark: the colour mark followed by "Clair" set in Albert Sans. A variant with white text SHALL be used where Chromium uses its white wordmark.
