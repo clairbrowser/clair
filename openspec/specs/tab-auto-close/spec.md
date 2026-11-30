@@ -71,7 +71,7 @@ A Today split SHALL close by itself only once both its pages are idle for the ch
 - **THEN** the split stays, with both pages
 
 #### Scenario: Both idle
-- **WHEN** the setting is 12 hours and both pages of a Today split last showed more than 12 hours ago
+- **WHEN** the setting is 12 hours and neither page of a Today split has been shown or in use for more than 12 hours
 - **THEN** both pages close
 
 ### Requirement: Closing doesn't ask
