@@ -90,6 +90,7 @@ jobs:
               -only-testing:ClairRuntimeTests/RestoreTests
               -only-testing:ClairRuntimeTests/SharedTabsTests
               -only-testing:ClairRuntimeTests/CommandBarTests
+              -only-testing:ClairRuntimeTests/SpacesTests
           - shard: profiles
             name: 2
             tests: >-
@@ -99,6 +100,7 @@ jobs:
               -only-testing:ClairRuntimeTests/DialogTests
               -only-testing:ClairRuntimeTests/FullscreenTests
               -only-testing:ClairRuntimeTests/ToolbarTests
+              -only-testing:ClairRuntimeTests/TabAutoCloseTests
           # Everything else, so it must skip every class named above.
           - shard: app
             name: 3
@@ -116,6 +118,8 @@ jobs:
               -skip-testing:ClairRuntimeTests/DialogTests
               -skip-testing:ClairRuntimeTests/FullscreenTests
               -skip-testing:ClairRuntimeTests/ToolbarTests
+              -skip-testing:ClairRuntimeTests/SpacesTests
+              -skip-testing:ClairRuntimeTests/TabAutoCloseTests
     steps:
       - name: Check out
         uses: actions/checkout@v7

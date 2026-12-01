@@ -328,22 +328,23 @@ extension RuntimeTestCase {
 /// input.
 @MainActor
 final class IdleInstallTests: RuntimeTestCase {
-  private let idleSeconds = 20
+  // Three of these per blocker is most of the test's time. The download
+  // starts before the update is waiting, so the first check, half of this
+  // after, finds it.
+  private let idleSeconds = 15
 
   override func setUp() async throws {
     // This waits for the update, four blockers' idle periods and a relaunch,
-    // about eight minutes, past run.sh's default allowance.
+    // about four minutes, past run.sh's default allowance.
     executionTimeAllowance = 720
     try await super.setUp()
   }
 
-  /// Starts Clair and waits until a background check has an update waiting.
-  private func startWithWaitingUpdate() async throws -> Browser {
-    let browser = try await startBrowser(feed: updateFeed, idleSeconds: idleSeconds)
+  /// Waits until a background check has an update waiting.
+  private func waitForWaitingUpdate(_ browser: Browser) throws {
     try require(
       browser.updateItemExists(titled: "Update Available…", within: 180),
       "No update was waiting after three minutes")
-    return browser
   }
 
   /// Checks that Clair stays as it is for three idle periods.
@@ -368,7 +369,7 @@ final class IdleInstallTests: RuntimeTestCase {
   /// moment with none. Once the last one ends, the update installs and the tabs
   /// come back.
   func testIdleInstallWaitsForEveryBlocker() async throws {
-    let browser = try await startWithWaitingUpdate()
+    let browser = try await startBrowser(feed: updateFeed, idleSeconds: idleSeconds)
     let idleTab = try await browser.open("\(page)?idle")
     idleTab.close()
 
@@ -386,6 +387,7 @@ final class IdleInstallTests: RuntimeTestCase {
     _ = try await tab.evaluate("location.href = '/slow-download'; 1")
     let started = await Harness.wait(for: 30) { !folder.contents.isEmpty }
     try require(started, "The download didn't start")
+    try waitForWaitingUpdate(browser)
     try await assertStaysRunning(browser, reason: "a download in progress")
 
     // An audible tab.
