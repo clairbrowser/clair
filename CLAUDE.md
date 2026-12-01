@@ -74,7 +74,7 @@ To compare Clair with Arc, or check a UI change by hand, use the probe tooling i
 - `tests/runtime/`: the runtime suite (XCUITest and the Chrome DevTools Protocol) that `quality.yml` runs. It deletes Clair's data for the current user, so it runs on hosted runners by default, and locally only when losing that data is fine.
 - `tests/probe/`: the tooling for driving Arc and Clair side by side by hand (an XCUITest probe, a test copy of Clair, recordings and measurements). See its `README.md`.
 - `.github/scripts/`: CI helpers (runner preparation, packing and unpacking the build directory, the smoke test).
-- `scripts/`: release, CI and development tooling (the engine key, appcast entries, deltas, release notes rendering, release preflight, `run-local.sh`), each with a `*.test.sh`. `package.sh`'s test is here too.
+- `scripts/`: release, CI and development tooling (the engine key, appcast entries, deltas, release notes rendering, release preflight, `run-local.sh`, the self-hosted runner's setup in `self-hosted-runner.sh`), each with a `*.test.sh`. `package.sh`'s test is here too.
 - `resources/`: the icon and logos (`icon/`, an engine input), the DMG layout (`dmg/`) and the signing entitlements (`entitlements/`).
 - `licenses/`: the licenses of the projects `CREDITS.md` lists.
 - `.claude/skills/clair-review/` and `scripts/review.sh`: the whole-codebase architecture, quality and security review, run with `/clair-review` (see its `SKILL.md`). Its reports go to `build/review/`, which git ignores. Never commit or quote them: the repository is public and they describe unfixed security problems.

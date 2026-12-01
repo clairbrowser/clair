@@ -22,133 +22,55 @@ The runtime suite doesn't run here. It drives the UI, so it needs a real login s
 
 ## One-time setup
 
-Run these from your account. Commands with `sudo` need its password.
-
 ### 1. Tools
 
 Xcode, its Metal toolchain, the Command Line Tools' SDK and Homebrew are shared by every account. Install them from your account as in [System requirements](building.md#system-requirements), and accept Xcode's license once with `sudo xcodebuild -runFirstLaunch`. Homebrew stays yours: the runner only reads `/opt/homebrew`, so install and update its formulas from your account.
 
-### 2. The account
+### 2. The runner
+
+`scripts/self-hosted-runner.sh` does the rest. Run it from your account in a checkout of the repository, with `gh` signed in as someone with admin access to it. It asks for your account's password once:
 
 ```sh
-sudo dseditgroup -o create -r "Clair runner" clair-runner
-gid="$(dscl . -read /Groups/clair-runner PrimaryGroupID | awk '{print $2}')"
-# Nobody signs in to the account, so its password is random and thrown away.
-sudo sysadminctl -addUser clair-runner -fullName "Clair runner" -GID "$gid" \
-  -shell /bin/bash -home /Users/clair-runner -password "$(openssl rand -base64 32)"
-sudo createhomedir -c -u clair-runner
-sudo chown clair-runner:clair-runner /Users/clair-runner
-sudo chmod 750 /Users/clair-runner
-sudo dscl . -create /Users/clair-runner IsHidden 1
-# Lets your account read the engine workspace.
-sudo dseditgroup -o edit -a "$USER" -t user clair-runner
+scripts/self-hosted-runner.sh setup
 ```
 
-Check that the account can't see your files. This should say "Permission denied":
+It:
+
+1. Creates the `clair-runner` group and a hidden standard account with that group as its primary group and a random password nobody knows, adds your account to the group, and checks that the account can't read your home folder.
+2. Downloads the latest runner from `actions/runner`, checks it against the checksum in its release notes, unpacks it into `/Users/clair-runner/actions-runner.noindex` and registers it with a registration token from `gh`.
+3. Gives the runner a fixed `PATH` and environment, since `config.sh` copies those of the shell it ran in, and keeps its folder out of Time Machine. Its `.noindex` name keeps it out of Spotlight.
+4. Installs the LaunchDaemon, which is the runner's own service template (`bin/actions.runner.plist.template`) loaded into the system domain with `UserName`, instead of into a login session the way `svc.sh` would. Then it starts it and waits for the runner to come online.
+
+To move a runner that's already registered, for example one that ran in your own account, stop it and pass its folder. The move keeps its registration and its engine workspace, whose paths are all relative, so the next engine build stays incremental:
 
 ```sh
-sudo -u clair-runner ls ~
+scripts/self-hosted-runner.sh setup --from <old runner folder>
 ```
 
-### 3. The runner
+| Option | Default | |
+|---|---|---|
+| `--account <name>` | `clair-runner` | The account and its group. The paths on this page change with it |
+| `--name <name>` | the Mac's `LocalHostName` | The runner's name on GitHub |
+| `--labels <list>` | `clair-release` | Comma-separated labels, besides GitHub's own `self-hosted`, `macOS` and `ARM64` |
+| `--repo <owner/repo>` | `clairbrowser/clair` | The repository it runs jobs for |
 
-Get a registration token from your account:
+Pass the same `--account`, `--name` and `--repo` to `status` and `remove` when you change them.
 
-```sh
-gh api -X POST repos/clairbrowser/clair/actions/runners/registration-token --jq .token
-```
-
-Then, as `clair-runner`, download the runner with the commands on GitHub's Settings → Actions → Runners → New self-hosted runner page (macOS, ARM64), in `~/actions-runner.noindex` instead of the page's folder, and configure it:
-
-```sh
-sudo -u clair-runner -i
-mkdir ~/actions-runner.noindex && cd ~/actions-runner.noindex
-# download and unpack the runner here, as the New self-hosted runner page says
-./config.sh --url https://github.com/clairbrowser/clair --token <token> \
-  --name "$(scutil --get LocalHostName)" --labels clair-release --work _work --unattended
-```
-
-To move an existing runner from another account instead, stop it once no job is running, then move its folder. The move keeps its registration and its engine workspace, whose paths are all relative, so the next engine build stays incremental:
+### 3. Check it
 
 ```sh
-sudo mv <old runner folder> /Users/clair-runner/actions-runner.noindex
-sudo chown -R clair-runner:clair-runner /Users/clair-runner/actions-runner.noindex
-sudo -u clair-runner -i
-cd ~/actions-runner.noindex
-```
-
-Either way, still as `clair-runner`, give the runner a fixed environment, since `config.sh` copies the `PATH` and variables of the shell it ran in. The workflows add Homebrew's tools to `PATH` themselves, and `runner-check.yml` looks for `brew` on it:
-
-```sh
-echo "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" > .path
-echo "LANG=en_US.UTF-8" > .env
-cp bin/runsvc.sh .
-mkdir -p ~/Library/Logs/actions-runner
-exit
-```
-
-Keep the folder out of Time Machine. Its `.noindex` name already keeps it out of Spotlight:
-
-```sh
-sudo tmutil addexclusion /Users/clair-runner/actions-runner.noindex
-```
-
-### 4. The LaunchDaemon
-
-This is the runner's own service template (`bin/actions.runner.plist.template`), loaded into the system domain with `UserName` instead of into a login session the way `svc.sh` would:
-
-```sh
-sudo tee /Library/LaunchDaemons/com.clairbrowser.actions-runner.plist >/dev/null <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>com.clairbrowser.actions-runner</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/Users/clair-runner/actions-runner.noindex/runsvc.sh</string>
-  </array>
-  <key>UserName</key>
-  <string>clair-runner</string>
-  <key>WorkingDirectory</key>
-  <string>/Users/clair-runner/actions-runner.noindex</string>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>StandardOutPath</key>
-  <string>/Users/clair-runner/Library/Logs/actions-runner/stdout.log</string>
-  <key>StandardErrorPath</key>
-  <string>/Users/clair-runner/Library/Logs/actions-runner/stderr.log</string>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>ACTIONS_RUNNER_SVC</key>
-    <string>1</string>
-  </dict>
-  <key>ProcessType</key>
-  <string>Interactive</string>
-  <key>SessionCreate</key>
-  <true/>
-</dict>
-</plist>
-EOF
-sudo launchctl bootstrap system /Library/LaunchDaemons/com.clairbrowser.actions-runner.plist
-```
-
-### 5. Check it
-
-```sh
-gh api repos/clairbrowser/clair/actions/runners --jq '.runners[] | "\(.name) \(.status) \(.busy)"'
+scripts/self-hosted-runner.sh status
 gh workflow run runner-check.yml
 gh workflow run release-secrets-check.yml
 ```
 
-The runner shows as `online`. `runner-check.yml` reports the account as `clair-runner` and fails if it's an admin or in `staff`. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.
+`status` shows the LaunchDaemon, the runner's process and whether GitHub sees it online. `runner-check.yml` reports the account as `clair-runner` and fails if it's an admin or in `staff`. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.
 
 ## Day to day
 
 | To | Run |
 |---|---|
-| See whether it's running | `sudo launchctl print system/com.clairbrowser.actions-runner \| grep state` |
+| See whether it's running | `scripts/self-hosted-runner.sh status` |
 | Restart it | `sudo launchctl kickstart -k system/com.clairbrowser.actions-runner` |
 | Stop it until the next boot | `sudo launchctl bootout system/com.clairbrowser.actions-runner` |
 | Start it again | `sudo launchctl bootstrap system /Library/LaunchDaemons/com.clairbrowser.actions-runner.plist` |
@@ -159,36 +81,10 @@ The runner updates itself. It's offline while the Mac sleeps, and after a restar
 
 ## Removing the runner
 
-To take the runner off a Mac, wait until no job is running, then undo the setup in this order. Deleting the account also deletes the engine workspace, so the next engine build, here or on another Mac, compiles from scratch (about 4 hours on an M1 Pro, see [Engine build times](building.md#engine-build-times)).
+```sh
+scripts/self-hosted-runner.sh remove
+```
 
-1. Stop the service and remove the LaunchDaemon:
+It asks you to type `remove` first (`--yes` skips that), and refuses while the runner is running a job. Then it stops and deletes the LaunchDaemon, deregisters the runner with a removal token (or deletes its registration through the API when its folder is already gone), and deletes the account, with its home folder, and its group. The Time Machine exclusion was on the runner's folder, so it goes with it.
 
-   ```sh
-   sudo launchctl bootout system/com.clairbrowser.actions-runner
-   sudo rm /Library/LaunchDaemons/com.clairbrowser.actions-runner.plist
-   ```
-
-2. Deregister the runner from GitHub, with a removal token from your account:
-
-   ```sh
-   gh api -X POST repos/clairbrowser/clair/actions/runners/remove-token --jq .token
-   sudo -u clair-runner -i
-   cd ~/actions-runner.noindex && ./config.sh remove --token <token>
-   exit
-   ```
-
-   If the runner's folder is already gone, delete its registration instead, with the ID from the runners list:
-
-   ```sh
-   gh api repos/clairbrowser/clair/actions/runners --jq '.runners[] | "\(.id) \(.name)"'
-   gh api -X DELETE repos/clairbrowser/clair/actions/runners/<id>
-   ```
-
-3. Delete the account with its home folder, which holds the runner and its workspace, then its group:
-
-   ```sh
-   sudo sysadminctl -deleteUser clair-runner
-   sudo dseditgroup -o delete clair-runner
-   ```
-
-The Time Machine exclusion was on the runner's folder, so it goes with it.
+Deleting the account also deletes the engine workspace, so the next engine build, here or on another Mac, compiles from scratch (about 4 hours on an M1 Pro, see [Engine build times](building.md#engine-build-times)).
