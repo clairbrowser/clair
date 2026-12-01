@@ -4,18 +4,28 @@
 # that main's head or an open pull request's head still needs. engine.yml runs
 # it after each build; a deleted engine is rebuilt by running engine.yml again.
 #
-#   prune-engines.sh [--keep <n>] [--dry-run]
+#   prune-engines.sh [--keep <n>] [--dry-run] [--engine-repo <owner/name>]
 #
-# --dry-run prints what it would delete and deletes nothing. Each needed key
-# comes from that commit's own engine-key.sh, as engine.yml would compute it.
-# A key that can't be worked out is reported and the prune goes on: the newest
-# <n> stay whatever happens. Run it in a checkout of the repository; commits it
-# doesn't have are fetched from origin. Uses gh, with GH_TOKEN and GH_REPO from
-# the environment.
+# --dry-run prints what it would delete and deletes nothing. --engine-repo
+# names the repository whose engines are listed and deleted; main's head and
+# the open pull requests are always read from GH_REPO, which is also where the
+# engines are without the option.
+#
+# Each needed key comes from the engine-key.sh beside this script, run on that
+# commit's files. A commit is only read, so nothing from a pull request runs.
+# A pull request that changes how the key is computed therefore gets the key
+# this checkout's script gives it, and the engine built under its own key stays
+# only while it is one of the <n> newest. A key that can't be worked out is
+# reported and the prune goes on: the newest <n> stay whatever happens.
+#
+# Run it in a checkout of the repository; commits it doesn't have are fetched
+# from origin. Uses gh, with GH_TOKEN and GH_REPO from the environment.
 
 set -euo pipefail
 
-keep=5 dry_run=false
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+keep=5 dry_run=false engine_repo=""
+repo_pattern='^[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$'
 
 die() {
   echo "prune-engines: $1" >&2
@@ -25,6 +35,12 @@ die() {
 while (( $# > 0 )); do
   case "$1" in
     --keep) keep="${2-}"; shift 2 ;;
+    --engine-repo)
+      (( $# >= 2 )) || die "--engine-repo needs a value"
+      [[ "$2" =~ $repo_pattern ]] || die "--engine-repo must be <owner/name>"
+      engine_repo="$2"
+      shift 2
+      ;;
     --dry-run) dry_run=true; shift ;;
     *) die "unknown argument '$1'" ;;
   esac
@@ -32,9 +48,10 @@ done
 
 [[ "$keep" =~ ^[1-9][0-9]{0,2}$ ]] || die "--keep must be a number from 1 to 999"
 [[ -n "${GH_REPO-}" ]] || die "GH_REPO is not set"
+: "${engine_repo:=$GH_REPO}"
 
 # Published engines, newest first. Drafts are engines still being uploaded.
-tags="$(gh release list --limit 1000 --json tagName,createdAt,isDraft \
+tags="$(gh release list --repo "$engine_repo" --limit 1000 --json tagName,createdAt,isDraft \
   --jq '[.[] | select(.isDraft | not) | select(.tagName | startswith("chromium-engine-"))]
         | sort_by(.createdAt) | reverse | .[].tagName')" || die "could not list the releases"
 
@@ -48,8 +65,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# key_of <label> <sha> [<ref>]: prints the engine key at <sha>, fetching <ref>
-# (or the commit itself) from origin when the checkout doesn't have it.
+# key_of <label> <sha> [<ref>]: prints the engine key of <sha>'s files, fetching
+# <ref> (or the commit itself) from origin when the checkout doesn't have it.
+# The commit's own engine-key.sh is never run.
 key_of() {
   local label="$1" sha="$2" ref="${3-$2}" dir
   if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
@@ -64,7 +82,7 @@ key_of() {
     echo "::warning::Could not check out $label ($sha); its engine isn't protected" >&2
     return 1
   }
-  if ! "$dir/scripts/engine-key.sh" "$dir" 2>/dev/null; then
+  if ! "$here/engine-key.sh" "$dir" 2>/dev/null; then
     echo "::warning::Could not work out the engine key of $label ($sha); its engine isn't protected" >&2
     git worktree remove --force "$dir" >/dev/null 2>&1 || true
     return 1
@@ -87,8 +105,10 @@ main_sha="$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" || die "cou
 if key="$(key_of main "$main_sha" main)"; then
   need "$key" main
 fi
-prs="$(gh pr list --state open --limit 200 --json number,headRefOid \
-  --jq '.[] | "\(.number) \(.headRefOid)"')" || die "could not list the open pull requests"
+# Over REST, like main's head: a token from another repository's workflow may
+# read a public repository this way.
+prs="$(gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --paginate \
+  --jq '.[] | "\(.number) \(.head.sha)"')" || die "could not list the open pull requests"
 while read -r number sha; do
   [[ -n "$number" ]] || continue
   if key="$(key_of "#$number" "$sha" "refs/pull/$number/head")"; then
@@ -112,7 +132,7 @@ while IFS= read -r tag; do
     deleted=$((deleted + 1))
   else
     echo "delete  $tag"
-    gh release delete "$tag" --cleanup-tag --yes
+    gh release delete "$tag" --repo "$engine_repo" --cleanup-tag --yes
     deleted=$((deleted + 1))
   fi
 done <<<"$tags"
