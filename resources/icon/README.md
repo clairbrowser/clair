@@ -2,6 +2,8 @@
 
 Everything here is drawn from one geometry: a disc in twilight colours holding a white letter C, open to the right, with a small yellow sun in the C's counter. In the app icon the C and the sun are Liquid Glass over the flat disc; in one colour the mark is the C and the sun alone. The decisions behind it are in `openspec/changes/archive/2026-11-29-design-app-icon/` and `openspec/changes/glass-c-icon/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
 
+The artwork here (the icon, logos, wordmarks and their rendered and vector forms) is not under the GPLv3: it is all rights reserved, under the terms in `LICENSE` in this directory. The scripts that generate it are GPLv3, like the rest of Clair's code.
+
 ## Files
 
 | File | What it is | Made by |
