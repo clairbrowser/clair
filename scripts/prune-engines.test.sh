@@ -161,6 +161,8 @@ FAKE_MAIN="$main_old" FAKE_PRS="$(pulls 12 "$pr_old")" run
 check_deleted "main's and open pull requests' engines stay" k1 k4
 check_out "it says main needs k2" "^keep +chromium-engine-k2 \(needed by main\)$"
 check_out "it says #12 needs k3" "^keep +chromium-engine-k3 \(needed by #12\)$"
+check_out "it names main's head and its engine" "^need +chromium-engine-k2 \(main at ${main_old:0:7}\)$"
+check_out "it names each pull request's head and its engine" "^need +chromium-engine-k3 \(#12 at ${pr_old:0:7}\)$"
 
 # A dry run deletes nothing.
 FAKE_MAIN="$main_old" run --dry-run

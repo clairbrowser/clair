@@ -6,7 +6,8 @@
 #
 #   prune-engines.sh [--keep <n>] [--dry-run] [--engine-repo <owner/name>]
 #
-# --dry-run prints what it would delete and deletes nothing. --engine-repo
+# It prints the engine that main's head and each open pull request needs, then
+# what it keeps and deletes. --dry-run deletes nothing. --engine-repo
 # names the repository whose engines are listed and deleted; main's head and
 # the open pull requests are always read from GH_REPO, which is also where the
 # engines are without the option.
@@ -93,8 +94,10 @@ key_of() {
 # "<tag> <who>" lines: the engines main and open pull requests need. Bash 3.2
 # has no associative arrays.
 needed=""
+# need <key> <who> <sha>: records that <who>, at <sha>, needs <key>'s engine.
 need() {
   needed+="chromium-engine-$1 $2"$'\n'
+  echo "need    chromium-engine-$1 ($2 at ${3:0:7})"
 }
 # needed_by <tag>: prints who needs <tag>, comma-separated, or nothing.
 needed_by() {
@@ -103,7 +106,7 @@ needed_by() {
 
 main_sha="$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" || die "could not read main's head"
 if key="$(key_of main "$main_sha" main)"; then
-  need "$key" main
+  need "$key" main "$main_sha"
 fi
 # Over REST, like main's head: a token from another repository's workflow may
 # read a public repository this way.
@@ -112,7 +115,7 @@ prs="$(gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --paginate \
 while read -r number sha; do
   [[ -n "$number" ]] || continue
   if key="$(key_of "#$number" "$sha" "refs/pull/$number/head")"; then
-    need "$key" "#$number"
+    need "$key" "#$number" "$sha"
   fi
 done <<<"$prs"
 
