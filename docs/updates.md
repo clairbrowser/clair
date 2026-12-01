@@ -52,7 +52,7 @@ The rest of Sparkle's state is outside those flags, under the real bundle ID: `~
 
    ```sh
    work="$(mktemp -d)"
-   gh release download "chromium-engine-$(scripts/engine-key.sh)" --pattern '*.zip' --dir "$work"
+   gh release download "chromium-engine-$(scripts/engine-key.sh)" --repo clairbrowser/engine --pattern '*.zip' --dir "$work"
    engine="$(ls "$work"/*.zip)"
    key=tests/runtime/update-key/public-ed-key.txt
    ./package.sh --version 0.1.0 --build 100 --public-key "$key" "$engine" "$work/old"

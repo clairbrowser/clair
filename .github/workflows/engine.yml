@@ -1,10 +1,15 @@
 # Builds Clair's engine, the patched Chromium, on the owner's Mac and publishes
-# it as the prerelease chromium-engine-<key> (change 1 design D10, D11). Started
-# by hand: gh workflow run engine.yml -f ref=<branch>, or by a release that has no
-# engine for its commit. Once the engine is
-# published, it re-runs the engine check of open pull requests waiting for it,
-# and deletes all but the 5 newest engines and those main or an open pull
-# request still needs (scripts/prune-engines.sh).
+# it to clairbrowser/engine as the prerelease chromium-engine-<key> (change 1
+# design D10, D11; move-engines-to-own-repo D2, D3). Started by hand:
+# gh workflow run engine.yml -f ref=<branch>, or by a release that has no engine
+# for its commit.
+#
+# The Mac only builds: it hands the packaged engine to a GitHub-hosted job as a
+# workflow artifact, and that job publishes it with a GitHub App's token that
+# can write only to clairbrowser/engine. No job on the Mac holds a credential
+# that can write to either repository. Once the engine is published, the
+# workflow re-runs the engine check of open pull requests waiting for it, and
+# clairbrowser/engine deletes its old engines (its prune.yml).
 name: Engine
 # Names the branch it builds: engine-update.yml looks for runs of engine-update
 # by this title (automate-engine-updates D1, D3), as the API doesn't give a
@@ -20,7 +25,7 @@ on:
         default: main
         type: string
       clean:
-        description: "Compile from scratch, keeping the patched source. To rebuild a published engine, delete its release first."
+        description: "Compile from scratch, keeping the patched source. To rebuild a published engine, delete its release from clairbrowser/engine first."
         required: false
         default: false
         type: boolean
@@ -44,13 +49,16 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: engine
   cancel-in-progress: false
 
 env:
+  # Where engines are published and read. This workflow's own token can read
+  # it, as anyone can, but not write to it.
+  ENGINE_REPO: clairbrowser/engine
   # A fresh tree, its build output and its downloads cache take about 38 GB
   # (measured, docs/building.md); 50 leaves a margin. 30 GB of the internal disk
   # must stay free (D11).
@@ -143,15 +151,13 @@ jobs:
           echo "::group::Manifest"
           ./scripts/engine-key.sh --manifest
           echo "::endgroup::"
-          draft="$(gh release view "chromium-engine-$key" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          # A draft left by an earlier run reads as "not found" here, and the
+          # publish job deletes it.
+          draft="$(gh release view "chromium-engine-$key" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [[ "$draft" == false ]]; then
-            echo "::notice::chromium-engine-$key is already published"
+            echo "::notice::chromium-engine-$key is already published in $ENGINE_REPO"
             echo "published=true" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-          if [[ "$draft" == true ]]; then
-            echo "Deleting the draft left by an earlier run"
-            gh release delete "chromium-engine-$key" --yes
           fi
           echo "published=false" >> "$GITHUB_OUTPUT"
 
@@ -303,7 +309,7 @@ jobs:
         id: package
         if: ${{ steps.key.outputs.published != 'true' }}
         run: |
-          # The publish job reads it from the workspace, which outlives the job.
+          # The upload job reads it from the workspace, which outlives the job.
           out=build/package
           rm -rf "$out"
           mkdir -p "$out"
@@ -334,37 +340,116 @@ jobs:
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
-  publish:
-    # A job of its own, so it gets a fresh token: the engine job's token can
-    # stop working before a full compile ends (HTTP 401 after four hours).
-    name: Publish chromium-engine-${{ needs.engine.outputs.key }}
+  upload:
+    # Hands the packaged engine to the publish job. A job of its own, so it gets
+    # fresh credentials: the engine job's can stop working before a full compile
+    # ends (HTTP 401 after four hours).
+    name: Upload the packaged engine
     needs: engine
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: [self-hosted, clair-release]
     timeout-minutes: 60
     steps:
-      - name: Publish
+      - name: Check the package
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           KEY: ${{ needs.engine.outputs.key }}
-          COMMIT: ${{ needs.engine.outputs.commit }}
-          BRANCH: ${{ needs.engine.outputs.branch }}
         run: |
-          out="$GITHUB_WORKSPACE/build/package"
-          tag="chromium-engine-$KEY"
-          if [[ ! -f "$out/Clair-Chromium-Engine-$KEY-arm64.zip" ]]; then
-            echo "::error::No packaged engine for $KEY in $out"
+          if [[ ! -f "build/package/Clair-Chromium-Engine-$KEY-arm64.zip" ]]; then
+            echo "::error::No packaged engine for $KEY in $GITHUB_WORKSPACE/build/package"
             exit 1
           fi
-          notes="Internal build artifact for Clair's app builds, not for users. Engine key $KEY, built from $BRANCH at ${COMMIT:0:7}."
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: engine-${{ needs.engine.outputs.key }}
+          path: build/package
+          # The zip is already compressed.
+          compression-level: 0
+          # Long enough to re-run a failed publish job.
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Remove the package
+        run: rm -rf build/package
+
+  publish:
+    # Hosted, and the only job that names the engine-publish environment, so
+    # the App's private key never reaches the Mac. Re-running this job alone
+    # publishes the same artifact again, while the artifact is kept.
+    name: Publish chromium-engine-${{ needs.engine.outputs.key }}
+    needs: [engine, upload]
+    if: ${{ needs.engine.outputs.published == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Holds the App's ID and private key; open to every branch, so a run
+    # started with --ref <branch> can publish (move-engines-to-own-repo D3).
+    environment: engine-publish
+    env:
+      KEY: ${{ needs.engine.outputs.key }}
+      COMMIT: ${{ needs.engine.outputs.commit }}
+      BRANCH: ${{ needs.engine.outputs.branch }}
+    steps:
+      - name: Check the engine job's outputs
+        run: |
+          # They end up in a tag, file names and the release notes.
+          if [[ ! "$KEY" =~ ^[0-9a-f]{16}$ || ! "$COMMIT" =~ ^[0-9a-f]{40}$ || ! "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::The engine job gave no usable key, commit and branch."
+            exit 1
+          fi
+
+      - name: Download the package
+        uses: actions/download-artifact@v7
+        with:
+          name: engine-${{ needs.engine.outputs.key }}
+          path: ${{ runner.temp }}/engine
+
+      - name: Check the package
+        working-directory: ${{ runner.temp }}/engine
+        run: |
+          zip="Clair-Chromium-Engine-$KEY-arm64.zip"
+          files="$(find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')"
+          if [[ "$files" != "./$zip ./$zip.sha256 ./engine.json " ]]; then
+            echo "::error::The artifact doesn't hold exactly $zip, $zip.sha256 and engine.json: $files"
+            exit 1
+          fi
+          shasum -a 256 -c "$zip.sha256"
+
+      - name: Get the App's token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.ENGINE_PUBLISH_APP_ID }}
+          private-key: ${{ secrets.ENGINE_PUBLISH_APP_PRIVATE_KEY }}
+          # ENGINE_REPO, and nothing else.
+          owner: clairbrowser
+          repositories: engine
+          permission-contents: write
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          tag="chromium-engine-$KEY"
+          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [[ "$draft" == false ]]; then
+            echo "::notice::$tag is already published in $ENGINE_REPO"
+            exit 0
+          fi
+          if [[ "$draft" == true ]]; then
+            echo "Deleting the draft left by an earlier run"
+            gh release delete "$tag" --repo "$ENGINE_REPO" --yes
+          fi
+          # The tag points at clairbrowser/engine's own branch, since the
+          # source commit isn't there: the notes and engine.json name it.
+          notes="Build artifact for Clair's app builds, not for users. Engine key \`$KEY\`, built from [$GITHUB_REPOSITORY]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)'s branch \`$BRANCH\` at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$COMMIT."
           # A draft stays invisible until every asset is uploaded.
-          gh release create "$tag" --draft --prerelease --latest=false \
-            --target "$COMMIT" --title "$tag" --notes "$notes" \
-            "$out"/*
-          gh release edit "$tag" --draft=false --prerelease --latest=false
-          rm -rf "$out"
-          echo "::notice::Published $tag"
+          gh release create "$tag" --repo "$ENGINE_REPO" --draft --prerelease --latest=false \
+            --title "$tag" --notes "$notes" \
+            "$RUNNER_TEMP/engine"/*
+          gh release edit "$tag" --repo "$ENGINE_REPO" --draft=false --prerelease --latest=false
+          echo "::notice::Published $tag in $ENGINE_REPO"
 
   recheck:
     # Re-runs the engine check of each open pull request that is waiting for
@@ -401,29 +486,3 @@ jobs:
                        --jq '.check_runs[] | select(.app.slug == "github-actions") | "\(.id) \(.conclusion)"')
           done < <(gh pr list --state open --limit 200 --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"')
           echo "Re-ran $rerun engine check(s) waiting for $tag"
-
-  prune:
-    # Keeps the 5 newest engines and any main or an open pull request needs,
-    # and deletes the rest with their tags. Hosted, like recheck, so the Mac's
-    # job never holds a token that can delete releases.
-    name: Delete old engines
-    needs: [engine, publish]
-    if: ${{ always() && needs.engine.result == 'success' && (needs.publish.result == 'success' || needs.engine.outputs.published == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      pull-requests: read
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Delete old engines
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: ./scripts/prune-engines.sh --keep 5

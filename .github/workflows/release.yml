@@ -38,6 +38,9 @@ concurrency:
 
 env:
   CHANGIE_VERSION: v1.26.0
+  # Where engines are published (engine.yml) and read. App releases stay in
+  # this repository.
+  ENGINE_REPO: clairbrowser/engine
 
 jobs:
   validate:
@@ -97,10 +100,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           key="$(./scripts/engine-key.sh)"
-          draft="$(gh release view "chromium-engine-$key" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          draft="$(gh release view "chromium-engine-$key" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           published=false
           [[ "$draft" != false ]] || published=true
-          echo "Engine $key published: $published"
+          echo "Engine $key published in $ENGINE_REPO: $published"
           {
             echo "key=$key"
             echo "published=$published"
@@ -128,8 +131,10 @@ jobs:
     if: ${{ needs.validate.outputs.engine_published == 'false' }}
     uses: ./.github/workflows/engine.yml
     # What engine.yml's jobs ask for: no job here can reach the release secrets.
+    # Its publish job writes to clairbrowser/engine with a GitHub App's token,
+    # from the engine-publish environment, not with this workflow's.
     permissions:
-      contents: write
+      contents: read
       actions: write
       checks: read
       pull-requests: read
@@ -209,7 +214,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           mkdir -p "$ENGINE_DIR"
-          gh release download "chromium-engine-$KEY" --dir "$ENGINE_DIR"
+          gh release download "chromium-engine-$KEY" --repo "$ENGINE_REPO" --dir "$ENGINE_DIR"
           (cd "$ENGINE_DIR" && shasum -a 256 -c "Clair-Chromium-Engine-$KEY-arm64.zip.sha256")
 
       # package.sh would install it too; as its own step, a PyPI or Python
@@ -323,7 +328,7 @@ jobs:
           BUILD: ${{ needs.validate.outputs.build }}
           KEY: ${{ needs.validate.outputs.key }}
         run: |
-          gh release download "chromium-engine-$KEY" --pattern engine.json --dir "$RUNNER_TEMP"
+          gh release download "chromium-engine-$KEY" --repo "$ENGINE_REPO" --pattern engine.json --dir "$RUNNER_TEMP"
           ./scripts/publish-release.sh --version "$VERSION" --build "$BUILD" --base "$GITHUB_SHA" \
             --dist "$RUNNER_TEMP/dist" --ungoogled "$(jq -r .ungoogled_chromium "$RUNNER_TEMP/engine.json")" \
             --engine-key "$KEY" --repo "$REPO"
