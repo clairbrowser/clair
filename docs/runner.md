@@ -1,12 +1,12 @@
 # The self-hosted runner
 
-The owner's Mac runs the jobs labelled `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, `release-secrets-check.yml` and `runner-check.yml`. It never runs pull request jobs.
+Clair's engine builds and releases run on a self-hosted Mac runner with the label `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, `release-secrets-check.yml` and `runner-check.yml`. It never runs pull request jobs. This page describes the recommended setup for that Mac. "Your account" below means the admin account you use on it.
 
-These jobs compile third-party code (ungoogled-chromium, its toolchains and downloads) and handle the release secrets, so the runner doesn't run in the owner's account. It runs as its own standard account, `clair-runner`, started at boot by a LaunchDaemon:
+These jobs compile third-party code (ungoogled-chromium, its toolchains and downloads) and handle the release secrets, so the runner shouldn't run in your account. Run it as its own standard account, `clair-runner`, started at boot by a LaunchDaemon:
 
-- **No access to the owner's files:** the account isn't an admin, and its primary group is its own `clair-runner` group rather than `staff`, so it can't read the owner's home folder, keychain, SSH keys or `gh` token.
+- **No access to your files:** the account isn't an admin, and its primary group is its own `clair-runner` group rather than `staff`, so it can't read your home folder, keychain, SSH keys or `gh` token.
 - **No login needed:** a LaunchDaemon starts the runner once the disk is unlocked at boot, whether or not anyone signs in, and nobody ever signs in to `clair-runner`. The jobs don't need a login session: the engine's smoke test launches the app normally as well as headless, and both work under the daemon. The release jobs sign with a keychain they create themselves (`scripts/release-keychain.sh`), and the plist's `SessionCreate` gives them a security session to keep it in.
-- **The owner can still read the engine workspace:** the owner's account is a member of the `clair-runner` group, so it can read the workspace's `build/` folder to write patches (see [Editing patches](building.md#editing-patches)), but not change it.
+- **You can still read the engine workspace:** your account is a member of the `clair-runner` group, so it can read the workspace's `build/` folder to write patches (see [Editing patches](building.md#editing-patches)), but not change it.
 
 The runtime suite doesn't run here. It drives the UI, so it needs a real login session, and it deletes the current user's Clair data.
 
@@ -20,11 +20,11 @@ The runtime suite doesn't run here. It drives the UI, so it needs a real login s
 
 ## One-time setup
 
-Run these in the owner's Terminal. Commands with `sudo` need an admin password.
+Run these from your account. Commands with `sudo` need its password.
 
 ### 1. Tools
 
-Xcode, its Metal toolchain, the Command Line Tools' SDK and Homebrew are shared by every account. Install them from the owner's account as in [System requirements](building.md#system-requirements), and accept Xcode's license once with `sudo xcodebuild -runFirstLaunch`. Homebrew stays the owner's: the runner only reads `/opt/homebrew`, so install and update its formulas from the owner's account.
+Xcode, its Metal toolchain, the Command Line Tools' SDK and Homebrew are shared by every account. Install them from your account as in [System requirements](building.md#system-requirements), and accept Xcode's license once with `sudo xcodebuild -runFirstLaunch`. Homebrew stays yours: the runner only reads `/opt/homebrew`, so install and update its formulas from your account.
 
 ### 2. The account
 
@@ -38,11 +38,11 @@ sudo createhomedir -c -u clair-runner
 sudo chown clair-runner:clair-runner /Users/clair-runner
 sudo chmod 750 /Users/clair-runner
 sudo dscl . -create /Users/clair-runner IsHidden 1
-# Lets the owner read the engine workspace. It applies to new logins.
+# Lets your account read the engine workspace.
 sudo dseditgroup -o edit -a "$USER" -t user clair-runner
 ```
 
-Check that the account can't see the owner's files. This should say "Permission denied":
+Check that the account can't see your files. This should say "Permission denied":
 
 ```sh
 sudo -u clair-runner ls ~
@@ -50,7 +50,7 @@ sudo -u clair-runner ls ~
 
 ### 3. The runner
 
-Get a registration token from the owner's account:
+Get a registration token from your account:
 
 ```sh
 gh api -X POST repos/clairbrowser/clair/actions/runners/registration-token --jq .token
@@ -157,7 +157,7 @@ The runner updates itself. It's offline while the Mac sleeps, and after a restar
 
 ## Removing the runner
 
-To take the runner off this Mac, wait until no job is running, then undo the setup in this order. Deleting the account also deletes the engine workspace, so the next engine build, here or on another Mac, compiles from scratch (about 4 hours, see [Engine build times](building.md#engine-build-times)).
+To take the runner off a Mac, wait until no job is running, then undo the setup in this order. Deleting the account also deletes the engine workspace, so the next engine build, here or on another Mac, compiles from scratch (about 4 hours on an M1 Pro, see [Engine build times](building.md#engine-build-times)).
 
 1. Stop the service and remove the LaunchDaemon:
 
@@ -166,7 +166,7 @@ To take the runner off this Mac, wait until no job is running, then undo the set
    sudo rm /Library/LaunchDaemons/com.clairbrowser.actions-runner.plist
    ```
 
-2. Deregister the runner from GitHub, with a removal token from the owner's account:
+2. Deregister the runner from GitHub, with a removal token from your account:
 
    ```sh
    gh api -X POST repos/clairbrowser/clair/actions/runners/remove-token --jq .token
