@@ -162,7 +162,11 @@ run_tests() {
   trap "kill $server 2>/dev/null || true" EXIT
 
   # XCUITest can't drive the UI without this, and asks for a password otherwise.
-  sudo automationmodetool enable-automationmode-without-authentication
+  # A Mac that already lets it in without one needs no sudo, and may have no
+  # terminal to ask for the password, as when an agent runs the suite.
+  if ! automationmodetool 2>&1 | grep -q "DOES NOT REQUIRE user authentication"; then
+    sudo automationmodetool enable-automationmode-without-authentication
+  fi
 
   local status=0
   # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO.

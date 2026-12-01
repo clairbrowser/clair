@@ -275,6 +275,9 @@ final class BrowserWindowModel {
   var renaming: RowRename?
   /// Whether the shown Space's pinned section is collapsed.
   var isPinnedSectionCollapsed = false
+  /// Whether the tab list's rows overflow it, so it scrolls, which shows the
+  /// line above the footer (migrate-sidebar-to-appkit D4).
+  var tabListOverflows = false
   /// Whether the empty favorites box shows, for a profile with none.
   var showsFavoritesHint = false
   /// The New Space form, while it shows in place of the header and list.

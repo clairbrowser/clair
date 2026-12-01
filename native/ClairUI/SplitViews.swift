@@ -436,7 +436,8 @@ struct SplitRow: View {
 
   /// The row's button, or nil for a × on each chip.
   let button: Button?
-  let onTap: () -> Void
+  /// Shows the split, as a press on the row does; VoiceOver's action.
+  let onActivate: () -> Void
   let onButton: () -> Void
   /// Closes a chip's page, by its index: its × and a middle-click.
   var onChipClose: ((Int) -> Void)?
@@ -494,10 +495,11 @@ struct SplitRow: View {
     .padding(.top, TabRow.pillInset)
     .padding(.bottom, TabRow.pillInset + TabRow.spacing)
     .contentShape(Rectangle())
-    .onTapGesture(perform: onTap)
+    // The table shows the split on the press (migrate-sidebar-to-appkit D12).
     .onHover { isHovered = $0 }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(pages.map(\.title).joined(separator: ", "))
+    .accessibilityAction { onActivate() }
     .accessibilityIdentifier("clair.splitRow")
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }
@@ -732,7 +734,7 @@ enum SplitRows {
     return SplitRow(
       pages: pages, isActive: panes.contains { $0.tabID == highlighted }, isWindowKey: model.isWindowKey,
       button: nil,
-      onTap: { [weak actions] in actions?.showSplit(of: tabID) },
+      onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
       onButton: {},
       // Each chip's × closes its page only, as a pane's × does.
       onChipClose: { [weak actions] index in actions?.close(tab: panes[index].tabID) },
@@ -773,7 +775,7 @@ enum SplitRows {
     return SplitRow(
       pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
       button: isActive ? .closeKeepingPins : .removePin,
-      onTap: { [weak actions] in open(openTab: openTab, firstPin: firstPin, actions: actions) },
+      onActivate: { [weak actions] in open(split, actions: actions) },
       onButton: { [weak actions] in
         if isActive, let openTab {
           actions?.closeSplit(of: openTab)
@@ -811,7 +813,13 @@ enum SplitRows {
   }
 
   /// Shows an open pinned split with the pane focused last, or opens its
-  /// pages.
+  /// pages: a click on its row or tile.
+  static func open(_ split: any ClairPinnedSplit, actions: (any SidebarActions)?) {
+    open(
+      openTab: split.pins.first { $0.tabID != ClairTabIDNone }?.tabID, firstPin: split.pins.first?.pinID,
+      actions: actions)
+  }
+
   private static func open(openTab: TabID?, firstPin: PinID?, actions: (any SidebarActions)?) {
     if let openTab {
       actions?.showSplit(of: openTab)

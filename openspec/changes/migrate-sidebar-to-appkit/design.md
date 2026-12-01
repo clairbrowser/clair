@@ -67,7 +67,7 @@ The rows are a flat `NSTableView`, though Arc uses `NSOutlineView`:
 `TabListChange`, plain Swift, compares the rows before and after an update by ID and returns the removals, insertions and moves, with one of two styles:
 
 - **Slide**, when the rows that come or go are all tabs of a folder whose `isOpen` changed, or the pinned section's `collapsed` changed. The table removes with `.slideUp` and inserts with `.slideDown` in one `beginUpdates`/`endUpdates`, in an `NSAnimationContext` group of 0.2 s opening and 0.22 s closing, ease-out. Arc measured about 200 ms and 250 ms; the spike's values came within two frames of it, and task 2.3 tunes them against the recording.
-- **At once**, for everything else: `reloadData`, as the `List` changes now.
+- **At once**, for everything else, as the `List` changes now: the same removals and insertions with no animation, so the rows that stay keep their cells, and a row under a press, a drag or a rename keeps its view.
 
 The change is read from the two states, so nothing has to remember a click until the engine's update arrives.
 
@@ -76,6 +76,8 @@ It's also at once with Reduce Motion, when the table isn't in a window, when the
 Rows that stay get their hosting view's root view set again, which SwiftUI diffs.
 
 `SpaceHeaderView.collapseAnimation` still animates the chevron. The rows follow the table's timing.
+
+*As built (task 2.3):* recorded at 60 fps on a folder of four tabs, Clair's opening was 24% of the way at its first frame, 47% at 50 ms and done by 183 ms (Arc: 22%, 45%, 99.7%), and its closing 62% at 67 ms, 91% at 150 ms and done by about 217 ms (Arc: 46%, about 90%, 99% at 217 ms). Its frames came 33 to 50 ms apart, so the lengths stayed 0.2 s and 0.22 s. A list that scrolls slides the same, and with Reduce Motion the rows change in one frame.
 
 Arc hides the tabs' titles on the first frame of a close and slides only their icons. Clair keeps the titles: the slide reads better with them, and it looks like a side effect in Arc.
 
@@ -95,19 +97,21 @@ The scroll view takes all the room between the Space header and the footer, as A
 
 - **Alternative: keep the cap at the rows' height.** The height would have to grow before rows slide in and shrink only after they slide out, in step with SwiftUI's layout. That timing is the problem this change removes.
 
-### D5. Rows start drags; the table takes drops
+### D5. The table starts drags and takes them
 
-A hosting view takes the mouse-down, so the table's own drag source (`pasteboardWriterForRow`) never runs. The rows keep SwiftUI's: `.onDrag` with `SidebarDragItem.itemProvider()`, in place of the `List`'s `.itemProvider`, and a preview that is the row drawn as a pill with a shadow, at the row's width (`drag-row-lifted.jpg`). The row stays where it is until the drop. The pasteboard type is unchanged (`polish-sidebar-drops` D1), so `FavoritesDropArea`, the Space header and the split drop keep working.
+The table is the drag source. The press monitor of D8 sees the button go down on a row and, once the pointer has moved more than 4 pt with it down, calls `beginDraggingSession(with:event:source:)` on the table with one pasteboard item of `SidebarDragItem.type` and the row's payload. The pasteboard type is unchanged (`polish-sidebar-drops` D1), so `FavoritesDropArea`, the Space header and the split drop on the page keep working. The image is the row lifted as Arc lifts it (`drag-row-lifted.jpg`): the cell as it's drawn, over the active pill with a shadow, at the row's width. The row stays where it is until the drop. A drag only moves within Clair.
 
 The double-click, hover, the buttons and `RowClickCatcher` are the rows' own and don't change. The click that selects a tab moves to the table (D12).
 
-*As built (task 1.2):* `.onDrag` in a hosting cell starts the drag, the table's `validateDrop` and `acceptDrop` read the item and move the row, and a click, a double-click, the row's menu, its buttons and hover work as before. The favorites and the Space header still take the drag.
+*As built (task 1.2):* `.onDrag` in a hosting cell started the drag, the table's `validateDrop` and `acceptDrop` read the item and moved the row, and a click, a double-click, the row's menu, its buttons and hover worked as before.
 
-- **Not needed:** a pan gesture recognizer on the table that calls `beginDraggingSession(with:event:source:)`, or the table taking the clicks itself (`hitTest`) and being the drag source.
+*As built (task 3.1):* with `.onDrag`, each row could be dragged only once: a second drag of the same row never started, whether the first was dropped on the row itself or moved it. SwiftUI's preview also drew the rows' AppKit pieces (`RowClickCatcher`, the tooltip) as placeholders. The table starting the session itself, as D17 planned for phase 3, fixes both, and the image is a snapshot of the cell.
+
+- **Alternative: `.onDrag` in each cell,** as the spike did; see above.
 
 ### D6. Drops and their places
 
-The table registers for `SidebarDragItem.type` and reads the item from the drag pasteboard, as `FavoritesDropView` does. The row being moved, which `listDrop` needs as `movingPinnedRow` or `movingTodayRow`, is found by the item's ID.
+The table registers for `SidebarDragItem.type` and reads the item from the drag pasteboard, as `FavoritesDropView` does. The table asks `validateDrop` only when its own proposed row changes, which is too coarse for these zones and the split's side, so the place is worked out on every `draggingUpdated` and again at the drop. The row being moved, which `listDrop` needs as `movingPinnedRow` or `movingTodayRow`, is found by the item's ID.
 
 `TabListDropPlace`, plain Swift, works out the place from the row under the pointer, how far down the row the pointer is, which half of the sidebar it's in, and the dragged item, with Arc's zones:
 
@@ -166,7 +170,9 @@ Where Arc differs, and Clair doesn't follow:
 - **A Today tab dropped on a pinned tab** makes a pinned split in the pinned tab's place in Arc. Clair has no host call for that, and a split with a pinned tab is a Today split everywhere else (`split-view`, "A split with a pinned tab or favorite").
 - **A tab dropped on a split's row** adds a pane in Arc, under a band. Clair's splits have two panes.
 
-Not observed in Arc: a pinned tab or favorite dropped on a row, and a tab dropped on a tab inside a folder. Task 4.1 probes them before the pairs are built.
+*As probed (task 4.1):* Arc makes a split of every pair D9 accepts, and of a pinned tab dropped on a pinned tab too. A pinned tab or favorite dropped on a Today tab leaves the pinned section or the grid for the Today split; a Today tab dropped on a pinned tab, in a folder or not, makes a pinned split in the pin's place. Clair keeps each pin and favorite where it is and makes a Today split, as Split with Tab › does, and makes no split of two pinned tabs, which would need the pinned split host call that Arc's other cases need too.
+
+- **Alternative: moving the pins as Arc does.** Unpinning a dragged pin, or pinning a dropped Today tab into a pinned split, makes a drop do more than Split with Tab › does, and the pinned split needs a host call Clair doesn't have.
 
 - **Alternative: a follow-up change.** The drop places, the row's states and the Arc probe are all being built here, so it would repeat them.
 - **Alternative: the accent band on the target's row.** It doesn't say which side the tab will take.
@@ -269,7 +275,7 @@ Each kind of row is an `NSTableCellView` subclass: a Today tab, a pinned tab, a 
 
 With no hosting view in the way, the table handles the mouse itself, and phase 1's bridges go:
 
-- **Drags:** the table is the drag source (`pasteboardWriterForRow`), with the pill as the dragging image. `.onDrag` goes.
+- **Drags:** the table's `mouseDragged` starts the session that the press monitor starts from phase 1 (D5).
 - **The press:** the table's `mouseDown` selects and sets the pressed row, in place of the event monitor (D8, D12). `TabListPress` goes.
 - **Clicks:** the double-click to rename, the middle click and the context menu are the table's (`doubleAction`, `otherMouseUp`, `menu(for:)`). `RowClickCatcher` leaves the rows.
 - **The split preview and the band** are a cell's state and a view of the table's. `TabListDropState` goes.
@@ -333,7 +339,7 @@ Animations are compared by recording (`record.sh`), as in phase 1.
 - **Text sits differently in `NSTextField` than in SwiftUI's `Text`,** by a fraction of a point → Phase 2 settles it on one label, and the label helper carries the offset once.
 - **Two forms of a color, a metric or a control drift apart while both exist** → One namespace holds the values (D16), and each phase deletes the SwiftUI it replaces.
 - **The runtime suite reads the accessibility tree** → D23 compares the identifiers, labels and selected states, and each phase runs the suite's classes that drive its views locally before the quality checks.
-- **Phase 1's bridges are written and then removed in phase 3** (the press monitor, `.onDrag`, two observables) → They're small, the spike already wrote them, and the logic beside them is kept.
+- **Phase 1's bridges are written and then removed in phase 3** (the press monitor, two observables) → They're small, the spike already wrote them, and the logic beside them is kept.
 - **The page toolbar's layout shifts when its controls become wrapped AppKit views** → The wrappers report the SwiftUI controls' sizes, and D23's states include the toolbar.
 - **The window's later rewrite wants different pieces than the sidebar needed** → D16's pieces are the ones every part needs, and nothing sidebar-shaped goes in them.
 

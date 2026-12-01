@@ -8,8 +8,8 @@ import SwiftUI
 
 /// A folder's row in the pinned section (add-tab-folders design D4, D5): its
 /// icon and name, the hover pill, a click that opens or closes it, and the −
-/// button, "Close This Folder", while any of its tabs is open. A drop on the
-/// row's middle makes the dragged row the folder's first tab.
+/// button, "Close This Folder", while any of its tabs is open. The table
+/// takes drops on it (migrate-sidebar-to-appkit D6).
 struct FolderRow: View {
   let folder: any ClairFolder
   var moveTargets: [any ClairSpace] = []
@@ -18,8 +18,6 @@ struct FolderRow: View {
   weak var actions: (any SidebarActions)?
 
   @State private var isHovered = false
-  /// Whether a row or tile dragged over the row's middle would land in it.
-  @State private var isDropTarget = false
   @Environment(\.colorScheme) private var colorScheme
 
   /// Arc's folder name: the row's font, bold.
@@ -67,7 +65,7 @@ struct FolderRow: View {
     .padding(.horizontal, TabRow.horizontalPadding)
     .frame(height: TabRow.pillHeight)
     .background {
-      if isHovered || isDropTarget {
+      if isHovered {
         RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
       }
     }
@@ -79,17 +77,6 @@ struct FolderRow: View {
       actions?.toggleFolder(folderID)
     }
     .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: menuItems))
-    // D5: the row's middle half takes drops; its edges are the list's gaps.
-    .overlay {
-      GeometryReader { geometry in
-        FolderDropArea(
-          onTarget: { isDropTarget = $0 },
-          onDrop: { item in actions?.drop(item, on: .folder(folderID, 0)) }
-        )
-        .frame(height: geometry.size.height / 2)
-        .offset(y: geometry.size.height / 4)
-      }
-    }
     .onHover { isHovered = $0 }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(folder.name)
@@ -216,131 +203,4 @@ struct FolderIcon: View {
     path.closeSubpath()
     return path
   }()
-}
-
-/// The middle of a folder's row as a drop target (add-tab-folders D5): an
-/// AppKit view, since the list's table view takes drags before a SwiftUI
-/// drop target on a row is asked. Clicks, hovers and menus go through it to
-/// the row, and drags near the row's edges reach the list's gaps.
-struct FolderDropArea: NSViewRepresentable {
-  /// Whether a row or tile that can land in the folder is over it.
-  let onTarget: (Bool) -> Void
-  let onDrop: (SidebarDragItem) -> Void
-
-  func makeNSView(context: Context) -> FolderDropView {
-    let view = FolderDropView()
-    view.area = self
-    return view
-  }
-
-  func updateNSView(_ view: FolderDropView, context: Context) {
-    view.area = self
-  }
-}
-
-final class FolderDropView: NSView {
-  var area: FolderDropArea?
-  private var item: SidebarDragItem?
-
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    registerForDraggedTypes([NSPasteboard.PasteboardType(SidebarDragItem.type.identifier)])
-  }
-
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    item = sender.draggingPasteboard.string(forType: NSPasteboard.PasteboardType(SidebarDragItem.type.identifier))
-      .flatMap(SidebarDragItem.init(payload:))
-    return operation(sender)
-  }
-
-  override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    operation(sender)
-  }
-
-  override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-    area?.onTarget(false)
-  }
-
-  override func draggingEnded(_ sender: any NSDraggingInfo) {
-    item = nil
-    area?.onTarget(false)
-  }
-
-  override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-    guard let item, Self.accepts(item), let area else { return false }
-    area.onTarget(false)
-    area.onDrop(item)
-    return true
-  }
-
-  /// A folder holds no folders (D1).
-  static func accepts(_ item: SidebarDragItem) -> Bool {
-    if case .folder = item { return false }
-    return true
-  }
-
-  private func operation(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    guard let item, Self.accepts(item) else {
-      area?.onTarget(false)
-      return []
-    }
-    area?.onTarget(true)
-    // A move, which every sidebar drag allows, draws no badge.
-    return sender.draggingSourceOperationMask.contains(.move) ? .move : .generic
-  }
-}
-
-/// Gives the list's table view the sidebar's own menu (add-tab-folders D10),
-/// for right-clicks that land on no row: each row's own catcher takes the
-/// clicks on it first. Put it inside a row, where it can reach the table.
-struct TableMenuInstaller: NSViewRepresentable {
-  /// The menu's items, or nil for none, as in incognito and guest windows.
-  let items: [RowClickCatcher.Item]?
-
-  func makeNSView(context: Context) -> InstallerView {
-    InstallerView()
-  }
-
-  func updateNSView(_ view: InstallerView, context: Context) {
-    view.items = items
-    view.install()
-  }
-
-  final class InstallerView: NSView, NSMenuDelegate {
-    var items: [RowClickCatcher.Item]?
-    /// Runs the items' actions.
-    private let target = RowClickCatcher.CatcherView()
-    private lazy var sidebarMenu: NSMenu = {
-      let menu = NSMenu()
-      menu.delegate = self
-      return menu
-    }()
-
-    override func viewDidMoveToWindow() {
-      super.viewDidMoveToWindow()
-      install()
-    }
-
-    // Clicks go to the row.
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func install() {
-      guard let table = enclosingScrollView?.documentView as? NSTableView else { return }
-      table.menu = items == nil ? nil : sidebarMenu
-    }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
-      menu.removeAllItems()
-      menu.autoenablesItems = false
-      let built = RowClickCatcher.CatcherView.menu(items ?? [], target: target)
-      for item in built.items {
-        built.removeItem(item)
-        menu.addItem(item)
-      }
-    }
-  }
 }

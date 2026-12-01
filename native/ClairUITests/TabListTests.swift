@@ -1,0 +1,424 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+import Foundation
+import Testing
+
+@testable import ClairUI
+
+/// The tab list's row changes and how the table shows them
+/// (migrate-sidebar-to-appkit D3).
+struct TabListChangeTests {
+  private func pin(_ id: String, in folder: String? = nil) -> TabListRow {
+    TabListRow(id: "pin-\(id)", kind: folder.map { .inFolder($0) } ?? .pinned)
+  }
+
+  private func folder(_ id: String, open: Bool) -> TabListRow {
+    TabListRow(id: "folder-\(id)", kind: .folder(id, isOpen: open))
+  }
+
+  private let boundary = TabListRow(id: "boundary", kind: .boundary)
+
+  private func today(_ id: Int) -> TabListRow {
+    TabListRow(id: "tab-\(id)", kind: .today)
+  }
+
+  private func state(_ rows: [TabListRow], collapsed: Bool = false, space: String = "s1") -> TabListChange.State {
+    TabListChange.State(space: space, rows: rows, pinsCollapsed: collapsed)
+  }
+
+  @Test func aFolderOpeningSlidesItsTabsDown() {
+    let closed = state([pin("a"), folder("f", open: false), boundary, today(1)])
+    let open = state([
+      pin("a"), folder("f", open: true), pin("b", in: "f"), pin("c", in: "f"), boundary, today(1),
+    ])
+    let change = TabListChange.between(closed, open, animates: true)
+    #expect(change.removals.isEmpty)
+    #expect(change.insertions == IndexSet([2, 3]))
+    #expect(change.style == .slide(opening: true))
+  }
+
+  @Test func aFolderClosingSlidesItsTabsUp() {
+    let open = state([folder("f", open: true), pin("b", in: "f"), pin("c", in: "f"), boundary])
+    let closed = state([folder("f", open: false), boundary])
+    let change = TabListChange.between(open, closed, animates: true)
+    #expect(change.removals == IndexSet([1, 2]))
+    #expect(change.insertions.isEmpty)
+    #expect(change.style == .slide(opening: false))
+  }
+
+  @Test func aClosedFolderKeepsItsOpenTab() {
+    // tab-folders: "Spec" is open, so it stays listed under the closed folder.
+    let open = state([folder("f", open: true), pin("spec", in: "f"), pin("plan", in: "f"), boundary])
+    let closed = state([folder("f", open: false), pin("spec", in: "f"), boundary])
+    let change = TabListChange.between(open, closed, animates: true)
+    #expect(change.removals == IndexSet([2]))
+    #expect(change.insertions.isEmpty)
+    #expect(change.style == .slide(opening: false))
+  }
+
+  @Test func theSectionCollapsesAroundTheSelectedTab() {
+    // The selected tab stays, out of its folder; every other pinned row goes.
+    let expanded = state([pin("a"), folder("f", open: true), pin("b", in: "f"), pin("c"), boundary, today(1)])
+    let collapsed = state([TabListRow(id: "pin-b", kind: .pinned), boundary, today(1)], collapsed: true)
+    let change = TabListChange.between(expanded, collapsed, animates: true)
+    #expect(change.removals == IndexSet([0, 1, 3]))
+    #expect(change.insertions.isEmpty)
+    #expect(change.style == .slide(opening: false))
+    let back = TabListChange.between(collapsed, expanded, animates: true)
+    #expect(back.insertions == IndexSet([0, 1, 3]))
+    #expect(back.style == .slide(opening: true))
+  }
+
+  @Test func aTabAddedWithAToggleChangesAtOnce() {
+    let closed = state([folder("f", open: false), boundary, today(1)])
+    let open = state([folder("f", open: true), pin("b", in: "f"), boundary, today(1), today(2)])
+    let change = TabListChange.between(closed, open, animates: true)
+    #expect(change.insertions == IndexSet([1, 4]))
+    #expect(change.style == .atOnce)
+  }
+
+  @Test func aSpaceChangeIsAtOnce() {
+    let first = state([folder("f", open: false), boundary])
+    let second = state([folder("f", open: true), pin("b", in: "f"), boundary], space: "s2")
+    #expect(TabListChange.between(first, second, animates: true).style == .atOnce)
+  }
+
+  @Test func reduceMotionIsAtOnce() {
+    let closed = state([folder("f", open: false), boundary])
+    let open = state([folder("f", open: true), pin("b", in: "f"), boundary])
+    let change = TabListChange.between(closed, open, animates: false)
+    #expect(change.insertions == IndexSet([1]))
+    #expect(change.style == .atOnce)
+  }
+
+  @Test func otherChangesAreAtOnce() {
+    // A tab closing, a reorder, and the first rows of a new list.
+    let three = state([boundary, today(1), today(2), today(3)])
+    let closing = TabListChange.between(three, state([boundary, today(1), today(3)]), animates: true)
+    #expect(closing.removals == IndexSet([2]))
+    #expect(closing.style == .atOnce)
+    let moved = TabListChange.between(three, state([boundary, today(3), today(1), today(2)]), animates: true)
+    #expect(!moved.isEmpty)
+    #expect(moved.style == .atOnce)
+    #expect(TabListChange.between(state([]), three, animates: true).style == .atOnce)
+    #expect(TabListChange.between(three, three, animates: true).isEmpty)
+  }
+}
+
+/// Where a drag over the list lands, with Arc's zones
+/// (migrate-sidebar-to-appkit D6, D9).
+struct TabListDropPlaceTests {
+  typealias Row = TabListDropPlace.Row
+  private let today = TabListDropPlace.Dragged.todayTab(inSplit: false)
+
+  private func place(
+    _ rows: [Row], over row: Int?, _ fraction: CGFloat, leading: Bool = false,
+    dragged: TabListDropPlace.Dragged = .todayTab(inSplit: false), from draggedRow: Int? = nil
+  ) -> TabListDropPlace {
+    TabListDropPlace.place(
+      rows: rows, over: row, fraction: fraction, leading: leading, dragged: dragged, draggedRow: draggedRow)
+  }
+
+  @Test func aClosedFoldersMiddleTakesTheDrop() {
+    let rows = [Row(kind: .pinnedTab), Row(kind: .folder(isOpen: false)), Row(kind: .boundary)]
+    #expect(place(rows, over: 1, 0.1) == .gap(1))
+    #expect(place(rows, over: 1, 0.24) == .gap(1))
+    #expect(place(rows, over: 1, 0.25) == .intoFolder(row: 1))
+    #expect(place(rows, over: 1, 0.5) == .intoFolder(row: 1))
+    #expect(place(rows, over: 1, 0.75) == .intoFolder(row: 1))
+    #expect(place(rows, over: 1, 0.8) == .gap(2))
+  }
+
+  @Test func anOpenFoldersRowHasNoMiddle() {
+    let rows = [Row(kind: .folder(isOpen: true)), Row(kind: .pinnedTab), Row(kind: .boundary)]
+    #expect(place(rows, over: 0, 0.1) == .gap(0))
+    #expect(place(rows, over: 0, 0.49) == .gap(0))
+    // The lower half is the folder's first place.
+    #expect(place(rows, over: 0, 0.5) == .gap(1))
+    #expect(place(rows, over: 0, 0.9) == .gap(1))
+  }
+
+  @Test func otherRowsHaveHalves() {
+    let rows = [Row(kind: .split), Row(kind: .boundary), Row(kind: .todayTab, inSplit: true)]
+    for row in 0..<2 {
+      #expect(place(rows, over: row, 0.3) == .gap(row))
+      #expect(place(rows, over: row, 0.6) == .gap(row + 1))
+    }
+  }
+
+  @Test func aFolderDraggedOverAFolderHasHalves() {
+    let rows = [Row(kind: .folder(isOpen: false)), Row(kind: .folder(isOpen: false))]
+    #expect(place(rows, over: 1, 0.4, dragged: .folder, from: 0) == .gap(1))
+    #expect(place(rows, over: 1, 0.6, dragged: .folder, from: 0) == .gap(2))
+    // Nor does it split a tab's row.
+    #expect(place([Row(kind: .pinnedTab)], over: 0, 0.5, dragged: .folder) == .gap(1))
+  }
+
+  @Test func noRowIsTheEndOfToday() {
+    let rows = [Row(kind: .boundary), Row(kind: .todayTab), Row(kind: .todayTab)]
+    #expect(place(rows, over: nil, 0) == .gap(3))
+    #expect(place(rows, over: 7, 0) == .gap(3))
+  }
+
+  @Test func aRowMovedWithinTheListKeepsItsHalves() {
+    let rows = [Row(kind: .boundary), Row(kind: .todayTab), Row(kind: .todayTab)]
+    // Its own row: no split, the nearer gap.
+    #expect(place(rows, over: 1, 0.45, from: 1) == .gap(1))
+    #expect(place(rows, over: 1, 0.55, from: 1) == .gap(2))
+    #expect(place(rows, over: 2, 0.1, from: 1) == .gap(2))
+  }
+
+  @Test func aTabsMiddleMakesASplitOnThePointersSide() {
+    let rows = [Row(kind: .pinnedTab), Row(kind: .boundary), Row(kind: .todayTab), Row(kind: .todayTab)]
+    #expect(place(rows, over: 2, 0.5, leading: true, from: 3) == .split(row: 2, side: .leading))
+    #expect(place(rows, over: 2, 0.5, leading: false, from: 3) == .split(row: 2, side: .trailing))
+    #expect(place(rows, over: 2, 0.2, from: 3) == .gap(2))
+    #expect(place(rows, over: 2, 0.8, from: 3) == .gap(3))
+    // A Today tab on a pinned tab.
+    #expect(place(rows, over: 0, 0.5, from: 3) == .split(row: 0, side: .trailing))
+  }
+
+  @Test(arguments: [
+    // D9's pairs.
+    (TabListDropPlace.Dragged.todayTab(inSplit: false), Row(kind: .todayTab), true),
+    (.todayTab(inSplit: false), Row(kind: .pinnedTab), true),
+    (.pinnedTab(inSplit: false), Row(kind: .todayTab), true),
+    (.favorite(inSplit: false), Row(kind: .todayTab), true),
+    // And what makes no split.
+    (.pinnedTab(inSplit: false), Row(kind: .pinnedTab), false),
+    (.favorite(inSplit: false), Row(kind: .pinnedTab), false),
+    (.todayTab(inSplit: true), Row(kind: .todayTab), false),
+    (.pinnedTab(inSplit: true), Row(kind: .todayTab), false),
+    (.favorite(inSplit: true), Row(kind: .todayTab), false),
+    (.todayTab(inSplit: false), Row(kind: .pinnedTab, inSplit: true), false),
+    (.todayTab(inSplit: false), Row(kind: .split), false),
+    (.folder, Row(kind: .todayTab), false),
+  ])
+  func thePairsThatSplit(dragged: TabListDropPlace.Dragged, target: Row, splits: Bool) {
+    #expect(TabListDropPlace.splits(dragged, onto: target) == splits)
+    let expected: TabListDropPlace = splits ? .split(row: 0, side: .trailing) : .gap(1)
+    #expect(place([target], over: 0, 0.55, dragged: dragged) == expected)
+  }
+
+  @Test func onlyGapsShowTheLine() {
+    #expect(TabListDropPlace.gap(2).showsLine)
+    #expect(!TabListDropPlace.intoFolder(row: 1).showsLine)
+    #expect(!TabListDropPlace.split(row: 1, side: .leading).showsLine)
+  }
+}
+
+/// What a press on a row does (migrate-sidebar-to-appkit D8, D12).
+@MainActor
+struct TabListPressTests {
+  /// A row as wide as Arc's sidebar.
+  private let size = CGSize(width: 228, height: TabRow.pitch)
+  private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
+
+  private func effect(
+    _ kind: TabListPress.RowKind, x: CGFloat, y: CGFloat = 20, indent: CGFloat = 0, control: Bool = false,
+    renaming: Bool = false, height: CGFloat = TabRow.pitch
+  ) -> TabListPress.Effect {
+    TabListPress.effect(
+      of: kind, at: CGPoint(x: x, y: y), in: CGSize(width: size.width, height: height), indent: indent,
+      control: control, isRenaming: renaming)
+  }
+
+  @Test func aTodayTabShrinksAndSelects() {
+    #expect(effect(.todayTab(showsSpeaker: false), x: 40) == selectsAndShrinks)
+    #expect(effect(.todayTab(showsSpeaker: false), x: 150) == selectsAndShrinks)
+  }
+
+  @Test func aPinnedTabShrinksAndSelects() {
+    #expect(effect(.pinnedTab(navigated: false), x: 40) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: 60, indent: FolderRow.indent) == selectsAndShrinks)
+  }
+
+  @Test func theTrailingButtonTakesItsPress() {
+    // The close or − button: 26 pt, 5 pt from the pill's end, 8 pt in.
+    for kind in [TabListPress.RowKind.todayTab(showsSpeaker: false), .pinnedTab(navigated: false), .pinnedSplit] {
+      #expect(effect(kind, x: 228 - 8 - 5 - 13) == TabListPress.Effect())
+      #expect(effect(kind, x: 228 - 8 - 2) == TabListPress.Effect())
+    }
+    #expect(effect(.pinnedTab(navigated: false), x: 228 - 8 - 5 - 26 - 2) == selectsAndShrinks)
+  }
+
+  @Test func theSpeakerTakesItsPressWhileItShows() {
+    // From 8 + 9 + 18 + 4.5 pt, 26 pt wide.
+    let speaker: CGFloat = 8 + 9 + 18 + 4.5 + 13
+    #expect(effect(.todayTab(showsSpeaker: true), x: speaker) == TabListPress.Effect())
+    #expect(effect(.todayTab(showsSpeaker: false), x: speaker) == selectsAndShrinks)
+    #expect(effect(.todayTab(showsSpeaker: true), x: 20) == selectsAndShrinks)
+  }
+
+  @Test func aSplitsChipIsTheHalfUnderThePress() {
+    #expect(effect(.todaySplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
+    #expect(effect(.todaySplit, x: 140) == TabListPress.Effect(shrinks: true, selects: .chip(1), drags: true))
+    #expect(effect(.pinnedSplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
+    // Each Today chip's × at its trailing end.
+    #expect(effect(.todaySplit, x: 228 - 8 - 4 - 10) == TabListPress.Effect())
+    #expect(effect(.todaySplit, x: 114 - 1.5 - 10) == TabListPress.Effect())
+  }
+
+  @Test func aFolderNeitherShrinksNorSelectsButDrags() {
+    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true))
+    // Close This Folder takes its press; without it, the row's end drags.
+    #expect(effect(.folder(showsClose: true), x: 228 - 8 - 5 - 13) == TabListPress.Effect())
+    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true))
+  }
+
+  @Test func backToPinnedURLTakesItsPress() {
+    // A navigated-away pin's icon is a 38 pt button from 10 pt before it.
+    let icon: CGFloat = 8 + 9 + 9
+    #expect(effect(.pinnedTab(navigated: true), x: icon) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true), x: 8 + 9 - 10 + 37) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true), x: 120) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: icon) == selectsAndShrinks)
+  }
+
+  @Test func newTabShrinksAndActsOnRelease() {
+    let height = TabRow.pitch + TodayDivider.height
+    #expect(
+      effect(.boundary(dividerHeight: TodayDivider.height), x: 60, y: 30, height: height)
+        == TabListPress.Effect(shrinks: true))
+    // The divider and Clear.
+    #expect(
+      effect(.boundary(dividerHeight: TodayDivider.height), x: 60, y: 8, height: height) == TabListPress.Effect())
+    #expect(effect(.boundary(dividerHeight: 0), x: 60, y: 8) == TabListPress.Effect(shrinks: true))
+  }
+
+  @Test func controlARenameOrAPressOutsideDoNothing() {
+    #expect(effect(.todayTab(showsSpeaker: false), x: 40, control: true) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: false), x: 40, renaming: true) == TabListPress.Effect())
+    #expect(effect(.todayTab(showsSpeaker: false), x: -2) == TabListPress.Effect())
+    #expect(effect(.todayTab(showsSpeaker: false), x: 40, y: 60) == TabListPress.Effect())
+  }
+}
+
+/// A tab dropped on a tab's row makes a split (migrate-sidebar-to-appkit
+/// D9).
+@MainActor
+struct TabListSplitDropTests {
+  @Test(arguments: [SplitSide.leading, .trailing])
+  func aTodayTabOnATodayTab(side: SplitSide) {
+    let w = PinWindow(suite: "aTodayTabOnATodayTab\(side.rawValue)")
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    w.controller.drop(.tab(docs.tabID), on: .split(onto: .tab(news.tabID), side: side))
+    let tab = w.host.tab(news.tabID)
+    #expect(tab?.splitPartnerID == docs.tabID)
+    // The dropped tab takes the side the pointer was on, and the focus.
+    #expect(tab?.isLeadingPane == (side == .trailing))
+    #expect(w.browser.activeTabID == docs.tabID)
+  }
+
+  @Test func aTodayTabOnAClosedPinOpensItFirst() {
+    let w = PinWindow()
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    w.controller.drop(.tab(docs.tabID), on: .split(onto: .pin(mail), side: .trailing))
+    let pinTab = w.model.spaces.pin(mail)?.tabID ?? ClairTabIDNone
+    #expect(pinTab != ClairTabIDNone)
+    // The fake reports the pin's page before its openPin activates it, so
+    // the focus isn't checked here; the engine activates first.
+    #expect(w.browser.commands == ["openPin \(mail)", "split \(pinTab) \(docs.tabID) \(SplitSide.trailing.rawValue)"])
+    #expect(w.host.tab(pinTab)?.splitPartnerID == docs.tabID)
+    #expect(w.host.tab(docs.tabID)?.isLeadingPane == false)
+    // The pin keeps its row.
+    #expect(w.pinTitles == ["Mail"])
+  }
+
+  @Test func aFavoriteOnATodayTab() {
+    let w = PinWindow()
+    let calendar = w.host.addPin(url: "https://cal.example/", title: "Calendar", inSpace: nil)
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    w.controller.drop(.pin(calendar), on: .split(onto: .tab(news.tabID), side: .leading))
+    let pinTab = w.model.spaces.pin(calendar)?.tabID ?? ClairTabIDNone
+    #expect(w.host.tab(news.tabID)?.splitPartnerID == pinTab)
+    #expect(w.host.tab(pinTab)?.isLeadingPane == true)
+    #expect(w.browser.activeTabID == pinTab)
+  }
+
+  @Test func aTabOnItselfMakesNothing() {
+    let w = PinWindow()
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    w.controller.drop(.tab(news.tabID), on: .split(onto: .tab(news.tabID), side: .leading))
+    #expect(w.host.tab(news.tabID)?.splitPartnerID == ClairTabIDNone)
+  }
+
+  @Test func anIncognitoWindowSplitsItsTabs() {
+    let host = FakeHost()
+    let browser = FakeBrowser(host: host, profileKind: .incognito)
+    let controller = BrowserWindowController(browser: browser, spaces: browser.spaces)
+    browser.clairWindow = controller
+    let a = browser.addTab(title: "A")
+    let b = browser.addTab(title: "B")
+    controller.drop(.tab(b.tabID), on: .split(onto: .tab(a.tabID), side: .trailing))
+    #expect(host.tab(a.tabID)?.splitPartnerID == b.tabID)
+  }
+}
+
+/// The favorites drop zone forgives an overshoot (migrate-sidebar-to-appkit
+/// D13).
+struct FavoritesOvershootTests {
+  @Test func theZonesAreaReachesTenPointsAboveIt() {
+    let size = CGSize(width: 212, height: FavoritesHintBox.height)
+    let zone = FavoritesHintBox.dropArea(in: size, isDropZone: true)
+    #expect(zone.minY == -10)
+    #expect(zone.maxY == size.height)
+    #expect(zone.contains(CGPoint(x: 100, y: -8)))
+    #expect(!zone.contains(CGPoint(x: 100, y: -14)))
+    // Not the box that shows while a profile has none.
+    #expect(FavoritesHintBox.dropArea(in: size, isDropZone: false) == CGRect(origin: .zero, size: size))
+  }
+}
+
+/// A gap in Today is placed by counting each row's family once, as
+/// `TabListLogic.rowFamily` lists it (migrate-sidebar-to-appkit D6).
+struct TodayGapTests {
+  @Test func familiesCountTheirPeeksAndSplits() {
+    // A plain tab, a tab with its Peek, a split whose trailing pane has a
+    // Peek, and another plain tab.
+    let today: [any ClairTab] = [
+      FakeTab(id: 1), FakeTab(id: 2, peekID: 3), FakeTab(id: 3, peekParentID: 2),
+      FakeTab(id: 4, splitPartnerID: 5, isLeadingPane: true),
+      FakeTab(id: 5, peekID: 6, splitPartnerID: 4, isLeadingPane: false), FakeTab(id: 6, peekParentID: 5),
+      FakeTab(id: 7),
+    ]
+    let rows = TabListLogic.rows(today)
+    #expect(rows.map(\.tabID) == [1, 2, 4, 7])
+    for gap in 0...rows.count {
+      let expected = rows.prefix(gap).reduce(0) { $0 + TabListLogic.rowFamily($1.tabID, in: today).count }
+      #expect(
+        PinsLogic.listDrop(destination: gap + 1, rows: [], items: [], boundaryCount: 1, today: today)
+          == .today(expected))
+    }
+  }
+}
+
+/// Which rows show a rename field, which the table leaves its clicks to
+/// (migrate-sidebar-to-appkit D8).
+@MainActor
+struct TabListRenameRowsTests {
+  @Test func aPinnedPaneInATodaySplitProtectsBothItsRows() {
+    let mail = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
+    let pin = FakePin(id: "mail", url: "https://mail.example/", tab: mail)
+    let pinRow = TabList.Item.pinned(.pin(pin, folder: nil))
+    let splitRow = TabList.Item.tab(mail)
+    let rename = RowRename(row: .pin("mail"), selectsAll: true, caret: nil)
+    #expect(pinRow.isRenamed(by: rename, panes: [], panePins: []))
+    // The split's row shows the field in the pin's chip.
+    #expect(splitRow.isRenamed(by: rename, panes: [1, 2], panePins: ["mail"]))
+    // Another pin's rename, a tab's, or none.
+    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("docs"), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
+    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
+    #expect(!splitRow.isRenamed(by: nil, panes: [1, 2], panePins: ["mail"]))
+    // Each protected row takes no press.
+    #expect(
+      TabListPress.effect(of: .todaySplit, at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
+        == TabListPress.Effect())
+  }
+}

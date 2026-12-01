@@ -46,17 +46,18 @@ extension Browser {
     folderRow(name).descendants(matching: .any).matching(identifier: "clair.folderIcon").firstMatch.label == "Open"
   }
 
-  /// Drags a row onto the middle of another, as onto a folder's row
-  /// (add-tab-folders D5), or onto its top edge, the gap above it, with the
+  /// Drags a row onto the middle of another, as onto a closed folder's row
+  /// (add-tab-folders D5), onto its lower half, as onto an open folder's row
+  /// (migrate-sidebar-to-appkit D6), or onto its top edge, the gap above it,
+  /// with the
   /// mouse's own events at a hand's speed, as the probe's `drag` does:
   /// XCUITest's synthesized drags never start a drag in the sidebar. Skips
   /// when the runner may not post events.
-  func drag(_ row: XCUIElement, onto target: XCUIElement, topEdge: Bool = false) throws {
+  func drag(_ row: XCUIElement, onto target: XCUIElement, topEdge: Bool = false, lowerHalf: Bool = false) throws {
+    let fraction = topEdge ? 0.08 : lowerHalf ? 0.8 : 0.5
     try drag(
       from: CGPoint(x: row.frame.midX, y: row.frame.midY),
-      to: CGPoint(
-        x: target.frame.midX,
-        y: topEdge ? target.frame.minY + target.frame.height * 0.08 : target.frame.midY))
+      to: CGPoint(x: target.frame.midX, y: target.frame.minY + target.frame.height * fraction))
   }
 
   /// Drags between two points on screen with the mouse's own events.
@@ -325,6 +326,60 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(closedIDs.isEmpty, "Docs, opened again, is still in clair.closed_groups: \(closedIDs)")
   }
 
+  /// Closing and opening a folder slides its tabs in the tab list's table
+  /// (migrate-sidebar-to-appkit D3), which lists the right rows once the
+  /// slide ends, and keeps the rows' and the list's identifiers.
+  func testAFolderSlidesClosedAndOpenInTheTable() async throws {
+    executionTimeAllowance = 240
+    let (browser, home) = try await startWithPage("counter.html?home")
+    defer { home.close() }
+    let tabs = try await openCounters(browser, ["spec", "plan"])
+    defer { tabs.forEach { $0.close() } }
+    try await browser.pinWithCmdD("Counter spec")
+    try await browser.pinWithCmdD("Counter plan")
+    try browser.newFolderFromPlusMenu("Docs")
+    _ = await browser.waitForPinnedSection { $0 == ["Counter spec", "Counter plan", "[Docs]"] }
+    try await browser.fileIntoFolder(["Counter spec", "Counter plan"], folder: "Docs")
+    let open = ["[Docs]", "  Counter spec", "  Counter plan"]
+    let filed = await browser.waitForPinnedSection(30) { $0 == open }
+    try require(filed, "Docs doesn't list its tabs: \(browser.pinnedSection)")
+    XCTAssertTrue(browser.element("clair.tabList").exists, "The list has no clair.tabList")
+    XCTAssertTrue(browser.folderRow("Docs").exists, "Docs' row has no clair.folderRow")
+    XCTAssertTrue(browser.pinRow("Counter spec").exists, "Spec's row has no clair.pinRow")
+    let today = await browser.waitForTabs(30) { !$0.isEmpty }
+    XCTAssertTrue(today, "Today lists no clair.tabRow")
+    // The relaunch may show a new tab page with the command bar, which
+    // covers the sidebar for XCUITest's clicks.
+    let commandBar = browser.element("clair.commandBarField")
+    if commandBar.waitForExistence(timeout: 3) {
+      browser.ui.typeKey(.escape, modifierFlags: [])
+      _ = await Harness.wait(for: 10) { !commandBar.exists }
+    }
+    // A closed folder keeps listing its tabs whose page is open.
+    for name in ["spec", "plan"] {
+      browser.pinRow("Counter \(name)").click()
+      _ = await Harness.wait(for: 10) { browser.pinRow("Counter \(name)").isSelected }
+      browser.ui.typeKey("w", modifierFlags: .command)
+      let gone = await browser.waitForTarget("?\(name)", open: false)
+      try require(gone, "\(name)'s page didn't close")
+    }
+
+    browser.folderRow("Docs").click()
+    let closed = await browser.waitForPinnedSection { $0 == ["[Docs]"] }
+    XCTAssertTrue(closed, "Closing Docs left: \(browser.pinnedSection)")
+    XCTAssertFalse(browser.isFolderOpen("Docs"), "The folder's row says it's open")
+    // After the slide, the rows stay as listed.
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.pinnedSection, ["[Docs]"])
+
+    browser.folderRow("Docs").click()
+    let reopened = await browser.waitForPinnedSection { $0 == open }
+    XCTAssertTrue(reopened, "Opening Docs listed: \(browser.pinnedSection)")
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.pinnedSection, open)
+    XCTAssertTrue(browser.isFolderOpen("Docs"), "The folder's row says it's closed")
+  }
+
   /// Close This Folder, Duplicate, Delete with its confirmation and Restore
   /// Last Closed Tab, Move to Space and Turn into Space (tab-folders spec).
   func testFolderMenuAndCloseThisFolder() async throws {
@@ -544,13 +599,14 @@ final class FoldersTests: NativeWindowTestCase {
     try browser.newFolderFromPlusMenu("Docs")
     _ = await browser.waitForPinnedSection { $0 == ["Counter home", "[Docs]"] }
 
-    // On the row: the folder's first tab, with its page.
-    try browser.drag(try XCTUnwrap(browser.tabRow("Counter spec")), onto: browser.folderRow("Docs"))
+    // On the open folder's row, its lower half: the folder's first tab, with
+    // its page.
+    try browser.drag(try XCTUnwrap(browser.tabRow("Counter spec")), onto: browser.folderRow("Docs"), lowerHalf: true)
     let onRow = await browser.waitForPinnedSection { $0 == ["Counter home", "[Docs]", "  Counter spec"] }
     try require(onRow, "A drop on Docs' row didn't pin into it: \(browser.pinnedSection)")
     let kept = try await browser.target(endingWith: "?spec")
     XCTAssertNotNil(kept, "Pinning into the folder closed the page")
-    try browser.drag(try XCTUnwrap(browser.tabRow("Counter plan")), onto: browser.folderRow("Docs"))
+    try browser.drag(try XCTUnwrap(browser.tabRow("Counter plan")), onto: browser.folderRow("Docs"), lowerHalf: true)
     let firstIn = await browser.waitForPinnedSection {
       $0 == ["Counter home", "[Docs]", "  Counter plan", "  Counter spec"]
     }
