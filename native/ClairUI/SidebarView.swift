@@ -1125,14 +1125,17 @@ struct TabList: View {
       dropRows: listItems.map(dropRow),
       pressKinds: listItems.map(\.pressKind),
       indents: listItems.map(\.indent),
-      renamingRow: listItems.firstIndex { item in
+      // A pinned tab whose page is in a Today split shows the field in both
+      // its rows.
+      renamingRows: Set(listItems.indices.filter { index in
+        let item = listItems[index]
         guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: [], panePins: []) }
         let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] }
           ?? [tab.tabID]
         // A Today split's pane holding a pinned tab's page renames the pin.
         return item.isRenamed(
           by: renaming, panes: panes, panePins: panes.compactMap { model.pin(ofTab: $0)?.pinID })
-      },
+      }),
       row: { index in
         AnyView(cell(listItems[index], peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
       },

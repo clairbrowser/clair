@@ -32,8 +32,8 @@ struct TabListTable: NSViewRepresentable {
   let pressKinds: [TabListPress.RowKind]
   /// How far each row's content is indented, in a folder.
   let indents: [CGFloat]
-  /// The row being renamed, whose field takes its own clicks.
-  let renamingRow: Int?
+  /// The rows showing a rename field, which takes its own clicks.
+  let renamingRows: Set<Int>
   /// Each row's view, without the inset.
   let row: (Int) -> AnyView
   /// What a drag of each row carries, or nil for a row that isn't dragged.
@@ -405,7 +405,7 @@ struct TabListTable: NSViewRepresentable {
         let effect = TabListPress.effect(
           of: kind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
           indent: parent.indents.indices.contains(row) ? parent.indents[row] : 0,
-          control: event.modifierFlags.contains(.control), isRenaming: parent.renamingRow == row)
+          control: event.modifierFlags.contains(.control), isRenaming: parent.renamingRows.contains(row))
         if effect.drags {
           pressed = (ids[row], event.locationInWindow)
         }
