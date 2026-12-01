@@ -154,3 +154,39 @@ The runner shows as `online`. `runner-check.yml` reports the account as `clair-r
 | Work in its folder | `sudo -u clair-runner -i` |
 
 The runner updates itself. It's offline while the Mac sleeps, and after a restart until the disk is unlocked.
+
+## Removing the runner
+
+To take the runner off this Mac, wait until no job is running, then undo the setup in this order. Deleting the account also deletes the engine workspace, so the next engine build, here or on another Mac, compiles from scratch (about 4 hours, see [Engine build times](building.md#engine-build-times)).
+
+1. Stop the service and remove the LaunchDaemon:
+
+   ```sh
+   sudo launchctl bootout system/com.clairbrowser.actions-runner
+   sudo rm /Library/LaunchDaemons/com.clairbrowser.actions-runner.plist
+   ```
+
+2. Deregister the runner from GitHub, with a removal token from the owner's account:
+
+   ```sh
+   gh api -X POST repos/clairbrowser/clair/actions/runners/remove-token --jq .token
+   sudo -u clair-runner -i
+   cd ~/actions-runner.noindex && ./config.sh remove --token <token>
+   exit
+   ```
+
+   If the runner's folder is already gone, delete its registration instead, with the ID from the runners list:
+
+   ```sh
+   gh api repos/clairbrowser/clair/actions/runners --jq '.runners[] | "\(.id) \(.name)"'
+   gh api -X DELETE repos/clairbrowser/clair/actions/runners/<id>
+   ```
+
+3. Delete the account with its home folder, which holds the runner and its workspace, then its group:
+
+   ```sh
+   sudo sysadminctl -deleteUser clair-runner
+   sudo dseditgroup -o delete clair-runner
+   ```
+
+The Time Machine exclusion was on the runner's folder, so it goes with it.
