@@ -28,8 +28,8 @@ Two pull requests implement this change (design D6): tasks 1.x, then tasks 3.x. 
 ## 4. After merging
 
 - [ ] 4.1 Verify that the quality run for the merge commit on `main` passes or reuses the branch's pass.
-- [ ] 4.2 Copy to `clairbrowser/engine`, oldest first, each engine that `main` or an open pull request needs and that it doesn't have yet. `GH_REPO=clairbrowser/clair scripts/prune-engines.sh --dry-run` names them. Verify that each is a published prerelease in `clairbrowser/engine` whose zip matches its `.sha256`.
-- [ ] 4.3 Start a fresh run of the merge gate on each open pull request, by a push or by updating its branch from `main`, not by re-running an older run (design D6). Verify that each engine check reports what it did before the switch, and that the log of one that looks for an engine names `clairbrowser/engine`.
+- [ ] 4.2 Copy to `clairbrowser/engine`, oldest first, each engine that `main` or an open pull request needs and that it doesn't have yet. `GH_REPO=clairbrowser/clair scripts/prune-engines.sh --dry-run` names them. A needed key with no published engine has nothing to copy: its pull request's engine check keeps failing, as before the switch, until its engine is built. Verify that each copied engine is a published prerelease in `clairbrowser/engine` whose zip matches its `.sha256`.
+- [ ] 4.3 Start a fresh run of the merge gate on each open pull request by updating its branch from `main` (with a merge, never a rebase, on `engine-update`), not by re-running an older run (design D6). Verify that each engine check reports what it did before the switch, and that the log of one that looks for an engine names `clairbrowser/engine`.
 - [ ] 4.4 With the owner's go-ahead, and with no engine build running, delete every `chromium-engine-*` release from `clairbrowser/clair` with its tag. Verify that `gh release list --repo clairbrowser/clair` and `git ls-remote --tags origin` show only `v*`, that `v0.2.0` is still the latest release, and that the engine check of each open pull request still reports what it did in 4.3.
 
 ## Workflow follow-up
