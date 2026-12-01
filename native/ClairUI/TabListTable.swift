@@ -507,10 +507,14 @@ struct TabListTable: NSViewRepresentable {
     }
 
     /// The row a press lands on: in the table's visible rows, with nothing
-    /// of the window above it there.
+    /// of the window above it there, in the key window. A window that isn't
+    /// key takes its first click only to come forward, as the rows' own
+    /// clicks did, and a window with a sheet takes none.
     private func pressedRow(_ event: NSEvent, in table: NSTableView) -> Int? {
       let point = table.convert(event.locationInWindow, from: nil)
-      guard !table.isHiddenOrHasHiddenAncestor, table.visibleRect.contains(point) else { return nil }
+      guard let window = table.window, window.isKeyWindow, window.attachedSheet == nil,
+        !table.isHiddenOrHasHiddenAncestor, table.visibleRect.contains(point)
+      else { return nil }
       let row = table.row(at: point)
       guard row >= 0, row < ids.count,
         let hit = table.window?.contentView?.hitTest(
