@@ -44,6 +44,10 @@ let numbers = arguments.compactMap { Double($0) }
 guard numbers.count == arguments.count, numbers.count >= 4 else {
   fail("usage: drag [shots:<dir>:<x,y,w,h>] <x1> <y1> <x2> <y2> [<x3> <y3>]... [<hold seconds>]")
 }
+// Checked before the button goes down: a screenshot's name is made of them.
+guard numbers.allSatisfy({ $0.isFinite && abs($0) < 100_000 }) else {
+  fail("drag: a number is out of range")
+}
 guard CGPreflightPostEventAccess() else {
   fail("drag: this shell may not post events (Privacy & Security > Accessibility)", code: 1)
 }
@@ -82,8 +86,18 @@ func shoot(_ index: Int, _ point: CGPoint) {
   capture.arguments = ["-x", "-R", shots.rect, path]
   do {
     try capture.run()
-    capture.waitUntilExit()
   } catch {
+    failedShots.append(name)
+    return
+  }
+  // The button is down, so a capture that hangs mustn't hold it: give up on
+  // it after 5 s and carry on to the release.
+  let deadline = Date().addingTimeInterval(5)
+  while capture.isRunning && Date() < deadline {
+    usleep(20_000)
+  }
+  guard !capture.isRunning else {
+    capture.terminate()
     failedShots.append(name)
     return
   }
