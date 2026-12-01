@@ -52,9 +52,9 @@ final class TabAutoCloseTests: NativeWindowTestCase {
   }
 
   /// Idle Today tabs close, one asking before leaving among them, without a
-  /// dialog; the shown tab, a pinned tab and a tab playing sound stay;
-  /// Restore Last Closed Tab brings one back; and the sound's tab closes once
-  /// it has been silent long enough.
+  /// dialog, and a split as one row; the shown tab, a pinned tab and a tab
+  /// playing sound stay; Restore Last Closed Tab brings one back; and the
+  /// sound's tab closes once it has been silent long enough.
   func testIdleTabsCloseAndTabsInUseStay() async throws {
     executionTimeAllowance = 300
     try Harness.setAutoCloseHours(12)
@@ -65,6 +65,13 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let audio = try await browser.open(url("audio.html"))
     let state = try await audio.evaluate("startTone()") as? String
     try require(state == "running", "The tone didn't start: \(state ?? "nil")")
+    _ = try await browser.open(url("counter.html?a"))
+    _ = try await browser.open(url("split.html"))
+    let linksActive = await browser.waitForActiveRow(SplitViewTests.links)
+    try require(linksActive, "The page of links isn't active: \(browser.activeRow ?? "none")")
+    try browser.splitWithTabFromMenuBar("Counter a")
+    let split = await browser.waitForSplitRows { $0.count == 1 }
+    try require(split, "No split row: \(browser.splitRows)")
     _ = try await browser.open(url("pins.html"))
     let pinsActive = await browser.waitForActiveRow(pinsTitle)
     try require(pinsActive, "The pins page isn't active: \(browser.activeRow ?? "none")")
@@ -75,13 +82,16 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let shownActive = await browser.waitForActiveRow("Counter shown")
     try require(shownActive, "Counter shown isn't active: \(browser.activeRow ?? "none")")
 
-    // tab-auto-close, "An idle tab" and "A page that would ask".
+    // tab-auto-close, "An idle tab", "A page that would ask" and "Both idle".
     let closed = await Harness.wait(for: 45) {
       let idle = try await self.isOpen(browser, "counter.html?idle")
       let asking = try await self.isOpen(browser, "beforeunload.html")
-      return !idle && !asking
+      let a = try await self.isOpen(browser, "counter.html?a")
+      let links = try await self.isOpen(browser, "split.html")
+      return !idle && !asking && !a && !links
     }
-    XCTAssertTrue(closed, "The idle tabs didn't close: \(browser.tabTitles)")
+    XCTAssertTrue(closed, "The idle tabs and split didn't close: \(browser.tabTitles) \(browser.splitRows)")
+    XCTAssertTrue(browser.splitRows.isEmpty, "The split's row stayed: \(browser.splitRows)")
     XCTAssertFalse(browser.ui.buttons["Leave"].exists, "Closing the idle page asked before leaving")
     // "The tab a window shows", "Playing sound", "A pinned tab".
     let shownOpen = try await isOpen(browser, "counter.html?shown")
@@ -92,12 +102,14 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     XCTAssertTrue(pinsOpen, "The pinned tab's page closed")
     XCTAssertEqual(browser.pinTitles, [pinsTitle], "The pin went")
 
-    // "Restoring": the last tab closed comes back.
+    // "Restoring": the last tab closed, whichever it was, comes back.
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     let restored = await Harness.wait(for: 15) {
-      let idle = try await self.isOpen(browser, "counter.html?idle")
-      let asking = try await self.isOpen(browser, "beforeunload.html")
-      return idle || asking
+      for page in ["counter.html?idle", "beforeunload.html", "counter.html?a", "split.html"]
+      where try await self.isOpen(browser, page) {
+        return true
+      }
+      return false
     }
     XCTAssertTrue(restored, "Restore Last Closed Tab brought nothing back: \(browser.tabTitles)")
 
@@ -109,8 +121,10 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     XCTAssertTrue(silentCloses, "The silent tab didn't close: \(browser.tabTitles)")
   }
 
-  /// Off keeps idle tabs; choosing a time while Clair runs closes them; a tab
-  /// with a Peek closes with its Peek; and an incognito window's tabs stay.
+  /// Off keeps idle tabs; choosing a time in Settings › General while Clair
+  /// runs closes them; a tab with a Peek closes with its Peek; and an
+  /// incognito window's tabs stay. The menu's choices and its 3 days by
+  /// default are ClairUITests' SettingsTests.
   func testOffShorteningPeeksAndIncognito() async throws {
     executionTimeAllowance = 300
     try Harness.setAutoCloseHours(0)
@@ -145,8 +159,26 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let offIdle = try await isOpen(browser, "counter.html?idle")
     XCTAssertTrue(offIdle, "An idle tab closed while the setting is Off")
 
+    // Settings › General: a card of its own, below the first (settings-window,
+    // "Automatically close unpinned tabs row" and "… preference").
+    browser.ui.typeKey(",", modifierFlags: .command)
+    let general = browser.ui.windows["General"]
+    try require(general.waitForExistence(timeout: 15), "Settings didn't open on General")
+    let picker = general.popUpButtons.matching(identifier: "clair.autoCloseTabsPicker").firstMatch
+    try require(picker.waitForExistence(timeout: 10), "General has no Automatically close unpinned tabs menu")
+    XCTAssertEqual(picker.value as? String, "Off", "The menu doesn't show the stored Off")
+    XCTAssertTrue(
+      picker.label == "Automatically close unpinned tabs"
+        || general.staticTexts["Automatically close unpinned tabs"].exists,
+      "The row isn't labelled Automatically close unpinned tabs")
+    let location = general.descendants(matching: .any).matching(identifier: "clair.locationBar").firstMatch
+    XCTAssertGreaterThan(picker.frame.minY, location.frame.maxY, "The menu isn't below the first card")
+
     // "Shortening the time": 12 hours, chosen while Clair runs.
-    try Harness.setAutoCloseHours(12)
+    picker.click()
+    picker.menuItems["12 hours"].click()
+    let chosen = await Harness.wait(for: 5) { try Harness.autoCloseHours() == 12 }
+    XCTAssertTrue(chosen, "Choosing 12 hours didn't store 12")
     let closed = await Harness.wait(for: 30) {
       let idle = try await self.isOpen(browser, "counter.html?idle")
       let peek = try await self.isOpen(browser, "peek-target.html?plain")
@@ -159,31 +191,6 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     // "Incognito".
     let privateOpen = try await isOpen(browser, "index.html?private-a")
     XCTAssertTrue(privateOpen, "The incognito window's hidden tab closed")
-  }
-
-  /// A Today split closes as one row, once both its pages are idle.
-  func testASplitClosesAsOne() async throws {
-    executionTimeAllowance = 300
-    try Harness.setAutoCloseHours(12)
-    let (browser, _) = try await start("counter.html?a")
-    _ = try await browser.open(url("split.html"))
-    let active = await browser.waitForActiveRow(SplitViewTests.links)
-    try require(active, "The page of links isn't active: \(browser.activeRow ?? "none")")
-    try browser.splitWithTabFromMenuBar("Counter a")
-    let split = await browser.waitForSplitRows { $0.count == 1 }
-    try require(split, "No split row: \(browser.splitRows)")
-    _ = try await browser.open(url("counter.html?shown"))
-    let shown = await browser.waitForActiveRow("Counter shown")
-    try require(shown, "Counter shown isn't active: \(browser.activeRow ?? "none")")
-
-    // tab-auto-close, "Both idle".
-    let closed = await Harness.wait(for: 45) {
-      let a = try await self.isOpen(browser, "counter.html?a")
-      let links = try await self.isOpen(browser, "split.html")
-      return !a && !links
-    }
-    XCTAssertTrue(closed, "The idle split didn't close: \(browser.tabTitles) \(browser.splitRows)")
-    XCTAssertTrue(browser.splitRows.isEmpty, "The split's row stayed: \(browser.splitRows)")
   }
 
   /// Idle time survives a relaunch: a tab shown for longer than the setting
@@ -229,42 +236,5 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     try require(restoredAgain, "The session wasn't restored: the pinned page didn't come back")
     let closed = await Harness.wait(for: 30) { try await !self.isOpen(browser, "counter.html?long") }
     XCTAssertTrue(closed, "The tab idle while Clair was quit didn't close after the launch")
-  }
-
-  /// Settings › General: a card of its own with the five choices, 3 days by
-  /// default, and a choice kept across a relaunch (settings-window,
-  /// "Automatically close unpinned tabs row" and "… preference").
-  func testTheSettingsRow() async throws {
-    executionTimeAllowance = 240
-    let (browser, tab) = try await start()
-    defer { tab.close() }
-    browser.ui.typeKey(",", modifierFlags: .command)
-    let general = browser.ui.windows["General"]
-    try require(general.waitForExistence(timeout: 15), "Settings didn't open on General")
-    let picker = general.popUpButtons.matching(identifier: "clair.autoCloseTabsPicker").firstMatch
-    try require(picker.waitForExistence(timeout: 10), "General has no Automatically close unpinned tabs menu")
-    XCTAssertEqual(picker.value as? String, "3 days", "The menu doesn't show 3 days by default")
-    XCTAssertTrue(
-      picker.label == "Automatically close unpinned tabs"
-        || general.staticTexts["Automatically close unpinned tabs"].exists,
-      "The row isn't labelled Automatically close unpinned tabs")
-    let location = general.descendants(matching: .any).matching(identifier: "clair.locationBar").firstMatch
-    XCTAssertGreaterThan(picker.frame.minY, location.frame.maxY, "The menu isn't below the first card")
-
-    picker.click()
-    let titles = picker.menuItems.allElementsBoundByIndex.map(\.title)
-    XCTAssertEqual(titles, ["Off", "12 hours", "24 hours", "3 days", "7 days"], "The menu's choices")
-    picker.menuItems["12 hours"].click()
-    let chosen = await Harness.wait(for: 5) { try Harness.autoCloseHours() == 12 }
-    XCTAssertTrue(chosen, "Choosing 12 hours didn't store 12")
-
-    try await browser.quit()
-    try await relaunch(browser)
-    browser.ui.typeKey(",", modifierFlags: .command)
-    let again = browser.ui.windows["General"]
-    try require(again.waitForExistence(timeout: 15), "Settings didn't open on General")
-    let kept = again.popUpButtons.matching(identifier: "clair.autoCloseTabsPicker").firstMatch
-    try require(kept.waitForExistence(timeout: 10), "General has no Automatically close unpinned tabs menu")
-    XCTAssertEqual(kept.value as? String, "12 hours", "The choice wasn't kept across a relaunch")
   }
 }

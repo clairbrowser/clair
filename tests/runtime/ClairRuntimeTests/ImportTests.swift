@@ -182,8 +182,11 @@ final class ImportTests: NativeWindowTestCase {
       .filter { $0.hasPrefix("clair-import-") }
   }
 
-  /// Arc's card and the Clair menu's items (task 5.1).
-  func testTheMenuOffersClairsImportOnly() async throws {
+  /// The Clair menu's items and the first step's cards (task 5.1), then
+  /// Arc's profiles into new profiles of their names, and again into the same
+  /// ones (task 5.2). An unticked profile's routes, and Dia's rules without
+  /// its key, are ClairUITests' ImportSourceTests.
+  func testArcImportAndImportingAgain() async throws {
     try home.addArc()
     let browser = try await start()
     browser.ui.menuBars.menuBarItems["Clair"].click()
@@ -202,15 +205,9 @@ final class ImportTests: NativeWindowTestCase {
     try browser.openImportDialog()
     XCTAssertEqual(browser.ui.descendants(matching: .any).matching(identifier: "clair.dialog").count, 1)
     browser.ui.typeKey(.escape, modifierFlags: [])
-    let closed = await browser.waitForDialog(false)
-    XCTAssertTrue(closed, "Esc didn't close the dialog")
-  }
+    let dialogClosed = await browser.waitForDialog(false)
+    XCTAssertTrue(dialogClosed, "Esc didn't close the dialog")
 
-  /// Arc's profiles into new profiles of their names, then again into the
-  /// same ones (task 5.2).
-  func testArcImportAndImportingAgain() async throws {
-    try home.addArc()
-    let browser = try await start()
     try browser.openImportDialog()
     try await browser.chooseImportSource("arc", named: "Arc")
     XCTAssertTrue(browser.importElement("clair.importItem.spaces").exists)
@@ -323,39 +320,6 @@ final class ImportTests: NativeWindowTestCase {
     let pins = try browser.pinRecords().values
     XCTAssertTrue(pins.contains { $0["kind"] as? String == "group" && $0["name"] as? String == "Outer / Inner" })
     XCTAssertTrue(pins.contains { $0["name"] as? String == "Dia Renamed" })
-    XCTAssertEqual(leftoverFolders(), [])
-  }
-
-  /// Arc's routes to a Space of an unticked profile stay out
-  /// (browser-import "Link rules from an import").
-  func testArcRulesOfAnUntickedProfileStayOut() async throws {
-    try home.addArc()
-    let browser = try await start()
-    try browser.openImportDialog()
-    try await browser.chooseImportSource("arc", named: "Arc")
-    try browser.setImportCheckbox("clair.importProfile.1", to: false)
-    let counts = try await browser.runImport()
-    XCTAssertTrue(counts.contains("1 link rule"), "The summary doesn't say 1 link rule: \(counts)")
-    try await browser.finishImport()
-    let rules = try await browser.linkRuleList()
-    XCTAssertEqual(rules, ["URLs containing arc-routed in Space 2"], "Link rules: \(rules)")
-  }
-
-  /// Dia's rules need its key: with one that doesn't open its databases, as
-  /// after a denied keychain request, the rest still comes over and no rule
-  /// does (browser-import "Dia's keychain note").
-  func testDiaWithoutItsKeyBringsNoLinkRules() async throws {
-    try home.addDia()
-    var environment = home.environment
-    environment["CLAIR_TEST_DIA_SECRET"] = "not-dias-secret"
-    let browser = try await startBrowser(environment: environment)
-    browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
-    try browser.openImportDialog()
-    try await browser.chooseImportSource("dia", named: "Dia")
-    let counts = try await browser.runImport()
-    XCTAssertTrue(counts.contains("0 link rules"), "The summary doesn't say 0 link rules: \(counts)")
-    try await browser.finishImport()
     XCTAssertEqual(leftoverFolders(), [])
   }
 

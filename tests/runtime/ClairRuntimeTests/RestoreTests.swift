@@ -358,8 +358,11 @@ final class RestoreTests: NativeWindowTestCase {
 
   /// A launch with nothing to restore, and a relaunch after quitting on only
   /// its new tab page, each list one new tab page, not Chromium's as well as
-  /// Clair's, with the command bar open.
-  func testRelaunchOnANewTabPage() async throws {
+  /// Clair's, with the command bar open. Then a launch that opens a page, as a
+  /// link from another app does, shows that page in place of a new tab page,
+  /// whether windows are restored or not (browser-window spec, "Windows
+  /// restored at launch").
+  func testLaunchesShowOneNewTabPageOrTheirPage() async throws {
     try Harness.setRestoreWindows(false)
     let browser = try await startBrowser()
     try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair shows no native window")
@@ -379,15 +382,10 @@ final class RestoreTests: NativeWindowTestCase {
     try await browser.start()
     try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
     await assertOneNewTabPage("after the relaunch")
-  }
 
-  /// A launch that opens a page, as a link from another app does, shows that
-  /// page in place of a new tab page, whether windows are restored or not
-  /// (browser-window spec, "Windows restored at launch").
-  func testALaunchWithAPageShowsIt() async throws {
-    try Harness.setRestoreWindows(false)
-    let browser = try await startBrowser(arguments: [url("index.html?launched")])
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair shows no native window")
+    try await browser.quit()
+    try await browser.start(arguments: [url("index.html?launched")])
+    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back with a page")
     try await assertShowsLaunchedPage(browser, "with restoring off")
 
     try Harness.setRestoreWindows(true)

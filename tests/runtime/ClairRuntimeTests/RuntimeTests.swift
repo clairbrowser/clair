@@ -328,11 +328,14 @@ extension RuntimeTestCase {
 /// input.
 @MainActor
 final class IdleInstallTests: RuntimeTestCase {
-  private let idleSeconds = 20
+  // Three of these per blocker is most of the test's time. The first check
+  // comes half of it after the update is waiting, by when the download has
+  // started.
+  private let idleSeconds = 15
 
   override func setUp() async throws {
     // This waits for the update, four blockers' idle periods and a relaunch,
-    // about eight minutes, past run.sh's default allowance.
+    // about four minutes, past run.sh's default allowance.
     executionTimeAllowance = 720
     try await super.setUp()
   }

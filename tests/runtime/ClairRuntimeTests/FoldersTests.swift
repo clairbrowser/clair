@@ -477,7 +477,21 @@ final class FoldersTests: NativeWindowTestCase {
     try require(browser.visibleMenuItem("Work") != nil, "Move to Space has no Work")
     browser.visibleMenuItem("Work")?.click()
     _ = await Harness.wait(for: 10) { browser.folderNames.isEmpty }
-    let afterMove = try await recordsAfterRelaunch(browser)
+    // The records as saved, then, for the end, the folder's record removed
+    // in the same relaunch.
+    var afterMove: [String: [String: Any]] = [:]
+    try await browser.relaunch {
+      afterMove = try browser.pinRecords()
+      try browser.editClairState { clair in
+        var pins = clair["pins"] as? [String: Any] ?? [:]
+        var items = pins["items"] as? [String: Any] ?? [:]
+        for (id, value) in items where (value as? [String: Any])?["kind"] as? String == "group" {
+          items[id] = nil
+        }
+        pins["items"] = items
+        clair["pins"] = pins
+      }
+    }
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
     let kept = await browser.waitForPinnedSection(30) { $0 == ["Counter end4", "Counter end3"] }
@@ -492,17 +506,6 @@ final class FoldersTests: NativeWindowTestCase {
 
     // A pinned tab whose folder's record is gone lists at its Space's top
     // level.
-    try await browser.relaunch {
-      try browser.editClairState { clair in
-        var pins = clair["pins"] as? [String: Any] ?? [:]
-        var items = pins["items"] as? [String: Any] ?? [:]
-        for (id, value) in items where (value as? [String: Any])?["kind"] as? String == "group" {
-          items[id] = nil
-        }
-        pins["items"] = items
-        clair["pins"] = pins
-      }
-    }
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
     let loose = await browser.waitForPinnedSection { $0 == ["Counter end1", "Counter end2"] }
@@ -613,7 +616,7 @@ final class FoldersTests: NativeWindowTestCase {
   /// directories, dropped with the profile, and an entry for a missing
   /// directory dropped at the next launch.
   func testProfileIDs() async throws {
-    // Five relaunches.
+    // Three relaunches.
     executionTimeAllowance = 420
     try Harness.setRestoreWindows(false)
     let (browser, home) = try await startWithPage("counter.html?home")
@@ -647,7 +650,6 @@ final class FoldersTests: NativeWindowTestCase {
       spaces.values.contains { $0["profile"] as? String == workDirectory }, "clair.spaces names a profile directory")
 
     // Work still uses its profile, and its favorite comes back there.
-    try await browser.relaunch()
     browser.ui.typeKey("2", modifierFlags: .control)
     let work = await browser.waitForSpace("Work")
     try require(work, "Ctrl+2 didn't show Work")
@@ -656,7 +658,7 @@ final class FoldersTests: NativeWindowTestCase {
 
     // Read while Clair is quit, the IDs it saved at quitting are the ones it
     // launched with. Then an entry for a directory that doesn't exist is
-    // dropped at launch.
+    // dropped at launch, checked with the removed profile's below.
     try await browser.relaunch {
       let again = try browser.clairState()["profiles"] as? [String: String] ?? [:]
       XCTAssertEqual(again, profiles, "The profile IDs changed across a relaunch")
@@ -666,9 +668,6 @@ final class FoldersTests: NativeWindowTestCase {
         clair["profiles"] = profiles
       }
     }
-    try await browser.relaunch()
-    let pruned = try browser.clairState()["profiles"] as? [String: String] ?? [:]
-    XCTAssertEqual(pruned, profiles, "The entry for a missing directory stayed: \(pruned)")
 
     // Removing Work's Space and then its profile drops its entry.
     browser.ui.typeKey("2", modifierFlags: .control)
@@ -690,6 +689,8 @@ final class FoldersTests: NativeWindowTestCase {
     _ = await Harness.wait(for: 30) { browser.profileRow("Work") == nil }
     try await browser.relaunch()
     let remaining = try browser.clairState()["profiles"] as? [String: String] ?? [:]
-    XCTAssertEqual(Array(remaining.values), ["Default"], "The removed profile's entry stayed: \(remaining)")
+    XCTAssertEqual(
+      Array(remaining.values), ["Default"],
+      "The removed profile's entry, or the one for a missing directory, stayed: \(remaining)")
   }
 }
