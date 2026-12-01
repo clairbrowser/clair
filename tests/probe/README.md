@@ -115,6 +115,10 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   saves frames every 1/60 s as `build/probe/rec/<name>/frames/f<ms>.png`, at
   2 px per point. Take the rectangle from `build/probe/bin/windows <owner>`
   (Arc, Clair). `measure` works in the image's pixels: halve them for points.
+  With `--run <command> [<argument>...]` in place of `-- <probe line>...`, it
+  runs a command 0.8 s in instead, such as `build/probe/bin/drag` for a press
+  or a drag with the mouse's own events (a drag from a point to the same point
+  is a press held for the hold time).
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
@@ -193,9 +197,20 @@ These come from the add-peek change (its design.md has the numbers):
   somewhere and back, and an odd last number is how long it holds before
   letting go (0.3 s by default): with `drag … 2` in the background, a
   `screencapture -C` 1.5 s later shows the drag in progress, pointer
-  included. It moves the real pointer and needs the shell to have permission
+  included. With `shots:<dir>:<x,y,w,h>` as its first argument it stops at
+  each point after the first and captures that screen rectangle with the
+  button down, so a path that crosses a row in small steps shows the drop
+  feedback at each place; end where it began and nothing is dropped. It moves
+  the real pointer and needs the shell to have permission
   to post events. The XCUITest runner has no such permission, so the probe
   can't do this itself.
+- **A window that isn't key** takes a real press as a drag of the window: after
+  moving or resizing Arc's window from a script, click in it once before
+  `build/probe/bin/drag`, or the drag moves the window (and macOS may tile it at
+  the screen's top) instead of the row.
+- **A drag that reflows the list**, as one that opens the favorites drop zone,
+  moves the row it began on. A path that ends "where it began" then drops
+  somewhere else: end it on the row's place as the list stands during the drag.
 - **Never toggle the sidebar** from the probe: a new Clair window opens with
   the last chosen state, and the owner often sets the window up. Look at a
   screenshot first.
