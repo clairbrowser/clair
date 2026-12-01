@@ -241,7 +241,7 @@ What stays SwiftUI after this change, for later changes:
 | 7 | The footer and the update banner (D21) | 13 |
 | 8 | The sidebar's root, and the cleanup (D22) | 14 |
 
-Until phase 8 the root is still `SidebarView`, and each AppKit section sits in it through an `NSViewRepresentable` that reports its size, as `TabListTable` does from phase 1. Each phase deletes the SwiftUI it replaces, so nothing is kept twice. Phases 4 to 7 don't depend on each other and may go in any order; phase 3 needs 2, and 8 needs them all.
+Until phase 8 the root is still `SidebarView`, and each AppKit section sits in it through an `NSViewRepresentable` that reports its size, as `TabListTable` does from phase 1. Each phase deletes the SwiftUI it replaces, so nothing is kept twice. Phase 3 needs 2. Phase 5 needs 3: it removes the poll that closes the favorites' drop zone, and only a drag that starts in AppKit, as the rows' do from phase 3, reports its end. Phases 4, 6 and 7 depend on neither and may go in any order after 2. Phase 8 needs them all.
 
 - **Alternative: the root first,** with each SwiftUI section in a hosting view under an AppKit root. The state the sections share through `SidebarView` (the sidebar's hover, the favorites' drop zone, the heights, the controls' frames) would have to be lifted out before any section is converted, and hosting views would be sized by Auto Layout, which is where SwiftUI in AppKit is least predictable.
 - **Alternative: one pull request.** About 5,000 lines of views with no point at which it could ship or be compared.
@@ -276,7 +276,7 @@ With no hosting view in the way, the table handles the mouse itself, and phase 1
 
 `TabListChange`, `TabListDropPlace` and the press function are unchanged: they were written without SwiftUI.
 
-A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operation:)`), so the 100 ms poll of the mouse button that closes the favorites drop zone goes with phase 5.
+A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operation:)`). Once the tiles' drags do too, in phase 5, the 100 ms poll of the mouse button that closes the favorites drop zone goes, which is why phase 5 follows this one (D15).
 
 ### D18. The Space header, the pager and the New Space form
 
