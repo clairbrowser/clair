@@ -398,3 +398,27 @@ struct TodayGapTests {
     }
   }
 }
+
+/// Which rows show a rename field, which the table leaves its clicks to
+/// (migrate-sidebar-to-appkit D8).
+@MainActor
+struct TabListRenameRowsTests {
+  @Test func aPinnedPaneInATodaySplitProtectsBothItsRows() {
+    let mail = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
+    let pin = FakePin(id: "mail", url: "https://mail.example/", tab: mail)
+    let pinRow = TabList.Item.pinned(.pin(pin, folder: nil))
+    let splitRow = TabList.Item.tab(mail)
+    let rename = RowRename(row: .pin("mail"), selectsAll: true, caret: nil)
+    #expect(pinRow.isRenamed(by: rename, panes: [], panePins: []))
+    // The split's row shows the field in the pin's chip.
+    #expect(splitRow.isRenamed(by: rename, panes: [1, 2], panePins: ["mail"]))
+    // Another pin's rename, a tab's, or none.
+    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("docs"), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
+    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
+    #expect(!splitRow.isRenamed(by: nil, panes: [1, 2], panePins: ["mail"]))
+    // Each protected row takes no press.
+    #expect(
+      TabListPress.effect(of: .todaySplit, at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
+        == TabListPress.Effect())
+  }
+}
