@@ -36,7 +36,7 @@ An engine SHALL be published by a GitHub-hosted job, with a credential that can 
 
 #### Scenario: Publishing fails
 - **WHEN** the publishing job fails after the build succeeded
-- **THEN** no engine is published for that key, and re-running that job publishes the engine the Mac packaged, without compiling
+- **THEN** the engine is either published with all its assets or not published at all, and re-running that job ends with the engine the Mac packaged published, without compiling
 
 #### Scenario: Engine build started again after a failed publish
 - **WHEN** the engine build is started again for a key that was built but never published
