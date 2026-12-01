@@ -1,6 +1,8 @@
 # The self-hosted runner
 
-Clair's engine builds and releases run on a self-hosted Mac runner with the label `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, `release-secrets-check.yml` and `runner-check.yml`. It never runs pull request jobs. This page describes the recommended setup for that Mac. "Your account" below means the admin account you use on it.
+Clair's engine builds and releases run on a self-hosted Mac runner with the label `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, `release-secrets-check.yml` and `runner-check.yml`. It never runs pull request jobs.
+
+GitHub's free hosted macOS runners can't build the engine. They have far less memory and disk than a Chromium build needs (see [System requirements](building.md#system-requirements)), a clean build on one would run past GitHub's 6-hour job limit, and each job starts from a fresh machine, so no build would ever be incremental. Use a self-hosted Mac that keeps its workspace between runs instead. This page describes the recommended setup for that Mac. "Your account" below means the admin account you use on it.
 
 These jobs compile third-party code (ungoogled-chromium, its toolchains and downloads) and handle the release secrets, so the runner shouldn't run in your account. Run it as its own standard account, `clair-runner`, started at boot by a LaunchDaemon:
 
