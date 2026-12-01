@@ -9,9 +9,9 @@ Two pull requests implement this change (design D6): tasks 1.x, then tasks 3.x. 
 
 ## 2. The engines repository and its credential
 
-- [ ] 2.1 Create `clairbrowser/engine`: public, issues, wiki and projects off, with the `README.md` of design D1. Verify with `gh repo view clairbrowser/engine --json visibility,hasIssuesEnabled,hasWikiEnabled` and that the README links `clairbrowser/clair`.
+- [ ] 2.1 Create `clairbrowser/engine`: public, issues, wiki and projects off, with the `README.md` of design D1. Require approval for every external contributor's workflow runs. Verify with `gh repo view clairbrowser/engine --json visibility,hasIssuesEnabled,hasWikiEnabled`; that the README links `clairbrowser/clair`; that `gh api repos/clairbrowser/engine/actions/permissions/fork-pr-contributor-approval` answers `all_external_contributors`; that `gh api orgs/clairbrowser/installations` shows no App installed on all repositories; and that `gh api orgs/clairbrowser/actions/runners` lists no runner.
 - [ ] 2.2 Add `.github/workflows/prune.yml` to it (design D5). Verify that `actionlint` passes on the file, and that `gh workflow run prune.yml --repo clairbrowser/engine -f dry_run=true` succeeds: its log names `main`'s head and each open pull request of `clairbrowser/clair`, and deletes nothing.
-- [ ] 2.3 Owner: create the GitHub App with read and write access to contents only, install it on `clairbrowser/engine` only, and create the `engine-publish` environment in `clairbrowser/clair`, open to every branch, with `ENGINE_PUBLISH_APP_ID` and `ENGINE_PUBLISH_APP_PRIVATE_KEY` (design D3). Verify that `gh api repos/clairbrowser/clair/environments/engine-publish` shows no branch policy, that the variable and the secret are listed, and that the App's installation covers one repository.
+- [ ] 2.3 Owner: create the GitHub App with read and write access to contents only, install it on `clairbrowser/engine` only, and create the `engine-publish` environment in `clairbrowser/clair`, open to every branch, with `ENGINE_PUBLISH_APP_ID` and `ENGINE_PUBLISH_APP_PRIVATE_KEY` (design D3). Verify that `gh api repos/clairbrowser/clair/environments/engine-publish` shows no branch policy, that the variable and the secret are listed, that the App's installation covers one repository, and that it is the only App installed on `clairbrowser/engine`.
 - [ ] 2.4 Copy the engines to carry over from `clairbrowser/clair` to `clairbrowser/engine`, oldest first, leaving out the newest (design D6). Verify that each zip matches its `.sha256` before it's uploaded; that `gh release list --repo clairbrowser/engine` shows them as prereleases in the same order as `clairbrowser/clair`; that, for one of them, `curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/clairbrowser/engine/releases/tags/<tag>` answers 404 while it is a draft and 200 once published; and that each publish started a `prune.yml` run that deleted nothing.
 
 ## 3. Publish to and read from the engines repository
@@ -28,8 +28,9 @@ Two pull requests implement this change (design D6): tasks 1.x, then tasks 3.x. 
 ## 4. After merging
 
 - [ ] 4.1 Verify that the quality run for the merge commit on `main` passes or reuses the branch's pass.
-- [ ] 4.2 With the owner's go-ahead, delete every `chromium-engine-*` release from `clairbrowser/clair` with its tag. Verify that `gh release list --repo clairbrowser/clair` and `git ls-remote --tags origin` show only `v*`, and that `v0.2.0` is still the latest release.
-- [ ] 4.3 Re-run the engine check of each open pull request. Verify that each reports what it did before the deletion.
+- [ ] 4.2 Start a fresh run of the merge gate on each open pull request, by a push or by updating its branch from `main`, not by re-running an older run (design D6). Verify that each engine check reports what it did before the switch, and that the log of one that looks for an engine names `clairbrowser/engine`.
+- [ ] 4.3 Copy to `clairbrowser/engine`, oldest first, each engine published to `clairbrowser/clair` since task 2.4. Verify that `GH_REPO=clairbrowser/clair scripts/prune-engines.sh --dry-run` names the engines `main` and the open pull requests need, and that each of them is a published prerelease in `clairbrowser/engine` whose zip matches its `.sha256`.
+- [ ] 4.4 With the owner's go-ahead, and with no engine build running, delete every `chromium-engine-*` release from `clairbrowser/clair` with its tag. Verify that `gh release list --repo clairbrowser/clair` and `git ls-remote --tags origin` show only `v*`, that `v0.2.0` is still the latest release, and that the engine check of each open pull request still reports what it did in 4.2.
 
 ## Workflow follow-up
 

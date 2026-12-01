@@ -40,7 +40,7 @@ The owner chose A on 2026-12-01, with pruning moved into `clairbrowser/engine`.
 
 ### D1. The engines repository
 
-`clairbrowser/engine`: public, with issues, wiki and projects off. It holds two files:
+`clairbrowser/engine`: public, with issues, wiki and projects off, and workflow runs from every external contributor's pull request needing approval, as in `clairbrowser/clair`. The App of D3 is the only GitHub App installed on it. It holds two files:
 
 - `README.md`: what the releases are (build artifacts for Clair's app builds, not for users), that each is built from `clairbrowser/clair` at the commit its `engine.json` names, which is also where its source and licenses are, and that old ones are deleted.
 - `.github/workflows/prune.yml` (D5).
@@ -63,7 +63,10 @@ Each workflow that reads or publishes engines names the repository once, as a wo
 
 The workflow's permissions drop to `contents: read`, and `release.yml` grants its engine job `contents: read`, `actions: write`, `checks: read` and `pull-requests: read`. The key reaches `publish` as a job output, so `publish` checks it against `^[0-9a-f]{16}$` before using it in a tag or a file name.
 
-If `publish` fails, re-running the failed job finds the artifact again. Starting `engine.yml` again also works: the workspace still holds the finished engine, so `engine` packages it without compiling.
+If `publish` fails, there are two ways back:
+
+- **Re-run the failed job.** It finds its run's artifact again, for the 3 days the artifact is kept, and never compiles.
+- **Start `engine.yml` again.** A new run can't use another run's artifact, so `engine` packages the engine again. While the workspace still holds that key's finished engine, that takes no compile. Once the workspace has moved on to another key, or was cleaned, the run compiles, incrementally when the pin is the same. This is what happens today when a publish fails.
 
 ### D3. The credential
 
@@ -88,7 +91,7 @@ A fork's quality checks and `run-local.sh` now find upstream's engines, where a 
 `scripts/prune-engines.sh` stays in `clairbrowser/clair`, with its test, and changes in three ways:
 
 - **Two repositories.** `--engine-repo <owner/name>` names where engines are listed and deleted. `GH_REPO` stays the repository whose `main` and pull requests are read. Without the option, the engines are in `GH_REPO`, so the script's first pull request needs no workflow change.
-- **Keys from the checkout's own script.** It works out every commit's key by running the working tree's `scripts/engine-key.sh` against that commit's files. `engine-key.sh` only lists and hashes files, so a pull request's commit is read and never run. A pull request that changes which files count as engine inputs gets the key `main` would give it, so its engine is protected only while it is among the 5 newest. It is rebuilt by starting `engine.yml` again.
+- **Keys from the checkout's own script.** It works out every commit's key by running the working tree's `scripts/engine-key.sh` against that commit's files. `engine-key.sh` only lists and hashes files, so a pull request's commit is read and never run. For every other pull request that changes the engine, that is the key its own build uses. A pull request that changes how the key is computed (which files count, or how they are hashed) gets the key `main` would give it, so the engine built under its own key is protected only while it is among the 5 newest. Finding that key would mean running the pull request's script, or trusting a key the pull request reports. Such pull requests are rare, and the engine is rebuilt by starting `engine.yml` again.
 - **Pull requests over REST.** It lists open pull requests with `gh api repos/$GH_REPO/pulls`, as it already reads `main`'s head, so every read of `clairbrowser/clair` uses the API a foreign workflow token is known to be allowed for public data. Task 2.2 verifies it.
 
 `clairbrowser/engine`'s `prune.yml` runs on `release: published` and on `workflow_dispatch` (with a `dry_run` input), one run at a time, with `contents: write`. It checks out `clairbrowser/clair`'s `main` with full history and no stored credentials, and runs `./scripts/prune-engines.sh --keep 5 --engine-repo clairbrowser/engine` with `GH_REPO=clairbrowser/clair`. Its token can write only to `clairbrowser/engine`, and the only code it runs is `main`'s.
@@ -102,9 +105,12 @@ Three pull requests, with setup between the first two:
 1. **The prune script** (tasks 1.x): D5's changes to `scripts/prune-engines.sh`. `engine.yml`'s prune job keeps working unchanged.
 2. **Setup** (tasks 2.x): the repository with its README and `prune.yml`, the App, the environment, and a copy of the engines to carry over. Each is downloaded from `clairbrowser/clair`, checked against its SHA-256, and published to `clairbrowser/engine` as the same prerelease, oldest first, because pruning orders engines by creation time. The copy runs once, from the development machine with the owner's `gh` login. The newest engine, the one the Mac's workspace last finished, is left out so the new pipeline can publish it.
 3. **The switch** (tasks 3.x): `engine.yml`, the readers, the docs. Before merging, `engine.yml` is started on the branch. The branch's key is `main`'s, which `clairbrowser/engine` doesn't have yet and the workspace does, so the run packages, uploads, publishes and prunes without compiling. If the workspace has moved on to another key, the run compiles incrementally instead. The branch's quality checks then read that engine from `clairbrowser/engine`.
-4. **Cleanup** (tasks 4.x): once `main`'s quality checks pass on the merge, the engine releases and their tags are deleted from `clairbrowser/clair`.
+4. **Cleanup** (tasks 4.x), once `main`'s quality checks pass on the merge:
+   - Each open pull request gets a fresh run of the merge gate, by a push or by updating its branch from `main`. Re-running an older run isn't enough: a re-run keeps the commit and the workflow of the run it repeats, so it would still look in `clairbrowser/clair`. `engine.yml`'s `recheck` job re-runs too, so it can't turn such a pull request green either.
+   - Engines published to `clairbrowser/clair` after the copy in step 2 are copied too. Until the switch merges, `main`'s `engine.yml` still publishes there, and so does a later run started with `--ref` on a branch cut before the switch.
+   - Then the engine releases and their tags are deleted from `clairbrowser/clair`.
 
-Until step 4, `clairbrowser/clair` still holds every engine, so reverting the switch restores the old pipeline. After it, a revert also needs `main`'s engine copied back or rebuilt.
+Until the deletion, `clairbrowser/clair` still holds every engine, so reverting the switch restores the old pipeline. After it, a revert also needs `main`'s engine copied back or rebuilt.
 
 ## Risks / Trade-offs
 
@@ -112,6 +118,7 @@ Until step 4, `clairbrowser/clair` still holds every engine, so reverting the sw
 - [The environment is open to every branch] → Anyone who can push to `clairbrowser/clair` can publish an engine, as they can today by starting `engine.yml`. Fork pull requests can't reach it.
 - [The engine passes through artifact storage] → `publish` checks the zip against the SHA-256 the Mac computed, and takes the artifact from its own run only.
 - [An engine's tag no longer points at its source commit] → `engine.json` and the release notes name the commit, and a pull request's head stays fetchable from `clairbrowser/clair` after its branch is deleted.
-- [A branch cut before the switch still reads `clairbrowser/clair`] → Its pull request's checks run on the merge with `main`, so they read the new repository. Quality checks started by hand on such a branch fail with "no engine" after step 4 until it takes `main`.
+- [A branch cut before the switch still reads `clairbrowser/clair`] → A pull request's checks run on its merge with `main`, so its next run reads the new repository, and D6's cleanup starts that run for every open pull request before anything is deleted. Quality checks started by hand on such a branch fail with "no engine" after the deletion until it takes `main`.
+- [The new repository is public, and the Mac is a self-hosted runner] → The runner is registered on `clairbrowser/clair` only, so `clairbrowser/engine` can't send it jobs. It must never be registered for the organization.
 - [`prune.yml` lives outside the repository that tests everything else] → It is a checkout and one command. The logic stays in `scripts/prune-engines.sh`, with its test, and D5 records what the workflow does.
 - [Two repositories to look after] → `clairbrowser/engine` has no issues, wiki or branches to manage, and its README points to `clairbrowser/clair`.

@@ -36,10 +36,14 @@ An engine SHALL be published by a GitHub-hosted job, with a credential that can 
 
 #### Scenario: Publishing fails
 - **WHEN** the publishing job fails after the build succeeded
-- **THEN** no engine is published for that key, and starting the engine build again publishes it without compiling
+- **THEN** no engine is published for that key, and re-running that job publishes the engine the Mac packaged, without compiling
+
+#### Scenario: Engine build started again after a failed publish
+- **WHEN** the engine build is started again for a key that was built but never published
+- **THEN** it publishes that key's engine, and compiles only if the Mac's workspace no longer holds it
 
 ### Requirement: Old engines are pruned
-After each engine is published, `clairbrowser/engine` SHALL delete old engines with their tags. It SHALL keep the 5 newest, and any older engine that the head of `clairbrowser/clair`'s `main` or of one of its open pull requests needs. Pruning SHALL treat a pull request's commit as data: it MUST NOT run code from a pull request. A deleted engine SHALL be recoverable by building its branch again.
+After each engine is published, `clairbrowser/engine` SHALL delete old engines with their tags. It SHALL keep the 5 newest, and any older engine whose key `main`'s key computation gives the head of `clairbrowser/clair`'s `main` or of one of its open pull requests. Pruning SHALL treat a pull request's commit as data: it MUST NOT run code from a pull request. A deleted engine SHALL be recoverable by building its branch again.
 
 #### Scenario: More than five engines
 - **WHEN** a sixth engine is published, and neither `main` nor an open pull request needs the oldest
@@ -50,5 +54,5 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 - **THEN** `main`'s engine is kept, and the quality checks on `main` still find it
 
 #### Scenario: Pull request changes how the key is computed
-- **WHEN** an open pull request, from a fork or not, changes `scripts/engine-key.sh`
-- **THEN** pruning computes that pull request's key with `main`'s copy of the script, and nothing from the pull request is executed
+- **WHEN** an open pull request, from a fork or not, changes how `scripts/engine-key.sh` computes the key
+- **THEN** nothing from the pull request is executed, the key that `main`'s copy of the script gives its commit is the one protected, and an engine built under the pull request's own key is kept only while it is among the 5 newest
