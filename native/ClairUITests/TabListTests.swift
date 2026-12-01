@@ -375,3 +375,26 @@ struct FavoritesOvershootTests {
     #expect(FavoritesHintBox.dropArea(in: size, isDropZone: false) == CGRect(origin: .zero, size: size))
   }
 }
+
+/// A gap in Today is placed by counting each row's family once, as
+/// `TabListLogic.rowFamily` lists it (migrate-sidebar-to-appkit D6).
+struct TodayGapTests {
+  @Test func familiesCountTheirPeeksAndSplits() {
+    // A plain tab, a tab with its Peek, a split whose trailing pane has a
+    // Peek, and another plain tab.
+    let today: [any ClairTab] = [
+      FakeTab(id: 1), FakeTab(id: 2, peekID: 3), FakeTab(id: 3, peekParentID: 2),
+      FakeTab(id: 4, splitPartnerID: 5, isLeadingPane: true),
+      FakeTab(id: 5, peekID: 6, splitPartnerID: 4, isLeadingPane: false), FakeTab(id: 6, peekParentID: 5),
+      FakeTab(id: 7),
+    ]
+    let rows = TabListLogic.rows(today)
+    #expect(rows.map(\.tabID) == [1, 2, 4, 7])
+    for gap in 0...rows.count {
+      let expected = rows.prefix(gap).reduce(0) { $0 + TabListLogic.rowFamily($1.tabID, in: today).count }
+      #expect(
+        PinsLogic.listDrop(destination: gap + 1, rows: [], items: [], boundaryCount: 1, today: today)
+          == .today(expected))
+    }
+  }
+}

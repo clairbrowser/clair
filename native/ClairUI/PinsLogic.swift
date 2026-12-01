@@ -387,10 +387,20 @@ enum PinsLogic {
     if let movingTodayRow, rows.indices.contains(movingTodayRow) {
       others.remove(at: movingTodayRow)
     }
-    let before = others.prefix(row)
-    let index = before.reduce(0) { count, tab in
-      count + TabListLogic.rowFamily(tab.tabID, in: today).count
+    // Each row's family, as `TabListLogic.rowFamily` lists it, counted from
+    // one index of the tabs: a drag works this out on every new gap.
+    let present = Set(today.map(\.tabID))
+    let partners = Dictionary(today.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+    let familyCount = { (tab: any ClairTab) -> Int in
+      var count = 1
+      if tab.peekID != ClairTabIDNone, present.contains(tab.peekID) { count += 1 }
+      if tab.splitPartnerID != ClairTabIDNone, let partner = partners[tab.splitPartnerID] {
+        count += 1
+        if partner.peekID != ClairTabIDNone, present.contains(partner.peekID) { count += 1 }
+      }
+      return count
     }
+    let index = others.prefix(row).reduce(0) { $0 + familyCount($1) }
     return .today(index)
   }
 
