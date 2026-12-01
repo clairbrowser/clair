@@ -1,6 +1,6 @@
 # Credits
 
-Clair is built on the work of these projects. Code copied or adapted from them keeps its original license and copyright headers. Clair's own code is licensed under the GNU General Public License v3.0 (see `LICENSE`).
+Clair is built on the work of these projects. Code copied or adapted from them keeps its original license and copyright headers. Clair's own code is licensed under the GNU General Public License v3.0 (see `LICENSE`). Clair's icon, logos and other branding in `resources/icon/` are not: they are all rights reserved, under the terms in `resources/icon/LICENSE`.
 
 | Project | What Clair uses | License |
 |---|---|---|

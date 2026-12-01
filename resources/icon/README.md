@@ -2,6 +2,8 @@
 
 Everything here is drawn from one geometry: the twilight sun, a disc in twilight colours cut into the letter C, with a whole yellow sun half its size in the C's counter, and below the sun the sea, two lines across the disc. The C's opening is mirrored about the sun's centre. In-app logos shown at 20 to 32 px draw one line, and at 16 px none; the app icon draws two at every size, since Icon Composer takes one design for all sizes. The decisions behind it are in `openspec/changes/archive/2026-11-29-design-app-icon/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
 
+The artwork here (the icon, logos, wordmarks and their rendered and vector forms) is not under the GPLv3: it is all rights reserved, under the terms in `LICENSE` in this directory. The scripts that generate it are GPLv3, like the rest of Clair's code.
+
 ## Files
 
 | File | What it is | Made by |
