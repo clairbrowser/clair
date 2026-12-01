@@ -21,6 +21,7 @@
 #                       its engine workspace, instead of installing a new one.
 #                       Stop it first
 #   --yes               remove only: don't ask before deleting the account
+#   -h, --help          show this help
 #
 # Run it from an admin account, not with sudo: it uses gh as that account and
 # asks for its password once. Removing deletes the engine workspace with the
@@ -41,9 +42,13 @@ step() {
   printf '\n==> %s\n' "$1"
 }
 
+# usage [status]: prints the commands and options, to stdout when asked for with
+# --help, otherwise to stderr.
 usage() {
-  sed -n '/^#   self-hosted-runner.sh setup/,/^#   --yes/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
-  exit 2
+  local status="${1:-2}" text
+  text="$(sed -n '/^#   self-hosted-runner.sh setup/,/^#   -h, --help/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//')"
+  if ((status == 0)); then echo "$text"; else echo "$text" >&2; fi
+  exit "$status"
 }
 
 (($# >= 1)) || usage
@@ -51,6 +56,7 @@ command="$1"
 shift
 case "$command" in
   setup | status | remove) ;;
+  -h | --help) usage 0 ;;
   *) usage ;;
 esac
 
@@ -74,6 +80,7 @@ while (($# > 0)); do
       shift 2
       ;;
     --yes) yes=true; shift ;;
+    -h | --help) usage 0 ;;
     *) usage ;;
   esac
 done

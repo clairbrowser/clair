@@ -292,6 +292,25 @@ fi
 fresh
 if FAKE_OWNER=root run setup; then check "refuses to run as root" fail; else check "refuses to run as root" pass; fi
 
+for args in --help -h "remove --help"; do
+  fresh
+  # shellcheck disable=SC2086 # Each case is several words on purpose.
+  if PATH="$stubs:$PATH" CLAIR_RUNNER_ROOT="$root" "$script" $args >"$work/out" 2>"$work/err" &&
+    grep -q 'self-hosted-runner.sh setup' "$work/out" && [[ ! -s "$work/err" && ! -s "$state/log" ]]; then
+    check "$args prints the usage to stdout and succeeds" pass
+  else
+    check "$args prints the usage to stdout and succeeds" fail
+  fi
+done
+
+if PATH="$stubs:$PATH" "$script" >"$work/out" 2>"$work/err"; then
+  check "no arguments prints the usage to stderr and fails" fail
+elif [[ $? -eq 2 ]] && grep -q 'self-hosted-runner.sh setup' "$work/err" && [[ ! -s "$work/out" ]]; then
+  check "no arguments prints the usage to stderr and fails" pass
+else
+  check "no arguments prints the usage to stderr and fails" fail
+fi
+
 for args in "setup --account Bad" "setup --account a/b" "setup --labels a,,b" "setup --name a<b" "remove --from x" "setup --yes" "frobnicate"; do
   fresh
   # shellcheck disable=SC2086 # Each case is several words on purpose.
