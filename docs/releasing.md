@@ -1,11 +1,11 @@
 # Releasing Clair
 
-A release runs from `main` through `.github/workflows/release.yml`, mostly on the owner's Mac. It works out the version, makes sure the commit has an engine and passing quality checks, packages and notarizes the app, and publishes it. `main` gets the appcast last, so no entry points at a file that doesn't exist yet.
+A release runs from `main` through `.github/workflows/release.yml`, mostly on the self-hosted Mac runner (see [The self-hosted runner](runner.md)). It works out the version, makes sure the commit has an engine and passing quality checks, packages and notarizes the app, and publishes it. `main` gets the appcast last, so no entry points at a file that doesn't exist yet.
 
 ## Before you start
 
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
-- **Runner:** the owner's Mac must be online, with its runner started (`./run.sh`).
+- **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
 - **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
 - **Quality checks:** a passed quality run that covers the release commit counts: one on the same file tree, such as the branch run before the merge, or on its parent when the commit changed only documentation. If `quality.yml` is still running for the commit after its merge, wait for it. Otherwise the release runs the whole suite again.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
