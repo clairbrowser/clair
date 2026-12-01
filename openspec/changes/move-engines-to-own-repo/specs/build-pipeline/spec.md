@@ -21,6 +21,25 @@ Each engine build SHALL be published as a GitHub prerelease named `chromium-engi
 - **WHEN** a job looks for an engine whose release exists but is not yet published with all its assets
 - **THEN** the engine counts as not published
 
+### Requirement: Engine builds run on the owner's Mac when started by the owner
+Chromium SHALL be compiled only on the repository owner's self-hosted Mac runner (label `clair-release`), in a run that the owner starts by hand on one of the repository's branches, or in a release. No pull request event MAY start a job on that runner. A build whose engine key is already published SHALL stop without rebuilding. The packaged engine SHALL pass the smoke test on a GitHub-hosted Mac, which has a login session, before it is published.
+
+#### Scenario: Owner builds an engine for a branch
+- **WHEN** the owner starts the engine build for a branch whose key has no published engine
+- **THEN** the self-hosted Mac builds and packages it with the release build settings, a GitHub-hosted Mac runs the smoke test on that package, and `chromium-engine-<key>` is published
+
+#### Scenario: Smoke test fails
+- **WHEN** the packaged engine fails the smoke test
+- **THEN** it is not published
+
+#### Scenario: Engine already published
+- **WHEN** the engine build is started for a key that is already published
+- **THEN** it finishes without compiling and reports the existing engine
+
+#### Scenario: Fork pull request
+- **WHEN** a pull request from a fork changes a workflow to target the `clair-release` label
+- **THEN** no job from that pull request runs on the self-hosted runner
+
 ## ADDED Requirements
 
 ### Requirement: Engine publishing credentials
@@ -28,7 +47,7 @@ An engine SHALL be published by a GitHub-hosted job, with a credential that can 
 
 #### Scenario: Engine built and published
 - **WHEN** the self-hosted Mac finishes building an engine
-- **THEN** a GitHub-hosted job checks the engine against its SHA-256 and publishes it, and the published assets match the ones the Mac packaged
+- **THEN** once the smoke test passes, a GitHub-hosted job checks the engine against its SHA-256 and publishes it, and the published assets match the ones the Mac packaged
 
 #### Scenario: What the Mac's jobs can reach
 - **WHEN** an engine build runs, started by hand or by a release

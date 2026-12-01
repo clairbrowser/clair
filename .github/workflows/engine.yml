@@ -4,12 +4,14 @@
 # gh workflow run engine.yml -f ref=<branch>, or by a release that has no engine
 # for its commit.
 #
-# The Mac only builds: it hands the packaged engine to a GitHub-hosted job as a
-# workflow artifact, and that job publishes it with a GitHub App's token that
-# can write only to clairbrowser/engine. No job on the Mac holds a credential
-# that can write to either repository. Once the engine is published, the
-# workflow re-runs the engine check of open pull requests waiting for it, and
-# clairbrowser/engine deletes its old engines (its prune.yml).
+# The Mac only builds: it hands the packaged engine to GitHub-hosted jobs as a
+# workflow artifact. One smoke-tests it on a hosted Mac, which has the login
+# session the self-hosted runner lacks, and one publishes it with a GitHub
+# App's token that can write only to clairbrowser/engine. No job on the Mac
+# holds a credential that can write to either repository. Once the engine is
+# published, the workflow re-runs the engine check of open pull requests
+# waiting for it, and clairbrowser/engine deletes its old engines (its
+# prune.yml).
 name: Engine
 # Names the branch it builds: engine-update.yml looks for runs of engine-update
 # by this title (automate-engine-updates D1, D3), as the API doesn't give a
@@ -293,23 +295,12 @@ jobs:
         if: ${{ steps.key.outputs.published != 'true' }}
         run: ./scripts/verify-app.sh --engine build/src/out/Default/Clair.app
 
-      - name: Smoke test
-        if: ${{ steps.key.outputs.published != 'true' }}
-        run: |
-          # A throwaway home keeps the owner's own Clair data directory and
-          # keychain out of the test: Foundation resolves the home directory
-          # from CFFIXED_USER_HOME.
-          home="$RUNNER_TEMP/smoke-home"
-          rm -rf "$home" "$RUNNER_TEMP/smoke-output"
-          mkdir -p "$home/Library/Application Support"
-          HOME="$home" CFFIXED_USER_HOME="$home" ./.github/scripts/smoke-test.sh "$RUNNER_TEMP/smoke-output"
-          rm -rf "$home" "$RUNNER_TEMP/smoke-output"
-
       - name: Package the engine
         id: package
         if: ${{ steps.key.outputs.published != 'true' }}
         run: |
           # The upload job reads it from the workspace, which outlives the job.
+          # The smoke job tests it before it is published.
           out=build/package
           rm -rf "$out"
           mkdir -p "$out"
@@ -341,7 +332,7 @@ jobs:
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
   upload:
-    # Hands the packaged engine to the publish job. A job of its own, so it gets
+    # Hands the packaged engine to the hosted jobs. A job of its own, so it gets
     # fresh credentials: the engine job's can stop working before a full compile
     # ends (HTTP 401 after four hours).
     name: Upload the packaged engine
@@ -374,12 +365,52 @@ jobs:
       - name: Remove the package
         run: rm -rf build/package
 
+  smoke:
+    # Launches the packaged engine, the same files the publish job publishes.
+    # On a hosted Mac because Chromium needs a window server: the self-hosted
+    # runner's LaunchDaemon has no login session, so every window gets the ID 0
+    # there and Chromium crashes when it closes them.
+    name: Smoke test
+    needs: [engine, upload]
+    if: ${{ needs.engine.outputs.published == 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      KEY: ${{ needs.engine.outputs.key }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.engine.outputs.commit }}
+          persist-credentials: false
+
+      - name: Download the package
+        uses: actions/download-artifact@v7
+        with:
+          name: engine-${{ needs.engine.outputs.key }}
+          path: ${{ runner.temp }}/engine
+
+      - name: Unpack the engine
+        run: |
+          if [[ ! "$KEY" =~ ^[0-9a-f]{16}$ ]]; then
+            echo "::error::The engine job gave no usable key."
+            exit 1
+          fi
+          zip="Clair-Chromium-Engine-$KEY-arm64.zip"
+          (cd "$RUNNER_TEMP/engine" && shasum -a 256 -c "$zip.sha256")
+          mkdir "$RUNNER_TEMP/engine-app"
+          # ditto restores the bundle's symlinks.
+          ditto -x -k "$RUNNER_TEMP/engine/$zip" "$RUNNER_TEMP/engine-app"
+
+      - name: Smoke test
+        run: ./.github/scripts/smoke-test.sh "$RUNNER_TEMP/engine-app/Clair.app"
+
   publish:
     # Hosted, and the only job that names the engine-publish environment, so
     # the App's private key never reaches the Mac. Re-running this job alone
     # publishes the same artifact again, while the artifact is kept.
     name: Publish chromium-engine-${{ needs.engine.outputs.key }}
-    needs: [engine, upload]
+    needs: [engine, upload, smoke]
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

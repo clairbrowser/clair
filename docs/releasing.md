@@ -23,7 +23,7 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 | Job | Runs on | What it does |
 |---|---|---|
 | `validate` | Mac | Refuses a run with no fragments, an existing tag or notes, a build number Sparkle wouldn't offer, or notes that won't render |
-| `engine` | Mac, then hosted | Builds the engine only if `chromium-engine-<key>` isn't published in `clairbrowser/engine`, which can take about 4 hours. A hosted job in the `engine-publish` environment publishes it there |
+| `engine` | Mac, then hosted | Builds the engine only if `chromium-engine-<key>` isn't published in `clairbrowser/engine`, which can take about 4 hours. A hosted Mac smoke-tests it, and a hosted job in the `engine-publish` environment publishes it there |
 | `quality` | Hosted | Runs the quality checks only if no passed run covers the commit |
 | `package` | Mac, `release` environment | Checks the credentials, then signs, notarizes and staples the app and the DMG, verifies them, makes the deltas and signs every asset |
 | `publish` | Mac, `release` environment | Makes the release commit, tags it, creates the GitHub Release, and pushes to `main` |
