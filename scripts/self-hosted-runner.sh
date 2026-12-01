@@ -29,7 +29,7 @@
 #
 # For tests only: CLAIR_RUNNER_ROOT is prepended to /Users and
 # /Library/LaunchDaemons, and CLAIR_RUNNER_WAIT is how many seconds setup waits
-# for the runner to come online (default 60).
+# for the runner to come online, and remove for it to stop (default 60).
 
 set -euo pipefail
 
@@ -142,6 +142,17 @@ create_account() {
     sudo sysadminctl -addUser "$account" -fullName "Clair runner" -GID "$gid" \
       -shell /bin/bash -home "$home" -password "$(openssl rand -base64 32)"
   fi
+  # An account left by an interrupted setup is reused, but not one that could
+  # read other accounts' files.
+  local primary group
+  primary="$(dscl . -read "/Users/$account" PrimaryGroupID | awk '{print $2}')"
+  [[ "$primary" == "$gid" ]] ||
+    die "$account's primary group is $primary, not its own group $gid; pick another --account"
+  for group in admin staff; do
+    if [[ "$(dsmemberutil checkmembership -U "$account" -G "$group")" != "user is not a member of the group" ]]; then
+      die "$account is in the $group group; pick another --account"
+    fi
+  done
   sudo createhomedir -c -u "$account" >/dev/null
   sudo chown "$account:$account" "$home"
   sudo chmod 750 "$home"
@@ -272,6 +283,11 @@ setup() {
   runner="$(github_runner)" || die "couldn't list $repo's runners (is gh signed in with admin access?)"
   if [[ -n "$from" ]]; then
     from="$(cd "$from" 2>/dev/null && pwd -P)" || die "no folder at $from"
+    # Moving keeps the registration, so the name must be the one it has.
+    local registered
+    registered="$(sed -n 's/.*"agentName": *"\([^"]*\)".*/\1/p' "$from/.runner" 2>/dev/null | head -1)"
+    [[ -n "$registered" ]] || die "$from isn't a configured runner folder"
+    [[ "$registered" == "$name" ]] || die "$from is registered as $registered; pass --name $registered"
     [[ "$runner" != *" true" ]] || die "$name is running a job; try again when it finishes"
   elif [[ -n "$runner" ]]; then
     die "a runner named $name is already registered; pass --from to move it, or --name to pick another name"
@@ -318,6 +334,12 @@ remove() {
   else
     echo "no LaunchDaemon"
   fi
+  local waited=0
+  while pgrep -u "$account" -f Runner.Listener >/dev/null 2>&1; do
+    ((waited < ${CLAIR_RUNNER_WAIT-60})) || die "the runner is still running as $account; stop it, then run remove again"
+    sleep 1
+    waited=$((waited + 1))
+  done
 
   step "Deregistering $name"
   local token removed=false runner

@@ -88,15 +88,27 @@ EOF
 stub dscl <<EOF
 #!/bin/bash
 echo "dscl \$*" >>"$state/log"
-case "\$2" in
-  -read)
-    group="\${3#/Groups/}"
-    grep -qx "\$group" "$state/groups" 2>/dev/null || exit 56
+case "\$2 \$3" in
+  "-read /Groups/"*)
+    grep -qx "\${3#/Groups/}" "$state/groups" 2>/dev/null || exit 56
     [[ \$# -lt 4 ]] || echo "PrimaryGroupID: 610"
     ;;
-  -create) ;;
+  "-read /Users/"*)
+    gid="\$(cat "$state/gid-\${3#/Users/}" 2>/dev/null)" || exit 56
+    echo "PrimaryGroupID: \$gid"
+    ;;
+  "-create "*) ;;
   *) exit 64 ;;
 esac
+EOF
+stub dsmemberutil <<EOF
+#!/bin/bash
+# checkmembership -U <user> -G <group>; memberships are "<user> <group>" lines.
+if grep -qx "\$3 \$5" "$state/memberships" 2>/dev/null; then
+  echo "user is a member of the group"
+else
+  echo "user is not a member of the group"
+fi
 EOF
 stub dseditgroup <<EOF
 #!/bin/bash
@@ -111,7 +123,10 @@ stub sysadminctl <<EOF
 #!/bin/bash
 echo "sysadminctl \$*" >>"$state/log"
 case "\$1" in
-  -addUser) echo "\$2" >>"$state/accounts" ;;
+  -addUser)
+    echo "\$2" >>"$state/accounts"
+    while ((\$# > 0)); do [[ "\$1" != -GID ]] || echo "\$2" >"$state/gid-clair-runner"; shift; done
+    ;;
   -deleteUser)
     grep -vx "\$2" "$state/accounts" >"$state/accounts.new"; mv "$state/accounts.new" "$state/accounts"
     rm -rf "$root/Users/\$2"
@@ -138,6 +153,11 @@ stub launchctl <<EOF
 echo "launchctl \$*" >>"$state/log"
 # Starting the daemon brings the registered runner online.
 [[ "\$1" != bootstrap ]] || sed -i '' 's/"offline"/"online"/' "$state/runners.json"
+EOF
+# No runner process: the Mac running the tests may have a real one.
+stub pgrep <<EOF
+#!/bin/bash
+[[ -n "\${FAKE_RUNNING-}" ]]
 EOF
 stub scutil <<'EOF'
 #!/bin/bash
@@ -247,6 +267,16 @@ if run remove --yes; then check "refuses to remove a runner that is running a jo
     check "refuses to remove a runner that is running a job" fail
 fi
 
+fresh
+run setup
+if FAKE_RUNNING=1 run remove --yes; then check "remove stops when the runner doesn't stop" fail; else
+  if grep -q 'still running as clair-runner' "$work/out" && [[ -e "$root/Users/clair-runner" ]] && ! grep -q 'config.sh remove' "$state/log"; then
+    check "remove stops when the runner doesn't stop, before deregistering it" pass
+  else
+    check "remove stops when the runner doesn't stop, before deregistering it" fail
+  fi
+fi
+
 # Moving an existing runner.
 fresh
 old="$work/old-runner"
@@ -262,6 +292,18 @@ expect "setup --from moves a registered runner" run setup --from "$old"
 expect "keeps the engine workspace" test "$(cat "$folder/_work/clair/clair/build/engine_key" 2>/dev/null)" = workspace
 expect "neither downloads nor registers a runner" bash -c "! grep -qE 'release download|registration-token|^config.sh' '$state/log'"
 expect "hands the folder to the account" grep -qx "chown -R clair-runner:clair-runner $folder" "$state/log"
+
+fresh
+rm -rf "$old"
+mkdir -p "$old"
+echo '{"agentName": "other-mac"}' >"$old/.runner"
+if run setup --from "$old"; then
+  check "refuses to move a runner registered under another name, before changing anything" fail
+elif grep -q "registered as other-mac; pass --name other-mac" "$work/out" && [[ -e "$old/.runner" ]] && ! grep -q '^sudo' "$state/log"; then
+  check "refuses to move a runner registered under another name, before changing anything" pass
+else
+  check "refuses to move a runner registered under another name, before changing anything" fail
+fi
 
 fresh
 echo '{"runners":[{"id":7,"name":"test-mac","status":"offline","busy":false}]}' >"$state/runners.json"
@@ -288,6 +330,36 @@ if run setup; then check "refuses a runner archive whose checksum doesn't match"
     check "refuses a runner archive whose checksum doesn't match" fail
   fi
 fi
+
+# An existing account is reused only when it can't read other accounts' files.
+fresh
+echo clair-runner >"$state/accounts"
+echo clair-runner >"$state/groups"
+echo 610 >"$state/gid-clair-runner"
+expect "setup reuses an account an interrupted setup left" run setup
+expect "without creating it again" bash -c "! grep -q 'sysadminctl -addUser' '$state/log'"
+
+fresh
+echo clair-runner >"$state/accounts"
+echo 20 >"$state/gid-clair-runner"
+if run setup; then check "refuses an existing account whose primary group isn't its own" fail; else
+  if grep -q "primary group is 20" "$work/out" && ! grep -qE '^(tmutil|launchctl)' "$state/log"; then
+    check "refuses an existing account whose primary group isn't its own" pass
+  else
+    check "refuses an existing account whose primary group isn't its own" fail
+  fi
+fi
+
+for group in admin staff; do
+  fresh
+  echo clair-runner >"$state/accounts"
+  echo 610 >"$state/gid-clair-runner"
+  echo "clair-runner $group" >"$state/memberships"
+  if run setup; then check "refuses an existing account in $group" fail; else
+    grep -q "is in the $group group" "$work/out" && check "refuses an existing account in $group" pass ||
+      check "refuses an existing account in $group" fail
+  fi
+done
 
 fresh
 if FAKE_OWNER=root run setup; then check "refuses to run as root" fail; else check "refuses to run as root" pass; fi
