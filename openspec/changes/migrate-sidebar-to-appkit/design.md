@@ -20,21 +20,23 @@ Arc's list is an `NSOutlineView` as wide as the sidebar, in a scroll view that r
 ## Goals / Non-Goals
 
 **Goals:**
-- Replace only the `List`, behind `TabList`'s existing row model.
-- Animate folders and the pinned section with AppKit's own row animations.
-- Take drops in the table, with Arc's places, line, band and split preview.
-- Select tabs and shrink rows on the press, from one place that sees the mouse.
-- Remove the workarounds above.
+- Phase 1: replace the `List`, behind `TabList`'s existing row model, and add the behavior the specs name: the slides, Arc's drop places with their line, band and split preview, selecting and shrinking on the press, and the favorites overshoot.
+- Phases 2 to 8: write every view of the sidebar in AppKit, with nothing seen or done differently, proven against `main` pixel by pixel.
+- Leave pieces the rest of the window can use when it's rewritten: the shared controls, the colors, hover, tooltips, menus, observation, and the comparison tooling.
+- Keep the app shippable after every phase.
 
 **Non-Goals:**
-- Changing a row's look at rest or its menu.
+- Changing how anything in the sidebar looks at rest, or its menus.
 - Animating any other change to the list.
 - A tree data source, or anything for nested folders.
 - Any change to `ClairHost.h` or the engine.
+- The rest of the main window (D14 lists it), and what opens from the sidebar in a window of its own.
 
 ## Decisions
 
-### D1. Only the list moves, behind `TabList`
+D1 to D13 are phase 1, the tab list. D14 to D23 are the rest of the sidebar.
+
+### D1. Phase 1 moves only the list, behind `TabList`
 
 `TabList` stays a SwiftUI view that works out its rows as now. Its `List` becomes `TabListTable`, an `NSViewRepresentable` around an `NSScrollView` and an `NSTableView` with one column. `updateNSView` hands the coordinator the new rows; the coordinator is the table's data source and delegate.
 
@@ -46,8 +48,7 @@ The table has the plain style, no selection, refuses first responder, and has no
 
 *As built (task 1.2):* the spike's table showed every row as the `List` does.
 
-- **Alternative: AppKit rows.** Every row would be rebuilt (the speaker's animation, the Peek badge, split chips, the rename field, tooltips, both appearances) for no gain in the animation.
-- **Alternative: the whole sidebar in AppKit.** Only the list animates rows in and out. The rest works in SwiftUI.
+- **Alternative: AppKit rows from the start.** The spike proved the table with hosted rows, and it carries every change of behavior. The rows are rewritten in phase 3 (D17), against a list that already works, so the two risks aren't taken at once.
 
 ### D2. A flat table, not an outline view
 
@@ -206,7 +207,135 @@ The zone's `FavoritesDropArea` reaches 10 pt above its box. It applies to the dr
 
 Task 6.1 first checks where Clair's pointer is when the zone opens, since Clair's header and zone may not sit exactly where Arc's do.
 
+### D14. The whole sidebar becomes AppKit, as the first part of the window
+
+"The sidebar" is everything `SidebarView` draws in its own view tree. After phase 8 none of it is SwiftUI, and `SidebarView` is gone.
+
+The owner plans to write the whole main browser window in AppKit. So what this change builds that isn't the sidebar's alone is built for the window: named without "sidebar", kept apart from the sidebar's files, and free of anything that assumes it sits in the sidebar.
+
+What stays SwiftUI after this change, for later changes:
+
+| Part | Where |
+|---|---|
+| The page toolbar and the pane headers | `PageToolbar.swift` |
+| The command bar | `OverlayViews.swift`, `CommandBarModel.swift` |
+| Find, toasts, notices, infobars, the crashed page | `OverlayViews.swift`, `NoticePopup.swift` and the views beside them |
+| Peek's controls | `PeekViews.swift` |
+| The page's split drop zone and dragged card | `SplitViews.swift` |
+| The tab switcher | `TabSwitcher.swift` |
+| The Site Control Center, the downloads list, the icon picker | their popovers |
+| Dialogs, Settings, About | their windows |
+
+- **Alternative: AppKit containers with SwiftUI content,** as Arc is built and as phase 1 leaves the list. The owner chose AppKit throughout: one way to handle the mouse, drags and animation, and no bridges between the two.
+
+### D15. Phases, one pull request each, the root last
+
+| Phase | Moves to AppKit | Groups |
+|---|---|---|
+| 1 | The list's container, with the new behavior | 2 to 7 |
+| 2 | Foundations and the comparison tooling (D16, D23) | 8 |
+| 3 | The list's rows (D17) | 9 |
+| 4 | The Space header, the pager and the New Space form (D18) | 10 |
+| 5 | The favorites (D19) | 11 |
+| 6 | The top row, the URL field, the extensions, the incognito badge (D20) | 12 |
+| 7 | The footer and the update banner (D21) | 13 |
+| 8 | The sidebar's root, and the cleanup (D22) | 14 |
+
+Until phase 8 the root is still `SidebarView`, and each AppKit section sits in it through an `NSViewRepresentable` that reports its size, as `TabListTable` does from phase 1. Each phase deletes the SwiftUI it replaces, so nothing is kept twice. Phases 4 to 7 don't depend on each other and may go in any order; phase 3 needs 2, and 8 needs them all.
+
+- **Alternative: the root first,** with each SwiftUI section in a hosting view under an AppKit root. The state the sections share through `SidebarView` (the sidebar's hover, the favorites' drop zone, the heights, the controls' frames) would have to be lifted out before any section is converted, and hosting views would be sized by Auto Layout, which is where SwiftUI in AppKit is least predictable.
+- **Alternative: one pull request.** About 5,000 lines of views with no point at which it could ship or be compared.
+
+### D16. Foundations, for the window
+
+New files go in `native/ClairUI/AppKit/`, none named for the sidebar:
+
+- **Observation.** A view reads the model in one `update()` and is called again when what it read changes, with `withObservationTracking` re-armed after each change, as `BrowserRootView.observeModel` does. A helper holds the re-arming, coalesces changes into one update per run loop turn, and stops when the view leaves its window.
+- **Colors.** `SidebarFill`, `PinFill` and `IconColor` gain `NSColor` forms that resolve for a view's `effectiveAppearance`, with the same values; views redraw in `viewDidChangeEffectiveAppearance`. The SwiftUI forms stay while SwiftUI views use them.
+- **Metrics.** The constants the views share (`TabRow.pitch`, `TabRow.pillHeight`, the insets, `FolderRow.indent`, `SpaceHeaderView.height`…) move to one namespace that both the SwiftUI views that remain and the AppKit ones read.
+- **Hover.** A tracking-area helper that reports the pointer entering and leaving, and drops the hover when the view moves from under a resting pointer or its window stops being key.
+- **Buttons.** `IconButtonView`, an `NSControl` with `IconButton`'s sizes, chrome, glyph weights, hover and pressed states and dimming while the window isn't key; a menu button form for `IconMenu`.
+- **Text.** Labels are `NSTextField`s that truncate at the tail, in the system font at the sizes the SwiftUI views use.
+- **Menus.** `RowClickCatcher.CatcherView.menu(_:target:)` becomes a builder any view can call from `menu(for:)`, and `RowClickCatcher.Item` its item type, under a name that isn't a row's. The catcher itself stays for the SwiftUI views that use it.
+- **Tooltips.** `TooltipCenter` gains an entry for an `NSView`, with the text, the shortcut and the delay `.tooltip` takes.
+- **Accessibility.** Each view sets the identifier, label, role and selected state its SwiftUI form has. The identifiers are the 55 or so the sidebar's files set today (`clair.tabRow`, `clair.spaceHeader`, `clair.urlField`…); D23's comparison lists them.
+- **SwiftUI wrappers.** An AppKit control that a SwiftUI view still uses gets an `NSViewRepresentable` under the SwiftUI view's old name, so its call sites don't change. Each wrapper says which SwiftUI parent keeps it alive, and goes when that parent is rewritten.
+
+The Xcode project lists no source file by name, so a new file needs no project edit; task 8.1 confirms it with the first file.
+
+### D17. The rows become cells, and the table takes the mouse
+
+Each kind of row is an `NSTableCellView` subclass: a Today tab, a pinned tab, a folder, a Today split and a pinned split, and the boundary row with the divider and "New Tab". Each draws what its SwiftUI row draws: the favicon or its spinner, the speaker growing and fading in over 0.25 s, the title or the rename field, the Peek badge, the close or − button on hover, the active pill with its shadow, lighter while the window isn't key.
+
+With no hosting view in the way, the table handles the mouse itself, and phase 1's bridges go:
+
+- **Drags:** the table is the drag source (`pasteboardWriterForRow`), with the pill as the dragging image. `.onDrag` goes.
+- **The press:** the table's `mouseDown` selects and sets the pressed row, in place of the event monitor (D8, D12). `TabListPress` goes.
+- **Clicks:** the double-click to rename, the middle click and the context menu are the table's (`doubleAction`, `otherMouseUp`, `menu(for:)`). `RowClickCatcher` leaves the rows.
+- **The split preview and the band** are a cell's state and a view of the table's. `TabListDropState` goes.
+
+`TabListChange`, `TabListDropPlace` and the press function are unchanged: they were written without SwiftUI.
+
+A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operation:)`), so the 100 ms poll of the mouse button that closes the favorites drop zone goes with phase 5.
+
+### D18. The Space header, the pager and the New Space form
+
+- **The pager** holds the page of the Space shown and, during a slide, the one sliding out, and moves both with the spring `SpacePager.slide` has (0.08 s, critically damped), from `model.spaceSlide`. The outgoing page takes no events and is hidden from accessibility, as now.
+- **A page** is the header over the table. The table's `TabListTable` wrapper goes: the page owns the table directly.
+- **The header** draws the icon, the name, the chevron that slides the name aside on hover, and the More button; edits the name in place; opens its menu; and is a dragging destination that shows the band (D7), in place of `PinningDropDelegate`.
+- **The New Space form** takes the pager's place while it shows, with its name field, icon field, profile pop-up, illustration and buttons. The icon picker it opens stays SwiftUI in its popover.
+
+### D19. The favorites
+
+An `NSCollectionView` with a layout that places tiles as `FavoritesLayout` does. Tiles, split tiles, the "Drag to add Favorites" box and the drop zone are AppKit views.
+
+The collection view is the drag source and destination: tiles make room for a dragged item, a row dragged in shows as the tile it would become, and the drop zone opens when a drag goes above the Space header, with D13's overshoot. `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger` and `DraggedTile`'s SwiftUI rendering go; the tile image is drawn by the tile view itself.
+
+### D20. The top row, the URL field and the extensions
+
+The sidebar toggle, back and forward with their history menus, reload with its hover, the URL field with its buttons that fade in while the pointer is over the sidebar, the pinned extensions' row, and the incognito badge.
+
+`URLField`, `IconButton`, `SplitButton` and `ToolbarExtensionButton` are also the page toolbar's. Each is one AppKit view; `PageToolbar` and `SiteControlCenter`, still SwiftUI, show them through wrappers (D16). Their sizes in the toolbar are checked in D23's comparison too, with the toolbar on.
+
+The top row's empty space stays the window's title bar: `TitleBarAreaView` is already AppKit and becomes the row's background directly.
+
+### D21. The footer and the update banner
+
+- **The footer:** the downloads button with its progress ring and dot, anchoring the downloads list's popover (the list stays SwiftUI in it); the Space switcher with its items, hover and reorder drag; and the plus button with its menu.
+- **The update banner:** the pill, the waiting card and the complete card, with their slide of 15 pt and fade, opening upward over the list.
+- **The line** above the footer or the banner while the list scrolls.
+
+### D22. The root
+
+`SidebarViewController`'s view replaces `NSHostingView<SidebarView>` in `BrowserWindowController`. It stacks the sections with the paddings `SidebarView` has, and takes over what `SidebarView` holds between them:
+
+- **The sidebar's hover,** which shows the URL field's buttons and Clear, from one tracking area.
+- **The window drag** from its empty areas, in place of `WindowDragGesture`.
+- **The favorites' drop zone:** the root is the dragging destination above the Space header that opens it.
+- **The controls' frames** for popovers and bubbles: each control reports its own frame, in place of `AnchorFramesKey`, and `BrowserWindowController.controlFramesChanged` gets the same dictionary.
+- **The banner's slot** animating in and out.
+
+Then `SidebarView.swift`'s SwiftUI, the wrappers no SwiftUI view uses, `RowClickCatcher` if nothing uses it, and the SwiftUI forms of the colors that nothing reads are deleted.
+
+### D23. Proving nothing moved
+
+Phases 2 to 8 change nothing a person can see, so each is checked against `main` by machine:
+
+- **`tests/probe/sidebar-state.sh`** puts a test copy in a fixed state: Today tabs, pinned tabs, an open and a closed folder, a Today split and a pinned split, two favorites, a second Space, a playing tab and a renamed tab.
+- **`tests/probe/compare.sh`** launches `main`'s build and the branch's, each in that state, captures the sidebar in a list of states (at rest, a row hovered, a row pressed, the window not key, a folder closed, the pinned section collapsed, a rename open, the toolbar on, Dark Mode), and reports for each pair the pixels that differ (`measure diff`, a new subcommand) and the accessibility identifiers, labels and selected states that differ (`probe.sh send tree`).
+- **The bar:** no pixel differs by more than the capture's noise, and no identifier, label or selected state differs. A difference that's kept is listed in the pull request with its reason.
+
+Animations are compared by recording (`record.sh`), as in phase 1.
+
 ## Risks / Trade-offs
+
+- **Volume:** about 5,000 lines of tuned views are rewritten, and any of them can come out a pixel or a state wrong → D23's comparison runs for every phase, and each phase is small enough to review and to revert.
+- **Text sits differently in `NSTextField` than in SwiftUI's `Text`,** by a fraction of a point → Phase 2 settles it on one label, and the label helper carries the offset once.
+- **Two forms of a color, a metric or a control drift apart while both exist** → One namespace holds the values (D16), and each phase deletes the SwiftUI it replaces.
+- **The runtime suite reads the accessibility tree** → D23 compares the identifiers, labels and selected states, and each phase runs the suite's classes that drive its views locally before the quality checks.
+- **Phase 1's bridges are written and then removed in phase 3** (the press monitor, `.onDrag`, two observables) → They're small, the spike already wrote them, and the logic beside them is kept.
+- **The page toolbar's layout shifts when its controls become wrapped AppKit views** → The wrappers report the SwiftUI controls' sizes, and D23's states include the toolbar.
+- **The window's later rewrite wants different pieces than the sidebar needed** → D16's pieces are the ones every part needs, and nothing sidebar-shaped goes in them.
 
 - **The synthetic drags in `FoldersTests` and `NativeWindowTests` fail against the new drop code** → The quality checks run on the branch, and the probe drags rows by hand first.
 - **Reordering gets harder, with a split zone in the middle of every tab's row** → The zones are Arc's, and the line or the preview always shows which the drop will be.
