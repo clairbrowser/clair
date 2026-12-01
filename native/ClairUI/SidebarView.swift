@@ -110,8 +110,6 @@ struct SidebarView: View {
   /// The URL field's buttons show while the pointer is anywhere over the
   /// sidebar of the key window (design D18).
   @State private var isHovered = false
-  /// The tab list's height, as laid out.
-  @State private var tabListHeight: CGFloat = 0
   /// The height of what's above the favorites: the top row, the URL field,
   /// the extensions and the incognito badge.
   @State private var topHeight: CGFloat = 0
@@ -125,7 +123,7 @@ struct SidebarView: View {
   /// the sidebar, about 4% black in Light Mode and 8% white in Dark Mode, as
   /// measured. It sits above the update banner while one shows.
   @ViewBuilder private var overflowLine: some View {
-    if TabList.overflows(height: tabListHeight, rows: TabList.rowsHeight(model: model)) {
+    if model.tabListOverflows {
       Rectangle().fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.04)).frame(height: 1)
     }
   }
@@ -179,7 +177,7 @@ struct SidebarView: View {
       // (add-spaces D10). The footer stays at the bottom however short the
       // list is; the space between moves the window like the rest of the
       // sidebar.
-      SpacePager(model: model, actions: actions, isSidebarHovered: isHovered, tabListHeight: $tabListHeight)
+      SpacePager(model: model, actions: actions, isSidebarHovered: isHovered)
         .padding(.top, tabListTopPadding)
         .frame(maxHeight: .infinity, alignment: .top)
       // The update banner's slot, between the list and the footer; its cards
@@ -219,7 +217,12 @@ struct SidebarView: View {
             actions?.drop(item, on: .favorites(0))
           }
         )
-        .frame(height: topHeight + (showsFavoritesDropZone ? FavoritesHintBox.topInset : tabListTopPadding))
+        // The open zone's own area reaches above it (migrate-sidebar-to-appkit
+        // D13), and takes the drags there.
+        .frame(
+          height: topHeight
+            + (showsFavoritesDropZone
+              ? FavoritesHintBox.topInset - FavoritesHintBox.dropZoneOvershoot : tabListTopPadding))
       }
     }
     // The drags start in SwiftUI, which reports no end, so the zone closes
@@ -711,7 +714,6 @@ struct SpacePager: View {
   weak var actions: (any SidebarActions)?
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false
-  @Binding var tabListHeight: CGFloat
 
   @State private var width: CGFloat = 0
   /// 0 as a slide starts, 1 once the new Space is in place.
@@ -746,7 +748,7 @@ struct SpacePager: View {
         }
         SpacePage(
           model: model, space: model.shownSpace, tabs: model.tabs, items: model.pinnedItems, actions: actions,
-          isSidebarHovered: isSidebarHovered, tabListHeight: $tabListHeight
+          isSidebarHovered: isSidebarHovered
         )
         .offset(x: slide == nil ? 0 : direction * width * (1 - progress))
       }
@@ -784,12 +786,7 @@ struct SpacePage: View {
   var items: [any ClairPinnedItem] = []
   weak var actions: (any SidebarActions)?
   var isSidebarHovered = false
-  var tabListHeight: Binding<CGFloat>?
 
-  /// The list's height and the space below it, which together are the room
-  /// the list may grow into.
-  @State private var listHeight: CGFloat = 0
-  @State private var spaceBelow: CGFloat = 0
   @State private var isHeaderTargeted = false
 
   var body: some View {
@@ -812,18 +809,14 @@ struct SpacePage: View {
             isEnabled: isShown && model.showsPins, target: .pinned(items.count), isTargeted: $isHeaderTargeted,
             actions: actions))
       }
+      // Down to the footer, as in Arc: its empty area below the rows moves
+      // the window and opens the sidebar's menu (migrate-sidebar-to-appkit
+      // D4).
       TabList(
-        model: model, tabs: tabs, items: items, isSidebarHovered: isSidebarHovered, room: listHeight + spaceBelow,
+        model: model, spaceID: space?.spaceID, tabs: tabs, items: items, isSidebarHovered: isSidebarHovered,
         actions: actions
       )
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-        listHeight = height
-        tabListHeight?.wrappedValue = height
-      }
-      // Ahead of the space below, which would otherwise take half the room.
-      .layoutPriority(1)
-      Spacer(minLength: 0)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { spaceBelow = $0 }
+      .frame(maxHeight: .infinity)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     // add-tab-folders D10: right-clicking the sidebar where there's no row
@@ -854,23 +847,6 @@ struct ExtensionIcon: View {
     } else {
       Image(systemName: "puzzlepiece").frame(width: size, height: size)
     }
-  }
-}
-
-/// Slides the tab list's rows down from under the Space header while the
-/// pinned section expands: `height` is the pinned rows it brings back.
-struct PinnedSectionReveal: ViewModifier, Animatable {
-  var progress: CGFloat
-  let isCollapsed: Bool
-  let height: CGFloat
-
-  var animatableData: CGFloat {
-    get { progress }
-    set { progress = newValue }
-  }
-
-  func body(content: Content) -> some View {
-    content.offset(y: isCollapsed ? 0 : -(1 - progress) * height)
   }
 }
 
@@ -1023,10 +999,13 @@ struct DownloadRow: View {
 }
 
 /// The pinned section, the divider, the "New Tab" row and the Today tabs, in
-/// one list that scrolls (add-pinned-tabs-and-favorites D11). Rows drag
-/// between the pinned section and Today, and to and from the favorites.
+/// one list that scrolls (add-pinned-tabs-and-favorites D11), shown by an
+/// AppKit table (migrate-sidebar-to-appkit D1). Rows drag between the pinned
+/// section and Today, and to and from the favorites.
 struct TabList: View {
   let model: BrowserWindowModel
+  /// The Space whose list it is.
+  var spaceID: SpaceID?
   /// The Today rows' tabs: the window's in its Space, or the Space sliding
   /// out's.
   let tabs: [any ClairTab]
@@ -1034,12 +1013,10 @@ struct TabList: View {
   var items: [any ClairPinnedItem] = []
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false
-  /// The height the list may grow to, 0 until it's laid out.
-  var room: CGFloat = 0
   weak var actions: (any SidebarActions)?
 
-  /// Room beyond the rows, so a list that fits never scrolls.
-  static let slack: CGFloat = 8
+  @State private var press = TabListPress()
+  @State private var dropState = TabListDropState()
 
   /// One of the list's items.
   enum Item: Identifiable {
@@ -1057,41 +1034,71 @@ struct TabList: View {
       case .tab(let tab): "tab-\(tab.tabID)"
       }
     }
-  }
 
-  /// The height of the list's rows, which the list grows to.
-  static func contentHeight(rows: CGFloat) -> CGFloat {
-    rows + slack
-  }
+    /// The row's height.
+    var height: CGFloat {
+      if case .boundary(let showsDivider) = self { return TabRow.pitch + (showsDivider ? TodayDivider.height : 0) }
+      return TabRow.pitch
+    }
 
-  /// The rows' height: "New Tab", the pinned and Today rows, and the divider
-  /// when it shows.
-  static func rowsHeight(pinCount: Int, tabCount: Int, showsPins: Bool) -> CGFloat {
-    let divider = PinsLogic.showsDivider(todayRowCount: tabCount, showsPins: showsPins)
-    return TabRow.pitch * CGFloat(pinCount + tabCount + 1) + (divider ? TodayDivider.height : 0)
-  }
+    /// How far its content is indented: a folder's tabs are (add-tab-folders
+    /// D4).
+    var indent: CGFloat {
+      if case .pinned(let row) = self, row.parent != nil { return FolderRow.indent }
+      return 0
+    }
 
-  /// How far the rows start above their places as the pinned section expands
-  /// in `room`: the pinned rows it brings back, or none when the expanded
-  /// rows won't fit. Such a list scrolls, so sliding it would leave a gap at
-  /// its bottom, or move rows other than the ones the user sees.
-  static func revealHeight(hiddenPins: Int, expandedRows: CGFloat, room: CGFloat) -> CGFloat {
-    guard room > 0, contentHeight(rows: expandedRows) <= room + 0.5 else { return 0 }
-    return TabRow.pitch * CGFloat(hiddenPins)
-  }
+    /// The row as `TabListChange` compares it.
+    var listRow: TabListRow {
+      switch self {
+      case .pinned(.folder(let folder)): TabListRow(id: id, kind: .folder(folder.folderID, isOpen: folder.isOpen))
+      case .pinned(let row): TabListRow(id: id, kind: row.parent.map { .inFolder($0.folderID) } ?? .pinned)
+      case .boundary: TabListRow(id: id, kind: .boundary)
+      case .tab: TabListRow(id: id, kind: .today)
+      }
+    }
 
-  static func rowsHeight(model: BrowserWindowModel) -> CGFloat {
-    let todayRows = TabListLogic.rowCount(model.tabs)
-    let pinned = PinsLogic.pinnedRows(
-      model.pinnedItems, collapsed: model.isPinnedSectionCollapsed, highlighted: model.highlightedTab)
-    return rowsHeight(pinCount: pinned.count, tabCount: todayRows, showsPins: model.showsPins)
-  }
+    /// The row as a press sees it (migrate-sidebar-to-appkit D8).
+    var pressKind: TabListPress.RowKind {
+      switch self {
+      case .pinned(.pin): .pinnedTab
+      case .pinned(.split): .pinnedSplit
+      case .pinned(.folder): .folder
+      case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? TodayDivider.height : 0)
+      case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: .todaySplit
+      case .tab(let tab): .todayTab(showsSpeaker: tab.isAudible || tab.isMuted)
+      }
+    }
 
-  /// Whether a list this tall is shorter than its rows, so it scrolls. It
-  /// follows the rows as well as the height: a list capped at the room left
-  /// keeps its height while tabs come and go.
-  static func overflows(height: CGFloat, rows: CGFloat) -> Bool {
-    height > 0 && height + 0.5 < contentHeight(rows: rows)
+    /// Whether a press draws it smaller: every row but a folder's.
+    var shrinks: Bool {
+      if case .pinned(.folder) = self { return false }
+      return true
+    }
+
+    /// What a drag of the row carries, if it can be dragged.
+    var dragItem: SidebarDragItem? {
+      switch self {
+      case .pinned(.pin(let pin, _)): .pin(pin.pinID)
+      // add-split-view D10: a pinned split moves as one.
+      case .pinned(.split(let split, _)): split.pins.first.map { .pin($0.pinID) }
+      case .pinned(.folder(let folder)): .folder(folder.folderID)
+      case .boundary: nil
+      case .tab(let tab): .tab(tab.tabID)
+      }
+    }
+
+    /// Whether `rename` is one of the row's.
+    func isRenamed(by rename: RowRename?, panes: [TabID]) -> Bool {
+      guard let row = rename?.row else { return false }
+      switch (self, row) {
+      case (.pinned(.pin(let pin, _)), .pin(let pinID)): return pin.pinID == pinID
+      case (.pinned(.split(let split, _)), .pin(let pinID)): return split.pins.contains { $0.pinID == pinID }
+      case (.pinned(.folder(let folder)), .folder(let folderID)): return folder.folderID == folderID
+      case (.tab, .tab(let tabID)): return panes.contains(tabID)
+      default: return false
+      }
+    }
   }
 
   var body: some View {
@@ -1103,83 +1110,40 @@ struct TabList: View {
     let moveTargets = model.showsSpaces ? SpacesLogic.moveTargets(from: model.shownSpaceID, in: model.spaces.spaces) : []
     let collapsed = model.isPinnedSectionCollapsed
     let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlighted)
-    let expanded = collapsed ? PinsLogic.pinnedRows(items, collapsed: false, highlighted: highlighted) : pinned
     // Under the Space header, pinned tabs or not, as in Arc.
     let showsDivider = PinsLogic.showsDivider(todayRowCount: rows.count, showsPins: model.showsPins)
-    let boundary = 1
     let listItems: [Item] =
       pinned.map { .pinned($0) } + [.boundary(showsDivider: showsDivider)] + rows.map { .tab($0) }
-    let items = items
-    List {
-      ForEach(listItems) { item in
-        row(item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets)
-          .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: -1))
-          .listRowSeparator(.hidden)
-          .listRowBackground(Color.clear)
-      }
-      .onMove { source, destination in
-        guard let from = source.first, listItems.indices.contains(from) else { return }
-        let drop: PinsLogic.ListDrop
-        let dragged: SidebarDragItem
-        switch listItems[from] {
-        case .pinned(let row):
-          switch row {
-          case .pin(let pin, _): dragged = .pin(pin.pinID)
-          // add-split-view D10: a pinned split moves as one.
-          case .split(let split, _): dragged = .pin(split.pins.first?.pinID ?? "")
-          case .folder(let folder): dragged = .folder(folder.folderID)
-          }
-          drop = PinsLogic.listDrop(
-            destination: destination, rows: pinned, items: items, collapsed: collapsed, boundaryCount: boundary,
-            today: tabs, movingPinnedRow: from)
-        case .tab(let tab):
-          dragged = .tab(tab.tabID)
-          drop = PinsLogic.listDrop(
-            destination: destination, rows: pinned, items: items, collapsed: collapsed, boundaryCount: boundary,
-            today: tabs, movingTodayRow: from - pinned.count - boundary)
-        // The divider and "New Tab" can be lifted but move nothing. They
-        // aren't `moveDisabled`: the list then offers no place beside them
-        // to a row dragged from above, such as a pinned tab to the top of
-        // Today, nor to any row while the pinned section is empty.
-        case .boundary:
-          return
-        }
-        actions?.drop(dragged, on: Self.target(of: drop))
-      }
-      .onInsert(of: [SidebarDragItem.type]) { index, providers in
-        let drop = PinsLogic.listDrop(
-          destination: index, rows: pinned, items: items, collapsed: collapsed, boundaryCount: boundary,
-          today: tabs)
-        let target = Self.target(of: drop)
-        let actions = actions
-        SidebarDragItem.load(from: providers) { item in actions?.drop(item, on: target) }
-      }
-    }
-    .listStyle(.plain)
-    .scrollContentBackground(.hidden)
-    .environment(\.defaultMinListRowHeight, 1)
-    // No taller than its rows, so the space below the last tab is the
-    // sidebar's, which moves the window (design D18); the list scrolls once
-    // the rows don't fit.
-    .frame(
-      maxHeight: Self.contentHeight(
-        rows: Self.rowsHeight(pinCount: pinned.count, tabCount: rows.count, showsPins: model.showsPins)))
-    // Collapsing, the list slides the rows below over the pinned rows that go
-    // and shrinks with them. Expanding, it adds the rows at once, so it takes
-    // its new height at once too, and its rows slide down from under the
-    // header instead.
-    .transaction(value: model.isPinnedSectionCollapsed) { transaction in
-      if !model.isPinnedSectionCollapsed { transaction.animation = nil }
-    }
-    .modifier(
-      PinnedSectionReveal(
-        progress: model.isPinnedSectionCollapsed ? 0 : 1, isCollapsed: model.isPinnedSectionCollapsed,
-        height: Self.revealHeight(
-          hiddenPins: expanded.count - PinsLogic.pinnedRows(items, collapsed: true, highlighted: highlighted).count,
-          expandedRows: Self.rowsHeight(pinCount: expanded.count, tabCount: rows.count, showsPins: model.showsPins),
-          room: room)))
-    .clipped()
-    .accessibilityIdentifier("clair.tabList")
+    let isLive = actions != nil
+    let renaming = model.renaming
+    let allTabs = model.allTabs
+    TabListTable(
+      state: TabListChange.State(space: spaceID, rows: listItems.map(\.listRow), pinsCollapsed: collapsed),
+      heights: listItems.map(\.height),
+      dropRows: listItems.map(dropRow),
+      pressKinds: listItems.map(\.pressKind),
+      indents: listItems.map(\.indent),
+      renamingRow: listItems.firstIndex { item in
+        guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: []) }
+        let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] }
+        return item.isRenamed(by: renaming, panes: panes ?? [tab.tabID])
+      },
+      row: { index in
+        AnyView(cell(listItems[index], peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
+      },
+      dragItems: listItems.map(\.dragItem),
+      isLive: isLive,
+      dragged: { item in dragged(item, in: listItems) },
+      target: { place, item, draggedRow in
+        target(of: place, item: item, draggedRow: draggedRow, in: listItems, pinned: pinned)
+      },
+      onDrop: { [weak actions] item, target in actions?.drop(item, on: target) },
+      onPress: { index, _ in
+        if listItems.indices.contains(index) { select(listItems[index]) }
+      },
+      menuItems: model.showsSpaces && isLive ? sidebarMenuItems : nil,
+      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil,
+      press: press, dropState: dropState)
   }
 
   /// The sidebar's own menu: the Space header's.
@@ -1197,12 +1161,124 @@ struct TabList: View {
     }
   }
 
+  // MARK: Drops (migrate-sidebar-to-appkit D6, D9)
+
+  private func dropRow(_ item: Item) -> TabListDropPlace.Row {
+    switch item {
+    case .pinned(.pin(let pin, _)):
+      TabListDropPlace.Row(
+        kind: .pinnedTab, inSplit: model.tab(ofPin: pin).map { $0.splitPartnerID != ClairTabIDNone } ?? false)
+    case .pinned(.split): TabListDropPlace.Row(kind: .split)
+    case .pinned(.folder(let folder)): TabListDropPlace.Row(kind: .folder(isOpen: folder.isOpen))
+    case .boundary: TabListDropPlace.Row(kind: .boundary)
+    case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: TabListDropPlace.Row(kind: .split)
+    case .tab: TabListDropPlace.Row(kind: .todayTab)
+    }
+  }
+
+  /// What `item` is, and the row it's dragged from, if it's listed.
+  private func dragged(_ item: SidebarDragItem, in listItems: [Item]) -> (TabListDropPlace.Dragged, Int?)? {
+    let row = listItems.firstIndex { listItem in
+      switch (listItem, item) {
+      case (.pinned(.split(let split, _)), .pin(let pinID)): split.pins.contains { $0.pinID == pinID }
+      default: listItem.dragItem == item
+      }
+    }
+    switch item {
+    case .tab(let tabID):
+      let tab = row.flatMap { index -> (any ClairTab)? in
+        if case .tab(let tab) = listItems[index] { return tab }
+        return nil
+      } ?? model.allTabs.first { $0.tabID == tabID }
+      return (.todayTab(inSplit: tab.map { $0.splitPartnerID != ClairTabIDNone } ?? false), row)
+    case .pin(let pinID):
+      guard let pin = model.spaces.pin(pinID) else { return nil }
+      let inSplit =
+        pin.pinnedSplitID != nil || model.tab(ofPin: pin).map { $0.splitPartnerID != ClairTabIDNone } ?? false
+      return (pin.isFavorite ? .favorite(inSplit: inSplit) : .pinnedTab(inSplit: inSplit), row)
+    case .folder:
+      return (.folder, row)
+    }
+  }
+
+  /// Where a drop at `place` goes.
+  private func target(
+    of place: TabListDropPlace, item: SidebarDragItem, draggedRow: Int?, in listItems: [Item],
+    pinned: [PinsLogic.PinnedRow]
+  ) -> SidebarDropTarget? {
+    switch place {
+    case .gap(let gap):
+      // As `onMove` and `onInsert` placed rows: the row being moved no
+      // longer counts once it's lifted.
+      let boundary = 1
+      let movingPinned = draggedRow.flatMap { $0 < pinned.count ? $0 : nil }
+      let movingToday = draggedRow.flatMap { $0 >= pinned.count + boundary ? $0 - pinned.count - boundary : nil }
+      return Self.target(
+        of: PinsLogic.listDrop(
+          destination: gap, rows: pinned, items: items, collapsed: model.isPinnedSectionCollapsed,
+          boundaryCount: boundary, today: tabs, movingPinnedRow: movingPinned, movingTodayRow: movingToday))
+    case .intoFolder(let row):
+      guard case .pinned(.folder(let folder)) = listItems[row] else { return nil }
+      return .folder(folder.folderID, 0)
+    case .split(let row, let side):
+      switch listItems[row] {
+      case .pinned(.pin(let pin, _)): return .split(onto: .pin(pin.pinID), side: side)
+      case .tab(let tab): return .split(onto: .tab(tab.tabID), side: side)
+      default: return nil
+      }
+    }
+  }
+
+  // MARK: The press (migrate-sidebar-to-appkit D12)
+
+  /// Selects the row's tab, as its click did.
+  private func select(_ item: Item) {
+    switch item {
+    case .pinned(.pin(let pin, _)): actions?.openPin(pin.pinID)
+    case .pinned(.split(let split, _)): SplitRows.open(split, actions: actions)
+    case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: actions?.showSplit(of: tab.tabID)
+    case .tab(let tab): actions?.activate(tab: tab.tabID)
+    case .pinned(.folder), .boundary: break
+    }
+  }
+
+  // MARK: Rows
+
+  /// The row in its cell: smaller while pressed, and the split it would make
+  /// while a drag over it would make one.
+  private func cell(
+    _ item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
+  ) -> some View {
+    TabListCell(id: item.id, shrinks: item.shrinks, press: press, dropState: dropState) {
+      row(item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets)
+        .padding(.leading, item.indent)
+    } preview: { side in
+      TabListSplitPreview(page: splitPreviewPage(item), side: side)
+        .padding(.leading, item.indent)
+    }
+  }
+
+  /// The chip of the row's own page in its split preview.
+  private func splitPreviewPage(_ item: Item) -> SplitChipPage {
+    switch item {
+    case .pinned(.pin(let pin, _)):
+      let tab = model.tab(ofPin: pin)
+      return SplitChipPage(
+        title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin)
+    case .tab(let tab):
+      return SplitChipPage(
+        title: tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title, icon: tab.favicon, tab: tab, pin: nil)
+    default:
+      return SplitChipPage(title: "", icon: nil, tab: nil, pin: nil)
+    }
+  }
+
   @ViewBuilder
   private func row(
     _ item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
   ) -> some View {
     switch item {
-    case .pinned(.pin(let pin, let folder)):
+    case .pinned(.pin(let pin, _)):
       let tab = model.tab(ofPin: pin)
       PinRow(
         pin: pin, tab: tab, peek: tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil },
@@ -1210,21 +1286,15 @@ struct TabList: View {
         moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
         actions: actions
       )
-      // add-tab-folders D4: a folder's tabs are indented under it.
-      .padding(.leading, folder == nil ? 0 : FolderRow.indent)
-      .itemProvider { SidebarDragItem.pin(pin.pinID).itemProvider() }
-    case .pinned(.split(let split, let folder)):
+    case .pinned(.split(let split, _)):
       SplitRows.pinned(
         split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions
       )
-      .padding(.leading, folder == nil ? 0 : FolderRow.indent)
-      .itemProvider { split.pins.first.map { SidebarDragItem.pin($0.pinID).itemProvider() } }
     case .pinned(.folder(let folder)):
       FolderRow(
         folder: folder, moveTargets: moveTargets,
         rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions
       )
-      .itemProvider { SidebarDragItem.folder(folder.folderID).itemProvider() }
     case .boundary(let showsDivider):
       VStack(spacing: 0) {
         if showsDivider {
@@ -1235,11 +1305,6 @@ struct TabList: View {
           ) { actions?.clearToday() }
         }
         NewTabRow(isHighlighted: model.commandBar?.mode == .newTab) { actions?.newTab() }
-          // From inside a row, where it can reach the list's scroll view.
-          .background(ScrollerControlSize(size: .small))
-          // add-tab-folders D10: right-clicking the list where there's no
-          // row opens the header's menu.
-          .background(TableMenuInstaller(items: model.showsSpaces && actions != nil ? sidebarMenuItems : nil))
           // add-tab-folders D10: right-clicking "New Tab" opens the header's
           // menu, as in Arc.
           .overlay {
@@ -1251,7 +1316,6 @@ struct TabList: View {
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
       // add-split-view D2: a split's row, its chips in pane order.
       SplitRows.today(tab, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
-        .itemProvider { model.showsPins ? SidebarDragItem.tab(tab.tabID).itemProvider() : nil }
     case .tab(let tab):
       TabRow(
         tab: tab, isActive: tab.tabID == highlighted, isWindowKey: model.isWindowKey,
@@ -1259,42 +1323,56 @@ struct TabList: View {
         peek: peeks[tab.tabID], moveTargets: moveTargets,
         rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil, actions: actions
       )
-      .itemProvider { model.showsPins ? SidebarDragItem.tab(tab.tabID).itemProvider() : nil }
     }
   }
 }
 
-/// Sets the scrollers of the scroll view around it to a control size, for a
-/// thinner scroll bar: SwiftUI has no way to, but a `List` scrolls in an
-/// AppKit scroll view.
-struct ScrollerControlSize: NSViewRepresentable {
-  let size: NSControl.ControlSize
+/// The split a tab dropped on a row would make (migrate-sidebar-to-appkit
+/// D9): two chips, the one on the dragged tab's side filled with the accent
+/// color, the other the row's own page, faint.
+struct TabListSplitPreview: View {
+  let page: SplitChipPage
+  let side: SplitSide
 
-  func makeNSView(context: Context) -> SizingView {
-    let view = SizingView()
-    view.size = size
-    return view
+  /// Arc's accent chip, the band's color, and its faint page.
+  static let accentOpacity: CGFloat = 0.5
+  static let pageOpacity: CGFloat = 0.35
+
+  var body: some View {
+    HStack(spacing: SplitRow.chipGap) {
+      if side == .leading {
+        accentChip
+        pageChip
+      } else {
+        pageChip
+        accentChip
+      }
+    }
+    .padding(.horizontal, SplitRow.inset)
+    .frame(height: TabRow.pillHeight)
+    .padding(.top, TabRow.pillInset)
+    .padding(.bottom, TabRow.pillInset + TabRow.spacing)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(page.title)
+    .accessibilityIdentifier("clair.splitPreview")
   }
 
-  func updateNSView(_ view: SizingView, context: Context) {
-    view.size = size
-    view.apply()
+  private var accentChip: some View {
+    RoundedRectangle(cornerRadius: 7, style: .continuous)
+      .fill(Color.accentColor.opacity(Self.accentOpacity))
+      .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
   }
 
-  final class SizingView: NSView {
-    var size: NSControl.ControlSize = .regular
-
-    override func viewDidMoveToWindow() {
-      super.viewDidMoveToWindow()
-      apply()
+  private var pageChip: some View {
+    HStack(spacing: 6) {
+      PinIcon(icon: page.icon, size: TabRow.faviconSize)
+        .frame(width: TabRow.iconSize, height: TabRow.iconSize)
+      Text(page.title).font(TabRow.titleFont).lineLimit(1)
+      Spacer(minLength: 0)
     }
-
-    // Clicks go to the row.
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func apply() {
-      enclosingScrollView?.verticalScroller?.controlSize = size
-    }
+    .padding(.horizontal, 6)
+    .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
+    .opacity(Self.pageOpacity)
   }
 }
 
@@ -1451,7 +1529,7 @@ struct TabRow: View {
     .padding(.top, Self.pillInset)
     .padding(.bottom, Self.pillInset + Self.spacing)
     .contentShape(Rectangle())
-    .onTapGesture { actions?.activate(tab: tab.tabID) }
+    // The table selects the tab on the press (migrate-sidebar-to-appkit D12).
     // tab-names: a double-click renames, with the caret where it clicked.
     .simultaneousGesture(
       SpatialTapGesture(count: 2).onEnded { value in

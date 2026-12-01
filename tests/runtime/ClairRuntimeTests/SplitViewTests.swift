@@ -103,6 +103,52 @@ final class SplitViewTests: NativeWindowTestCase {
     return (browser, links, counter)
   }
 
+  /// A Today tab dropped on the middle of another's row, in the sidebar's
+  /// trailing half, makes a split of the two, the dropped tab trailing; on
+  /// the row's top edge, it reorders (migrate-sidebar-to-appkit D9).
+  func testDroppingATabOnATabsRow() async throws {
+    // Before launching, so a runner that may not post events skips at once.
+    guard CGPreflightPostEventAccess() else {
+      throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
+    }
+    executionTimeAllowance = 240
+    let browser = try await startBrowser()
+    var pages: [DevToolsSession] = []
+    for name in ["a", "b", "c"] {
+      pages.append(try await browser.open(url("counter.html?\(name)")))
+    }
+    defer { pages.forEach { $0.close() } }
+    browser.ui.activate()
+    let names = ["Counter a", "Counter b", "Counter c"]
+    let listed = await browser.waitForTabs { titles in names.allSatisfy(titles.contains) }
+    try require(listed, "The counters didn't open: \(browser.tabTitles)")
+
+    // The top edge of the first row: the dragged tab is listed first.
+    let first = try XCTUnwrap(browser.tabTitles.first { names.contains($0) })
+    let last = try XCTUnwrap(browser.tabTitles.last { names.contains($0) })
+    try browser.drag(try XCTUnwrap(browser.tabRow(last)), onto: try XCTUnwrap(browser.tabRow(first)), topEdge: true)
+    let reordered = await browser.waitForTabs { $0.first == last }
+    XCTAssertTrue(reordered, "The top edge didn't reorder: \(browser.tabTitles)")
+    XCTAssertTrue(browser.splitRows.isEmpty, "The top edge made a split: \(browser.splitRows)")
+
+    // The middle of a row, in the trailing half: a split, where the row was.
+    let target = try XCTUnwrap(browser.tabRow("Counter a"))
+    let dragged = try XCTUnwrap(browser.tabRow("Counter b"))
+    try browser.drag(
+      from: CGPoint(x: dragged.frame.midX, y: dragged.frame.midY),
+      to: CGPoint(x: target.frame.minX + target.frame.width * 0.8, y: target.frame.midY))
+    let split = await browser.waitForSplitRows { $0 == ["Counter a, Counter b"] }
+    XCTAssertTrue(split, "The drop made no split of A and B, B trailing: \(browser.splitRows)")
+    // The dropped tab's pane is the focused one: its header has the split
+    // button, and the other's doesn't.
+    let trailing = browser.element("clair.splitButton", in: browser.element("clair.paneToolbar.1"))
+    let focused = trailing.waitForExistence(timeout: 10)
+    XCTAssertTrue(focused, "The dropped tab's pane isn't the focused one")
+    XCTAssertFalse(
+      browser.element("clair.splitButton", in: browser.element("clair.paneToolbar.0")).exists,
+      "The row's pane is focused too")
+  }
+
   /// A split from the menus: both pages visible, one row, focus by click,
   /// Move Right, "Cannot Add New Pane", Ctrl+Tab, Separate Tabs and Cmd+W
   /// on a pane.

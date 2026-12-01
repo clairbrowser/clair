@@ -186,7 +186,7 @@ extension BrowserWindowController: SplitActions {
   }
 
   /// Opens a pin whose page is closed, then runs `then` with its tab.
-  private func whenPinOpens(_ pinID: PinID, then: @escaping (TabID) -> Void) {
+  func whenPinOpens(_ pinID: PinID, then: @escaping (TabID) -> Void) {
     pendingPinSplit = (pinID, then)
     browser?.openPin(pinID)
     finishPendingPinSplit()
@@ -199,6 +199,35 @@ extension BrowserWindowController: SplitActions {
     case .pane:
       guard let pane else { return }
       browser?.replacePane(of: pane, with: tabID)
+    }
+  }
+
+  // MARK: Drops on a tab's row (migrate-sidebar-to-appkit D9)
+
+  /// A tab, pinned tab or favorite dropped on the middle of a tab's row: a
+  /// split of the row's page and the dropped one, which takes `side` and the
+  /// focus. A pin whose page is closed opens first; the list allows no pair
+  /// of two pins.
+  func split(dropping item: SidebarDragItem, onto target: SidebarDragItem, side: SplitSide) {
+    guard item != target, item.isTabOrPin, target.isTabOrPin else { return }
+    withTab(of: target) { [weak self] targetID in
+      self?.withTab(of: item) { [weak self] droppedID in
+        self?.browser?.split(tab: targetID, with: droppedID, side: side)
+      }
+    }
+  }
+
+  /// Runs `then` with a dragged tab's ID, or a pin's page's, opening it
+  /// first when it's closed.
+  private func withTab(of item: SidebarDragItem, then: @escaping (TabID) -> Void) {
+    switch item {
+    case .tab(let tabID):
+      then(tabID)
+    case .pin(let pinID):
+      guard let pin = model.spaces.pin(pinID) else { return }
+      if pin.tabID != ClairTabIDNone { then(pin.tabID) } else { whenPinOpens(pinID, then: then) }
+    case .folder:
+      break
     }
   }
 

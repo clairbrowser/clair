@@ -124,6 +124,10 @@ enum SidebarDropTarget: Equatable {
   case folder(FolderID, Int)
   case today(Int)
   case favorites(Int)
+  /// On the middle of a tab's row, the Today tab's (`.tab`) or the pinned
+  /// tab's (`.pin`): a split of the two, the dropped tab on `side`
+  /// (migrate-sidebar-to-appkit D9).
+  case split(onto: SidebarDragItem, side: SplitSide)
 }
 
 /// Takes a row or tile dropped on a view for one place, such as the Space
@@ -290,6 +294,10 @@ struct FavoritesHintBox: View {
   static let height: CGFloat = 94
   static let topInset: CGFloat = 8
   static let bottomInset: CGFloat = 11.5
+  /// How far above the drop zone a drag still counts as over it, as in
+  /// Arc, so the zone is targeted the moment it opens
+  /// (migrate-sidebar-to-appkit D13).
+  static let dropZoneOvershoot: CGFloat = 10
   static let title = "Drag to add Favorites"
   static let message = "Favorites keep your most used sites and apps close"
 
@@ -336,12 +344,15 @@ struct FavoritesHintBox: View {
       GeometryReader { geometry in
         // Over the drop zone, Arc's drag shows a square tile (D4).
         let tileWidth = isDropZone ? FavoritesLayout.tileHeight : geometry.size.width
+        let area = Self.dropArea(in: geometry.size, isDropZone: isDropZone)
         FavoritesDropArea(
           slot: { _ in 0 },
           tileSize: { _ in CGSize(width: tileWidth, height: FavoritesLayout.tileHeight) },
           icons: { [model] in model.icons(of: $0) },
           onTarget: { [$isTargeted] in $isTargeted.wrappedValue = $0 != nil },
           onDrop: { [actions] item, _ in actions?.drop(item, on: .favorites(0)) })
+        .frame(width: area.width, height: area.height)
+        .offset(x: area.minX, y: area.minY)
       }
     }
     .padding(.horizontal, FavoritesLayout.inset)
@@ -349,6 +360,13 @@ struct FavoritesHintBox: View {
     .padding(.bottom, Self.bottomInset)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(isDropZone ? "clair.favoritesDropZone" : "clair.favoritesHint")
+  }
+
+  /// Where the box takes drops, in a box of `size`: the box itself, and as
+  /// the drop zone, the overshoot above it too.
+  static func dropArea(in size: CGSize, isDropZone: Bool) -> CGRect {
+    let overshoot = isDropZone ? dropZoneOvershoot : 0
+    return CGRect(x: 0, y: -overshoot, width: size.width, height: size.height + overshoot)
   }
 
   /// The box's accent tint, or the drop zone's white, measured in Arc:
@@ -492,7 +510,8 @@ struct PinRow: View {
     .padding(.top, TabRow.pillInset)
     .padding(.bottom, TabRow.pillInset + TabRow.spacing)
     .contentShape(Rectangle())
-    .onTapGesture { actions?.openPin(pin.pinID) }
+    // The table selects the pinned tab on the press
+    // (migrate-sidebar-to-appkit D12).
     .simultaneousGesture(
       SpatialTapGesture(count: 2).onEnded { value in
         actions?.beginRenaming(

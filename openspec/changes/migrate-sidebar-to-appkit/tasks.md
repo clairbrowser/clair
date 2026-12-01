@@ -29,7 +29,7 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 
 ## 3. Drags and drops
 
-- [ ] 3.1 Make the rows the drag source with `.onDrag` (D5), with the pill as the preview. Verify by hand against `ship-plain-ungoogled-build`'s `drag-row-lifted.jpg`, and that a row still morphs over the favorites, shows the header's band and splits over the page.
+- [ ] 3.1 Make the table the drag source (D5), started from the press monitor, with the row lifted as a pill. Verify by hand against `ship-plain-ungoogled-build`'s `drag-row-lifted.jpg`, and that a row still morphs over the favorites, shows the header's band and splits over the page.
 - [ ] 3.2 Add `TabListDropPlace` (D6): the place for the row under the pointer, how far down it the pointer is, and the dragged item, without the split yet. Verify with unit tests in CI for every cell of D6's table but the split's: a closed folder's quarters and middle, an open folder's halves, any other row's halves, a folder dragged over a folder, no row, and a row moved within the list.
 - [ ] 3.3 Take drops in the table with `TabListDropPlace` (D6), and remove `FolderDropArea` and `FolderDropView`. Verify by hand with a `shots:` sweep down a closed folder's row, an open folder's and a pinned tab's, that each drop lands where `arc-reference/README.md`'s table says, and that a drop below the last row is the last Today tab.
 - [ ] 3.4 Draw the insertion line (D6): the accent line with its ring, indented in a folder, and none for a drop on a closed folder. Verify by hand against `drop-open-folder.jpg` and `drop-closed-folder.jpg`, in Light and Dark Mode.
@@ -76,7 +76,7 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 - [ ] 9.3 Write the folder's cell, with `FolderIcon`'s three drawings, the name and its rename field, and the − button. Verify with `compare.sh` for an open folder, a closed one and a closed one with an open tab.
 - [ ] 9.4 Write the split's cells, Today and pinned, with their chips, divider and close buttons. Verify with `compare.sh` for a split shown, not shown and hovered.
 - [ ] 9.5 Write the boundary cell: the divider with Clear, and "New Tab" with its highlight while the command bar is open for a new tab. Verify with `compare.sh` with the sidebar hovered and not.
-- [ ] 9.6 Make the table the drag source and take the mouse (D17): the pill as the dragging image, `mouseDown` for the press and the selection, the double-click, the middle click and `menu(for:)`. Remove `.onDrag`, the event monitor, `TabListPress`, `TabListDropState` and the rows' `RowClickCatcher`s, and delete the SwiftUI rows. Verify by hand every check of tasks 3.1, 4.3, 5.2 and 5.3 again, and that `FoldersTests`, `SplitViewTests`, `PinsTests` and `NativeWindowTests` pass locally.
+- [ ] 9.6 Make the table the drag source and take the mouse (D17): the pill as the dragging image, `mouseDown` for the press and the selection, the double-click, the middle click and `menu(for:)`. Remove the event monitor, `TabListPress`, `TabListDropState` and the rows' `RowClickCatcher`s, and delete the SwiftUI rows. Verify by hand every check of tasks 3.1, 4.3, 5.2 and 5.3 again, and that `FoldersTests`, `SplitViewTests`, `PinsTests` and `NativeWindowTests` pass locally.
 - [ ] 9.7 Update `docs/native-window.md` for the cells and the table's mouse handling. Verify that every file it names exists.
 - [ ] 9.8 Close the phase, as 8.6.
 

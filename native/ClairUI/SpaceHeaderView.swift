@@ -61,7 +61,7 @@ struct SpaceHeaderView: View {
   /// The chevron's click; nil for a header without one.
   var onToggleCollapse: (() -> Void)?
   /// Whether a row or tile dragged over it would pin there, which shows the
-  /// pill.
+  /// accent band (migrate-sidebar-to-appkit D7).
   var isDropTarget = false
 
   static let height: CGFloat = 32
@@ -142,7 +142,7 @@ struct SpaceHeaderView: View {
     .animation(reduceMotion ? nil : sidebarHoverFade, value: showsMore)
     .frame(height: Self.height)
     .background {
-      if (isHovered && edit == nil && onToggleCollapse != nil) || isDropTarget {
+      if isHovered && edit == nil && onToggleCollapse != nil && !isDropTarget {
         RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous)
           .fill(SidebarFill.hover(colorScheme))
           .padding(.horizontal, 8)
@@ -163,6 +163,13 @@ struct SpaceHeaderView: View {
     }
     .onHover { isHovered = $0 }
     .padding(.bottom, Self.bottomGap)
+    // Arc's band under a drag: the header's height across the sidebar, the
+    // accent color at about 50%, square, behind its content.
+    .background {
+      if isDropTarget {
+        Rectangle().fill(Color.accentColor.opacity(TabListRowView.bandOpacity))
+      }
+    }
     .overlay {
       if edit == nil {
         RowClickCatcher(onMiddleClick: {}, menuItems: menuItems)

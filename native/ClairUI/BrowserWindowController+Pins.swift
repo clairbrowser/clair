@@ -240,6 +240,10 @@ extension BrowserWindowController {
   }
 
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget) {
+    if case .split(let onto, let side) = target {
+      split(dropping: item, onto: onto, side: side)
+      return
+    }
     guard model.showsPins else {
       if case .tab(let tabID) = item, case .today(let index) = target {
         move(tab: tabID, to: index)
@@ -275,7 +279,7 @@ extension BrowserWindowController {
     // top level; dropped anywhere else, it stays where it was.
     case (.folder(let folderID), .pinned(let index)):
       model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, at: index)
-    case (.folder, _):
+    case (.folder, _), (_, .split):
       break
     }
   }

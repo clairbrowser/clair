@@ -155,9 +155,12 @@ struct FolderRowsTests {
   }
 
   @Test func foldersDontLandInFolders() {
-    #expect(!FolderDropView.accepts(.folder("F")))
-    #expect(FolderDropView.accepts(.tab(3)))
-    #expect(FolderDropView.accepts(.pin("p")))
+    let folder = [TabListDropPlace.Row(kind: .folder(isOpen: false))]
+    #expect(TabListDropPlace.place(rows: folder, over: 0, fraction: 0.5, leading: true, dragged: .folder, draggedRow: nil) == .gap(1))
+    #expect(
+      TabListDropPlace.place(
+        rows: folder, over: 0, fraction: 0.5, leading: true, dragged: .todayTab(inSplit: false), draggedRow: nil)
+        == .intoFolder(row: 0))
     #expect(SidebarDragItem(payload: SidebarDragItem.folder("f-1").payload) == .folder("f-1"))
   }
 }

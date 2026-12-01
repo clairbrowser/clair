@@ -122,7 +122,19 @@ final class Probe: XCTestCase {
       guard !rest.isEmpty else { throw ProbeError.usage("element <identifier>") }
       let element = app.descendants(matching: .any).matching(identifier: rest).firstMatch
       guard element.exists else { return "none\n" }
-      return "label: \(element.label)\nvalue: \(element.value.map { "\($0)" } ?? "nil")\ntitle: \(element.title)\n"
+      return
+        "label: \(element.label)\nvalue: \(element.value.map { "\($0)" } ?? "nil")\ntitle: \(element.title)\n"
+        + "hittable: \(element.isHittable)\n"
+    case "eclick":
+      // Clicks an element as a runtime test does, through XCUITest's own
+      // hit point and scrolling: by identifier, or identifier and label.
+      let parts = rest.split(separator: " ", maxSplits: 1).map(String.init)
+      guard let identifier = parts.first else { throw ProbeError.usage("eclick <identifier> [label]") }
+      var query = app.descendants(matching: .any).matching(identifier: identifier)
+      if parts.count == 2 { query = query.matching(NSPredicate(format: "label == %@", parts[1])) }
+      let element = query.firstMatch
+      guard element.exists else { return "none\n" }
+      element.click()
     case "frame":
       return "\(window.frame)\n"
     case "sleep":
