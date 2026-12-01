@@ -138,7 +138,7 @@ Both span the sidebar's width with square corners, behind the row's content, in 
 
 ### D8. The pressed size
 
-The coordinator keeps one local event monitor for the left button's down, drag and up, which passes every event on. On a press in the table it finds the row under the pointer, outside the row's trailing button, and publishes its ID in `TabListPress`, an observable the rows read. A Today tab's row, a pinned tab's, a split's and "New Tab" draw at 0.99 of their size about their centre while theirs is the pressed row, pill and content together. A folder's row doesn't, as in Arc. A drag of more than 4 pt, the release, or a drag entering the table clears it. The size changes at once, with no animation of Clair's own, so Reduce Motion needs nothing more.
+The coordinator keeps one local event monitor for the left button's down, drag and up, which passes every event on. On a press in the table it finds the row under the pointer and publishes its ID in `TabListPress`, an observable the rows read, unless the press is on one of the row's buttons: the speaker, while it shows, and the close or − button at the trailing end. Their frames come from the row's own metrics (`TabRow`'s constants and whether the tab plays or is muted), not from a hit test into SwiftUI. A Today tab's row, a pinned tab's, a split's and "New Tab" draw at 0.99 of their size about their centre while theirs is the pressed row, pill and content together. A folder's row doesn't, as in Arc. A drag of more than 4 pt, the release, or a drag entering the table clears it. The size changes at once, with no animation of Clair's own, so Reduce Motion needs nothing more.
 
 *As measured (task 1.1):* Arc draws a pressed tab's row, and "New Tab", about 1 pt narrower each side, 0.99, within two frames of the press, and back within three of the release.
 
@@ -190,7 +190,7 @@ Not observed in Arc: a pinned tab or favorite dropped on a row, and a tab droppe
 
 Arc selects a tab when the mouse button goes down on its row, and opens or closes a folder, or the command bar from "New Tab", on release.
 
-The press monitor of D8 does it: on a press on a Today tab's row, a pinned tab's, or a split's chip, outside the row's trailing button, without Control, it calls what the row's or the chip's click calls now. Those rows lose their `onTapGesture`. A folder's row and "New Tab" keep their click, which acts on release.
+The press monitor of D8 does it: on a press on a Today tab's row, a pinned tab's, or a split's chip, outside the row's buttons as D8 tells them, without Control, it calls what the row's or the chip's click calls now. Those rows lose their `onTapGesture`. A folder's row and "New Tab" keep their click, which acts on release.
 
 It follows that a drag of a row selects its tab first, as in Arc, and that a double-click to rename selects on its first press, as it does now.
 

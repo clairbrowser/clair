@@ -71,6 +71,12 @@ func shoot(_ index: Int, _ point: CGPoint) {
   usleep(250_000)
   let name = String(format: "p%02d-%d-%d.png", index, Int(point.x.rounded()), Int(point.y.rounded()))
   let path = (shots.directory as NSString).appendingPathComponent(name)
+  // An earlier run's file of the same name would pass for this capture.
+  try? FileManager.default.removeItem(atPath: path)
+  guard !FileManager.default.fileExists(atPath: path) else {
+    failedShots.append(name)
+    return
+  }
   let capture = Process()
   capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
   capture.arguments = ["-x", "-R", shots.rect, path]

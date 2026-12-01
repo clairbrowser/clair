@@ -2,7 +2,7 @@
 
 This change is `ClairUI` only: the engine key doesn't change, so no engine build is needed. "CI" is the merge gate in `ci.yml`. D-numbers are `design.md`'s decisions, and `arc-reference/README.md` has Arc's measurements and the spike's results. Hand checks use `tests/probe/` with Clair's test copy (`tests/probe/launch-clair.sh`), `build/probe/bin/drag` for drags (with `shots:` for the feedback at each place) and `tests/probe/record.sh` for 60 fps recordings. `quality.yml` runs on the branch before merging, since the change alters views the runtime suite drives.
 
-Group 1 is done. The spike's code is the commit on the local branch `spike/tab-list-table` (`TabListTable` at the end of `SidebarView.swift`): read it for how the table, the drops, the slide and the press monitor were tried, and write the real ones from the design, not from it. Groups 2 to 6 follow in order.
+Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md` carry everything the spike showed. Its code is a commit on the branch `spike/tab-list-table` on the owner's Mac (`TabListTable` at the end of `SidebarView.swift`), not pushed: optional reading where it's at hand, and the real code is written from the design, not from it. Groups 2 to 6 follow in order.
 
 ## 1. Arc measurements and the spike
 
@@ -39,7 +39,7 @@ Group 1 is done. The spike's code is the commit on the local branch `spike/tab-l
 
 ## 5. The press
 
-- [ ] 5.1 Add the press monitor and `TabListPress` (D8), and the plain function that says, for a row's kind and where in it the press is, whether the row shrinks and what it selects. Verify with unit tests in CI: a Today tab, a pinned tab, a split's two chips, "New Tab", a folder, the trailing button's area, Control held, and a press outside the table.
+- [ ] 5.1 Add the press monitor and `TabListPress` (D8), and the plain function that says, for a row's kind and where in it the press is, whether the row shrinks and what it selects. Verify with unit tests in CI: a Today tab, a pinned tab, a split's two chips, "New Tab", a folder, the speaker's area while it shows and while it doesn't, the trailing button's area, Control held, and a press outside the table.
 - [ ] 5.2 Draw the pressed size (D8) on the rows it names. Verify by recording Clair at 60 fps against `arc-reference/README.md`: about 1 pt narrower each side while held, back on release and as a drag starts, and none for a folder's row or a press on a row's button.
 - [ ] 5.3 Select on the press (D12): the monitor calls the tab rows' activation, and those rows lose their `onTapGesture`. Verify by hand that a held press on a Today tab and on a closed pinned tab shows its page before release, that a folder and "New Tab" act only on release, that a double-click still renames, and that a drag selects the row it moves; and that the runtime suite's `PinsTests`, `SpacesTests` and `RestoreTests`, which click rows, pass locally.
 
