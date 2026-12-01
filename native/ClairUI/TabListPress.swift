@@ -21,12 +21,16 @@ final class TabListPress {
   enum RowKind: Equatable {
     /// A Today tab's row; its speaker shows while the tab plays or is muted.
     case todayTab(showsSpeaker: Bool)
-    case pinnedTab
+    /// A pinned tab's row; navigated away from its pinned URL, its icon is
+    /// the Back to Pinned URL button.
+    case pinnedTab(navigated: Bool)
     /// A Today split's row, with a × on each chip.
     case todaySplit
     /// A pinned split's row, with − or × at its trailing end.
     case pinnedSplit
-    case folder
+    /// A folder's row; while any of its tabs is open, Close This Folder (−)
+    /// shows at its trailing end on hover.
+    case folder(showsClose: Bool)
     /// The divider, `dividerHeight` tall, over "New Tab".
     case boundary(dividerHeight: CGFloat)
   }
@@ -43,6 +47,8 @@ final class TabListPress {
   struct Effect: Equatable {
     var shrinks = false
     var selects = Selection.none
+    /// Whether moving the pointer with the button down lifts the row.
+    var drags = false
   }
 
   /// What a press `point` from the top-leading corner of a row of `size`
@@ -69,9 +75,15 @@ final class TabListPress {
         let speakerMinX = pillMinX + TabRow.horizontalPadding + TabRow.iconSize + TabRow.speakerLeading
         if point.x >= speakerMinX && point.x < speakerMinX + TabRow.closeSize { return Effect() }
       }
-      return Effect(shrinks: true, selects: .row)
-    case .pinnedTab:
-      return trailingButton ? Effect() : Effect(shrinks: true, selects: .row)
+      return Effect(shrinks: true, selects: .row, drags: true)
+    case .pinnedTab(let navigated):
+      if trailingButton { return Effect() }
+      if navigated {
+        // Arc's 38 pt button, from 10 pt before the icon (PinRow).
+        let buttonMinX = pillMinX + TabRow.horizontalPadding - PinRow.backButtonLeading
+        if point.x >= buttonMinX && point.x < buttonMinX + PinRow.backButtonSize { return Effect() }
+      }
+      return Effect(shrinks: true, selects: .row, drags: true)
     case .todaySplit, .pinnedSplit:
       // The chips share the pill; each Today chip has its × at its trailing
       // end, a pinned split's button is the row's.
@@ -85,10 +97,11 @@ final class TabListPress {
         let chipMaxX = contentMinX + chipWidth * CGFloat(chip + 1) + SplitRow.chipGap * CGFloat(chip)
         if point.x >= chipMaxX - 1 - TabRow.closeSize && point.x < chipMaxX { return Effect() }
       }
-      return Effect(shrinks: true, selects: .chip(chip))
-    case .folder:
-      // A folder opens or closes on release, and keeps its size, as in Arc.
-      return Effect()
+      return Effect(shrinks: true, selects: .chip(chip), drags: true)
+    case .folder(let showsClose):
+      // A folder opens or closes on release, and keeps its size, as in Arc;
+      // it's dragged from anywhere but its − button.
+      return showsClose && trailingButton ? Effect() : Effect(drags: true)
     case .boundary(let dividerHeight):
       // "New Tab" shrinks, and opens the command bar on release.
       return point.y >= dividerHeight ? Effect(shrinks: true) : Effect()

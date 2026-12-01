@@ -436,6 +436,8 @@ struct SplitRow: View {
 
   /// The row's button, or nil for a × on each chip.
   let button: Button?
+  /// Shows the split, as a press on the row does; VoiceOver's action.
+  let onActivate: () -> Void
   let onButton: () -> Void
   /// Closes a chip's page, by its index: its × and a middle-click.
   var onChipClose: ((Int) -> Void)?
@@ -497,6 +499,7 @@ struct SplitRow: View {
     .onHover { isHovered = $0 }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(pages.map(\.title).joined(separator: ", "))
+    .accessibilityAction { onActivate() }
     .accessibilityIdentifier("clair.splitRow")
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }
@@ -724,12 +727,14 @@ enum SplitRows {
         title: SplitLogic.title(of: pane), icon: pane.favicon, tab: pane, pin: model.pin(ofTab: pane.tabID),
         renaming: model.renaming)
     }
+    let tabID = tab.tabID
     let focusedIndex = model.shownSplit.flatMap { split in
       panes.contains { $0.tabID == split.paneIDs[split.focusedIndex] } ? split.focusedIndex : nil
     }
     return SplitRow(
       pages: pages, isActive: panes.contains { $0.tabID == highlighted }, isWindowKey: model.isWindowKey,
       button: nil,
+      onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
       onButton: {},
       // Each chip's × closes its page only, as a pane's × does.
       onChipClose: { [weak actions] index in actions?.close(tab: panes[index].tabID) },
@@ -770,6 +775,7 @@ enum SplitRows {
     return SplitRow(
       pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
       button: isActive ? .closeKeepingPins : .removePin,
+      onActivate: { [weak actions] in open(split, actions: actions) },
       onButton: { [weak actions] in
         if isActive, let openTab {
           actions?.closeSplit(of: openTab)

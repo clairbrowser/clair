@@ -522,6 +522,8 @@ struct PinRow: View {
     .tooltip(PinsLogic.tooltip(title: title, name: pin.name), delay: TabRow.titleTooltipDelay)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(title)
+    // The press that selects is the table's; VoiceOver selects here.
+    .accessibilityAction { actions?.openPin(pin.pinID) }
     .accessibilityIdentifier("clair.pinRow")
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }

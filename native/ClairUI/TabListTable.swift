@@ -125,13 +125,16 @@ struct TabListTable: NSViewRepresentable {
     private var heights: [CGFloat] = []
     private var overflows: Bool?
     private var monitor: Any?
-    /// The row the button went down on and where, until a drag starts or
-    /// the button is up.
-    private var pressed: (row: Int, point: NSPoint)?
+    /// The ID of the row the button went down on and where, until a drag
+    /// starts or the button is up: rows may come and go meanwhile.
+    private var pressed: (id: String, point: NSPoint)?
     /// Whether a drag the table would take is over it.
     private var isDropTargeted = false
+    /// The target of the last place a drag was over, until the rows change.
+    private var lastTarget: (place: TabListDropPlace, item: SidebarDragItem, target: SidebarDropTarget?)?
     private let line = TabListInsertionLine()
-    private var bandRow: Int?
+    /// The row view showing the band: rows may come and go under a drag.
+    private weak var bandView: TabListRowView?
     /// Runs the sidebar menu's items.
     let menuTarget = RowClickCatcher.CatcherView()
 
@@ -160,6 +163,7 @@ struct TabListTable: NSViewRepresentable {
 
     func update(_ new: TabListTable) {
       parent = new
+      lastTarget = nil
       guard let table else { return }
       let old = shown
       let oldHeights = Dictionary(
@@ -195,7 +199,7 @@ struct TabListTable: NSViewRepresentable {
       // New cells lay their rows out now, so they draw on this frame rather
       // than a frame or two late, as they would sliding in with a Space.
       table.layoutSubtreeIfNeeded()
-      if bandRow != nil || line.superview != nil, !isDropTargeted { clearFeedback() }
+      if bandView != nil || line.superview != nil, !isDropTargeted { clearFeedback() }
       reportOverflow()
     }
 
@@ -254,9 +258,8 @@ struct TabListTable: NSViewRepresentable {
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-      let rowView = TabListRowView()
-      rowView.showsBand = row == bandRow
-      return rowView
+      // A new row view never shows the band; the next move of a drag sets it.
+      TabListRowView()
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -311,7 +314,14 @@ struct TabListTable: NSViewRepresentable {
       let place = TabListDropPlace.place(
         rows: parent.dropRows, over: index, fraction: fraction, leading: point.x < table.bounds.midX,
         dragged: dragged, draggedRow: draggedRow)
-      return parent.target(place, item, draggedRow).map { (item, place, $0) }
+      // Working out a gap's place walks Today's rows, so it's done once per
+      // place and item rather than on every move.
+      if let cached = lastTarget, cached.place == place, cached.item == item {
+        return cached.target.map { (item, place, $0) }
+      }
+      let target = parent.target(place, item, draggedRow)
+      lastTarget = (place, item, target)
+      return target.map { (item, place, $0) }
     }
 
     func tableView(
@@ -369,11 +379,11 @@ struct TabListTable: NSViewRepresentable {
     }
 
     private func setBand(_ row: Int?) {
-      guard row != bandRow, let table else { return }
-      for index in [bandRow, row].compactMap({ $0 }) where index < table.numberOfRows {
-        (table.rowView(atRow: index, makeIfNecessary: false) as? TabListRowView)?.showsBand = index == row
-      }
-      bandRow = row
+      let view = row.flatMap { table?.rowView(atRow: $0, makeIfNecessary: false) as? TabListRowView }
+      guard view !== bandView else { return }
+      bandView?.showsBand = false
+      view?.showsBand = true
+      bandView = view
     }
 
     private func setSplit(_ split: TabListDropState.Split?) {
@@ -390,17 +400,14 @@ struct TabListTable: NSViewRepresentable {
         guard event.window === table.window, let row = pressedRow(event, in: table) else { return }
         let rect = table.rect(ofRow: row)
         let point = table.convert(event.locationInWindow, from: nil)
-        let kind = parent.pressKinds.indices.contains(row) ? parent.pressKinds[row] : .folder
+        guard parent.pressKinds.indices.contains(row) else { return }
+        let kind = parent.pressKinds[row]
         let effect = TabListPress.effect(
           of: kind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
           indent: parent.indents.indices.contains(row) ? parent.indents[row] : 0,
           control: event.modifierFlags.contains(.control), isRenaming: parent.renamingRow == row)
-        // A press on a row's button, with Control or in a rename field
-        // neither shrinks, selects nor drags the row.
-        if effect.shrinks || effect.selects != .none || kind == .folder,
-          !event.modifierFlags.contains(.control), parent.renamingRow != row
-        {
-          pressed = (row, event.locationInWindow)
+        if effect.drags {
+          pressed = (ids[row], event.locationInWindow)
         }
         if effect.shrinks {
           parent.press.id = ids[row]
@@ -415,7 +422,9 @@ struct TabListTable: NSViewRepresentable {
         else { return }
         self.pressed = nil
         if parent.press.id != nil { parent.press.id = nil }
-        beginDrag(of: pressed.row, with: event, in: table)
+        // The row as it's listed now, if it still is.
+        guard let row = ids.firstIndex(of: pressed.id) else { return }
+        beginDrag(of: row, with: event, in: table)
       case .leftMouseUp:
         pressed = nil
         if parent.press.id != nil { parent.press.id = nil }

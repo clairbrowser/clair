@@ -1061,9 +1061,9 @@ struct TabList: View {
     /// The row as a press sees it (migrate-sidebar-to-appkit D8).
     var pressKind: TabListPress.RowKind {
       switch self {
-      case .pinned(.pin): .pinnedTab
+      case .pinned(.pin(let pin, _)): .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin))
       case .pinned(.split): .pinnedSplit
-      case .pinned(.folder): .folder
+      case .pinned(.folder(let folder)): .folder(showsClose: PinsLogic.hasOpenTabs(folder))
       case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? TodayDivider.height : 0)
       case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: .todaySplit
       case .tab(let tab): .todayTab(showsSpeaker: tab.isAudible || tab.isMuted)
@@ -1088,14 +1088,16 @@ struct TabList: View {
       }
     }
 
-    /// Whether `rename` is one of the row's.
-    func isRenamed(by rename: RowRename?, panes: [TabID]) -> Bool {
+    /// Whether `rename` is one of the row's: for a Today row, of its panes'
+    /// tabs, or of the pins whose pages they are.
+    func isRenamed(by rename: RowRename?, panes: [TabID], panePins: [PinID]) -> Bool {
       guard let row = rename?.row else { return false }
       switch (self, row) {
       case (.pinned(.pin(let pin, _)), .pin(let pinID)): return pin.pinID == pinID
       case (.pinned(.split(let split, _)), .pin(let pinID)): return split.pins.contains { $0.pinID == pinID }
       case (.pinned(.folder(let folder)), .folder(let folderID)): return folder.folderID == folderID
       case (.tab, .tab(let tabID)): return panes.contains(tabID)
+      case (.tab, .pin(let pinID)): return panePins.contains(pinID)
       default: return false
       }
     }
@@ -1124,9 +1126,12 @@ struct TabList: View {
       pressKinds: listItems.map(\.pressKind),
       indents: listItems.map(\.indent),
       renamingRow: listItems.firstIndex { item in
-        guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: []) }
+        guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: [], panePins: []) }
         let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] }
-        return item.isRenamed(by: renaming, panes: panes ?? [tab.tabID])
+          ?? [tab.tabID]
+        // A Today split's pane holding a pinned tab's page renames the pin.
+        return item.isRenamed(
+          by: renaming, panes: panes, panePins: panes.compactMap { model.pin(ofTab: $0)?.pinID })
       },
       row: { index in
         AnyView(cell(listItems[index], peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
@@ -1559,6 +1564,8 @@ struct TabRow: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(shownTitle)
+    // The press that selects is the table's; VoiceOver selects here.
+    .accessibilityAction { actions?.activate(tab: tab.tabID) }
     .accessibilityIdentifier("clair.tabRow")
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }

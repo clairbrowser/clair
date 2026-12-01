@@ -216,7 +216,7 @@ struct TabListDropPlaceTests {
 struct TabListPressTests {
   /// A row as wide as Arc's sidebar.
   private let size = CGSize(width: 228, height: TabRow.pitch)
-  private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row)
+  private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
 
   private func effect(
     _ kind: TabListPress.RowKind, x: CGFloat, y: CGFloat = 20, indent: CGFloat = 0, control: Bool = false,
@@ -233,17 +233,17 @@ struct TabListPressTests {
   }
 
   @Test func aPinnedTabShrinksAndSelects() {
-    #expect(effect(.pinnedTab, x: 40) == selectsAndShrinks)
-    #expect(effect(.pinnedTab, x: 60, indent: FolderRow.indent) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: 40) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: 60, indent: FolderRow.indent) == selectsAndShrinks)
   }
 
   @Test func theTrailingButtonTakesItsPress() {
     // The close or − button: 26 pt, 5 pt from the pill's end, 8 pt in.
-    for kind in [TabListPress.RowKind.todayTab(showsSpeaker: false), .pinnedTab, .pinnedSplit] {
+    for kind in [TabListPress.RowKind.todayTab(showsSpeaker: false), .pinnedTab(navigated: false), .pinnedSplit] {
       #expect(effect(kind, x: 228 - 8 - 5 - 13) == TabListPress.Effect())
       #expect(effect(kind, x: 228 - 8 - 2) == TabListPress.Effect())
     }
-    #expect(effect(.pinnedTab, x: 228 - 8 - 5 - 26 - 2) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: 228 - 8 - 5 - 26 - 2) == selectsAndShrinks)
   }
 
   @Test func theSpeakerTakesItsPressWhileItShows() {
@@ -255,16 +255,28 @@ struct TabListPressTests {
   }
 
   @Test func aSplitsChipIsTheHalfUnderThePress() {
-    #expect(effect(.todaySplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0)))
-    #expect(effect(.todaySplit, x: 140) == TabListPress.Effect(shrinks: true, selects: .chip(1)))
-    #expect(effect(.pinnedSplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0)))
+    #expect(effect(.todaySplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
+    #expect(effect(.todaySplit, x: 140) == TabListPress.Effect(shrinks: true, selects: .chip(1), drags: true))
+    #expect(effect(.pinnedSplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
     // Each Today chip's × at its trailing end.
     #expect(effect(.todaySplit, x: 228 - 8 - 4 - 10) == TabListPress.Effect())
     #expect(effect(.todaySplit, x: 114 - 1.5 - 10) == TabListPress.Effect())
   }
 
-  @Test func aFolderNeitherShrinksNorSelects() {
-    #expect(effect(.folder, x: 60) == TabListPress.Effect())
+  @Test func aFolderNeitherShrinksNorSelectsButDrags() {
+    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true))
+    // Close This Folder takes its press; without it, the row's end drags.
+    #expect(effect(.folder(showsClose: true), x: 228 - 8 - 5 - 13) == TabListPress.Effect())
+    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true))
+  }
+
+  @Test func backToPinnedURLTakesItsPress() {
+    // A navigated-away pin's icon is a 38 pt button from 10 pt before it.
+    let icon: CGFloat = 8 + 9 + 9
+    #expect(effect(.pinnedTab(navigated: true), x: icon) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true), x: 8 + 9 - 10 + 37) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true), x: 120) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: icon) == selectsAndShrinks)
   }
 
   @Test func newTabShrinksAndActsOnRelease() {
@@ -280,7 +292,7 @@ struct TabListPressTests {
 
   @Test func controlARenameOrAPressOutsideDoNothing() {
     #expect(effect(.todayTab(showsSpeaker: false), x: 40, control: true) == TabListPress.Effect())
-    #expect(effect(.pinnedTab, x: 40, renaming: true) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: false), x: 40, renaming: true) == TabListPress.Effect())
     #expect(effect(.todayTab(showsSpeaker: false), x: -2) == TabListPress.Effect())
     #expect(effect(.todayTab(showsSpeaker: false), x: 40, y: 60) == TabListPress.Effect())
   }
