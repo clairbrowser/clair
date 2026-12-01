@@ -38,7 +38,7 @@ Building and running have different requirements: Clair runs on macOS 15.6 or la
 | macOS SDK | The newest released SDK that Chromium's linker can read, passed with `-s`: for now the newest 26.x, since the linker can't read the macOS 27 SDK that Xcode 27 ships. The Command Line Tools include a 26.x SDK (`/Library/Developer/CommandLineTools/SDKs/`) | Xcode's own |
 | Other tools | Python 3.13 with `pip3 install PySocks httplib2`, and `brew install go ninja coreutils esbuild typescript zstd quilt` | none |
 
-`engine.yml` picks the newest installed SDK of the major version in `engine/macos-sdk-major` itself, and `configure` refuses any other, since the engine key covers that file; to move the engine to a new SDK major version, change it. On the owner's Mac, `.github/workflows/runner-check.yml` checks the Xcode version, the Metal toolchain, the SDK, Python and the Homebrew tools, and warns when free disk is low. Software Update can replace the Command Line Tools' SDKs; when the SDK changes, the engine build deletes `out/Default` and compiles from scratch. A clean engine build takes about 4 hours on an M1 Pro (see [Engine build times](#engine-build-times)).
+`engine.yml` picks the newest installed SDK of the major version in `engine/macos-sdk-major` itself, and `configure` refuses any other, since the engine key covers that file; to move the engine to a new SDK major version, change it. On the owner's Mac, where the runner runs as its own account (see [The self-hosted runner](runner.md)), `.github/workflows/runner-check.yml` checks the Xcode version, the Metal toolchain, the SDK, Python and the Homebrew tools, and warns when free disk is low. Software Update can replace the Command Line Tools' SDKs; when the SDK changes, the engine build deletes `out/Default` and compiles from scratch. A clean engine build takes about 4 hours on an M1 Pro (see [Engine build times](#engine-build-times)).
 
 GitHub's `macos-26` runner image has Xcode 26.6 at most, so CI jobs that build `ClairUI` use the `xcode-27` image (a public preview).
 
@@ -176,7 +176,7 @@ gh run list --workflow engine.yml --limit 1   # gives the run ID
 gh run view <run ID> --log
 ```
 
-The owner's Mac doesn't fetch Chromium by hand, because that's left to `engine.yml`. To write a patch there, read the engine workspace without changing it: the `build/` folder of the self-hosted runner's workspace, which a development machine sees through a read-only share. Diff against `build/base`, the source before Clair's patches. `build/src` has had name and domain substitution applied, so its context lines won't match.
+The owner's Mac doesn't fetch Chromium by hand, because that's left to `engine.yml`. To write a patch there, read the engine workspace without changing it: the `build/` folder of the self-hosted runner's workspace, `/Users/clair-runner/actions-runner.noindex/_work/clair/clair/build`, which the owner's account can read but not change (see [The self-hosted runner](runner.md)). Diff against `build/base`, the source before Clair's patches. `build/src` has had name and domain substitution applied, so its context lines won't match.
 
 ## Adding new source files: the overlay
 

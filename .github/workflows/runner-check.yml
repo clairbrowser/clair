@@ -38,6 +38,14 @@ jobs:
           echo "CPU: $(sysctl -n machdep.cpu.brand_string)"
           echo "Memory: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
           echo "User: $(whoami)"
+          # The runner runs as its own standard account, whose primary group
+          # isn't staff, so jobs can't read the owner's files (docs/runner.md).
+          groups="$(id -Gn)"
+          echo "Groups: $groups"
+          for group in admin staff; do
+            [[ " $groups " != *" $group "* ]] ||
+              fail "The runner's account is in the $group group (docs/runner.md)"
+          done
           echo "::endgroup::"
 
           echo "::group::Xcode"
