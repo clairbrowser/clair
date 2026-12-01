@@ -248,7 +248,7 @@ Until phase 8 the root is still `SidebarView`, and each AppKit section sits in i
 
 ### D16. Foundations, for the window
 
-New files go in `native/ClairUI/AppKit/`, none named for the sidebar:
+New files go in `native/ClairUI/` beside the others, with no new folder, and none is named for the sidebar:
 
 - **Observation.** A view reads the model in one `update()` and is called again when what it read changes, with `withObservationTracking` re-armed after each change, as `BrowserRootView.observeModel` does. A helper holds the re-arming, coalesces changes into one update per run loop turn, and stops when the view leaves its window.
 - **Colors.** `SidebarFill`, `PinFill` and `IconColor` gain `NSColor` forms that resolve for a view's `effectiveAppearance`, with the same values; views redraw in `viewDidChangeEffectiveAppearance`. The SwiftUI forms stay while SwiftUI views use them.

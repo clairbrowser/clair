@@ -58,7 +58,7 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 
 ## 8. Phase 2: foundations and the comparison tooling
 
-- [ ] 8.1 Add `native/ClairUI/AppKit/` with the observation helper (D16) and confirm a new file there builds with no project edit. Verify with unit tests in CI: an update runs when a value it read changes, several changes in one turn give one update, and none runs once the view has left its window.
+- [ ] 8.1 Add the observation helper (D16) as a new file in `native/ClairUI/` and confirm it builds with no project edit. Verify with unit tests in CI: an update runs when a value it read changes, several changes in one turn give one update, and none runs once the view has left its window.
 - [ ] 8.2 Add the `NSColor` forms of `SidebarFill`, `PinFill` and `IconColor`, and the shared metrics namespace the SwiftUI views now read (D16). Verify with unit tests in CI that each `NSColor` equals its SwiftUI form in Light and Dark Mode, and that `ClairUI` builds with the views reading the namespace.
 - [ ] 8.3 Add the hover helper, the label helper, the menu builder (from `RowClickCatcher.CatcherView.menu`) and `TooltipCenter`'s entry for an `NSView` (D16). Verify with unit tests in CI for the menu builder's items of every kind, and by hand, in a scratch view shown in the test copy, that hover drops when the window stops being key, a label truncates as SwiftUI's does, and the tooltip shows after its delay.
 - [ ] 8.4 Add `IconButtonView` and its menu form (D16), and make `IconButton` and `IconMenu` wrappers around them. Verify by hand that every icon button in the sidebar and the page toolbar looks and behaves as on `main`: at rest, hovered, pressed, disabled, and dimmed while the window isn't key, in Light and Dark Mode.
