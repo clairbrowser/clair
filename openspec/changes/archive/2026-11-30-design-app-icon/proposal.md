@@ -2,7 +2,7 @@
 
 ## Why
 
-The C-cut twilight sun (`cut-sky-into-c`) is flat vector shapes on the system tile, and in the Dock it looks like a cheap sticker next to macOS's own Liquid Glass icons. On 2026-11-30 the owner explored glass versions on the concept page and in Icon Composer, and chose a round 17 variant: the twilight disc with a white glass C and a small glass sun in its counter, the C thin enough and far enough from the sun that the dawn colours still show at small Dock sizes. They saved it in Icon Composer as `Clair-round17-orb-smaller-10-C110.icon`.
+The C-cut twilight sun is flat vector shapes on the system tile, and in the Dock it looks like a cheap sticker next to macOS's own Liquid Glass icons. On 2026-11-30 the owner explored glass versions on the concept page and in Icon Composer, and chose a round 17 variant: the twilight disc with a white glass C and a small glass sun in its counter, the C thin enough and far enough from the sun that the dawn colours still show at small Dock sizes. They saved it in Icon Composer as `Clair-round17-orb-smaller-10-C110.icon`.
 
 ## What Changes
 

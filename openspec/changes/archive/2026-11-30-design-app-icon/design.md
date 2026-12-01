@@ -2,9 +2,9 @@
 
 ## Context
 
-`resources/icon/make_layers.py` draws every vector form of the mark from one geometry, mirrored by `geometry.svg`. Until now that was the twilight sun cut into a C, with a sea of lines and per-size variants of the sea for small in-app logos (archived change `cut-sky-into-c`). Both of its layers were flat.
+`resources/icon/make_layers.py` draws every vector form of the mark from one geometry, mirrored by `geometry.svg`. Until now that was a flat twilight sun cut into a C, with a sea of lines and per-size variants of the sea for small in-app logos.
 
-The new mark comes from the owner's concept explorations (round 17 on the concept page, then a series of variants in `~/Downloads/clair-icon-concepts/`), finished in Icon Composer as `Clair-round17-orb-smaller-10-C110.icon`.
+The new mark comes from the owner's concept explorations, rendered with Icon Composer on the owner's private concept page <https://claude.ai/artifact/VSXBfQrCumh1cgcbsYaE9a> (round 17, then a series of variants of it), finished in Icon Composer as `Clair-round17-orb-smaller-10-C110.icon`.
 
 ## Goals / Non-Goals
 
@@ -43,6 +43,21 @@ The C and the sun share a centre 0.025 radii (10 px) right of the disc's (`C_DX`
 ### D4. Vector icons and WebUI
 
 The Chromium vector icons are the one-colour mark (and, for `product_refresh`, the colour mark with a white C), and WebUI's inline `chrome-product` icon is the one-colour mark on a 24 px canvas, whose path both logo patches carry. The C and the sun don't overlap, so the patches' even-odd fill draws them unchanged.
+
+### D5. Build-time compile and the macOS 15 fallback
+
+`./build.sh prepare` runs `engine/steps/compile-icon.sh <AppIcon.icon> <out-dir>`, which calls `xcrun actool` with `AppIcon` as the app icon, the macOS platform and a minimum deployment target of 15.6. `actool` writes `Assets.car` and `AppIcon.icns`, renamed to `app.icns`, and `engine/steps/replace-icon-resources.sh` copies both into `chrome/app/theme/chromium/mac/`, where Chromium's `app-Info.plist` names them (`CFBundleIconFile = app.icns`, `CFBundleIconName = AppIcon`). Nothing compiled is committed, so the `.icon` source stays the single truth.
+
+`actool`'s output also covers macOS 15: `Assets.car` holds pre-Tahoe images of the light, dark and tintable appearances, and the `.icns` holds the light appearance on the system's light tile at 16 and 128 px, 1x and 2x. So macOS 15.6 shows a rendering of the same source, and Clair ships no hand-made fallback; a committed fallback iconset was considered and rejected, as it adds tooling and files for a difference that only shows at 16 and 32 px on macOS 15. Icon Composer can't vary the artwork by size, so the app icon is one design at every size.
+
+### D6. Replaced Chromium files and the wordmark
+
+`resources/icon/product-logos.txt` lists every Chromium file Clair replaces, with its source and size; the list started from Helium's `resources/helium_resources.txt`, checked against Chromium's tree, without Linux-only paths. `scripts/render-icon-images.sh` renders its PNGs with `rsvg-convert` on the development machine, and they are committed, since they change only when the artwork does. The resource-replacement step copies every entry over its Chromium file, and `prepare` fails, naming the path, if a destination no longer exists.
+
+- **Colour:** `chrome/app/theme/chromium/product_logo_{16,24,48,64,128,256}.png`, `product_logo.svg`, and the `default_{100,200}_percent` `product_logo_{16,32}.png`, from `logo.svg`.
+- **One colour:** `product_logo_22_mono.png` from `logo-mono.svg` (`#222222`, the near-black of Chromium's mono logo), and WebUI's Dark Mode logo `ui/webui/resources/images/chrome_logo_dark.svg` from `logo-mono-white.svg`.
+- **Wordmark:** `components/resources/default_{100,200}_percent/chromium/product_logo{,_white}.png` from `wordmark.svg` and `wordmark-white.svg`, which `make_wordmark.py` writes on Chromium's 171×32 canvas: the colour mark, 28 px across, then "Clair" in Albert Sans Medium (SIL Open Font License 1.1) converted to outlines with `fontTools`, in `#4A4741` or white. The font is fetched when the wordmark is regenerated and isn't committed.
+- **Vector icons:** the nine `.icon` files of D4, which Chromium compiles into C++, so a malformed file fails the build. The WebUI browser's own `chrome-product` definitions in `chrome/browser/resources/webui_browser/icons.html.ts` belong to the experimental WebUI browser, which Clair doesn't ship, and stay as they are.
 
 ## Risks / Trade-offs
 
