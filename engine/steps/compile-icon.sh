@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compiles Clair's Icon Composer document into the two files Chromium's macOS
-# bundle takes its icon from (design D3 and D4 of the design-app-icon change).
+# bundle takes its icon from (design D5 of the design-app-icon change).
 #
 #   compile-icon.sh resources/icon/AppIcon.icon out/
 #     ->  out/Assets.car   asset catalog: macOS 26 appearances plus pre-Tahoe images
