@@ -77,6 +77,8 @@ gh workflow run release-secrets-check.yml
 | Read its logs | `ls -t /Users/clair-runner/actions-runner.noindex/_diag/` (job logs are on GitHub) |
 | Work in its folder | `sudo -u clair-runner -i` |
 
+Restart or stop it only while `status` shows it isn't busy: either one cancels a running job, and a release cancelled before its cleanup leaves its signing keychain in the account's keychain search list. The runner empties its temporary folder, where release jobs keep their decoded keys, before it starts the next job.
+
 The runner updates itself. It's offline while the Mac sleeps, and after a restart until the disk is unlocked.
 
 ## Removing the runner
