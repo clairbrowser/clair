@@ -346,12 +346,16 @@ stage_configure() {
   cd "$_src_dir"
 
   # Use Homebrew's esbuild in place of the prebuilt binary removed by pruning.
-  local esbuild_version esbuild_module
+  # Its module is read and installed with the tree's own Node and npm, the
+  # [nodejs] download in engine/downloads-arm64.ini, so the build needs no
+  # Node on PATH.
+  local esbuild_version esbuild_module node_bin
   esbuild_version="$(esbuild --version)"
   esbuild_module="$_root_dir/build/esbuild-node/node_modules/esbuild"
+  node_bin="$_src_dir/third_party/node/mac_arm64/node-darwin-arm64/bin"
   if [[ ! -f "$esbuild_module/package.json" ]] ||
-      [[ "$(node -p 'require(process.argv[1]).version' "$esbuild_module/package.json")" != "$esbuild_version" ]]; then
-    npm install --prefix "$_root_dir/build/esbuild-node" --no-save --package-lock=false \
+      [[ "$("$node_bin/node" -p 'require(process.argv[1]).version' "$esbuild_module/package.json")" != "$esbuild_version" ]]; then
+    PATH="$node_bin:$PATH" "$node_bin/npm" install --prefix "$_root_dir/build/esbuild-node" --no-save --package-lock=false \
       --no-bin-links --ignore-scripts --omit=optional --no-audit --no-fund "esbuild@$esbuild_version"
   fi
   rm -rf third_party/devtools-frontend/src/node_modules/esbuild
