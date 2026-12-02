@@ -2,6 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import ClairHost
 import Foundation
 import Testing
@@ -446,5 +447,270 @@ struct FakeBrowserTests {
     browser.goBack()
     #expect(window.calls.last == "closed")
     #expect(browser.commands.isEmpty)
+  }
+
+  // MARK: Bookmarks (add-bookmarks-menu design D3)
+
+  @Test func bookmarkFoldersStartWithOtherBookmarksDepthFirst() {
+    let browser = FakeBrowser()
+    let store = browser.host.bookmarks
+    store.add("In the bar", url: "https://bar.example/", in: FakeBookmarkStore.barID)
+    store.addFolder("In the bar too", in: FakeBookmarkStore.barID)
+    let reading = store.addFolder("Reading")
+    store.add("Article", url: "https://article.example/", in: reading)
+    store.addFolder("Later", in: reading)
+    store.addFolder("Recipes")
+
+    #expect(browser.bookmarkFolders.map(\.title) == ["Other bookmarks", "Reading", "Later", "Recipes"])
+    #expect(browser.bookmarkFolders.map(\.depth) == [0, 1, 2, 1])
+    #expect(browser.bookmarkFolders.first?.folderID == FakeBookmarkStore.otherID)
+  }
+
+  @Test func updatingABookmarkRenamesAndMovesIt() {
+    let browser = FakeBrowser()
+    let store = browser.host.bookmarks
+    let reading = store.addFolder("Reading")
+    let id = store.add("Example", url: "https://example.com/")
+    store.add("Other", url: "https://other.example/", in: reading)
+
+    browser.updateBookmark(id, title: "Renamed", folder: reading)
+    #expect(store.bookmark(id)?.title == "Renamed")
+    #expect(store.bookmark(id)?.folderID == reading)
+    #expect(store.titles(in: reading) == ["Other", "Renamed"])
+
+    // Saving into the folder it's in keeps its place.
+    browser.updateBookmark(id, title: "Again", folder: reading)
+    #expect(store.titles(in: reading) == ["Other", "Again"])
+
+    // A folder that isn't Other Bookmarks' leaves it where it is.
+    browser.updateBookmark(id, title: "Again", folder: FakeBookmarkStore.barID)
+    #expect(store.bookmark(id)?.folderID == reading)
+  }
+
+  @Test func anEmptyTitleBecomesThePagesTitle() {
+    let browser = FakeBrowser()
+    let store = browser.host.bookmarks
+    let shown = store.add("Shown", url: "https://example.com/")
+    let elsewhere = store.add("Elsewhere", url: "https://elsewhere.example/")
+    browser.addTab(title: "Example Domain", url: "https://example.com/")
+
+    browser.updateBookmark(shown, title: "", folder: FakeBookmarkStore.otherID)
+    browser.updateBookmark(elsewhere, title: "", folder: FakeBookmarkStore.otherID)
+    #expect(store.bookmark(shown)?.title == "Example Domain")
+    #expect(store.bookmark(elsewhere)?.title == "https://elsewhere.example/")
+  }
+
+  @Test func removingABookmarkDeletesIt() {
+    let browser = FakeBrowser()
+    let store = browser.host.bookmarks
+    let id = store.add("Example", url: "https://example.com/")
+    browser.removeBookmark(id)
+    #expect(store.bookmark(id) == nil)
+    #expect(store.titles(in: FakeBookmarkStore.otherID).isEmpty)
+  }
+
+  @Test func unknownBookmarkIDsDoNothing() {
+    let browser = FakeBrowser()
+    let store = browser.host.bookmarks
+    let id = store.add("Example", url: "https://example.com/")
+    let folder = store.addFolder("Folder")
+    browser.removeBookmark(id)
+    browser.updateBookmark(id, title: "Back", folder: FakeBookmarkStore.otherID)
+    browser.removeBookmark(id)
+    // A folder isn't a bookmark.
+    browser.updateBookmark(folder, title: "Renamed", folder: FakeBookmarkStore.otherID)
+    browser.removeBookmark(folder)
+
+    #expect(store.titles(in: FakeBookmarkStore.otherID) == ["Folder"])
+    #expect(store.commands.count == 5)
+  }
+
+  @Test func newFoldersGoAtTheEndOfOtherBookmarks() {
+    let browser = FakeBrowser()
+    let store = browser.host.bookmarks
+    let reading = store.addFolder("Reading")
+    store.add("Example", url: "https://example.com/")
+
+    let recipes = browser.addBookmarkFolder("  Recipes ")
+    #expect(recipes != ClairBookmarkFolderIDNone)
+    #expect(store.titles(in: FakeBookmarkStore.otherID) == ["Reading", "Example", "Recipes"])
+    #expect(browser.bookmarkFolders.map(\.folderID) == [FakeBookmarkStore.otherID, reading, recipes])
+    #expect(browser.addBookmarkFolder("   ") == ClairBookmarkFolderIDNone)
+  }
+}
+
+// MARK: Folders (add-tab-folders design D1 to D3, D7 to D9)
+
+@MainActor
+struct FakeFolderTests {
+  @Test func foldersAreItemsOfTheirSpace() {
+    let host = FakeHost()
+    let observer = RecordingSpacesObserver()
+    host.addObserver(observer)
+    host.addPin(url: "https://mail.example/", title: "Mail")
+    let docs = host.addFolder("Docs")
+    host.addPin(url: "https://spec.example/", title: "Spec", folder: docs)
+    host.addPin(url: "https://plan.example/", title: "Plan", folder: docs)
+    let items = host.pinnedItems(inSpace: FakeHost.homeID)
+    #expect(items.map { $0.pin?.title ?? $0.folder?.name ?? "" } == ["Mail", "Docs"])
+    #expect(items[1].folder.map { PinsLogic.pins(of: $0).map(\.title) } == ["Spec", "Plan"])
+    #expect(items[1].folder.map { PinsLogic.pins(of: $0) }?.allSatisfy { $0.folderID == docs } == true)
+    #expect(observer.calls.last == "pins \(FakeHost.homeID) Mail,[Docs: Spec,Plan]")
+    // Every pinned tab of the Space, in the sidebar's order.
+    #expect(host.pins(inSpace: FakeHost.homeID).map(\.title) == ["Mail", "Spec", "Plan"])
+  }
+
+  @Test func pinsGoIntoAndOutOfFoldersByPlace() {
+    let browser = FakeBrowser()
+    let host = browser.host
+    let docs = host.addFolder("Docs")
+    let spec = browser.addTab(title: "Spec", url: "https://spec.example/")
+    host.pin(tab: spec.tabID, inFolder: docs, at: 0)
+    #expect(host.pinRecords(inFolder: docs).map(\.title) == ["Spec"])
+    let pinID = host.pinRecords(inFolder: docs)[0].id
+    host.movePin(pinID, toSpace: FakeHost.homeID, folder: nil, at: 0)
+    #expect(host.pinRecords(inFolder: docs).isEmpty)
+    #expect(host.pinnedItems(inSpace: FakeHost.homeID).first?.pin?.title == "Spec")
+    // A folder of another Space is ignored.
+    let work = host.addSpaces("Work")[0]
+    let other = host.addFolder("Other", inSpace: work)
+    host.movePin(pinID, toSpace: FakeHost.homeID, folder: other, at: 0)
+    #expect(host.pinRecords(inFolder: other).isEmpty)
+  }
+
+  @Test func eachFolderRemembersWhetherItsOpen() {
+    let host = FakeHost()
+    let docs = host.addFolder("Docs")
+    #expect(host.pinnedItems(inSpace: FakeHost.homeID)[0].folder?.isOpen == true)
+    host.setFolder(docs, open: false)
+    #expect(host.pinnedItems(inSpace: FakeHost.homeID)[0].folder?.isOpen == false)
+  }
+
+  @Test func aClosedFoldersUnopenedTabsArentRows() {
+    let browser = FakeBrowser()
+    let host = browser.host
+    let p = host.addPin(url: "https://p.example/", title: "P")
+    let docs = host.addFolder("Docs", open: false)
+    let s = host.addPin(url: "https://s.example/", title: "S", folder: docs)
+    let x = browser.addTab(title: "X")
+    browser.openPin(p)
+    let pTab = host.boundTab(of: p)?.tabID ?? ClairTabIDNone
+    #expect(browser.openRows == [pTab, x.tabID])
+    // Once its page is open, it's a row, selected or not.
+    browser.openPin(s)
+    let sTab = host.boundTab(of: s)?.tabID ?? ClairTabIDNone
+    browser.activate(tab: x.tabID)
+    #expect(browser.openRows == [pTab, sTab, x.tabID])
+  }
+
+  @Test func turningAFolderIntoASpaceMovesItsPins() {
+    let host = FakeHost()
+    let trip = host.addFolder("Trip")
+    host.addPin(url: "https://flights.example/", title: "Flights", folder: trip)
+    let spaceID = host.turnFolderIntoSpace(trip)
+    #expect(spaceID != nil)
+    #expect(host.spaces.last?.name == "Trip")
+    #expect(host.pinnedItems(inSpace: spaceID ?? "").map { $0.pin?.title } == ["Flights"])
+    #expect(host.folderRecord(trip) == nil)
+  }
+
+  @Test func aRemovedPinComesBackIntoItsFolderWhileItExists() {
+    let host = FakeHost()
+    let docs = host.addFolder("Docs")
+    let spec = host.addPin(url: "https://spec.example/", title: "Spec", folder: docs)
+    host.addPin(url: "https://plan.example/", title: "Plan", folder: docs)
+    host.removePin(spec)
+    host.restoreRemovedPin()
+    #expect(host.pinRecords(inFolder: docs).map(\.title) == ["Spec", "Plan"])
+    host.removePin(spec)
+    host.deleteFolder(docs)
+    host.restoreRemovedPin()
+    #expect(host.pinnedItems(inSpace: FakeHost.homeID).last?.pin?.title == "Spec")
+  }
+
+  @Test func deletingASpaceRemovesItsFolders() {
+    let host = FakeHost()
+    let work = host.addSpaces("Work")[0]
+    host.addFolder("Docs", inSpace: work)
+    host.deleteSpace(work)
+    #expect(host.folderRecords(inSpace: work).isEmpty)
+  }
+}
+
+/// The tab switcher's calls (add-tab-switcher-and-tabs-menu D1, D4).
+@MainActor
+struct FakeSwitcherCallTests {
+  @Test func showingATabOfAnotherSpaceShowsTheSpaceFirst() {
+    let host = FakeHost()
+    let work = host.addSpaces("Work")[0]
+    let browser = FakeBrowser(host: host)
+    let window = RecordingWindow()
+    browser.clairWindow = window
+    let mail = browser.addTab(title: "Mail")
+    browser.showSpace(work)
+    let recipes = browser.addTab(title: "Recipes")
+    let before = window.calls.count
+    browser.show(tab: mail.tabID)
+    #expect(browser.shownSpaceID == FakeHost.homeID)
+    #expect(browser.activeTabID == mail.tabID)
+    #expect(Array(window.calls[before...]) == ["space \(FakeHost.homeID) from \(work)", "active \(mail.tabID)"])
+    #expect(recipes.spaceID == work)
+  }
+
+  @Test func showingATabWithAPeekShowsThePeek() {
+    let browser = FakeBrowser()
+    let docs = browser.addTab(title: "Docs")
+    let peek = browser.openPeek(of: docs.tabID, title: "Peek")!
+    browser.addTab(title: "Mail")
+    browser.show(tab: docs.tabID)
+    #expect(browser.activeTabID == peek.tabID)
+  }
+
+  @Test func showingASplitsPaneShowsTheSplit() {
+    let browser = FakeBrowser()
+    let news = browser.addTab(title: "News")
+    let docs = browser.addTab(title: "Docs")
+    browser.makeSplit(news.tabID, with: docs.tabID)
+    browser.activate(tab: news.tabID)
+    browser.addTab(title: "Mail")
+    browser.show(tab: docs.tabID)
+    #expect(browser.commands.contains("showSplit \(docs.tabID)"))
+    // The pane focused last.
+    #expect(browser.activeTabID == news.tabID)
+  }
+
+  @Test func showingAFavoriteKeepsTheShownSpace() {
+    let host = FakeHost()
+    let mail = host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
+    let browser = FakeBrowser(host: host)
+    browser.addTab(title: "Docs")
+    browser.openPin(mail)
+    let favorite = host.boundTab(of: mail)!.tabID
+    browser.addTab(title: "News")
+    browser.show(tab: favorite)
+    #expect(browser.activeTabID == favorite)
+    #expect(browser.shownSpaceID == FakeHost.homeID)
+  }
+
+  @Test func showingAnUnknownTabDoesNothing() {
+    let browser = FakeBrowser()
+    let docs = browser.addTab(title: "Docs")
+    browser.show(tab: 999)
+    #expect(browser.activeTabID == docs.tabID)
+  }
+
+  @Test func previewsAreNilUntilATestSetsThem() {
+    let browser = FakeBrowser()
+    let docs = browser.addTab(title: "Docs")
+    var got: [NSImage?] = []
+    browser.requestPreview(of: docs.tabID, size: NSSize(width: 157.5, height: 105)) { got.append($0) }
+    let image = NSImage(size: NSSize(width: 4, height: 4))
+    browser.host.previews[docs.tabID] = image
+    browser.requestPreview(of: docs.tabID, size: NSSize(width: 157.5, height: 105)) { got.append($0) }
+    browser.requestPreview(of: 999, size: NSSize(width: 157.5, height: 105)) { got.append($0) }
+    #expect(got.count == 3)
+    #expect(got[0] == nil)
+    #expect(got[1] === image)
+    #expect(got[2] == nil)
   }
 }

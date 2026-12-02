@@ -40,6 +40,20 @@ protocol PinActions: AnyObject {
   func dismissFavoritesHint()
   /// A row or tile dropped somewhere it moves to.
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget)
+
+  // Folders (add-tab-folders design D4, D6 to D8, D11); New Folder is a
+  // SpaceActions call.
+  /// Tabs › New Folder…: asks for the name first.
+  func newFolderWithDialog()
+  /// A click on the folder's row.
+  func toggleFolder(_ folderID: FolderID)
+  /// Close This Folder.
+  func closeTabs(inFolder folderID: FolderID)
+  func turnFolderIntoSpace(_ folderID: FolderID)
+  func duplicateFolder(_ folderID: FolderID)
+  func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID)
+  /// Asks first when it has tabs.
+  func deleteFolder(_ folderID: FolderID)
 }
 
 // MARK: Dragging between sections (design D5, D11)
@@ -48,15 +62,21 @@ protocol PinActions: AnyObject {
 enum SidebarDragItem: Equatable {
   case tab(TabID)
   case pin(PinID)
+  /// A folder, which moves only within its Space's pinned section
+  /// (add-tab-folders D4).
+  case folder(FolderID)
 
   /// Its own type, so a page's text or link dropped on the sidebar is
-  /// ignored.
-  static let type = UTType(exportedAs: "dev.joshuapark.clair.sidebar-item", conformingTo: .data)
+  /// ignored. It's text, which `package.sh` declares too: a list row dragged
+  /// with a type that's only data carries a file promise instead, which no
+  /// drop outside the list, such as the favorites, accepts.
+  static let type = UTType(exportedAs: "com.clairbrowser.clair.sidebar-item", conformingTo: .utf8PlainText)
 
   var payload: String {
     switch self {
     case .tab(let tabID): "tab:\(tabID)"
     case .pin(let pinID): "pin:\(pinID)"
+    case .folder(let folderID): "folder:\(folderID)"
     }
   }
 
@@ -65,6 +85,8 @@ enum SidebarDragItem: Equatable {
       self = .tab(tabID)
     } else if payload.hasPrefix("pin:") {
       self = .pin(String(payload.dropFirst(4)))
+    } else if payload.hasPrefix("folder:") {
+      self = .folder(String(payload.dropFirst(7)))
     } else {
       return nil
     }
@@ -96,9 +118,44 @@ enum SidebarDragItem: Equatable {
 
 /// Where a dragged row or tile lands.
 enum SidebarDropTarget: Equatable {
+  /// At this index among the Space's pinned items, pinned tabs and folders.
   case pinned(Int)
+  /// At this index among a folder's pinned tabs (add-tab-folders D4, D5).
+  case folder(FolderID, Int)
   case today(Int)
   case favorites(Int)
+  /// On the middle of a tab's row, the Today tab's (`.tab`) or the pinned
+  /// tab's (`.pin`): a split of the two, the dropped tab on `side`
+  /// (migrate-sidebar-to-appkit D9).
+  case split(onto: SidebarDragItem, side: SplitSide)
+}
+
+/// Takes a row or tile dropped on a view for one place, such as the Space
+/// header for the end of the pinned section: a move, so the pointer shows no
+/// "+".
+struct PinningDropDelegate: DropDelegate {
+  let isEnabled: Bool
+  let target: SidebarDropTarget
+  @Binding var isTargeted: Bool
+  weak var actions: (any SidebarActions)?
+
+  func validateDrop(info: DropInfo) -> Bool { isEnabled }
+
+  func dropEntered(info: DropInfo) { isTargeted = true }
+
+  func dropExited(info: DropInfo) { isTargeted = false }
+
+  func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+  func performDrop(info: DropInfo) -> Bool {
+    isTargeted = false
+    let actions = actions
+    let target = target
+    SidebarDragItem.load(from: info.itemProviders(for: [SidebarDragItem.type])) { item in
+      actions?.drop(item, on: target)
+    }
+    return true
+  }
 }
 
 // MARK: Favorites (favorites spec, design D11)
@@ -116,19 +173,28 @@ struct FavoritesGrid: View {
   @State private var dropIndex: Int?
 
   var body: some View {
-    let favorites = model.favorites
+    // A favorited split is one tile (add-split-view D10).
+    let favorites = model.favoriteItems
     let room = dropIndex.map { min($0, favorites.count) }
     let layout = FavoritesLayout(count: favorites.count + (room == nil ? 0 : 1), width: width)
     let highlighted = model.highlightedTab
     ZStack(alignment: .topLeading) {
-      ForEach(Array(favorites.enumerated()), id: \.element.pinID) { index, pin in
+      ForEach(Array(favorites.enumerated()), id: \.offset) { index, item in
         let slot = room.map { index >= $0 ? index + 1 : index } ?? index
         let frame = layout.frame(of: slot)
-        FavoriteTile(
-          pin: pin, tab: model.tab(ofPin: pin), peek: peek(of: pin),
-          isSelected: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, isWindowKey: model.isWindowKey,
-          isShown: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, actions: actions
-        )
+        Group {
+          if let split = item.split {
+            SplitRows.favorite(split, model: model, actions: actions)
+              .onDrag { SidebarDragItem.pin(split.pins.first?.pinID ?? "").itemProvider() }
+          } else if let pin = item.pin {
+            FavoriteTile(
+              pin: pin, tab: model.tab(ofPin: pin), peek: peek(of: pin),
+              isSelected: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, isWindowKey: model.isWindowKey,
+              isShown: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, actions: actions
+            )
+          }
+        }
+        .id(PinsLogic.itemID(item))
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
       }
@@ -137,9 +203,14 @@ struct FavoritesGrid: View {
     .frame(height: layout.height, alignment: .topLeading)
     .animation(.snappy(duration: 0.15), value: room)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    .onDrop(of: [SidebarDragItem.type], delegate: FavoritesDropDelegate(layout: { [width] in
-      FavoritesLayout(count: favorites.count, width: width)
-    }, dropIndex: $dropIndex, actions: actions))
+    .overlay {
+      FavoritesDropArea(
+        slot: { [width] in FavoritesLayout(count: favorites.count, width: width).dropIndex(at: $0) },
+        tileSize: { [width] in FavoritesLayout(count: favorites.count + 1, width: width).frame(of: $0).size },
+        icons: { [model] in model.icons(of: $0) },
+        onTarget: { [$dropIndex] in $dropIndex.wrappedValue = $0 },
+        onDrop: { [actions] item, slot in actions?.drop(item, on: .favorites(slot)) })
+    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("clair.favorites")
   }
@@ -147,32 +218,6 @@ struct FavoritesGrid: View {
   private func peek(of pin: any ClairPin) -> (any ClairTab)? {
     guard let tab = model.tab(ofPin: pin), tab.peekID != ClairTabIDNone else { return nil }
     return model.pinTabs[tab.peekID]
-  }
-}
-
-/// Finds where a tile dropped on the grid goes.
-struct FavoritesDropDelegate: DropDelegate {
-  let layout: () -> FavoritesLayout
-  @Binding var dropIndex: Int?
-  weak var actions: (any SidebarActions)?
-
-  func dropUpdated(info: DropInfo) -> DropProposal? {
-    dropIndex = layout().dropIndex(at: info.location)
-    return DropProposal(operation: .move)
-  }
-
-  func dropExited(info: DropInfo) {
-    dropIndex = nil
-  }
-
-  func performDrop(info: DropInfo) -> Bool {
-    let index = layout().dropIndex(at: info.location)
-    dropIndex = nil
-    let actions = actions
-    SidebarDragItem.load(from: info.itemProviders(for: [SidebarDragItem.type])) { item in
-      actions?.drop(item, on: .favorites(index))
-    }
-    return true
   }
 }
 
@@ -233,9 +278,14 @@ struct FavoriteTile: View {
 
 /// The box where favorites go while a profile has none: a dashed accent
 /// border on a light accent tint, a star, "Drag to add Favorites" and a
-/// dismiss ×.
+/// dismiss ×. As the drop zone a drag opens once the box is gone
+/// (show-favorites-drop-zone D3), it has no ×, a fainter border and a faint
+/// white fill, and under the drag a solid border and faded contents, as in
+/// Arc.
 struct FavoritesHintBox: View {
+  let model: BrowserWindowModel
   weak var actions: (any SidebarActions)?
+  var isDropZone = false
 
   @State private var isTargeted = false
 
@@ -244,6 +294,10 @@ struct FavoritesHintBox: View {
   static let height: CGFloat = 94
   static let topInset: CGFloat = 8
   static let bottomInset: CGFloat = 11.5
+  /// How far above the drop zone a drag still counts as over it, as in
+  /// Arc, so the zone is targeted the moment it opens
+  /// (migrate-sidebar-to-appkit D13).
+  static let dropZoneOvershoot: CGFloat = 10
   static let title = "Drag to add Favorites"
   static let message = "Favorites keep your most used sites and apps close"
 
@@ -268,31 +322,63 @@ struct FavoritesHintBox: View {
       Spacer(minLength: 0)
     }
     .padding(.horizontal, 16)
+    // Arc fades the drop zone's contents to about half under the drag.
+    .opacity(isDropZone && isTargeted ? 0.5 : 1)
     .frame(maxWidth: .infinity)
     .frame(height: Self.height)
-    .background(Color.accentColor.opacity(isTargeted ? 0.16 : 0.08), in: .rect(cornerRadius: 12, style: .continuous))
+    .background(fill, in: .rect(cornerRadius: 12, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .strokeBorder(Color.accentColor.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        .strokeBorder(border, style: StrokeStyle(lineWidth: 1, dash: isDropZone && isTargeted ? [] : [4, 3]))
     }
     .overlay(alignment: .topTrailing) {
-      IconButton(systemImage: "xmark", help: "Dismiss", size: 22, glyphSize: 9, glyphWeight: .bold) {
-        actions?.dismissFavoritesHint()
+      if !isDropZone {
+        IconButton(systemImage: "xmark", help: "Dismiss", size: 22, glyphSize: 9, glyphWeight: .bold) {
+          actions?.dismissFavoritesHint()
+        }
+        .padding(4)
+        .accessibilityIdentifier("clair.favoritesHintDismiss")
       }
-      .padding(4)
-      .accessibilityIdentifier("clair.favoritesHintDismiss")
     }
-    .onDrop(of: [SidebarDragItem.type], isTargeted: $isTargeted) { providers in
-      let actions = actions
-      SidebarDragItem.load(from: providers) { item in actions?.drop(item, on: .favorites(0)) }
-      return true
+    .overlay {
+      GeometryReader { geometry in
+        // Over the drop zone, Arc's drag shows a square tile (D4).
+        let tileWidth = isDropZone ? FavoritesLayout.tileHeight : geometry.size.width
+        let area = Self.dropArea(in: geometry.size, isDropZone: isDropZone)
+        FavoritesDropArea(
+          slot: { _ in 0 },
+          tileSize: { _ in CGSize(width: tileWidth, height: FavoritesLayout.tileHeight) },
+          icons: { [model] in model.icons(of: $0) },
+          onTarget: { [$isTargeted] in $isTargeted.wrappedValue = $0 != nil },
+          onDrop: { [actions] item, _ in actions?.drop(item, on: .favorites(0)) })
+        .frame(width: area.width, height: area.height)
+        .offset(x: area.minX, y: area.minY)
+      }
     }
     .padding(.horizontal, FavoritesLayout.inset)
     .padding(.top, Self.topInset)
     .padding(.bottom, Self.bottomInset)
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("clair.favoritesHint")
+    .accessibilityIdentifier(isDropZone ? "clair.favoritesDropZone" : "clair.favoritesHint")
   }
+
+  /// Where the box takes drops, in a box of `size`: the box itself, and as
+  /// the drop zone, the overshoot above it too.
+  static func dropArea(in size: CGSize, isDropZone: Bool) -> CGRect {
+    let overshoot = isDropZone ? dropZoneOvershoot : 0
+    return CGRect(x: 0, y: -overshoot, width: size.width, height: size.height + overshoot)
+  }
+
+  /// The box's accent tint, or the drop zone's white, measured in Arc:
+  /// about 12 % white, and 30 % under the drag.
+  private var fill: Color {
+    guard isDropZone else { return Color.accentColor.opacity(isTargeted ? 0.16 : 0.08) }
+    return Color.white.opacity(isTargeted ? 0.3 : 0.12)
+  }
+
+  /// The drop zone's border is about 30 % accent in Arc, fainter than the
+  /// box's.
+  private var border: Color { Color.accentColor.opacity(isDropZone ? 0.3 : 0.6) }
 }
 
 // MARK: The pinned section (pinned-tabs spec)
@@ -416,7 +502,7 @@ struct PinRow: View {
       if isActive {
         RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous)
           .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
-          .shadow(color: .black.opacity(isWindowKey ? 0.12 : 0), radius: 2, y: 1)
+          .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
       } else if isHovered {
         RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
       }
@@ -424,7 +510,8 @@ struct PinRow: View {
     .padding(.top, TabRow.pillInset)
     .padding(.bottom, TabRow.pillInset + TabRow.spacing)
     .contentShape(Rectangle())
-    .onTapGesture { actions?.openPin(pin.pinID) }
+    // The table selects the pinned tab on the press
+    // (migrate-sidebar-to-appkit D12).
     .simultaneousGesture(
       SpatialTapGesture(count: 2).onEnded { value in
         actions?.beginRenaming(
@@ -435,13 +522,27 @@ struct PinRow: View {
     .tooltip(PinsLogic.tooltip(title: title, name: pin.name), delay: TabRow.titleTooltipDelay)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(title)
+    // The press that selects is the table's; VoiceOver selects here.
+    .accessibilityAction { actions?.openPin(pin.pinID) }
     .accessibilityIdentifier("clair.pinRow")
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }
 
   private var menuItems: [RowClickCatcher.Item] {
+    PinMenus.pinnedItems(pin: pin, tab: tab, moveTargets: moveTargets, actions: actions)
+  }
+}
+
+extension PinMenus {
+  /// A pinned tab's menu, with Move to Space's submenu; a pinned split's
+  /// chip's with `inSplit`.
+  static func pinnedItems(
+    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
+    inSplit: Bool = false
+  ) -> [RowClickCatcher.Item] {
     var items = PinMenus.items(
-      PinsLogic.pinnedMenu(isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty),
+      PinsLogic.pinnedMenu(
+        isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit),
       pin: pin, actions: actions)
     // Move to Space's submenu.
     let pinID = pin.pinID
@@ -491,16 +592,31 @@ enum PinMenus {
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
+      case .splitWithTab:
+        // Disabled while the pin's page is in a split (add-split-view D9).
+        if pin.tabs.contains(where: { $0.splitPartnerID != ClairTabIDNone }) {
+          return .disabledSubmenu(item.title)
+        }
+        return .submenu(item.title, actions?.splitWithTabItems(tab: nil, pin: pinID) ?? [])
+      case .separateTabs:
+        // A pinned split's, or a Today split's holding the pin's page.
+        return .action(item.title) { [weak actions] in
+          if let splitID = pin.pinnedSplitID {
+            actions?.separatePinnedSplit(splitID)
+          } else if pin.tabID != ClairTabIDNone {
+            actions?.separateSplit(of: pin.tabID)
+          }
+        }
       case .editPinnedPage:
         return .submenu(
           item.title,
           PinsLogic.editPinnedPageMenu(pin).map { sub in
             guard sub.isEnabled else { return .disabled(sub.title) }
             return .action(sub.title) { [weak actions] in
-              if sub.command == .replacePinnedURL {
-                actions?.replacePinnedURL(pinID)
-              } else {
-                actions?.editPinnedURL(pinID)
+              switch sub.command {
+              case .backToPinnedURL: actions?.returnToPinnedURL(pinID)
+              case .replacePinnedURL: actions?.replacePinnedURL(pinID)
+              default: actions?.editPinnedURL(pinID)
               }
             }
           })
@@ -526,8 +642,10 @@ enum PinMenus {
     case .pinToFavorites: actions?.pinToFavorites(pin: pinID)
     case .unpin: actions?.unpin(pinID)
     case .closeTab: actions?.closeKeepingPin(pinID)
-    case .removePin, .removeFavorite: actions?.removePin(pinID)
-    case .pin, .editPinnedPage, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow: break
+    case .removeFavorite: actions?.removePin(pinID)
+    case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
+      .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs:
+      break
     }
   }
 }
@@ -558,12 +676,13 @@ struct TodayDivider: View {
               .font(.system(size: 9, weight: .bold))
             Text("Clear").font(.system(size: 11, weight: .medium))
           }
-          .foregroundStyle(isClearHovered ? Color.primary.opacity(0.8) : Color.secondary)
+          // A little fainter than the sidebar's other secondary text.
+          .foregroundStyle(isClearHovered ? Color.primary.opacity(0.8) : Color.secondary.opacity(0.75))
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { isClearHovered = $0 }
-        .tooltip("Clear Today tabs", shortcut: ["⇧", "⌘", "K"])
+        .tooltip("Clear unpinned tabs", shortcut: ["⇧", "⌘", "K"])
         .accessibilityIdentifier("clair.clearToday")
         .transition(.opacity)
       }
@@ -590,7 +709,8 @@ enum PinFill {
       ? Color.white.opacity(hovered ? 0.12 : 0.08) : Color.black.opacity(hovered ? 0.10 : 0.07)
   }
 
-  static let divider = Color.primary.opacity(0.14)
+  /// The divider's hairline, a little stronger than Arc's.
+  static let divider = Color.primary.opacity(0.22)
 
   /// The Back to Pinned URL button under the pointer: Arc's hovered × or −
   /// background.
@@ -611,15 +731,23 @@ struct RenameField: NSViewRepresentable {
   let onEnd: (PinsLogic.NameChange) -> Void
   /// The custom name now, which an unchanged draft keeps.
   var current: String?
+  /// The field's font: a folder's name is semibold (add-tab-folders D4).
+  var font: NSFont = RenameField.font
+  /// What a draft does to the current name: a row's name clears when
+  /// emptied, a folder's stays (add-tab-folders D6).
+  var change: (String, String?) -> PinsLogic.NameChange = { PinsLogic.nameChange(draft: $0, current: $1) }
 
   init(
-    text: String, placeholder: String, rename: RowRename, current: String? = nil,
+    text: String, placeholder: String, rename: RowRename, current: String? = nil, font: NSFont = RenameField.font,
+    change: @escaping (String, String?) -> PinsLogic.NameChange = { PinsLogic.nameChange(draft: $0, current: $1) },
     onEnd: @escaping (PinsLogic.NameChange) -> Void
   ) {
     self.text = text
     self.placeholder = placeholder
     self.rename = rename
     self.current = current
+    self.font = font
+    self.change = change
     self.onEnd = onEnd
   }
 
@@ -642,7 +770,7 @@ struct RenameField: NSViewRepresentable {
   }
 
   func makeCoordinator() -> Coordinator {
-    Coordinator(onEnd: onEnd, current: current)
+    Coordinator(onEnd: onEnd, current: current, change: change)
   }
 
   func makeNSView(context: Context) -> NSTextField {
@@ -650,7 +778,7 @@ struct RenameField: NSViewRepresentable {
     field.isBordered = false
     field.drawsBackground = false
     field.focusRingType = .none
-    field.font = Self.font
+    field.font = font
     field.placeholderString = placeholder
     field.lineBreakMode = .byTruncatingTail
     field.cell?.usesSingleLineMode = true
@@ -690,23 +818,29 @@ struct RenameField: NSViewRepresentable {
     field.placeholderString = placeholder
     context.coordinator.onEnd = onEnd
     context.coordinator.current = current
+    context.coordinator.change = change
   }
 
   final class Coordinator: NSObject, NSTextFieldDelegate {
     var onEnd: (PinsLogic.NameChange) -> Void
     var current: String?
+    var change: (String, String?) -> PinsLogic.NameChange
     var isEditing = false
     private var ended = false
 
-    init(onEnd: @escaping (PinsLogic.NameChange) -> Void, current: String?) {
+    init(
+      onEnd: @escaping (PinsLogic.NameChange) -> Void, current: String?,
+      change: @escaping (String, String?) -> PinsLogic.NameChange
+    ) {
       self.onEnd = onEnd
       self.current = current
+      self.change = change
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
       switch selector {
       case #selector(NSResponder.insertNewline(_:)):
-        end(PinsLogic.nameChange(draft: textView.string, current: current))
+        end(change(textView.string, current))
         return true
       case #selector(NSResponder.cancelOperation(_:)):
         end(.unchanged)
@@ -720,7 +854,7 @@ struct RenameField: NSViewRepresentable {
       // Clicking elsewhere keeps the edit, as in Arc (tab-names spec); an end
       // before the field has the keyboard is no edit at all.
       guard isEditing, let field = notification.object as? NSTextField else { return }
-      end(PinsLogic.nameChange(draft: field.stringValue, current: current))
+      end(change(field.stringValue, current))
     }
 
     private func end(_ change: PinsLogic.NameChange) {

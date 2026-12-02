@@ -6,7 +6,7 @@ Defines the native window's sidebar: the browser controls it carries in place of
 ## Requirements
 
 ### Requirement: Navigation controls
-The sidebar's top row SHALL hold, after the window controls, a button that hides the sidebar, then back, forward and reload. Back and forward SHALL be dimmed and inert when the active tab can't go that way. Reload SHALL become stop while the active tab loads. When the sidebar is too narrow for that row, as in Arc, the row SHALL hold back, forward and a menu offering reload (or stop) and Hide Sidebar.
+The sidebar's top row SHALL hold, after the window controls, a button that hides the sidebar, then back, forward and reload. Back and forward SHALL be dimmed and inert when the active tab can't go that way. Reload SHALL become stop while the active tab loads. In a sidebar too narrow for it, as in Arc, the row SHALL hold back, forward and a menu offering reload (or stop) and Hide Sidebar. The toolbar SHALL take all but the window controls, and a split's pane headers back, forward and reload.
 
 #### Scenario: Going back
 - **WHEN** the user has followed a link in the active tab and clicks back
@@ -17,11 +17,19 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** reload shows as stop until loading ends, and clicking it stops the load
 
 #### Scenario: Narrow sidebar
-- **WHEN** the user narrows the sidebar below 214 points
+- **WHEN** the toolbar is off and the user narrows the sidebar below 214 points
 - **THEN** the top row shows back, forward and a "More" menu with Reload and Hide Sidebar
 
+#### Scenario: Toolbar shown
+- **WHEN** the toolbar is shown
+- **THEN** the sidebar's top row shows only the window controls, and the hide-sidebar button, back, forward and reload are in the toolbar
+
+#### Scenario: A split with the toolbar off
+- **WHEN** the toolbar is off and the window shows a split
+- **THEN** the sidebar's top row shows the window controls and the hide-sidebar button where they were, and back, forward and reload are in the pane headers
+
 ### Requirement: Tooltips in Arc's wording
-The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", "New" on the footer's plus, and a pinned extension's action title, or its name when that's empty.
+The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", "New" on the footer's plus, and a pinned extension's action title, or its name when that's empty.
 
 #### Scenario: Tooltip on back
 - **WHEN** the pointer rests on the back button
@@ -32,8 +40,12 @@ The sidebar's controls SHALL have Clair's own tooltips, never the system's, in A
 - **THEN** a tooltip reads "Close tab" with the keys ⌘ and W
 
 #### Scenario: Tooltip on the revealed sidebar's button
-- **WHEN** the hidden sidebar is revealed and the pointer rests on its sidebar button
+- **WHEN** the toolbar is off, the hidden sidebar is revealed and the pointer rests on its sidebar button
 - **THEN** a tooltip reads "Lock sidebar"
+
+#### Scenario: Tooltip on the toolbar's sidebar button
+- **WHEN** the toolbar is shown, the sidebar is hidden, and the pointer rests on the toolbar's sidebar button
+- **THEN** a tooltip reads "Show sidebar" with the keys ⌘ and S
 
 #### Scenario: Tooltip on a pinned extension
 - **WHEN** a pinned extension has set its action's title to "3 logins for this site" and the pointer rests on its tile
@@ -62,7 +74,7 @@ Resting the pointer on a tab row for about 2 seconds SHALL show a tooltip as `ta
 - **THEN** no tooltip shows the tab's title
 
 ### Requirement: URL field
-Below the top row, the sidebar SHALL show the active tab's host without a leading `www.`, or its full URL for pages without a host such as `chrome://` pages and files, with a search icon and "Search or Enter URL…" for a new tab page. Clicking the field SHALL open the command bar on the current URL, and its context menu SHALL offer Copy URL. While the pointer is over the field, its background SHALL darken.
+Below the top row, the sidebar SHALL show the active tab's host without a leading `www.`, or its full URL for pages without a host such as `chrome://` pages and files, with a search icon and "Search or Enter URL…" for a new tab page. Clicking the field SHALL open the command bar on the current URL, and its context menu SHALL offer Copy URL. While the pointer is over the field, its background SHALL darken. While the toolbar shows, the field SHALL be its host instead.
 
 #### Scenario: Web page
 - **WHEN** the active tab shows `https://news.ycombinator.com/item?id=1`
@@ -77,14 +89,22 @@ Below the top row, the sidebar SHALL show the active tab's host without a leadin
 - **THEN** the command bar opens with the tab's full URL selected
 
 #### Scenario: Copying the URL
-- **WHEN** the pointer is over the URL field and the user clicks its copy button
+- **WHEN** the toolbar is off, the pointer is over the URL field and the user clicks its copy button
 - **THEN** the tab's full URL is on the pasteboard, and Arc's "Copied Current URL" popup shows in the card's top-trailing corner
 
+#### Scenario: Toolbar shown
+- **WHEN** the toolbar is shown
+- **THEN** the sidebar shows no URL field, and the toolbar shows the host
+
+#### Scenario: A split with the toolbar off
+- **WHEN** the toolbar is off and the window shows a split with "Docs" focused
+- **THEN** the sidebar's URL field shows "Docs"'s host where it was, and each pane's header shows its own host
+
 ### Requirement: URL field buttons
-While the pointer is anywhere over the key window's sidebar, the URL field's trailing end SHALL show a copy button and the site-controls button, fading in and out.
+While the toolbar is off and the pointer is anywhere over the key window's sidebar, the URL field's trailing end SHALL show a copy button and the site-controls button, fading in and out. While the toolbar shows, its buttons SHALL always show (`page-toolbar`).
 
 #### Scenario: Pointer over the tab list
-- **WHEN** the pointer moves over the tab list of the key window
+- **WHEN** the toolbar is off and the pointer moves over the tab list of the key window
 - **THEN** the URL field shows its copy and site-controls buttons
 
 ### Requirement: Site controls and indicators
@@ -103,7 +123,7 @@ The URL field SHALL have a site-controls button, with the `slider.horizontal.2.s
 - **THEN** the site-controls button shows, and clicking it opens the Site Control Center
 
 ### Requirement: Extension actions
-The sidebar SHALL show the actions of extensions the user has pinned as tiles with their icons and badges, in a row of their own below the URL field at every sidebar width. Clicking an action SHALL run it as Chromium's toolbar would, opening its popup window beside the tile, as `extensions` defines. An action that's off for the active tab SHALL be dimmed and SHALL NOT run when clicked. The row SHALL show only while some extension is pinned.
+The sidebar SHALL show the actions of extensions the user has pinned as tiles with their icons and badges, in a row of their own below the URL field at every sidebar width, while the toolbar is off. Clicking an action SHALL run it as Chromium's toolbar would, opening its popup window beside the tile, as `extensions` defines. An action that's off for the active tab SHALL be dimmed and SHALL NOT run when clicked. The row SHALL show only while some extension is pinned.
 
 #### Scenario: Pinned extension with a popup
 - **WHEN** the user clicks a pinned extension's tile and its action has a popup
@@ -137,6 +157,10 @@ The sidebar SHALL show the actions of extensions the user has pinned as tiles wi
 - **WHEN** the user installs an extension with an action
 - **THEN** its tile appears among the pinned actions, and the row shows if it was hidden
 
+#### Scenario: Toolbar shown
+- **WHEN** the toolbar is shown and an extension is pinned
+- **THEN** the sidebar shows no row for it, and its tile is in the toolbar
+
 ### Requirement: Downloads indicator
 The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
 
@@ -160,11 +184,11 @@ While downloads run, the downloads button SHALL show the same progress as the Do
 - **THEN** both windows' downloads buttons show the same progress as the Dock, and clear it when the download ends
 
 ### Requirement: Sidebar footer
-The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open a menu offering New Space… and New Tab, which opens the command bar as Cmd+T does. While the tab list scrolls, a thin line SHALL separate it from the footer.
+The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu. While the tab list scrolls, a thin line SHALL separate it from the footer.
 
 #### Scenario: Plus menu
 - **WHEN** the user clicks the footer's plus button
-- **THEN** a menu shows New Space… and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
+- **THEN** a menu shows New Space…, New Folder and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
 
 #### Scenario: Line above the footer
 - **WHEN** the window has more tabs than the list can show
@@ -455,12 +479,46 @@ Below the URL field, the sidebar SHALL show, in this order: the favorites of the
 - **THEN** its row reads "Fruit Co"
 
 ### Requirement: Today tab menu
-A Today tab's context menu SHALL offer Copy Link, Rename…, Duplicate, Mute or Unmute, Pin Tab, Pin to Favorites, Move to Space (`spaces`), Close Tab and Close Tabs Below. Close Tabs Below SHALL close only the Today tabs below it.
+A Today tab's context menu SHALL offer, with a divider between each group: Pin Tab and Pin to Favorites; Copy Link and Duplicate; Split with Tab › (`split-view`) and Move to Space › (`spaces`); Rename… and Mute or Unmute; Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
 
 #### Scenario: Today tab's menu
 - **WHEN** there is one Space and the user right-clicks a Today tab's row
-- **THEN** the menu offers Copy Link, Rename…, Duplicate, Mute, Pin Tab, Pin to Favorites, Close Tab and Close Tabs Below
+- **THEN** the menu offers Pin Tab, Pin to Favorites, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, a divider, Close Tab and Close Tabs Below
+
+#### Scenario: With another Space
+- **WHEN** there are two Spaces and the user right-clicks a Today tab's row
+- **THEN** Move to Space follows Split with Tab in its group
+
+#### Scenario: Incognito
+- **WHEN** the user right-clicks a tab's row in an incognito window
+- **THEN** the menu starts with Copy Link and Duplicate, with no pin items and no divider before them
 
 #### Scenario: Close Tabs Below leaves pinned tabs
 - **WHEN** the user chooses Close Tabs Below on the first Today tab of a Space with pinned tabs
 - **THEN** the Today tabs below it close, and the pinned tabs stay
+
+### Requirement: Plus menu
+The footer's plus menu SHALL offer New Space…, New Folder (`tab-folders`), a divider and New Tab (⌘T), which opens the command bar as Cmd+T does, as in Arc but without its Easel, Boost and Split items. Incognito and guest windows SHALL offer New Tab only.
+
+#### Scenario: The items
+- **WHEN** the user clicks the footer's plus button
+- **THEN** the menu shows New Space…, New Folder, a divider and New Tab with ⌘T
+
+#### Scenario: Incognito
+- **WHEN** the user clicks the plus button of an incognito window
+- **THEN** the menu shows New Tab only
+
+### Requirement: The sidebar's own menu
+Right-clicking the sidebar between the Space header and the footer where there is no row or control, or right-clicking the "New Tab" row, SHALL open the Space header's menu (`spaces`) at the pointer, as in Arc. The "New Tab" row SHALL show its hover pill while the menu is open. Incognito and guest windows SHALL open no menu there.
+
+#### Scenario: Below the tabs
+- **WHEN** the user right-clicks the empty sidebar below the last Today tab
+- **THEN** the Space header's menu opens, offering New Folder
+
+#### Scenario: The "New Tab" row
+- **WHEN** the user right-clicks the "New Tab" row
+- **THEN** the Space header's menu opens, and the row shows its hover pill
+
+#### Scenario: Incognito
+- **WHEN** the user right-clicks the empty sidebar of an incognito window
+- **THEN** no menu opens

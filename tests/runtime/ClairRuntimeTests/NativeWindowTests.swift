@@ -14,8 +14,10 @@ class NativeWindowTestCase: RuntimeTestCase {
   func url(_ page: String) -> String { "\(fixture.baseURL)/pages/\(page)" }
 
   /// Starts Clair with one tab showing `page`, and returns that tab.
-  func startWithPage(_ page: String = "index.html", arguments: [String] = []) async throws -> (Browser, DevToolsSession) {
-    let browser = try await startBrowser(arguments: arguments)
+  func startWithPage(
+    _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false
+  ) async throws -> (Browser, DevToolsSession) {
+    let browser = try await startBrowser(arguments: arguments, searchSuggestions: searchSuggestions)
     let tab = try await browser.open(url(page))
     browser.ui.activate()
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
@@ -218,8 +220,9 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     XCTAssertEqual(native, 1, "The pop-up opened in a native window")
   }
 
-  /// The window's anatomy: the window controls at Arc's place with the top row
-  /// lined up with them, before and after a title change
+  /// The window's anatomy: the window controls at Arc's place, and the
+  /// toolbar across the card's top with its controls at Arc's places
+  /// (add-page-toolbar), before and after a title change
   /// (place-traffic-lights-with-appkit); selecting a row shows its page in the
   /// card; the row's favicon, speaker and title sit where they were checked
   /// against Arc (design D12, D18); and the page follows the card's size.
@@ -239,33 +242,16 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
       second.close()
     }
 
-    func checkControls(_ when: String) {
-      let sidebar = browser.sidebar.frame
-      let close = browser.nativeWindow.buttons[XCUIIdentifierCloseWindow]
-      // A window that can go full screen has a full-screen button for zoom.
-      let fullScreen = browser.nativeWindow.buttons[XCUIIdentifierFullScreenWindow]
-      let zoom = fullScreen.exists ? fullScreen : browser.nativeWindow.buttons[XCUIIdentifierZoomWindow]
-      let hideSidebar = browser.element("clair.hideSidebar")
-      guard close.exists, zoom.exists, hideSidebar.exists else {
-        XCTFail("The window controls or the hide-sidebar button are missing \(when)")
-        return
-      }
-      XCTAssertEqual(close.frame.minX - sidebar.minX, 12, accuracy: 1.5, "The close button's x \(when)")
-      XCTAssertEqual(close.frame.minY - sidebar.minY, 16, accuracy: 1.5, "The close button's y \(when)")
-      XCTAssertEqual(hideSidebar.frame.midY, close.frame.midY, accuracy: 1, "The top row isn't centred on the window controls \(when)")
-      XCTAssertGreaterThanOrEqual(hideSidebar.frame.minX, zoom.frame.maxX, "The hide-sidebar button overlaps the zoom button \(when)")
-    }
-
-    // The window controls.
+    // The window controls and the toolbar.
     let listed = await browser.waitForTabs { $0.count >= 2 }
     try require(listed, "The sidebar doesn't list both tabs: \(browser.tabTitles)")
-    checkControls("at first")
+    browser.checkToolbar("at first")
     _ = try await second.evaluate("document.title = 'A different title'; 1")
     let retitled = await browser.waitForTabs { $0.contains("A different title") }
     try require(retitled, "The page's new title didn't reach the sidebar")
     // Give AppKit's title bar a moment to lay out for the new window title.
     try await Task.sleep(for: .seconds(1))
-    checkControls("after a title change")
+    browser.checkToolbar("after a title change")
 
     // The newest tab is at the top; selecting the row below shows its page.
     XCTAssertEqual(browser.tabTitles.first, "A different title", "The newest tab isn't at the top")
@@ -311,6 +297,111 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
       return abs(width - Double(browser.card.frame.width)) <= 2
     }
     XCTAssertTrue(resized, "The page's viewport doesn't match the card after a resize")
+    // The page starts below the toolbar.
+    let height = try await audio.evaluate("innerHeight") as? Double ?? 0
+    XCTAssertEqual(
+      height, Double(browser.card.frame.height) - 32, accuracy: 2, "The page's viewport doesn't start below the toolbar")
+  }
+
+  /// With the toolbar off, the sidebar's top row holds the browser controls,
+  /// lined up with the window controls (place-traffic-lights-with-appkit),
+  /// and the page fills the card.
+  func testBrowserWindowLayoutWithoutTheToolbar() async throws {
+    try Harness.setShowsToolbar(false)
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    let listed = await browser.waitForTabs { !$0.isEmpty }
+    try require(listed, "The sidebar lists no tab")
+    browser.checkTopRow("without the toolbar")
+    XCTAssertFalse(browser.element("clair.toolbar").exists, "The window shows the toolbar")
+    XCTAssertTrue(
+      browser.element("clair.urlField", in: browser.sidebar).exists, "The sidebar has no URL field without the toolbar")
+    let height = try await tab.evaluate("innerHeight") as? Double ?? 0
+    XCTAssertEqual(height, Double(browser.card.frame.height), accuracy: 2, "The page doesn't fill the card")
+  }
+}
+
+extension Browser {
+  var windowControls: (close: XCUIElement, zoom: XCUIElement) {
+    let close = nativeWindow.buttons[XCUIIdentifierCloseWindow]
+    // A window that can go full screen has a full-screen button for zoom.
+    let fullScreen = nativeWindow.buttons[XCUIIdentifierFullScreenWindow]
+    return (close, fullScreen.exists ? fullScreen : nativeWindow.buttons[XCUIIdentifierZoomWindow])
+  }
+
+  /// The window controls at Arc's place from the sidebar's top-leading
+  /// corner.
+  func checkWindowControls(_ when: String) {
+    let sidebar = sidebar.frame
+    let (close, zoom) = windowControls
+    guard close.exists, zoom.exists else {
+      XCTFail("The window controls are missing \(when)")
+      return
+    }
+    XCTAssertEqual(close.frame.minX - sidebar.minX, 12, accuracy: 1.5, "The close button's x \(when)")
+    XCTAssertEqual(close.frame.minY - sidebar.minY, 16, accuracy: 1.5, "The close button's y \(when)")
+  }
+
+  /// The sidebar's top row with the toolbar off: centred on the window
+  /// controls, after the zoom button.
+  func checkTopRow(_ when: String) {
+    checkWindowControls(when)
+    let (close, zoom) = windowControls
+    let hideSidebar = element("clair.hideSidebar", in: sidebar)
+    guard close.exists, hideSidebar.exists else {
+      XCTFail("The sidebar has no hide-sidebar button \(when)")
+      return
+    }
+    XCTAssertEqual(hideSidebar.frame.midY, close.frame.midY, accuracy: 1, "The top row isn't centred on the window controls \(when)")
+    XCTAssertGreaterThanOrEqual(hideSidebar.frame.minX, zoom.frame.maxX, "The hide-sidebar button overlaps the zoom button \(when)")
+  }
+
+  /// The toolbar across the card's top, 32 pt tall, with the sidebar toggle,
+  /// back, forward and reload at Arc's places from the card's leading edge,
+  /// the site controls 21 pt from its trailing edge, and the host centred;
+  /// the sidebar keeps only the window controls (add-page-toolbar).
+  func checkToolbar(_ when: String) {
+    checkWindowControls(when)
+    let toolbar = element("clair.toolbar")
+    guard toolbar.exists else {
+      XCTFail("The window shows no toolbar \(when)")
+      return
+    }
+    let card = card.frame
+    XCTAssertEqual(toolbar.frame.minX, card.minX, accuracy: 1, "The toolbar's leading edge \(when)")
+    XCTAssertEqual(toolbar.frame.minY, card.minY, accuracy: 1, "The toolbar's top \(when)")
+    XCTAssertEqual(toolbar.frame.width, card.width, accuracy: 1, "The toolbar's width \(when)")
+    XCTAssertEqual(toolbar.frame.height, 32, accuracy: 1, "The toolbar's height \(when)")
+    for (identifier, x) in [
+      ("clair.hideSidebar", 21.0), ("clair.back", 57.75), ("clair.forward", 94.75), ("clair.reload", 132),
+    ] {
+      let control = element(identifier, in: toolbar)
+      guard control.exists else {
+        XCTFail("The toolbar has no \(identifier) \(when)")
+        continue
+      }
+      XCTAssertEqual(control.frame.midX - card.minX, x, accuracy: 1, "\(identifier)'s place in the toolbar \(when)")
+      XCTAssertEqual(control.frame.midY - card.minY, 16, accuracy: 1, "\(identifier) isn't centred in the toolbar \(when)")
+    }
+    // The split button takes the trailing slot, and site controls the next
+    // (add-split-view D9).
+    let splitButton = element("clair.splitButton", in: toolbar)
+    XCTAssertTrue(splitButton.exists, "The toolbar has no split button \(when)")
+    if splitButton.exists {
+      XCTAssertEqual(card.maxX - splitButton.frame.midX, 21, accuracy: 1, "The split button's place \(when)")
+    }
+    let siteControls = element("clair.siteControls", in: toolbar)
+    XCTAssertTrue(siteControls.exists, "The toolbar has no site controls \(when)")
+    if siteControls.exists {
+      XCTAssertEqual(card.maxX - siteControls.frame.midX, 57, accuracy: 1, "The site controls' place \(when)")
+    }
+    let host = element("clair.urlField", in: toolbar)
+    XCTAssertTrue(host.exists, "The toolbar has no host \(when)")
+    if host.exists {
+      XCTAssertEqual(host.frame.midX, card.midX, accuracy: 1, "The host isn't centred on the card \(when)")
+    }
+    XCTAssertFalse(element("clair.urlField", in: sidebar).exists, "The sidebar still has a URL field \(when)")
+    XCTAssertFalse(element("clair.hideSidebar", in: sidebar).exists, "The sidebar still has a toggle \(when)")
   }
 }
 
@@ -341,9 +432,15 @@ final class DockedDevToolsTests: NativeWindowTestCase {
   }
 }
 
-/// Page full screen (task 4.4).
+/// Page full screen (task 4.4), the window's, and their notices
+/// (browser-window spec, "Full screen", "Hidden cursor notice", "Window
+/// full-screen notice").
 @MainActor
 final class FullscreenTests: NativeWindowTestCase {
+  static let pageNotice = "To exit full screen, press esc"
+  static let againNotice = "esc again to exit fullscreen"
+  static let hiddenCursorNotice = "Your cursor is hidden. Press esc to show cursor."
+
   func testPageFullscreenFillsTheScreenAndEndsWithEscape() async throws {
     let (browser, tab) = try await startWithPage("fullscreen.html")
     defer { tab.close() }
@@ -357,9 +454,8 @@ final class FullscreenTests: NativeWindowTestCase {
     XCTAssertTrue(filled, "The page doesn't fill the screen")
     XCTAssertFalse(browser.isSidebarInWindow, "The sidebar shows in page full screen")
     // The notice appears once the window has finished moving into full screen.
-    // The window hides its sidebar now, so look for it in the whole app.
-    let notice = browser.ui.descendants(matching: .any).matching(identifier: "clair.fullscreenNotice").firstMatch
-    XCTAssertTrue(notice.waitForExistence(timeout: 15), "No notice says how to leave full screen")
+    let shown = await waitForNotice(browser, Self.pageNotice)
+    XCTAssertTrue(shown, "No notice says how to leave full screen: \(noticeText(browser))")
     browser.ui.typeKey(.escape, modifierFlags: [])
     let ended = await Harness.wait(for: 30) {
       try await tab.evaluate("document.fullscreenElement === null") as? Bool == true
@@ -367,6 +463,143 @@ final class FullscreenTests: NativeWindowTestCase {
     XCTAssertTrue(ended, "Esc didn't end page full screen")
     let back = await Harness.wait(for: 30) { browser.isSidebarInWindow }
     XCTAssertTrue(back, "The sidebar didn't come back")
+  }
+
+  /// A page that hides the cursor says how to show it, and Esc does.
+  func testHiddenCursorNoticeEndsWithEscape() async throws {
+    let (browser, tab) = try await startWithPage("pointer-lock.html")
+    defer { tab.close() }
+    // The lock needs the page to have the focus.
+    browser.cardPoint(0.5, 0.5).click()
+    let locked = try await tab.evaluate("lock()") as? String
+    try require(locked == "locked", "The page couldn't lock the pointer")
+    let shown = await waitForNotice(browser, Self.hiddenCursorNotice)
+    XCTAssertTrue(shown, "No notice says the cursor is hidden: \(noticeText(browser))")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let unlocked = await Harness.wait(for: 15) {
+      try await tab.evaluate("document.pointerLockElement === null") as? Bool == true
+    }
+    XCTAssertTrue(unlocked, "Esc didn't end the pointer lock")
+    // Well within the popup's own 5 s, so the end of the lock hid it.
+    let gone = await Harness.wait(for: 1.5) { !self.notice(browser).exists }
+    XCTAssertTrue(gone, "The hidden-cursor notice stayed after the lock ended")
+  }
+
+  /// In page full screen, a pointer lock shows the full-screen notice.
+  func testPointerLockInPageFullscreenShowsTheFullscreenNotice() async throws {
+    let (browser, tab) = try await startWithPage("pointer-lock.html")
+    defer { tab.close() }
+    browser.cardPoint(0.5, 0.5).click()
+    let entered = try await tab.evaluate("enter()") as? String
+    try require(entered == "entered", "The page couldn't enter full screen")
+    let shown = await waitForNotice(browser, Self.pageNotice)
+    XCTAssertTrue(shown, "No notice says how to leave full screen: \(noticeText(browser))")
+    let locked = try await tab.evaluate("lock()") as? String
+    try require(locked == "locked", "The page couldn't lock the pointer in full screen")
+    let hidden = await Harness.wait(for: 3) { self.noticeText(browser) == Self.hiddenCursorNotice }
+    XCTAssertFalse(hidden, "Page full screen showed the hidden-cursor notice")
+    XCTAssertEqual(noticeText(browser), Self.pageNotice)
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let ended = await Harness.wait(for: 30) {
+      try await tab.evaluate("document.fullscreenElement === null") as? Bool == true
+    }
+    XCTAssertTrue(ended, "Esc didn't end page full screen")
+  }
+
+  /// The window's own full screen leaves on two quick taps of Esc, as in
+  /// Arc: one tap says to press again, and an Esc the command bar takes
+  /// doesn't count.
+  func testWindowFullscreenNoticeAndDoubleTap() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    browser.ui.menuBars.menuBarItems["View"].click()
+    // The View menu holds Chromium's item and AppKit's, one of them hidden.
+    let items = browser.ui.menuBars.menuItems.matching(NSPredicate(format: "title == %@", "Enter Full Screen"))
+    try require(items.firstMatch.waitForExistence(timeout: 5), "View doesn't offer Enter Full Screen")
+    let enter = try XCTUnwrap(items.allElementsBoundByIndex.first { $0.isHittable }, "Enter Full Screen isn't shown")
+    enter.click()
+    let entered = await Harness.wait(for: 30) { try await self.isWindowFullscreen(browser, tab) }
+    try require(entered, "View > Enter Full Screen didn't enter full screen")
+    let shown = await waitForNotice(browser, Self.pageNotice)
+    XCTAssertTrue(shown, "No notice says how to leave full screen: \(noticeText(browser))")
+
+    // One tap on the page says to press again, and full screen stays.
+    browser.cardPoint(0.5, 0.5).click()
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let again = await waitForNotice(browser, Self.againNotice)
+    XCTAssertTrue(again, "One Esc didn't say to press it again: \(noticeText(browser))")
+    try await Task.sleep(for: .seconds(1))
+    let stayed = try await isWindowFullscreen(browser, tab)
+    XCTAssertTrue(stayed, "One Esc left full screen")
+    let gone = await Harness.wait(for: 8) { self.noticeText(browser) != Self.againNotice }
+    try require(gone, "The notice to press Esc again didn't go")
+
+    // An Esc that closes the command bar only closes it.
+    browser.ui.typeKey("t", modifierFlags: .command)
+    let field = browser.element("clair.commandBarField")
+    try require(field.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let closed = await Harness.wait(for: 5) { !field.exists }
+    XCTAssertTrue(closed, "Esc didn't close the command bar")
+    let counted = await Harness.wait(for: 1.5) { self.noticeText(browser) == Self.againNotice }
+    XCTAssertFalse(counted, "The Esc that closed the command bar counted as a tap")
+    let kept = try await isWindowFullscreen(browser, tab)
+    XCTAssertTrue(kept, "The Esc that closed the command bar left full screen")
+
+    // Two quick taps leave full screen. One typeText types them as fast as
+    // XCUITest can.
+    browser.cardPoint(0.5, 0.5).click()
+    browser.ui.typeText("\u{1B}\u{1B}")
+    let left = await Harness.wait(for: 30) { try await !self.isWindowFullscreen(browser, tab) }
+    XCTAssertTrue(left, "Two quick taps of Esc didn't leave full screen")
+  }
+
+  // MARK: - Helpers
+
+  /// The popup's exclusive-access notice. In page full screen the window
+  /// hides its sidebar, so look for it in the whole app.
+  func notice(_ browser: Browser) -> XCUIElement {
+    browser.ui.descendants(matching: .any).matching(identifier: "clair.fullscreenNotice").firstMatch
+  }
+
+  /// The notice's text, without its key's bars, or "none" when no notice
+  /// shows. The popup's text is its value, as a toast's is. One snapshot,
+  /// which throws rather than fails the test when the notice goes between
+  /// finding it and reading it, as it does when it times out.
+  func noticeText(_ browser: Browser) -> String {
+    guard let snapshot = try? notice(browser).snapshot() else { return "none" }
+    return snapshot.value as? String ?? ""
+  }
+
+  func waitForNotice(_ browser: Browser, _ label: String) async -> Bool {
+    await Harness.wait(for: 15) { self.noticeText(browser) == label }
+  }
+
+  /// Whether DevTools sees the tab's window in full screen. A browser
+  /// session needs the target to find its window.
+  func isWindowFullscreen(_ browser: Browser, _ tab: DevToolsSession) async throws -> Bool {
+    let target = try await tab.targetID(in: browser)
+    return try await browser.windowBounds(of: tab, targetID: target)["windowState"] as? String == "fullscreen"
+  }
+}
+
+/// The page's zoom level in the popup (browser-window spec, "Zoom notice").
+@MainActor
+final class ZoomTests: NativeWindowTestCase {
+  func testZoomShowsTheLevelInThePopup() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    browser.cardPoint(0.5, 0.5).click()
+    browser.ui.typeKey("=", modifierFlags: .command)
+    let notice = browser.element("clair.zoomNotice")
+    XCTAssertTrue(notice.waitForExistence(timeout: 10), "Zooming in showed no zoom notice")
+    XCTAssertEqual(notice.value as? String, "110%")
+    XCTAssertFalse(browser.element("clair.toast").exists, "Zooming in showed a toast")
+    browser.ui.typeKey("=", modifierFlags: .command)
+    let updated = await Harness.wait(for: 10) { notice.exists && notice.value as? String == "125%" }
+    XCTAssertTrue(updated, "Zooming again didn't update the popup")
+    XCTAssertFalse(browser.element("clair.toast").exists, "Zooming again showed a toast")
+    browser.ui.typeKey("0", modifierFlags: .command)
   }
 }
 
@@ -398,8 +631,9 @@ final class NavigationTests: NativeWindowTestCase {
 
     // The back menu lists the history session's pages, nearest first.
     back.rightClick()
-    // The back menu, not the menu bar's History menu, which lists the same pages.
-    let menu = browser.sidebar.descendants(matching: .menu).firstMatch
+    // The back menu, not the menu bar's History menu, which lists the same
+    // pages: the toolbar's, in the card, by default.
+    let menu = browser.nativeWindow.descendants(matching: .menu).firstMatch
     try require(menu.waitForExistence(timeout: 10), "Right-clicking back opened no menu")
     let first = menu.menuItems["Clair link page"]
     try require(first.waitForExistence(timeout: 10), "The back menu doesn't list the first page")
@@ -787,9 +1021,9 @@ final class CommandBarTests: NativeWindowTestCase {
       let field = try self.openCommandBar(browser, "t")
       defer { browser.ui.typeKey(.escape, modifierFlags: []) }
       field.typeText("favicon.html")
-      // A history row reads as its URL, not the page's title.
+      // A history row reads as the page's title.
       let row = browser.ui.descendants(matching: .any).matching(
-        NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS 'pages/favicon.html'")
+        NSPredicate(format: "identifier == 'clair.suggestion' AND label BEGINSWITH 'Clair favicon test page'")
       ).firstMatch
       guard row.waitForExistence(timeout: 10) else { return false }
       return await Harness.wait(for: 3) { Self.showsMagenta(row.screenshot().image, within: 40) }
@@ -816,5 +1050,99 @@ final class CommandBarTests: NativeWindowTestCase {
     }
     // At least a 6 pt square's worth, so stray antialiasing doesn't count.
     return CGFloat(count) >= 36 * scale * scale
+  }
+}
+
+/// Turning the toolbar on and off (add-page-toolbar task 5.3).
+@MainActor
+final class ToolbarTests: NativeWindowTestCase {
+  /// Every native window, by its frame (SharedTabsTests' `NativeWindow`).
+  private func windows(_ browser: Browser) -> [XCUIElement] {
+    browser.ui.windows.containing(.any, identifier: "clair.sidebar").allElementsBoundByIndex
+  }
+
+  private func toolbarShows(in window: XCUIElement) -> Bool {
+    window.descendants(matching: .any).matching(identifier: "clair.toolbar").firstMatch.exists
+  }
+
+  private func sidebarHasURLField(in window: XCUIElement) -> Bool {
+    let sidebar = window.descendants(matching: .any).matching(identifier: "clair.sidebar").firstMatch
+    return sidebar.descendants(matching: .any).matching(identifier: "clair.urlField").firstMatch.exists
+  }
+
+  /// Waits until every native window shows the toolbar, or none does with
+  /// the sidebar's URL field back.
+  private func waitForToolbar(_ shown: Bool, in browser: Browser) async -> Bool {
+    await Harness.wait(for: 10) {
+      let all = self.windows(browser)
+      return all.count >= 2
+        && all.allSatisfy { self.toolbarShows(in: $0) == shown && self.sidebarHasURLField(in: $0) == !shown }
+    }
+  }
+
+  /// Shift+Cmd+D hides the toolbar in both windows and opens no bookmark UI;
+  /// View's item then reads Show Toolbar, and the keys bring it back.
+  func testShiftCmdDTogglesTheToolbarInEveryWindow() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    let other = try await browser.open(url("index.html?second"), newWindow: true)
+    defer { other.close() }
+    let both = await waitForToolbar(true, in: browser)
+    try require(both, "Two windows don't both show the toolbar")
+    let windowCount = browser.ui.windows.count
+
+    browser.cardPoint(0.5, 0.5).click()
+    browser.ui.typeKey("d", modifierFlags: [.command, .shift])
+    let hidden = await waitForToolbar(false, in: browser)
+    XCTAssertTrue(hidden, "Shift+Cmd+D didn't move the controls into every window's sidebar")
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.ui.windows.count, windowCount, "Shift+Cmd+D opened a window")
+    XCTAssertFalse(browser.ui.sheets.firstMatch.exists, "Shift+Cmd+D opened a sheet")
+    XCTAssertFalse(browser.ui.dialogs.firstMatch.exists, "Shift+Cmd+D opened a bookmark dialog")
+
+    browser.ui.menuBars.menuBarItems["View"].click()
+    XCTAssertTrue(
+      browser.ui.menuBars.menuItems["Show Toolbar"].waitForExistence(timeout: 5), "View doesn't offer Show Toolbar")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+
+    browser.ui.typeKey("d", modifierFlags: [.command, .shift])
+    let shown = await waitForToolbar(true, in: browser)
+    XCTAssertTrue(shown, "Shift+Cmd+D again didn't bring the toolbar back")
+  }
+
+  /// Choosing Sidebar on Settings › General moves the controls into the
+  /// sidebar of every window, and Toolbar brings them back.
+  func testTheLocationBarRowInSettings() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    let other = try await browser.open(url("index.html?second"), newWindow: true)
+    defer { other.close() }
+    let both = await waitForToolbar(true, in: browser)
+    try require(both, "Two windows don't both show the toolbar")
+
+    browser.ui.typeKey(",", modifierFlags: .command)
+    let general = browser.ui.windows["General"]
+    try require(general.waitForExistence(timeout: 15), "Settings didn't open on General")
+    let row = general.descendants(matching: .any).matching(identifier: "clair.locationBar").firstMatch
+    try require(row.waitForExistence(timeout: 10), "General has no Location bar row")
+    XCTAssertEqual(row.label, "Location bar", "The row's group isn't labelled Location bar")
+    let toolbar = general.descendants(matching: .any).matching(identifier: "clair.locationBar.toolbar").firstMatch
+    let sidebar = general.descendants(matching: .any).matching(identifier: "clair.locationBar.sidebar").firstMatch
+    XCTAssertTrue(toolbar.isSelected, "Toolbar isn't the chosen layout at first")
+    XCTAssertFalse(sidebar.isSelected, "Sidebar is chosen at first")
+
+    _ = await Harness.wait(for: 5) { sidebar.isHittable }
+    sidebar.click()
+    let moved = await waitForToolbar(false, in: browser)
+    XCTAssertTrue(moved, "Choosing Sidebar didn't move the controls into every window's sidebar")
+    let chosen = await Harness.wait(for: 5) { sidebar.isSelected && !toolbar.isSelected }
+    XCTAssertTrue(chosen, "Sidebar isn't marked chosen")
+
+    // The windows lay out again as the controls move; wait for the row to
+    // take clicks.
+    _ = await Harness.wait(for: 5) { toolbar.isHittable }
+    toolbar.click()
+    let back = await waitForToolbar(true, in: browser)
+    XCTAssertTrue(back, "Choosing Toolbar didn't bring the toolbar back")
   }
 }

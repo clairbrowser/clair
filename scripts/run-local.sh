@@ -16,10 +16,11 @@
 #   --no-launch      package only, and print the app's path
 #
 # The engine is chromium-engine-<key> for the checkout's engine key, downloaded
-# with gh once, checked against its SHA-256 and cached by key (the three most
-# recently used keys are kept). A key with no published engine stops the
-# script with the engine.yml command that builds it. Arguments after -- go to
-# Clair, after --user-data-dir and --use-mock-keychain.
+# with gh from clairbrowser/engine once (or from the repository
+# CLAIR_ENGINE_REPO names), checked against its SHA-256 and cached by key (the
+# three most recently used keys are kept). A key with no published engine
+# stops the script with the engine.yml command that builds it. Arguments after
+# -- go to Clair, after --user-data-dir and --use-mock-keychain.
 #
 # Clair's user defaults (ClairUI's sidebar width and state, Sparkle's state)
 # live in the bundle ID's domain, which an installed Clair shares. They're
@@ -95,33 +96,30 @@ tag="chromium-engine-$key"
 zip="Clair-Chromium-Engine-$key-arm64.zip"
 engines="$work/engines"
 cached="$engines/$key"
-
-# gh finds the repository from the current directory, and the script may be
-# run from anywhere.
-gh_repo() {
-  (cd "$root" && gh "$@")
-}
+engine_repo="${CLAIR_ENGINE_REPO:-clairbrowser/engine}"
+[[ "$engine_repo" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$ ]] ||
+  die "CLAIR_ENGINE_REPO is not <owner/name>: $engine_repo"
 
 if [[ -f "$cached/.complete" && -d "$cached/$product.app" ]]; then
   echo "run-local: using the cached engine $key" >&2
 else
   gh_error="$(mktemp)"
-  draft="$(gh_repo release view "$tag" --json isDraft --jq .isDraft 2>"$gh_error")" || draft=""
+  draft="$(gh release view "$tag" --repo "$engine_repo" --json isDraft --jq .isDraft 2>"$gh_error")" || draft=""
   error="$(head -n 1 "$gh_error")"
   rm -f "$gh_error"
   if [[ -z "$draft" && "$error" != *"release not found"* ]]; then
-    die "couldn't ask GitHub about $tag: ${error:-gh failed}"
+    die "couldn't ask GitHub about $tag in $engine_repo: ${error:-gh failed}"
   fi
   if [[ "$draft" != false ]]; then
     branch="$(git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "<branch>")"
-    die "no published engine for $key. Push the branch and build it with: gh workflow run engine.yml -f ref=$branch"
+    die "no published engine for $key in $engine_repo. Push the branch and build it with: gh workflow run engine.yml -f ref=$branch"
   fi
   mkdir -p "$engines"
   download="$(mktemp -d "$engines/.download.XXXXXX")"
   trap 'rm -rf "$download"' EXIT
-  echo "run-local: downloading $tag" >&2
-  gh_repo release download "$tag" --dir "$download" --pattern "$zip" --pattern "$zip.sha256" ||
-    die "couldn't download $tag"
+  echo "run-local: downloading $tag from $engine_repo" >&2
+  gh release download "$tag" --repo "$engine_repo" --dir "$download" --pattern "$zip" --pattern "$zip.sha256" ||
+    die "couldn't download $tag from $engine_repo"
   [[ -f "$download/$zip" && -f "$download/$zip.sha256" ]] || die "$tag has no $zip and $zip.sha256"
   (cd "$download" && shasum -a 256 -c "$zip.sha256" >/dev/null 2>&1) ||
     die "$zip failed its SHA-256 check"
@@ -173,7 +171,7 @@ if [[ -z "$profile" ]]; then
   profile="$(mktemp -d "$work/profiles/profile.XXXXXX")"
   throwaway=true
 fi
-defaults_domain="${CLAIR_RUN_LOCAL_DEFAULTS_DOMAIN:-dev.joshuapark.Clair}"
+defaults_domain="${CLAIR_RUN_LOCAL_DEFAULTS_DOMAIN:-com.clairbrowser.clair}"
 saved_defaults="$(mktemp "$work/defaults.XXXXXX")"
 had_defaults=false
 # A deleted domain reads as an empty dictionary, which counts as none.
@@ -191,7 +189,7 @@ cleanup() {
     echo "run-local: couldn't restore the $defaults_domain user defaults; they're saved in $saved_defaults" >&2
   fi
   # The app and its notification helper register themselves with Launch
-  # Services; don't leave a second dev.joshuapark.Clair for "open" to pick.
+  # Services; don't leave a second com.clairbrowser.clair for "open" to pick.
   local bundle
   while IFS= read -r -d '' bundle; do
     "$lsregister" -u "$bundle" >/dev/null 2>&1 || true

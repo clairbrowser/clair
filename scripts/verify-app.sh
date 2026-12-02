@@ -27,7 +27,7 @@
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-bundle_id="dev.joshuapark.Clair"
+bundle_id="com.clairbrowser.clair"
 min_system_version="15.6"
 feed_url="https://github.com/clairbrowser/clair/raw/main/.sparkle/appcast.xml"
 team_id="TCQ6328PP6"
@@ -140,7 +140,7 @@ elif (( bad_machos == 0 )); then
 fi
 
 # --- other browsers' folders ------------------------------------------------------
-# Clair keeps to its own data and configuration (patches/clair/data-paths.patch and
+# Clair keeps to its own data and configuration (engine/patches/clair/data-paths.patch and
 # first-run-page.patch). A Chromium update could add these back.
 foreign_strings=(
   "Application Support/Chromium"

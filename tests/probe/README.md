@@ -37,19 +37,21 @@ without its coordinates.
 ```
 tests/probe/serve.sh start                         # pages on http://localhost:8765/
 tests/probe/launch-clair.sh http://localhost:8765/colour.html
-tests/probe/probe.sh start dev.joshuapark.Clair    # or no argument for Arc
+tests/probe/probe.sh start com.clairbrowser.clair    # or no argument for Arc
 tests/probe/probe.sh send "click 496 332 shift" "sleep 1.5" "key escape"
 tests/probe/probe.sh stop
 tests/probe/serve.sh stop
 ```
 
-- `launch-clair.sh [--port <n>] [--flag <switch>]... [url]` packages the
-  checkout's ClairUI into `build/probe/clair/` and launches it with a fresh
-  throwaway profile and the mock keychain, then prints its windows. `--flag`
-  passes a Chromium switch, such as
+- `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]... [url]`
+  packages the checkout's ClairUI into `build/probe/clair/` and launches it
+  with a fresh throwaway profile and the mock keychain, then prints its
+  windows. `--flag` passes a Chromium switch, such as
   `--extension-mime-request-handling=always-prompt-for-install` to let a CRX
-  from a local server ask to install. Launching again quits the previous
-  test copy, and the probe stops with it: start the probe again.
+  from a local server ask to install. `--env` sets an environment variable in
+  Clair, such as `CLAIR_TEST_FEED_URL` for a local appcast
+  (`docs/updates.md`). Launching again quits the previous test copy, and the
+  probe stops with it: start the probe again.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches
   it to the app (Arc, `company.thebrowser.Browser`, by default). For Clair it
   insists that the test copy runs. It also unregisters every other copy of
@@ -68,7 +70,7 @@ tests/probe/serve.sh stop
 
 **When the owner's own Clair is running** (for example a `run-local.sh` build
 they're trying), never attach the probe to Clair: with two copies running,
-XCUITest may drive theirs, so `probe.sh start dev.joshuapark.Clair` refuses.
+XCUITest may drive theirs, so `probe.sh start com.clairbrowser.clair` refuses.
 Drive the test copy over the DevTools protocol instead, which reaches only
 that copy: launch it with `launch-clair.sh --port 9333`, then
 `build/probe/bin/cdp 9333 <url part> click <x> <y> 8` Shift+clicks at CSS
@@ -89,11 +91,13 @@ Coordinates are in points from the top-left corner of the app's main window
 | `click x y [mods]` | click, holding `shift`, `cmd`, `opt`, `ctrl` (comma-separated) |
 | `rclick x y`, `hover x y` | right-click, move the pointer |
 | `scroll x y dy` | scroll by `dy` |
-| `drag x1 y1 x2 y2` | press, then drag at a hand's speed and hold before letting go |
+| `drag x1 y1 x2 y2 [hold]` | press, then drag at a hand's speed and hold before letting go, 0.3 s or `hold` seconds |
 | `key <name> [mods]` | a single character, or `return`, `escape`, `tab`, `space`, `delete`, `forwarddelete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown` |
 | `type <text>` | type text |
 | `paste <text>` | put text on the pasteboard and press Cmd+V, for emoji, which `type` doesn't type reliably |
 | `tree` | the accessibility tree, with identifiers, labels and frames |
+| `element <identifier>` | the first such element's label, value and title in full, which `tree` shortens, and whether XCUITest finds it hittable |
+| `eclick <identifier> [label]` | click the first such element (with that label) as a runtime test does, through XCUITest's hit point and scrolling |
 | `frame` | the main window's frame |
 | `sleep <s>` | wait |
 | `menu <title>` | click a menu item; with several of that title, the one in the open menu |
@@ -112,11 +116,17 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   saves frames every 1/60 s as `build/probe/rec/<name>/frames/f<ms>.png`, at
   2 px per point. Take the rectangle from `build/probe/bin/windows <owner>`
   (Arc, Clair). `measure` works in the image's pixels: halve them for points.
+  With `--run <command> [<argument>...]` in place of `-- <probe line>...`, it
+  runs a command 0.8 s in instead, such as `build/probe/bin/drag` for a press
+  or a drag with the mouse's own events (a drag from a point to the same point
+  is a press held for the hold time).
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
-  with real mouse events, in screen points), `mouse` (a real pointer move or
-  click, in screen points), `cdp` (DevTools
+  with real mouse events, in screen points), `mouse` (a real pointer move, double-click or
+  click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
+  across steps, as for holding Esc to leave full screen, and screenshots
+  between them), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:
@@ -178,13 +188,30 @@ These come from the add-peek change (its design.md has the numbers):
   `key l cmd` and `type` load the URL in the tab that was showing, which
   may be the owner's. Then a closing Cmd+W closes that tab, not yours.
   Check which tab is selected in a screenshot before navigating or closing.
-- **Drags in Clair**: on the owner's Mac the probe's `drag` reaches Clair
+- **Drags in Clair and Arc**: Arc takes real mouse drags from `build/probe/bin/drag`
+  (a tab dragged onto the page, into a folder), but the probe's `drag`
+  doesn't start one there. On the owner's Mac the probe's `drag` reaches Clair
   with no events at all, though `click` and `hover` do, so it moves nothing
   there. Drag with the mouse's own events instead:
-  `build/probe/bin/drag x1 y1 x2 y2`, in screen points, after `activate`. It
-  moves the real pointer and needs the shell to have permission to post
-  events. The XCUITest runner has no such permission, so the probe can't do
-  this itself.
+  `build/probe/bin/drag x1 y1 x2 y2`, in screen points, after `activate`.
+  More points after the first two make it pass through each, so a drag can go
+  somewhere and back, and an odd last number is how long it holds before
+  letting go (0.3 s by default): with `drag … 2` in the background, a
+  `screencapture -C` 1.5 s later shows the drag in progress, pointer
+  included. With `shots:<dir>:<x,y,w,h>` as its first argument it stops at
+  each point after the first and captures that screen rectangle with the
+  button down, so a path that crosses a row in small steps shows the drop
+  feedback at each place; end where it began and nothing is dropped. It moves
+  the real pointer and needs the shell to have permission
+  to post events. The XCUITest runner has no such permission, so the probe
+  can't do this itself.
+- **A window that isn't key** takes a real press as a drag of the window: after
+  moving or resizing Arc's window from a script, click in it once before
+  `build/probe/bin/drag`, or the drag moves the window (and macOS may tile it at
+  the screen's top) instead of the row.
+- **A drag that reflows the list**, as one that opens the favorites drop zone,
+  moves the row it began on. A path that ends "where it began" then drops
+  somewhere else: end it on the row's place as the list stands during the drag.
 - **Never toggle the sidebar** from the probe: a new Clair window opens with
   the last chosen state, and the owner often sets the window up. Look at a
   screenshot first.
@@ -198,6 +225,12 @@ These come from the add-peek change (its design.md has the numbers):
   coordinates (and `click-element.sh`'s) start at its corner, and its `hover`
   doesn't bring up a sidebar row's close button. Use `build/probe/bin/mouse
   move|click x y` in screen points instead.
+- **Held modifiers**: the probe's `key` releases its modifiers after each key,
+  so it can't hold Ctrl across Tabs for the tab switcher. Use
+  `build/probe/bin/keys` after `activate`, for example
+  `keys ctrldown tab sleep:0.5 shot:build/probe/s.png:0,30,963,976 tab ctrlup`:
+  `shot:` captures a screen rectangle in points while Ctrl is still held, and
+  the tool lets go of Ctrl and Shift at the end. Arc takes these events.
 - **Read a frame before clicking**: a button can disappear after the click,
   failing a later query.
 - **The emoji picker takes typing.** A field that opens macOS's emoji picker,

@@ -18,15 +18,15 @@ The application SHALL present itself as "Clair". This applies to the app bundle 
 - **THEN** none of them shows "Chromium" as the product name. The About screen may still label the Chromium version as the engine version and credit the Chromium open source project
 
 ### Requirement: Stable bundle identifier
-The application SHALL use the bundle identifier `dev.joshuapark.Clair`. Every helper app inside the bundle SHALL use an identifier prefixed with `dev.joshuapark.Clair.`. These identifiers MUST NOT change in later releases.
+The application SHALL use the bundle identifier `com.clairbrowser.clair`. Every helper app inside the bundle SHALL use an identifier prefixed with `com.clairbrowser.clair.`. These identifiers MUST NOT change in later releases.
 
 #### Scenario: Main bundle identifier
 - **WHEN** the `CFBundleIdentifier` of the shipped `Clair.app` is read
-- **THEN** it is exactly `dev.joshuapark.Clair`
+- **THEN** it is exactly `com.clairbrowser.clair`
 
 #### Scenario: Helper bundle identifiers
 - **WHEN** the bundle identifiers of all helper apps inside `Clair.app` are listed
-- **THEN** each one starts with `dev.joshuapark.Clair.`
+- **THEN** each one starts with `com.clairbrowser.clair.`
 
 ### Requirement: Isolated user data location
 The application SHALL store profile data under `~/Library/Application Support/Clair` and caches under `~/Library/Caches/Clair`. It MUST NOT read from or write to the data directories of Chromium, Google Chrome, or other Chromium-based browsers, except through an explicit user-initiated import.
@@ -52,11 +52,15 @@ The application SHALL store profile data under `~/Library/Application Support/Cl
 - **THEN** both run as separate instances with separate profiles, and neither opens the other's profile or blocks its launch through the other's single-instance lock
 
 ### Requirement: Clair-specific keychain item
-The application SHALL store its OS-encrypted storage key in the login keychain under the service name "Clair Safe Storage". It MUST NOT read or create the keychain items of other Chromium-based browsers.
+The application SHALL store its OS-encrypted storage key in the login keychain under the service name "Clair Safe Storage". It MUST NOT read or create the keychain items of other Chromium-based browsers, except that an import the user starts from a browser whose data is encrypted, such as Dia (`browser-import`), MAY read that browser's storage key, after macOS asks the user, only to read its data on this Mac. It MUST NOT create, change or keep a copy of that item.
 
 #### Scenario: Keychain item on first launch
 - **WHEN** Clair first needs to encrypt local data, such as cookies
 - **THEN** a "Clair Safe Storage" item is created in the login keychain, and no "Chromium Safe Storage" item is created or read
+
+#### Scenario: Importing from Dia
+- **WHEN** the user imports from Dia and allows the keychain request
+- **THEN** Clair reads "Dia Safe Storage" once for that import, leaves the item unchanged, and keeps no copy of it
 
 ### Requirement: Clair version scheme
 The application SHALL report a Clair version in `MAJOR.MINOR.PATCH` form as its `CFBundleShortVersionString`. The version SHALL start at `0.1.0` and stay below `1.0.0` until the MVP release.

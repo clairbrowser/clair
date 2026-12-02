@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
-# Smoke-test a finished build: launch the app headless, load a page and check
-# the rendered DOM, then zip the app for download.
+# Smoke-test a built engine: launch the app headless, load a page and check
+# the rendered DOM, then launch it normally and check where its profile goes.
 #
-# Usage: smoke-test.sh OUTPUT_DIR
+# Usage: smoke-test.sh APP
+#
+# APP is the engine's Clair.app. It needs a login session with a window
+# server, which a GitHub-hosted Mac has: without one, as under the self-hosted
+# runner's LaunchDaemon, every window gets the ID 0 and Chromium crashes when
+# it closes them (remote_cocoa::ScopedCGWindowID), so engine.yml runs this on a
+# hosted Mac.
 
 set -euo pipefail
 
 root_dir="${GITHUB_WORKSPACE:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)}"
-out_dir="$root_dir/build/src/out/Default"
-output_dir="$1"
-
-app=""
-for candidate in "$out_dir/Clair.app" "$out_dir/Chromium.app"; do
-  if [[ -d "$candidate" ]]; then
-    app="$candidate"
-    break
-  fi
-done
-if [[ -z "$app" ]]; then
-  echo "::error::No built app found in $out_dir"
+app="${1-}"
+if [[ ! -f "$app/Contents/Info.plist" ]]; then
+  echo "::error::No built app at '$app'"
   exit 1
 fi
 
@@ -57,7 +54,7 @@ echo "$(basename "$app") rendered the smoke-test page."
 # Only meaningful for the branded app.
 if [[ "$(basename "$app")" == "Clair.app" ]]; then
   # Headless mode would use a temporary profile, so launch the app normally
-  # (the runner has a GUI session) until the default profile appears.
+  # until the default profile appears.
   # Its log shows whether the native-layer hook ran (task 9.2).
   browser_log="$(mktemp)"
   "$app/Contents/MacOS/$executable" --no-first-run --use-mock-keychain \
@@ -91,7 +88,3 @@ if [[ "$(basename "$app")" == "Clair.app" ]]; then
   echo "The engine logged the missing ClairUI.framework and carried on."
   rm -f "$browser_log"
 fi
-
-mkdir -p "$output_dir"
-ditto -c -k --keepParent "$app" "$output_dir/$(basename "$app" .app)-unsigned.zip"
-ls -lh "$output_dir"

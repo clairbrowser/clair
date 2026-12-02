@@ -98,9 +98,38 @@ struct PinnedExtensionsLayout: Layout {
   }
 }
 
-/// A pinned extension: a tile with the field's fill, which stretches to share
-/// the row. It stays dimmed and ignores a left click while its action is off
-/// for the tab; its menu still works.
+/// A pinned extension's icon in a square box, its badge at the box's
+/// bottom-trailing corner, and dimmed while its action is off for the tab.
+/// The sidebar's tile and the toolbar's button both draw it.
+struct ExtensionActionGlyph: View {
+  let action: any ClairExtensionAction
+  var iconSize: CGFloat
+  var boxSize: CGFloat
+
+  var body: some View {
+    ExtensionIcon(action: action, size: iconSize)
+      .frame(width: boxSize, height: boxSize)
+      .overlay(alignment: .bottomTrailing) {
+        if !action.badgeText.isEmpty {
+          let background = ExtensionBadgeColors.background(action.badgeBackgroundColor)
+          Text(action.badgeText)
+            .font(.system(size: 8, weight: .regular))
+            .foregroundStyle(
+              Color(
+                nsColor: ExtensionBadgeColors.text(
+                  action.badgeTextColor, background: action.badgeBackgroundColor)))
+            .padding(.horizontal, 3)
+            .background(Color(nsColor: background), in: .capsule)
+            .accessibilityIdentifier("clair.extensionBadge")
+        }
+      }
+      .opacity(action.isEnabled ? 1 : 0.4)
+  }
+}
+
+/// A pinned extension in the sidebar: a tile with the field's fill, which
+/// stretches to share the row. It stays dimmed and ignores a left click while
+/// its action is off for the tab; its menu still works.
 struct PinnedExtensionTile: View {
   let action: any ClairExtensionAction
   let contextMenu: () -> NSMenu?
@@ -114,27 +143,13 @@ struct PinnedExtensionTile: View {
     Button {
       if action.isEnabled { run() }
     } label: {
-      ExtensionIcon(action: action, size: PinnedExtensionsGrid.iconSize)
-        .frame(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight)
-        .overlay(alignment: .bottomTrailing) {
-          if !action.badgeText.isEmpty {
-            let background = ExtensionBadgeColors.background(action.badgeBackgroundColor)
-            Text(action.badgeText)
-              .font(.system(size: 8, weight: .regular))
-              .foregroundStyle(
-                Color(
-                  nsColor: ExtensionBadgeColors.text(
-                    action.badgeTextColor, background: action.badgeBackgroundColor)))
-              .padding(.horizontal, 3)
-              .background(Color(nsColor: background), in: .capsule)
-              .accessibilityIdentifier("clair.extensionBadge")
-          }
-        }
-        .opacity(action.isEnabled ? 1 : 0.4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SidebarFill.field(colorScheme, hovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
-        .contentShape(Rectangle())
-        .contentShape(.focusEffect, .rect(cornerRadius: 8, style: .continuous))
+      ExtensionActionGlyph(
+        action: action, iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.tileHeight
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(SidebarFill.field(colorScheme, hovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
+      .contentShape(Rectangle())
+      .contentShape(.focusEffect, .rect(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(.plain)
     .foregroundStyle(IconButtonStyle.grey(isWindowKey: isWindowKey))
@@ -142,6 +157,28 @@ struct PinnedExtensionTile: View {
     .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
     .tooltip(action.title)
     .accessibilityLabel(action.title)
+    .accessibilityValue(action.badgeText)
+    .accessibilityIdentifier("clair.extensionAction")
+  }
+}
+
+/// A pinned extension in the page toolbar: the toolbar's `IconButton`, as its
+/// other buttons are, with Arc's 16 pt icon (add-page-toolbar D4). The button
+/// stays enabled, so its highlight and menu work while the action is off for
+/// the tab; a left click then does nothing, as the sidebar's tile.
+struct ToolbarExtensionButton: View {
+  let action: any ClairExtensionAction
+  let contextMenu: () -> NSMenu?
+  let run: () -> Void
+
+  var body: some View {
+    IconButton(help: action.title, height: IconButtonSize.toolbarHeight) {
+      if action.isEnabled { run() }
+    } label: {
+      ExtensionActionGlyph(
+        action: action, iconSize: IconButtonSize.toolbarExtensionGlyph, boxSize: IconButtonSize.toolbarHeight)
+    }
+    .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: [], menuProvider: contextMenu))
     .accessibilityValue(action.badgeText)
     .accessibilityIdentifier("clair.extensionAction")
   }

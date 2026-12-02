@@ -1,11 +1,11 @@
 # Releasing Clair
 
-A release runs from `main` through `.github/workflows/release.yml`, mostly on the owner's Mac. It works out the version, makes sure the commit has an engine and passing quality checks, packages and notarizes the app, and publishes it. `main` gets the appcast last, so no entry points at a file that doesn't exist yet.
+A release runs from `main` through `.github/workflows/release.yml`, mostly on the self-hosted Mac runner (see [The self-hosted runner](runner.md)). It works out the version, makes sure the commit has an engine and passing quality checks, packages and notarizes the app, and publishes it. `main` gets the appcast last, so no entry points at a file that doesn't exist yet.
 
 ## Before you start
 
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
-- **Runner:** the owner's Mac must be online, with its runner started (`./run.sh`).
+- **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
 - **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
 - **Quality checks:** a passed quality run that covers the release commit counts: one on the same file tree, such as the branch run before the merge, or on its parent when the commit changed only documentation. If `quality.yml` is still running for the commit after its merge, wait for it. Otherwise the release runs the whole suite again.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
@@ -23,7 +23,7 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 | Job | Runs on | What it does |
 |---|---|---|
 | `validate` | Mac | Refuses a run with no fragments, an existing tag or notes, a build number Sparkle wouldn't offer, or notes that won't render |
-| `engine` | Mac | Builds the engine only if `chromium-engine-<key>` isn't published, which can take about 4 hours |
+| `engine` | Mac, then hosted | Builds the engine only if `chromium-engine-<key>` isn't published in `clairbrowser/engine`, which can take about 4 hours. A hosted Mac smoke-tests it, and a hosted job in the `engine-publish` environment publishes it there |
 | `quality` | Hosted | Runs the quality checks only if no passed run covers the commit |
 | `package` | Mac, `release` environment | Checks the credentials, then signs, notarizes and staples the app and the DMG, verifies them, makes the deltas and signs every asset |
 | `publish` | Mac, `release` environment | Makes the release commit, tags it, creates the GitHub Release, and pushes to `main` |
@@ -113,6 +113,11 @@ The `release` environment is limited to `main`, and only the `package` and `publ
 | `RELEASE_DEPLOY_KEY` | The private half of the deploy key that pushes release commits to `main` | 1Password |
 
 `main`'s ruleset requires the merge gate's checks from everyone, admins included. Deploy keys are the only exception, and the release's should be the repository's only deploy key with write access. To replace it, add a new one, update the secret and remove the old one.
+
+The deploy key works only with two settings in place, which moving the repository into the `clairbrowser` organization lost (0.2.0's publish):
+
+- **The organization allows deploy keys:** `clairbrowser`'s Settings → Member privileges → Deploy keys → Enabled. New organizations start with them disabled, and while they're disabled every deploy key is too: it still authenticates, so the job's greeting check passes, but its pushes are refused with "Permission to clairbrowser/clair.git denied to deploy key". `gh api repos/clairbrowser/clair/keys --jq '.[].enabled'` shows `true` once the setting is back.
+- **`main`'s ruleset lets deploy keys bypass it:** Settings → Rules → Rulesets → `main` → Bypass list → Deploy keys, always allowed. Without it, the tag and the Release go out but the push to `main` is refused, and the appcast entry is stranded (see above). The push should report "Bypassed rule violations".
 
 GitHub secrets can't be read back, so 1Password is the only way to restore them. Losing the certificate only means creating a new one under the same team, but losing the EdDSA key strands every installed copy.
 

@@ -17,7 +17,7 @@ A pinned tab SHALL keep its pinned URL, its page title, its icon and any custom 
 - **THEN** that page shows as it was, without reloading
 
 ### Requirement: Pinned section
-Between the Space header and the "New Tab" row, the sidebar SHALL list the Space's pinned tabs in the user's order, with the icon and title each had when last open. A pinned tab whose page isn't open SHALL look like one whose page is open and isn't selected. A divider SHALL separate the pinned section from "New Tab" while the Space has Today tabs.
+Between the Space header and the "New Tab" row, the sidebar SHALL list the Space's pinned tabs, and its pinned splits as split rows (`split-view`), in the user's order, with the icon and title each had when last open. A pinned tab whose page isn't open SHALL look like one whose page is open and isn't selected. A divider SHALL separate the pinned section from "New Tab" while the Space has Today tabs.
 
 #### Scenario: Pinned and Today tabs
 - **WHEN** a Space has the pinned tabs "Mail" and "Docs" and two Today tabs
@@ -30,6 +30,10 @@ Between the Space header and the "New Tab" row, the sidebar SHALL list the Space
 #### Scenario: Another Space
 - **WHEN** "Mail" is pinned in "Work" and the window shows "Home"
 - **THEN** the sidebar doesn't list "Mail"
+
+#### Scenario: A pinned split
+- **WHEN** "Work" has the pinned tab "Mail" and then a pinned split of "News" and "Docs"
+- **THEN** the pinned section lists "Mail" and then one row holding a "News" chip and a "Docs" chip
 
 ### Requirement: Pinning and unpinning
 Tabs › Pin Tab (Cmd+D) and Pin Tab in a Today tab's menu SHALL pin the tab at the bottom of the pinned section, keeping its page and its selection. On a pinned tab, the item SHALL read Unpin Tab and SHALL move the tab to the top of the Today tabs, keeping its page, or opening it if closed, and its custom name. The pinned URL SHALL be the page's URL when it was pinned.
@@ -47,18 +51,49 @@ Tabs › Pin Tab (Cmd+D) and Pin Tab in a Today tab's menu SHALL pin the tab at 
 - **THEN** the item reads "Unpin Tab"
 
 ### Requirement: Reordering and dragging pinned tabs
-Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, and dragging a pinned tab below the divider SHALL unpin it where it's dropped. Favorites follow `favorites`.
+Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
 
 #### Scenario: Dragging a Today tab into the pinned section
 - **WHEN** a Space has the pinned tabs "Mail" and "Docs" and the user drags a Today tab between them
 - **THEN** it is pinned second, between "Mail" and "Docs"
 
+#### Scenario: Dragging into an empty pinned section
+- **WHEN** a Space has no pinned tabs and the user drags its third Today tab above the divider
+- **THEN** it becomes the Space's only pinned tab, above the divider
+
 #### Scenario: Dragging a pinned tab out
 - **WHEN** the user drags the pinned tab "Docs" below the second Today tab
 - **THEN** "Docs" is no longer pinned and is the third Today tab, with its page
 
+#### Scenario: Dragging a pinned tab to the top of Today
+- **WHEN** a Space has Today tabs and the user drags the pinned tab "Docs" between "New Tab" and the first Today tab
+- **THEN** "Docs" is no longer pinned and is the first Today tab
+
+#### Scenario: Dragging a pinned tab next to a folder
+- **WHEN** the pinned section lists "Mail" and then the closed folder "Work", and the user drags "Mail" just below "Work"
+- **THEN** "Mail" follows "Work", outside it
+
+### Requirement: Dropping on the Space header
+Dropping a Today tab, a pinned tab or a favorite on the header of the Space the window shows SHALL pin it last in that Space, keeping its page, as Pin Tab does, whether the pinned section is empty, expanded or collapsed. While a drag is over the header, the header SHALL show its hover pill. The drop SHALL be a move: the pointer SHALL show no "+". Incognito and guest windows SHALL take no drop there.
+
+#### Scenario: Pinning on the header
+- **WHEN** a Space has the pinned tab "Mail" and the user drops a Today tab on its header
+- **THEN** the tab is pinned second, after "Mail"
+
+#### Scenario: The header highlights
+- **WHEN** the user drags a Today tab over the Space header
+- **THEN** the header shows its pill, and the pointer shows no "+"
+
+#### Scenario: A collapsed section
+- **WHEN** a Space's pinned section is collapsed and the user drops a Today tab on its header
+- **THEN** the tab is pinned last, hidden with the other pinned tabs unless it's selected
+
+#### Scenario: A favorite on the header
+- **WHEN** the user drops the favorite "Calendar" on the Space header
+- **THEN** "Calendar" leaves the grid and is the Space's last pinned tab, with its page
+
 ### Requirement: Closing a pinned tab keeps it pinned
-On the selected pinned tab, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W. The button, Cmd+W and Tabs › Close and Keep Pinned SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines.
+On the selected pinned tab, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W. The button, Cmd+W and Close Tab in its menu SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines.
 
 #### Scenario: Close and Keep Pinned
 - **WHEN** the user selects the pinned tab "Mail" from the Today tab "News", and presses Cmd+W
@@ -68,8 +103,12 @@ On the selected pinned tab, hovering its row SHALL show a − button with the to
 - **WHEN** the user then clicks "Mail"
 - **THEN** its pinned URL loads again
 
+#### Scenario: From its menu
+- **WHEN** the user right-clicks the open pinned tab "Docs", which isn't shown, and chooses Close Tab
+- **THEN** its page closes, its row stays, and the window keeps its tab
+
 ### Requirement: Removing a pin
-On a pinned tab that isn't selected, hovering its row SHALL show an × button with the tooltip "Remove Pin", which removes the pinned tab and closes its page if open. Remove Pin in the row's menu SHALL do the same for any pinned tab. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place.
+On a pinned tab that isn't selected, hovering its row SHALL show an × button with the tooltip "Remove Pin", which removes the pinned tab and closes its page if open. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place, in its folder if it was in one that still exists, and otherwise at the end of the pinned section.
 
 #### Scenario: × on a pinned tab
 - **WHEN** the user clicks × on the pinned tab "Docs", which isn't selected
@@ -79,8 +118,12 @@ On a pinned tab that isn't selected, hovering its row SHALL show an × button wi
 - **WHEN** the user removed "Docs", second of three pinned tabs, and chooses Restore Last Closed Tab
 - **THEN** "Docs" is pinned second again, with its pinned URL
 
+#### Scenario: Bringing it back into its folder
+- **WHEN** the user removed "Spec", first in the folder "Work", and chooses Restore Last Closed Tab
+- **THEN** "Spec" is first in "Work" again
+
 ### Requirement: Navigated away from the pinned URL
-While a pinned tab's page is at another URL than its pinned URL, its row SHALL show its icon, a grey "/" and the current page's title, or its custom name. Hovering the icon SHALL turn it into a button and show "Back to Pinned URL" under the title. Clicking it, or Tabs › Back to Pinned URL, SHALL load the pinned URL as a new navigation. As in Arc, another query or fragment, or a redirect from the pinned URL, is still at it.
+While a pinned tab's page is at another URL than its pinned URL, its row SHALL show its icon, a grey "/" and the current page's title, or its custom name. Hovering the icon SHALL turn it into a button and show "Back to Pinned URL" under the title. Clicking it SHALL load the pinned URL as a new navigation. As in Arc, another query or fragment, or a redirect from the pinned URL, is still at it.
 
 #### Scenario: Following a link
 - **WHEN** the pinned tab "Docs" at `https://docs.example.com/` follows a link to `https://docs.example.com/guide` titled "Guide"
@@ -95,11 +138,11 @@ While a pinned tab's page is at another URL than its pinned URL, its row SHALL s
 - **THEN** its row shows its plain title, with no "/"
 
 #### Scenario: At the pinned URL
-- **WHEN** the pinned tab is at its pinned URL
-- **THEN** Tabs › Back to Pinned URL is disabled
+- **WHEN** the pinned tab is at its pinned URL and the user hovers its icon
+- **THEN** the icon isn't a button and no "Back to Pinned URL" shows
 
 ### Requirement: Editing the pinned URL
-A pinned tab's menu SHALL offer Edit Pinned Page › with "Replace Pinned URL with Current", which makes the page's current URL the pinned URL, and "Edit…", which opens a dialog titled "Edit Pinned URL" with the URL selected in a field, Cancel and Save. Save SHALL be disabled while the field holds no valid URL.
+A pinned tab's menu SHALL offer Edit Pinned Page › with "Back to Pinned URL", enabled while the page is at another URL than its pinned URL and loading the pinned URL as the row's icon does, "Replace Pinned URL with Current", which makes the page's current URL the pinned URL, and "Edit…", which opens a dialog titled "Edit Pinned URL" with the URL selected in a field, Cancel and Save. Save SHALL be disabled while the field holds no valid URL.
 
 #### Scenario: Replacing with the current URL
 - **WHEN** the pinned tab "Docs" shows `https://docs.example.com/guide` and the user chooses Replace Pinned URL with Current
@@ -113,8 +156,16 @@ A pinned tab's menu SHALL offer Edit Pinned Page › with "Replace Pinned URL wi
 - **WHEN** the field holds "not a url"
 - **THEN** Save is disabled
 
+#### Scenario: Back to Pinned URL from the menu
+- **WHEN** the favorite "Docs" at `https://docs.example.com/` follows a link to `https://docs.example.com/guide`, and the user chooses Edit Pinned Page › Back to Pinned URL on its tile
+- **THEN** it loads `https://docs.example.com/`
+
+#### Scenario: At the pinned URL
+- **WHEN** the pinned tab is at its pinned URL
+- **THEN** Edit Pinned Page › Back to Pinned URL is disabled
+
 ### Requirement: Pinned tab menu
-A pinned tab's context menu SHALL offer Copy Link, Rename…, Mute or Unmute, Edit Pinned Page ›, Duplicate, Move to Space (with more than one Space), Pin to Favorites, Unpin Tab and Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
+A pinned tab's context menu SHALL offer, with a divider between each group: Unpin Tab and Pin to Favorites; Copy Link and Duplicate; Split with Tab › (`split-view`) and Move to Space (with more than one Space); Rename…, Mute or Unmute, and Edit Pinned Page ›; Close Tab while its page is open. It SHALL offer no Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
 
 #### Scenario: Copy Link on a closed pinned tab
 - **WHEN** the pinned tab "Mail" has no open page and the user chooses Copy Link
@@ -124,23 +175,51 @@ A pinned tab's context menu SHALL offer Copy Link, Rename…, Mute or Unmute, Ed
 - **WHEN** the user chooses Duplicate on the pinned tab "Docs"
 - **THEN** a new Today tab at the top of the list shows the same URL, and "Docs" stays pinned
 
+#### Scenario: The menu's items
+- **WHEN** there is one Space and the user right-clicks the pinned tab "Mail", whose page is open
+- **THEN** the menu offers Unpin Tab, Pin to Favorites, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
+
+#### Scenario: The menu's last items
+- **WHEN** the user right-clicks a pinned tab whose page is open
+- **THEN** the menu ends with Close Tab, after a divider
+
+#### Scenario: A closed pinned tab
+- **WHEN** the user right-clicks a pinned tab whose page isn't open
+- **THEN** the menu has no Close Tab and no divider before where it would be, and Mute is disabled
+
+#### Scenario: Split with Tab
+- **WHEN** the user right-clicks the pinned tab "Mail" and chooses Split with Tab › "News"
+- **THEN** the window shows a split of "Mail" and "News", "News" focused
+
 ### Requirement: Collapsing the pinned section
-Hovering the Space header SHALL show a chevron at its leading edge. Clicking it, or View › Collapse Pinned Tabs, SHALL hide the pinned rows except the active one, and turn the chevron to point sideways, shown without hover. Clicking it again or View › Expand Pinned Tabs SHALL show them. Each Space SHALL remember the choice across windows and launches.
+While the Space has pinned tabs, hovering the Space header SHALL show a chevron at its leading edge, sliding the name aside as in Arc; without pinned tabs the header shows no chevron. Clicking it or anywhere else on the header, or View › Collapse Pinned Tabs, SHALL hide the pinned rows except the active one, and turn the chevron to point sideways, shown without hover. Clicking it again or View › Expand Pinned Tabs SHALL show them. Each Space SHALL remember the choice across windows and launches.
 
 #### Scenario: Collapsing
 - **WHEN** a Space has four pinned tabs, the second active, and the user clicks the chevron
 - **THEN** only the second pinned tab is listed above the divider, and the chevron points sideways
+
+#### Scenario: No pinned tabs
+- **WHEN** a Space has no pinned tabs and the pointer is over its header
+- **THEN** the header shows no chevron
+
+#### Scenario: The last pinned tab unpinned while collapsed
+- **WHEN** the user unpins a collapsed Space's last pinned tab
+- **THEN** the header still shows the chevron pointing sideways, and clicking it expands the section
 
 #### Scenario: After a relaunch
 - **WHEN** the user collapsed the pinned section of "Work", quits and relaunches
 - **THEN** "Work"'s pinned section is still collapsed
 
 ### Requirement: Pinned tabs after a relaunch
-Pinned tabs SHALL come back after every relaunch, in their Spaces and order, with their pinned URLs and names, whichever windows come back. A pinned tab whose page was open when Clair quit SHALL come back open at the URL it showed (`browser-window`); one whose page wasn't SHALL come back not open.
+Pinned tabs SHALL come back after every relaunch, in their Spaces, folders and order, with their pinned URLs and names, whichever windows come back. A pinned tab whose page was open when Clair quit SHALL come back open at the URL it showed (`browser-window`); one whose page wasn't SHALL come back not open.
 
 #### Scenario: Relaunch
 - **WHEN** the user quits with three pinned tabs in "Work", one of them open, and relaunches
 - **THEN** "Work" lists the three pinned tabs in order, the one that was open open again, and the other two not open
+
+#### Scenario: In a folder
+- **WHEN** the user quits with the pinned tab "Spec" open in the folder "Docs", and relaunches
+- **THEN** "Spec" is in "Docs", open
 
 #### Scenario: Navigated away
 - **WHEN** the user quits with the pinned tab "Mail" open at another URL than its pinned URL, and relaunches
@@ -151,7 +230,7 @@ Pinned tabs SHALL come back after every relaunch, in their Spaces and order, wit
 - **THEN** the tab is still pinned
 
 ### Requirement: Clear Today
-While the pointer is over the sidebar and the Space has Today tabs, the divider SHALL show "↓ Clear" at its trailing end, with the tooltip "Clear Today tabs" and Shift+Cmd+K. It and Tabs › Clear Today (Shift+Cmd+K) SHALL close every Today tab of the Space, each with its leave-page confirmation, and leave pinned tabs and favorites as they are.
+While the pointer is over the sidebar and the Space has Today tabs, the divider SHALL show "↓ Clear" at its trailing end, with the tooltip "Clear unpinned tabs" and Shift+Cmd+K. It and Tabs › Clear Unpinned Tabs (Shift+Cmd+K, `tabs-menu`) SHALL close every Today tab of the Space, each with its leave-page confirmation, and leave pinned tabs and favorites as they are.
 
 #### Scenario: Clearing
 - **WHEN** "Work" has two pinned tabs and three Today tabs, and the user clicks Clear
@@ -163,10 +242,10 @@ While the pointer is over the sidebar and the Space has Today tabs, the divider 
 
 #### Scenario: No Today tabs
 - **WHEN** the Space has no Today tabs
-- **THEN** there is no divider and no Clear button, and Tabs › Clear Today is disabled
+- **THEN** there is no divider and no Clear button, and Tabs › Clear Unpinned Tabs is disabled
 
 ### Requirement: No pins in private windows
-Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, Pin to Favorites, Back to Pinned URL, Close and Keep Pinned and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither pin item.
+Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, Pin to Favorites, New Folder… and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither pin item.
 
 #### Scenario: Incognito
 - **WHEN** the user opens an incognito window and presses Cmd+D

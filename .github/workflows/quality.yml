@@ -33,6 +33,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Where engines are published (engine.yml) and read.
+  ENGINE_REPO: clairbrowser/engine
+
 jobs:
   lookup:
     name: Look for a passed run that covers the commit
@@ -70,7 +74,7 @@ jobs:
           esac
 
   quality:
-    name: Quality checks (${{ matrix.name }})
+    name: "Runtime Tests: Group ${{ matrix.name }}"
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: xcode-27
@@ -79,30 +83,47 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Numbered, not described: tests move between them to keep them even.
           - shard: updates
-            name: app, updates and restore
+            name: 1
             tests: >-
               -only-testing:ClairRuntimeTests/AppTests
               -only-testing:ClairRuntimeTests/UpdateMenuTests
               -only-testing:ClairRuntimeTests/IdleInstallTests
               -only-testing:ClairRuntimeTests/CertificateDataTests
               -only-testing:ClairRuntimeTests/RestoreTests
+              -only-testing:ClairRuntimeTests/SharedTabsTests
+              -only-testing:ClairRuntimeTests/CommandBarTests
+              -only-testing:ClairRuntimeTests/SpacesTests
           - shard: profiles
-            name: profiles and link rules
+            name: 2
             tests: >-
               -only-testing:ClairRuntimeTests/ProfilesTests
               -only-testing:ClairRuntimeTests/LinkRulesTests
+              -only-testing:ClairRuntimeTests/ExtensionActionTests
+              -only-testing:ClairRuntimeTests/DialogTests
+              -only-testing:ClairRuntimeTests/FullscreenTests
+              -only-testing:ClairRuntimeTests/ToolbarTests
+              -only-testing:ClairRuntimeTests/TabAutoCloseTests
           # Everything else, so it must skip every class named above.
           - shard: app
-            name: window, Spaces, pins and shared tabs
+            name: 3
             tests: >-
               -skip-testing:ClairRuntimeTests/AppTests
               -skip-testing:ClairRuntimeTests/UpdateMenuTests
               -skip-testing:ClairRuntimeTests/IdleInstallTests
               -skip-testing:ClairRuntimeTests/CertificateDataTests
               -skip-testing:ClairRuntimeTests/RestoreTests
+              -skip-testing:ClairRuntimeTests/SharedTabsTests
+              -skip-testing:ClairRuntimeTests/CommandBarTests
               -skip-testing:ClairRuntimeTests/ProfilesTests
               -skip-testing:ClairRuntimeTests/LinkRulesTests
+              -skip-testing:ClairRuntimeTests/ExtensionActionTests
+              -skip-testing:ClairRuntimeTests/DialogTests
+              -skip-testing:ClairRuntimeTests/FullscreenTests
+              -skip-testing:ClairRuntimeTests/ToolbarTests
+              -skip-testing:ClairRuntimeTests/SpacesTests
+              -skip-testing:ClairRuntimeTests/TabAutoCloseTests
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -122,13 +143,14 @@ jobs:
         run: |
           key="$(./scripts/engine-key.sh)"
           tag="chromium-engine-$key"
-          draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [[ "$draft" != false ]]; then
-            echo "::error::no engine for $key. Build it with: gh workflow run engine.yml -f ref=$BRANCH"
+            echo "::error::no engine for $key in $ENGINE_REPO. Build it with: gh workflow run engine.yml -f ref=$BRANCH"
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/engine"
-          gh release download "$tag" --dir "$RUNNER_TEMP/engine"
+          echo "Downloading $tag from $ENGINE_REPO"
+          gh release download "$tag" --repo "$ENGINE_REPO" --dir "$RUNNER_TEMP/engine"
           (cd "$RUNNER_TEMP/engine" && shasum -a 256 -c "Clair-Chromium-Engine-$key-arm64.zip.sha256")
           echo "ENGINE_ZIP=$RUNNER_TEMP/engine/Clair-Chromium-Engine-$key-arm64.zip" >> "$GITHUB_ENV"
 
@@ -143,10 +165,14 @@ jobs:
           python-version: "3.13"
           update-environment: false
 
+      # Only the group with the update tests packages the update.
       - name: Package the app and build the tests
         env:
           DMGBUILD_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: ./tests/runtime/run.sh prepare "$ENGINE_ZIP" "$RUNNER_TEMP/engine/engine.json" "$RUNNER_TEMP/runtime"
+          TESTS: ${{ matrix.tests }}
+        run: |
+          read -r -a tests <<<"$TESTS"
+          ./tests/runtime/run.sh prepare "$ENGINE_ZIP" "$RUNNER_TEMP/engine/engine.json" "$RUNNER_TEMP/runtime" "${tests[@]}"
 
       # The package is the same in every job, so one checks it.
       - name: Verify the app (no signing checks)

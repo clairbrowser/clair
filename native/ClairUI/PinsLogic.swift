@@ -78,23 +78,187 @@ enum PinsLogic {
     isSelected ? .closeKeepingPin : .removePin
   }
 
-  /// The pinned rows the section lists: every one, or only the selected one
-  /// while it's collapsed (pinned-tabs spec, "Collapsing the pinned
-  /// section").
-  static func visiblePins(_ pins: [any ClairPin], collapsed: Bool, highlighted: TabID) -> [any ClairPin] {
-    guard collapsed else { return pins }
-    return pins.filter { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
+  /// Whether the Space header offers its collapse chevron: while the Space
+  /// has pinned items, pinned tabs or folders, or while its section is
+  /// collapsed, so a section whose last pin went while it was collapsed can
+  /// be expanded again.
+  static func offersCollapse(pinCount: Int, collapsed: Bool) -> Bool {
+    pinCount > 0 || collapsed
   }
 
-  /// Whether the divider shows: while the Space has Today tabs.
-  static func showsDivider(todayRowCount: Int) -> Bool {
-    todayRowCount > 0
+  // MARK: Folders (add-tab-folders design D4)
+
+  /// Every pinned tab of `items`, its folders' and splits' included, in
+  /// order (add-split-view D10).
+  static func allPins(_ items: [any ClairPinnedItem]) -> [any ClairPin] {
+    items.flatMap { item -> [any ClairPin] in
+      if let pin = item.pin { return [pin] }
+      if let split = item.split { return split.pins }
+      return item.folder.map { allPins($0.items) } ?? []
+    }
+  }
+
+  /// The pinned or favorited split of `items`, its folders' included, that
+  /// holds `pinID`.
+  static func split(containing pinID: PinID, in items: [any ClairPinnedItem]) -> (any ClairPinnedSplit)? {
+    for item in items {
+      if let split = item.split, split.pins.contains(where: { $0.pinID == pinID }) { return split }
+      if let folder = item.folder, let split = split(containing: pinID, in: folder.items) { return split }
+    }
+    return nil
+  }
+
+  /// A folder's pinned tabs, its splits' two included, in order.
+  static func pins(of folder: any ClairFolder) -> [any ClairPin] {
+    allPins(folder.items)
+  }
+
+  /// One row of the pinned section.
+  enum PinnedRow {
+    /// A pinned tab, under `folder` when it's listed in one.
+    case pin(any ClairPin, folder: (any ClairFolder)?)
+    /// A pinned split, one row for its two pages (add-split-view D10).
+    case split(any ClairPinnedSplit, folder: (any ClairFolder)?)
+    case folder(any ClairFolder)
+
+    var id: String {
+      switch self {
+      case .pin(let pin, _): "pin-\(pin.pinID)"
+      case .split(let split, _): "split-\(split.pinnedSplitID)"
+      case .folder(let folder): "folder-\(folder.folderID)"
+      }
+    }
+
+    /// The pinned tab, or a pinned split's leading one, which stands for the
+    /// split in commands.
+    var pin: (any ClairPin)? {
+      switch self {
+      case .pin(let pin, _): pin
+      case .split(let split, _): split.pins.first
+      case .folder: nil
+      }
+    }
+
+    /// The ID of the item the row is: a pin's, a split's or a folder's.
+    var itemID: String {
+      switch self {
+      case .pin(let pin, _): pin.pinID
+      case .split(let split, _): split.pinnedSplitID
+      case .folder(let folder): folder.folderID
+      }
+    }
+
+    /// The folder a pin's or split's row is listed in.
+    var parent: (any ClairFolder)? {
+      switch self {
+      case .pin(_, let folder), .split(_, let folder): folder
+      case .folder: nil
+      }
+    }
+  }
+
+  /// The ID of a pinned item: its pin's, split's or folder's.
+  static func itemID(_ item: any ClairPinnedItem) -> String {
+    item.pin?.pinID ?? item.split?.pinnedSplitID ?? item.folder?.folderID ?? ""
+  }
+
+  /// Whether a pinned split's page shows: either pin's bound tab is
+  /// `highlighted`.
+  static func isSelected(_ split: any ClairPinnedSplit, highlighted: TabID) -> Bool {
+    highlighted != ClairTabIDNone && split.pins.contains { $0.tabID == highlighted }
+  }
+
+  /// Whether any of a split's pages is open.
+  static func isOpen(_ split: any ClairPinnedSplit) -> Bool {
+    split.pins.contains { $0.tabID != ClairTabIDNone }
+  }
+
+  /// The pinned section's rows: each pinned tab; each folder, then its
+  /// tabs while it's open, or those whose page is open while it's closed,
+  /// as Arc does. A
+  /// collapsed section lists only the selected tab, without its folder
+  /// (pinned-tabs spec, "Collapsing the pinned section"; tab-folders spec,
+  /// "Folders in a collapsed pinned section").
+  static func pinnedRows(_ items: [any ClairPinnedItem], collapsed: Bool, highlighted: TabID) -> [PinnedRow] {
+    let isSelected = { (pin: any ClairPin) in pin.tabID != ClairTabIDNone && pin.tabID == highlighted }
+    // A row of an item at the top level or in `folder`: a pin or a split.
+    let row = { (item: any ClairPinnedItem, folder: (any ClairFolder)?) -> PinnedRow? in
+      if let pin = item.pin { return .pin(pin, folder: folder) }
+      if let split = item.split { return .split(split, folder: folder) }
+      return nil
+    }
+    if collapsed {
+      let leaves = items.flatMap { item in item.folder?.items ?? [item] }
+      return leaves.compactMap { item -> PinnedRow? in
+        if let pin = item.pin, isSelected(pin) { return .pin(pin, folder: nil) }
+        if let split = item.split, Self.isSelected(split, highlighted: highlighted) {
+          return .split(split, folder: nil)
+        }
+        return nil
+      }
+    }
+    var rows: [PinnedRow] = []
+    for item in items {
+      if let folder = item.folder {
+        rows.append(.folder(folder))
+        for child in folder.items {
+          let open = child.pin.map { $0.tabID != ClairTabIDNone } ?? child.split.map(isOpen) ?? false
+          if folder.isOpen || open, let child = row(child, folder) {
+            rows.append(child)
+          }
+        }
+      } else if let item = row(item, nil) {
+        rows.append(item)
+      }
+    }
+    return rows
+  }
+
+  /// The folder icon's state (tab-folders spec, "The folder row").
+  enum FolderIcon: Equatable {
+    case open
+    case closed
+    /// Closed, with "•••" while any of its tabs is open.
+    case closedWithOpenTabs
+  }
+
+  static func hasOpenTabs(_ folder: any ClairFolder) -> Bool {
+    pins(of: folder).contains { $0.tabID != ClairTabIDNone }
+  }
+
+  static func folderIcon(_ folder: any ClairFolder) -> FolderIcon {
+    if folder.isOpen { return .open }
+    return hasOpenTabs(folder) ? .closedWithOpenTabs : .closed
+  }
+
+  /// Whether a folder's row shows "Close This Folder" (−): on hover, while
+  /// any of its tabs is open.
+  static func showsCloseFolder(_ folder: any ClairFolder, isHovered: Bool) -> Bool {
+    isHovered && hasOpenTabs(folder)
+  }
+
+  static let closeFolderHelp = "Close This Folder"
+  /// D6: a new folder's name, and its field's placeholder.
+  static let newFolderName = "Untitled"
+  static let folderNamePlaceholder = "Folder Title"
+
+  /// What keeping `draft` in a folder's name field does: an empty name keeps
+  /// the one it has.
+  static func folderNameChange(draft: String, current: String) -> NameChange {
+    let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty || trimmed == current ? .unchanged : .rename(trimmed)
+  }
+
+  /// Whether the divider shows: while the Space has Today tabs, in a window
+  /// with a pinned section (not incognito or guest ones).
+  static func showsDivider(todayRowCount: Int, showsPins: Bool) -> Bool {
+    showsPins && todayRowCount > 0
   }
 
   /// Whether Clear shows on the divider: while the pointer is over the
-  /// sidebar and there are Today tabs.
-  static func showsClear(todayRowCount: Int, isSidebarHovered: Bool) -> Bool {
-    isSidebarHovered && showsDivider(todayRowCount: todayRowCount)
+  /// sidebar and the divider shows.
+  static func showsClear(todayRowCount: Int, showsPins: Bool, isSidebarHovered: Bool) -> Bool {
+    isSidebarHovered && showsDivider(todayRowCount: todayRowCount, showsPins: showsPins)
   }
 
   // MARK: Tab names (tab-names spec)
@@ -164,7 +328,8 @@ enum PinsLogic {
   // MARK: Rows and commands (design D4)
 
   /// One of the rows Cmd+1 to Cmd+9 and Next Tab count: every pinned tab of
-  /// the Space, open or not, then the Today rows. Favorites aren't rows.
+  /// the Space, open or not, then the Today rows. Favorites aren't rows, and
+  /// neither are the tabs a closed folder hides (add-tab-folders D9).
   enum CommandRow: Equatable {
     case pin(PinID)
     case tab(TabID)
@@ -174,48 +339,135 @@ enum PinsLogic {
     pins.map { .pin($0.pinID) } + TabListLogic.rows(today).map { .tab($0.tabID) }
   }
 
+  static func commandRows(items: [any ClairPinnedItem], highlighted: TabID, today: [any ClairTab]) -> [CommandRow] {
+    let pins = pinnedRows(items, collapsed: false, highlighted: highlighted).compactMap(\.pin)
+    return commandRows(pins: pins, today: today)
+  }
+
   // MARK: Dragging (design D5, D11)
 
   /// Where a row dropped in the list goes.
   enum ListDrop: Equatable {
-    /// At this index among the Space's pinned tabs.
+    /// At this index among the Space's pinned items, pinned tabs and folders.
     case pinned(Int)
+    /// At this index among a folder's pinned tabs (add-tab-folders D4).
+    case folder(FolderID, Int)
     /// At this index in the Space's Today list, Peeks counted.
     case today(Int)
   }
 
   /// Where a row dropped before list item `destination` goes, in a list of
-  /// `pinCount` pinned rows, then `boundaryCount` rows that are neither (the
-  /// divider and "New Tab"), then the Today rows of `today`. `movingPin` is
-  /// the index of a pinned row being moved within the list, which no longer
-  /// counts once it's lifted; `movingTodayRow` the same for a Today row.
+  /// pinned rows, `rows` of `items`, then `boundaryCount` rows that are
+  /// neither (the row of the divider and "New Tab"), then the Today rows of
+  /// `today`. `movingPinnedRow` is the index of a pinned row being moved
+  /// within the list, which no longer counts once it's lifted;
+  /// `movingTodayRow` the same for a Today row.
+  ///
+  /// add-tab-folders D4: a gap after a folder's row, between its listed
+  /// tabs, or after an open folder's last tab is in the folder, as in Arc;
+  /// after a closed folder's last listed tab, or its row when it lists none,
+  /// it's after the folder.
   static func listDrop(
-    destination: Int, pinCount: Int, boundaryCount: Int, today: [any ClairTab], movingPin: Int? = nil,
-    movingTodayRow: Int? = nil
+    destination: Int, rows: [PinnedRow], items: [any ClairPinnedItem], collapsed: Bool = false,
+    boundaryCount: Int, today: [any ClairTab], movingPinnedRow: Int? = nil, movingTodayRow: Int? = nil
   ) -> ListDrop {
+    let pinCount = rows.count
     if destination <= pinCount {
-      var index = destination
-      if let movingPin, movingPin < destination {
-        index -= 1
-      }
-      return .pinned(max(index, 0))
+      return pinnedDrop(
+        destination: destination, rows: rows, items: items, collapsed: collapsed, moving: movingPinnedRow)
     }
     let rows = TabListLogic.rows(today)
     var row = min(max(destination - pinCount - boundaryCount, 0), rows.count)
     if let movingTodayRow, movingTodayRow < row {
       row -= 1
     }
-    // Rows before it, each with its Peek, less the moving row's family.
-    let moving = movingTodayRow.flatMap { rows.indices.contains($0) ? rows[$0].tabID : nil }
+    // Rows before it, each with its Peek and a split's other pane, less the
+    // moving row's family.
     var others = rows
     if let movingTodayRow, rows.indices.contains(movingTodayRow) {
       others.remove(at: movingTodayRow)
     }
-    let before = others.prefix(row)
-    let index = before.reduce(0) { count, tab in
-      count + 1 + (TabListLogic.peek(ofRow: tab.tabID, in: today) == nil || tab.tabID == moving ? 0 : 1)
+    // Each row's family, as `TabListLogic.rowFamily` lists it, counted from
+    // one index of the tabs: a drag works this out on every new gap.
+    let present = Set(today.map(\.tabID))
+    let partners = Dictionary(today.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+    let familyCount = { (tab: any ClairTab) -> Int in
+      var count = 1
+      if tab.peekID != ClairTabIDNone, present.contains(tab.peekID) { count += 1 }
+      if tab.splitPartnerID != ClairTabIDNone, let partner = partners[tab.splitPartnerID] {
+        count += 1
+        if partner.peekID != ClairTabIDNone, present.contains(partner.peekID) { count += 1 }
+      }
+      return count
     }
+    let index = others.prefix(row).reduce(0) { $0 + familyCount($1) }
     return .today(index)
+  }
+
+  /// The place of a gap among the pinned rows.
+  private static func pinnedDrop(
+    destination: Int, rows: [PinnedRow], items: [any ClairPinnedItem], collapsed: Bool, moving: Int?
+  ) -> ListDrop {
+    var others = rows
+    var gap = destination
+    let lifted = moving.flatMap { rows.indices.contains($0) ? rows[$0] : nil }
+    if let moving, rows.indices.contains(moving) {
+      others.remove(at: moving)
+      if moving < gap { gap -= 1 }
+    }
+    gap = min(max(gap, 0), others.count)
+    // The items as they are once the lifted row's item is out of the way.
+    let liftedID = lifted?.itemID
+    let topItems = items.filter { itemID($0) != liftedID }
+    let topIndex = { (id: String) -> Int? in
+      topItems.firstIndex { itemID($0) == id }
+    }
+    let indexInFolder = { (id: String, folder: any ClairFolder) -> Int in
+      folder.items.filter { itemID($0) != liftedID }.firstIndex { itemID($0) == id } ?? 0
+    }
+    /// The place of the item of a pin's or split's row itself, in a folder
+    /// or at the top level.
+    let placeOf = { (row: PinnedRow) -> ListDrop in
+      for item in topItems {
+        if let folder = item.folder, folder.items.contains(where: { itemID($0) == row.itemID }) {
+          return .folder(folder.folderID, indexInFolder(row.itemID, folder))
+        }
+      }
+      return .pinned(topIndex(row.itemID) ?? topItems.count)
+    }
+    if collapsed {
+      // Only the selected tab shows: before it is its own place, after it
+      // the end of the section.
+      if gap < others.count, others[gap].pin != nil {
+        return placeOf(others[gap])
+      }
+      return .pinned(topItems.count)
+    }
+    let below = gap < others.count ? others[gap] : nil
+    guard gap > 0 else { return .pinned(0) }
+    let above = others[gap - 1]
+    if case .folder(let folder) = above {
+      // Under a folder's row: first in it, or before its first listed tab
+      // while it's closed; after it when it's closed and lists nothing.
+      if let below, below.parent?.folderID == folder.folderID {
+        return .folder(folder.folderID, indexInFolder(below.itemID, folder))
+      }
+      if folder.isOpen {
+        return .folder(folder.folderID, 0)
+      }
+      return .pinned((topIndex(folder.folderID) ?? topItems.count - 1) + 1)
+    }
+    guard let parent = above.parent else {
+      return .pinned((topIndex(above.itemID) ?? topItems.count - 1) + 1)
+    }
+    if parent.isOpen {
+      return .folder(parent.folderID, indexInFolder(above.itemID, parent) + 1)
+    }
+    // Between two rows a closed folder lists: in it, before the lower one.
+    if let below, below.parent?.folderID == parent.folderID {
+      return .folder(parent.folderID, indexInFolder(below.itemID, parent))
+    }
+    return .pinned((topIndex(parent.folderID) ?? topItems.count - 1) + 1)
   }
 
   // MARK: Menus (sidebar, pinned-tabs and favorites specs)
@@ -229,14 +481,22 @@ enum PinsLogic {
     case pin
     case pinToFavorites
     case editPinnedPage
+    /// Edit Pinned Page › Back to Pinned URL (add-tab-switcher-and-tabs-menu
+    /// D6).
+    case backToPinnedURL
     case replacePinnedURL
     case editPinnedURL
     case moveToSpace
     case unpin
     case closeTab
     case closeTabsBelow
-    case removePin
     case removeFavorite
+    // A folder's (add-tab-folders).
+    case turnIntoSpace
+    case deleteFolder
+    // Split view's (add-split-view D9, D10).
+    case splitWithTab
+    case separateTabs
   }
 
   struct MenuItem: Equatable {
@@ -245,71 +505,119 @@ enum PinsLogic {
     var isEnabled = true
   }
 
-  /// A Today tab's menu: nil entries are separators. Incognito and guest
-  /// windows have neither pin item.
-  static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool) -> [MenuItem?] {
-    var items: [MenuItem?] = [
-      MenuItem(title: "Copy Link", command: .copyLink),
-      MenuItem(title: "Rename…", command: .rename),
-      MenuItem(title: "Duplicate", command: .duplicate),
-      MenuItem(title: isMuted ? "Unmute" : "Mute", command: isMuted ? .unmute : .mute),
-    ]
-    if canPin {
-      items += [nil, MenuItem(title: "Pin Tab", command: .pin), MenuItem(title: "Pin to Favorites", command: .pinToFavorites)]
+  static let splitWithTab = MenuItem(title: "Split with Tab", command: .splitWithTab)
+  static let separateTabs = MenuItem(title: "Separate Tabs", command: .separateTabs)
+  private static let copyLink = MenuItem(title: "Copy Link", command: .copyLink)
+  private static let duplicate = MenuItem(title: "Duplicate", command: .duplicate)
+  private static let rename = MenuItem(title: "Rename…", command: .rename)
+  private static let moveToSpace = MenuItem(title: "Move to Space", command: .moveToSpace)
+  private static let pinToFavorites = MenuItem(title: "Pin to Favorites", command: .pinToFavorites)
+  private static let closeTab = MenuItem(title: "Close Tab", command: .closeTab)
+  private static let editPinnedPage = MenuItem(title: "Edit Pinned Page", command: .editPinnedPage)
+
+  private static func mute(_ isMuted: Bool, isEnabled: Bool = true) -> MenuItem {
+    MenuItem(title: isMuted ? "Unmute" : "Mute", command: isMuted ? .unmute : .mute, isEnabled: isEnabled)
+  }
+
+  /// A menu of `groups`, with a divider (nil) between each; a group left
+  /// empty drops out with its divider (add-tab-switcher-and-tabs-menu D6).
+  static func joined(_ groups: [[MenuItem]]) -> [MenuItem?] {
+    var items: [MenuItem?] = []
+    for group in groups where !group.isEmpty {
+      if !items.isEmpty {
+        items.append(nil)
+      }
+      items += group.map { Optional($0) }
     }
+    return items
+  }
+
+  /// A Today tab's menu (sidebar spec, "Today tab menu"): nil entries are
+  /// dividers. Incognito and guest windows (`canPin` false) have neither pin
+  /// item, nor Rename…. A split row's chip (`inSplit`) has Separate Tabs in
+  /// place of Split with Tab (add-split-view, "The split row's menu").
+  static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool, inSplit: Bool = false) -> [MenuItem?] {
+    joined([
+      canPin ? [MenuItem(title: "Pin Tab", command: .pin), pinToFavorites] : [],
+      [copyLink, duplicate],
+      [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
+      (canPin ? [rename] : []) + [mute(isMuted)],
+      [closeTab, MenuItem(title: "Close Tabs Below", command: .closeTabsBelow)],
+    ])
+  }
+
+  /// A pinned tab's menu (pinned-tabs spec, "Pinned tab menu"), with Close
+  /// Tab while its page is open; a pinned split's chip's has Separate Tabs in
+  /// place of Split with Tab, and no Edit Pinned Page.
+  static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool, inSplit: Bool = false) -> [MenuItem?] {
+    joined([
+      [MenuItem(title: "Unpin Tab", command: .unpin), pinToFavorites],
+      [copyLink, duplicate],
+      [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
+      [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
+      isOpen ? [closeTab] : [],
+    ])
+  }
+
+  /// A favorite's menu (favorites spec, "Favorite menu"), with Close Tab
+  /// only while the window shows its page. A favorited split's segment's has
+  /// Separate Tabs in place of Split with Tab, and no Edit Pinned Page.
+  static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool, inSplit: Bool = false) -> [MenuItem?] {
+    joined([
+      [MenuItem(title: "Remove Favorite", command: .removeFavorite)],
+      [copyLink, duplicate],
+      [inSplit ? separateTabs : splitWithTab],
+      [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
+      isShown ? [closeTab] : [],
+    ])
+  }
+
+  /// A folder's menu (tab-folders spec, "Folder menu"): Move to Space only
+  /// with another Space.
+  static func folderMenu(name: String, canMoveToSpace: Bool) -> [MenuItem?] {
+    var items: [MenuItem?] = [
+      MenuItem(title: "Turn “\(name)” into Space", command: .turnIntoSpace),
+      nil,
+      MenuItem(title: "Rename…", command: .rename),
+      nil,
+      MenuItem(title: "Duplicate", command: .duplicate),
+    ]
     if canMoveToSpace {
-      items += [nil, MenuItem(title: "Move to Space", command: .moveToSpace)]
+      items.append(MenuItem(title: "Move to Space", command: .moveToSpace))
     }
-    items += [
-      nil,
-      MenuItem(title: "Close Tab", command: .closeTab),
-      MenuItem(title: "Close Tabs Below", command: .closeTabsBelow),
-    ]
+    items += [nil, MenuItem(title: "Delete", command: .deleteFolder)]
     return items
   }
 
-  /// A pinned tab's menu.
-  static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool) -> [MenuItem?] {
-    var items: [MenuItem?] = [
-      MenuItem(title: "Copy Link", command: .copyLink),
-      MenuItem(title: "Rename…", command: .rename),
-      MenuItem(title: isMuted ? "Unmute" : "Mute", command: isMuted ? .unmute : .mute, isEnabled: isOpen),
-      MenuItem(title: "Edit Pinned Page", command: .editPinnedPage),
-      MenuItem(title: "Duplicate", command: .duplicate),
-    ]
-    if canMoveToSpace {
-      items += [nil, MenuItem(title: "Move to Space", command: .moveToSpace)]
-    }
-    items += [
-      nil,
-      MenuItem(title: "Pin to Favorites", command: .pinToFavorites),
-      MenuItem(title: "Unpin Tab", command: .unpin),
-      MenuItem(title: "Remove Pin", command: .removePin),
-    ]
-    return items
+  // MARK: Folder dialogs (add-tab-folders design D6, D7)
+
+  static let newFolderDialogTitle = "New Folder…"
+  static let newFolderDialogPlaceholder = "What are you organizing?"
+  static let newFolderDialogButton = "Create"
+
+  /// Create needs a name (tab-folders spec, "New Folder dialog").
+  static func canCreateFolder(_ text: String) -> Bool {
+    !SpacesLogic.cleanName(text).isEmpty
   }
 
-  /// A favorite's menu; Close Tab only while the window shows its page.
-  static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
-    var items: [MenuItem?] = [
-      MenuItem(title: "Copy Link", command: .copyLink),
-      MenuItem(title: "Rename…", command: .rename),
-      MenuItem(title: isMuted ? "Unmute" : "Mute", command: isMuted ? .unmute : .mute, isEnabled: isOpen),
-      MenuItem(title: "Edit Pinned Page", command: .editPinnedPage),
-      MenuItem(title: "Duplicate", command: .duplicate),
-      nil,
-    ]
-    if isShown {
-      items.append(MenuItem(title: "Close Tab", command: .closeTab))
-    }
-    items.append(MenuItem(title: "Remove Favorite", command: .removeFavorite))
-    return items
+  /// Whether Delete asks first: only for a folder with tabs.
+  static func folderDeletionNeedsConfirmation(_ folder: any ClairFolder) -> Bool {
+    !folder.items.isEmpty
   }
 
-  /// Edit Pinned Page's items; Replace needs the page open away from its
-  /// pinned URL.
+  static func folderDeletionTitle(_ name: String) -> String {
+    "Delete your “\(name)” folder?"
+  }
+
+  /// Clair has no archive: the tabs go.
+  static let folderDeletionMessage = "Deleting this folder will remove the tabs inside it."
+  static let folderDeletionButton = "Delete Folder"
+
+  /// Edit Pinned Page's items; Back to Pinned URL and Replace need the page
+  /// open away from its pinned URL.
   static func editPinnedPageMenu(_ pin: any ClairPin) -> [MenuItem] {
     [
+      MenuItem(title: "Back to Pinned URL", command: .backToPinnedURL, isEnabled: isNavigatedAway(pin)),
       MenuItem(title: "Replace Pinned URL with Current", command: .replacePinnedURL, isEnabled: isNavigatedAway(pin)),
       MenuItem(title: "Edit…", command: .editPinnedURL),
     ]
@@ -324,37 +632,41 @@ enum PinsLogic {
     var activeIsToday = false
     /// The selected row is a pinned tab, or a favorite.
     var activePinIsFavorite: Bool?
-    var activePinIsNavigatedAway = false
     var todayRowCount = 0
     var isCollapsed = false
   }
 
   enum MainMenuCommand: Int, CaseIterable {
     case togglePin = 1
-    case backToPinnedURL
-    case closeKeepingPin
+    /// Tabs › Pin to Favorites (add-tab-switcher-and-tabs-menu D5).
+    case pinToFavorites
+    /// Tabs › Clear Unpinned Tabs.
     case clearToday
     case toggleCollapse
+    /// Tabs › New Folder… (add-tab-folders D6).
+    case newFolder
   }
 
   static func title(of command: MainMenuCommand, in state: MenuState) -> String {
     switch command {
     case .togglePin: state.activePinIsFavorite == false ? "Unpin Tab" : "Pin Tab"
-    case .backToPinnedURL: "Back to Pinned URL"
-    case .closeKeepingPin: "Close and Keep Pinned"
-    case .clearToday: "Clear Today"
+    case .pinToFavorites: "Pin to Favorites"
+    case .clearToday: "Clear Unpinned Tabs"
     case .toggleCollapse: state.isCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs"
+    case .newFolder: newFolderDialogTitle
     }
   }
 
+  /// tabs-menu spec, "Pin items" and "Clear Unpinned Tabs": none in an
+  /// incognito or guest window; the pin items on a Today or pinned tab, not
+  /// a favorite.
   static func isEnabled(_ command: MainMenuCommand, in state: MenuState) -> Bool {
     guard state.showsPins else { return false }
     switch command {
-    case .togglePin: return state.activeIsToday || state.activePinIsFavorite == false
-    case .backToPinnedURL: return state.activePinIsFavorite != nil && state.activePinIsNavigatedAway
-    case .closeKeepingPin: return state.activePinIsFavorite != nil
+    case .togglePin, .pinToFavorites: return state.activeIsToday || state.activePinIsFavorite == false
     case .clearToday: return state.todayRowCount > 0
     case .toggleCollapse: return true
+    case .newFolder: return true
     }
   }
 }

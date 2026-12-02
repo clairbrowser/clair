@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "8F1C2B9E-1111-4000-8000-000000000001",
+      "sourceComponents": [
+        { "id": "8F1C2B9E-2222-4000-8000-000000000001",
+          "componentType": { "urlMatch": { "_0": { "contains": {} }, "_1": "a1.example" } } }
+      ],
+      "destination": { "space": { "_0": { "space": { "_0": "EB92A980-8142-4538-8833-D0E799987CE9" } } } }
+    },
+    {
+      "id": "8F1C2B9E-1111-4000-8000-000000000002",
+      "sourceComponents": [
+        { "id": "8F1C2B9E-2222-4000-8000-000000000002",
+          "componentType": { "urlMatch": { "_0": { "contains": {} }, "_1": "meet.google.com" } } }
+      ],
+      "destination": { "space": { "_0": { "mostRecent": {} } } }
+    },
+    {
+      "id": "8F1C2B9E-1111-4000-8000-000000000003",
+      "sourceComponents": [
+        { "id": "8F1C2B9E-2222-4000-8000-000000000003",
+          "componentType": { "urlMatch": { "_0": { "contains": {} }, "_1": "a3.example" } } }
+      ],
+      "destination": { "space": { "_0": { "space": { "_0": "490355B8-8B02-45B0-9959-5F0AB748678E" } } } }
+    },
+    {
+      "id": "8F1C2B9E-1111-4000-8000-000000000004",
+      "sourceComponents": [
+        { "id": "8F1C2B9E-2222-4000-8000-000000000004",
+          "componentType": { "urlMatch": { "_0": { "contains": {} }, "_1": "a7.example" } } }
+      ],
+      "destination": { "littleArc": { "_0": { "mostRecent": {} } } }
+    },
+    {
+      "id": "8F1C2B9E-1111-4000-8000-000000000005",
+      "sourceComponents": [
+        { "id": "8F1C2B9E-2222-4000-8000-000000000005",
+          "componentType": { "urlMatch": { "_0": { "startsWith": {} }, "_1": "a5.example" } } }
+      ],
+      "destination": { "space": { "_0": { "space": { "_0": "EB92A980-8142-4538-8833-D0E799987CE9" } } } }
+    },
+    {
+      "id": "8F1C2B9E-1111-4000-8000-000000000006",
+      "sourceComponents": [
+        { "id": "8F1C2B9E-2222-4000-8000-000000000006",
+          "componentType": { "urlMatch": { "_0": { "contains": {} }, "_1": "a2.example" } } }
+      ],
+      "destination": { "space": { "_0": { "space": { "_0": "464DAA0F-88C6-4943-972F-4A142F5FEB8E" } } } }
+    }
+  ],
+  "defaultDestination": { "littleArc": { "_0": { "mostRecent": {} } } }
+}

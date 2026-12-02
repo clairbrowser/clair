@@ -11,8 +11,11 @@ import SwiftUI
 protocol OverlayActions: AnyObject {
   func find(_ text: String, forward: Bool)
   func closeFind()
-  func infobar(_ infobarID: Int, didChoose action: InfobarAction)
-  func reloadCrashedPage()
+  /// An infobar's button, for the infobar of `tabID`, which may be an
+  /// unfocused pane's.
+  func infobar(_ infobarID: Int, of tabID: TabID, didChoose action: InfobarAction)
+  /// Reloads `tabID`'s crashed page, which may be an unfocused pane's.
+  func reloadCrashedPage(of tabID: TabID)
 }
 
 /// The command bar (design D11): a field and up to five rows, floating over
@@ -46,9 +49,20 @@ struct CommandBarView: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 12) {
-        Image(systemName: "magnifyingglass")
-          .font(.system(size: 16, weight: .regular))
-          .frame(width: 18, height: 18)
+        // The engine's icon replaces the magnifier while its search is
+        // offered and in keyword mode, as in Arc, which draws it in the
+        // magnifier's place about 1.15 times its rows' favicons.
+        if let icon = model.fieldIcon {
+          Image(nsImage: icon)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 18, height: 18)
+            .accessibilityIdentifier("clair.commandBarEngineIcon")
+        } else {
+          Image(systemName: "magnifyingglass")
+            .font(.system(size: 16, weight: .regular))
+            .frame(width: 18, height: 18)
+        }
         if let keywordName = model.keywordName {
           Text(keywordName)
             .font(.system(size: 13, weight: .semibold))
@@ -117,34 +131,32 @@ struct CommandBarView: View {
       }
       if !model.suggestions.isEmpty {
         Divider().padding(.horizontal, 12)
-        ScrollView {
-          VStack(spacing: 0) {
-            ForEach(Array(model.suggestions.enumerated()), id: \.element.suggestionID) { index, suggestion in
-              SuggestionRow(
-                suggestion: suggestion,
-                isSelected: index == model.selection,
-                isHovered: hoveredSuggestionID == suggestion.suggestionID,
-                onDelete: suggestion.canDelete ? { model.delete(suggestion) } : nil
-              )
-              .onHover { inside in
-                if inside {
-                  hoveredSuggestionID = suggestion.suggestionID
-                } else if hoveredSuggestionID == suggestion.suggestionID {
-                  hoveredSuggestionID = nil
-                }
-              }
-              .onTapGesture {
-                model.select(index)
-                model.submit()
+        // At most five rows (CommandBarModel.maxRows), so the panel never
+        // scrolls, as in Arc.
+        VStack(spacing: 0) {
+          ForEach(Array(model.suggestions.enumerated()), id: \.element.suggestionID) { index, suggestion in
+            SuggestionRow(
+              suggestion: suggestion,
+              isSelected: index == model.selection,
+              isHovered: hoveredSuggestionID == suggestion.suggestionID,
+              onDelete: suggestion.canDelete ? { model.delete(suggestion) } : nil
+            )
+            .onHover { inside in
+              if inside {
+                hoveredSuggestionID = suggestion.suggestionID
+              } else if hoveredSuggestionID == suggestion.suggestionID {
+                hoveredSuggestionID = nil
               }
             }
+            .onTapGesture {
+              model.select(index)
+              model.submit()
+            }
           }
-          .padding(.horizontal, 10)
-          .padding(.top, 4)
-          .padding(.bottom, 8)
         }
-        .frame(maxHeight: 5 * Self.rowHeight + 12)
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 10)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
       }
     }
     // In Dark Mode, Arc's darker fill, about (30, 32, 32) as measured.
@@ -197,7 +209,10 @@ struct SuggestionRow: View {
     case .search: "magnifyingglass"
     case .URL: "globe"
     case .history: "clock"
-    case .openTab: "square.on.square"
+    // A tab whose page has no favicon shows the sidebar's globe.
+    case .openTab: "globe"
+    // add-bookmarks-menu D8: the shape of Dia's bookmark button.
+    case .bookmark: "bookmark"
     @unknown default: "globe"
     }
   }
@@ -208,12 +223,14 @@ struct SuggestionRow: View {
     return host == suggestion.contents ? nil : host
   }
 
-  /// The row as VoiceOver reads it: its text, its domain, and whether it
-  /// switches to an open tab.
+  /// The row as VoiceOver reads it: its text, its domain, whether it
+  /// switches to an open tab, and whether it's a bookmark, which its icon
+  /// says (add-bookmarks-menu D8).
   var accessibilityText: String {
     var parts = [suggestion.contents]
     if let domain { parts.append(domain) }
     if suggestion.hasTabMatch { parts.append("Switch to Tab") }
+    if suggestion.kind == .bookmark { parts.append("Bookmark") }
     return parts.joined(separator: ", ")
   }
 
@@ -418,18 +435,20 @@ struct InfobarsView: View {
           }
           Text(infobar.message).lineLimit(2)
           if let link = infobar.linkText {
-            Button(link) { actions?.infobar(infobar.infobarID, didChoose: .link) }
+            Button(link) { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .link) }
               .buttonStyle(.link)
           }
           Spacer(minLength: 0)
           if let cancel = infobar.cancelButtonLabel {
-            Button(cancel) { actions?.infobar(infobar.infobarID, didChoose: .cancel) }
+            Button(cancel) { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .cancel) }
           }
           if let ok = infobar.okButtonLabel {
-            Button(ok) { actions?.infobar(infobar.infobarID, didChoose: .OK) }
+            Button(ok) { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .OK) }
               .keyboardShortcut(.defaultAction)
           }
-          Button { actions?.infobar(infobar.infobarID, didChoose: .dismiss) } label: { Image(systemName: "xmark") }
+          Button { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .dismiss) } label: {
+            Image(systemName: "xmark")
+          }
             .buttonStyle(.plain)
             .tooltip("Dismiss")
             .accessibilityLabel("Dismiss")
@@ -447,6 +466,8 @@ struct InfobarsView: View {
 
 /// The card when the active tab's page crashed (design D5).
 struct CrashedPageView: View {
+  /// The tab whose page crashed: the card's pane's.
+  let tabID: TabID
   weak var actions: (any OverlayActions)?
 
   var body: some View {
@@ -456,7 +477,7 @@ struct CrashedPageView: View {
         .foregroundStyle(.secondary)
       Text("This page crashed").font(.title2.weight(.semibold))
       Text("Something went wrong while showing this page.").foregroundStyle(.secondary)
-      Button("Reload") { actions?.reloadCrashedPage() }
+      Button("Reload") { actions?.reloadCrashedPage(of: tabID) }
         .keyboardShortcut(.defaultAction)
         .accessibilityIdentifier("clair.crashedReload")
     }

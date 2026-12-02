@@ -21,7 +21,7 @@ Each profile SHALL have its own favorites, in the user's order. A window SHALL s
 - **THEN** the same page shows, without reloading
 
 ### Requirement: Favorites grid
-Favorites SHALL show as tiles of equal size between the URL field and the Space header, each with the page's icon centred, in rows of at most four. The grid SHALL take as few rows as that allows, and as few columns as those rows allow. Tiles SHALL be 47 points tall and share the sidebar's width, less 8 points at the edges and between tiles.
+Favorites SHALL show as tiles of equal size between the URL field and the Space header, each with the page's icon centred, in rows of at most four. A favorited split SHALL take one tile (`split-view`). The grid SHALL take as few rows as that allows, and as few columns as those rows allow. Tiles SHALL be 47 points tall and share the sidebar's width, less 8 points at the edges and between tiles.
 
 #### Scenario: One favorite
 - **WHEN** a profile has one favorite
@@ -34,6 +34,10 @@ Favorites SHALL show as tiles of equal size between the URL field and the Space 
 #### Scenario: Eight favorites
 - **WHEN** a profile has eight favorites and the sidebar is at its default width
 - **THEN** they show in two rows of four square tiles
+
+#### Scenario: A favorited split
+- **WHEN** a profile's favorites are a split of two pages and one other favorite
+- **THEN** the grid shows two tiles, each half the row
 
 ### Requirement: Favorite tile states
 A tile SHALL be tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
@@ -56,6 +60,29 @@ Pin to Favorites in a Today or pinned tab's menu SHALL make the tab the last fav
 #### Scenario: Dragging onto the grid
 - **WHEN** a profile has two favorites and the user drags a Today tab between them
 - **THEN** it becomes the second of three favorites
+
+### Requirement: A drag over the favorites shows the tile
+While a Today tab, pinned tab or favorite is dragged over the favorites grid, the "Drag to add Favorites" box or the drop zone, the drag SHALL show the tile it would become, as in Arc: the size of the slot it would take, or a square tile over the drop zone, with its icon. Leaving the grid, box or zone SHALL bring back the drag's own image. A drop there, or above the Space header while the zone can open, SHALL be a move: the pointer SHALL show no "+".
+
+#### Scenario: Over the grid
+- **WHEN** a profile has one favorite and the user drags a Today tab over the grid
+- **THEN** the favorite shrinks to half the row, the drag shows a half-row tile with the tab's icon, and the pointer shows no "+"
+
+#### Scenario: Over the empty box
+- **WHEN** a profile has no favorites, the box shows, and the user drags a Today tab over it
+- **THEN** the box highlights, and the drag shows a tile as wide as the box
+
+#### Scenario: Over the drop zone
+- **WHEN** the drop zone is open and the user drags a Today tab over it
+- **THEN** its border turns solid, its contents fade, and the drag shows a square tile with the tab's icon
+
+#### Scenario: Leaving the favorites
+- **WHEN** the user drags a Today tab over the grid and then back over the Today tabs
+- **THEN** the drag shows the tab's row again
+
+#### Scenario: Dropping on the box
+- **WHEN** a profile has no favorites and the user drops a pinned tab on the box
+- **THEN** it becomes the profile's only favorite, and the box goes
 
 ### Requirement: Reordering and removing favorites
 Favorites SHALL be reorderable by dragging within the grid. Dragging a favorite into the pinned section or below the divider SHALL make it a pinned or Today tab there, keeping its page. Remove Favorite in its menu SHALL remove it and close its page, and Restore Last Closed Tab SHALL bring it back at its place.
@@ -80,14 +107,18 @@ While the window shows a favorite's page, Cmd+W and Close Tab in its menu SHALL 
 - **THEN** "Mail" keeps its tile, its page is closed, and "News" is active
 
 ### Requirement: Favorite menu
-A favorite's context menu SHALL offer Copy Link, Rename…, Mute or Unmute, Edit Pinned Page › (`pinned-tabs`), Duplicate, Close Tab while its page is shown, and Remove Favorite. Hovering a tile SHALL show no button.
+A favorite's context menu SHALL offer, with a divider between each group: Remove Favorite; Copy Link and Duplicate; Split with Tab › (`split-view`); Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Close Tab while its page is shown. Hovering a tile SHALL show no button.
 
 #### Scenario: The shown favorite's menu
 - **WHEN** the window shows "Mail" and the user right-clicks its tile
-- **THEN** the menu offers Copy Link, Rename…, Mute, Edit Pinned Page, Duplicate, Close Tab and Remove Favorite
+- **THEN** the menu offers Remove Favorite, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
+
+#### Scenario: A favorite that isn't shown
+- **WHEN** the window shows another tab and the user right-clicks the tile of "Mail"
+- **THEN** the menu ends with Edit Pinned Page, with no Close Tab
 
 ### Requirement: Leaving a favorite's site
-From a favorite, a URL the user enters in the command bar or URL field that is on another site (another scheme or host, as for Peeks in `peek`) SHALL open in a new Today tab at the top, leaving the favorite's page as it was. A URL on the same site SHALL load in the favorite. A favorite's page navigated away from its pinned URL SHALL keep Back to Pinned URL in the Tabs menu (`pinned-tabs`).
+From a favorite, a URL the user enters in the command bar or URL field that is on another site (another scheme or host, as for Peeks in `peek`) SHALL open in a new Today tab at the top, leaving the favorite's page as it was. A URL on the same site SHALL load in the favorite. A favorite's page in a split (`split-view`) SHALL load either in its pane. Its menu's Edit Pinned Page › offers Back to Pinned URL (`pinned-tabs`), except in a favorited split (`split-view`).
 
 #### Scenario: Another site from the URL field
 - **WHEN** the window shows the favorite "Mail" at `https://mail.example.com/` and the user enters `https://news.example.org/` in the URL field
@@ -96,6 +127,14 @@ From a favorite, a URL the user enters in the command bar or URL field that is o
 #### Scenario: The same site
 - **WHEN** the user enters `https://mail.example.com/settings` there instead
 - **THEN** "Mail" loads it
+
+#### Scenario: Another site in a favorited split's pane
+- **WHEN** the window shows a favorited split of "Mail" and "Calendar", with "Mail" focused, and the user enters `https://news.example.org/` in the command bar
+- **THEN** "Mail"'s pane loads `https://news.example.org/`, and no Today tab opens
+
+#### Scenario: A favorited split navigated away
+- **WHEN** a favorited split's "Mail" pane follows a link to another page on its site, and the user right-clicks its chip
+- **THEN** the menu has no Edit Pinned Page and no Back to Pinned URL
 
 ### Requirement: Favorite tiles show their Peek
 While a favorite's page has a Peek open, its tile SHALL show the Peek page's favicon as a small badge at its top-trailing corner.
@@ -118,3 +157,22 @@ While a profile has no favorites, the grid's place SHALL show a dashed box with 
 #### Scenario: Removing the last favorite
 - **WHEN** the user adds a favorite to a profile and then removes it
 - **THEN** the box doesn't show again
+
+### Requirement: A drop zone while dragging
+While a profile has no favorites and the "Drag to add Favorites" box doesn't show, a Today tab, pinned tab or favorite dragged above the Space header SHALL open a drop zone in the grid's place, as in Arc: the box's star and words, with no ×, a fainter dashed border and a faint white fill. It SHALL stay until the drag ends, wherever it ends. A drop on it, or anywhere above the Space header, SHALL make the item the profile's first favorite.
+
+#### Scenario: Dragging above the header
+- **WHEN** a profile has no favorites, its box was dismissed, and the user drags a Today tab above the Space header
+- **THEN** the drop zone opens where the grid would be, and the Space moves down to make room
+
+#### Scenario: Dragging below the header
+- **WHEN** the user drags the tab among the Today and pinned tabs only
+- **THEN** no zone opens
+
+#### Scenario: The zone stays during the drag
+- **WHEN** the zone is open and the user drags the tab back down and drops it among the Today tabs
+- **THEN** the zone stays until the drop, then goes, and the tab moves there
+
+#### Scenario: Dropping on the zone
+- **WHEN** the zone is open and the user drops the tab on it
+- **THEN** it becomes the profile's only favorite, and the zone goes

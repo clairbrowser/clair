@@ -34,6 +34,9 @@ protocol SpaceActions: AnyObject {
   func moveSpace(_ spaceID: SpaceID, to index: Int)
   func moveTab(_ tab: TabID, toSpace spaceID: SpaceID)
   func manageSpaces()
+  /// New Folder: adds an open folder named "Untitled" at the end of the
+  /// pinned section, with its name in a field (add-tab-folders D6).
+  func newFolder()
 }
 
 /// What the Space header is editing, if anything.
@@ -57,6 +60,9 @@ struct SpaceHeaderView: View {
   var pinsCollapsed = false
   /// The chevron's click; nil for a header without one.
   var onToggleCollapse: (() -> Void)?
+  /// Whether a row or tile dragged over it would pin there, which shows the
+  /// accent band (migrate-sidebar-to-appkit D7).
+  var isDropTarget = false
 
   static let height: CGFloat = 32
   /// Room under the header, so the name's centre sits 41 pt above the "New
@@ -72,9 +78,28 @@ struct SpaceHeaderView: View {
   @State private var draft = ""
   @State private var isHovered = false
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Where the name starts while the chevron shows.
   static let chevronLeading: CGFloat = 44
+  /// Arc's, recorded at 60 fps: the pill shows and goes at once, while the
+  /// name slides aside, and back, in about 85 ms as the chevron fades.
+  static let chevronSlide = Animation.easeInOut(duration: 0.085)
+  /// Collapsing or expanding the pinned section: Arc's, recorded at 60 fps,
+  /// also about 85 ms; none with Reduce Motion.
+  static var collapseAnimation: Animation? {
+    NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : chevronSlide
+  }
+
+  /// The More button: 24 pt, 6 pt in from the pill's trailing edge, as in
+  /// Arc, with the name kept clear of it.
+  static let moreSize: CGFloat = 24
+  static let moreTrailing: CGFloat = 14
+  static let moreGlyphSize: CGFloat = 13
+  private static let trailing: CGFloat = 13
+  private static let trailingWithMore: CGFloat = moreTrailing + moreSize + 4
+
+  private var showsMore: Bool { isHovered && edit == nil && space != nil }
 
   private var showsChevron: Bool {
     onToggleCollapse != nil && edit == nil && (isHovered || pinsCollapsed)
@@ -107,39 +132,44 @@ struct SpaceHeaderView: View {
         Spacer(minLength: 0)
       }
     }
-    // Arc's header under the pointer: a pill, the chevron at x=20.5 and the
-    // name moved from x=17 to x=45; the chevron stays, pointing sideways, while the
-    // pinned tabs are collapsed.
+    // Arc's header under the pointer, while the Space has pinned tabs: a
+    // pill, the chevron at x=20.5 and the name slid from x=17 to x=45; the
+    // chevron stays, pointing sideways, while the pinned tabs are collapsed.
     .padding(.leading, showsChevron ? Self.chevronLeading : Self.leading)
-    .padding(.trailing, 13)
+    .animation(reduceMotion ? nil : Self.chevronSlide, value: showsChevron)
+    .padding(.trailing, showsMore ? Self.trailingWithMore : Self.trailing)
+    // The name makes room for the More button as the button fades in.
+    .animation(reduceMotion ? nil : sidebarHoverFade, value: showsMore)
     .frame(height: Self.height)
     .background {
-      if isHovered && edit == nil && onToggleCollapse != nil {
+      if isHovered && edit == nil && onToggleCollapse != nil && !isDropTarget {
         RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous)
           .fill(SidebarFill.hover(colorScheme))
           .padding(.horizontal, 8)
       }
     }
     .contentShape(Rectangle())
+    // A click anywhere on the header collapses or expands the pinned
+    // section, as in Arc.
+    .gesture(TapGesture().onEnded { onToggleCollapse?() }, isEnabled: edit == nil && onToggleCollapse != nil)
     .overlay(alignment: .leading) {
-      if let onToggleCollapse, showsChevron {
-        Button(action: onToggleCollapse) {
-          Image(systemName: "chevron.down")
-            .font(.system(size: 12.5, weight: .bold))
-            .foregroundStyle(.secondary)
-            .rotationEffect(.degrees(pinsCollapsed ? -90 : 0))
-            .frame(width: 12, height: Self.height)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.leading, 20)
-        .tooltip(pinsCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs")
-        .accessibilityLabel(pinsCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs")
-        .accessibilityIdentifier("clair.pinnedChevron")
+      ZStack(alignment: .leading) { chevron }
+        .animation(reduceMotion ? nil : Self.chevronSlide, value: showsChevron)
+    }
+    .overlay(alignment: .trailing) {
+      if edit == nil && space != nil {
+        moreButton
       }
     }
     .onHover { isHovered = $0 }
     .padding(.bottom, Self.bottomGap)
+    // Arc's band under a drag: the header's height across the sidebar, the
+    // accent color at about 50%, square, behind its content.
+    .background {
+      if isDropTarget {
+        Rectangle().fill(Color.accentColor.opacity(TabListRowView.bandOpacity))
+      }
+    }
     .overlay {
       if edit == nil {
         RowClickCatcher(onMiddleClick: {}, menuItems: menuItems)
@@ -147,6 +177,43 @@ struct SpaceHeaderView: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("clair.spaceHeader")
+  }
+
+  /// The collapse chevron, fading in as the name slides aside.
+  @ViewBuilder private var chevron: some View {
+    if let onToggleCollapse, showsChevron {
+      Button(action: onToggleCollapse) {
+        Image(systemName: "chevron.down")
+          .font(.system(size: 12.5, weight: .bold))
+          .foregroundStyle(.secondary)
+          .rotationEffect(.degrees(pinsCollapsed ? -90 : 0))
+          .frame(width: 12, height: Self.height)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .padding(.leading, 20)
+      .tooltip(pinsCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs")
+      .accessibilityLabel(pinsCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs")
+      .accessibilityIdentifier("clair.pinnedChevron")
+      .transition(.opacity)
+    }
+  }
+
+  /// Arc's More button, which opens the header's menu. It stays in the view
+  /// while hidden, so an open menu isn't taken away with it.
+  private var moreButton: some View {
+    IconMenu(help: "More", size: Self.moreSize) {
+      RowMenuContent(items: menuItems)
+    } label: {
+      SymbolGlyph(systemImage: "ellipsis", size: Self.moreGlyphSize, weight: .bold)
+    }
+    .padding(.trailing, Self.moreTrailing)
+    .opacity(showsMore ? 1 : 0)
+    .animation(reduceMotion ? nil : sidebarHoverFade, value: showsMore)
+    // Out of VoiceOver's way while it isn't showing; right-clicking the
+    // header offers the same menu.
+    .accessibilityHidden(!showsMore)
+    .accessibilityIdentifier("clair.spaceMore")
   }
 
   @ViewBuilder private var icon: some View {
@@ -181,17 +248,27 @@ struct SpaceHeaderView: View {
   /// The header's menu (spaces spec, "Space header").
   private var menuItems: [RowClickCatcher.Item] {
     guard let space else { return [] }
-    return SpacesLogic.headerMenu(spaceCount: model.spaces.spaces.count).map { item in
+    return Self.menuItems(for: space, model: model, actions: actions)
+  }
+
+  /// The header's menu for `space`, which its More button and the sidebar's
+  /// own menu offer too (add-tab-folders D10).
+  static func menuItems(for space: any ClairSpace, model: BrowserWindowModel, actions: (any SpaceActions)?)
+    -> [RowClickCatcher.Item]
+  {
+    SpacesLogic.headerMenu(spaceCount: model.spaces.spaces.count, hasIcon: space.icon != nil).map { item in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       if item.command == .setProfile {
-        return .submenu(item.title, Self.profileItems(for: space, in: model.spaces, actions: actions))
+        return .submenu(item.title, profileItems(for: space, in: model.spaces, actions: actions))
       }
       return .action(item.title) { [weak actions] in
         switch item.command {
         case .changeIcon: actions?.beginChangingSpaceIcon()
+        case .removeIcon: actions?.setIcon(nil, forSpace: space.spaceID)
         case .rename: actions?.beginRenamingSpace()
         case .setProfile: break
+        case .newFolder: actions?.newFolder()
         case .manage: actions?.manageSpaces()
         case .delete: actions?.deleteSpace(space.spaceID)
         }
@@ -212,6 +289,36 @@ struct SpaceHeaderView: View {
         return item.isChecked ? .checked(item.title, {}) : .action(item.title, choose)
       case .newProfile:
         return .action(item.title) { [weak actions] in actions?.newProfile(forSpace: spaceID) }
+      }
+    }
+  }
+}
+
+/// A row's menu items as SwiftUI menu content, for a menu button that offers
+/// the same menu as right-clicking the row.
+struct RowMenuContent: View {
+  let items: [RowClickCatcher.Item]
+
+  var body: some View {
+    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+      switch item {
+      case .action(let title, let run):
+        Button(title, action: run)
+      case .checked(let title, let run):
+        Toggle(title, isOn: Binding(get: { true }, set: { _ in run() }))
+      case .disabled(let title):
+        Button(title) {}.disabled(true)
+      case .submenu(let title, let items):
+        Menu(title) { RowMenuContent(items: items) }
+      case .icon(let title, let image, let run):
+        Button(action: run) {
+          Label { Text(title) } icon: { Image(nsImage: SplitRows.menuIcon(image)) }
+        }
+        .labelStyle(.titleAndIcon)
+      case .disabledSubmenu(let title):
+        Menu(title) {}.disabled(true)
+      case .separator:
+        Divider()
       }
     }
   }

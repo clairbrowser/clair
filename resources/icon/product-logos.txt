@@ -1,4 +1,4 @@
-# Clair's replacements for Chromium's product logos (design D5 and D6 of the
+# Clair's replacements for Chromium's product logos (design D3, D4 and D6 of the
 # design-app-icon change), checked against Chromium 156.0.8078.47.
 #
 # <source> <size> <destination>

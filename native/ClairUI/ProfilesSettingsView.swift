@@ -217,7 +217,6 @@ struct ProfilesSettingsView: View {
   let state: ProfilesPageState
   weak var actions: (any ProfilesPageActions)?
 
-  static let width: CGFloat = 684
   static let listWidth: CGFloat = 205
   static let rowHeight: CGFloat = 40
   static let helpText =
@@ -227,17 +226,21 @@ struct ProfilesSettingsView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text(Self.helpText)
-        .font(.system(size: 13))
-        .foregroundStyle(.secondary)
+        .font(.body)
         .fixedSize(horizontal: false, vertical: true)
-      HStack(alignment: .top, spacing: 16) {
-        profileList
-          .frame(width: Self.listWidth)
-        details
-      }
+        // Inset as a grouped form's header, as the Links page's text.
+        .padding(.horizontal, 10)
+      // The list takes the details' height, scrolling when it has more
+      // profiles than fit.
+      details
+        .padding(.leading, Self.listWidth + 16)
+        .background(alignment: .topLeading) {
+          profileList
+            .frame(width: Self.listWidth)
+        }
     }
     .padding(20)
-    .frame(width: Self.width, alignment: .topLeading)
+    .frame(width: SettingsWindowController.width, alignment: .topLeading)
     .fixedSize(horizontal: false, vertical: true)
     .onAppear { state.reset() }
   }
@@ -282,7 +285,7 @@ struct ProfilesSettingsView: View {
         }
         .padding(.vertical, 4)
       }
-      .frame(height: 220)
+      .frame(maxHeight: .infinity)
       Divider()
       HStack(spacing: 0) {
         Button {
@@ -324,20 +327,14 @@ struct ProfilesSettingsView: View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Text("Download location")
+          .layoutPriority(1)
         Spacer(minLength: 8)
-        Menu {
-          ForEach(Array(state.downloadItems.enumerated()), id: \.offset) { _, item in
-            if let item {
-              Toggle(item.title, isOn: Binding(get: { item.isChecked }, set: { _ in choose(item) }))
-            } else {
-              Divider()
-            }
-          }
-        } label: {
-          Text(state.downloadTitle).lineLimit(1)
+        // At its own width while it fits; a long folder name is truncated
+        // rather than pushing the menu out of the card.
+        ViewThatFits(in: .horizontal) {
+          downloadMenu.fixedSize()
+          downloadMenu
         }
-        .fixedSize()
-        .accessibilityIdentifier("clair.downloadLocation")
       }
       .padding(12)
       .background(SettingsCard.background)
@@ -384,6 +381,21 @@ struct ProfilesSettingsView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
+  }
+
+  private var downloadMenu: some View {
+    Menu {
+      ForEach(Array(state.downloadItems.enumerated()), id: \.offset) { _, item in
+        if let item {
+          Toggle(item.title, isOn: Binding(get: { item.isChecked }, set: { _ in choose(item) }))
+        } else {
+          Divider()
+        }
+      }
+    } label: {
+      Text(state.downloadTitle).lineLimit(1)
+    }
+    .accessibilityIdentifier("clair.downloadLocation")
   }
 
   private func choose(_ item: DownloadLocationLogic.Item) {

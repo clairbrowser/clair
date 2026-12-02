@@ -126,6 +126,12 @@ final class LinkRulesTests: NativeWindowTestCase {
     return "\(base.host() ?? "localhost"):\(base.port ?? 80)"
   }
 
+  var port: Int { URL(string: fixture.baseURL)!.port ?? 80 }
+
+  /// The counter page on another host of the suite's server: Chromium
+  /// resolves every `*.localhost` to the loopback address.
+  func counter(_ name: String, host: String) -> String { "http://\(host):\(port)/pages/counter.html?\(name)" }
+
   /// Starts with a Home tab and the Spaces `names` after Home, showing Home.
   func start(withSpaces names: [String]) async throws -> (Browser, DevToolsSession) {
     try Harness.setRestoreWindows(false)
@@ -173,32 +179,50 @@ final class LinkRulesTests: NativeWindowTestCase {
     try browser.openLinkRules()
     XCTAssertEqual(browser.text("clair.linkRulesEmpty"), "No link rules yet", "The empty list doesn't say so")
     try await browser.addLinkRule("URLs containing", "Counter.HTML?Meet", in: "Work")
-    try await browser.addLinkRule("this exact URL", "\(fixture.baseURL)/pages/counter.html?inbox", in: "Work")
-    try await browser.addLinkRule("this exact URL", "\(hostAndPort)/pages/counter.html?either", in: "Personal")
-    try await browser.addLinkRule("URLs starting with", "\(hostAndPort)/pages/counter.html?acme", in: "Personal")
+    try await browser.addLinkRule("URLs starting with", "\(fixture.baseURL)/pages/counter.html?inbox", in: "Work")
+    try await browser.addLinkRule("URLs starting with", "\(fixture.baseURL)/pages/counter.html?acme", in: "Personal")
+    // Typed without a scheme, so it gains https:// and http links don't match.
+    try await browser.addLinkRule("URLs starting with", "\(hostAndPort)/pages/counter.html?secure", in: "Work")
+    // Typed as a URL, so it keeps only the host. The dialog's other options,
+    // placeholders and rewriting are ClairUITests' LinkRulesDialogTests; these
+    // two check the engine's rewriting through the dialog.
+    try await browser.addLinkRule("domains matching", "https://sub.localhost/inbox?x=1", in: "Personal")
+    let rewritten = ["https://\(hostAndPort)/pages/counter.html?secure", "sub.localhost"]
+    var texts: [String] = []
+    let kept = await Harness.wait(for: 5) {
+      texts = browser.linkRuleRows.map { browser.linkRulePart("clair.linkRuleText", of: $0).value as? String ?? "" }
+      return Array(texts.suffix(2)) == rewritten
+    }
+    XCTAssertTrue(kept, "The dialog didn't rewrite the texts as their options keep them: \(texts)")
     try await browser.addLinkRule("URLs containing", "counter.html?docs", in: "Work")
     // Matches the same links: the first rule wins.
     try await browser.addLinkRule("URLs containing", "html?docs", in: "Personal")
-    XCTAssertEqual(browser.linkRuleRows.count, 6, "The dialog doesn't list six rules")
+    XCTAssertEqual(browser.linkRuleRows.count, 7, "The dialog doesn't list seven rules")
     try await browser.saveLinkRules()
     browser.closeLinksPage()
     browser.nativeWindow.click()
 
-    // Containing, ignoring case; a matched link switches the window to the
-    // rule's Space, in a new active tab.
+    // Containing, ignoring case, and a text without a scheme matching an
+    // http link; a matched link switches the window to the rule's Space, in
+    // a new active tab.
     try await expect(counter("meet-abc"), titled: "Counter meet-abc", toOpenIn: "Work", in: browser)
-    // This exact URL, ignoring the fragment, and nothing longer.
+    // Starting with a URL: ignoring the fragment, and the pages below it.
     try await expect(counter("inbox#top"), titled: "Counter inbox", toOpenIn: "Work", in: browser)
-    try await expect(counter("inbox/old"), titled: "Counter inbox/old", toOpenIn: nil, in: browser)
+    try await expect(counter("inbox/old"), titled: "Counter inbox/old", toOpenIn: "Work", in: browser)
+    try await expect(counter("other"), titled: "Counter other", toOpenIn: nil, in: browser)
     let windows = try await browser.windowCount()
     XCTAssertEqual(windows, 1, "An unmatched link opened a window of its own")
-    // A text without a scheme matches http links.
-    try await expect(counter("either"), titled: "Counter either", toOpenIn: "Personal", in: browser)
     // Starting with, on the same host only.
     try await expect(counter("acme/app"), titled: "Counter acme/app", toOpenIn: "Personal", in: browser)
-    let port = URL(string: fixture.baseURL)!.port ?? 80
-    try await expect(
-      "http://127.0.0.1:\(port)/pages/counter.html?acme/ip", titled: "Counter acme/ip", toOpenIn: nil, in: browser)
+    try await expect(counter("acme/ip", host: "127.0.0.1"), titled: "Counter acme/ip", toOpenIn: nil, in: browser)
+    // Starting with https://, so not an http link.
+    try await expect(counter("secure-1"), titled: "Counter secure-1", toOpenIn: nil, in: browser)
+    // Domains matching: the domain and its subdomains, not a host that only
+    // ends like it, nor the domain in the query.
+    try await expect(counter("dom-1", host: "sub.localhost"), titled: "Counter dom-1", toOpenIn: "Personal", in: browser)
+    try await expect(counter("dom-2", host: "a.sub.localhost"), titled: "Counter dom-2", toOpenIn: "Personal", in: browser)
+    try await expect(counter("dom-3", host: "notsub.localhost"), titled: "Counter dom-3", toOpenIn: nil, in: browser)
+    try await expect(counter("u=sub.localhost"), titled: "Counter u=sub.localhost", toOpenIn: nil, in: browser)
     // The first matching rule wins.
     try await expect(counter("docs-1"), titled: "Counter docs-1", toOpenIn: "Work", in: browser)
 
@@ -227,7 +251,8 @@ final class LinkRulesTests: NativeWindowTestCase {
   }
 
   /// Rules kept across launches and following their Space (link-rules'
-  /// "Link rules" and "Rules follow their Space").
+  /// "Link rules" and "Rules follow their Space"), and a rule stored with
+  /// the removed "this exact URL" dropped at launch.
   func testRulesFollowTheirSpaceAndLast() async throws {
     let (browser, home) = try await start(withSpaces: ["Work", "Personal"])
     try browser.openLinksPage()
@@ -236,15 +261,25 @@ final class LinkRulesTests: NativeWindowTestCase {
     try await browser.saveLinkRules()
     browser.closeLinksPage()
 
-    // Kept across a relaunch.
+    // Kept across a relaunch; an "exact" rule from before goes.
     home.close()
     try await Task.sleep(for: .seconds(2))
     try await browser.quit()
+    try browser.editClairState { clair in
+      var stored = clair["link_rules"] as? [String: Any] ?? [:]
+      var rules = stored["rules"] as? [[String: Any]] ?? []
+      let space = rules.first?["space"] as? String ?? ""
+      rules.insert(
+        ["id": UUID().uuidString.lowercased(), "match": "exact", "text": "counter.html?exact", "space": space], at: 0)
+      stored["rules"] = rules
+      clair["link_rules"] = stored
+    }
     try await browser.start()
     try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
     try browser.openLinksPage()
     try browser.openLinkRules()
-    try require(browser.linkRuleRows.count == 1, "The rule didn't survive a relaunch: \(browser.linkRuleRows.count)")
+    try require(
+      browser.linkRuleRows.count == 1, "The rule didn't survive a relaunch, or the exact one stayed: \(browser.linkRuleRows.count)")
     let row = browser.linkRuleRows[0]
     XCTAssertEqual(browser.linkRulePart("clair.linkRuleText", of: row).value as? String, "counter.html?keep")
     XCTAssertEqual(browser.linkRulePart("clair.linkRuleSpace", of: row).value as? String, "Work")

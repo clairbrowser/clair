@@ -38,7 +38,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-bundle_id="dev.joshuapark.Clair"
+bundle_id="com.clairbrowser.clair"
 feed_url="https://github.com/clairbrowser/clair/raw/main/.sparkle/appcast.xml"
 product="Clair"
 
@@ -220,6 +220,24 @@ fi
 if [[ -z "$identity" ]]; then
   plist_set ClairNonOfficialPackage bool true
 fi
+# add-browser-import: what macOS's "would like to access data from other
+# apps" prompt says when the import reads another browser's data, such as
+# Chrome's. Without it, macOS blocks the read instead of asking.
+plist_set NSAppDataUsageDescription string "Clair reads data from your other browsers on this Mac only to import it."
+# The type ClairUI's sidebar rows and tiles carry while dragged
+# (SidebarDragItem.type), declared as an exported type must be, as text: a
+# list row dragged with a type that's only data carries a file promise, which
+# drops outside the list, such as on the favorites, don't accept.
+declarations=UTExportedTypeDeclarations
+/usr/libexec/PlistBuddy -c "Print :$declarations" "$info" >/dev/null 2>&1 ||
+  /usr/libexec/PlistBuddy -c "Add :$declarations array" "$info"
+/usr/libexec/PlistBuddy \
+  -c "Add :$declarations:0 dict" \
+  -c "Add :$declarations:0:UTTypeIdentifier string com.clairbrowser.clair.sidebar-item" \
+  -c "Add :$declarations:0:UTTypeDescription string Clair sidebar item" \
+  -c "Add :$declarations:0:UTTypeConformsTo array" \
+  -c "Add :$declarations:0:UTTypeConformsTo:0 string public.utf8-plain-text" \
+  "$info"
 
 # --- signing ------------------------------------------------------------------------
 # Inside out, each bundle with its own identifier (see ungoogled-chromium-macos
@@ -245,7 +263,7 @@ sign() {
   codesign --sign - --force "${args[@]}"
 }
 
-entitlements="$root/entitlements"
+entitlements="$root/resources/entitlements"
 helpers="$chromium_framework/Helpers"
 libraries="$chromium_framework/Libraries"
 hardened=(--options "restrict,library,runtime,kill")

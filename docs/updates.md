@@ -11,11 +11,11 @@ Clair updates itself with Sparkle 2, from `ClairUI`. It shows no Sparkle windows
 5. The update installs in one of three ways:
    - **Restart and Update**, from the item's alert
    - **Quitting**: `Autoupdate` replaces the app, and the next launch runs the new version
-   - **Being away**: after 30 minutes without input, Clair relaunches on its own, unless a download is in progress, an incognito window is open, or a tab is audible or capturing. If something blocks it, it tries again after every further 30 minutes, and starts over once there's input.
+   - **Being away**: after 30 minutes without input, Clair relaunches on its own, unless Chromium's own restart check says that would interrupt something: a download is in progress, an incognito, guest or web app window is open, audio is playing, or a page the user has interacted with would ask "Leave site?". If something blocks it, it tries again after every further 30 minutes, and starts over once there's input.
 
-Clair always reopens through Chromium's relaunch, never Sparkle's, so the app reopens once with its windows and tabs restored. It stays in the background if another app was active. Chromium's relauncher waits for `Autoupdate` to replace the app, for up to a minute (`patches/clair/update-relaunch-hook.patch`). If an install fails, the old version reopens.
+Clair always reopens through Chromium's relaunch, never Sparkle's, so the app reopens once with its windows and tabs restored. It stays in the background if another app was active. Chromium's relauncher waits for `Autoupdate` to replace the app, for up to a minute (`engine/patches/clair/update-relaunch-hook.patch`). If an install fails, the old version reopens.
 
-A site with a "leave this page?" prompt can stop a relaunch, including an idle one. Its dialog stays open until someone answers it, and the update still installs on the next quit.
+A site with a "Leave site?" prompt holds an idle install without asking, until its tab is closed or leaves the page. It can still stop Restart and Update: its dialog asks, and if the user stays, the update installs on the next quit.
 
 ## Keys
 
@@ -46,13 +46,13 @@ The environment doesn't survive a relaunch, because Launch Services starts the n
 
 Testing updates replaces the app in place, so work in a throwaway directory. Pass `--user-data-dir` and `--use-mock-keychain` so your own data and keychain aren't touched. Chromium keeps both flags across a relaunch.
 
-The rest of Sparkle's state is outside those flags, under the real bundle ID: `~/Library/Preferences/dev.joshuapark.Clair.plist` and `~/Library/Caches/dev.joshuapark.Clair`. On a Mac where you also use a real Clair, test on another user account.
+The rest of Sparkle's state is outside those flags, under the real bundle ID: `~/Library/Preferences/com.clairbrowser.clair.plist` and `~/Library/Caches/com.clairbrowser.clair`. On a Mac where you also use a real Clair, test on another user account.
 
 1. Download an engine, and package an old and a new version with the test key:
 
    ```sh
    work="$(mktemp -d)"
-   gh release download "chromium-engine-$(scripts/engine-key.sh)" --pattern '*.zip' --dir "$work"
+   gh release download "chromium-engine-$(scripts/engine-key.sh)" --repo clairbrowser/engine --pattern '*.zip' --dir "$work"
    engine="$(ls "$work"/*.zip)"
    key=tests/runtime/update-key/public-ed-key.txt
    ./package.sh --version 0.1.0 --build 100 --public-key "$key" "$engine" "$work/old"
@@ -78,7 +78,7 @@ The rest of Sparkle's state is outside those flags, under the real bundle ID: `~
      --user-data-dir="$work/data" --use-mock-keychain --no-first-run
    ```
 
-   Within a few seconds of a first launch, the server logs requests for the appcast and the DMG, and the Clair menu reads "Update Available…". If an earlier test has already checked, Sparkle waits out the 24 hours: choose "Check for Updates…" instead, or run `defaults delete dev.joshuapark.Clair SULastCheckTime` first.
+   Within a few seconds of a first launch, the server logs requests for the appcast and the DMG, and the Clair menu reads "Update Available…". If an earlier test has already checked, Sparkle waits out the 24 hours: choose "Check for Updates…" instead, or run `defaults delete com.clairbrowser.clair SULastCheckTime` first.
 
 4. Choose "Update Available…", then "Restart and Update". Clair reopens as 0.1.1, with the same windows and tabs.
 
@@ -86,7 +86,7 @@ To watch what Sparkle does:
 
 ```sh
 log stream --level info --style compact \
-  --predicate 'subsystem == "dev.joshuapark.Clair" OR subsystem == "org.sparkle-project.Sparkle"'
+  --predicate 'subsystem == "com.clairbrowser.clair" OR subsystem == "org.sparkle-project.Sparkle"'
 ```
 
 ### Other cases

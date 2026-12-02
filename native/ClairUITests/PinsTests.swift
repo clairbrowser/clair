@@ -6,6 +6,7 @@ import AppKit
 import ClairHost
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 
 @testable import ClairUI
 
@@ -105,18 +106,32 @@ struct PinsLogicTests {
 
   @Test func aCollapsedSectionKeepsOnlyTheSelectedRow() {
     let open = FakeTab(id: 7, title: "Mail", pinID: "Mail")
-    let pins = [pin("Docs"), pin("Mail", tab: open), pin("News")]
-    #expect(PinsLogic.visiblePins(pins, collapsed: false, highlighted: 7).count == 3)
-    #expect(PinsLogic.visiblePins(pins, collapsed: true, highlighted: 7).map(\.title) == ["Mail"])
-    #expect(PinsLogic.visiblePins(pins, collapsed: true, highlighted: 99).isEmpty)
+    let items = [pin("Docs"), pin("Mail", tab: open), pin("News")].map { FakePinnedItem(pin: $0) }
+    #expect(PinsLogic.pinnedRows(items, collapsed: false, highlighted: 7).count == 3)
+    #expect(PinsLogic.pinnedRows(items, collapsed: true, highlighted: 7).compactMap(\.pin?.title) == ["Mail"])
+    #expect(PinsLogic.pinnedRows(items, collapsed: true, highlighted: 99).isEmpty)
   }
 
   @Test func theDividerAndClearShowWithTodayTabs() {
-    #expect(!PinsLogic.showsDivider(todayRowCount: 0))
-    #expect(PinsLogic.showsDivider(todayRowCount: 2))
-    #expect(!PinsLogic.showsClear(todayRowCount: 2, isSidebarHovered: false))
-    #expect(PinsLogic.showsClear(todayRowCount: 2, isSidebarHovered: true))
-    #expect(!PinsLogic.showsClear(todayRowCount: 0, isSidebarHovered: true))
+    #expect(!PinsLogic.showsDivider(todayRowCount: 0, showsPins: true))
+    #expect(PinsLogic.showsDivider(todayRowCount: 2, showsPins: true))
+    #expect(!PinsLogic.showsClear(todayRowCount: 2, showsPins: true, isSidebarHovered: false))
+    #expect(PinsLogic.showsClear(todayRowCount: 2, showsPins: true, isSidebarHovered: true))
+    #expect(!PinsLogic.showsClear(todayRowCount: 0, showsPins: true, isSidebarHovered: true))
+  }
+
+  @Test func theHeaderOffersCollapsingWithPinsOrWhileCollapsed() {
+    #expect(PinsLogic.offersCollapse(pinCount: 2, collapsed: false))
+    #expect(!PinsLogic.offersCollapse(pinCount: 0, collapsed: false))
+    // The last pin unpinned while collapsed: the chevron stays, pointing
+    // sideways, so the section can be expanded again.
+    #expect(PinsLogic.offersCollapse(pinCount: 0, collapsed: true))
+  }
+
+  @Test func incognitoAndGuestWindowsShowNoDividerOrClear() {
+    // No pinned section there, so nothing to divide and nothing Clear does.
+    #expect(!PinsLogic.showsDivider(todayRowCount: 2, showsPins: false))
+    #expect(!PinsLogic.showsClear(todayRowCount: 2, showsPins: false, isSidebarHovered: true))
   }
 
   @Test func tooltipsShowTheNameAloneOrTheTitleWithTheHint() {
@@ -163,65 +178,158 @@ struct PinsLogicTests {
 
   @Test func dropsInTheListFindTheirSection() {
     let today = [FakeTab(id: 1), FakeTab(id: 2, peekID: 3), FakeTab(id: 3, peekParentID: 2), FakeTab(id: 4)]
-    // Two pinned rows, the divider and "New Tab", then three Today rows.
+    // Two pinned rows, the row of the divider and "New Tab", then three
+    // Today rows.
+    let items = [pin("P"), pin("Q")].map { FakePinnedItem(pin: $0) }
+    let rows = PinsLogic.pinnedRows(items, collapsed: false, highlighted: ClairTabIDNone)
     func drop(_ destination: Int, pin: Int? = nil, row: Int? = nil) -> PinsLogic.ListDrop {
       PinsLogic.listDrop(
-        destination: destination, pinCount: 2, boundaryCount: 2, today: today, movingPin: pin, movingTodayRow: row)
+        destination: destination, rows: rows, items: items, boundaryCount: 1, today: today, movingPinnedRow: pin,
+        movingTodayRow: row)
     }
     // A Today tab between the two pinned tabs is pinned second.
     #expect(drop(1, row: 0) == .pinned(1))
-    // A pinned tab moved past the other.
+    // A pinned tab moved past the other, to the end of the section.
     #expect(drop(2, pin: 0) == .pinned(1))
     // A pinned tab below the second Today row: Peeks counted.
-    #expect(drop(6, pin: 1) == .today(3))
+    #expect(drop(5, pin: 1) == .today(3))
+    // A pinned tab dragged out to the top of Today, below "New Tab".
+    #expect(drop(3, pin: 0) == .today(0))
     // A Today row moved to the top of Today, or to its end.
-    #expect(drop(4, row: 2) == .today(0))
-    #expect(drop(7, row: 0) == .today(3))
+    #expect(drop(3, row: 2) == .today(0))
+    #expect(drop(6, row: 0) == .today(3))
   }
 
-  @Test func theMenusListTheirItemsInOrder() {
-    let today = PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true).compactMap { $0?.title }
-    #expect(today == ["Copy Link", "Rename…", "Duplicate", "Mute", "Pin Tab", "Pin to Favorites", "Close Tab", "Close Tabs Below"])
-    let pinned = PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: true).compactMap { $0?.title }
+  @Test func aRowDroppedAboveTheDividerPinsWhileTheSectionIsEmpty() {
+    let today = [FakeTab(id: 1), FakeTab(id: 2)]
+    // No pinned rows: the row of the divider and "New Tab", then two Today
+    // rows. Above it pins; below it is the top of Today.
     #expect(
-      pinned == [
-        "Copy Link", "Rename…", "Mute", "Edit Pinned Page", "Duplicate", "Move to Space", "Pin to Favorites",
-        "Unpin Tab", "Remove Pin",
+      PinsLogic.listDrop(destination: 0, rows: [], items: [], boundaryCount: 1, today: today, movingTodayRow: 1)
+        == .pinned(0))
+    #expect(
+      PinsLogic.listDrop(destination: 1, rows: [], items: [], boundaryCount: 1, today: today, movingTodayRow: 1)
+        == .today(0))
+  }
+
+  @Test func sidebarDragsCarryTextOfTheirOwnType() {
+    // The app's Info.plist declares the type as text (package.sh, checked by
+    // scripts/package.test.sh); a test host doesn't, so only this holds here: a
+    // page's plain text isn't of the type.
+    #expect(SidebarDragItem.type.identifier == "com.clairbrowser.clair.sidebar-item")
+    #expect(!UTType.utf8PlainText.conforms(to: SidebarDragItem.type))
+    #expect(SidebarDragItem(payload: SidebarDragItem.tab(7).payload) == .tab(7))
+    #expect(SidebarDragItem(payload: SidebarDragItem.pin("p").payload) == .pin("p"))
+  }
+
+  /// A menu's titles, "|" for each divider.
+  private func titles(_ menu: [PinsLogic.MenuItem?]) -> [String] {
+    menu.map { $0?.title ?? "|" }
+  }
+
+  /// sidebar, "Today tab menu"; pinned-tabs, "Pinned tab menu"; favorites,
+  /// "Favorite menu" (add-tab-switcher-and-tabs-menu D6).
+  @Test func theMenusListTheirGroupsInOrder() {
+    #expect(
+      titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true)) == [
+        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "|", "Close Tab", "Close Tabs Below",
       ])
-    let favorite = PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: false).compactMap { $0?.title }
-    #expect(favorite == ["Copy Link", "Rename…", "Mute", "Edit Pinned Page", "Duplicate", "Close Tab", "Remove Favorite"])
-    #expect(!PinsLogic.favoriteMenu(isShown: false, isOpen: false, isMuted: false).contains { $0?.title == "Close Tab" })
+    // With another Space, Move to Space follows Split with Tab.
+    #expect(
+      titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: true, canPin: true)) == [
+        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "Move to Space", "|",
+        "Rename…", "Mute", "|", "Close Tab", "Close Tabs Below",
+      ])
+    #expect(
+      titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: false)) == [
+        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Edit Pinned Page", "|", "Close Tab",
+      ])
+    #expect(
+      titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: true)) == [
+        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "Move to Space", "|",
+        "Rename…", "Mute", "Edit Pinned Page", "|", "Close Tab",
+      ])
+    #expect(
+      titles(PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: false)) == [
+        "Remove Favorite", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Edit Pinned Page", "|", "Close Tab",
+      ])
+    // A favorite that isn't shown ends with Edit Pinned Page.
+    #expect(titles(PinsLogic.favoriteMenu(isShown: false, isOpen: true, isMuted: false)).last == "Edit Pinned Page")
   }
 
+  /// pinned-tabs, "A closed pinned tab": no Close Tab, no divider before
+  /// where it would be, and Mute disabled.
+  @Test func aClosedPinnedTabsMenuEndsWithEditPinnedPage() {
+    let menu = PinsLogic.pinnedMenu(isOpen: false, isMuted: false, canMoveToSpace: false)
+    #expect(titles(menu).suffix(4) == ["|", "Rename…", "Mute", "Edit Pinned Page"])
+    #expect(menu.compactMap { $0 }.first { $0.command == .mute }?.isEnabled == false)
+  }
+
+  /// add-split-view, "The split row's menu": a chip's menu has Separate Tabs
+  /// where Split with Tab would be, and no Edit Pinned Page.
+  @Test func aSplitChipsMenusSeparateTheSplit() {
+    #expect(
+      titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true, inSplit: true)) == [
+        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Separate Tabs", "|", "Rename…", "Mute",
+        "|", "Close Tab", "Close Tabs Below",
+      ])
+    #expect(
+      titles(PinsLogic.pinnedMenu(isOpen: false, isMuted: false, canMoveToSpace: false, inSplit: true)) == [
+        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Separate Tabs", "|", "Rename…", "Mute",
+      ])
+    #expect(
+      titles(PinsLogic.favoriteMenu(isShown: false, isOpen: false, isMuted: false, inSplit: true)) == [
+        "Remove Favorite", "|", "Copy Link", "Duplicate", "|", "Separate Tabs", "|", "Rename…", "Mute",
+      ])
+  }
+
+  /// sidebar, "Incognito": the menu starts with Copy Link and Duplicate,
+  /// with no divider before them.
   @Test func privateWindowsMenusHaveNoPinItems() {
-    let today = PinsLogic.todayMenu(isMuted: true, canMoveToSpace: false, canPin: false).compactMap { $0?.title }
-    #expect(!today.contains("Pin Tab") && !today.contains("Pin to Favorites"))
-    #expect(today.contains("Unmute"))
+    let today = titles(PinsLogic.todayMenu(isMuted: true, canMoveToSpace: false, canPin: false))
+    #expect(
+      today == ["Copy Link", "Duplicate", "|", "Split with Tab", "|", "Unmute", "|", "Close Tab", "Close Tabs Below"])
   }
 
-  @Test func aClosedPinCantMuteOrReplaceItsURL() {
-    let closed = pin("Docs")
-    #expect(PinsLogic.pinnedMenu(isOpen: false, isMuted: false, canMoveToSpace: false).compactMap { $0 }
-      .first { $0.command == .mute }?.isEnabled == false)
-    #expect(PinsLogic.editPinnedPageMenu(closed).first?.isEnabled == false)
+  @Test func emptyGroupsDropOutWithTheirDividers() {
+    let a = PinsLogic.MenuItem(title: "A", command: .copyLink)
+    let b = PinsLogic.MenuItem(title: "B", command: .duplicate)
+    #expect(titles(PinsLogic.joined([[], [a], [], [b], []])) == ["A", "|", "B"])
+    #expect(PinsLogic.joined([[], []]).isEmpty)
+  }
+
+  /// pinned-tabs, "Editing the pinned URL": Back to Pinned URL first, then
+  /// Replace, both only while the page is away from its pinned URL.
+  @Test func editPinnedPageGoesBackOnlyWhenAway() {
+    let closed = PinsLogic.editPinnedPageMenu(pin("Docs"))
+    #expect(closed.map(\.title) == ["Back to Pinned URL", "Replace Pinned URL with Current", "Edit…"])
+    #expect(closed.map(\.isEnabled) == [false, false, true])
+    let atPinnedURL = PinsLogic.editPinnedPageMenu(pin("Docs", tab: FakeTab(id: 1, title: "Docs", pinID: "Docs")))
+    #expect(atPinnedURL.map(\.isEnabled) == [false, false, true])
     let guide = FakeTab(id: 1, title: "Guide", pinID: "Docs")
-    #expect(PinsLogic.editPinnedPageMenu(pin("Docs", tab: guide, atPinnedURL: false)).first?.isEnabled == true)
+    let away = PinsLogic.editPinnedPageMenu(pin("Docs", tab: guide, atPinnedURL: false))
+    #expect(away.map(\.isEnabled) == [true, true, true])
+    #expect(away.first?.command == .backToPinnedURL)
   }
 
   @Test func theMainMenuItemsFollowTheSelectedRow() {
     var state = PinsLogic.MenuState(activeIsToday: true, todayRowCount: 2)
     #expect(PinsLogic.title(of: .togglePin, in: state) == "Pin Tab")
     #expect(PinsLogic.isEnabled(.togglePin, in: state))
-    #expect(!PinsLogic.isEnabled(.backToPinnedURL, in: state))
-    #expect(!PinsLogic.isEnabled(.closeKeepingPin, in: state))
+    #expect(PinsLogic.isEnabled(.pinToFavorites, in: state))
     #expect(PinsLogic.isEnabled(.clearToday, in: state))
-    state = PinsLogic.MenuState(activePinIsFavorite: false, activePinIsNavigatedAway: false, todayRowCount: 0)
+    #expect(PinsLogic.title(of: .clearToday, in: state) == "Clear Unpinned Tabs")
+    state = PinsLogic.MenuState(activePinIsFavorite: false, todayRowCount: 0)
     #expect(PinsLogic.title(of: .togglePin, in: state) == "Unpin Tab")
-    #expect(!PinsLogic.isEnabled(.backToPinnedURL, in: state))
-    #expect(PinsLogic.isEnabled(.closeKeepingPin, in: state))
+    #expect(PinsLogic.isEnabled(.pinToFavorites, in: state))
     #expect(!PinsLogic.isEnabled(.clearToday, in: state))
-    state.activePinIsNavigatedAway = true
-    #expect(PinsLogic.isEnabled(.backToPinnedURL, in: state))
+    // tabs-menu, "On a favorite".
+    state = PinsLogic.MenuState(activePinIsFavorite: true, todayRowCount: 1)
+    #expect(!PinsLogic.isEnabled(.togglePin, in: state))
+    #expect(!PinsLogic.isEnabled(.pinToFavorites, in: state))
     state.isCollapsed = true
     #expect(PinsLogic.title(of: .toggleCollapse, in: state) == "Expand Pinned Tabs")
   }
@@ -314,7 +422,7 @@ struct FakePinsTests {
     w.browser.setActive(news.tabID)
     w.controller.openPin(w.model.pins[0].pinID)
     #expect(w.model.activePin?.title == "Mail")
-    w.controller.perform(.closeKeepingPin)
+    w.controller.closeKeepingPin(w.model.pins[0].pinID)
     #expect(w.pinTitles == ["Mail"])
     #expect(w.model.pins[0].tabID == ClairTabIDNone)
     #expect(w.model.activeTabID == news.tabID)
@@ -352,8 +460,17 @@ struct FakePinsTests {
     // The engine posts the pins again once the navigation commits.
     w.host.rebind(pinID, to: w.host.boundTab(of: pinID)!)
     #expect(PinsLogic.isNavigatedAway(w.model.pins[0]))
-    #expect(w.controller.pinMenuState.activePinIsNavigatedAway)
-    w.controller.perform(.backToPinnedURL)
+    // From the menu's Edit Pinned Page › (add-tab-switcher-and-tabs-menu D6).
+    let pin = w.model.pins[0]
+    let items = PinMenus.pinnedItems(pin: pin, tab: w.model.tab(ofPin: pin), moveTargets: [], actions: w.controller)
+    guard case .submenu(_, let edit)? = items.first(where: { $0.title == "Edit Pinned Page" }),
+      case .action(let title, let back)? = edit.first
+    else {
+      Issue.record("Edit Pinned Page has no Back to Pinned URL")
+      return
+    }
+    #expect(title == "Back to Pinned URL")
+    back()
     #expect(!PinsLogic.isNavigatedAway(w.model.pins[0]))
     #expect(w.model.activeTab?.canGoBack == true)
   }
@@ -451,8 +568,8 @@ struct FakePinsTests {
     w.controller.perform(.toggleCollapse)
     #expect(w.model.isPinnedSectionCollapsed)
     #expect(other.model.isPinnedSectionCollapsed)
-    let visible = PinsLogic.visiblePins(w.model.pins, collapsed: true, highlighted: w.model.highlightedTab)
-    #expect(visible.map(\.title) == ["Mail"])
+    let visible = PinsLogic.pinnedRows(w.model.pinnedItems, collapsed: true, highlighted: w.model.highlightedTab)
+    #expect(visible.compactMap(\.pin?.title) == ["Mail"])
     w.controller.togglePinnedSection()
     #expect(!w.model.isPinnedSectionCollapsed)
   }

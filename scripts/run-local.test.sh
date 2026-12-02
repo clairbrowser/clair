@@ -31,18 +31,19 @@ gh_log="$workdir/gh.log"
 launch_log="$workdir/launch.log"
 mkdir -p "$bin" "$releases"
 
-# gh: a release is published when $releases/<tag> exists; downloading copies
-# its files. Like gh, it finds the repository from the current directory, and
+# gh: a release is published in the repository $ENGINE_REPO when
+# $releases/<tag> exists; downloading copies its files. It finds no repository
+# from the current directory, so a call without --repo fails, and
 # FAKE_GH_ERROR makes it fail as when GitHub can't be reached.
 cat >"$bin/gh" <<'EOF'
 #!/bin/bash
 echo "$*" >>"$GH_LOG"
-git rev-parse --git-dir >/dev/null 2>&1 ||
-  { echo "failed to run git: fatal: not a git repository (or any of the parent directories): .git" >&2; exit 1; }
 [[ -z "${FAKE_GH_ERROR-}" ]] || { echo "$FAKE_GH_ERROR" >&2; exit 1; }
 [[ "$1 $2" == "release view" || "$1 $2" == "release download" ]] || exit 2
 tag="$3"
-[[ -d "$RELEASES/$tag" ]] || { echo "release not found" >&2; exit 1; }
+[[ "$4" == --repo ]] ||
+  { echo "failed to run git: fatal: not a git repository (or any of the parent directories): .git" >&2; exit 1; }
+[[ "$5" == "$ENGINE_REPO" && -d "$RELEASES/$tag" ]] || { echo "release not found" >&2; exit 1; }
 if [[ "$2" == view ]]; then
   echo false
   exit 0
@@ -130,14 +131,20 @@ status=0
 # The directory run-local.sh runs from, and gh's error, when set.
 run_dir="$PWD"
 fake_gh_error=""
+# The repository the fake gh has the engines in, and CLAIR_ENGINE_REPO, when set.
+engine_repo=clairbrowser/engine
+engine_repo_override=""
+unset CLAIR_ENGINE_REPO
 # Runs run-local.sh for KEY with the remaining arguments.
 run() {
   local key="$1"; shift
   : >"$gh_log"
   rm -f "$launch_log"
   status=0
-  output="$(cd "$run_dir" && HOME="$home" PATH="$bin:$PATH" GH_LOG="$gh_log" RELEASES="$releases" \
-    FAKE_GH_ERROR="$fake_gh_error" \
+  output="$(cd "$run_dir" &&
+    { [[ -z "$engine_repo_override" ]] || export CLAIR_ENGINE_REPO="$engine_repo_override"; } &&
+    HOME="$home" PATH="$bin:$PATH" GH_LOG="$gh_log" RELEASES="$releases" \
+    FAKE_GH_ERROR="$fake_gh_error" ENGINE_REPO="$engine_repo" \
     CLAIR_RUN_LOCAL_ENGINE_KEY="$key" CLAIR_RUN_LOCAL_PACKAGE="$bin/package.sh" \
     CLAIR_RUN_LOCAL_DEFAULTS_DOMAIN="$defaults_domain" FAKE_CLAIR_DEFAULTS="$defaults_domain" \
     CLAIR_CODE_SIGN_CLONE_DIR="$clones" \
@@ -153,7 +160,7 @@ profile_arg() {
 }
 
 # A user defaults domain of the tests' own, never Clair's.
-defaults_domain="dev.joshuapark.Clair.run-local-test.$$"
+defaults_domain="com.clairbrowser.clair.run-local-test.$$"
 trap 'rm -rf "$workdir"; defaults delete "$defaults_domain" >/dev/null 2>&1; rm -f "$HOME/Library/Preferences/$defaults_domain.plist"' EXIT
 # Whether the domain holds any value: a deleted one reads as an empty dictionary.
 has_defaults() {
@@ -181,7 +188,7 @@ fi
 fake_gh_error="error connecting to api.github.com"
 run "$key_a"
 fake_gh_error=""
-if (( status != 0 )) && [[ "$output" == *"couldn't ask GitHub about chromium-engine-$key_a: error connecting to api.github.com"* &&
+if (( status != 0 )) && [[ "$output" == *"couldn't ask GitHub about chromium-engine-$key_a in clairbrowser/engine: error connecting to api.github.com"* &&
     "$output" != *"no published engine"* ]]; then
   check "a gh failure is reported as such, not as a missing engine" pass
 else
@@ -198,6 +205,14 @@ if (( status == 0 )) && grep -q "release download chromium-engine-$key_a" "$gh_l
 else
   check "downloads the engine for the key, packages it and launches it" fail
   echo "         got ($status): $output"
+fi
+
+if grep -q "^release view chromium-engine-$key_a --repo clairbrowser/engine " "$gh_log" &&
+    grep -q "^release download chromium-engine-$key_a --repo clairbrowser/engine " "$gh_log"; then
+  check "looks for the engine in clairbrowser/engine, and downloads it from there" pass
+else
+  check "looks for the engine in clairbrowser/engine, and downloads it from there" fail
+  echo "         gh calls: $(cat "$gh_log")"
 fi
 
 if launched_arg --use-mock-keychain && launched_arg --enable-logging=stderr && launched_arg https://example.com/; then
@@ -272,6 +287,50 @@ if [[ -d "$work/engines/$key_a/Clair.app" ]]; then
 else
   check "keeps the previous key's engine cached" fail
 fi
+
+# --- another engine repository -----------------------------------------------------------
+key_e=eeeeeeeeeeeeeeee
+publish "$key_e"
+run "$key_e" --no-launch
+if (( status == 0 )); then
+  check "an engine is found in clairbrowser/engine by default" pass
+else
+  check "an engine is found in clairbrowser/engine by default" fail
+  echo "         got ($status): $output"
+fi
+rm -rf "$work/engines/$key_e"
+engine_repo=someone/engines
+run "$key_e" --no-launch
+if (( status != 0 )) && [[ "$output" == *"no published engine for $key_e in clairbrowser/engine"* ]]; then
+  check "an engine that is only in another repository isn't found" pass
+else
+  check "an engine that is only in another repository isn't found" fail
+  echo "         got ($status): $output"
+fi
+engine_repo_override=someone/engines
+run "$key_e" --no-launch
+if (( status == 0 )) && grep -q "^release view chromium-engine-$key_e --repo someone/engines " "$gh_log" &&
+    grep -q "^release download chromium-engine-$key_e --repo someone/engines " "$gh_log" &&
+    ! grep -q "clairbrowser/engine" "$gh_log"; then
+  check "CLAIR_ENGINE_REPO names the repository for the lookup and the download" pass
+else
+  check "CLAIR_ENGINE_REPO names the repository for the lookup and the download" fail
+  echo "         got ($status): $output"
+  echo "         gh calls: $(cat "$gh_log")"
+fi
+for bad in engines "someone/engines --yes" "a/b/c"; do
+  engine_repo_override="$bad"
+  run "$key_e" --no-launch
+  if (( status != 0 )) && [[ "$output" == *"CLAIR_ENGINE_REPO is not <owner/name>"* && ! -s "$gh_log" ]]; then
+    check "refuses the engine repository '$bad' without calling gh" pass
+  else
+    check "refuses the engine repository '$bad' without calling gh" fail
+    echo "         got ($status): $output"
+  fi
+done
+engine_repo=clairbrowser/engine
+engine_repo_override=""
+rm -rf "$work/engines/$key_e"
 
 # --- checksum ---------------------------------------------------------------------------
 key_c=cccccccccccccccc
@@ -379,7 +438,7 @@ else
 fi
 
 status=0
-HOME="$home" PATH="$bin:$PATH" GH_LOG="$gh_log" RELEASES="$releases" FAKE_CLAIR_STATUS=3 \
+HOME="$home" PATH="$bin:$PATH" GH_LOG="$gh_log" RELEASES="$releases" ENGINE_REPO="$engine_repo" FAKE_CLAIR_STATUS=3 \
   CLAIR_RUN_LOCAL_ENGINE_KEY="$key_d" CLAIR_RUN_LOCAL_PACKAGE="$bin/package.sh" \
   "$run_local" --work "$work" >/dev/null 2>&1 || status=$?
 if (( status == 3 )); then

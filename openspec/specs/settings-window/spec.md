@@ -29,7 +29,7 @@ The application menu SHALL contain exactly one Settings item, titled "Settings�
 - **THEN** the Settings window opens, and no browser window opens
 
 ### Requirement: Default browser row
-The General page SHALL say whether Clair is the default web browser. When it isn't, the row SHALL offer "Make Default", which asks macOS to make Clair the default browser, leaving the confirmation to macOS. When it is, the row SHALL say so and offer no button. The row SHALL reflect a change made elsewhere, such as in System Settings, whenever the Settings window comes to the front.
+The General page SHALL say whether Clair is the default web browser. When it isn't, the row SHALL offer "Make Default", which asks macOS to make Clair the default browser, leaving the confirmation to macOS. When it is, the row SHALL say so and show a green checkmark in place of the button. The row SHALL reflect a change made elsewhere, such as in System Settings, whenever the Settings window comes to the front.
 
 #### Scenario: Clair isn't the default browser
 - **WHEN** another browser is the default and the user opens the General page
@@ -37,7 +37,7 @@ The General page SHALL say whether Clair is the default web browser. When it isn
 
 #### Scenario: Making Clair the default
 - **WHEN** the user chooses "Make Default" and confirms macOS's prompt
-- **THEN** Clair becomes the default web browser, and the row says Clair is the default browser, with no button
+- **THEN** Clair becomes the default web browser, and the row says Clair is the default browser, with a green checkmark in place of the button
 
 #### Scenario: Changed in System Settings
 - **WHEN** the Settings window is open on General, the user changes the default browser in System Settings, and then brings the Settings window to the front
@@ -139,7 +139,7 @@ The Advanced page SHALL have a toggle labelled "When opening Clair, restore wind
 - **THEN** both windows reopen
 
 ### Requirement: Pages of the Settings window
-The Settings window SHALL show a toolbar of pages, General, Profiles, Links and Advanced in that order, with each page's rows grouped in rounded cards. Choosing a toolbar item SHALL show that page in place of the current one, and the window's title SHALL be the shown page's name. The window SHALL open on General each time it opens; it SHALL NOT remember the page last shown.
+The Settings window SHALL show a toolbar of pages, General, Profiles, Links and Advanced in that order, with each page's rows grouped in rounded cards. Choosing a toolbar item SHALL show that page in place of the current one, and the window's title SHALL be the shown page's name. Every page SHALL have the same width, so the window keeps its width when the page changes. The window SHALL open on General each time it opens; it SHALL NOT remember the page last shown.
 
 #### Scenario: Opening
 - **WHEN** the user opens Settings
@@ -155,7 +155,7 @@ The Settings window SHALL show a toolbar of pages, General, Profiles, Links and 
 
 #### Scenario: Profiles page
 - **WHEN** the user chooses Profiles in the toolbar
-- **THEN** the window shows the Profiles page, wider than the other pages, and its title becomes "Profiles"
+- **THEN** the window shows the Profiles page at the same width as the other pages, and its title becomes "Profiles"
 
 ### Requirement: Peek on links to other sites toggle
 The Links page SHALL have, below the Peek toggle, a toggle labelled "Open a Peek window when clicking on links to other sites" with the note "Note: This only affects Favorites and Pinned tabs" in italics, as Arc's. It SHALL show and change the preference for links to other sites (`peek`), kept for the user across launches, on when no value is stored, and a change SHALL apply to open windows at once.
@@ -169,11 +169,11 @@ The Links page SHALL have, below the Peek toggle, a toggle labelled "Open a Peek
 - **THEN** the favorite navigates to the link, and no Peek opens
 
 ### Requirement: Link Rules button
-The Links page SHALL end with a card of its own below the Peek toggles, separated from them by a divider, laid out as Arc's Air Traffic Control row: one row labelled "Choose where links open inside Clair", without a full stop, with a "Link Rules…" button at its trailing edge, and no info button. The button SHALL open the Link Rules dialog on the Settings window (`link-rules`).
+The Links page SHALL end with a card of its own below the Peek toggles, with no divider between them and the same spacing as between the Advanced page's cards, laid out as Arc's Air Traffic Control row: one row labelled "Choose where links open inside Clair", without a full stop, with a "Link Rules…" button at its trailing edge, and no info button. The button SHALL open the Link Rules dialog on the Settings window (`link-rules`).
 
 #### Scenario: The row
 - **WHEN** the user opens the Links page
-- **THEN** below the Peek toggles' card and a divider, a separate card shows "Choose where links open inside Clair" and a "Link Rules…" button, with no info button
+- **THEN** below the Peek toggles' card, with no divider, a separate card shows "Choose where links open inside Clair" and a "Link Rules…" button, with no info button
 
 #### Scenario: Opening the dialog
 - **WHEN** the user chooses "Link Rules…"
@@ -192,3 +192,56 @@ The Links page SHALL start with Arc's explanation of Peek, in plain text above t
 #### Scenario: Opening the Links page
 - **WHEN** the user opens the Links page
 - **THEN** the explanation shows above the Peek toggles
+
+### Requirement: Location bar picker
+The General page SHALL have, below the default browser row, a row labelled "Location bar" that shows and changes the toolbar preference (`page-toolbar`). It SHALL offer two choices side by side, "Toolbar" and "Sidebar", each a drawing of the top-left corner of a Clair window in that layout above its name. The chosen one SHALL have an accent-coloured ring and a bold name. A change SHALL apply to open windows at once.
+
+#### Scenario: Default
+- **WHEN** Clair has no stored value for the toolbar preference and the user opens the General page
+- **THEN** the "Location bar" row shows "Toolbar" chosen, with an accent ring around its drawing
+
+#### Scenario: Choosing Sidebar
+- **WHEN** the user clicks the "Sidebar" drawing
+- **THEN** "Sidebar" becomes the chosen one, and every open window moves its browser controls into the sidebar
+
+#### Scenario: Changed from the menu bar
+- **WHEN** the Settings window shows General and the user presses ⇧⌘D in a browser window
+- **THEN** the row's choice changes to match
+
+#### Scenario: Drawings
+- **WHEN** the row shows
+- **THEN** the "Toolbar" drawing shows the window controls in their colours and, across the top of the page, the sidebar toggle, back, forward and reload symbols, and the "Sidebar" drawing shows those symbols and the URL field in the sidebar above its tabs, both in the current appearance and accent colour
+
+#### Scenario: VoiceOver and keyboard
+- **WHEN** VoiceOver reads the row
+- **THEN** it reads the two choices as a group labelled "Location bar", says which one is chosen, and lets the user choose the other with the keyboard
+
+### Requirement: Automatically close unpinned tabs row
+The General page SHALL end with a card of its own below the card holding the default browser and "Location bar" rows, with no divider between them and the same spacing as between the Advanced page's cards. It SHALL hold one row labelled "Automatically close unpinned tabs" with a pop-up menu at its trailing edge offering, in this order, "Off", "12 hours", "24 hours", "3 days" and "7 days".
+
+#### Scenario: The card
+- **WHEN** the user opens the General page
+- **THEN** below the first card, a separate card shows "Automatically close unpinned tabs" with a pop-up menu
+
+#### Scenario: The choices
+- **WHEN** the user opens the pop-up menu
+- **THEN** it offers "Off", "12 hours", "24 hours", "3 days" and "7 days", in that order, with the chosen one checked
+
+#### Scenario: VoiceOver
+- **WHEN** VoiceOver reads the row
+- **THEN** it reads the pop-up menu as "Automatically close unpinned tabs" with its chosen value
+
+### Requirement: Automatically close unpinned tabs preference
+The pop-up menu SHALL show and change when Clair closes idle Today tabs (`tab-auto-close`), one choice for the whole app kept across launches. It SHALL show "3 days" when no value is stored, or when the stored value isn't one of the five. A change SHALL apply without relaunching Clair.
+
+#### Scenario: Default
+- **WHEN** Clair has no stored value for the preference and the user opens the General page
+- **THEN** the menu shows "3 days"
+
+#### Scenario: Choosing a time
+- **WHEN** the user chooses "12 hours", quits and relaunches Clair, and opens the General page
+- **THEN** the menu shows "12 hours"
+
+#### Scenario: Turning it off
+- **WHEN** the user chooses "Off"
+- **THEN** the menu shows "Off", and no Today tab closes automatically from then on

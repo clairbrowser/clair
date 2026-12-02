@@ -207,6 +207,16 @@ struct CommandBarTests {
     #expect(model.selectedSuggestion?.icon != nil)
   }
 
+  /// At most five rows, with the selection kept among them (command-bar
+  /// spec, "Results with an empty query").
+  @Test func listsAtMostFiveRows() {
+    let (browser, model, _) = open(.newTab)
+    browser.autocomplete?.post((1...8).map { FakeSuggestion(id: $0, kind: .openTab, contents: "Tab \($0)") })
+    #expect(model.suggestions.map(\.suggestionID) == [1, 2, 3, 4, 5])
+    model.moveSelection(by: 10)
+    #expect(model.selection == 4)
+  }
+
   @Test func newResultsSelectTheFirstRow() {
     let (browser, model, _) = open(.newTab)
     browser.autocomplete?.post(suggestions)
@@ -272,6 +282,47 @@ struct CommandBarTests {
     #expect(model.deleteBackwardInEmptyField())
     #expect(model.keywordName == nil)
     #expect(model.text == "wiki")
+  }
+
+  /// As in Arc, the engine's icon replaces the magnifier while its search is
+  /// offered and in keyword mode (command-bar spec, "Site search keywords").
+  @Test func fieldShowsTheOfferedEnginesIcon() {
+    let icon = NSImage(size: NSSize(width: 16, height: 16))
+    let rows = [
+      FakeSuggestion(id: 1, kind: .URL, contents: "wiki", destination: "https://wiki/"),
+      FakeSuggestion(
+        id: 2, kind: .search, contents: "wiki", destination: "https://search.example/?q=wiki", keyword: "wiki",
+        keywordName: "Wikipedia", keywordIcon: icon),
+    ]
+    let (browser, model, _) = open(.newTab)
+    model.setText("wiki")
+    browser.autocomplete?.post(rows)
+    #expect(model.fieldIcon == nil)
+    model.moveSelection(by: 1)
+    #expect(model.fieldIcon === icon)
+    #expect(model.acceptKeyword())
+    #expect(model.fieldIcon === icon)
+    model.setText("")
+    #expect(model.deleteBackwardInEmptyField())
+    // The field reads "wiki" again, so its search is offered again.
+    #expect(model.keywordIcon == nil)
+    #expect(model.fieldIcon === icon)
+    browser.autocomplete?.post([rows[0]])
+    #expect(model.fieldIcon == nil)
+  }
+
+  /// An engine icon that loads after Tab shows when the session next reports.
+  @Test func keywordModeIconArrivesLater() {
+    let (browser, model, _) = open(.newTab)
+    model.setText("wiki")
+    browser.autocomplete?.post(suggestions)
+    model.moveSelection(by: 2)
+    #expect(model.acceptKeyword())
+    #expect(model.fieldIcon == nil)
+    let icon = NSImage(size: NSSize(width: 16, height: 16))
+    browser.autocomplete?.keywordIcon = icon
+    browser.autocomplete?.post([])
+    #expect(model.fieldIcon === icon)
   }
 
   @Test func tabWithoutAKeywordDoesNothing() {
@@ -359,31 +410,19 @@ struct CommandBarDeletionTests {
   }
 }
 
-/// The line between a scrolling tab list and the footer follows the tabs as
-/// well as the list's height.
+/// The line between a scrolling tab list and the footer shows while the
+/// rows overflow the list, which reaches down to the footer
+/// (migrate-sidebar-to-appkit D4).
 struct TabListOverflowTests {
-  private func rows(_ tabs: Int, pins: Int = 0) -> CGFloat {
-    TabList.rowsHeight(pinCount: pins, tabCount: tabs, divider: pins > 0 && tabs > 0)
-  }
-
-  @Test func followsTheTabCountAtAFixedHeight() {
-    let height = TabList.contentHeight(rows: rows(10)) - 20
-    #expect(TabList.overflows(height: height, rows: rows(10)))
-    // Tabs closed until the rows fit: the capped list keeps its height.
-    #expect(!TabList.overflows(height: height, rows: rows(9)))
-    #expect(!TabList.overflows(height: TabList.contentHeight(rows: rows(3)), rows: rows(3)))
-  }
-
-  @Test func countsPinnedRowsAndTheDivider() {
-    // add-pinned-tabs-and-favorites: the pinned rows and the divider scroll
-    // with the Today rows.
-    #expect(rows(2, pins: 1) == TabRow.pitch * 4 + TodayDivider.height)
-    let height = TabList.contentHeight(rows: rows(3))
-    #expect(TabList.overflows(height: height, rows: rows(3, pins: 1)))
+  @Test func overflowsOnceTheRowsAndTheSlackDontFit() {
+    let rows = TabRow.pitch * 10
+    #expect(TabListTable.overflows(rowsHeight: rows, visibleHeight: rows))
+    #expect(!TabListTable.overflows(rowsHeight: rows, visibleHeight: rows + TabListTable.slack))
+    #expect(!TabListTable.overflows(rowsHeight: TabRow.pitch * 3, visibleHeight: 600))
   }
 
   @Test func notBeforeTheListIsLaidOut() {
-    #expect(!TabList.overflows(height: 0, rows: rows(5)))
+    #expect(!TabListTable.overflows(rowsHeight: TabRow.pitch * 5, visibleHeight: 0))
   }
 }
 

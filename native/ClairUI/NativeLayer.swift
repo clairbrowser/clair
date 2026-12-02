@@ -10,7 +10,7 @@ import os
 /// The running native layer. Chromium starts it once per launch, and it keeps
 /// the host for as long as the app runs.
 final class NativeLayer {
-  static let logger = Logger(subsystem: "dev.joshuapark.Clair", category: "ClairUI")
+  static let logger = Logger(subsystem: "com.clairbrowser.clair", category: "ClairUI")
 
   /// The layer Chromium started, if it has.
   private(set) static var current: NativeLayer?
@@ -39,6 +39,14 @@ final class NativeLayer {
   /// Clair's items in the Tab and View menus (add-pinned-tabs-and-favorites
   /// D11).
   private(set) var pinsMenu: PinsMenu?
+  /// Split view's menu bar items (add-split-view D9).
+  private(set) var splitMenu: SplitMenu?
+  /// The Tabs menu (add-tab-switcher-and-tabs-menu D5).
+  private(set) var tabsMenu: TabsMenu?
+  /// View › Hide Toolbar's target (add-page-toolbar D8).
+  let toolbarMenu = ToolbarMenuTarget()
+  /// Clair › Import from Another Browser… (add-browser-import D9).
+  private(set) var importMenu: ImportMenu?
 
   init(host: any ClairHost) {
     self.host = host
@@ -48,7 +56,7 @@ final class NativeLayer {
   /// Runs what only makes sense inside the app: not in a unit test's process,
   /// whose main bundle isn't Clair.
   private func startInApp() {
-    guard Bundle.main.bundleIdentifier == "dev.joshuapark.Clair" else {
+    guard Bundle.main.bundleIdentifier == "com.clairbrowser.clair" else {
       return
     }
     let about = AboutWindowController(host: host, info: AboutInfo(bundle: .main, host: host))
@@ -59,6 +67,16 @@ final class NativeLayer {
     self.settings = settings
     MainMenuTitles.apply(to: NSApp.mainMenu)
     MainMenuTitles.addCopyURL(to: NSApp.mainMenu)
+    let importMenu = ImportMenu(host: host)
+    importMenu.install(in: NSApp.mainMenu)
+    self.importMenu = importMenu
+    // The engine adds View › Hide Sidebar once this start returns, and Hide
+    // Toolbar goes after it.
+    DispatchQueue.main.async { [toolbarMenu] in
+      if MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu) == nil {
+        NativeLayer.logger.error("The View menu has no Hide Sidebar; View › Hide Toolbar isn't added")
+      }
+    }
     let extensionsMenu = ExtensionsMenu()
     extensionsMenu.install(in: NSApp.mainMenu)
     self.extensionsMenu = extensionsMenu
@@ -69,6 +87,14 @@ final class NativeLayer {
     let pinsMenu = PinsMenu()
     pinsMenu.install(in: NSApp.mainMenu)
     self.pinsMenu = pinsMenu
+    let splitMenu = SplitMenu()
+    splitMenu.install(in: NSApp.mainMenu)
+    self.splitMenu = splitMenu
+    // add-tab-switcher-and-tabs-menu D5: in place of Chromium's Tab menu,
+    // which the engine deleted.
+    let tabsMenu = TabsMenu()
+    tabsMenu.install(in: NSApp.mainMenu)
+    self.tabsMenu = tabsMenu
 
     let updates = UpdateController(host: host, configuration: .current)
     updates.start()

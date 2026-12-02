@@ -31,7 +31,7 @@ struct Fixture: Decodable {
 
 @MainActor
 enum Harness {
-  static let bundleID = "dev.joshuapark.Clair"
+  static let bundleID = "com.clairbrowser.clair"
 
   /// Runs a tool to the end and returns its status and output.
   @discardableResult
@@ -68,6 +68,14 @@ enum Harness {
   static func setRestoreWindows(_ on: Bool) throws {
     let result = try run("/usr/bin/defaults", ["write", bundleID, "ClairRestoreWindows", "-bool", on ? "YES" : "NO"])
     try require(result.status == 0, "Couldn't set ClairRestoreWindows: \(result.output)")
+  }
+
+  /// Shows the toolbar above the page or keeps the browser controls in the
+  /// sidebar, as Settings › General does (add-page-toolbar D8). On when
+  /// unset; written before launch, as the restore setting is.
+  static func setShowsToolbar(_ on: Bool) throws {
+    let result = try run("/usr/bin/defaults", ["write", bundleID, "ClairShowsToolbar", "-bool", on ? "YES" : "NO"])
+    try require(result.status == 0, "Couldn't set ClairShowsToolbar: \(result.output)")
   }
 
   /// Clears what an earlier test left behind: running copies of Clair and
@@ -153,14 +161,30 @@ final class Browser {
     return launchArguments
   }
 
-  /// Starts Clair and waits until it answers over DevTools.
+  /// The default profile's preferences file.
+  var preferencesFile: URL { dataDirectory.appending(path: "Default/Preferences") }
+
+  /// Starts Clair and waits until it answers over DevTools. Unless
+  /// `searchSuggestions` is set, a profile Clair hasn't created yet starts
+  /// with search suggestions off, so the command bar's rows don't depend on
+  /// Google (restore-google-search, task 3.1).
   func start(
-    feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = []
+    feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
+    searchSuggestions: Bool = false, environment: [String: String] = [:]
   ) async throws {
+    if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
+      try FileManager.default.createDirectory(
+        at: preferencesFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+      let preferences = ["search": ["suggest_enabled": false]]
+      try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
+    }
     ui.launchArguments = try launchArguments() + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     if let feed {
       ui.launchEnvironment["CLAIR_TEST_FEED_URL"] = feed
+    }
+    for (name, value) in environment {
+      ui.launchEnvironment[name] = value
     }
     ui.launch()
     let answered = await Harness.wait(for: 120) {
@@ -315,6 +339,91 @@ final class Browser {
   }
 }
 
+// MARK: - Bookmarks (add-bookmarks-menu D9)
+
+/// A bookmark or folder to write into a profile's Bookmarks file, or one read
+/// back from it.
+struct BookmarkNode: Equatable {
+  var title: String
+  /// A bookmark's URL, or nil for a folder.
+  var url: String?
+  var children: [BookmarkNode] = []
+
+  static func folder(_ title: String, _ children: [BookmarkNode]) -> BookmarkNode {
+    BookmarkNode(title: title, url: nil, children: children)
+  }
+}
+
+extension Browser {
+  /// The default profile's Bookmarks file.
+  var bookmarksFile: URL { dataDirectory.appending(path: "Default/Bookmarks") }
+
+  /// Writes the default profile's Bookmarks file before Clair starts, with
+  /// `bar` in the Bookmarks Bar and `other` in Other Bookmarks. Chromium reads
+  /// it without a checksum.
+  func writeBookmarks(bar: [BookmarkNode] = [], other: [BookmarkNode] = []) throws {
+    var nextID = 4
+    func encode(_ node: BookmarkNode) -> [String: Any] {
+      defer { nextID += 1 }
+      var object: [String: Any] = [
+        "id": String(nextID), "name": node.title, "date_added": "13300000000000000",
+        "date_modified": "0", "type": node.url == nil ? "folder" : "url",
+      ]
+      if let url = node.url {
+        object["url"] = url
+      } else {
+        object["children"] = node.children.map(encode)
+      }
+      return object
+    }
+    func root(_ id: String, _ name: String, _ children: [BookmarkNode]) -> [String: Any] {
+      [
+        "id": id, "name": name, "type": "folder", "date_added": "13300000000000000", "date_modified": "0",
+        "children": children.map(encode),
+      ]
+    }
+    let file: [String: Any] = [
+      "version": 1,
+      "roots": [
+        "bookmark_bar": root("1", "Bookmarks bar", bar),
+        "other": root("2", "Other bookmarks", other),
+        "synced": root("3", "Mobile bookmarks", []),
+      ],
+    ]
+    try FileManager.default.createDirectory(
+      at: bookmarksFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted]).write(to: bookmarksFile)
+  }
+
+  /// The Bookmarks Bar's and Other Bookmarks' contents as Chromium last saved
+  /// them, a couple of seconds after a change; empty before the first save.
+  func savedBookmarks() throws -> (bar: [BookmarkNode], other: [BookmarkNode]) {
+    guard let data = try? Data(contentsOf: bookmarksFile),
+      let file = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let roots = file["roots"] as? [String: Any]
+    else { return ([], []) }
+    func decode(_ object: Any) -> BookmarkNode? {
+      guard let object = object as? [String: Any], let title = object["name"] as? String else { return nil }
+      let children = (object["children"] as? [Any] ?? []).compactMap(decode)
+      return BookmarkNode(title: title, url: object["url"] as? String, children: children)
+    }
+    return (
+      decode(roots["bookmark_bar"] as Any)?.children ?? [],
+      decode(roots["other"] as Any)?.children ?? []
+    )
+  }
+
+  /// Waits until the saved bookmarks satisfy `condition`.
+  func waitForSavedBookmarks(
+    _ seconds: TimeInterval = 15, _ condition: @escaping (_ bar: [BookmarkNode], _ other: [BookmarkNode]) -> Bool
+  ) async -> Bool {
+    await Harness.wait(for: seconds) {
+      let saved = try self.savedBookmarks()
+      return condition(saved.bar, saved.other)
+    }
+  }
+}
+
 struct HarnessError: Error, CustomStringConvertible {
   let description: String
   init(_ description: String) {
@@ -357,16 +466,7 @@ final class DevToolsSession {
     do {
       try await task.send(.string(String(decoding: data, as: UTF8.self)))
       while true {
-        let reply = try await task.receive()
-        let text: Data
-        switch reply {
-        case .string(let string): text = Data(string.utf8)
-        case .data(let data): text = data
-        @unknown default: continue
-        }
-        guard let object = try JSONSerialization.jsonObject(with: text) as? [String: Any],
-          object["id"] as? Int == id
-        else {
+        guard let object = try await receiveMessage(), object["id"] as? Int == id else {
           continue
         }
         if let error = object["error"] as? [String: Any] {
@@ -377,6 +477,46 @@ final class DevToolsSession {
     } catch is URLError, is CancellationError {
       throw HarnessError("\(method) got no reply within \(Self.replyAllowance)")
     }
+  }
+
+  /// Waits for the next `method` event whose parameters satisfy `condition`,
+  /// and returns them. It reads the events that arrived since the last
+  /// command, in order, so enable their domain first and send no command
+  /// while they're expected: a command's wait skips them. Past `allowance`,
+  /// it cancels the connection, as a command's wait does.
+  func waitForEvent(
+    _ method: String, within allowance: Duration = .seconds(30),
+    where condition: ([String: Any]) -> Bool = { _ in true }
+  ) async throws -> [String: Any] {
+    let task = task
+    let watchdog = Task {
+      try await Task.sleep(for: allowance)
+      task.cancel(with: .goingAway, reason: nil)
+    }
+    defer { watchdog.cancel() }
+    do {
+      while true {
+        guard let object = try await receiveMessage(), object["method"] as? String == method,
+          let parameters = object["params"] as? [String: Any], condition(parameters)
+        else {
+          continue
+        }
+        return parameters
+      }
+    } catch is URLError, is CancellationError {
+      throw HarnessError("No matching \(method) event within \(allowance)")
+    }
+  }
+
+  /// The next message, decoded, or nil for one that isn't a JSON object.
+  private func receiveMessage() async throws -> [String: Any]? {
+    let text: Data
+    switch try await task.receive() {
+    case .string(let string): text = Data(string.utf8)
+    case .data(let data): text = data
+    @unknown default: return nil
+    }
+    return try JSONSerialization.jsonObject(with: text) as? [String: Any]
   }
 
   /// Navigates and waits until the document has loaded.

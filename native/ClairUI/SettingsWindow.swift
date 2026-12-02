@@ -45,6 +45,31 @@ enum RestoreWindowsPreference {
   }
 }
 
+/// When Clair closes idle Today tabs (auto-close-unpinned-tabs design D2):
+/// hours, 0 for Off. A missing value, or one that isn't a choice, means 3
+/// days, as the engine reads it too. The engine reads it on every sweep, so a
+/// change applies within minutes.
+enum TabAutoClosePreference {
+  static let key = "ClairCloseUnpinnedTabsAfterHours"
+  static let label = "Automatically close unpinned tabs"
+  static let defaultHours = 72
+
+  /// The menu's choices, in order.
+  static let choices: [(hours: Int, title: String)] = [
+    (0, "Off"), (12, "12 hours"), (24, "24 hours"), (72, "3 days"), (168, "7 days"),
+  ]
+
+  /// The choice a stored value shows as.
+  static func choice(for stored: Int?) -> Int {
+    guard let stored, choices.contains(where: { $0.hours == stored }) else { return defaultHours }
+    return stored
+  }
+
+  static func hours(in defaults: UserDefaults) -> Int {
+    choice(for: defaults.object(forKey: key) as? Int)
+  }
+}
+
 /// Chromium's warn-before-quitting setting, through the host (add-profiles
 /// design D11).
 @MainActor
@@ -73,7 +98,7 @@ final class WarnBeforeQuitting {
 /// (design D4).
 @Observable
 final class DefaultBrowser {
-  static let bundleIdentifier = "dev.joshuapark.Clair"
+  static let bundleIdentifier = "com.clairbrowser.clair"
 
   private(set) var isClair = false
 
@@ -102,18 +127,58 @@ final class DefaultBrowser {
 
 struct GeneralSettingsView: View {
   let defaultBrowser: DefaultBrowser
+  /// Where the browser controls show (add-page-toolbar D9).
+  @AppStorage(ToolbarPreference.key) private var showsToolbar = true
+  /// auto-close-unpinned-tabs D6.
+  @AppStorage(TabAutoClosePreference.key) private var autoCloseHours = TabAutoClosePreference.defaultHours
+
+  /// A thumbnail's width in the row.
+  static let thumbnailWidth: CGFloat = 140
 
   var body: some View {
     Form {
       Section {
         LabeledContent {
-          if !defaultBrowser.isClair {
+          if defaultBrowser.isClair {
+            Image(systemName: "checkmark.circle.fill")
+              .foregroundStyle(.green)
+              .imageScale(.large)
+              .padding(.trailing, 4)
+              .accessibilityLabel("Default browser")
+          } else {
             Button("Make Default") { defaultBrowser.makeDefault() }
           }
         } label: {
-          Text("Default browser")
-          Text(defaultBrowser.isClair ? "Clair is your default browser." : "Clair isn't your default browser.")
+          // A title and subtitle as the form draws them, laid out here so
+          // the button can be centred on both.
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Default browser")
+            Text(defaultBrowser.isClair ? "Clair is your default browser." : "Clair isn't your default browser.")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+          }
         }
+        .labeledContentStyle(CenteredButtonRowStyle())
+        LabeledContent(LocationBarPicker.label) {
+          LocationBarPicker(showsToolbar: $showsToolbar)
+            .frame(width: 2 * Self.thumbnailWidth + LocationBarPicker.spacing)
+            .padding(.vertical, 4)
+        }
+      }
+      // A card of its own below the first, as the Advanced page's second.
+      Section {
+        Picker(
+          TabAutoClosePreference.label,
+          selection: Binding(
+            get: { TabAutoClosePreference.choice(for: autoCloseHours) },
+            set: { autoCloseHours = $0 })
+        ) {
+          ForEach(TabAutoClosePreference.choices, id: \.hours) { choice in
+            Text(choice.title).tag(choice.hours)
+          }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("clair.autoCloseTabsPicker")
       }
     }
     .formStyle(.grouped)
@@ -160,17 +225,10 @@ struct LinksSettingsView: View {
           .fontWeight(.regular)
           .foregroundStyle(.primary)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.bottom, 16)
+          // 16 pt above the card with the form's own header spacing, as the
+          // Profiles page's help text.
+          .padding(.bottom, 6)
           .accessibilityIdentifier("clair.peekExplanation")
-      } footer: {
-        // The divider between the cards, as Arc's Links page has. As the
-        // next card's header, it pushed that card's row off centre.
-        // 25 pt from each card, as Arc's: the section spacing below adds to
-        // the bottom.
-        Divider()
-          .padding(.top, 15)
-          .padding(.bottom, -5)
-          .accessibilityIdentifier("clair.linkRulesDivider")
       }
       // A card of its own below the Peek toggles, as Arc's Links page.
       Section {
@@ -244,8 +302,9 @@ final class SettingsWindowController: NSObject {
   /// Chromium's IDC_OPTIONS, the application menu's Settings item.
   static let menuTag = 40015
   static let menuTitle = "Settings…"
-  /// The window's width.
-  static let width: CGFloat = 520
+  /// The window's width, the same on every page so the window doesn't
+  /// change width between them.
+  static let width: CGFloat = 580
   static let moreSettingsURL = URL(string: "chrome://settings")!
 
   private let host: any ClairHost

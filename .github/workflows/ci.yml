@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Where engines are published (engine.yml) and read.
+  ENGINE_REPO: clairbrowser/engine
+
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -32,7 +36,7 @@ jobs:
       - name: Install tools
         run: brew install cmark-gfm shellcheck actionlint librsvg
 
-      # package.test.sh builds real DMGs with dmgbuild, which needs Python 3.10
+      # scripts/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.10
       # or later (scripts/fetch-dmgbuild.sh).
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -63,14 +67,14 @@ jobs:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
           failures=0
-          for test in scripts/*.test.sh ./package.test.sh; do
+          for test in scripts/*.test.sh engine/steps/*.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done
           exit "$failures"
 
       - name: Lint shell scripts
-        run: shellcheck -S warning build.sh package.sh package.test.sh scripts/*.sh tests/runtime/*.sh tests/probe/*.sh tests/probe/tools/*.sh .github/scripts/*.sh
+        run: shellcheck -S warning build.sh package.sh scripts/*.sh engine/steps/*.sh tests/runtime/*.sh tests/probe/*.sh tests/probe/tools/*.sh .github/scripts/*.sh
 
       - name: Lint workflows
         run: actionlint
@@ -80,7 +84,7 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: "0"
           DO_NOT_TRACK: "1"
-        run: npx --yes @fission-ai/openspec@2.1.0 validate --all --strict --no-interactive
+        run: npx --yes @fission-ai/openspec@2.1.1 validate --all --strict --no-interactive
 
       - name: Check the appcast is well-formed
         run: xmllint --noout .sparkle/appcast.xml
@@ -203,10 +207,10 @@ jobs:
           KEY: ${{ steps.key.outputs.key }}
         run: |
           # If the lookup fails, the patch check runs as usual.
-          draft="$(gh release view "chromium-engine-$KEY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          draft="$(gh release view "chromium-engine-$KEY" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [[ "$draft" == false ]]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "chromium-engine-$KEY is published, so the patch check isn't needed."
+            echo "chromium-engine-$KEY is published in $ENGINE_REPO, so the patch check isn't needed."
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
@@ -279,9 +283,9 @@ jobs:
             echo "::error::The patch check did not pass ($PATCH_RESULT); see its log."
             exit 1
           fi
-          draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [[ "$draft" == false ]]; then
-            echo "$tag is published."
+            echo "$tag is published in $ENGINE_REPO."
             exit 0
           fi
           if [[ "$FORK" == true ]]; then
@@ -289,5 +293,5 @@ jobs:
           else
             how="gh workflow run engine.yml -f ref=$BRANCH"
           fi
-          echo "::error::$tag is not published. This pull request changes the engine, so it can't merge until the owner builds it: $how"
+          echo "::error::$tag is not published in $ENGINE_REPO. This pull request changes the engine, so it can't merge until the owner builds it: $how"
           exit 1

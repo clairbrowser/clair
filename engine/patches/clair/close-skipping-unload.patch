@@ -1,0 +1,111 @@
+# Clair closes Today tabs left idle for the time chosen in Settings without
+# asking (auto-close-unpinned-tabs design D5): a leave-page confirmation that
+# appears on its own, hours after the user left a tab, would be worse than
+# Arc's silent archive.
+# - tab_enums.h: CLOSE_SKIP_UNLOAD_LISTENERS closes a tab as one whose page
+#   has no unload handlers.
+# - tab_strip_model.cc: CloseWebContentses honours it at its unload checks.
+# - tab_strip_model.h: ExecuteCloseTabs becomes public, so Clair closes with
+#   its own close types and a split's two tabs make one recently closed entry.
+
+--- a/chrome/browser/ui/tabs/tab_enums.h
++++ b/chrome/browser/ui/tabs/tab_enums.h
+@@ -38,6 +38,11 @@
+ 
+   // If true the side panel is expanded when the tab is closed.
+   CLOSE_EXPAND_SIDE_PANEL = 1 << 2,
++
++  // Clair: the tab closes without running its unload handlers, so no
++  // leave-page confirmation shows, as when Clair closes an idle tab
++  // (auto-close-unpinned-tabs design D5).
++  CLOSE_SKIP_UNLOAD_LISTENERS = 1 << 3,
+ };
+ 
+ // Constants used when adding tabs.
+--- a/chrome/browser/ui/tabs/tab_strip_model.h
++++ b/chrome/browser/ui/tabs/tab_strip_model.h
+@@ -826,6 +826,18 @@
+           get_tabs_to_close,
+       bool delete_groups);
+ 
++  // Executes a call to CloseTabs on the web contentses contained in tabs
++  // returned from `get_tabs_to_close`. This is a helper method
++  // bound by ExecuteCloseTabsCommand in order to properly
++  // protect the stack from reentrancy.
++  // Clair: public, so Clair closes idle tabs with its own `close_types`, a
++  // split's two making one entry in the recently closed list
++  // (auto-close-unpinned-tabs design D5).
++  void ExecuteCloseTabs(
++      base::RepeatingCallback<std::vector<tabs::TabInterface*>()>
++          get_tabs_to_close,
++      uint32_t close_types);
++
+   // Adds the tab at `context_index` to the given tab group `group`. If
+   // `context_index` is selected the command applies to all selected tabs.
+   void ExecuteAddToExistingGroupCommand(int context_index,
+@@ -1159,15 +1171,6 @@
+   // into this method.
+   void CloseTabs(base::span<content::WebContents* const> items,
+                  uint32_t close_types);
+-
+-  // Executes a call to CloseTabs on the web contentses contained in tabs
+-  // returned from `get_tabs_to_close`. This is a helper method
+-  // bound by ExecuteCloseTabsCommand in order to properly
+-  // protect the stack from reentrancy.
+-  void ExecuteCloseTabs(
+-      base::RepeatingCallback<std::vector<tabs::TabInterface*>()>
+-          get_tabs_to_close,
+-      uint32_t close_types);
+ 
+   // `close_types` is a bitmask of the types in CloseTypes.
+   // Returns true if all the tabs have been deleted. A return value of false
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -4147,6 +4147,11 @@
+     return true;
+   }
+ 
++  // Clair: a tab closed with CLOSE_SKIP_UNLOAD_LISTENERS closes as one whose
++  // page has none (auto-close-unpinned-tabs design D5).
++  const bool skip_unload =
++      close_types & TabCloseTypes::CLOSE_SKIP_UNLOAD_LISTENERS;
++
+   for (WebContents* contents : items) {
+     const int index = GetIndexOfWebContents(contents);
+     tabs::TabModel* tab_model = GetTabModelAtIndex(index);
+@@ -4158,7 +4163,7 @@
+     }
+     // TODO(crbug.com/558720516): Remove this and always call WillDetach after
+     // unload handlers below.
+-    if (!ShouldRunUnloadListenerBeforeClosing(contents)) {
++    if (skip_unload || !ShouldRunUnloadListenerBeforeClosing(contents)) {
+       tab_model->WillDetach(base::PassKey<TabStripModel>(),
+                             tabs::TabInterface::DetachReason::kDelete);
+     }
+@@ -4172,7 +4177,7 @@
+     // closing.
+     base::flat_map<content::RenderProcessHost*, size_t> processes;
+     for (content::WebContents* contents : items) {
+-      if (ShouldRunUnloadListenerBeforeClosing(contents)) {
++      if (!skip_unload && ShouldRunUnloadListenerBeforeClosing(contents)) {
+         continue;
+       }
+       content::RenderProcessHost* process =
+@@ -4213,14 +4218,15 @@
+           close_types & TabCloseTypes::CLOSE_USER_GESTURE);
+     }
+ 
+-    if (RunUnloadListenerBeforeClosing(closing_contents)) {
++    if (!skip_unload && RunUnloadListenerBeforeClosing(closing_contents)) {
+       TabCloseTypesData::CreateForWebContents(closing_contents, close_types);
+       closed_all = false;
+       continue;
+     }
+ 
+     tabs::TabModel* tab_model = GetTabModelAtIndex(current_index);
+-    if (ShouldRunUnloadListenerBeforeClosing(closing_contents)) {
++    if (!skip_unload &&
++        ShouldRunUnloadListenerBeforeClosing(closing_contents)) {
+       tab_model->WillDetach(base::PassKey<TabStripModel>(),
+                             tabs::TabInterface::DetachReason::kDelete);
+     }

@@ -54,37 +54,61 @@ The command bar SHALL float over the window, horizontally centered on the whole 
 - **THEN** it shrinks to fit inside the window
 
 ### Requirement: Suggestions from Chromium's autocomplete
-As the user types, the command bar SHALL list suggestions from Chromium's autocomplete for the window's profile, the sources the omnibox uses apart from bookmarks: what-you-typed, history, open tabs and the default search engine. Bookmarks SHALL NOT be suggested, as the interface has none. Each row SHALL show an icon, a title and, when it differs, the URL's domain. The first row SHALL be selected.
+As the user types, the command bar SHALL list suggestions from Chromium's autocomplete for the window's profile, from the sources the omnibox uses: what-you-typed, history, bookmarks, open tabs and the default search engine. A bookmark SHALL be suggested by its title or URL even if the user has never visited it, and a page that's both visited and bookmarked SHALL be listed once. Each row SHALL show an icon, a title and, when it differs, the URL's domain. The first row SHALL be selected.
 
 #### Scenario: History match
 - **WHEN** the user has visited `https://en.wikipedia.org/wiki/Arc` and types `wiki arc`
 - **THEN** a row for that page is listed with its title and `en.wikipedia.org`
 
+#### Scenario: Bookmark match
+- **WHEN** the profile has a bookmark titled "Clair Reading List" for a page the user has never visited, and the user types `reading list`
+- **THEN** a row for that bookmark is listed with its title and its domain, and choosing it opens the page
+
 #### Scenario: Search
 - **WHEN** the user types `clair browser` and presses Return
 - **THEN** the default search engine's results page for "clair browser" opens
 
+#### Scenario: Search engine suggestions
+- **WHEN** search suggestions are on and the user types `weather`
+- **THEN** the rows include searches that the default search engine suggested, each with the search icon and the suggested query as its title, and choosing one opens the engine's results page for that query
+
 #### Scenario: Incognito
 - **WHEN** the command bar is used in an incognito window
-- **THEN** it suggests from the incognito profile's autocomplete, and what is typed isn't added to the regular profile's history
+- **THEN** it suggests from the incognito profile's autocomplete, which includes the regular profile's bookmarks, and what is typed isn't added to the regular profile's history
 
 ### Requirement: Row icons
-A suggestion's icon SHALL be the page's favicon when the profile's favicon database has one, and otherwise an icon for the suggestion's kind. Searches SHALL always show the kind's icon. A favicon that arrives after its row is shown SHALL NOT change the selection.
+A suggestion's icon SHALL be the page's favicon when the profile's favicon database has one, and otherwise an icon for the suggestion's kind. Searches SHALL always show the kind's icon. A suggestion for a bookmarked page that isn't a "Switch to Tab" row SHALL show the bookmark icon instead, whether the bookmark or history suggested it, and SHALL NOT need the favicon database. A favicon that arrives after its row is shown SHALL NOT change the selection.
 
 #### Scenario: Favicon
-- **WHEN** the user has visited a page that has a favicon and types part of its address
+- **WHEN** the user has visited a page that has a favicon and isn't bookmarked, and types part of its address
 - **THEN** that page's row shows its favicon instead of the kind's icon
 
 #### Scenario: Late favicon
 - **WHEN** the user moves the selection to the second row and that row's favicon arrives afterwards
 - **THEN** the second row stays selected
 
+#### Scenario: Never-visited bookmark
+- **WHEN** the profile has a bookmark titled "Clair Reading List" for a page never visited, and the user types `reading list`
+- **THEN** its row shows the bookmark icon
+
+#### Scenario: Visited and bookmarked
+- **WHEN** the user has visited a bookmarked page with a favicon and types part of its address
+- **THEN** its one row shows the bookmark icon, not the favicon
+
+#### Scenario: Open tab
+- **WHEN** a bookmarked page is open in a tab and the user types part of its address
+- **THEN** its "Switch to Tab" row keeps the icon an open tab's row shows, not the bookmark icon
+
 ### Requirement: Switching to an open tab
-A suggestion for a page that is already open in a tab of the same profile SHALL show "Switch to Tab", and choosing it SHALL activate that tab, in its window, instead of opening the page again.
+A suggestion for a page that is already open in a tab of the same profile SHALL show "Switch to Tab", and choosing it SHALL activate that tab, in its window, instead of opening the page again. Its icon SHALL be the page's favicon, or, for a page without one, the globe the sidebar shows, not an icon for open tabs.
 
 #### Scenario: Switching
 - **WHEN** a tab has `https://example.com/` open and the user presses Cmd+T, types `example.com` and chooses the "Switch to Tab" row
 - **THEN** that existing tab becomes active, and no tab is created
+
+#### Scenario: Open tab without a favicon
+- **WHEN** a tab that isn't active shows a page without a favicon, and the user presses Cmd+T
+- **THEN** that tab's "Switch to Tab" row shows the globe, as its sidebar row does
 
 ### Requirement: Results with an empty query
 With an empty query, the command bar SHALL list the window's other open tabs (not the active one), most recently used first, followed by the profile's most visited sites.
@@ -92,6 +116,13 @@ With an empty query, the command bar SHALL list the window's other open tabs (no
 #### Scenario: Empty command bar
 - **WHEN** the user presses Cmd+T in a window with three tabs
 - **THEN** the results list the two tabs not shown with "Switch to Tab", the most recently used first, followed by most visited sites
+
+### Requirement: Five results at most
+As in Arc, the command bar SHALL list at most five results, whatever the query, and the results SHALL NOT scroll.
+
+#### Scenario: Many tabs
+- **WHEN** the user presses Cmd+T in a window with eight tabs
+- **THEN** the results list five of the seven tabs not shown, the most recently used, and no most visited sites, without scrolling
 
 ### Requirement: Keyboard control
 Up and Down SHALL move the selection, Return SHALL choose the selected row, and Esc SHALL close the command bar. Shift+Return or Cmd+Return SHALL open the selected row in a new tab even when the command bar was opened with Cmd+L. As in Arc, the pointer SHALL NOT move the selection: the row under it SHALL show a faint grey background rather than the accent colour, and clicking a row SHALL choose it.

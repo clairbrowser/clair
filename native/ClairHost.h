@@ -44,17 +44,24 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // Why relaunching Clair now, without asking, would interrupt the user. Each
-// set bit is one reason; none set means a silent relaunch is safe.
+// set bit is one reason; none set means a silent relaunch is safe. The reasons
+// and values are Chromium's `smart_restart::RestartabilityState::
+// SmartRestartStateFactor`, which the host returns as they are; a bit Chromium
+// adds later passes through unnamed.
 typedef NS_OPTIONS(NSUInteger, ClairRelaunchBlockers) {
   ClairRelaunchBlockersNone = 0,
+  // An incognito or guest window is open; it doesn't come back after a
+  // relaunch.
+  ClairRelaunchBlockersIncognitoWindow = 1 << 0,
+  // A page the user has interacted with has a `beforeunload` handler, so
+  // quitting could ask "Leave site?".
+  ClairRelaunchBlockersUnloadPrompt = 1 << 1,
   // A download is in progress; quitting would cancel it.
-  ClairRelaunchBlockersDownloadInProgress = 1 << 0,
-  // An incognito window is open; it doesn't come back after a relaunch.
-  ClairRelaunchBlockersIncognitoWindow = 1 << 1,
-  // A tab is playing sound.
-  ClairRelaunchBlockersAudibleTab = 1 << 2,
-  // A tab is capturing the camera, microphone or screen.
-  ClairRelaunchBlockersCapturingTab = 1 << 3,
+  ClairRelaunchBlockersDownloadInProgress = 1 << 2,
+  // Audio is playing.
+  ClairRelaunchBlockersAudioPlaying = 1 << 3,
+  // A web app window is open.
+  ClairRelaunchBlockersAppWindow = 1 << 4,
 } NS_SWIFT_NAME(RelaunchBlockers);
 
 // A tab's ID: Chromium's tab handle, stable for the tab's lifetime and never
@@ -82,8 +89,39 @@ typedef NSString *ClairProfileID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(ProfileI
 // (add-pinned-tabs-and-favorites design D1).
 typedef NSString *ClairPinID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(PinID);
 
+// A folder's ID: the UUID string of a folder in a Space's pinned section,
+// which never changes (add-tab-folders design D1).
+typedef NSString *ClairFolderID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(FolderID);
+
+// A pinned or favorited split's ID: the UUID string of its record, which never
+// changes (add-split-view design D10).
+typedef NSString *ClairPinnedSplitID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(PinnedSplitID);
+
+// A bookmark's ID and a bookmark folder's: Chromium's bookmark node IDs,
+// stable while Clair runs (add-bookmarks-menu design D3).
+typedef int64_t ClairBookmarkID NS_SWIFT_NAME(BookmarkID);
+typedef int64_t ClairBookmarkFolderID NS_SWIFT_NAME(BookmarkFolderID);
+
+// No bookmark folder, as when one couldn't be added.
+static const ClairBookmarkFolderID ClairBookmarkFolderIDNone = -1;
+
+// How a link rule matches a link's URL, ignoring its fragment
+// (add-link-rules design D3, import-link-rules D5).
+typedef NS_ENUM(NSInteger, ClairLinkRuleMatch) {
+  // "URLs containing": the URL contains the text, ignoring case.
+  ClairLinkRuleMatchContains = 0,
+  // "URLs starting with": the URL starts with the text, read as a URL with its
+  // scheme.
+  ClairLinkRuleMatchPrefix = 1,
+  // "domains matching": the URL's host is the domain or one of its
+  // subdomains, over http or https.
+  ClairLinkRuleMatchDomain = 2,
+} NS_SWIFT_NAME(LinkRuleMatch);
+
 @protocol ClairLinkRule;
 @protocol ClairPin;
+@protocol ClairPinnedItem;
+@protocol ClairPinnedSplit;
 @protocol ClairProfile;
 @protocol ClairSpace;
 @protocol ClairSpacesObserver;
@@ -130,8 +168,9 @@ NS_SWIFT_NAME(ClairHost)
 // The Today tabs of a Space, in its order, across every browser window of the
 // profile: every window showing the Space lists all of them, whichever window
 // holds each (share-tabs-across-windows design D1). A Peek directly follows its
-// parent. The tabs of pinned tabs and favorites aren't among them: they reach
-// ClairUI through their pins (-pinsInSpace:, -favoritesOfProfile:). An
+// parent, and the trailing pane of a split directly follows the leading pane
+// and its Peek (add-split-view design D2, D7). The tabs of pinned tabs and favorites aren't among them: they reach
+// ClairUI through their pins (-pinnedItemsInSpace:, -favoritesOfProfile:). An
 // incognito or guest window's Space (-[ClairBrowser shownSpaceID]) lists that
 // window's tabs alone, whose `browserID` is its own. Empty for an unknown
 // Space.
@@ -156,13 +195,16 @@ NS_SWIFT_NAME(ClairHost)
 - (void)moveSpace:(ClairSpaceID)spaceID toIndex:(NSInteger)index NS_SWIFT_NAME(moveSpace(_:to:));
 // Deletes a Space: each window showing it shows the Space before it, or the
 // one after when it was first, then its tabs close in every window, each with
-// its leave-page confirmation, and its pinned tabs are removed
-// (add-pinned-tabs-and-favorites design D9). Ignored for the only Space.
-// ClairUI asks the user first.
+// its leave-page confirmation, and its pinned tabs and folders are removed
+// (add-pinned-tabs-and-favorites design D9, add-tab-folders). Ignored for the
+// only Space. ClairUI asks the user first.
 - (void)deleteSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(deleteSpace(_:));
 // Moves a tab, with its Peek, to the top of another Space's list, or a pinned
-// tab's bound tab, with its pin, to the end of that Space's pinned section
-// (add-pinned-tabs-and-favorites design D5). Within a profile it keeps its
+// tab's bound tab, with its pin, to the end of that Space's pinned section,
+// outside any folder (add-pinned-tabs-and-favorites design D5). A tab of a
+// split moves with the other, as one split, and a pinned split's with its
+// item (add-split-view design D7). Within a
+// profile it keeps its
 // page and its window. To a Space of another profile it
 // reopens at its URL in that profile, without its Peek and without asking
 // before leaving the page (add-profiles design D9). A window whose active tab
@@ -171,44 +213,67 @@ NS_SWIFT_NAME(ClairHost)
 // it had closed there.
 - (void)moveTab:(ClairTabID)tabID toSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(move(tab:toSpace:));
 
-// --- Pinned tabs and favorites (add-pinned-tabs-and-favorites design D1 to
-// D6, D10) ---
+// --- Pinned tabs, folders and favorites (add-pinned-tabs-and-favorites
+// design D1 to D6, D10; add-tab-folders design D1 to D3, D7, D8, D11;
+// add-split-view design D10) ---
 // A pin is a saved item, kept in Chromium's Local State whether or not a page
 // is open: a pinned tab belongs to a Space, a favorite to a profile. While its
-// page is open, one tab is bound to it. Changes reach every observer through
-// -[ClairSpacesObserver pinsDidChange:inSpace:] and
-// -favoritesDidChange:ofProfile:. Indices count pins in their section; an
-// index past the end means the end. Every call naming a pin, tab, Space or
-// profile that doesn't exist, or a tab of an incognito or guest window, does
-// nothing.
+// page is open, one tab is bound to it. A Space's pinned section lists items,
+// each a pinned tab, a pinned split or a folder; a folder holds pinned tabs
+// and pinned splits, one level deep. A profile's favorites are favorites and
+// favorited splits. A pinned or favorited split holds two pins, in pane order,
+// and takes one place: a call naming either of its pins moves, unpins or
+// removes the whole split, and opening either opens both pages as a split. Changes reach every observer through
+// -[ClairSpacesObserver pinnedItemsDidChange:inSpace:] and
+// -favoritesDidChange:ofProfile:. A place in a Space's pinned section is an
+// index among its items, pins and folders alike, or, with a folder, an index
+// among the folder's pins; a place among favorites is an index among them. An
+// index past the end means the end. Every call naming a pin, folder, tab,
+// Space or profile that doesn't exist, or a tab of an incognito or guest
+// window, does nothing.
 
-// A Space's pinned tabs, in its order. Empty for an unknown Space.
-- (NSArray<id<ClairPin>> *)pinsInSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(pins(inSpace:));
-// A profile's favorites, in its order. Empty for an unknown profile.
-- (NSArray<id<ClairPin>> *)favoritesOfProfile:(ClairProfileID)profileID
+// A Space's pinned items, in its order. Empty for an unknown Space.
+- (NSArray<id<ClairPinnedItem>> *)pinnedItemsInSpace:(ClairSpaceID)spaceID
+    NS_SWIFT_NAME(pinnedItems(inSpace:));
+// A profile's favorites, in its order: each a favorite or a favorited split.
+// Empty for an unknown profile.
+- (NSArray<id<ClairPinnedItem>> *)favoritesOfProfile:(ClairProfileID)profileID
     NS_SWIFT_NAME(favorites(ofProfile:));
 
-// Pins a Today tab at `index` in its Space's pinned section (D5): the pin
-// takes the tab's URL as its pinned URL, its title, icon and custom name, and
-// the tab, with its Peek, stays open and bound to it.
-- (void)pinTab:(ClairTabID)tabID atIndex:(NSInteger)index NS_SWIFT_NAME(pin(tab:at:));
-// Makes a Today tab a favorite of its profile at `index`, as -pinTab:atIndex:
-// does.
+// Pins a Today tab at `index` in its Space's pinned section, or in
+// `folderID`, a folder of that Space (D5): the pin takes the tab's URL as its
+// pinned URL, its title, icon and custom name, and the tab, with its Peek,
+// stays open and bound to it. A folder of another Space is ignored. A tab of a
+// split of two Today tabs pins the split, as one pinned split with its ratio;
+// a tab of a split with a pinned tab or favorite is ignored.
+- (void)pinTab:(ClairTabID)tabID
+      inFolder:(nullable ClairFolderID)folderID
+       atIndex:(NSInteger)index NS_SWIFT_NAME(pin(tab:inFolder:at:));
+// Makes a Today tab a favorite of its profile at `index`, as
+// -pinTab:inFolder:atIndex: does.
 - (void)favoriteTab:(ClairTabID)tabID atIndex:(NSInteger)index NS_SWIFT_NAME(favorite(tab:at:));
-// Moves a pinned tab or favorite to `index` in `spaceID`'s pinned section,
-// with its bound tab: within a Space it reorders, and a favorite becomes a
-// pinned tab. To a Space of another profile, the bound tab reopens at its URL
-// in that profile, bound to the pin (add-profiles design D9).
-- (void)movePin:(ClairPinID)pinID toSpace:(ClairSpaceID)spaceID atIndex:(NSInteger)index
-    NS_SWIFT_NAME(movePin(_:toSpace:at:));
+// Moves a pinned tab or favorite to `index` in `spaceID`'s pinned section, or
+// in `folderID`, a folder of that Space, with its bound tab: within a Space it
+// reorders, or moves into or out of a folder, and a favorite becomes a pinned
+// tab. A folder of another Space is ignored. To a Space of another profile,
+// the bound tab reopens at its URL in that profile, bound to the pin
+// (add-profiles design D9).
+- (void)movePin:(ClairPinID)pinID
+        toSpace:(ClairSpaceID)spaceID
+         folder:(nullable ClairFolderID)folderID
+        atIndex:(NSInteger)index NS_SWIFT_NAME(movePin(_:toSpace:folder:at:));
 // Moves a pinned tab or favorite to `index` among the favorites of its
 // profile (a pinned tab's is its Space's), with its bound tab.
 - (void)movePin:(ClairPinID)pinID toFavoritesAtIndex:(NSInteger)index
     NS_SWIFT_NAME(movePin(_:toFavoritesAt:));
 // Removes a pinned tab or favorite and closes its bound tab, if any, with its
-// leave-page confirmation. Restore Last Closed Tab brings it back in place
-// (D3).
+// leave-page confirmation. Restore Last Closed Tab brings it back in place,
+// in its folder while the folder exists (D3, add-tab-folders design D7).
 - (void)removePin:(ClairPinID)pinID NS_SWIFT_NAME(removePin(_:));
+// Separate Tabs on a pinned or favorited split: its two pins take its place,
+// in pane order, each keeping its pinned URL, name and bound tab, and a split
+// of their open tabs ends (add-split-view design D10).
+- (void)separatePinnedSplit:(ClairPinnedSplitID)splitID NS_SWIFT_NAME(separatePinnedSplit(_:));
 // Loads the pinned URL in the bound tab as a new navigation, so Back returns
 // (D6).
 - (void)returnToPinnedURL:(ClairPinID)pinID NS_SWIFT_NAME(returnToPinnedURL(_:));
@@ -226,6 +291,44 @@ NS_SWIFT_NAME(ClairHost)
 // leave-page confirmation, as Close Tabs Below does. Pinned tabs and favorites
 // stay as they are (D4).
 - (void)clearTodayInSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(clearToday(inSpace:));
+
+// --- Folders (add-tab-folders design D1 to D3, D6 to D8, D11) ---
+
+// Adds an empty folder named `name` at `index` among `spaceID`'s pinned
+// items and returns its ID. A new folder is open. An empty name, once
+// trimmed, or an unknown Space is ignored, and returns nil.
+- (nullable ClairFolderID)createFolderNamed:(NSString *)name
+                                    inSpace:(ClairSpaceID)spaceID
+                                    atIndex:(NSInteger)index
+    NS_SWIFT_NAME(createFolder(named:inSpace:at:));
+// Renames a folder. An empty name, once trimmed, is ignored.
+- (void)renameFolder:(ClairFolderID)folderID to:(NSString *)name NS_SWIFT_NAME(renameFolder(_:to:));
+// Opens or closes a folder in every window of this Mac, and keeps it so
+// across launches (D3). It isn't part of the folder's record.
+- (void)setFolder:(ClairFolderID)folderID open:(BOOL)open NS_SWIFT_NAME(setFolder(_:open:));
+// Moves a folder, with its pins and their bound tabs, to `index` among
+// `spaceID`'s pinned items: within its Space it reorders. Bound tabs move as
+// -movePin:toSpace:folder:atIndex: moves them, across profiles too, and a
+// window whose active tab was one of them shows the Space (D11).
+- (void)moveFolder:(ClairFolderID)folderID
+           toSpace:(ClairSpaceID)spaceID
+           atIndex:(NSInteger)index NS_SWIFT_NAME(moveFolder(_:toSpace:at:));
+// Adds a copy of the folder right after it, open, with a copy of each of its
+// pins in order: their pinned URLs, titles, names and icons, none open (D11).
+- (void)duplicateFolder:(ClairFolderID)folderID NS_SWIFT_NAME(duplicateFolder(_:));
+// Removes a folder and its items, then closes their bound tabs, each with its
+// leave-page confirmation. Restore Last Closed Tab brings the folder back with
+// its pins, in place (D7). ClairUI asks the user first when it has pins.
+- (void)deleteFolder:(ClairFolderID)folderID NS_SWIFT_NAME(deleteFolder(_:));
+// Close This Folder: closes the bound tab of each of the folder's pins, in
+// whichever window holds it, each with its leave-page confirmation, as
+// -clearTodayInSpace: does. The pins stay.
+- (void)closeTabsInFolder:(ClairFolderID)folderID NS_SWIFT_NAME(closeTabs(inFolder:));
+// Adds a Space after the last, named after the folder, without an icon, using
+// the folder's Space's profile; makes the folder's pins its pinned tabs, in
+// order, with their bound tabs; removes the folder; and returns the new
+// Space's ID, or nil when nothing changed (D8).
+- (nullable ClairSpaceID)turnFolderIntoSpace:(ClairFolderID)folderID NS_SWIFT_NAME(turnFolderIntoSpace(_:));
 
 // --- Profiles (add-profiles design D1, D7, D9 and D11) ---
 // A profile is a Chromium profile: its own cookies, history, logins,
@@ -278,7 +381,8 @@ NS_SWIFT_NAME(ClairHost)
 // first Space. Ignored for a profile no Space uses.
 - (void)openURL:(NSURL *)url inProfile:(ClairProfileID)profileID NS_SWIFT_NAME(open(_:inProfile:));
 
-// --- Link rules (add-link-rules design D1, D3 and D4) ---
+// --- Link rules (add-link-rules design D1, D3 and D4; import-link-rules D5,
+// D6) ---
 // The rules that send links from other apps to a Space, app-wide and kept in
 // Chromium's Local State. Chromium matches every http or https link that
 // macOS hands it from outside against them, in order, and opens a matching
@@ -289,14 +393,28 @@ NS_SWIFT_NAME(ClairHost)
 // Every rule, in order.
 @property(nonatomic, readonly, copy) NSArray<id<ClairLinkRule>> *linkRules;
 // Replaces every rule with `rules`, in their order, copying each one's
-// properties. A rule with an unknown match, a text that -isValidLinkRuleText:
-// rejects or an unknown Space is dropped, as is one repeating an earlier
-// rule's match and text.
+// properties. A rule with an unknown match, a text that
+// -isValidLinkRuleText:forMatch: rejects or an unknown Space is dropped, as is
+// one repeating an earlier rule's match and text.
 - (void)replaceLinkRules:(NSArray<id<ClairLinkRule>> *)rules NS_SWIFT_NAME(replaceLinkRules(_:));
-// Whether `text` can be a rule's text (D3): once trimmed, it is not empty,
-// holds no whitespace, and reads, with "https://" in front when it has no
-// scheme, as a valid http or https URL with a host.
-- (BOOL)isValidLinkRuleText:(NSString *)text NS_SWIFT_NAME(isValidLinkRuleText(_:));
+// Whether `text` can be the text of a rule matching as `match` says
+// (import-link-rules D5). Once trimmed, it is not empty and holds no
+// whitespace, and then:
+// - Contains, Prefix: it reads, with "https://" in front when it has no
+//   scheme, as a valid http or https URL with a host.
+// - Domain: it is a host alone, with no scheme, port, path, query or user, and
+//   not an IP address.
+- (BOOL)isValidLinkRuleText:(NSString *)text
+                   forMatch:(ClairLinkRuleMatch)match NS_SWIFT_NAME(isValidLinkRuleText(_:for:));
+// `text` as a rule matching as `match` keeps it (import-link-rules D6), which
+// the Link Rules dialog shows on choosing an option or leaving the field:
+// - Prefix: "https://" in front when it has no scheme, then canonicalised, so
+//   a bare domain gains a trailing "/".
+// - Domain: a text that reads as a URL becomes its host; a valid domain stays.
+// Otherwise, or when the text doesn't read, it is returned trimmed and
+// unchanged.
+- (NSString *)linkRuleText:(NSString *)text
+                  forMatch:(ClairLinkRuleMatch)match NS_SWIFT_NAME(linkRuleText(_:for:));
 
 // --- App settings ---
 
@@ -308,6 +426,28 @@ NS_SWIFT_NAME(ClairHost)
 // Quits as Clair > Quit Clair does, without the warn-before-quitting dialog.
 // Chromium still asks about downloads in progress.
 - (void)quitWithoutWarning;
+
+// --- Importing from another browser (add-browser-import design D3, D8) ---
+
+// Writes an import plan: `plan` is the UTF-8 JSON of ClairUI's `ImportPlan`,
+// version 1, which ClairUI has read from the source. Chromium creates its new
+// profiles and Spaces, writes its pins, folders, splits, favorites and Today
+// tabs, bookmarks, history and favicons, and installs its extensions from the
+// Chrome Web Store, skipping what the destination already has. It calls
+// `progress` as it goes, with the fraction done (0 to 1) and the phase it is in
+// ("profiles", "sidebar", "bookmarks", "history", "favicons" or "extensions"),
+// and `completion` once, when everything is done, extension installs included,
+// with the summary's UTF-8 JSON: counts per item kind imported and already in
+// Clair, and what was skipped, with a reason code and the item's name or URL.
+// A plan it can't read, or one sent while another import runs, completes at
+// once with a summary skipping it as "importFailed". When the import ends,
+// Chromium removes the plan's `folder`, the import's private folder in the
+// user's temporary directory that holds the copies it names, and at launch any
+// such folder an earlier run left (D10).
+- (void)applyImportPlan:(NSData *)plan
+               progress:(void (^)(double fraction, NSString *phase))progress
+             completion:(void (^)(NSData *summary))completion
+    NS_SWIFT_NAME(applyImportPlan(_:progress:completion:));
 
 @end
 
@@ -340,6 +480,12 @@ typedef NS_OPTIONS(NSUInteger, ClairTabIndicators) {
   // A permission request from the page was blocked.
   ClairTabIndicatorsBlockedPermission = 1 << 4,
 } NS_SWIFT_NAME(TabIndicators);
+
+// The side of a split a tab goes to.
+typedef NS_ENUM(NSInteger, ClairSplitSide) {
+  ClairSplitSideLeading = 0,
+  ClairSplitSideTrailing = 1,
+} NS_SWIFT_NAME(SplitSide);
 
 // Where something chosen in the window opens.
 typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
@@ -446,6 +592,9 @@ typedef NS_ENUM(NSInteger, ClairSuggestionKind) {
   ClairSuggestionKindHistory = 2,
   // A tab open in this profile.
   ClairSuggestionKindOpenTab = 3,
+  // A page the user bookmarked, whether bookmarks or history suggested it
+  // (add-bookmarks-menu design D8). It never has an icon of its own.
+  ClairSuggestionKindBookmark = 4,
 } NS_SWIFT_NAME(SuggestionKind);
 
 // Where a download is.
@@ -553,6 +702,16 @@ NS_SWIFT_NAME(ClairTab)
 // The tab's custom name, which rows and the window's title show in place of
 // `title`, or nil (design D8). A bound tab's is its pin's.
 @property(nonatomic, readonly, copy, nullable) NSString *name;
+// The other tab of the tab's split, or ClairTabIDNone outside a split
+// (add-split-view design D1, D2). A split holds two tabs of one window, shown
+// side by side; the active tab is the focused pane. Its tabs may be two Today
+// tabs, a pinned split's, or a Today tab and a pinned tab's or favorite's.
+@property(nonatomic, readonly) ClairTabID splitPartnerID;
+// Whether the tab is a split's leading pane. NO outside a split.
+@property(nonatomic, readonly) BOOL isLeadingPane;
+// The leading pane's share of the page area's width, from 0 to 1, the same for
+// both tabs of a split: 0.5 for a new split. 0.5 outside a split.
+@property(nonatomic, readonly) double splitRatio;
 @end
 
 // A pinned tab or favorite, as a snapshot (add-pinned-tabs-and-favorites design
@@ -563,8 +722,12 @@ NS_SWIFT_NAME(ClairPin)
 @property(nonatomic, readonly, copy) ClairPinID pinID;
 // Whether it is a favorite rather than a pinned tab.
 @property(nonatomic, readonly) BOOL isFavorite;
-// A pinned tab's Space, or nil for a favorite.
+// A pinned tab's Space, or nil for a favorite. A pin in a folder is in the
+// folder's Space.
 @property(nonatomic, readonly, copy, nullable) ClairSpaceID spaceID;
+// The folder holding the pinned tab, or nil outside one and for a favorite
+// (add-tab-folders design D2).
+@property(nonatomic, readonly, copy, nullable) ClairFolderID folderID;
 // A favorite's profile, or for a pinned tab its Space's.
 @property(nonatomic, readonly, copy) ClairProfileID profileID;
 // The pinned URL: what opens when the pin is selected without a page, and
@@ -587,6 +750,57 @@ NS_SWIFT_NAME(ClairPin)
 // first requested before redirects, is the pinned URL, ignoring the fragment
 // (design D2). YES while unbound.
 @property(nonatomic, readonly) BOOL isAtPinnedURL;
+// The pinned or favorited split holding the pin, or nil (add-split-view design
+// D10). Its folder and place are the split's.
+@property(nonatomic, readonly, copy, nullable) ClairPinnedSplitID pinnedSplitID;
+@end
+
+// A pinned or favorited split, as a snapshot (add-split-view design D10).
+// Chromium implements it.
+NS_SWIFT_UI_ACTOR
+NS_SWIFT_NAME(ClairPinnedSplit)
+@protocol ClairPinnedSplit <NSObject>
+@property(nonatomic, readonly, copy) ClairPinnedSplitID pinnedSplitID;
+// Whether it is a favorited split rather than a pinned one.
+@property(nonatomic, readonly) BOOL isFavorite;
+// As a pin's: the Space, or nil for a favorited split; the folder holding it,
+// or nil; and the profile.
+@property(nonatomic, readonly, copy, nullable) ClairSpaceID spaceID;
+@property(nonatomic, readonly, copy, nullable) ClairFolderID folderID;
+@property(nonatomic, readonly, copy) ClairProfileID profileID;
+// Its two pins, leading pane first.
+@property(nonatomic, readonly, copy) NSArray<id<ClairPin>> *pins;
+// The leading pane's share of the width, from 0 to 1, as -[ClairTab
+// splitRatio].
+@property(nonatomic, readonly) double ratio;
+@end
+
+// A folder in a Space's pinned section, as a snapshot (add-tab-folders design
+// D2). Chromium implements it.
+NS_SWIFT_UI_ACTOR
+NS_SWIFT_NAME(ClairFolder)
+@protocol ClairFolder <NSObject>
+@property(nonatomic, readonly, copy) ClairFolderID folderID;
+@property(nonatomic, readonly, copy) ClairSpaceID spaceID;
+// Never empty.
+@property(nonatomic, readonly, copy) NSString *name;
+// Whether it's open on this Mac (D3). A new folder is.
+@property(nonatomic, readonly) BOOL isOpen;
+// Its pinned tabs and pinned splits, in its order; never a folder
+// (add-split-view design D10).
+@property(nonatomic, readonly, copy) NSArray<id<ClairPinnedItem>> *items;
+@end
+
+// One item of a Space's pinned section, a folder or the favorites: a pinned
+// tab or favorite, a pinned or favorited split, or, in a pinned section, a
+// folder; exactly one of them is set (add-tab-folders design D2,
+// add-split-view design D10). Chromium implements it.
+NS_SWIFT_UI_ACTOR
+NS_SWIFT_NAME(ClairPinnedItem)
+@protocol ClairPinnedItem <NSObject>
+@property(nonatomic, readonly, nullable) id<ClairPin> pin;
+@property(nonatomic, readonly, nullable) id<ClairPinnedSplit> split;
+@property(nonatomic, readonly, nullable) id<ClairFolder> folder;
 @end
 
 // A Space, as a snapshot (add-spaces design D9). Chromium implements it.
@@ -611,17 +825,6 @@ NS_SWIFT_NAME(ClairProfile)
 @property(nonatomic, readonly, copy) NSString *name;
 @end
 
-// How a link rule matches a link's URL, ignoring its fragment
-// (add-link-rules design D3).
-typedef NS_ENUM(NSInteger, ClairLinkRuleMatch) {
-  // "URLs containing": the URL contains the text, ignoring case.
-  ClairLinkRuleMatchContains = 0,
-  // "this exact URL": the URL is the text, read as a URL.
-  ClairLinkRuleMatchExact = 1,
-  // "URLs starting with": the URL starts with the text, read as a URL.
-  ClairLinkRuleMatchPrefix = 2,
-} NS_SWIFT_NAME(LinkRuleMatch);
-
 // A link rule (add-link-rules design D4): links from other apps that match
 // `text` as `match` says open in `spaceID`. Chromium implements it as a
 // snapshot, and ClairUI as the rules it hands to -[ClairHost replaceLinkRules:].
@@ -629,9 +832,38 @@ NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairLinkRule)
 @protocol ClairLinkRule <NSObject>
 @property(nonatomic, readonly) ClairLinkRuleMatch match;
-// As the user typed it, trimmed: a domain or URL, with or without a scheme.
+// As -linkRuleText:forMatch: keeps it, trimmed: a domain or URL.
 @property(nonatomic, readonly, copy) NSString *text;
 @property(nonatomic, readonly, copy) ClairSpaceID spaceID;
+@end
+
+// A bookmark, as a snapshot (add-bookmarks-menu design D3). Chromium implements
+// it.
+NS_SWIFT_UI_ACTOR
+NS_SWIFT_NAME(ClairBookmark)
+@protocol ClairBookmark <NSObject>
+@property(nonatomic, readonly) ClairBookmarkID bookmarkID;
+// The bookmark's name, which the Bookmarks menu shows.
+@property(nonatomic, readonly, copy) NSString *title;
+// The bookmarked page, or nil when it isn't a valid NSURL.
+@property(nonatomic, readonly, copy, nullable) NSURL *url;
+// The folder that holds it: Other Bookmarks or one of its folders.
+@property(nonatomic, readonly) ClairBookmarkFolderID folderID;
+// Whether Bookmark This Page… has just added it, rather than found it already
+// there. It picks the bookmark dialog's title.
+@property(nonatomic, readonly) BOOL isNew;
+@end
+
+// A folder a bookmark can be saved in, as a snapshot (add-bookmarks-menu design
+// D3). Chromium implements it.
+NS_SWIFT_UI_ACTOR
+NS_SWIFT_NAME(ClairBookmarkFolder)
+@protocol ClairBookmarkFolder <NSObject>
+@property(nonatomic, readonly) ClairBookmarkFolderID folderID;
+// Chromium's name for it. ClairUI calls the folder at depth 0 "Bookmarks".
+@property(nonatomic, readonly, copy) NSString *title;
+// 0 for Other Bookmarks itself, 1 for its folders, and so on.
+@property(nonatomic, readonly) NSInteger depth;
 @end
 
 // What ClairUI implements to hear about Spaces and their tabs, app-wide
@@ -654,14 +886,16 @@ NS_SWIFT_NAME(ClairSpacesObserver)
 // `profiles` is the new list, as -[ClairHost profiles] returns it. A change
 // of a Space's profile arrives through -spacesDidChange:.
 - (void)profilesDidChange:(NSArray<id<ClairProfile>> *)profiles NS_SWIFT_NAME(profilesDidChange(_:));
-// A Space's pinned tabs were added, removed, moved, renamed, edited, bound or
-// unbound, or one's title, icon or place against its pinned URL changed
-// (add-pinned-tabs-and-favorites design D10). `pins` is the new list, as
-// -[ClairHost pinsInSpace:] returns it.
-- (void)pinsDidChange:(NSArray<id<ClairPin>> *)pins inSpace:(ClairSpaceID)spaceID
-    NS_SWIFT_NAME(pinsDidChange(_:inSpace:));
-// The same for a profile's favorites.
-- (void)favoritesDidChange:(NSArray<id<ClairPin>> *)favorites ofProfile:(ClairProfileID)profileID
+// A Space's pinned tabs or folders were added, removed, moved, renamed,
+// edited, bound or unbound, a folder was opened or closed, or a pin's title,
+// icon or place against its pinned URL changed (add-pinned-tabs-and-favorites
+// design D10, add-tab-folders design D2). `items` is the new list, as
+// -[ClairHost pinnedItemsInSpace:] returns it.
+- (void)pinnedItemsDidChange:(NSArray<id<ClairPinnedItem>> *)items inSpace:(ClairSpaceID)spaceID
+    NS_SWIFT_NAME(pinnedItemsDidChange(_:inSpace:));
+// The same for a profile's favorites, as -[ClairHost favoritesOfProfile:]
+// returns them.
+- (void)favoritesDidChange:(NSArray<id<ClairPinnedItem>> *)favorites ofProfile:(ClairProfileID)profileID
     NS_SWIFT_NAME(favoritesDidChange(_:ofProfile:));
 @end
 
@@ -690,6 +924,10 @@ NS_SWIFT_NAME(ClairSuggestion)
 @property(nonatomic, readonly, copy, nullable) NSString *keyword;
 // That engine's name, such as "Wikipedia", or nil.
 @property(nonatomic, readonly, copy, nullable) NSString *keywordName;
+// That engine's icon, which the field shows while its search is offered, or
+// nil when the profile has none for it (yet: one that loads later comes in a
+// new update of the same suggestions).
+@property(nonatomic, readonly, nullable) NSImage *keywordIcon;
 // Whether -deleteSuggestion: can delete it, such as a page from history or
 // an earlier search. Always NO in the empty-query list.
 @property(nonatomic, readonly) BOOL canDelete;
@@ -805,7 +1043,8 @@ NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairAutocomplete)
 @protocol ClairAutocomplete <NSObject>
 // The search engine in keyword mode, after -acceptKeywordOfSuggestion:, or
-// nil. Its name and icon show in the field.
+// nil. Its name and icon show in the field. An icon that loads later comes
+// with a new update of the suggestions.
 @property(nonatomic, readonly, copy, nullable) NSString *keyword;
 @property(nonatomic, readonly, copy, nullable) NSString *keywordName;
 @property(nonatomic, readonly, nullable) NSImage *keywordIcon;
@@ -996,6 +1235,9 @@ NS_SWIFT_NAME(ClairBrowser)
 // selected it from, the row above or the row below in the window's Space
 // (add-spaces design D4), taking it from another window if need be. A bound
 // tab's pin stays, unbound (add-pinned-tabs-and-favorites design D2, D4).
+// Closing a pane of a split shows the other pane alone, in the split's place
+// (add-split-view design D12); a pane of a pinned or favorited split takes its
+// pin out of the split, which Restore Last Closed Tab brings back (D10).
 - (void)closeTab:(ClairTabID)tabID NS_SWIFT_NAME(close(tab:));
 // Closes every row below it in its Space, in whichever window holds each, each
 // with its leave-page confirmation.
@@ -1009,6 +1251,28 @@ NS_SWIFT_NAME(ClairBrowser)
 // Mutes or unmutes the tab.
 - (void)setMuted:(BOOL)muted forTab:(ClairTabID)tabID NS_SWIFT_NAME(setMuted(_:tab:));
 
+// --- The tab switcher (add-tab-switcher-and-tabs-menu design D1, D4) ---
+// Shows a tab of any of the window's Spaces, or a favorite's, as selecting its
+// row or tile does: a split shows as -showSplitOfTab: does, and a tab with a
+// Peek shows its Peek. A tab of the shown Space is activated as -activateTab:
+// does, taking it from another window. A tab of another Space of the window's
+// profile shows that Space with the tab active, -[ClairWindow
+// shownSpaceDidChange:…] coming before -activeTabDidChange:. A tab of another
+// profile's Space goes through the window group's swap, as -showSpace: does
+// for that Space, and the window swapped in activates the tab. Ignored for an
+// unknown tab and the still's placeholder.
+- (void)showTab:(ClairTabID)tabID NS_SWIFT_NAME(show(tab:));
+// A preview of the tab's page for the tab switcher, `size` in points: the
+// shown tab's page as it is now; any other tab's as it was when this or
+// another window last hid it, cut from its top to `size`'s shape; nil when
+// there is none (never shown, crashed, or a copy that failed). A Peek's parent
+// gets its own page, without the Peek. `completion` runs once, on the main
+// thread, maybe before this returns.
+- (void)requestPreviewOfTab:(ClairTabID)tabID
+                       size:(NSSize)size
+                 completion:(void (^)(NSImage *_Nullable preview))completion
+    NS_SWIFT_NAME(requestPreview(of:size:completion:));
+
 // --- Pins (add-pinned-tabs-and-favorites design D4, D5) ---
 // Selects a pinned tab or favorite of the window's profile: activates its
 // bound tab as -activateTab: does, or opens its pinned URL in a new tab bound
@@ -1018,6 +1282,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // Unpins a pinned tab or favorite: the pin goes, and its bound tab, or a new
 // one opened at its pinned URL in this window, joins the Today tabs of its
 // Space (the shown Space for a favorite) at `index`, keeping the custom name.
+// A pin of a pinned or favorited split unpins the split: both pages join the
+// Today tabs at `index`, as a split with its ratio.
 - (void)unpin:(ClairPinID)pinID toIndex:(NSInteger)index NS_SWIFT_NAME(unpin(_:to:));
 
 // --- Peek (add-peek design D3); `tabID` names the parent or its Peek ---
@@ -1026,6 +1292,49 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)closePeekOfTab:(ClairTabID)tabID NS_SWIFT_NAME(closePeek(of:));
 // Turns the tab's Peek into a normal, active tab directly below its parent.
 - (void)expandPeekOfTab:(ClairTabID)tabID NS_SWIFT_NAME(expandPeek(of:));
+// Turns the tab's Peek into a normal tab, as -expandPeekOfTab: does, as the
+// trailing, focused pane of a split with its parent (add-split-view design
+// D11). Ignored while the parent is in a split.
+- (void)openPeekInSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(openPeekInSplit(of:));
+
+// --- Split view (add-split-view design D1, D2, D4, D8, D12) ---
+// Every call naming a tab works on any tab of the window's rows, whichever
+// window holds it, and the split it makes or changes is shown here. Focusing
+// a pane is -activateTab:.
+// Makes a split of `tabID` and `otherID`, `otherID` on `side`, focused, with
+// equal panes. Either may be a Today tab, a pinned tab's or a favorite's.
+// Ignored when they're the same tab, either is a Peek, or either is in a
+// split.
+- (void)splitTab:(ClairTabID)tabID
+         withTab:(ClairTabID)otherID
+            side:(ClairSplitSide)side NS_SWIFT_NAME(split(tab:with:side:));
+// Makes a split of the tab and a new tab page, the new tab trailing and
+// focused, for Add Split View and the menus' New Tab. The command bar doesn't
+// open: ClairUI opens it. Ignored for a tab in a split or a Peek.
+- (void)splitTabWithNewTab:(ClairTabID)tabID NS_SWIFT_NAME(splitWithNewTab(_:));
+// Shows the tab's split, focusing the pane focused last (add-split-view spec
+// "Selecting the split row"). A tab outside a split is activated as
+// -activateTab: does.
+- (void)showSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(showSplit(of:));
+// Puts `newTabID` in the pane of `tabID`, focused. The tab it replaces leaves
+// the split with its page, as a row directly below the split's. Ignored when
+// `tabID` isn't in a split, or `newTabID` is in one or is a Peek.
+- (void)replacePaneOfTab:(ClairTabID)tabID
+                 withTab:(ClairTabID)newTabID NS_SWIFT_NAME(replacePane(of:with:));
+// Swaps the panes of the tab's split, keeping the focused pane focused (Move
+// Left and Move Right).
+- (void)swapSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(swapSplit(of:));
+// Separate Tabs: ends the tab's split, both tabs keeping their pages, as two
+// rows in its place, in pane order, and shows the focused pane's tab alone. A
+// pinned or favorited split's pins take its place, as
+// -[ClairHost separatePinnedSplit:] does.
+- (void)separateSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(separateSplit(of:));
+// Closes both tabs of the split, each with its leave-page confirmation, as the
+// split row's × and a pinned split's − (Close and Keep Pinned) do: a pinned or
+// favorited split keeps both pins. Closing one pane is -closeTab:.
+- (void)closeSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(closeSplit(of:));
+// Sets the leading pane's share of the width, clamped to 0.05 to 0.95.
+- (void)setSplitRatio:(double)ratio ofTab:(ClairTabID)tabID NS_SWIFT_NAME(setSplitRatio(_:of:));
 
 // --- Navigation of the active tab: back, forward, reload (which also
 // reloads a crashed page) and stop ---
@@ -1105,6 +1414,35 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)infobar:(NSInteger)infobarID ofTab:(ClairTabID)tabID didChoose:(ClairInfobarAction)action
     NS_SWIFT_NAME(infobar(_:tab:didChoose:));
 
+// --- Bookmarks (add-bookmarks-menu design D3, D6) ---
+// The bookmarks of the window's profile, or of its original profile in an
+// incognito or guest window. Clair uses one list, Chromium's Other Bookmarks,
+// and keeps the Bookmarks Bar empty. Bookmarks are added by the
+// IDC_BOOKMARK_THIS_TAB command, which then calls -[ClairWindow
+// showBookmarkDialog:]. Every call naming a bookmark or folder that no longer
+// exists, as when it was removed while the dialog was open, does nothing.
+
+// The folders a bookmark can be saved in, in the bookmark dialog's order:
+// Other Bookmarks, then its folders, depth-first in their order. The Bookmarks
+// Bar, managed bookmarks and Mobile Bookmarks aren't among them. Empty until
+// the bookmarks have loaded.
+@property(nonatomic, readonly, copy) NSArray<id<ClairBookmarkFolder>> *bookmarkFolders;
+// Renames a bookmark and moves it to the end of `folderID`, one of
+// -bookmarkFolders; a bookmark already there stays in place. An empty `title`
+// becomes the page's title: the window's active tab's when it shows the
+// bookmark's URL, or else the URL formatted for people. An unknown folder
+// leaves it where it is.
+- (void)updateBookmark:(ClairBookmarkID)bookmarkID
+                 title:(NSString *)title
+                folder:(ClairBookmarkFolderID)folderID
+    NS_SWIFT_NAME(updateBookmark(_:title:folder:));
+// Deletes a bookmark.
+- (void)removeBookmark:(ClairBookmarkID)bookmarkID NS_SWIFT_NAME(removeBookmark(_:));
+// Adds a folder named `title` at the end of Other Bookmarks and returns its
+// ID. An empty `title`, once trimmed, is ignored and returns
+// ClairBookmarkFolderIDNone, as before the bookmarks have loaded.
+- (ClairBookmarkFolderID)addBookmarkFolder:(NSString *)title NS_SWIFT_NAME(addBookmarkFolder(_:));
+
 // --- The window ---
 // The window's close button. While another regular window of the profile is
 // open, the window's tabs move to the most recently active one and no tab
@@ -1167,6 +1505,16 @@ NS_SWIFT_NAME(ClairWindow)
 // nothing.
 - (void)showQuitConfirmation;
 
+// --- Bookmarks (add-bookmarks-menu design D4, D6) ---
+// Shows the bookmark dialog for `bookmark`, which Bookmarks > Bookmark This
+// Page… or Edit Bookmark… (Shift+Cmd+B) has just added or found for the active
+// tab's page. ClairUI saves and removes it through -[ClairBrowser
+// updateBookmark:title:folder:] and -removeBookmark:.
+- (void)showBookmarkDialog:(id<ClairBookmark>)bookmark NS_SWIFT_NAME(showBookmarkDialog(_:));
+// Says, once for the whole app, that what was in a Bookmarks Bar has moved to
+// the Bookmarks menu. ClairUI owns the text.
+- (void)showBookmarksBarNotice;
+
 // --- Commands ---
 // Opens the command bar.
 - (void)showCommandBarWithMode:(ClairCommandBarMode)mode NS_SWIFT_NAME(showCommandBar(mode:));
@@ -1185,17 +1533,26 @@ NS_SWIFT_NAME(ClairWindow)
 // The window started or stopped showing a still, or its image changed
 // (-[ClairBrowser stillTabID] and -stillImage).
 - (void)stillDidChange;
-// The URL of the link under the pointer, or nil to hide the status capsule.
-- (void)statusTextDidChange:(nullable NSString *)text NS_SWIFT_NAME(statusTextDidChange(_:));
+// The link status (add-split-view design D13a): the URL of the link under the
+// pointer, or a status text the page set, or nil to hide the capsule. `isLink`
+// says it is a link's URL, which ClairUI words with the modifier keys held.
+// `tabID` is the page's tab, a pane of a split or the active tab.
+- (void)statusTextDidChange:(nullable NSString *)text
+                     isLink:(BOOL)isLink
+                        tab:(ClairTabID)tabID NS_SWIFT_NAME(statusTextDidChange(_:isLink:tab:));
 // Shows a short confirmation at the bottom of the card, such as "Copied Link".
 - (void)showToast:(NSString *)message NS_SWIFT_NAME(showToast(_:));
 // The page asked for full screen, or left it: the card shows the page alone,
 // with no sidebar, insets or corners. Chromium puts the window into macOS full
 // screen itself.
 - (void)pageFullscreenDidChange:(BOOL)fullscreen NS_SWIFT_NAME(pageFullscreenDidChange(_:));
-// The exclusive-access notice, such as "Press Esc to exit full screen", or nil
-// to hide it.
+// The exclusive-access notice, such as "To exit full screen, press |esc|",
+// with its key between bars, or nil to hide it if it still shows. ClairUI
+// hides it by itself after the popup's time.
 - (void)showExclusiveAccessNotice:(nullable NSString *)text NS_SWIFT_NAME(showExclusiveAccessNotice(_:));
+// The active page's zoom changed to `percent`, such as 110: the popup in the
+// card's top-trailing corner shows the level (arc-popup-notices D4).
+- (void)showZoomLevel:(NSInteger)percent NS_SWIFT_NAME(showZoomLevel(_:));
 
 // --- Chromium's bubbles ---
 // Where a bubble for `kind` attaches now: the control in the sidebar, or the
