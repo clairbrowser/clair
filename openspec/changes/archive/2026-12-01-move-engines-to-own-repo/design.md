@@ -102,6 +102,8 @@ A fork's quality checks and `run-local.sh` now find upstream's engines, where a 
 
 `clairbrowser/engine`'s `prune.yml` runs on `release: published` and on `workflow_dispatch` (with a `dry_run` input), one run at a time, with `contents: write`. It checks out `clairbrowser/clair`'s `main` with full history and no stored credentials, and runs `./scripts/prune-engines.sh --keep 5 --engine-repo clairbrowser/engine` with `GH_REPO=clairbrowser/clair`. Its token can write only to `clairbrowser/engine`, and the only code it runs is `main`'s.
 
+The owner raised the count from 5 to 20 on 2026-12-01, after the move. Five was a limit for `clairbrowser/clair`'s Releases page, which engines no longer fill, release assets cost nothing in a public repository, and the count only decides how long an engine nobody needs today stays available for a revert or an older commit. `prune.yml` passes `--keep 20`, and the spec no longer names a number.
+
 The App's token publishes the release, so the `published` event starts `prune.yml`. A release copied by hand (D6) starts it too.
 
 ### D6. Order of the move
