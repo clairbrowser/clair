@@ -126,9 +126,18 @@ struct FolderIcon: View {
   /// What VoiceOver, and the runtime suite, read for each state.
   static func label(_ state: PinsLogic.FolderIcon) -> String {
     switch state {
-    case .open: "Open"
-    case .closed: "Closed"
-    case .closedWithOpenTabs: "Closed, with open tabs"
+    case .open:
+      String(
+        localized: "Open", bundle: #bundle,
+        comment: "VoiceOver label of a sidebar folder's icon while the folder is open.")
+    case .closed:
+      String(
+        localized: "Closed", bundle: #bundle,
+        comment: "VoiceOver label of a sidebar folder's icon while the folder is closed.")
+    case .closedWithOpenTabs:
+      String(
+        localized: "Closed, with open tabs", bundle: #bundle,
+        comment: "VoiceOver label of a sidebar folder's icon while the folder is closed and one of its tabs is open.")
     }
   }
   /// The outline's width, in points of the box.
