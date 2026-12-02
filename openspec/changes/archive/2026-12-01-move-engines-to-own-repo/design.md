@@ -41,7 +41,7 @@ The owner chose A on 2026-12-01, with pruning moved into `clairbrowser/engine`.
 
 ### D1. The engines repository
 
-`clairbrowser/engine`: public, with issues, wiki and projects off, and workflow runs from every external contributor's pull request needing approval, as in `clairbrowser/clair`. The App of D3 is the only GitHub App installed on it. It holds two files:
+`clairbrowser/engine`: public, with issues, wiki and projects off, and workflow runs from every external contributor's pull request needing approval, as in `clairbrowser/clair`. The owner also turned pull requests off there on 2026-12-01: its two files change by a direct push, and contributions belong in `clairbrowser/clair`. The App of D3 is the only GitHub App installed on it. It holds two files:
 
 - `README.md`: what the releases are (build artifacts for Clair's app builds, not for users), that each is built from `clairbrowser/clair` at the commit its `engine.json` names, which is also where its source and licenses are, and that old ones are deleted.
 - `.github/workflows/prune.yml` (D5).
@@ -76,7 +76,7 @@ If `smoke` or `publish` fails, nothing is published, and there are two ways back
 
 A new GitHub App, installed on `clairbrowser/engine` only, with read and write access to contents and nothing else. The existing engine update App isn't reused: its key can write to `clairbrowser/clair`.
 
-Its ID (variable `ENGINE_PUBLISH_APP_ID`) and private key (secret `ENGINE_PUBLISH_APP_PRIVATE_KEY`) live in a new environment in `clairbrowser/clair`, `engine-publish`, that only the `publish` job names. The token is minted with `actions/create-github-app-token`, limited to the `engine` repository and to `contents: write`.
+Its ID (variable `ENGINE_PUBLISH_APP_ID`) and private key (secret `ENGINE_PUBLISH_APP_PRIVATE_KEY`) live in a new environment in `clairbrowser/clair`, `engine-publish`, that only the `publish` job names. Since #310 the workflows pass the App's client ID instead (variable `ENGINE_PUBLISH_APP_CLIENT_ID`), because the action deprecated its `app-id` input. The token is minted with `actions/create-github-app-token`, limited to the `engine` repository and to `contents: write`.
 
 The environment is open to every branch (the owner's choice on 2026-12-01), so a run started with `--ref <branch>` can publish. Only someone who can push a branch to `clairbrowser/clair` can use it, and pull requests from forks never get environment secrets. The alternative, `main` only, would make such a run build the engine and then need a second run from `main` to publish it.
 
