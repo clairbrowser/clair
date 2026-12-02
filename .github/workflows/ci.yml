@@ -431,10 +431,19 @@ jobs:
     # the push to main finds it (scripts/find-quality-pass.sh). Its own lookup
     # skips the suite when a passed run already covers the commit, as for a
     # documentation-only merge group. It needs the engine check, because it
-    # packages the engine that check found.
+    # packages the engine that check found, and it waits for the two macOS
+    # jobs: with their two runners and its three, a merge group would hold all
+    # five of the organization's hosted macOS runners, and one that fails those
+    # jobs should run no suite. It names a status function so that it still
+    # runs when they are skipped, as for a documentation-only merge group, so
+    # it checks each result itself.
     name: Quality
-    needs: engine-check
-    if: ${{ github.event_name == 'merge_group' }}
+    needs: [engine-check, scripts, native]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'merge_group' &&
+          needs.engine-check.result == 'success' &&
+          contains(fromJSON('["success", "skipped"]'), needs.scripts.result) &&
+          contains(fromJSON('["success", "skipped"]'), needs.native.result) }}
     uses: ./.github/workflows/quality.yml
     # What quality.yml's jobs ask for. It reports to no issue from here.
     permissions:
