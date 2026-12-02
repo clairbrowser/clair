@@ -106,6 +106,47 @@ jobs:
           else
             fail "brew is not on PATH"
           fi
+          # The commands the engine and release jobs call by name. The runner's
+          # PATH is fixed (scripts/self-hosted-runner.sh), so a tool that only
+          # the owner's own PATH has isn't found here.
+          for tool in gh jq go ninja esbuild cmark-gfm; do
+            command -v "$tool" || fail "$tool is not on the runner's PATH ($PATH)"
+          done
+          echo "::endgroup::"
+
+          # The engine workspace is the checkout's build/ folder, which outlives
+          # every job. Only read here.
+          src="$GITHUB_WORKSPACE/build/src"
+          echo "::group::Engine workspace"
+          if [[ -e "$src/.clair_prepared" ]]; then
+            # build.sh's configure stage reads and installs esbuild's module
+            # with the tree's own Node and npm, so no Node is needed on PATH.
+            node_bin="$src/third_party/node/mac_arm64/node-darwin-arm64/bin"
+            if node_version="$("$node_bin/node" --version)" &&
+                npm_version="$(PATH="$node_bin:$PATH" "$node_bin/npm" --version)"; then
+              echo "Tree's Node $node_version, npm $npm_version: $node_bin"
+            else
+              fail "The tree's Node or npm doesn't run ($node_bin); build.sh's configure stage needs both"
+            fi
+            # ninja reads the dependency files in the build output on every run,
+            # and stops with "Permission denied" when one names a folder this
+            # account can't enter, as after a runner was moved out of a home
+            # folder by hand (docs/runner.md). Without the file, ninja reruns
+            # the action that wrote it.
+            stale=0
+            while IFS= read -r depfile; do
+              outside="$(grep -a -o '/Users/[^ ]*' "$depfile" | grep -cvF "$GITHUB_WORKSPACE/")"
+              if (( outside > 0 )); then
+                echo "$depfile"
+                stale=$((stale + 1))
+              fi
+            done < <(find "$src/out" -type f -name '*.d' -exec grep -l -a '/Users/' {} + 2>/dev/null)
+            (( stale == 0 )) ||
+              fail "$stale dependency file(s) in the build output name a folder outside the workspace; delete them (docs/runner.md)"
+            echo "Dependency files naming a folder outside the workspace: $stale"
+          else
+            echo "No prepared engine tree at $src"
+          fi
           echo "::endgroup::"
 
           work_folder="$(dirname "$RUNNER_WORKSPACE")"

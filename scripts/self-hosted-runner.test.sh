@@ -287,11 +287,37 @@ printf '#!/bin/bash\necho "config.sh $*" >>"%s/log"\n' "$state" >"$old/config.sh
 echo '#!/bin/bash' >"$old/bin/runsvc.sh"
 chmod +x "$old/config.sh" "$old/bin/runsvc.sh"
 echo workspace >"$old/_work/clair/clair/build/engine_key"
+# Dependency files in the build output: one names the old folder, as V8's
+# inspector generator writes its own, and one has only relative paths.
+old_path="$(cd "$old" && pwd -P)"
+gen="_work/clair/clair/build/src/out/Default/gen"
+mkdir -p "$old/$gen"
+echo "gen/protocol.h: $old_path/_work/clair/clair/build/src/v8/Forward_h.template" >"$old/$gen/absolute.d"
+echo "gen/other.h: ../../third_party/other.template" >"$old/$gen/relative.d"
+echo "$old_path/elsewhere.txt" >"$old/$gen/not-a-depfile.txt"
 echo '{"runners":[{"id":7,"name":"test-mac","status":"offline","busy":false}]}' >"$state/runners.json"
 expect "setup --from moves a registered runner" run setup --from "$old"
 expect "keeps the engine workspace" test "$(cat "$folder/_work/clair/clair/build/engine_key" 2>/dev/null)" = workspace
+expect "removes the dependency files that name the old folder" test ! -e "$folder/$gen/absolute.d"
+expect "keeps the other dependency files and build output" test -f "$folder/$gen/relative.d" -a -f "$folder/$gen/not-a-depfile.txt"
+expect "says how many it removed" grep -q "removed 1 dependency file(s) that named $old_path" "$work/out"
+expect "asks for no clean build when ninja's own records don't name the old folder" bash -c "! grep -q 'clean=true' '$work/out'"
 expect "neither downloads nor registers a runner" bash -c "! grep -qE 'release download|registration-token|^config.sh' '$state/log'"
 expect "hands the folder to the account" grep -qx "chown -R clair-runner:clair-runner $folder" "$state/log"
+
+fresh
+rm -rf "$old"
+mkdir -p "$old/bin" "$old/_work/clair/clair/build/src/out/Default"
+echo '{"agentName":"test-mac"}' >"$old/.runner"
+printf '#!/bin/bash\n' >"$old/config.sh"
+echo '#!/bin/bash' >"$old/bin/runsvc.sh"
+chmod +x "$old/config.sh" "$old/bin/runsvc.sh"
+echo "$old_path/_work/clair/clair/build/src/a.h" >"$old/_work/clair/clair/build/src/out/Default/.ninja_deps"
+echo '{"runners":[{"id":7,"name":"test-mac","status":"offline","busy":false}]}' >"$state/runners.json"
+expect "setup --from moves a runner whose ninja records name the old folder" run setup --from "$old"
+expect "then asks for the first engine to be compiled from scratch" grep -q "names the old folder" "$work/out"
+expect "and gives the command" grep -q 'engine.yml -f ref=<branch> -f clean=true' "$work/out"
+expect "leaves ninja's records in place" test -f "$folder/_work/clair/clair/build/src/out/Default/.ninja_deps"
 
 fresh
 rm -rf "$old"

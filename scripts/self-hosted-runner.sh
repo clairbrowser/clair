@@ -199,6 +199,33 @@ move_runner() {
   sudo mv "$from" "$folder"
   echo "moved; ownership changes next, which takes a while for an engine workspace"
   sudo chown -R "$account:$account" "$folder"
+  forget_old_folder
+}
+
+# ninja reads each action's dependency file from the build output on every run,
+# and some actions (V8's inspector protocol generator) write theirs with
+# absolute paths, which now name the old folder. When that folder was in a home
+# folder the account can't enter, ninja stops with "Permission denied" where a
+# missing file would only rerun the action. Without its dependency file ninja
+# reruns the action, so the next engine build stays incremental.
+forget_old_folder() {
+  local out file dropped=0 logged=false
+  for out in "$folder"/_work/*/*/build/src/out; do
+    [[ -d "$out" ]] || continue
+    while IFS= read -r file; do
+      sudo rm -f "$file"
+      dropped=$((dropped + 1))
+    done < <(sudo find "$out" -type f -name '*.d' -exec grep -lF -- "$from/" {} + 2>/dev/null)
+    # ninja's own records can't be repaired a file at a time.
+    while IFS= read -r file; do
+      echo "ninja's ${file##*/} in ${file%/*} names the old folder"
+      logged=true
+    done < <(sudo find "$out" -type f \( -name .ninja_deps -o -name .ninja_log \) -exec grep -lF -- "$from/" {} + 2>/dev/null)
+  done
+  echo "removed $dropped dependency file(s) that named $from; ninja reruns their actions"
+  if [[ "$logged" == true ]]; then
+    echo "compile the first engine from scratch: gh workflow run engine.yml -f ref=<branch> -f clean=true (docs/runner.md)"
+  fi
 }
 
 configure_runner() {
