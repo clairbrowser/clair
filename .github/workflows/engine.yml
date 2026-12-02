@@ -414,7 +414,7 @@ jobs:
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Holds the App's ID and private key; open to every branch, so a run
+    # Holds the App's client ID and private key; open to every branch, so a run
     # started with --ref <branch> can publish (move-engines-to-own-repo D3).
     environment: engine-publish
     env:
@@ -451,7 +451,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.ENGINE_PUBLISH_APP_ID }}
+          client-id: ${{ vars.ENGINE_PUBLISH_APP_CLIENT_ID }}
           private-key: ${{ secrets.ENGINE_PUBLISH_APP_PRIVATE_KEY }}
           # ENGINE_REPO, and nothing else.
           owner: clairbrowser
