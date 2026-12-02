@@ -91,6 +91,15 @@ enum Harness {
     }
   }
 
+  /// Makes every string catalog lookup read twice ("Home Home"), so a test can
+  /// tell text that came from ClairUI's catalog from text that didn't
+  /// (close-localization-gaps D5). A preference of Clair's, written before
+  /// launch; reset() deletes it with the rest.
+  static func setDoubledStrings() throws {
+    let result = try run("/usr/bin/defaults", ["write", bundleID, "NSDoubleLocalizedStrings", "-bool", "YES"])
+    try require(result.status == 0, "Couldn't set NSDoubleLocalizedStrings: \(result.output)")
+  }
+
   /// Clears what an earlier test left behind: running copies of Clair and
   /// Autoupdate, Sparkle's state, and Clair's data. run.sh refuses to run
   /// anywhere this could reach someone's real data.

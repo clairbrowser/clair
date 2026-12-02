@@ -95,6 +95,7 @@ jobs:
               -only-testing:ClairRuntimeTests/SharedTabsTests
               -only-testing:ClairRuntimeTests/CommandBarTests
               -only-testing:ClairRuntimeTests/SpacesTests
+              -only-testing:ClairRuntimeTests/EngineTextTests
           - shard: profiles
             name: 2
             tests: >-

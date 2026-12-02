@@ -712,11 +712,13 @@ void ClairExclusiveAccessContext::UpdateExclusiveAccessBubble(
     std::move(notice_hide_callback_)
         .Run(ExclusiveAccessBubbleHideReason::kInterrupted);
   }
-  // arc-popup-notices D1-D3, D7: Arc's wording for a hidden cursor, every
-  // key as "esc", the window's own full screen too, and no download.
+  // arc-popup-notices D1-D3, D7: Arc's wording for a hidden cursor, in
+  // ClairUI's language (close-localization-gaps D3), every key as "esc", the
+  // window's own full screen too, and no download.
   const std::u16string text =
       params.type == EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION
-          ? std::u16string(u"Your cursor is hidden. Press |esc| to show cursor.")
+          ? base::SysNSStringToUTF16(
+                clair::EngineText(ClairEngineTextPointerHidden))
           : exclusive_access_bubble::GetInstructionTextForType(
                 params.type, u"esc", std::nullopt, /*has_download=*/false,
                 /*notify_overridden=*/false);

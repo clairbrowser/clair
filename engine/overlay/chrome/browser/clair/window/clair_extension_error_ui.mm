@@ -97,15 +97,17 @@ AlertText MakeAlertText(extensions::ExtensionErrorUI::Delegate* delegate) {
     return text;
   }
 
-  // Malware: Clair's own wording, in English like the rest of ClairUI. One
-  // extension is named in the title; several are listed under it.
+  // Malware: Clair's own wording, in ClairUI's language
+  // (close-localization-gaps D3). One extension is named in the title;
+  // several are listed under it.
   if (forbidden.size() == 1) {
-    text.title = u"“" + DisplayName(**forbidden.begin()) +
-                 u"” contains malware and was turned off for your safety.";
+    text.title = base::SysNSStringToUTF16(EngineText(
+        ClairEngineTextExtensionIsMalware,
+        base::SysUTF16ToNSString(DisplayName(**forbidden.begin()))));
     return text;
   }
-  text.title =
-      u"These extensions contain malware and were turned off for your safety.";
+  text.title = base::SysNSStringToUTF16(
+      EngineText(ClairEngineTextExtensionsAreMalware));
   for (const auto& extension : forbidden) {
     text.lines.push_back(DisplayName(*extension));
   }
