@@ -28,10 +28,6 @@
 # native/ClairUI and --catalog to its Localizable.xcstrings. --write syncs the
 # catalog itself first, as an Xcode build in the IDE does, so check 3 then
 # fails only on stale strings.
-#
-# Files that scripts/check-localization.allow lists, by their path from the
-# repository's root, one per line, aren't converted yet: checks 1 and 2 skip
-# them.
 
 set -euo pipefail
 
@@ -40,7 +36,6 @@ source_dir="$root/native/ClairUI"
 catalog=""
 derived_data=""
 write=""
-allow="$root/scripts/check-localization.allow"
 
 die() {
   echo "check-localization: $1" >&2
@@ -84,18 +79,14 @@ fi
 # The scanner masks comments and string contents, so a pattern never matches
 # inside them, and keeps each string's quotes and interpolations, so a call's
 # arguments can be found by balancing parentheses.
-python3 -I - "$root" "$source_dir" "$catalog" "$work/Localizable.xcstrings" "$allow" <<'PY'
+python3 -I - "$root" "$source_dir" "$catalog" "$work/Localizable.xcstrings" <<'PY'
 import json
 import os
 import re
 import sys
 
-root, source_dir, catalog_path, synced_path, allow_path = sys.argv[1:6]
+root, source_dir, catalog_path, synced_path = sys.argv[1:5]
 failures = 0
-allowed = set()
-if os.path.exists(allow_path):
-    with open(allow_path, encoding="utf-8") as handle:
-        allowed = {line.strip() for line in handle if line.strip() and not line.startswith("#")}
 
 
 def fail(message):
@@ -222,8 +213,6 @@ for directory, _, files in os.walk(source_dir):
 
 for path in sorted(sources):
     shown = os.path.relpath(path, root) if path.startswith(root + os.sep) else path
-    if shown in allowed:
-        continue
     with open(path, encoding="utf-8") as handle:
         src = handle.read()
     masked = mask(src)
