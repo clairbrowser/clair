@@ -221,7 +221,21 @@ let dash = NSAttributedString(string: " — ")
 let wrapped = NSTextField(
   wrappingLabelWithString: "A longer sentence.")
 let window = NSWindow()
-window.title = "Settings"'
+window.title = "Settings"
+final class SettingsWindow: NSWindow {
+  func configure() {
+    title = "Preferences"
+    toolTip = name
+    let label = "Not assigned to a view"
+    var title = "A local declaration"
+    stringValue = "7"
+  }
+}
+enum Keys: String {
+  case title = "title"
+  case a = "a", label = "label"
+}
+func make(title: String = "A default") {}'
 catalog "$good_catalog"
 strings_used "Close Tab" "Tab menu item."
 run
@@ -232,6 +246,12 @@ expect "a literal with words in an AppKit label, button or alert fails" 1 "$stat
 expect "and in an assignment to a field, a tooltip, a title or an attributed string" 1 "$status" \
   "src/A.swift:15: .placeholderString=" "src/A.swift:18: .toolTip=" "src/A.swift:20: .title=" \
   "src/A.swift:25: NSAttributedString(string:" "src/A.swift:27: NSTextField(wrappingLabelWithString:" "src/A.swift:30: .title="
+expect "and in an assignment without a receiver, as inside a subclass" 1 "$status" "src/A.swift:33: title="
+if grep -qE "A.swift:(34|35|36|37|41|42|44):" "$work/out"; then
+  fail "a declaration, an enum case, a default argument and a number pass without a receiver"
+else
+  pass "a declaration, an enum case, a default argument and a number pass without a receiver"
+fi
 if grep -qE "A.swift:(4|5|7|11|13|16|17|21|22|23|24|26):" "$work/out"; then
   fail "a value, an empty literal, a sign, a number, a comparison and an identifier pass in AppKit"
 else

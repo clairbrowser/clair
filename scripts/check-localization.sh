@@ -14,8 +14,9 @@
 #    literal_patterns below). An empty literal passes.
 #    Wording: Text(verbatim:) is for text that isn't Clair's, and AppKit's
 #    own forms (NSTextField(labelWithString:, NSButton(title:,
-#    addButton(withTitle:, an assignment to title, stringValue, toolTip…; see
-#    appkit_patterns below) take text of any kind. In both, a literal fails
+#    addButton(withTitle:, an assignment to title, stringValue, toolTip…,
+#    with or without a receiver; see appkit_patterns below) take text of any
+#    kind. In both, a literal fails
 #    when its own characters include a letter, so a value, a sign such as "/"
 #    and a number pass (close-localization-gaps design D4).
 # 3. Sync: the catalog lists exactly the strings the source looks up. A copy
@@ -224,6 +225,13 @@ appkit_patterns = re.compile(
     r'|\.(?:title|stringValue|toolTip|messageText|informativeText|placeholderString|label|paletteLabel)'
     r'\s*=\s*)'
     r'(#*)("""|")')
+# The same properties assigned without a receiver, as inside a subclass of the
+# view or window (`title = "Settings"`). A declaration (`let title = "…"`) and
+# an enum case's raw value aren't assignments to a view.
+appkit_bare_assignment = re.compile(
+    r'(?<![\w.])(?:title|stringValue|toolTip|messageText|informativeText|placeholderString|label|paletteLabel)'
+    r'\s*=\s*(#*)("""|")')
+declaration_before = re.compile(r'(?:\b(?:let|var)\s+$|^\s*(?:indirect\s+)?case\b)')
 
 
 def literal_has_letter(src, masked, hashes, delimiter, start):
@@ -303,6 +311,14 @@ for path in sorted(sources):
             fail(f"{shown}:{line}: Text(verbatim: holds wording, and verbatim is for text that isn't Clair's; "
                  "look it up with Text(\"…\", bundle: #bundle, comment: …)")
     for match in appkit_patterns.finditer(masked):
+        if literal_has_letter(src, masked, len(match.group(1)), match.group(2), match.end()):
+            line = masked.count("\n", 0, match.start()) + 1
+            call = re.sub(r"\s+", "", masked[match.start():match.end()]).rstrip('"#')
+            fail(f"{shown}:{line}: {call} takes a plain literal with words in it; pass a looked-up String")
+    for match in appkit_bare_assignment.finditer(masked):
+        line_start = masked.rfind("\n", 0, match.start()) + 1
+        if declaration_before.search(masked[line_start:match.start()]):
+            continue
         if literal_has_letter(src, masked, len(match.group(1)), match.group(2), match.end()):
             line = masked.count("\n", 0, match.start()) + 1
             call = re.sub(r"\s+", "", masked[match.start():match.end()]).rstrip('"#')
