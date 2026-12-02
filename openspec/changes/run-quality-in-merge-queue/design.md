@@ -36,11 +36,11 @@ Where the suite runs for a merge group:
 
 ### D1. The merge queue's quality checks
 
-`ci.yml` gains the `merge_group` trigger and a `Quality` job that calls `quality.yml` when the event is `merge_group`, after the engine check, with the permissions its jobs ask for (`contents: read`, `actions: read`, `issues: write`; the `report` job doesn't run there). It runs alongside the other jobs rather than after the macOS ones: the pull request already passed them, so a merge group rarely fails them, and waiting would add about 6 minutes to every merge.
+`ci.yml` gains the `merge_group` trigger and a `Quality` job that calls `quality.yml` when the event is `merge_group`, after the engine check, with the permissions its jobs ask for (`contents: read`, `actions: read`, `issues: write`; the `report` job doesn't run there). It also waits for the two macOS jobs, `Script tests and lint` and `Native layer build and tests`, and runs only when each passed or was skipped (a documentation-only merge group). Running alongside them would save about 6 minutes a merge, but the merge group would then hold all 5 of the organization's hosted macOS runners for those minutes, so every pull request's merge gate would wait, and a merge group that fails them would still run the suite. A merge waits in the queue unattended; an author waits for a pull request's gate. When the macOS jobs fail, `Quality` is skipped, and `Merge gate` fails on both counts (D6).
 
 `quality.yml`'s `lookup` job runs on merge groups as on pushes. A merge group whose tree already passed (its branch was up to date and its quality checks ran by hand), or whose change is documentation-only on top of a covered `main`, skips the suite.
 
-The queue should build one entry at a time (build concurrency 1): each entry holds 3 macOS runners for about 25 minutes, and a second entry built at once would wait for runners anyway, and be rebuilt if the first failed.
+The queue should build one entry at a time (build concurrency 1): each entry holds 2 macOS runners for about 6 minutes and then 3 for about 25, and a second entry built at once would wait for runners anyway, and be rebuilt if the first failed.
 
 ### D2. The engine check in the merge queue
 
@@ -81,7 +81,7 @@ shellcheck, actionlint, `openspec validate`, the Changie check and the appcast's
 
 1. This change merges with the queue off. Pull requests and pushes behave as today, except that documentation-only changes skip the macOS jobs and lint runs on Linux. `main`'s quality coverage is unchanged: every push runs `quality.yml` with its lookup.
 2. Right after step 1, before any other pull request merges, the owner replaces the three required job names with `Merge gate` (GitHub Actions as the source), keeping `CodeRabbit`. Between the two steps, `Lint` runs but no required check covers it, so nothing else merges in that window. `Merge gate` reports on every pull request opened or updated after step 1.
-3. The owner adds the merge queue rule to `main`'s ruleset: squash, build concurrency 1, every entry passing its required checks (`ALLGREEN`), and a status check timeout of 90 minutes (a merge group takes about 30 minutes, plus waiting for macOS runners). The group sizes keep GitHub's defaults, 1 to 5 with a 5-minute wait: with one build at a time, a group never waits for another.
+3. The owner adds the merge queue rule to `main`'s ruleset: squash, build concurrency 1, every entry passing its required checks (`ALLGREEN`), and a status check timeout of 90 minutes (a merge group takes about 35 minutes, plus waiting for macOS runners). The group sizes keep GitHub's defaults, 1 to 5 with a 5-minute wait: with one build at a time, a group never waits for another.
 4. The first queued pull request verifies the `merge_group` path: `Merge gate` and `CodeRabbit` report on the merge group commit, the quality checks run there, the queue merges, and the push run on `main` finds the merge group's pass. If `CodeRabbit` doesn't report there, the owner removes it from the required checks: the ruleset still requires an approving review and resolved threads.
 
 Steps 2 and 3 can be one edit of the ruleset. The deploy key and organization admins stay on its bypass list, so the release's push to `main` isn't held by the queue.
@@ -91,7 +91,7 @@ To roll back after step 2, the ruleset changes first: one edit removes the merge
 ## Risks / Trade-offs
 
 - [The `merge_group` path can't run before the owner enables the queue] → The scripts it relies on are tested, actionlint checks the workflow, and D7's step 4 is the first real run, with the push run on `main` as the net if it goes wrong.
-- [A merge group holds 3 to 5 macOS runners for about 25 minutes] → One entry at a time (D1), and documentation-only entries use none. A merge waits about 30 minutes in the queue instead of an author waiting for a run they started by hand.
+- [A merge group holds 2 macOS runners for about 6 minutes, then 3 for about 25] → One entry at a time (D1), never more than 3 runners at once, so a pull request's two macOS jobs can always start beside it, and documentation-only entries use none. A merge waits about 35 minutes in the queue instead of an author waiting for a run they started by hand.
 - [The push run on `main` might start before the merge group's run is listed as successful] → Its lookup then finds nothing and the suite runs again on `main`: slower, never wrong. The queue merges only after `Merge gate`, the run's last job, has passed.
 - [A cancelled or failed `Changes` job] → The macOS jobs run anyway, and `Merge gate` fails.
 - [`CodeRabbit`'s pass on a merge group isn't a review] → The review happened on the pull request, which the ruleset requires before queuing.

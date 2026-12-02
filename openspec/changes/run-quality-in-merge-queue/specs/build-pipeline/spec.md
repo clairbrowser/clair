@@ -29,6 +29,14 @@ Each merge group in `main`'s merge queue SHALL run quality checks on GitHub-host
 - **WHEN** a commit that reached `main` breaks a runtime test
 - **THEN** the quality run for that commit fails, and an open `quality-failure` issue names the commit, the failing test and the run link
 
+#### Scenario: Merge group's quality checks wait for the fast checks
+- **WHEN** a merge group's merge gate runs
+- **THEN** its quality checks start only once its script tests and native layer tests have passed, or been skipped for a documentation-only change, so the merge group never uses more than three macOS runners at once
+
+#### Scenario: Merge group that fails the fast checks
+- **WHEN** a merge group's script tests or native layer tests fail
+- **THEN** its quality checks don't start, and the merge group doesn't merge
+
 #### Scenario: Pull request before it is queued
 - **WHEN** a pull request's merge gate has passed and no quality run has covered it
 - **THEN** it can be added to the merge queue, without anyone starting the quality checks on its branch
@@ -78,7 +86,7 @@ One job of the merge gate SHALL pass only when each other job of the gate passed
 - **THEN** the macOS jobs run, and the merge gate fails
 
 #### Scenario: Quality checks skipped in the merge queue
-- **WHEN** a merge group's quality checks are skipped because its engine check failed
+- **WHEN** a merge group's quality checks are skipped because its engine check or one of its macOS jobs failed
 - **THEN** the merge gate fails, and the merge group doesn't merge
 
 ### Requirement: Documentation-only changes use no Mac in the merge gate
