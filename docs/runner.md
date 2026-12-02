@@ -41,11 +41,17 @@ It:
 3. Gives the runner a fixed `PATH` and environment, since `config.sh` copies those of the shell it ran in, and keeps its folder out of Time Machine. Its `.noindex` name keeps it out of Spotlight.
 4. Installs the LaunchDaemon, which is the runner's own service template (`bin/actions.runner.plist.template`) loaded into the system domain with `UserName`, instead of into a login session the way `svc.sh` would. Then it starts it and waits for the runner to come online.
 
-To move a runner that's already registered, for example one that ran in your own account, stop it and pass its folder. The move keeps its registration and its engine workspace. The workspace's own paths are relative, but ninja's records in `out/Default` keep some inputs' absolute paths under the old folder, which the runner can't read once it's in your home folder: ninja then stops with "Permission denied". So compile the first engine after a move from scratch, with `gh workflow run engine.yml -f ref=<branch> -f clean=true` (about 4 hours), for a branch whose engine isn't published yet: a run whose key is published stops before building, `clean` or not (see "Rebuilding a published engine" in [building.md](building.md#the-engines-repository)). Its log shows the compile; the builds after it are incremental again:
+To move a runner that's already registered, for example one that ran in your own account, stop it and pass its folder. The move keeps its registration and its engine workspace, so the next engine build stays incremental:
 
 ```sh
 scripts/self-hosted-runner.sh setup --from <old runner folder>
 ```
+
+The workspace's own paths are relative, with one exception that the move takes care of. ninja reads each build action's dependency file from `out/Default` on every run, and a few actions (V8's inspector protocol generator) write theirs with absolute paths, which would still name the old folder. If that folder was in your home folder, which the runner can't enter, ninja stops there with "Permission denied", where a missing file would only make it rerun the action. So the script removes the dependency files that name the old folder, and ninja reruns their actions in the next build.
+
+If ninja's own records (`.ninja_deps`, `.ninja_log`) name the old folder, the script says so. Only then compile the first engine from scratch, with `gh workflow run engine.yml -f ref=<branch> -f clean=true` (about 4 hours), for a branch whose engine isn't published yet: a run whose key is published stops before building, `clean` or not (see "Rebuilding a published engine" in [building.md](building.md#the-engines-repository)).
+
+After a runner was moved by hand, `runner-check.yml` lists the dependency files that name a path outside the workspace the runner can't reach; delete them. It can't know the old folder, so look for it in ninja's records yourself, from the workspace: `grep -a -c -F '<old folder>/' build/src/out/Default/.ninja_deps build/src/out/Default/.ninja_log`. If either names it, compile the first engine from scratch as above.
 
 | Option | Default | |
 |---|---|---|
@@ -64,7 +70,7 @@ gh workflow run runner-check.yml
 gh workflow run release-secrets-check.yml
 ```
 
-`status` shows the LaunchDaemon, the runner's process and whether GitHub sees it online. `runner-check.yml` reports the account as `clair-runner` and fails if it's an admin or in `staff`. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.
+`status` shows the LaunchDaemon, the runner's process and whether GitHub sees it online. `runner-check.yml` reports the account as `clair-runner` and fails if it's an admin or in `staff`, if a command the jobs call isn't on the runner's `PATH`, or if the engine workspace's Node doesn't run or its build output names another folder. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.
 
 ## Day to day
 
