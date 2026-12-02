@@ -72,6 +72,10 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 - **WHEN** five engines are newer than the one `main`'s head needs
 - **THEN** `main`'s engine is kept, and the quality checks on `main` still find it
 
+#### Scenario: Key of main can't be worked out
+- **WHEN** the engine key of `main`'s head can't be worked out
+- **THEN** pruning fails and deletes nothing
+
 #### Scenario: Pull request changes how the key is computed
 - **WHEN** an open pull request, from a fork or not, changes how `scripts/engine-key.sh` computes the key
 - **THEN** nothing from the pull request is executed, the key that `main`'s copy of the script gives its commit is the one protected, and an engine built under the pull request's own key is kept only while it is among the 5 newest
