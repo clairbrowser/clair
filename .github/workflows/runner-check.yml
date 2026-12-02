@@ -144,7 +144,8 @@ jobs:
               find "$src/out" -type f -name '*.d' -print0 >"$list" 2>"$list.errors" ||
                 fail "Couldn't list the dependency files in $src/out: $(head -3 "$list.errors")"
               while IFS= read -r -d '' depfile; do
-                if [[ ! -r "$depfile" ]]; then
+                # Read once, so the read that is checked is the one scanned.
+                if ! content="$(cat "$depfile" 2>/dev/null)"; then
                   fail "Can't read $depfile"
                   continue
                 fi
@@ -153,7 +154,7 @@ jobs:
                 # escapes it, and a target ends in a colon.
                 while IFS= read -r path; do
                   [[ "$path" == "$GITHUB_WORKSPACE"/* || -e "$path" ]] || outside=$((outside + 1))
-                done < <(sed -e "s/\\\\ /$escaped_space/g" "$depfile" | tr '[:blank:]' '\n' | grep -a '^/' |
+                done < <(printf '%s\n' "$content" | sed -e "s/\\\\ /$escaped_space/g" | tr '[:blank:]' '\n' | grep -a '^/' |
                          sed -e 's/:$//' | tr "$escaped_space" ' ' | sort -u)
                 if (( outside > 0 )); then
                   printf '%s\n' "$depfile"
