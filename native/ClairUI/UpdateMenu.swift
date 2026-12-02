@@ -6,9 +6,15 @@ import AppKit
 
 /// The one update item in the Clair menu.
 final class UpdateMenu: NSObject {
-  static let checkTitle = "Check for Updates…"
-  static let availableTitle = "Update Available…"
-  static let badgeText = "1 update"
+  static let checkTitle = String(
+    localized: "Check for Updates…", bundle: #bundle,
+    comment: "Application menu item that checks for a new version of Clair.")
+  static let availableTitle = String(
+    localized: "Update Available…", bundle: #bundle,
+    comment: "Application menu item, in place of Check for Updates…, while a downloaded update waits for a restart.")
+  static let badgeText = String(
+    localized: "1 update", bundle: #bundle,
+    comment: "Badge on the application menu's Update Available… item. There's always exactly one update.")
 
   let item = NSMenuItem(title: UpdateMenu.checkTitle, action: #selector(choose), keyEquivalent: "")
   private let onChoose: () -> Void

@@ -14,8 +14,10 @@ import SwiftUI
 enum LinkRulesDialog {
   /// Dia's dialog is 640 pt wide.
   static let width: CGFloat = 640
-  static let doneTitle = "Done"
-  static let cancelTitle = "Cancel"
+  static let doneTitle = String(
+    localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
+  static let cancelTitle = String(
+    localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting.")
 
   /// Reads the rules from `host` and shows them on `presenter`'s window.
   /// Done saves them all through the host. `completion` says whether it did.
@@ -206,7 +208,9 @@ private struct LinkRuleRow: View {
       Text("Open")
         .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
       Picker(
-        "Match",
+        String(
+          localized: "Match", bundle: #bundle,
+          comment: "Link Rules dialog: what VoiceOver reads for a rule's menu that picks how its text matches links."),
         selection: Binding(get: { row.match }, set: { state.setMatch($0, of: row.id) })
       ) {
         ForEach(LinkRuleMatch.menuOrder, id: \.self) { match in
@@ -229,7 +233,10 @@ private struct LinkRuleRow: View {
         state.finishEditing(row.id)
         state.onSubmit?()
       }
-      .accessibilityLabel("Domain or URL")
+      .accessibilityLabel(
+        String(
+          localized: "Domain or URL", bundle: #bundle,
+          comment: "Link Rules dialog: what VoiceOver reads for a rule's field, which holds a domain or address."))
       .accessibilityIdentifier("clair.linkRuleText")
       Text("in")
         .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
@@ -262,7 +269,9 @@ private struct LinkRuleRow: View {
   private var spacePicker: some View {
     let current = state.space(of: row)?.spaceID ?? ""
     return Picker(
-      "Space",
+      String(
+        localized: "Space", bundle: #bundle,
+        comment: "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs."),
       selection: Binding(
         get: { current },
         set: { spaceID in

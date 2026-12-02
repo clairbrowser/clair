@@ -58,7 +58,13 @@ struct ClairDialogButton {
   }
 
   /// The key shown in the button's capsule, as Arc's buttons do.
-  var keyLabel: String { role == .cancel ? "ESC" : "↩" }
+  var keyLabel: String {
+    role == .cancel
+      ? String(
+        localized: "ESC", bundle: #bundle,
+        comment: "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.")
+      : "↩"
+  }
 
   /// For the runtime suite.
   var identifier: String { role == .cancel ? "clair.dialogCancel" : "clair.dialogDefault" }

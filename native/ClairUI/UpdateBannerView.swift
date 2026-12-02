@@ -111,7 +111,9 @@ private struct UpdateCardHairline: View {
 private struct WaitingUpdateCard: View {
   weak var actions: (any SidebarActions)?
 
-  static let title = "New Clair Version Available"
+  static let title = String(
+    localized: "New Clair Version Available", bundle: #bundle,
+    comment: "Sidebar update banner: the pill shown while a downloaded update waits for a restart.")
   /// Arc's card is fully drawn within about 120 ms, overshoots slightly and
   /// settles by about 300 ms.
   static let openAnimation = Animation.spring(response: 0.25, dampingFraction: 0.8)
@@ -187,7 +189,9 @@ private struct RestartAndUpdateButton: View {
 
   var body: some View {
     Button(action: action) {
-      Text("Restart and Update")
+      Text(
+        "Restart and Update", bundle: #bundle,
+        comment: "Sidebar update banner: the button that restarts Clair now to install the downloaded update.")
         .font(.system(size: 13))
         .foregroundStyle(.white)
         .lineLimit(1)
@@ -215,10 +219,17 @@ private struct UpdateCompleteCard: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      UpdateCardTitle(title: "Update Complete!", sideInset: Self.closeSize + 6)
+      UpdateCardTitle(
+        title: String(
+          localized: "Update Complete!", bundle: #bundle,
+          comment: "Sidebar update banner: the card shown after Clair restarted into an update."),
+        sideInset: Self.closeSize + 6)
         .overlay(alignment: .trailing) {
           IconButton(
-            systemImage: "xmark", help: "Close", size: Self.closeSize, cornerRadius: 5, glyphSize: 11,
+            systemImage: "xmark",
+            help: String(
+              localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."),
+            size: Self.closeSize, cornerRadius: 5, glyphSize: 11,
             glyphWeight: .semibold, dimsWhenInactive: false
           ) { actions?.closeUpdateComplete() }
           .accessibilityIdentifier("clair.updateComplete.close")
@@ -248,7 +259,11 @@ private struct WhatsNewRow: View {
     Button(action: action) {
       HStack(spacing: 6) {
         Image(systemName: "heart.circle.fill").font(.system(size: 14))
-        Text("See What's New").font(.system(size: 13)).lineLimit(1)
+        Text(
+          "See What's New", bundle: #bundle,
+          comment: "Sidebar update banner: the link that opens the release notes of the update just installed."
+        )
+        .font(.system(size: 13)).lineLimit(1)
         Spacer(minLength: 0)
       }
       .foregroundStyle(Color.accentColor)
