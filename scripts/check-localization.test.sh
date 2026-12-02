@@ -235,7 +235,24 @@ enum Keys: String {
   case title = "title"
   case a = "a", label = "label"
 }
-func make(title: String = "A default") {}'
+func make(title: String = "A default") {}
+final class Panel: NSPanel {
+  func show(_ kind: Kind) {
+    switch kind {
+    case .settings: title = "Settings Panel"
+    default: title = "Other Panel"
+    }
+    let count = 0, label = "Internal"
+    let first = 1,
+      toolTip = "Also a declaration"
+    if count > 0 { title = "In a block" }
+    private(set) var stringValue = "A property"
+  }
+}
+enum More: String {
+  case b = "b",
+    paletteLabel = "paletteLabel"
+}'
 catalog "$good_catalog"
 strings_used "Close Tab" "Tab menu item."
 run
@@ -247,10 +264,17 @@ expect "and in an assignment to a field, a tooltip, a title or an attributed str
   "src/A.swift:15: .placeholderString=" "src/A.swift:18: .toolTip=" "src/A.swift:20: .title=" \
   "src/A.swift:25: NSAttributedString(string:" "src/A.swift:27: NSTextField(wrappingLabelWithString:" "src/A.swift:30: .title="
 expect "and in an assignment without a receiver, as inside a subclass" 1 "$status" "src/A.swift:33: title="
+expect "and in one after a switch case's colon or inside a block" 1 "$status" \
+  "src/A.swift:48: title=" "src/A.swift:49: title=" "src/A.swift:54: title="
 if grep -qE "A.swift:(34|35|36|37|41|42|44):" "$work/out"; then
   fail "a declaration, an enum case, a default argument and a number pass without a receiver"
 else
   pass "a declaration, an enum case, a default argument and a number pass without a receiver"
+fi
+if grep -qE "A.swift:(51|52|53|55|58|59):" "$work/out"; then
+  fail "a later binding, a binding or enum case on a continued line and a property with modifiers pass"
+else
+  pass "a later binding, a binding or enum case on a continued line and a property with modifiers pass"
 fi
 if grep -qE "A.swift:(4|5|7|11|13|16|17|21|22|23|24|26):" "$work/out"; then
   fail "a value, an empty literal, a sign, a number, a comparison and an identifier pass in AppKit"

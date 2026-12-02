@@ -231,7 +231,33 @@ appkit_patterns = re.compile(
 appkit_bare_assignment = re.compile(
     r'(?<![\w.])(?:title|stringValue|toolTip|messageText|informativeText|placeholderString|label|paletteLabel)'
     r'\s*=\s*(#*)("""|")')
-declaration_before = re.compile(r'(?:\b(?:let|var)\s+$|^\s*(?:indirect\s+)?case\b)')
+declaration_start = re.compile(
+    r'^\s*(?:@\w+\s+)*'
+    r'(?:(?:private|fileprivate|internal|public|open|static|class|final|lazy|weak|unowned|nonisolated|override)\s+)*'
+    r'(?:let|var)\b')
+enum_case_start = re.compile(r'^\s*(?:indirect\s+)?case\b')
+
+
+def in_declaration(masked, start):
+    """Whether the `name = "…"` at `start` is a binding of a let or var, or an
+    enum case's raw value, and not an assignment. The statement is read from
+    its start: the lines before that end in a comma belong to it, and it
+    begins after the last `;`, `{` or `}`. A switch's `case …:` has a colon
+    before the assignment, which an enum case's list doesn't."""
+    line_start = masked.rfind("\n", 0, start) + 1
+    statement = masked[line_start:start]
+    while line_start > 0:
+        previous_start = masked.rfind("\n", 0, line_start - 1) + 1
+        previous = masked[previous_start:line_start - 1]
+        if not previous.rstrip().endswith(","):
+            break
+        statement = previous + "\n" + statement
+        line_start = previous_start
+    statement = statement[max(statement.rfind(";"), statement.rfind("{"), statement.rfind("}")) + 1:]
+    statement = top_level(statement)
+    if declaration_start.match(statement):
+        return True
+    return bool(enum_case_start.match(statement)) and ":" not in statement
 
 
 def literal_has_letter(src, masked, hashes, delimiter, start):
@@ -316,8 +342,7 @@ for path in sorted(sources):
             call = re.sub(r"\s+", "", masked[match.start():match.end()]).rstrip('"#')
             fail(f"{shown}:{line}: {call} takes a plain literal with words in it; pass a looked-up String")
     for match in appkit_bare_assignment.finditer(masked):
-        line_start = masked.rfind("\n", 0, match.start()) + 1
-        if declaration_before.search(masked[line_start:match.start()]):
+        if in_declaration(masked, match.start()):
             continue
         if literal_has_letter(src, masked, len(match.group(1)), match.group(2), match.end()):
             line = masked.count("\n", 0, match.start()) + 1
