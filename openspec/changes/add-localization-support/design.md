@@ -23,7 +23,13 @@ See proposal.md for why, and `specs/localization/spec.md` and `specs/build-pipel
 - `xcstringstool sync` adds the strings a build's `.stringsdata` lists and drops the ones it doesn't.
 - `-NSDoubleLocalizedStrings YES` doubles every string that goes through a lookup, and leaves hard-coded text single.
 
-Not measured: anything in the real app. The fake app stayed left to right under Arabic, so whether Clair's native interface mirrors today is unknown (D11).
+**Measured in the real app**, with the test copy from `tests/probe/launch-clair.sh` during phase 1:
+- Chromium opens `-AppleLanguages (en)` and `-AppleLocale en_US` as tabs: a launch with them showed `http://(en)/` and `http://en_us/` beside its own tab. Written into Clair's preferences instead, `AppleLanguages` and `AppleLocale` set both Chromium's language and `ClairUI`'s, and a launch opens its own tab alone (D13).
+- Chromium and `ClairUI` choose the same language. With French in the catalog, `fr` and `fr-CA` showed Chromium's menus and `ClairUI` in French; `it` showed Chromium's in Italian and `ClairUI` in English; `it` then `fr` showed Chromium's in Italian and `ClairUI` in English, not French (D10).
+- Nothing in `ClairUI` mirrors under Arabic: the window, the sidebar's rows, the toolbar, Settings and the dialogs lay out as in English, and an Arabic page title reads right to left within its row (D11).
+- `xcstringstool sync` and Xcode's IDE build write the catalog byte for byte the same, plural variations and substitutions included. Neither rewrites a catalog whose entries it doesn't change, so a catalog edited by hand keeps its layout until the next change; the check compares entries, not bytes (D12).
+- Xcode compiles none of English's strings that read as their keys: `en.lproj` holds only `Localizable.stringsdict`, with English's plural forms. A lookup that finds nothing shows its key, which is the English.
+- The region's number format applies to interpolated counts: the find bar read "1 of 1,234" in English with the United States region, and "1 of 1 234" with French's.
 
 ## Goals / Non-Goals
 
@@ -44,7 +50,7 @@ Not measured: anything in the real app. The fake app stayed left to right under 
 
 ### D1. One catalog in ClairUI
 
-`native/ClairUI/Localizable.xcstrings`, picked up by the `ClairUI` folder's target membership and compiled by the target's resources phase into `ClairUI.framework/Resources/<language>.lproj`. `project.xcproj` gets `LOCALIZATION_PREFERS_STRING_CATALOGS = YES` for the project, `SWIFT_EMIT_LOC_STRINGS = YES` for `ClairUI` and `NO` for `ClairUITests`, and `STRING_CATALOG_GENERATE_SYMBOLS = NO`. `"development"` stays `"en"` and `"supported"` stays `["Base"]`, as FrontRow's project has them. Adding a language later adds its identifier to `"supported"` and its translations to the catalog.
+`native/ClairUI/Localizable.xcstrings`, picked up by the `ClairUI` folder's target membership and compiled by the target's resources phase into `ClairUI.framework/Resources/<language>.lproj` (for English, only the plural forms, in `Localizable.stringsdict`). `project.xcproj` gets `LOCALIZATION_PREFERS_STRING_CATALOGS = YES` for the project, `SWIFT_EMIT_LOC_STRINGS = YES` for `ClairUI` and `NO` for `ClairUITests`, and `STRING_CATALOG_GENERATE_SYMBOLS = NO`. `"development"` stays `"en"` and `"supported"` stays `["Base"]`, as FrontRow's project has them. Adding a language later adds its identifier to `"supported"` and its translations to the catalog.
 
 *Alternative:* a catalog for each area (pins, Spaces, import). Rejected: about 280 strings fit one file, and one file is one thing for a translator or a service to open.
 
@@ -89,29 +95,40 @@ Each sentence with a count is one lookup with the number interpolated, and the c
 
 A sentence with a name is one lookup with the name interpolated ("Delete your “\(name)” folder?"). The curly quotation marks are part of the English text, and each translation uses its language's own.
 
+Interpolated numbers are written in the region's format, as the spec asks. Where Clair formatted a count with plain interpolation before (the find bar's "1 of 3", the deletion message, the Manage Spaces row's label), English now reads "1,234" for a count of a thousand or more, where it read "1234".
+
+The Link Rules row reads "Open [match menu] [field] in [Space menu]", words around controls, which one lookup can't hold. "Open" and "in" are two lookups whose comments give the whole row, so a translation can choose its words but not their order. Two uses of the same English with different meanings get an explicit key with the English as its default value (D2): the row's "Open" (a verb, beside a folder's "Open" state) and the downloads button's "New" (an adjective, beside the + button's "New").
+
 ### D7. What isn't looked up
 
 Log messages, accessibility identifiers, `UserDefaults` keys, the import's phase identifiers, symbol names and URLs stay plain. Text from the user or from Chromium is shown as it comes: `Text(verbatim:)` in SwiftUI, a plain `String` in AppKit.
 
 ### D8. Names Clair gives
 
-`ManageSpacesDialog.newSpaceName` and `PinsLogic.newFolderName` become lookups, read when the Space or folder is made; the name is then stored like any the user typed. For imports, `ImportPlan` fills in "Imported" and "Folder" from the catalog wherever the source had no name, before the plan goes to the engine, so the engine's own English fallbacks are never reached. Task 2.6 confirms from `clair_importer.mm` which empty names reach them.
+`ManageSpacesDialog.newSpaceName` and `PinsLogic.newFolderName` become lookups, read when the Space or folder is made; the name is then stored like any the user typed. For imports, `ImportPlan.namingTheUnnamed()` fills in "Imported" and "Folder" from the catalog wherever the source had no name, before the plan goes to the engine, so the engine's own English fallbacks are never reached. `clair_importer.mm` has three: "Imported" for a profile the plan names with an empty name (`new_name`), "Imported" for a Space without a name, and "Folder" for a folder without one; the plan fills in all three, the favorites' folders included. The Arc and Dia readers also name a Space or folder that had none, "Space" and "Folder", and those are lookups too. The engine's other English names, the skipped items it reports ("History", "Icons", "Import"), never show: the summary doesn't list skipped items.
 
 *Alternative:* translate in the engine. Rejected: it has no access to the catalog.
 
 ### D9. Menus by command, not title
 
-`SpacesMenu.install` finds the View menu as the top-level menu that holds View's Hide Sidebar item, by the item's tag (`kClairHideSidebarTag`, which D14 moves into `ClairHost.h`; until phase 2 lands, by its `toggleSidebar:` action, as `MainMenuTitles.addToolbarItem` does). The titles `MainMenuTitles` gives Chromium's items ("Open Location Bar", "Manage Bookmarks") become lookups. In a language the catalog lacks they stay English, as now.
+`SpacesMenu.install` finds the View menu by its top-level item's command tag, `IDC_VIEW_MENU`, as `PinsMenu` and `SplitMenu` already do (`PinsMenu.viewMenuTag`). It doesn't depend on the Hide Sidebar item, which phase 2 moves from the engine to `ClairUI` (D14). Phase 1 found three more places that read Chromium's English titles, and they find their items by command tag too:
+- `AboutWindowController.install`, which points About Clair at Clair's window: `IDC_ABOUT`. In another language, About Clair opened Chromium's settings page.
+- `ExtensionsMenu.install`, which goes before Window: `IDC_WINDOW_MENU` (`TabsMenu.windowMenuTag`) when `NSApp.windowsMenu` isn't set.
+- `ImportMenu.insertionIndex`, which goes after Import Bookmarks and Settings… or Clear Browsing Data… or Settings…: `IDC_IMPORT_SETTINGS`, `IDC_CLEAR_BROWSING_DATA` and `IDC_OPTIONS`.
+
+`PinMenus.pinnedItems` found its Move to Space item by its English title; it finds it by its command. The titles `MainMenuTitles` gives Chromium's items ("Open Location Bar", "Manage Bookmarks") become lookups. In a language the catalog lacks they stay English, as now.
 
 ### D10. The language is the main bundle's
 
-Nothing is built for choosing the language: Foundation gives the framework the main bundle's language when it has it, and English otherwise (measured). Chromium is expected to take its own language from the main bundle's choice too, so the two agree; that part wasn't measured, and task 4.3 confirms it in the real app.
+Nothing is built for choosing the language: Foundation gives the framework the main bundle's language when it has it, and English otherwise (measured). Chromium takes its own language from the main bundle's choice too, so the two agree (measured in task 4.3).
 
 When languages are added, their identifiers are Xcode's, which Foundation matches to Chromium's folder names: `zh-Hans` for `zh_CN`, `zh-Hant` for `zh_TW`, `pt-BR` for `pt_BR`. `fr` and `es` also serve `fr_CA` and `es_419`.
 
 ### D11. Left to right
 
 Task 4.2 launches the test copy under Arabic and looks. If any `ClairUI` window or view mirrors, `ClairUI` pins itself left to right at its roots: `userInterfaceLayoutDirection = .leftToRight` on each window's content view and the `\.layoutDirection` environment on each hosting view. Text keeps its natural direction, so an Arabic page title still reads right to left inside its row. If nothing mirrors, no code is added and the spec's requirement already holds.
+
+Task 4.2 found nothing mirrored (see "Measured in the real app"), so phase 1 adds no code for it.
 
 Chromium's own menus and pages stay in Chromium's direction.
 
@@ -121,11 +138,11 @@ Chromium's own menus and pages stay in Chromium's direction.
 
 `scripts/check-localization.sh`, with its `*.test.sh`, run by `ci.yml`'s native layer job after the build:
 1. **Bundle.** Every `String(localized:`, `AttributedString(localized:`, `LocalizedStringResource(` and `Text("` in `native/ClairUI` has `bundle: #bundle` among its arguments, also when the call spans lines.
-2. **Literals.** No `Button("`, `Label("`, `Toggle("`, `TextField("`, `Picker("`, `Section("`, `Menu("`, `.help("`, `.accessibilityLabel("`, `NSMenuItem(title: "` or `NSMenu(title: "` takes a plain literal. `Text(verbatim:)` and an empty literal pass.
-3. **Sync.** It copies the catalog, runs `xcstringstool sync` on the copy with the build's `.stringsdata`, and fails when the copy differs from the committed catalog, naming the strings added or removed.
+2. **Literals.** No `Button("`, `Label("`, `Toggle("`, `TextField("`, `SecureField("`, `Picker("`, `Section("`, `Menu("`, `Link("`, `LabeledContent("`, `.help("`, `.accessibilityLabel("`, `.accessibilityHint("`, `.accessibilityValue("`, `.navigationTitle("`, Clair's `.tooltip("`, `.setAccessibilityLabel("`, `.setAccessibilityHelp("`, `NSMenuItem(title: "` or `NSMenu(title: "` takes a plain literal. `Text(verbatim:)` and an empty literal pass. The list adds the forms Clair's views use beyond the first list's.
+3. **Sync.** It copies the catalog, runs `xcstringstool sync` on the copy with the build's `.stringsdata`, and compares the copy's entries with the committed catalog's. It names each string the source uses that the catalog lacks, each string the catalog has that the source doesn't use (which sync removes, or marks `stale` when it has localizations), and each entry that differs, such as a comment changed in the source. It compares entries, not bytes, so a catalog laid out by hand passes. `--write` syncs the committed catalog itself first, as an Xcode build in the IDE does.
 4. **Comments.** Every entry in the catalog has a comment.
 
-A missing translation fails none of them. `scripts/check-localization.allow` lists the source files not converted yet, which checks 1 and 2 skip; it shrinks as groups 2 and 3 land and is deleted at the end of phase 1. Phase 1's project also turns on `CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED`, as FrontRow does.
+A missing translation fails none of them. While phase 1 converted the files, `scripts/check-localization.allow` listed the ones not converted yet, which checks 1 and 2 skipped; phase 1 deleted it with its handling once every file was converted. It couldn't keep checks 3 and 4 green on its own, because the build extracts an unconverted view's `Text("…")` literals too, with no comment. Phase 1's project also turns on `CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED`, as FrontRow does.
 
 The script is `/bin/bash` 3.2 with the BSD userland, as the repository's scripts are. It reads the catalog's JSON with what macOS and the hosted runner already have, adding no package: `plutil` lists the keys, but its key paths split on the periods many keys contain, so reading an entry's comment needs the system's Python, which `tests/runtime` already uses.
 
@@ -134,14 +151,11 @@ The script is `/bin/bash` 3.2 with the BSD userland, as the repository's scripts
 ### D13. Tests in English
 
 - **Unit tests.** `ClairUI.xcscheme`'s test action sets the language to English and the region to the United States.
-- **Runtime suite.** `Harness.launchArguments` adds `-AppleLanguages (en)` and `-AppleLocale en_US`. Chromium reads its language from the same preference, so its menus are English too, which the suite's menu lookups already assume.
-- **Probe.** `tests/probe/launch-clair.sh` passes the same by default and takes `--language <id>` for another.
+- **Runtime suite and probe.** English and the United States region for every launch, through Clair's preferences, `AppleLanguages (en)` and `AppleLocale en_US`. Chromium reads its language from the same preference, so its menus are English too, which the suite's menu lookups already assume. The probe's `tests/probe/launch-clair.sh` takes `--language <id>[,<id>]…` for other languages, in order, with the first one's region.
 
-Chromium opens a command-line argument it doesn't know as a URL. If `(en)` or `en_US` opens a tab, neither launch path passes the arguments, and each sets both `AppleLanguages` and `AppleLocale` in Clair's preferences instead, so the region is fixed as well as the language:
-- The runtime suite's `run.sh` writes them before the suite; it already owns those preferences on the machine it runs on.
-- The probe's test copy has Clair's bundle identifier, so its preferences are the owner's own Clair's. `launch-clair.sh` therefore saves the two values that were there, writes the launch's language and region, waits until the test copy has started, and puts the saved values back, so only that launch reads them.
-
-Task 1.5 settles which route both use.
+The first plan passed them as launch arguments, `-AppleLanguages (en)` and `-AppleLocale en_US`. Chromium opens a command-line argument it doesn't know as a URL, and task 1.5 found that it does open `(en)` and `en_US` as tabs, so both launch paths use the preferences, which fix the region as well as the language:
+- The runtime suite's `Harness.setEnglish()` writes them before each launch, in `Browser.start`. Not `run.sh` before the suite, as planned: `Harness.reset()` deletes Clair's preferences before and after each test, so a value written once wouldn't last. The suite already owns those preferences on the machine it runs on. `AppTests.testFirstLaunchOpensOnlyItsOwnTabInEnglish` checks that a first launch has one page and English menus.
+- The probe's test copy has Clair's bundle identifier, so its preferences are the owner's own Clair's. `launch-clair.sh` therefore saves the values that were there, writes the launch's language and region, waits until the test copy has started, and puts the saved values back, or removes them when there were none, so only that launch reads them. Its `--double-strings` sets `NSDoubleLocalizedStrings` the same way, for task 4.1's pass, since `-NSDoubleLocalizedStrings YES` would open `YES` as a tab.
 
 ### D14. Phase 2: ClairUI makes the Hide Sidebar item
 
@@ -153,15 +167,16 @@ Task 1.5 settles which route both use.
 
 ### D15. Order of conversion
 
-Phase 1 converts by area, logic files and menus first (group 2), then views (group 3). A sidebar view that `migrate-sidebar-to-appkit` hasn't rewritten yet is converted as it stands; whichever of the two changes' pull requests lands second rebases over the other, and the allowlist (D12) keeps the merge gate green in between. The catalog is one JSON file, so two pull requests that both add strings conflict in it. Resolve by keeping both sides' entries, with their comments and plural variations, then running the sync from D12 to drop what neither side's source uses. Taking one side alone would lose what the other wrote only in the catalog, such as English's plural forms, which the sync can't bring back.
+Phase 1 converts by area, logic files and menus first (group 2), then views (group 3). A sidebar view that `migrate-sidebar-to-appkit` hasn't rewritten yet is converted as it stands; whichever of the two changes' pull requests lands second rebases over the other. Phase 1 landed as one pull request, with every file converted, so no allowlist remains (D12). The catalog is one JSON file, so two pull requests that both add strings conflict in it. Resolve by keeping both sides' entries, with their comments and plural variations, then running the sync from D12 to drop what neither side's source uses. Taking one side alone would lose what the other wrote only in the catalog, such as English's plural forms, which the sync can't bring back.
 
 ## Risks / Trade-offs
 
 - **Rewording English drops its translations.** → Accepted with D2. Once languages exist, the sync check shows a reworded string as one removed and one added, so the loss is visible in the pull request.
 - **The bundle check is pattern matching and may miss a form.** → The analyzer setting catches some; task 4.1's doubled-strings pass catches the rest before any language ships, and is worth repeating before the first one does.
 - **Longer text clips.** German runs about 30% longer than English, and the sidebar, the toolbar and the dialogs' buttons have fixed sizes in places. → Task 4.1 fixes what clips at double length or records it in `docs/native-window.md`.
-- **`xcstringstool sync` may format the catalog differently from Xcode's editor**, making the sync check fail on formatting alone. → Task 1.3 compares both on the first catalog; if they differ, the check compares the entries, not the bytes.
-- **`-AppleLanguages` may open a stray tab.** → D13's fallback.
+- **`xcstringstool sync` may format the catalog differently from Xcode's editor**, making the sync check fail on formatting alone. → Measured the same, byte for byte (task 1.3), and the check compares entries anyway.
+- **`-AppleLanguages` may open a stray tab.** → It does (task 1.5); D13's fallback is the route.
+- **A plural string under `NSDoubleLocalizedStrings`** reads as its format, `#@value@ %#@value@`, in the doubled-strings pass. → Expected: Foundation doubles the format, not the result. The same string reads normally without it.
 - **Under a right-to-left system language Chromium's menus and pages are mirrored and `ClairUI` isn't.** → Accepted: it is the consequence of not supporting right to left, and is no worse than today.
 - **Two changes edit the same views.** → D15.
 
@@ -173,3 +188,4 @@ Phase 1 merges first and ships with the next release; English users see nothing 
 
 - Which languages and variants to add first, and whether Traditional Chinese and the Portuguese of Portugal are among them. Nothing here depends on the answer.
 - Whether `scripts/release-preflight.sh` should report each language's untranslated count once a language exists. It has nothing to report until then.
+- The engine holds more English than this design listed, found in task 4.1: Bookmarks › "Bookmark This Page…" and "Edit Bookmark…", which `clair_native_window.mm` sets on Chromium's item, and the first Space's name "Home" (`ClairSpaceStore::kFirstSpaceName`). Like Hide Sidebar, they need an engine change: phase 2 or a follow-up change decides which.
