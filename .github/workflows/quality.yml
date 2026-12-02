@@ -6,11 +6,18 @@
 # quality-failure issue, and a later pass closes it. No release ships without
 # these passing.
 #
-# A push to main skips the suite when a passed run already covers it
-# (scripts/find-quality-pass.sh): a run on a commit with the same file tree, such
-# as the branch run before a squash merge of an up-to-date branch, or, for a
-# documentation-only push, a run that covers its parent. The run then counts as
-# a pass.
+# They run in main's merge queue, called by ci.yml for each merge group, so a
+# pull request merges only if they pass on the commit that lands
+# (run-quality-in-merge-queue). They also run on each push to main, and can be
+# started by hand on any branch; release.yml calls them when no passed run
+# covers its commit.
+#
+# A merge group or a push to main skips the suite when a passed run already
+# covers it (scripts/find-quality-pass.sh): a run on a commit with the same file
+# tree, such as the merge group's own run once it lands on main, or the branch
+# run before a squash merge of an up-to-date branch, or, for a
+# documentation-only change, a run that covers its parent. The run then counts
+# as a pass.
 name: Quality
 
 on:
@@ -33,6 +40,13 @@ on:
 permissions:
   contents: read
 
+# A newer run started by hand on a branch cancels the older one. Every other
+# run (on main, in the merge queue, or in a release) has a group of its own, so
+# nothing cancels it.
+concurrency:
+  group: quality-${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 env:
   # Where engines are published (engine.yml) and read.
   ENGINE_REPO: clairbrowser/engine
@@ -40,7 +54,7 @@ env:
 jobs:
   lookup:
     name: Look for a passed run that covers the commit
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'merge_group' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -96,6 +110,7 @@ jobs:
               -only-testing:ClairRuntimeTests/CommandBarTests
               -only-testing:ClairRuntimeTests/SpacesTests
               -only-testing:ClairRuntimeTests/EngineTextTests
+              -only-testing:ClairRuntimeTests/BookmarksTests
           - shard: profiles
             name: 2
             tests: >-
@@ -126,6 +141,7 @@ jobs:
               -skip-testing:ClairRuntimeTests/SpacesTests
               -skip-testing:ClairRuntimeTests/EngineTextTests
               -skip-testing:ClairRuntimeTests/TabAutoCloseTests
+              -skip-testing:ClairRuntimeTests/BookmarksTests
     steps:
       - name: Check out
         uses: actions/checkout@v7
