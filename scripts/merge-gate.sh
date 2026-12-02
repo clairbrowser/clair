@@ -1,7 +1,7 @@
 #!/bin/bash
 # The merge gate's verdict: the Merge gate job in ci.yml runs it after every
 # other job of the gate, whatever their results, and passes only if this does
-# (build-pipeline spec, "Fast merge gate"). GitHub counts a skipped required
+# (build-pipeline spec, "Merge gate verdict"). GitHub counts a skipped required
 # check as passed, and a job is skipped when a job it needs fails, so the gate
 # accepts a skipped job only where skipping is intended:
 #

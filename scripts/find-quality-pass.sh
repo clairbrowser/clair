@@ -78,7 +78,8 @@ for (( step = 0; step <= max_walk; step++ )); do
     fi
   done <<<"$passed"
   parent="$(git rev-parse --verify --quiet "$commit^1")" || break
-  changed="$(git diff --name-only "$parent" "$commit")" || break
+  # Without renames, so a commit moving code into docs/ lists the code path.
+  changed="$(git diff --name-only --no-renames "$parent" "$commit")" || break
   "$docs_only" <<<"$changed" || break
   commit="$parent"
 done

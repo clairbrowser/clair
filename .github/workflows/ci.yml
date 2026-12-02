@@ -67,7 +67,8 @@ jobs:
           esac
           docs_only=false
           if [[ "$range" =~ ^[0-9a-f]{40}\.\.\.?[0-9a-f]{40}$ && "$range" != 0000000000000000000000000000000000000000* ]]; then
-            git diff --name-only "$range" >"$RUNNER_TEMP/changed.txt"
+            # Without renames, so moving code into docs/ lists the code path.
+            git diff --name-only --no-renames "$range" >"$RUNNER_TEMP/changed.txt"
             echo "::group::Changed files"
             cat "$RUNNER_TEMP/changed.txt"
             echo "::endgroup::"
@@ -199,10 +200,11 @@ jobs:
           exit "$failures"
 
   # engine-update.yml and engine-update-status.yml run their scripts on
-  # ubuntu-latest, with GNU tools and mawk, so their tests run there too. Not a
-  # required check (automate-engine-updates D1).
+  # ubuntu-latest, with GNU tools and mawk, so their tests run there too, as do
+  # those of the scripts this workflow's and quality.yml's Linux jobs run. Not
+  # part of the Merge gate (automate-engine-updates D1).
   engine-update-scripts:
-    name: Engine update script tests (Linux)
+    name: Linux script tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -214,7 +216,8 @@ jobs:
       - name: Run the tests
         run: |
           failures=0
-          for test in scripts/engine-update.test.sh scripts/engine-update-status.test.sh; do
+          for test in scripts/engine-update.test.sh scripts/engine-update-status.test.sh \
+            scripts/docs-only.test.sh scripts/merge-gate.test.sh scripts/find-quality-pass.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done

@@ -56,7 +56,7 @@ The run on each push to `main` stays. Once the queue lands a merge group, that r
 
 `scripts/docs-only.sh` reads changed paths and exits 0 when each is under `openspec/`, `docs/` or `.changes/`, or is Markdown at the repository root. `find-quality-pass.sh` calls it in place of its own copy of the rule.
 
-`ci.yml`'s `Changes` job (Linux) diffs what the change adds to its base: for a pull request, its base commit to its head through their merge base; for a merge group, `base_sha..head_sha`; for a push, `before..sha`. It outputs `docs_only=true` only when the script says so. The macOS jobs run `if: !cancelled() && needs.changes.outputs.docs_only != 'true'`, so when `Changes` fails they run rather than skip. The engine jobs don't depend on it: a documentation-only change keeps its key, so they finish at once on Linux.
+`ci.yml`'s `Changes` job (Linux) diffs what the change adds to its base: for a pull request, its base commit to its head through their merge base; for a merge group, `base_sha..head_sha`; for a push, `before..sha`. It lists them with `--no-renames`, as `find-quality-pass.sh` does, since a rename otherwise shows only its new path, and moving code into `docs/` would read as documentation. It outputs `docs_only=true` only when the script says so. The macOS jobs run `if: !cancelled() && needs.changes.outputs.docs_only != 'true'`, so when `Changes` fails they run rather than skip. The engine jobs don't depend on it: a documentation-only change keeps its key, so they finish at once on Linux.
 
 ### D5. Lint on Linux
 
@@ -80,7 +80,7 @@ shellcheck, actionlint, `openspec validate`, the Changie check and the appcast's
 ### D7. Order of the switch
 
 1. This change merges with the queue off. Pull requests and pushes behave as today, except that documentation-only changes skip the macOS jobs and lint runs on Linux. `main`'s quality coverage is unchanged: every push runs `quality.yml` with its lookup.
-2. The owner replaces the three required job names with `Merge gate` (GitHub Actions as the source), keeping `CodeRabbit`. `Merge gate` reports on every pull request opened or updated after step 1.
+2. Right after step 1, before any other pull request merges, the owner replaces the three required job names with `Merge gate` (GitHub Actions as the source), keeping `CodeRabbit`. Between the two steps, `Lint` runs but no required check covers it, so nothing else merges in that window. `Merge gate` reports on every pull request opened or updated after step 1.
 3. The owner adds the merge queue rule to `main`'s ruleset: squash, build concurrency 1, every entry passing its required checks (`ALLGREEN`), and a status check timeout of 90 minutes (a merge group takes about 30 minutes, plus waiting for macOS runners). The group sizes keep GitHub's defaults, 1 to 5 with a 5-minute wait: with one build at a time, a group never waits for another.
 4. The first queued pull request verifies the `merge_group` path: `Merge gate` and `CodeRabbit` report on the merge group commit, the quality checks run there, the queue merges, and the push run on `main` finds the merge group's pass. If `CodeRabbit` doesn't report there, the owner removes it from the required checks: the ruleset still requires an approving review and resolved threads.
 
@@ -93,4 +93,4 @@ Steps 2 and 3 can be one edit of the ruleset. The deploy key and organization ad
 - [The push run on `main` might start before the merge group's run is listed as successful] → Its lookup then finds nothing and the suite runs again on `main`: slower, never wrong. The queue merges only after `Merge gate`, the run's last job, has passed.
 - [A cancelled or failed `Changes` job] → The macOS jobs run anyway, and `Merge gate` fails.
 - [`CodeRabbit`'s pass on a merge group isn't a review] → The review happened on the pull request, which the ruleset requires before queuing.
-- [`Script tests and lint` no longer lints] → Until step 2, a lint failure shows as a failed `Lint` job and `Merge gate` but doesn't block merging by itself; step 2 closes that gap. A follow-up renames the job once the ruleset no longer names it.
+- [`Script tests and lint` no longer lints] → Until step 2, a lint failure shows as a failed `Lint` job and `Merge gate` but doesn't block merging by itself, so step 2 follows step 1 before anything else merges. Keeping the lint in a required job instead would mean either a Mac for lint again or a macOS job waiting on `Lint`, and neither would cover a documentation-only pull request, whose macOS jobs are skipped. A follow-up renames the job once the ruleset no longer names it.

@@ -34,6 +34,11 @@ docs_1="$(commit "docs 1" docs/guide.md)"
 code_2="$(commit "code 2" native/app.swift)"
 docs_2="$(commit "docs 2" openspec/specs/a/spec.md .changes/unreleased/x.yaml CHANGELOG.md)"
 code_md="$(commit "code md" native/README.md)"
+# Moves code into docs/: only the new path is documentation.
+mkdir -p "$repo/docs"
+git -C "$repo" mv native/README.md docs/moved.md
+git -C "$repo" commit -q -m "move code to docs"
+moved="$(git -C "$repo" rev-parse HEAD)"
 # A branch commit with code_1's tree, as a squash merge has its branch's tree.
 branch_1="$(git -C "$repo" commit-tree "$(git -C "$repo" rev-parse "$code_1^{tree}")" -m branch)"
 
@@ -129,6 +134,10 @@ check_out "it prints the code commit's run" "$(url 2)"
 # Markdown outside the root and the documentation folders is not.
 FAKE_RUNS="$(listed "$docs_2" 3)" run --commit "$code_md"
 check_exit "Markdown in a code folder isn't documentation" 1 $?
+
+# A move out of a code folder into docs/ isn't documentation-only.
+FAKE_RUNS="$(listed "$code_md" 3)" run --commit "$moved"
+check_exit "moving a code file into docs/ isn't documentation-only" 1 $?
 
 # The newest covering run wins, and each run's commit is read once.
 FAKE_RUNS="$(listed "$code_1" 5; listed "$branch_1" 4; listed "$code_1" 3)" run --commit "$docs_1"
