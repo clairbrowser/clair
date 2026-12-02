@@ -137,7 +137,11 @@ The script is `/bin/bash` 3.2 with the BSD userland, as the repository's scripts
 - **Runtime suite.** `Harness.launchArguments` adds `-AppleLanguages (en)` and `-AppleLocale en_US`. Chromium reads its language from the same preference, so its menus are English too, which the suite's menu lookups already assume.
 - **Probe.** `tests/probe/launch-clair.sh` passes the same by default and takes `--language <id>` for another.
 
-Chromium opens a command-line argument it doesn't know as a URL. If `(en)` opens a tab, the runtime suite's `run.sh` writes `AppleLanguages` into Clair's preferences instead; it already owns them on the machine it runs on. Task 1.5 settles which.
+Chromium opens a command-line argument it doesn't know as a URL. If `(en)` opens a tab, neither launch path passes the arguments, and each sets `AppleLanguages` in Clair's preferences instead:
+- The runtime suite's `run.sh` writes it before the suite; it already owns those preferences on the machine it runs on.
+- The probe's test copy has Clair's bundle identifier, so its preferences are the owner's own Clair's. `launch-clair.sh` therefore saves the value that was there, writes the launch's language, waits until the test copy has started, and puts the saved value back, so only that launch reads it.
+
+Task 1.5 settles which route both use.
 
 ### D14. Phase 2: ClairUI makes the Hide Sidebar item
 
@@ -149,7 +153,7 @@ Chromium opens a command-line argument it doesn't know as a URL. If `(en)` opens
 
 ### D15. Order of conversion
 
-Phase 1 converts by area, logic files and menus first (group 2), then views (group 3). A sidebar view that `migrate-sidebar-to-appkit` hasn't rewritten yet is converted as it stands; whichever of the two changes' pull requests lands second rebases over the other, and the allowlist (D12) keeps the merge gate green in between. The catalog is one JSON file, so two pull requests that both add strings conflict in it: resolve by taking either side and running the sync from D12.
+Phase 1 converts by area, logic files and menus first (group 2), then views (group 3). A sidebar view that `migrate-sidebar-to-appkit` hasn't rewritten yet is converted as it stands; whichever of the two changes' pull requests lands second rebases over the other, and the allowlist (D12) keeps the merge gate green in between. The catalog is one JSON file, so two pull requests that both add strings conflict in it. Resolve by keeping both sides' entries, with their comments and plural variations, then running the sync from D12 to drop what neither side's source uses. Taking one side alone would lose what the other wrote only in the catalog, such as English's plural forms, which the sync can't bring back.
 
 ## Risks / Trade-offs
 
