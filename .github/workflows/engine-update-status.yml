@@ -42,7 +42,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.ENGINE_UPDATE_APP_ID }}
+          client-id: ${{ vars.ENGINE_UPDATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.ENGINE_UPDATE_APP_PRIVATE_KEY }}
           permission-pull-requests: write
 

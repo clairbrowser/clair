@@ -33,14 +33,14 @@ jobs:
     name: Engine update pull request
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Holds the App's ID and private key; limited to main.
+    # Holds the App's client ID and private key; limited to main.
     environment: engine-update
     steps:
       - name: Get the App's token
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.ENGINE_UPDATE_APP_ID }}
+          client-id: ${{ vars.ENGINE_UPDATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.ENGINE_UPDATE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
