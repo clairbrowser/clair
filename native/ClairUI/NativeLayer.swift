@@ -43,6 +43,8 @@ final class NativeLayer {
   private(set) var splitMenu: SplitMenu?
   /// The Tabs menu (add-tab-switcher-and-tabs-menu D5).
   private(set) var tabsMenu: TabsMenu?
+  /// View › Hide Sidebar's target (add-localization-support D14).
+  let sidebarMenu = SidebarMenuTarget()
   /// View › Hide Toolbar's target (add-page-toolbar D8).
   let toolbarMenu = ToolbarMenuTarget()
   /// Clair › Import from Another Browser… (add-browser-import D9).
@@ -70,13 +72,6 @@ final class NativeLayer {
     let importMenu = ImportMenu(host: host)
     importMenu.install(in: NSApp.mainMenu)
     self.importMenu = importMenu
-    // The engine adds View › Hide Sidebar once this start returns, and Hide
-    // Toolbar goes after it.
-    DispatchQueue.main.async { [toolbarMenu] in
-      if MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu) == nil {
-        NativeLayer.logger.error("The View menu has no Hide Sidebar; View › Hide Toolbar isn't added")
-      }
-    }
     let extensionsMenu = ExtensionsMenu()
     extensionsMenu.install(in: NSApp.mainMenu)
     self.extensionsMenu = extensionsMenu
@@ -90,6 +85,12 @@ final class NativeLayer {
     let splitMenu = SplitMenu()
     splitMenu.install(in: NSApp.mainMenu)
     self.splitMenu = splitMenu
+    // Hide Sidebar, then Hide Toolbar, at the top of the View menu, above
+    // the pins' and split view's items.
+    if MainMenuTitles.addSidebarItem(to: NSApp.mainMenu, target: sidebarMenu) == nil {
+      NativeLayer.logger.error("The main menu has no View menu; View › Hide Sidebar and Hide Toolbar aren't added")
+    }
+    MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
     // add-tab-switcher-and-tabs-menu D5: in place of Chromium's Tab menu,
     // which the engine deleted.
     let tabsMenu = TabsMenu()

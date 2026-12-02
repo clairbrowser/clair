@@ -1574,7 +1574,6 @@ final class FakeBrowser: NSObject, ClairBrowser {
 /// A `ClairWindow` test double that records what Chromium tells it.
 final class RecordingWindow: NSObject, ClairWindow {
   let pageContainerView = NSView()
-  var isSidebarHidden = false
   var opensPeekOnShiftClick = true
   var opensPeekForOtherSites = true
   private(set) var calls: [String] = []
@@ -1588,7 +1587,6 @@ final class RecordingWindow: NSObject, ClairWindow {
   func devToolsDidChange() { calls.append("devtools") }
   func showQuitConfirmation() { calls.append("quit?") }
   func showCommandBar(mode: CommandBarMode) { calls.append("commandBar \(mode.rawValue)") }
-  func toggleSidebar() { isSidebarHidden.toggle() }
   func showFind(text: String) { calls.append("find \(text)") }
   func hideFind() { calls.append("hideFind") }
   func findResultDidChange(_ result: FindResult) { calls.append("findResult \(result.activeMatch)/\(result.matchCount)") }
