@@ -207,23 +207,27 @@ move_runner() {
 # absolute paths, which now name the old folder. When that folder was in a home
 # folder the account can't enter, ninja stops with "Permission denied" where a
 # missing file would only rerun the action. Without its dependency file ninja
-# reruns the action, so the next engine build stays incremental.
+# reruns the action, so the next engine build stays incremental. cargo's
+# dependency files under out/ go too; it rebuilds what it can't find.
+#
+# The workspace holds what third-party build code wrote, and this runs as root,
+# so find deletes what it matched itself: no pathname passes through a pipe,
+# where one with a newline in it would read as two.
 forget_old_folder() {
-  local out file dropped=0 logged=false
+  local out count dropped=0 records=0
   for out in "$folder"/_work/*/*/build/src/out; do
     [[ -d "$out" ]] || continue
-    while IFS= read -r file; do
-      sudo rm -f "$file"
-      dropped=$((dropped + 1))
-    done < <(sudo find "$out" -type f -name '*.d' -exec grep -lF -- "$from/" {} + 2>/dev/null)
+    count="$(sudo find "$out" -type f -name '*.d' -exec grep -qF -- "$from/" {} \; -delete -print0 |
+      tr -cd '\0' | wc -c | tr -d ' ')"
+    dropped=$((dropped + count))
     # ninja's own records can't be repaired a file at a time.
-    while IFS= read -r file; do
-      echo "ninja's ${file##*/} in ${file%/*} names the old folder"
-      logged=true
-    done < <(sudo find "$out" -type f \( -name .ninja_deps -o -name .ninja_log \) -exec grep -lF -- "$from/" {} + 2>/dev/null)
+    count="$(sudo find "$out" -type f \( -name .ninja_deps -o -name .ninja_log \) \
+      -exec grep -qF -- "$from/" {} \; -print0 | tr -cd '\0' | wc -c | tr -d ' ')"
+    records=$((records + count))
   done
   echo "removed $dropped dependency file(s) that named $from; ninja reruns their actions"
-  if [[ "$logged" == true ]]; then
+  if ((records > 0)); then
+    echo "ninja's own records (.ninja_deps, .ninja_log) name the old folder too"
     echo "compile the first engine from scratch: gh workflow run engine.yml -f ref=<branch> -f clean=true (docs/runner.md)"
   fi
 }

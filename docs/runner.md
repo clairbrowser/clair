@@ -51,7 +51,7 @@ The workspace's own paths are relative, with one exception that the move takes c
 
 If ninja's own records (`.ninja_deps`, `.ninja_log`) name the old folder, the script says so. Only then compile the first engine from scratch, with `gh workflow run engine.yml -f ref=<branch> -f clean=true` (about 4 hours), for a branch whose engine isn't published yet: a run whose key is published stops before building, `clean` or not (see "Rebuilding a published engine" in [building.md](building.md#the-engines-repository)).
 
-After a runner was moved by hand, `runner-check.yml` lists the dependency files that name a folder outside the workspace; delete them.
+After a runner was moved by hand, `runner-check.yml` lists the dependency files that name a path outside the workspace the runner can't reach; delete them. It can't know the old folder, so look for it in ninja's records yourself, from the workspace: `grep -a -c -F '<old folder>/' build/src/out/Default/.ninja_deps build/src/out/Default/.ninja_log`. If either names it, compile the first engine from scratch as above.
 
 | Option | Default | |
 |---|---|---|

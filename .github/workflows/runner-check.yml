@@ -129,22 +129,25 @@ jobs:
               fail "The tree's Node or npm doesn't run ($node_bin); build.sh's configure stage needs both"
             fi
             # ninja reads the dependency files in the build output on every run,
-            # and stops with "Permission denied" when one names a folder this
+            # and stops with "Permission denied" when one names a path this
             # account can't enter, as after a runner was moved out of a home
             # folder by hand (docs/runner.md). Without the file, ninja reruns
-            # the action that wrote it.
+            # the action that wrote it. A path outside the workspace that
+            # exists, such as the SDK's, is fine.
             stale=0
-            while IFS= read -r depfile; do
-              # grep -c exits 1 on a count of 0, and the step's shell has -e.
-              outside="$(grep -a -o '/Users/[^ ]*' "$depfile" | grep -cvF "$GITHUB_WORKSPACE/" || true)"
+            while IFS= read -r -d '' depfile; do
+              outside=0
+              while IFS= read -r path; do
+                [[ "$path" == "$GITHUB_WORKSPACE"/* || -e "$path" ]] || outside=$((outside + 1))
+              done < <(grep -a -o -E '(^|[ :])/[^ \\:]+' "$depfile" | sed -E 's/^[ :]//' | sort -u)
               if (( outside > 0 )); then
-                echo "$depfile"
+                printf '%s\n' "$depfile"
                 stale=$((stale + 1))
               fi
-            done < <(find "$src/out" -type f -name '*.d' -exec grep -l -a '/Users/' {} + 2>/dev/null)
+            done < <(find "$src/out" -type f -name '*.d' -print0 2>/dev/null)
             (( stale == 0 )) ||
-              fail "$stale dependency file(s) in the build output name a folder outside the workspace; delete them (docs/runner.md)"
-            echo "Dependency files naming a folder outside the workspace: $stale"
+              fail "$stale dependency file(s) in the build output name a path outside the workspace that isn't reachable; delete them (docs/runner.md)"
+            echo "Dependency files naming an unreachable path outside the workspace: $stale"
           else
             echo "No prepared engine tree at $src"
           fi
