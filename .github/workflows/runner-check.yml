@@ -135,6 +135,9 @@ jobs:
             # the action that wrote it. A path outside the workspace that
             # exists, such as the SDK's, is fine.
             stale=0
+            # Stands in for an escaped space while a file is split into paths.
+            # A literal byte, since not every sed reads \x01 in a replacement.
+            escaped_space=$'\001'
             if [[ -d "$src/out" ]]; then
               # A scan that fails must not read as "none found".
               list="$RUNNER_TEMP/depfiles"
@@ -150,8 +153,8 @@ jobs:
                 # escapes it, and a target ends in a colon.
                 while IFS= read -r path; do
                   [[ "$path" == "$GITHUB_WORKSPACE"/* || -e "$path" ]] || outside=$((outside + 1))
-                done < <(sed -e 's/\\ /\x01/g' "$depfile" | tr '[:blank:]' '\n' | grep -a '^/' |
-                         sed -e 's/:$//' | tr '\001' ' ' | sort -u)
+                done < <(sed -e "s/\\\\ /$escaped_space/g" "$depfile" | tr '[:blank:]' '\n' | grep -a '^/' |
+                         sed -e 's/:$//' | tr "$escaped_space" ' ' | sort -u)
                 if (( outside > 0 )); then
                   printf '%s\n' "$depfile"
                   stale=$((stale + 1))
