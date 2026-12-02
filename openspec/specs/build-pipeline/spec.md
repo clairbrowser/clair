@@ -249,7 +249,7 @@ After each merge gate run on the engine update pull request's head commit, the p
 - **THEN** the pull request's state and comment do not change
 
 ### Requirement: Merge gate keeps the native layer's text translatable
-The merge gate SHALL fail a pull request when text in the native layer can't be translated: a string looked up outside the native layer's own catalog, a view that shows literal text without the catalog, a string without a comment for translators, or a catalog that doesn't list exactly the strings the source uses. It SHALL NOT fail because a string lacks a translation.
+The merge gate SHALL fail a pull request when text in the native layer can't be translated: a string looked up outside the native layer's own catalog, a view that shows literal text without the catalog, a string without a comment for translators, or a catalog that doesn't list exactly the strings the source uses. It SHALL NOT fail because a string lacks a translation, or for text a view marks as shown verbatim, the form for text that isn't Clair's.
 
 #### Scenario: A lookup that would miss the catalog
 - **WHEN** a pull request adds a string lookup that doesn't name the native layer's own bundle
@@ -270,6 +270,10 @@ The merge gate SHALL fail a pull request when text in the native layer can't be 
 #### Scenario: A string without a comment
 - **WHEN** a pull request adds a string with no comment for translators
 - **THEN** the merge gate fails and names the string
+
+#### Scenario: Text marked as shown verbatim
+- **WHEN** a pull request shows text through the form reserved for text that isn't Clair's, such as a page's title or a separator sign
+- **THEN** the merge gate passes without examining the text
 
 #### Scenario: An untranslated string
 - **WHEN** the catalog has French and a pull request adds a string with a comment and no French translation
