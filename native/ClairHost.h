@@ -1605,6 +1605,26 @@ NS_SWIFT_NAME(ClairWindow)
 
 @end
 
+// Text Clair wrote that Chromium shows or stores. ClairUI's string catalog
+// holds it, so it is in the language ClairUI shows (close-localization-gaps
+// design D1). Chromium keeps the same English for a bare engine and for a
+// ClairUI that doesn't know a value. Values are never renumbered.
+typedef NS_ENUM(NSInteger, ClairEngineText) {
+  // Bookmarks > Bookmark This Page…, while the active page isn't bookmarked.
+  ClairEngineTextBookmarkThisPage = 0,
+  // The same item while it is: Edit Bookmark….
+  ClairEngineTextEditBookmark = 1,
+  // The name of the first Space of a new installation: Home.
+  ClairEngineTextFirstSpaceName = 2,
+  // The notice while a page hides the pointer. Its |esc| marks the key, which
+  // ClairUI draws as a key cap.
+  ClairEngineTextPointerHidden = 3,
+  // The alert for one extension turned off as malware. `name` is its name.
+  ClairEngineTextExtensionIsMalware = 4,
+  // The alert for several, which are listed under it.
+  ClairEngineTextExtensionsAreMalware = 5,
+} NS_SWIFT_NAME(EngineText);
+
 // What ClairUI.framework's principal class (NSPrincipalClass) implements.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairUIEntryPoint)
@@ -1620,6 +1640,12 @@ NS_SWIFT_NAME(ClairUIEntryPoint)
 // never returns nil: Chromium stops on a nil window rather than showing its
 // own.
 + (id<ClairWindow>)windowForBrowser:(id<ClairBrowser>)browser NS_SWIFT_NAME(window(for:));
+
+// `text` in the language ClairUI shows, from its string catalog, or an empty
+// string for a value this ClairUI doesn't know, for which Chromium uses its
+// own English. `name` is the name the text holds, for the values that take
+// one. Chromium may call it before +startWithHost:.
++ (NSString *)textFor:(ClairEngineText)text name:(nullable NSString *)name NS_SWIFT_NAME(text(for:name:));
 
 @end
 

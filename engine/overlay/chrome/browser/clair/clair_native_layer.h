@@ -6,8 +6,7 @@
 #define CHROME_BROWSER_CLAIR_CLAIR_NATIVE_LAYER_H_
 
 #if defined(__OBJC__)
-@protocol ClairBrowser;
-@protocol ClairWindow;
+#import "chrome/browser/clair/ClairHost.h"
 #endif
 
 namespace clair {
@@ -48,6 +47,13 @@ id<ClairWindow> CreateClairWindow(id<ClairBrowser> browser);
 // otherwise, and the quit goes on. Other quits, such as the Dock's, logging
 // out or -[ClairHost quitWithoutWarning], never ask.
 bool MaybeConfirmQuit(id sender);
+
+// Clair's wording that Chromium shows or stores, in the language ClairUI shows
+// (close-localization-gaps design D1): ClairUI's answer from its string
+// catalog, or the same wording in English when ClairUI isn't loaded, is too
+// old to answer, or doesn't know `text`. `name` is the name the text holds,
+// for the values of ClairEngineText that take one. Never nil.
+NSString* EngineText(ClairEngineText text, NSString* name = nil);
 #endif
 
 }  // namespace clair

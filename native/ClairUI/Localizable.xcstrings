@@ -348,6 +348,9 @@
     "Bookmark Added" : {
       "comment" : "Title of the bookmark dialog when it opens for a bookmark just added."
     },
+    "Bookmark This Page…" : {
+      "comment" : "Bookmarks menu item. Bookmarks the page of the active tab and opens the bookmark dialog."
+    },
     "Bookmarks" : {
       "comment" : "Bookmark dialog: in the folder menu, the top folder that holds every bookmark and folder.\nThe import dialog's list of what the old browser has to import, beside a checkbox."
     },
@@ -616,6 +619,9 @@
     "Edit Bookmark" : {
       "comment" : "Title of the bookmark dialog when it opens for a bookmark that already existed."
     },
+    "Edit Bookmark…" : {
+      "comment" : "Bookmarks menu item, in place of Bookmark This Page… while the active tab's page is bookmarked. Opens the bookmark dialog."
+    },
     "Edit Pinned Page" : {
       "comment" : "Menu item of a pinned tab or favorite, with a submenu that changes the address it's pinned to."
     },
@@ -687,6 +693,9 @@
     },
     "History" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox."
+    },
+    "Home" : {
+      "comment" : "The name Clair gives the first Space of a new installation. The user can rename it."
     },
     "Icon" : {
       "comment" : "Manage Spaces, the label above the selected Space's icon button."
@@ -1288,6 +1297,9 @@
     "The updater isn't running." : {
       "comment" : "Message of the alert Check for Updates… shows when the updater couldn't start, below its title."
     },
+    "These extensions contain malware and were turned off for your safety." : {
+      "comment" : "Alert shown when several extensions were turned off as malware. Their names are listed under it."
+    },
     "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to." : {
       "comment" : "Error in the import dialog when the file chosen for Safari isn't Safari's export."
     },
@@ -1380,11 +1392,17 @@
     "Your Profiles" : {
       "comment" : "Settings › Profiles: the heading of the list of profiles."
     },
+    "Your cursor is hidden. Press |esc| to show cursor." : {
+      "comment" : "Notice shown while a web page hides the pointer. Keep |esc| exactly as it is, bars included: it is drawn as the Escape key."
+    },
     "domains matching" : {
       "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches a website's domain."
     },
     "in" : {
       "comment" : "Link Rules dialog: the word between a rule's field and its Space menu, in a row that reads “Open [URLs containing] [example.com] in [Space]”."
+    },
+    "“%@” contains malware and was turned off for your safety." : {
+      "comment" : "Alert shown when one extension was turned off as malware. The placeholder is the extension's name."
     },
     "“%@” wants to remove this extension." : {
       "comment" : "Extension removal dialog: the line under the title when another extension asked for the removal. The placeholder is the name of the extension that asked."

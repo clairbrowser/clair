@@ -66,6 +66,8 @@ The engine calls it through one function, `clair::EngineText(text, name)` in `cl
 
 This depends on the store being made after the entry point is set: a store made earlier has already named and saved its first Space in English, and nothing renames it afterwards. `StartNativeLayer` sets the entry point before the first code that can use the store (`ClairWindowGroup::Start`, `StartTabAutoClose` and `+startWithHost:`), and profiles load after it. Task 2.3 confirms that no caller of `ClairSpaceStore::Get()` runs earlier, and the runtime test in D5 proves it. If one does, that caller moves, or waits, until the entry point is set.
 
+As built: `StartNativeLayer` runs from `ChromeBrowserMainPartsMac::PreCreateThreads`, before any profile or session exists. Outside the overlay only `space-session.patch` uses the store, from the session service, which runs with a profile. So nothing reaches the store before the entry point is set, and no caller had to move.
+
 ### D3. The notice and the alert keep their paths
 
 The engine still decides when the hidden-pointer notice shows and still builds the malware alert's lines. It takes the sentences from `clair::EngineText` and passes them on as it passes its English today, so `showExclusiveAccessNotice:` and the dialog's contract don't change. The notice's `|esc|` stays in the text as the mark `ClairUI` draws as a key, and the string's comment tells translators to keep it.

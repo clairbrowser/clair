@@ -680,6 +680,39 @@ bool IsNativeLayerRunning() {
   return g_entry_point != nil;
 }
 
+NSString* EngineText(ClairEngineText text, NSString* name) {
+  // A ClairUI from before close-localization-gaps doesn't answer the selector,
+  // and a later ClairEngineText is one this ClairUI answers with nothing.
+  if (g_entry_point &&
+      [g_entry_point respondsToSelector:@selector(textFor:name:)]) {
+    NSString* answer = [g_entry_point textFor:text name:name];
+    if (answer.length > 0) {
+      return answer;
+    }
+  }
+  // The same wording as ClairUI's catalog has in English
+  // (native/ClairUI/ClairUIMain.swift).
+  switch (text) {
+    case ClairEngineTextBookmarkThisPage:
+      return @"Bookmark This Page\u2026";
+    case ClairEngineTextEditBookmark:
+      return @"Edit Bookmark\u2026";
+    case ClairEngineTextFirstSpaceName:
+      return base::SysUTF8ToNSString(ClairSpaceStore::kFirstSpaceName);
+    case ClairEngineTextPointerHidden:
+      return @"Your cursor is hidden. Press |esc| to show cursor.";
+    case ClairEngineTextExtensionIsMalware:
+      return [NSString
+          stringWithFormat:@"\u201C%@\u201D contains malware and was turned "
+                           @"off for your safety.",
+                           name ?: @""];
+    case ClairEngineTextExtensionsAreMalware:
+      return @"These extensions contain malware and were turned off for your "
+             @"safety.";
+  }
+  return @"";
+}
+
 namespace {
 
 // native-quit-confirmation D2, once the quit is known to come from the user:

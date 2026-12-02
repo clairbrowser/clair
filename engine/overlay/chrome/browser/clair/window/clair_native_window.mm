@@ -17,6 +17,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #import "chrome/browser/app_controller_mac.h"
 #import "chrome/browser/clair/ClairHost.h"
+#include "chrome/browser/clair/clair_native_layer.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #import "chrome/browser/clair/window/clair_bookmarks.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
@@ -207,10 +208,12 @@ bool ExecuteCommand(ClairBrowserWindow* window,
       menu_item.hidden = YES;
       break;
     case IDC_BOOKMARK_THIS_TAB:
-      // add-bookmarks-menu D2: the item says what Shift+Cmd+B will do.
-      menu_item.title = clair::IsActivePageBookmarked(browser)
-                            ? @"Edit Bookmark\u2026"
-                            : @"Bookmark This Page\u2026";
+      // add-bookmarks-menu D2: the item says what Shift+Cmd+B will do, in
+      // ClairUI's language (close-localization-gaps D1).
+      menu_item.title = clair::EngineText(
+          clair::IsActivePageBookmarked(browser)
+              ? ClairEngineTextEditBookmark
+              : ClairEngineTextBookmarkThisPage);
       break;
     case IDC_RESTORE_TAB:
       // add-pinned-tabs-and-favorites D3: a removed pin can come back though

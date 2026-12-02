@@ -12,9 +12,11 @@
 #include "base/check.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
+#include "base/strings/sys_string_conversions.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/clair/clair_native_layer.h"
 #include "chrome/browser/clair/clair_order_key.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
@@ -58,6 +60,16 @@ std::string CleanIcon(std::string_view icon) {
                  base::IsStringUTF8(trimmed)
              ? trimmed
              : std::string();
+}
+
+// The first Space's name in the language ClairUI shows, cut like any other
+// (close-localization-gaps design D2). ClairUI's entry point is set before
+// anything first uses the store; a bare engine names it in English.
+std::string FirstSpaceName() {
+  std::string name =
+      Clean(base::SysNSStringToUTF8(EngineText(ClairEngineTextFirstSpaceName)),
+            ClairSpaceStore::kMaxNameLength);
+  return name.empty() ? std::string(ClairSpaceStore::kFirstSpaceName) : name;
 }
 
 }  // namespace
@@ -114,7 +126,7 @@ void ClairSpaceStore::Load() {
   // starts over with one Space.
   if (spaces_.empty()) {
     spaces_.push_back({base::Uuid::GenerateRandomV4().AsLowercaseString(),
-                       kFirstSpaceName, std::string(),
+                       FirstSpaceName(), std::string(),
                        ClairProfiles::DefaultID(),
                        OrderKeyBetween(std::string(), std::string())});
     Save();

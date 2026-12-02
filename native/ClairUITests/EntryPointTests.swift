@@ -58,6 +58,34 @@ struct EntryPointTests {
     #expect(controller.model.activeTabID == browser.activeTabID)
   }
 
+  /// The engine's English for each text is the same wording
+  /// (close-localization-gaps D1), so these are what `clair::EngineText`
+  /// falls back to.
+  @Test func engineTextInEnglish() {
+    #expect(ClairUIMain.text(for: .bookmarkThisPage, name: nil) == "Bookmark This Page…")
+    #expect(ClairUIMain.text(for: .editBookmark, name: nil) == "Edit Bookmark…")
+    #expect(ClairUIMain.text(for: .firstSpaceName, name: nil) == "Home")
+    #expect(
+      ClairUIMain.text(for: .pointerHidden, name: nil) == "Your cursor is hidden. Press |esc| to show cursor.")
+    #expect(
+      ClairUIMain.text(for: .extensionIsMalware, name: "Example")
+        == "“Example” contains malware and was turned off for your safety.")
+    #expect(
+      ClairUIMain.text(for: .extensionsAreMalware, name: nil)
+        == "These extensions contain malware and were turned off for your safety.")
+  }
+
+  @Test func engineTextIgnoresANameItDoesNotTake() {
+    #expect(ClairUIMain.text(for: .firstSpaceName, name: "Example") == "Home")
+  }
+
+  /// A newer engine may ask for a text this ClairUI doesn't have: the empty
+  /// answer makes it use its own English.
+  @Test func unknownEngineTextIsEmpty() throws {
+    let unknown = try #require(EngineText(rawValue: 9999))
+    #expect(ClairUIMain.text(for: unknown, name: nil) == "")
+  }
+
   @Test func layerReachesChromiumOnlyThroughTheHost() {
     let host = FakeHost()
     host.blockers = [.downloadInProgress, .audioPlaying]
