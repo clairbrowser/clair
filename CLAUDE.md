@@ -44,6 +44,10 @@ To compare Clair with Arc, or check a UI change by hand, use the probe tooling i
 - Write every probe loop and multi-step helper as a `#!/bin/bash` script file and run that, never inline in the agent's shell: it is zsh, which doesn't word-split `$var`, so a loop over `"name x y"` passes one argument and the probe gets a command without coordinates.
 - Don't commit the screenshots or recordings.
 
+## Text in ClairUI
+
+Every piece of text `ClairUI` shows is a lookup in its string catalog, `native/ClairUI/Localizable.xcstrings`, with the English as the key, ClairUI's bundle and a comment for translators: `String(localized: "Close Tab", bundle: #bundle, comment: "…")`, or `Text("…", bundle: #bundle, comment: "…")`. A sentence with a count or a name is one lookup with the value interpolated, never joined from pieces, and English's plural forms go in the catalog. Text from the user, a website, an extension or Chromium is shown as it comes. Find Chromium's menu items by their command tags, never by their titles, which are in Chromium's language. Sync the catalog after changing a string, and `scripts/check-localization.sh` in the merge gate checks all of this. See "Localization" in `docs/native-window.md`.
+
 ## Git and PRs
 
 - Use Conventional Commits (`feat:`, `fix:`, `build:`, `ci:`, `docs:`, `chore:`…) for commits and PR titles. The PR title becomes the squash commit message.
