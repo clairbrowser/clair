@@ -84,7 +84,8 @@ source_file A.swift 'import SwiftUI
 let close = String(localized: "Close Tab", bundle: #bundle, comment: "Tab menu item.")
 struct V: View {
   var body: some View {
-    Text(verbatim: "Example Domain")
+    Text(verbatim: pageTitle)
+    Text(verbatim: "/")
     Button {} label: { Text(close) }
     Button("") {}
     // Button("In a comment") is not code.
@@ -151,6 +152,135 @@ expect "a plain literal in a control fails, naming the file and line" 1 "$status
   "src/A.swift:4: Button( takes a plain literal" "src/A.swift:5: .help(" "src/A.swift:9: NSMenuItem(title:"
 expect "a multiline or raw literal fails too" 1 "$status" "src/A.swift:11: NSMenuItem(title:" "src/A.swift:15: NSMenu(title:"
 if grep -qE "A.swift:(6|10|18|20):" "$work/out"; then fail "an empty literal passes"; else pass "an empty literal passes"; fi
+
+# Scenarios: Text marked as shown verbatim, and Wording marked as shown
+# verbatim.
+fixture
+source_file A.swift 'import SwiftUI
+struct V: View {
+  let title: String
+  var body: some View {
+    Text(verbatim: "Save")
+    Text(verbatim: "/")
+    Text(verbatim: title)
+    Text(verbatim: " — \(title)")
+    Text(verbatim: "\n")
+    Text(verbatim: "12")
+    Text(verbatim: "\u{2026}")
+    Text(verbatim: "Page \(title)")
+    Text(verbatim: "\(String(localized: "Close Tab", bundle: #bundle, comment: "Tab menu item."))")
+    Text(verbatim: """
+      Two lines
+      """)
+    Text(verbatim: #"保存"#)
+    Text(
+      verbatim: "Later")
+  }
+}'
+catalog "$good_catalog"
+strings_used "Close Tab" "Tab menu item."
+run
+status=$?
+expect "wording marked verbatim fails, naming the file and line" 1 "$status" \
+  "src/A.swift:5: Text(verbatim: holds wording" "src/A.swift:12: Text(verbatim:" "src/A.swift:14: Text(verbatim:" \
+  "src/A.swift:17: Text(verbatim:" "src/A.swift:18: Text(verbatim:"
+if grep -qE "A.swift:(6|7|8|9|10|11|13):" "$work/out"; then
+  fail "a value, a sign, a number, an escape and an interpolation pass as verbatim"
+else
+  pass "a value, a sign, a number, an escape and an interpolation pass as verbatim"
+fi
+
+# Scenario: Literal text in an AppKit view.
+fixture
+source_file A.swift 'import AppKit
+let name = String(localized: "Close Tab", bundle: #bundle, comment: "Tab menu item.")
+let a = NSTextField(labelWithString: "Downloads")
+let b = NSTextField(labelWithString: "")
+let c = NSTextField(labelWithString: name)
+let d = NSButton(title: "Done", target: nil, action: nil)
+let e = NSButton(title: name, target: nil, action: nil)
+let f = NSButton(checkboxWithTitle: "Ask before quitting", target: nil, action: nil)
+let alert = NSAlert()
+alert.messageText = "Clair is up to date"
+alert.informativeText = name
+alert.addButton(withTitle: "OK")
+alert.addButton(withTitle: name)
+let field = NSTextField()
+field.placeholderString = "Search"
+field.stringValue = "0"
+field.stringValue = "/"
+field.toolTip = "Close This Folder"
+let item = NSMenuItem()
+item.title = "Copy Link"
+item.title = name
+let same = item.title == "Copy Link"
+item.identifier = NSUserInterfaceItemIdentifier("clair.copyLink")
+field.setAccessibilityIdentifier("clair.search")
+let attributed = NSAttributedString(string: "Hello")
+let dash = NSAttributedString(string: " — ")
+let wrapped = NSTextField(
+  wrappingLabelWithString: "A longer sentence.")
+let window = NSWindow()
+window.title = "Settings"
+final class SettingsWindow: NSWindow {
+  func configure() {
+    title = "Preferences"
+    toolTip = name
+    let label = "Not assigned to a view"
+    var title = "A local declaration"
+    stringValue = "7"
+  }
+}
+enum Keys: String {
+  case title = "title"
+  case a = "a", label = "label"
+}
+func make(title: String = "A default") {}
+final class Panel: NSPanel {
+  func show(_ kind: Kind) {
+    switch kind {
+    case .settings: title = "Settings Panel"
+    default: title = "Other Panel"
+    }
+    let count = 0, label = "Internal"
+    let first = 1,
+      toolTip = "Also a declaration"
+    if count > 0 { title = "In a block" }
+    private(set) var stringValue = "A property"
+  }
+}
+enum More: String {
+  case b = "b",
+    paletteLabel = "paletteLabel"
+}'
+catalog "$good_catalog"
+strings_used "Close Tab" "Tab menu item."
+run
+status=$?
+expect "a literal with words in an AppKit label, button or alert fails" 1 "$status" \
+  "src/A.swift:3: NSTextField(labelWithString: takes a plain literal with words" "src/A.swift:6: NSButton(title:" \
+  "src/A.swift:8: NSButton(checkboxWithTitle:" "src/A.swift:10: .messageText=" "src/A.swift:12: .addButton(withTitle:"
+expect "and in an assignment to a field, a tooltip, a title or an attributed string" 1 "$status" \
+  "src/A.swift:15: .placeholderString=" "src/A.swift:18: .toolTip=" "src/A.swift:20: .title=" \
+  "src/A.swift:25: NSAttributedString(string:" "src/A.swift:27: NSTextField(wrappingLabelWithString:" "src/A.swift:30: .title="
+expect "and in an assignment without a receiver, as inside a subclass" 1 "$status" "src/A.swift:33: title="
+expect "and in one after a switch case's colon or inside a block" 1 "$status" \
+  "src/A.swift:48: title=" "src/A.swift:49: title=" "src/A.swift:54: title="
+if grep -qE "A.swift:(34|35|36|37|41|42|44):" "$work/out"; then
+  fail "a declaration, an enum case, a default argument and a number pass without a receiver"
+else
+  pass "a declaration, an enum case, a default argument and a number pass without a receiver"
+fi
+if grep -qE "A.swift:(51|52|53|55|58|59):" "$work/out"; then
+  fail "a later binding, a binding or enum case on a continued line and a property with modifiers pass"
+else
+  pass "a later binding, a binding or enum case on a continued line and a property with modifiers pass"
+fi
+if grep -qE "A.swift:(4|5|7|11|13|16|17|21|22|23|24|26):" "$work/out"; then
+  fail "a value, an empty literal, a sign, a number, a comparison and an identifier pass in AppKit"
+else
+  pass "a value, an empty literal, a sign, a number, a comparison and an identifier pass in AppKit"
+fi
 
 # Scenario: A string the catalog doesn't list.
 fixture

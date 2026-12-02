@@ -6,9 +6,9 @@ Read `design.md` in full before starting. No task changes what an English user r
 
 ## 1. The merge gate
 
-- [ ] 1.1 Add the verbatim check to the check (D4): a `Text(verbatim:` literal with a letter in its own characters fails, naming the file and line. Verify with new cases in `scripts/check-localization.test.sh`: a word fails; "/", a number, an interpolation with signs around it and a value pass; an escape such as `\n` alone passes.
-- [ ] 1.2 Add the AppKit check to the check (D4), for the forms D4 lists. Verify with new cases in the test file, one failing and one passing for the label, button, alert and assignment forms, and by running the check over `native/ClairUI`: it passes, or what it finds is wording that becomes a lookup in this task, or a false match that narrows the pattern.
-- [ ] 1.3 Update what the check enforces in `docs/native-window.md`'s "Localization" section, in `CLAUDE.md`'s rule for new strings and in the check's own header. Verify that each names the two new checks and that every file and option they name exists.
+- [x] 1.1 Add the verbatim check to the check (D4): a `Text(verbatim:` literal with a letter in its own characters fails, naming the file and line. Verify with new cases in `scripts/check-localization.test.sh`: a word fails; "/", a number, an interpolation with signs around it and a value pass; an escape such as `\n` alone passes.
+- [x] 1.2 Add the AppKit check to the check (D4), for the forms D4 lists. Verify with new cases in the test file, one failing and one passing for the label, button, alert and assignment forms, and by running the check over `native/ClairUI`: it passes, or what it finds is wording that becomes a lookup in this task, or a false match that narrows the pattern.
+- [x] 1.3 Update what the check enforces in `docs/native-window.md`'s "Localization" section, in `CLAUDE.md`'s rule for new strings and in the check's own header. Verify that each names the two new checks and that every file and option they name exists.
 - [ ] 1.4 Run the merge gate. Verify that CI passes, the script tests and the check among them.
 
 ## 2. The engine's text
