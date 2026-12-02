@@ -223,6 +223,14 @@ else
   failures=$((failures + 1))
 fi
 
+# Without main's key, nothing is deleted: main's engine could be an old one.
+FAKE_MAIN="$no_key" run
+check_exit "a main whose key can't be worked out exits 2" 2 $?
+check_deleted "nothing is deleted without main's key"
+FAKE_MAIN=0123456789abcdef0123456789abcdef01234567 run
+check_exit "a main that can't be fetched exits 2" 2 $?
+check_deleted "nothing is deleted when main can't be fetched"
+
 # gh failures stop it before anything is deleted.
 FAKE_FAIL="release list" run
 check_exit "a failed release list exits 2" 2 $?
