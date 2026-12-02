@@ -18,8 +18,10 @@
 # commit's files. A commit is only read, so nothing from a pull request runs.
 # A pull request that changes how the key is computed therefore gets the key
 # this checkout's script gives it, and the engine built under its own key stays
-# only while it is one of the <n> newest. A key that can't be worked out is
-# reported and the prune goes on: the newest <n> stay whatever happens.
+# only while it is one of the <n> newest. A pull request's key that can't be
+# worked out is reported and the prune goes on: the newest <n> stay whatever
+# happens. Without main's key, nothing is deleted: main's engine could be among
+# the old ones.
 #
 # Run it in a checkout of the repository; commits it doesn't have are fetched
 # from origin. Uses gh, with GH_TOKEN and GH_REPO from the environment.
@@ -110,9 +112,8 @@ needed_by() {
 }
 
 main_sha="$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" || die "could not read main's head"
-if key="$(key_of main "$main_sha" main)"; then
-  need "$key" main "$main_sha"
-fi
+key="$(key_of main "$main_sha" main)" || die "could not work out main's engine key, so nothing is deleted"
+need "$key" main "$main_sha"
 # Over REST, like main's head: a token from another repository's workflow may
 # read a public repository this way.
 prs="$(gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --paginate \
