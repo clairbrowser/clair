@@ -16,11 +16,13 @@ struct LocalizationTests {
     #expect(clairUI != Bundle.main)
     #expect(clairUI.bundleURL.lastPathComponent == "ClairUI.framework")
     #expect(clairUI.developmentLocalization == "en")
+    // English's plain strings read as their keys, so Xcode compiles only
+    // its plural forms, into a .stringsdict; a translation adds a .strings.
     let table = try #require(
-      clairUI.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "en"))
+      clairUI.url(forResource: "Localizable", withExtension: "stringsdict", subdirectory: nil, localization: "en"))
     #expect(table.deletingLastPathComponent().lastPathComponent == "en.lproj")
     // The test host's main bundle, like Chromium's app, has no such table.
-    #expect(Bundle.main.url(forResource: "Localizable", withExtension: "strings") == nil)
+    #expect(Bundle.main.url(forResource: "Localizable", withExtension: "stringsdict") == nil)
   }
 
   /// English's plural forms exist only in ClairUI's compiled catalog, so a
@@ -28,8 +30,9 @@ struct LocalizationTests {
   @Test func aLookupNamingItsBundleReadsClairUIsTable() {
     let key = "Its %lld tabs will close."
     #expect(Bundle.main.localizedString(forKey: key, value: nil, table: nil) == key)
-    #expect(String.localizedStringWithFormat(clairUI.localizedString(forKey: key, value: nil, table: nil), 1)
-      == "Its tab will close.")
+    #expect(
+      String.localizedStringWithFormat(clairUI.localizedString(forKey: key, value: nil, table: nil), 1)
+        == "Its tab will close.")
     #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Its tab will close.")
   }
 

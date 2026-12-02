@@ -391,7 +391,10 @@ struct ManageSpacesRow: View {
       String(
         localized: "\(space.name), \(tabCount) tabs", bundle: #bundle,
         comment:
-          "What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the number of its tabs."
+          """
+            What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the \
+            number of its tabs.
+            """
       ))
   }
 }

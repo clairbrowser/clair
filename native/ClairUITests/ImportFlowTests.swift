@@ -501,14 +501,32 @@ struct ImportDialogTests {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let chrome = ChromiumFamilySource(.chrome, environment: fixture.environment())
-    #expect(ImportDialog.accessMessage(for: chrome) == "Select “Allow Access” to let Clair access your Google Chrome data.")
+    #expect(
+      ImportDialog.accessMessage(for: chrome) == "Select “Allow Access” to let Clair access your Google Chrome data.")
+  }
+
+  /// Chromium's application menu, its items tagged with their commands.
+  private func appMenu(_ titles: [String]) -> NSMenu {
+    let tags = [
+      "Settings…": SettingsWindowController.menuTag, "Réglages…": SettingsWindowController.menuTag,
+      "Clear Browsing Data…": ImportMenu.clearBrowsingDataTag,
+      "Effacer les données de navigation…": ImportMenu.clearBrowsingDataTag,
+      "Import Bookmarks and Settings…": ImportMenu.importSettingsTag,
+    ]
+    let menu = NSMenu()
+    for title in titles {
+      let item = title.isEmpty ? NSMenuItem.separator() : NSMenuItem(title: title, action: nil, keyEquivalent: "")
+      item.tag = tags[title] ?? 0
+      menu.addItem(item)
+    }
+    return menu
   }
 
   @Test func theItemGoesWhereChromiumsImportItemStood() {
-    let menu = NSMenu()
-    for title in ["About Clair", "Check for Updates…", "", "Settings…", "", "Clear Browsing Data…", "Import Bookmarks and Settings…", ""] {
-      menu.addItem(title.isEmpty ? .separator() : NSMenuItem(title: title, action: nil, keyEquivalent: ""))
-    }
+    let menu = appMenu([
+      "About Clair", "Check for Updates…", "", "Settings…", "", "Clear Browsing Data…",
+      "Import Bookmarks and Settings…", "",
+    ])
     #expect(ImportMenu.insertionIndex(in: menu) == 7)
     // With Chromium's item hidden (design D11).
     menu.removeItem(at: 6)
@@ -522,6 +540,15 @@ struct ImportDialogTests {
     importMenu.install(in: main)
     #expect(menu.items.map(\.title).filter { $0 == ImportMenu.title }.count == 1)
     #expect(menu.items[6].title == "Import from Another Browser…")
+  }
+
+  /// The items are found by their tags, not their titles, which are in
+  /// Chromium's language (add-localization-support D9).
+  @Test func theItemGoesAfterClearBrowsingDataInAnotherLanguage() {
+    let menu = appMenu(["À propos de Clair", "", "Réglages…", "", "Effacer les données de navigation…", ""])
+    #expect(ImportMenu.insertionIndex(in: menu) == 5)
+    menu.removeItem(at: 4)
+    #expect(ImportMenu.insertionIndex(in: menu) == 3)
   }
 
   @Test func oneDialogAtATime() throws {

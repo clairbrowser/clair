@@ -29,7 +29,10 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
       String(
         localized: "Today Tabs", bundle: #bundle,
         comment:
-          "The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's section of unpinned tabs."
+          """
+            The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's \
+            section of unpinned tabs.
+            """
       )
     case .bookmarks:
       String(

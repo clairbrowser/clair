@@ -190,7 +190,10 @@ struct GeneralSettingsView: View {
               .accessibilityLabel(
                 String(
                   localized: "Default browser", bundle: #bundle,
-                  comment: "Settings › General: the default browser row's title, which VoiceOver also reads for the row's checkmark while Clair is the default."))
+                  comment: """
+                    Settings › General: the default browser row's title, which VoiceOver also reads for the row's \
+                    checkmark while Clair is the default.
+                    """))
           } else {
             Button(
               String(
@@ -204,7 +207,10 @@ struct GeneralSettingsView: View {
           VStack(alignment: .leading, spacing: 2) {
             Text(
               "Default browser", bundle: #bundle,
-              comment: "Settings › General: the default browser row's title, which VoiceOver also reads for the row's checkmark while Clair is the default.")
+              comment: """
+                Settings › General: the default browser row's title, which VoiceOver also reads for the row's \
+                checkmark while Clair is the default.
+                """)
             Text(
               defaultBrowser.isClair
                 ? String(
@@ -258,7 +264,10 @@ struct LinksSettingsView: View {
   /// Arc's explanation above the Peek toggles.
   static let peekExplanation = String(
     localized:
-      "Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an email or news article.",
+      """
+        Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an \
+        email or news article.
+        """,
     bundle: #bundle,
     comment: """
       Settings › Links: the text above the Peek switches. Peek is Clair's name for a small window that previews a \

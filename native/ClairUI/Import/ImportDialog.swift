@@ -385,7 +385,8 @@ private struct SafariInstructions: View {
       comment: "Import from Safari: step 2 of exporting Safari's data. Use Safari's own menu names in your language."),
     String(
       localized: "Click Download and save the file.", bundle: #bundle,
-      comment: "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language."),
+      comment:
+        "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language."),
     String(
       localized: "Upload the .zip file to Clair.", bundle: #bundle,
       comment: "Import from Safari: step 4 of exporting Safari's data, using the drop area below the steps."),
@@ -402,9 +403,11 @@ private struct SafariInstructions: View {
           HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(
               "\(index + 1).", bundle: #bundle,
-              comment: "Import from Safari: the number in front of each export step. The placeholder is the step's number.")
-              .monospacedDigit()
-              .foregroundStyle(.secondary)
+              comment:
+                "Import from Safari: the number in front of each export step. The placeholder is the step's number."
+            )
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
             Text(step)
           }
           .font(.system(size: 13))
@@ -417,8 +420,9 @@ private struct SafariInstructions: View {
           .foregroundStyle(.secondary)
         Text(
           "Choose .zip file or drag it here", bundle: #bundle,
-          comment: "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file.")
-          .font(.system(size: 13, weight: .medium))
+          comment: "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file."
+        )
+        .font(.system(size: 13, weight: .medium))
         if let error = flow.safariError {
           Text(error)
             .font(.system(size: 12))
@@ -519,16 +523,17 @@ final class ImportMenu: NSObject {
     appMenu.insertItem(item, at: Self.insertionIndex(in: appMenu))
   }
 
+  /// Chromium's IDC_IMPORT_SETTINGS and IDC_CLEAR_BROWSING_DATA. The items
+  /// are found by their command tags, since their titles are in Chromium's
+  /// language (add-localization-support D9).
+  static let importSettingsTag = 40014
+  static let clearBrowsingDataTag = 40013
+
   static func insertionIndex(in appMenu: NSMenu) -> Int {
-    let titles = appMenu.items.map(\.title)
-    if let index = titles.firstIndex(where: { $0.hasPrefix("Import Bookmarks") }) {
-      return index + 1
-    }
-    if let index = titles.firstIndex(where: { $0.hasPrefix("Clear Browsing Data") }) {
-      return index + 1
-    }
-    if let index = titles.firstIndex(where: { $0.hasPrefix("Settings") }) {
-      return index + 1
+    for tag in [importSettingsTag, clearBrowsingDataTag, SettingsWindowController.menuTag] {
+      if let index = appMenu.items.firstIndex(where: { $0.tag == tag }) {
+        return index + 1
+      }
     }
     return min(1, appMenu.numberOfItems)
   }

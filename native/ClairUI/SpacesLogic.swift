@@ -117,7 +117,9 @@ enum SpacesLogic {
       MenuItem(
         title: String(
           localized: "Set Profile", bundle: #bundle,
-          comment: "Menu item of the Space's name above the sidebar, with a submenu of the profiles the Space can use."),
+          comment: """
+            Menu item of the Space's name above the sidebar, with a submenu of the profiles the Space can use.
+            """),
         command: .setProfile, isEnabled: true),
       nil,
       // add-tab-folders D6.
@@ -185,7 +187,10 @@ enum SpacesLogic {
       String(
         localized: "\(count) Spaces", bundle: #bundle,
         comment:
-          "How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The placeholder is that number."
+          """
+            How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The \
+            placeholder is that number.
+            """
       )
     }
   }
@@ -218,7 +223,10 @@ enum SpacesLogic {
     String(
       localized: "Tab was moved to \(spaceName)", bundle: #bundle,
       comment:
-        "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name."
+        """
+          Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's \
+          name.
+          """
     )
   }
 
@@ -228,7 +236,10 @@ enum SpacesLogic {
     String(
       localized: "Folder was moved to \(spaceName)", bundle: #bundle,
       comment:
-        "Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that Space's name."
+        """
+          Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that \
+          Space's name.
+          """
     )
   }
 

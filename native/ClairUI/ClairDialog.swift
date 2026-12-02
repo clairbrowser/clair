@@ -62,7 +62,9 @@ struct ClairDialogButton {
     role == .cancel
       ? String(
         localized: "ESC", bundle: #bundle,
-        comment: "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.")
+        comment: """
+          Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.
+          """)
       : "↩"
   }
 

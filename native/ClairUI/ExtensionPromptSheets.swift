@@ -22,7 +22,9 @@ enum ExtensionPromptDialog {
         prompt,
         title: String(
           localized: "Add “\(prompt.extensionName)” to Clair?", bundle: #bundle,
-          comment: "Title of the dialog that confirms installing an extension. The placeholder is the extension's name."),
+          comment: """
+            Title of the dialog that confirms installing an extension. The placeholder is the extension's name.
+            """),
         heading: String(
           localized: "It can:", bundle: #bundle,
           comment: "Extension install dialog: the line above the list of what the extension may do."),

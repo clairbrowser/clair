@@ -155,7 +155,10 @@ final class ImportFlow {
     localized: "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain.",
     bundle: #bundle,
     comment:
-      "Note in the import dialog when importing from Dia. “Dia Safe Storage” is the keychain item's name and Allow the button macOS shows: keep them as macOS shows them."
+      """
+        Note in the import dialog when importing from Dia. “Dia Safe Storage” is the keychain item's name and Allow \
+        the button macOS shows: keep them as macOS shows them.
+        """
   )
   static let wrongFile = String(
     localized: "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to.",
@@ -389,7 +392,10 @@ final class ImportFlow {
       String(
         localized: "Importing your data from \(source.name)…", bundle: #bundle,
         comment:
-          "Title of the import dialog while importing. The placeholder is the old browser's name, such as Arc or Safari."
+          """
+            Title of the import dialog while importing. The placeholder is the old browser's name, such as Arc or \
+            Safari.
+            """
       )
     case .summary: failed ? Self.failedTitle : Self.summaryTitle
     }
@@ -408,7 +414,10 @@ final class ImportFlow {
         String(
           localized: "Quit \(source.name)", bundle: #bundle,
           comment:
-            "Button in the import dialog. Quits the old browser, which must be closed to import from it. The placeholder is its name, such as Arc."
+            """
+              Button in the import dialog. Quits the old browser, which must be closed to import from it. The \
+              placeholder is its name, such as Arc.
+              """
         )
       case .continueToExtensions: Self.continueTitle
       case .importNow:
@@ -442,7 +451,10 @@ final class ImportFlow {
       String(
         localized: "Reading \(source.name)…", bundle: #bundle,
         comment:
-          "The import dialog's progress line while reading the old browser's data. The placeholder is its name, such as Arc."
+          """
+            The import dialog's progress line while reading the old browser's data. The placeholder is its name, such \
+            as Arc.
+            """
       )
     case "profiles":
       String(localized: "Creating profiles…", bundle: #bundle, comment: "The import dialog's progress line.")
@@ -539,19 +551,28 @@ final class ImportFlow {
       String(
         localized: "\(count) Spaces", bundle: #bundle,
         comment:
-          "How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The placeholder is that number."
+          """
+            How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The \
+            placeholder is that number.
+            """
       )
     case .favorites:
       String(
         localized: "\(count) favorites", bundle: #bundle,
         comment:
-          "The import dialog's summary: how many favorites it brought, or Clair had already. The placeholder is that number."
+          """
+            The import dialog's summary: how many favorites it brought, or Clair had already. The placeholder is that \
+            number.
+            """
       )
     case .pinnedTabs:
       String(
         localized: "\(count) pinned tabs", bundle: #bundle,
         comment:
-          "The import dialog's summary: how many pinned tabs it brought, or Clair had already. The placeholder is that number."
+          """
+            The import dialog's summary: how many pinned tabs it brought, or Clair had already. The placeholder is \
+            that number.
+            """
       )
     case .todayTabs:
       String(
@@ -564,25 +585,37 @@ final class ImportFlow {
       String(
         localized: "\(count) bookmarks", bundle: #bundle,
         comment:
-          "The import dialog's summary: how many bookmarks it brought, or Clair had already. The placeholder is that number."
+          """
+            The import dialog's summary: how many bookmarks it brought, or Clair had already. The placeholder is that \
+            number.
+            """
       )
     case .history:
       String(
         localized: "\(count) history entries", bundle: #bundle,
         comment:
-          "The import dialog's summary: how many history entries it brought, or Clair had already. The placeholder is that number."
+          """
+            The import dialog's summary: how many history entries it brought, or Clair had already. The placeholder is \
+            that number.
+            """
       )
     case .extensions:
       String(
         localized: "\(count) extensions", bundle: #bundle,
         comment:
-          "The import dialog's summary: how many extensions it brought, or Clair had already. The placeholder is that number."
+          """
+            The import dialog's summary: how many extensions it brought, or Clair had already. The placeholder is that \
+            number.
+            """
       )
     case .linkRules:
       String(
         localized: "\(count) link rules", bundle: #bundle,
         comment:
-          "The import dialog's summary: how many link rules it brought, or Clair had already. The placeholder is that number."
+          """
+            The import dialog's summary: how many link rules it brought, or Clair had already. The placeholder is that \
+            number.
+            """
       )
     }
   }

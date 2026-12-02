@@ -967,8 +967,11 @@ struct DownloadsButton: View {
       progress.map { Int($0 * 100).formatted(.percent) }
         ?? (hasUnseen
           ? String(
-            localized: "New", bundle: #bundle,
-            comment: "What VoiceOver reads for the sidebar's downloads button while it has unseen downloads.")
+            localized: "Downloads button: New", defaultValue: "New", bundle: #bundle,
+            comment: """
+              What VoiceOver reads for the sidebar's downloads button while it has unseen downloads: an \
+              adjective, the downloads being new.
+              """)
           : ""))
     .accessibilityIdentifier("clair.downloads")
   }
@@ -1110,7 +1113,9 @@ struct DownloadRow: View {
           Button { actions?.cancelDownload(download.downloadID) } label: { Image(systemName: "xmark.circle") }
             .buttonStyle(.plain)
             .tooltip(
-              String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."))
+              String(
+                localized: "Cancel", bundle: #bundle,
+                comment: "Tooltip of the button that cancels a download in the sidebar's downloads list."))
         case .interrupted where download.canResume:
           Button { actions?.resumeDownload(download.downloadID) } label: { Image(systemName: "arrow.clockwise") }
             .buttonStyle(.plain)

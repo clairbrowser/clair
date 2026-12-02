@@ -542,7 +542,7 @@ enum PinsLogic {
   private static let rename = MenuItem(
     title: String(localized: "Rename…", bundle: #bundle, comment: "Menu item that starts renaming the thing it's on."),
     command: .rename)
-  static let moveToSpace = MenuItem(
+  private static let moveToSpace = MenuItem(
     title: String(
       localized: "Move to Space", bundle: #bundle,
       comment: "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces."),
@@ -551,7 +551,10 @@ enum PinsLogic {
     title: String(
       localized: "Pin to Favorites", bundle: #bundle,
       comment:
-        "Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the sidebar."),
+        """
+          Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the \
+          sidebar.
+          """),
     command: .pinToFavorites)
   private static let closeTab = MenuItem(
     title: String(
