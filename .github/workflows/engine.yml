@@ -357,7 +357,7 @@ jobs:
           path: build/package
           # The zip is already compressed.
           compression-level: 0
-          # Long enough to re-run a failed publish job.
+          # Long enough to re-run a failed smoke or publish job.
           retention-days: 3
           if-no-files-found: error
           overwrite: true

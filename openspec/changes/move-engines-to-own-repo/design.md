@@ -80,7 +80,7 @@ Its ID (variable `ENGINE_PUBLISH_APP_ID`) and private key (secret `ENGINE_PUBLIS
 
 The environment is open to every branch (the owner's choice on 2026-12-01), so a run started with `--ref <branch>` can publish. Only someone who can push a branch to `clairbrowser/clair` can use it, and pull requests from forks never get environment secrets. The alternative, `main` only, would make such a run build the engine and then need a second run from `main` to publish it.
 
-`release.yml` reaches `publish` through a reusable workflow. Whether a job in a called workflow gets its environment's secret without the caller passing `secrets: inherit` is verified on the branch (task 3.8), and `release.yml` passes it only if it's needed.
+`release.yml` reaches `publish` through a reusable workflow, and passes `secrets: inherit`. Task 3.8 showed it is needed, with a scratch workflow that called `engine.yml` as `release.yml` does: without it, `publish` got the environment's variable but an empty private key (run 46775850289), and with it the engine was published (run 46776223971). It gives `engine.yml`'s jobs nothing else: the repository has no secrets of its own, and the release secrets are in the `release` environment, which no engine job names.
 
 ### D4. Readers
 

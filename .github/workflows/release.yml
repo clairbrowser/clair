@@ -140,6 +140,10 @@ jobs:
       pull-requests: read
     with:
       ref: ${{ github.ref_name }}
+    # Without this, the publish job gets its environment's variable but not
+    # its secret, the App's private key. The repository has no secrets of its
+    # own, and no engine job names the release environment.
+    secrets: inherit
 
   quality:
     name: Quality
