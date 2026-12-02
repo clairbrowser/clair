@@ -12,10 +12,17 @@ import ClairHost
 /// trailing one.
 @MainActor
 enum QuitConfirmation {
-  static let title = "Are you sure you want to quit Clair?"
-  static let message = "You may lose unsaved work in your tabs."
-  static let alwaysQuit = "Always quit"
-  static let quit = "Quit"
+  static let title = String(
+    localized: "Are you sure you want to quit Clair?", bundle: #bundle,
+    comment: "Title of the dialog Cmd+Q shows while Settings › Warn before quitting is on.")
+  static let message = String(
+    localized: "You may lose unsaved work in your tabs.", bundle: #bundle,
+    comment: "Message of the dialog Cmd+Q shows while Settings › Warn before quitting is on.")
+  static let alwaysQuit = String(
+    localized: "Always quit", bundle: #bundle,
+    comment: "Button in the quit confirmation dialog. Quits and turns the warning off for good.")
+  static let quit = String(
+    localized: "Quit", bundle: #bundle, comment: "Button in the quit confirmation dialog. Quits Clair.")
 
   /// `alwaysQuit` runs for "Always quit", which answers only through it.
   static func page(
@@ -24,7 +31,9 @@ enum QuitConfirmation {
     ClairDialogPage(
       icon: icon, title: title, message: message,
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(
+          title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
+          role: .cancel),
         ClairDialogButton(title: quit, role: .destructive),
       ],
       leadingButton: ClairDialogButton(title: Self.alwaysQuit, role: .cancel, action: alwaysQuit))

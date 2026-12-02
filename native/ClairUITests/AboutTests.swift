@@ -53,10 +53,12 @@ struct AboutInfoTests {
 
 @MainActor
 struct AboutWindowTests {
-  private func appMenu(firstTitle: String = "About Clair") -> (NSMenu, NSMenu) {
+  /// Chromium's application menu, whose About item has the tag IDC_ABOUT.
+  private func appMenu(firstTitle: String = "About Clair", tag: Int = AboutWindowController.menuTag) -> (NSMenu, NSMenu) {
     let main = NSMenu()
     let app = NSMenu(title: "Clair")
     app.addItem(withTitle: firstTitle, action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+      .tag = tag
     app.addItem(.separator())
     app.addItem(withTitle: "Quit Clair", action: nil, keyEquivalent: "q")
     main.addItem(withTitle: "Clair", action: nil, keyEquivalent: "").submenu = app
@@ -82,8 +84,15 @@ struct AboutWindowTests {
     window.close()
   }
 
+  @Test func aMenuInAnotherLanguageOpensTheWindow() throws {
+    let (main, app) = appMenu(firstTitle: "À propos de Clair")
+    let about = controller()
+    #expect(about.install(in: main))
+    #expect(try #require(app.items.first).target === about)
+  }
+
   @Test func anUnexpectedMenuIsLeftToChromium() throws {
-    let (main, app) = appMenu(firstTitle: "Services")
+    let (main, app) = appMenu(firstTitle: "Services", tag: 0)
     let about = controller()
     #expect(!about.install(in: main))
     let item = try #require(app.items.first)

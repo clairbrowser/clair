@@ -15,20 +15,50 @@ protocol UpdatePrompting {
 /// Small alerts, the only update UI Clair shows (design D4).
 struct UpdateAlerts: UpdatePrompting {
   func showUpToDate(version: String) {
-    run(title: "Clair is up to date", message: "You're running Clair \(version).", buttons: ["OK"])
+    run(
+      title: String(
+        localized: "Clair is up to date", bundle: #bundle,
+        comment: "Title of the alert Check for Updates… shows when no update is available."),
+      message: String(
+        localized: "You're running Clair \(version).", bundle: #bundle,
+        comment: """
+          Message of the alert Check for Updates… shows when no update is available. The placeholder is \
+          Clair's version number, such as 0.1.0.
+          """),
+      buttons: [Self.ok])
   }
 
   func showCheckFailed(reason: String) {
-    run(title: "Clair couldn't check for updates", message: reason, buttons: ["OK"])
+    run(
+      title: String(
+        localized: "Clair couldn't check for updates", bundle: #bundle,
+        comment: "Title of the alert Check for Updates… shows when the check failed, above the updater's reason."),
+      message: reason, buttons: [Self.ok])
   }
 
   func askToRestart(forVersion version: String) -> Bool {
     run(
-      title: "Clair \(version) is ready",
-      message: "Restart Clair to finish updating. Your windows and tabs will come back.",
-      buttons: ["Restart and Update", "Later"]
+      title: String(
+        localized: "Clair \(version) is ready", bundle: #bundle,
+        comment: """
+          Title of the alert that offers to restart into a downloaded update. The placeholder is the update's \
+          version number, such as 0.2.0.
+          """),
+      message: String(
+        localized: "Restart Clair to finish updating. Your windows and tabs will come back.", bundle: #bundle,
+        comment: "Message of the alert that offers to restart into a downloaded update."),
+      buttons: [
+        String(
+          localized: "Restart and Update", bundle: #bundle,
+          comment: "Button in the alert that offers to restart into a downloaded update. Restarts Clair now."),
+        String(
+          localized: "Later", bundle: #bundle,
+          comment: "Button in the alert that offers to restart into a downloaded update. Closes the alert."),
+      ]
     ) == .alertFirstButtonReturn
   }
+
+  private static let ok = String(localized: "OK", bundle: #bundle, comment: "Button that closes an alert.")
 
   @discardableResult
   private func run(title: String, message: String, buttons: [String]) -> NSApplication.ModalResponse {

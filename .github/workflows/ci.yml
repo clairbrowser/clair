@@ -139,6 +139,12 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO build test
 
+      # Every lookup names ClairUI's bundle, no control takes a plain literal,
+      # and the catalog lists exactly the strings the build extracted, each
+      # with a comment (add-localization-support D12).
+      - name: Check the native layer's text is translatable
+        run: scripts/check-localization.sh --derived-data "$RUNNER_TEMP/DerivedData"
+
       # Only quality.yml runs the suite, after a merge. This keeps it compiling.
       - name: Build the runtime suite
         run: |

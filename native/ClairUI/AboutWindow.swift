@@ -22,8 +22,22 @@ struct AboutInfo: Equatable {
   init(value: (String) -> Any?, chromiumVersion: String, ungoogledChromiumVersion: String) {
     let short = value("CFBundleShortVersionString") as? String ?? ""
     let build = value("CFBundleVersion") as? String ?? ""
-    version = build.isEmpty ? "Version \(short)" : "Version \(short) (\(build))"
-    engine = "Chromium Engine Version \(chromiumVersion)\n(ungoogled-chromium \(ungoogledChromiumVersion))"
+    version =
+      build.isEmpty
+      ? String(
+        localized: "Version \(short)", bundle: #bundle,
+        comment: "About window. The placeholder is Clair's version number, such as 0.1.0.")
+      : String(
+        localized: "Version \(short) (\(build))", bundle: #bundle,
+        comment: "About window. The placeholders are Clair's version number, such as 0.1.0, and its build number.")
+    engine = String(
+      localized: "Chromium Engine Version \(chromiumVersion)\n(ungoogled-chromium \(ungoogledChromiumVersion))",
+      bundle: #bundle,
+      comment: """
+        About window, on two lines. The placeholders are the version of Chromium that websites see, such as \
+        156.0.8078.79, and the ungoogled-chromium release, such as 156.0.8078.79-1. Keep "Chromium" and \
+        "ungoogled-chromium" as they are.
+        """)
     copyright = (value("NSHumanReadableCopyright") as? String).flatMap { $0.isEmpty ? nil : $0 }
   }
 
@@ -36,21 +50,19 @@ struct AboutInfo: Equatable {
 
   /// The credits and license line, with its links.
   var credits: AttributedString {
-    func link(_ text: String, _ destination: AboutLink) -> AttributedString {
-      var link = AttributedString(text)
-      link.link = destination.url
-      return link
-    }
-    var text = AttributedString("\(Self.name) is made possible by the ")
-    text += link("Chromium", .chromium)
-    text += AttributedString(" open source project, Chromium's ")
-    text += link("open source software", .chromiumCredits)
-    text += AttributedString(", as well as other ")
-    text += link("open source software", .otherCredits)
-    text += AttributedString(". It's free software under the ")
-    text += link("GPLv3", .license)
-    text += AttributedString(", with no warranty.")
-    return text
+    AttributedString(
+      localized: """
+        Clair is made possible by the [Chromium](\(AboutLink.chromium.url.absoluteString)) open source project, \
+        Chromium's [open source software](\(AboutLink.chromiumCredits.url.absoluteString)), as well as other \
+        [open source software](\(AboutLink.otherCredits.url.absoluteString)). It's free software under the \
+        [GPLv3](\(AboutLink.license.url.absoluteString)), with no warranty.
+        """,
+      bundle: #bundle,
+      comment: """
+        About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its \
+        address. Keep each link around the words that name what it opens: the Chromium project, Chromium's \
+        credits page, Clair's credits and the GPLv3 license. Keep "Clair", "Chromium" and "GPLv3" as they are.
+        """)
   }
 }
 
@@ -106,8 +118,11 @@ struct AboutView: View {
 /// The About window, which "About Clair" in the application menu opens instead
 /// of Chromium's chrome://settings/help tab (design D13).
 final class AboutWindowController: NSObject {
-  static let menuTitle = "About Clair"
-  static let windowTitle = "About Clair"
+  /// Chromium's IDC_ABOUT, the application menu's About Clair item, found by
+  /// its tag, since its title is in Chromium's language.
+  static let menuTag = 40018
+  static let windowTitle = String(
+    localized: "About Clair", bundle: #bundle, comment: "The About window's title, which VoiceOver reads.")
 
   private let host: any ClairHost
   private let info: AboutInfo
@@ -125,8 +140,8 @@ final class AboutWindowController: NSObject {
   /// still opens chrome://settings/help.
   @discardableResult
   func install(in mainMenu: NSMenu?) -> Bool {
-    guard let item = mainMenu?.items.first?.submenu?.items.first, item.title == Self.menuTitle else {
-      NativeLayer.logger.error("The application menu doesn't start with \(Self.menuTitle, privacy: .public); leaving it to Chromium")
+    guard let item = mainMenu?.items.first?.submenu?.items.first(where: { $0.tag == Self.menuTag }) else {
+      NativeLayer.logger.error("The application menu has no About item (IDC_ABOUT); leaving it to Chromium")
       return false
     }
     item.target = self
