@@ -42,9 +42,9 @@ Read `design.md` in full before starting. "The check" is `scripts/check-localiza
 ## 5. Phase 2: Hide Sidebar in ClairUI
 
 - [ ] 5.1 Move `kClairHideSidebarTag` into `native/ClairHost.h`, and have `ClairUI` add View › Hide Sidebar with its separator, Cmd+S and that tag, titled "Hide Sidebar" or "Show Sidebar" from the catalog when the menu validates, leaving an item that already has the tag alone (D14). Verify in CI with `ToolbarTests` cases for a View menu with and without the engine's item, and for both titles.
-- [ ] 5.2 Remove `ClairSidebarMenuTarget` and the item's creation from `clair_window_hooks.mm`, keeping the early Cmd+S dispatch by tag in `clair_native_window.mm` and Save Page As… on Shift+Cmd+S (D14). Verify every call against the engine workspace's source, and that the engine compiles in 5.3.
+- [x] 5.2 Remove `ClairSidebarMenuTarget` and the item's creation from `clair_window_hooks.mm`, keeping the early Cmd+S dispatch by tag in `clair_native_window.mm` and Save Page As… on Shift+Cmd+S (D14). Verify every call against the engine workspace's source, and that the engine compiles in 5.3.
 - [ ] 5.3 Build the engine with `gh workflow run engine.yml -f ref=<branch>`. Verify that `chromium-engine-<key>` is published and CI's engine check passes.
-- [ ] 5.4 Update `docs/native-window.md` where it says which side makes the View menu's items. Verify that every file and symbol it names exists.
+- [x] 5.4 Update `docs/native-window.md` where it says which side makes the View menu's items. Verify that every file and symbol it names exists.
 - [ ] 5.5 Run the merge gate and `quality.yml` on the branch, and check by hand that Cmd+S and the menu item hide and show the sidebar, the title follows, and Hide Toolbar still sits after it. Verify that CI and the quality checks pass, the runtime suite's "Hide Sidebar" lookups among them.
 
 ## Workflow follow-up
