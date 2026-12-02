@@ -79,7 +79,7 @@ An engine SHALL be published by a GitHub-hosted job, with a credential that can 
 - **THEN** it publishes that key's engine, and compiles only if the Mac's workspace no longer holds it
 
 ### Requirement: Old engines are pruned
-After each engine is published, `clairbrowser/engine` SHALL delete old engines with their tags. It SHALL keep a set number of the engines published most recently, and any older engine whose key `main`'s key computation gives the head of `clairbrowser/clair`'s `main` or of one of its open pull requests. Pruning SHALL treat a pull request's commit as data: it MUST NOT run code from a pull request. A deleted engine SHALL be recoverable by building its branch again.
+After each engine is published, `clairbrowser/engine` SHALL delete old engines with their tags. It SHALL keep a set number of the engines published most recently, and any older engine whose key `main`'s key computation gives the head of `clairbrowser/clair`'s `main` or of one of its open pull requests, when that key can be worked out. Pruning SHALL treat a pull request's commit as data: it MUST NOT run code from a pull request. A deleted engine SHALL be recoverable by building its branch again.
 
 #### Scenario: More engines than are kept
 - **WHEN** an engine is published, there is now one engine more than the number kept, and neither `main` nor an open pull request needs the oldest
@@ -93,9 +93,13 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 - **WHEN** the engine key of `main`'s head can't be worked out
 - **THEN** pruning fails and deletes nothing
 
+#### Scenario: Key of a pull request can't be worked out
+- **WHEN** the engine key of an open pull request's head can't be worked out
+- **THEN** pruning reports that pull request and goes on, so that no pull request can stop pruning, and no engine is kept for it beyond the recent engines that are kept
+
 #### Scenario: Pull request changes how the key is computed
 - **WHEN** an open pull request, from a fork or not, changes how `scripts/engine-key.sh` computes the key
-- **THEN** nothing from the pull request is executed, the key that `main`'s copy of the script gives its commit is the one protected, and an engine built under the pull request's own key is kept only while it is among the recent engines that are kept
+- **THEN** nothing from the pull request is executed, the key that `main`'s copy of the script gives its commit is the one protected, and when the pull request's own copy gives another key, an engine built under that key is kept only while it is among the recent engines that are kept
 
 ### Requirement: Incremental engine rebuilds
 When the ungoogled-chromium pin is unchanged and only Clair's patches or overlay change, the engine build SHALL reuse the owner's Mac's existing source tree and build output, so that only the affected targets recompile. When it can't establish that the existing tree matches the previous key's inputs, it SHALL rebuild from a fresh source tree.
