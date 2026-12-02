@@ -231,6 +231,18 @@ FAKE_MAIN=0123456789abcdef0123456789abcdef01234567 run
 check_exit "a main that can't be fetched exits 2" 2 $?
 check_deleted "nothing is deleted when main can't be fetched"
 
+# Nor when main's head has another engine-key.sh than the checkout's: the keys
+# would not be main's.
+FAKE_MAIN="$pr_own_script" run
+check_exit "a main with another engine-key.sh exits 2" 2 $?
+check_deleted "nothing is deleted when the key script is not main's"
+if [[ ! -e "$work/marker" ]]; then
+  echo "ok       main's other engine-key.sh never runs"
+else
+  echo "FAIL     main's other engine-key.sh never runs"
+  failures=$((failures + 1))
+fi
+
 # gh failures stop it before anything is deleted.
 FAKE_FAIL="release list" run
 check_exit "a failed release list exits 2" 2 $?
