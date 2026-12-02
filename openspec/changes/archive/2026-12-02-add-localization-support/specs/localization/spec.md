@@ -7,7 +7,7 @@ Defines the language of Clair's native interface: where its text comes from, whi
 ## ADDED Requirements
 
 ### Requirement: Clair's text is translatable
-Every piece of text Clair wrote that its native interface shows SHALL come from one string catalog with English as its source language: menu items, buttons, labels, messages, placeholders, tooltips and accessibility labels. The items Clair adds to Chromium's menu bar, and the titles it gives Chromium's own items, SHALL come from it too.
+Every piece of text Clair wrote that its native interface shows SHALL come from one string catalog with English as its source language, apart from the English text the next requirement names: menu items, buttons, labels, messages, placeholders, tooltips and accessibility labels. The items Clair adds to Chromium's menu bar, and the titles it gives Chromium's own items, SHALL come from it too.
 
 #### Scenario: A translated menu item
 - **WHEN** the catalog has a French translation of "Close Tab" and Clair runs in French
@@ -30,7 +30,7 @@ Every piece of text Clair wrote that its native interface shows SHALL come from 
 - **THEN** every text reads as the capability specs give it
 
 ### Requirement: Text that isn't Clair's stays as it is
-The native interface SHALL show without translating: page titles and URLs; names a user, a website or an extension gave; the name "Clair"; version numbers; and text Chromium supplies already in its own language, such as an extension prompt's wording. The alert shown when the native layer can't be loaded SHALL be in English.
+The native interface SHALL show without translating: page titles and URLs; names a user, a website or an extension gave; the name "Clair"; version numbers; and text Chromium supplies already in its own language, such as an extension prompt's wording. The alert shown when the native layer can't be loaded SHALL be in English, and so SHALL the Bookmarks menu's "Bookmark This Page…" and "Edit Bookmark…", which the engine titles.
 
 #### Scenario: A Space's name in a sentence
 - **WHEN** the catalog has French and the user deletes a Space named "Work"
@@ -43,6 +43,10 @@ The native interface SHALL show without translating: page titles and URLs; names
 #### Scenario: The native layer can't be loaded
 - **WHEN** Clair can't load its native layer on a French system
 - **THEN** the alert that says so is in English
+
+#### Scenario: Text the engine titles
+- **WHEN** the catalog has French and Clair runs in French
+- **THEN** the Bookmarks menu's "Bookmark This Page…" and "Edit Bookmark…" are in English
 
 ### Requirement: The native interface follows Clair's language
 For each launch, the native interface SHALL show the language Chromium's interface runs in when the catalog has that language, and English when it doesn't. It SHALL NOT show any other language, whatever further languages the system lists. A regional variant the catalog lacks SHALL use the catalog's translation of that language without a region, when it has one.
@@ -110,7 +114,7 @@ Text that includes a count SHALL be a whole sentence chosen for that count, so e
 - **THEN** the folder's menu shows that sentence with "Reading" at the end
 
 ### Requirement: Names Clair gives
-A name Clair gives to something it makes for the user SHALL be in the language shown when it's made: a new Space, a new folder, and a Space or folder an import brings without a name. From then on it SHALL be the user's name: Clair SHALL NOT change it when the language changes.
+A name Clair gives to something it makes for the user SHALL be in the language shown when it's made: a new Space, a new folder, and a Space or folder an import brings without a name. From then on it SHALL be the user's name: Clair SHALL NOT change it when the language changes. The first Space of a new installation is the exception: the engine names it "Home" in every language.
 
 #### Scenario: English names
 - **WHEN** Clair runs in English and the user adds a Space in Manage Spaces and a folder with New Folder
@@ -127,6 +131,10 @@ A name Clair gives to something it makes for the user SHALL be in the language s
 #### Scenario: The language changes later
 - **WHEN** that user later runs Clair in English
 - **THEN** the folder still has its French name
+
+#### Scenario: The first Space
+- **WHEN** Clair first runs on a French system, whether or not the catalog has French
+- **THEN** its first Space is named "Home"
 
 ### Requirement: Left-to-right layout
 The native interface SHALL lay out left to right in every language, including when Chromium's interface runs in a right-to-left language. Text in a right-to-left script inside it, such as a page's title, SHALL still read in its own direction.
@@ -159,4 +167,4 @@ Clair SHALL ship English as the native interface's only language until a languag
 
 #### Scenario: Adding a language
 - **WHEN** German translations are added to the catalog and German is added to the project's languages, with no other change
-- **THEN** on a German system the native interface is in German
+- **THEN** on a German system the native interface is in German, apart from the English text this spec names: the Bookmarks menu's two titles, the first Space's name and the alert
