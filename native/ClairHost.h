@@ -1452,6 +1452,12 @@ NS_SWIFT_NAME(ClairBrowser)
 
 @end
 
+// The tag of View > Hide Sidebar (Cmd+S), which ClairUI adds to the main menu
+// and titles (add-localization-support design D14). Chromium finds the item by
+// it to fire Cmd+S before the page can take it. Chromium's command IDs stay
+// below 0xFFFF.
+static const NSInteger kClairHideSidebarTag = 0x436C6169;  // 'Clai'
+
 // One native browser window, drawn by ClairUI. ClairUI implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairWindow)
@@ -1460,9 +1466,6 @@ NS_SWIFT_NAME(ClairWindow)
 // The view that holds the active page in the card. Tab-modal dialogs centre on
 // it.
 @property(nonatomic, readonly) NSView *pageContainerView;
-
-// Whether the sidebar is hidden, for View > Hide Sidebar's title.
-@property(nonatomic, readonly) BOOL isSidebarHidden;
 
 // Whether Shift+clicking a link opens it in a Peek rather than a new window
 // (add-peek design D10). Read each time a link opens.
@@ -1518,8 +1521,6 @@ NS_SWIFT_NAME(ClairWindow)
 // --- Commands ---
 // Opens the command bar.
 - (void)showCommandBarWithMode:(ClairCommandBarMode)mode NS_SWIFT_NAME(showCommandBar(mode:));
-// View > Hide Sidebar and Cmd+S.
-- (void)toggleSidebar;
 
 // --- Find ---
 // Opens the find field holding `text`, all selected, and focuses it.

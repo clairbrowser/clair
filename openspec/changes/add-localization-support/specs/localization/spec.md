@@ -148,7 +148,7 @@ The menus and items the native interface adds to Chromium's menu bar, and the Ch
 
 #### Scenario: Items added to Chromium's menus
 - **WHEN** the system language is French
-- **THEN** Edit has Copy URL after Copy with Shift+Cmd+C, and View has Hide Toolbar after Hide Sidebar with Shift+Cmd+D
+- **THEN** Edit has Copy URL after Copy with Shift+Cmd+C, and View starts with Hide Sidebar on Cmd+S, then Hide Toolbar with Shift+Cmd+D
 
 ### Requirement: English only until a language is added
 Clair SHALL ship English as the native interface's only language until a language's translations are added to the catalog. Adding a left-to-right language SHALL take only its translations and its entry among the project's languages, with no change to source code. A right-to-left language SHALL NOT be added.

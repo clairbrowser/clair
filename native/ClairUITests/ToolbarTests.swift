@@ -398,11 +398,13 @@ struct ToolbarMenuTests {
     return defaults
   }()
 
-  /// Chromium's View menu once the engine has added Hide Sidebar.
+  /// Chromium's View menu once Hide Sidebar is in it.
   private func mainMenu() -> (NSMenu, NSMenu) {
     let main = NSMenu()
     let view = NSMenu(title: "View")
-    view.addItem(NSMenuItem(title: "Hide Sidebar", action: MainMenuTitles.toggleSidebarAction, keyEquivalent: "s"))
+    let sidebar = NSMenuItem(title: "Hide Sidebar", action: SidebarMenuTarget.action, keyEquivalent: "s")
+    sidebar.tag = MainMenuTitles.hideSidebarTag
+    view.addItem(sidebar)
     view.addItem(.separator())
     view.addItem(NSMenuItem(title: "Collapse Pinned Tabs", action: nil, keyEquivalent: ""))
     main.addItem(withTitle: "File", action: nil, keyEquivalent: "").submenu = NSMenu(title: "File")
@@ -442,6 +444,115 @@ struct ToolbarMenuTests {
     main.addItem(withTitle: "View", action: nil, keyEquivalent: "").submenu = NSMenu(title: "View")
     let target = ToolbarMenuTarget(preference: ToolbarPreference(defaults: defaults))
     #expect(MainMenuTitles.addToolbarItem(to: main, target: target) == nil)
+  }
+}
+
+/// View › Hide Sidebar, which ClairUI makes and titles
+/// (add-localization-support D14).
+@MainActor
+struct SidebarMenuTests {
+  private final class Window: SidebarToggling {
+    var isSidebarHidden = false
+    func toggleSidebar() { isSidebarHidden.toggle() }
+  }
+
+  private let defaults: UserDefaults = {
+    let name = "ClairUITests.SidebarMenu.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+  }()
+
+  /// Chromium's menu bar, with its View menu found by `IDC_VIEW_MENU` and
+  /// titled in French, as Chromium's titles follow its language.
+  private func mainMenu(viewItems: [NSMenuItem] = []) -> (NSMenu, NSMenu) {
+    let main = NSMenu()
+    main.addItem(withTitle: "Fichier", action: nil, keyEquivalent: "").submenu = NSMenu(title: "Fichier")
+    let view = NSMenu(title: "Présentation")
+    for item in viewItems {
+      view.addItem(item)
+    }
+    view.addItem(NSMenuItem(title: "Toujours afficher la barre de favoris", action: nil, keyEquivalent: ""))
+    let viewItem = main.addItem(withTitle: "Présentation", action: nil, keyEquivalent: "")
+    viewItem.tag = PinsMenu.viewMenuTag
+    viewItem.submenu = view
+    return (main, view)
+  }
+
+  @Test func addedOnceAtTheTopOfTheViewMenu() throws {
+    let (main, view) = mainMenu()
+    let target = SidebarMenuTarget()
+    let item = try #require(MainMenuTitles.addSidebarItem(to: main, target: target))
+    #expect(view.items.firstIndex(of: item) == 0)
+    #expect(view.items[1].isSeparatorItem)
+    #expect(item.title == "Hide Sidebar")
+    #expect(item.keyEquivalent == "s")
+    #expect(item.keyEquivalentModifierMask == .command)
+    #expect(item.tag == kClairHideSidebarTag)
+    #expect(item.action == SidebarMenuTarget.action)
+    #expect(item.target === target)
+    #expect(MainMenuTitles.addSidebarItem(to: main, target: target) === item)
+    #expect(view.items.count == 3)
+  }
+
+  /// An engine from before D14 has added its own item: it stays as it is.
+  @Test func theEnginesItemIsLeftAlone() throws {
+    let engineTarget = NSObject()
+    let engineItem = NSMenuItem(title: "Hide Sidebar", action: NSSelectorFromString("toggleSidebar:"), keyEquivalent: "s")
+    engineItem.tag = MainMenuTitles.hideSidebarTag
+    engineItem.target = engineTarget
+    let (main, view) = mainMenu(viewItems: [engineItem, .separator()])
+    let item = try #require(MainMenuTitles.addSidebarItem(to: main, target: SidebarMenuTarget()))
+    #expect(item === engineItem)
+    #expect(item.target === engineTarget)
+    #expect(view.items.count == 3)
+    #expect(view.items.filter { $0.tag == kClairHideSidebarTag }.count == 1)
+  }
+
+  @Test func hideToolbarGoesAfterIt() throws {
+    let (main, view) = mainMenu()
+    let sidebar = try #require(MainMenuTitles.addSidebarItem(to: main, target: SidebarMenuTarget()))
+    let toolbarTarget = ToolbarMenuTarget(preference: ToolbarPreference(defaults: defaults))
+    let toolbar = try #require(MainMenuTitles.addToolbarItem(to: main, target: toolbarTarget))
+    #expect(view.items.firstIndex(of: sidebar) == 0)
+    #expect(view.items.firstIndex(of: toolbar) == 1)
+    #expect(view.items[2].isSeparatorItem)
+  }
+
+  @Test func aMenuBarWithoutAViewMenuGetsNothing() {
+    let main = NSMenu()
+    main.addItem(withTitle: "View", action: nil, keyEquivalent: "").submenu = NSMenu(title: "View")
+    #expect(MainMenuTitles.addSidebarItem(to: main, target: SidebarMenuTarget()) == nil)
+    #expect(MainMenuTitles.addSidebarItem(to: nil, target: SidebarMenuTarget()) == nil)
+  }
+
+  @Test func itsTitleFollowsTheWindowsSidebar() throws {
+    let (main, _) = mainMenu()
+    let window = Window()
+    let target = SidebarMenuTarget()
+    target.currentWindow = { window }
+    let item = try #require(MainMenuTitles.addSidebarItem(to: main, target: target))
+    #expect(target.validateMenuItem(item))
+    #expect(item.title == "Hide Sidebar")
+    NSApplication.shared.sendAction(SidebarMenuTarget.action, to: target, from: item)
+    #expect(window.isSidebarHidden)
+    #expect(target.validateMenuItem(item))
+    #expect(item.title == "Show Sidebar")
+    NSApplication.shared.sendAction(SidebarMenuTarget.action, to: target, from: item)
+    #expect(!window.isSidebarHidden)
+    #expect(target.validateMenuItem(item))
+    #expect(item.title == "Hide Sidebar")
+  }
+
+  /// With no browser window key, as with Settings in front, the item is off.
+  @Test func itIsOffWithoutABrowserWindow() throws {
+    let (main, _) = mainMenu()
+    let target = SidebarMenuTarget()
+    target.currentWindow = { nil }
+    let item = try #require(MainMenuTitles.addSidebarItem(to: main, target: target))
+    #expect(!target.validateMenuItem(item))
+    #expect(item.title == "Hide Sidebar")
+    NSApplication.shared.sendAction(SidebarMenuTarget.action, to: target, from: item)
   }
 }
 

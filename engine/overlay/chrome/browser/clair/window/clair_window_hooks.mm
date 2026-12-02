@@ -65,28 +65,6 @@ ClairBrowserWindow* KeyNativeWindow() {
 
 }  // namespace
 
-// View > Hide Sidebar (D10): toggles the key native window's sidebar, and
-// reads "Show Sidebar" while it's hidden.
-@interface ClairSidebarMenuTarget : NSObject <NSMenuItemValidation>
-@end
-
-@implementation ClairSidebarMenuTarget
-
-- (void)toggleSidebar:(id)sender {
-  if (ClairBrowserWindow* window = KeyNativeWindow()) {
-    [window->clair_window() toggleSidebar];
-  }
-}
-
-- (BOOL)validateMenuItem:(NSMenuItem*)item {
-  ClairBrowserWindow* window = KeyNativeWindow();
-  id<ClairWindow> clair_window = window ? window->clair_window() : nil;
-  item.title = clair_window.isSidebarHidden ? @"Show Sidebar" : @"Hide Sidebar";
-  return clair_window != nil;
-}
-
-@end
-
 namespace clair {
 
 BrowserWindow* CreateNativeBrowserWindow(BrowserWindowInterface* browser) {
@@ -440,7 +418,6 @@ void InstallNativeWindowMenus() {
   // equivalents, which a hidden item would still fire.
   NSMutableArray<NSMenu*>* menus = [NSMutableArray arrayWithObject:main_menu];
   NSMenuItem* save_page = nil;
-  NSMenu* view_menu = [main_menu itemWithTag:IDC_VIEW_MENU].submenu;
   while (menus.count) {
     NSMenu* menu = menus.lastObject;
     [menus removeLastObject];
@@ -481,23 +458,11 @@ void InstallNativeWindowMenus() {
   }
 
   // Save Page As… moves to Shift+Cmd+S, as in Arc, and Cmd+S hides the
-  // sidebar.
+  // sidebar: ClairUI's View > Hide Sidebar (kClairHideSidebarTag), which
+  // ClairNativeWindow fires before the page (add-localization-support D14).
   save_page.keyEquivalent = @"s";
   save_page.keyEquivalentModifierMask =
       NSEventModifierFlagCommand | NSEventModifierFlagShift;
-
-  static ClairSidebarMenuTarget* target = [[ClairSidebarMenuTarget alloc] init];
-  if (view_menu && ![view_menu itemWithTag:kClairHideSidebarTag]) {
-    NSMenuItem* hide_sidebar =
-        [[NSMenuItem alloc] initWithTitle:@"Hide Sidebar"
-                                   action:@selector(toggleSidebar:)
-                            keyEquivalent:@"s"];
-    hide_sidebar.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-    hide_sidebar.tag = kClairHideSidebarTag;
-    hide_sidebar.target = target;
-    [view_menu insertItem:hide_sidebar atIndex:0];
-    [view_menu insertItem:[NSMenuItem separatorItem] atIndex:1];
-  }
 }
 
 }  // namespace clair

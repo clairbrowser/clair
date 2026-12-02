@@ -11,7 +11,7 @@ import os
 /// creates the `NSWindow` and the browser; this styles the window, fills it,
 /// and keeps `BrowserWindowModel` up to date with what Chromium reports.
 final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, OverlayActions, PeekActions,
-  SpacesModelListener
+  SpacesModelListener, SidebarToggling
 {
   static let toastDuration: Duration = .seconds(3)
 
@@ -31,6 +31,11 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   static var main: BrowserWindowController? {
     let open = all.allObjects.filter { $0.browser != nil }
     return open.first { $0.window === NSApp.mainWindow } ?? open.first { $0.window.isVisible }
+  }
+
+  /// The key window's controller, if a browser window is key.
+  static var key: BrowserWindowController? {
+    all.allObjects.first { $0.browser != nil && $0.window === NSApp.keyWindow }
   }
 
   /// The browser, until Chromium closes the window.
@@ -505,10 +510,6 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     rootView.card.activeContainer
   }
 
-  var isSidebarHidden: Bool {
-    model.sidebar.isHidden
-  }
-
   var opensPeekOnShiftClick: Bool {
     peekPreference.isEnabled
   }
@@ -830,6 +831,11 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
         self.browser?.focusPage()
       }
     }
+  }
+
+  /// Whether the sidebar is hidden, for View › Hide Sidebar's title.
+  var isSidebarHidden: Bool {
+    model.sidebar.isHidden
   }
 
   func toggleSidebar() {

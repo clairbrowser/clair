@@ -677,7 +677,7 @@
       "comment" : "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar."
     },
     "Hide Sidebar" : {
-      "comment" : "Item in the … menu at the top of a narrow sidebar. Hides the sidebar."
+      "comment" : "Item in the … menu at the top of a narrow sidebar. Hides the sidebar.\nView menu item, while the window's sidebar shows. Hides it."
     },
     "Hide Toolbar" : {
       "comment" : "View menu and page menu item. Hides the toolbar above the page, moving its buttons to the sidebar."
@@ -1209,6 +1209,9 @@
     },
     "Show All Downloads" : {
       "comment" : "Button at the bottom of the sidebar's downloads popover. Opens the downloads page."
+    },
+    "Show Sidebar" : {
+      "comment" : "View menu item, while the window's sidebar is hidden. Shows it."
     },
     "Show Toolbar" : {
       "comment" : "View menu and page menu item. Shows the toolbar above the page."
