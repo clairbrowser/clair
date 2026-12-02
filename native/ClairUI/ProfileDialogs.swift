@@ -32,25 +32,53 @@ final class ProfileNameState {
 enum ProfileDialogs {
   // MARK: Wording
 
-  static let newTitle = "Create a new Profile"
-  static let newMessage =
-    "Profiles make your Spaces truly separate — with their own history, logins, extensions, and other browsing "
-    + "data. No more flipping between work and personal accounts!"
-  static let newQuestion = "What do you want to call this Profile?"
-  static let newPlaceholder = "Personal"
-  static let newFootnote = "Profiles are not synced between computers."
-  static let newButton = "Create Profile"
+  static let newTitle = String(
+    localized: "Create a new Profile", bundle: #bundle, comment: "Title of the New Profile dialog.")
+  static let newMessage = String(
+    localized: """
+      Profiles make your Spaces truly separate — with their own history, logins, extensions, and other browsing \
+      data. No more flipping between work and personal accounts!
+      """,
+    bundle: #bundle,
+    comment: "Message of the New Profile dialog, under its title. Spaces are Clair's groups of tabs.")
+  static let newQuestion = String(
+    localized: "What do you want to call this Profile?", bundle: #bundle,
+    comment: "New Profile dialog: the question above the field for the new profile's name.")
+  static let newPlaceholder = String(
+    localized: "Personal", bundle: #bundle,
+    comment: "New Profile dialog: the example name shown in the empty name field.")
+  static let newFootnote = String(
+    localized: "Profiles are not synced between computers.", bundle: #bundle,
+    comment: "New Profile dialog: the note under the name field.")
+  static let newButton = String(
+    localized: "Create Profile", bundle: #bundle,
+    comment: "New Profile dialog: the button that creates the profile with the name typed.")
 
-  static let renameTitle = "Rename your Profile"
-  static let renameMessage = "This won’t affect the names of any of the Spaces associated with this Profile."
-  static let renameButton = "Save"
+  static let renameTitle = String(
+    localized: "Rename your Profile", bundle: #bundle, comment: "Title of the dialog that renames a profile.")
+  static let renameMessage = String(
+    localized: "This won’t affect the names of any of the Spaces associated with this Profile.", bundle: #bundle,
+    comment: "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs.")
+  static let renameButton = String(
+    localized: "Save", bundle: #bundle, comment: "Button that saves a dialog's changes.")
 
-  static let deleteTitle = "Delete this Profile"
+  static let deleteTitle = String(
+    localized: "Delete this Profile", bundle: #bundle, comment: "Title of the dialog that deletes a profile.")
   static func deleteMessage(_ name: String) -> String {
-    "Deleting “\(name)” will permanently remove any cookies, history, preferences, and logins that belong to "
-      + "this Profile. To continue, please type the name of this Profile:"
+    String(
+      localized: """
+        Deleting “\(name)” will permanently remove any cookies, history, preferences, and logins that belong to \
+        this Profile. To continue, please type the name of this Profile:
+        """,
+      bundle: #bundle,
+      comment: """
+        Message of the dialog that deletes a profile, above a field where the user types its name. The placeholder \
+        is the profile's name.
+        """)
   }
-  static let deleteButton = "Delete"
+  static let deleteButton = String(
+    localized: "Delete", bundle: #bundle,
+    comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so.")
 
   // MARK: Rules
 
@@ -79,7 +107,9 @@ enum ProfileDialogs {
           state: state, question: newQuestion, placeholder: newPlaceholder, footnote: newFootnote,
           identifier: "clair.newProfileName")),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel, action: cancel),
+        ClairDialogButton(
+          title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."), role: .cancel,
+          action: cancel),
         ClairDialogButton(title: newButton, role: .default, isEnabled: canSave(state.text), action: create),
       ])
   }
@@ -90,7 +120,9 @@ enum ProfileDialogs {
       content: AnyView(
         ProfileNameField(state: state, placeholder: state.text, identifier: "clair.renameProfileName")),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(
+          title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
+          role: .cancel),
         ClairDialogButton(title: renameButton, role: .default, isEnabled: canSave(state.text)),
       ])
   }
@@ -100,7 +132,9 @@ enum ProfileDialogs {
       title: deleteTitle, message: deleteMessage(name),
       content: AnyView(ProfileNameField(state: state, placeholder: name, identifier: "clair.deleteProfileName")),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(
+          title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
+          role: .cancel),
         ClairDialogButton(
           title: deleteButton, role: .destructive, isEnabled: canDelete(typed: state.text, name: name)),
       ])

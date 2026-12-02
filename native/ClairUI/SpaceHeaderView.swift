@@ -119,7 +119,9 @@ struct SpaceHeaderView: View {
           onChange: { draft = $0 }, onSubmit: commitName, onCancel: { actions?.endEditingSpaceHeader() }
         )
         .onAppear { draft = space?.name ?? "" }
-        Button("Done") { commitName() }
+        Button(
+          String(localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
+        ) { commitName() }
           .buttonStyle(.borderless)
           .font(.system(size: 12, weight: .medium))
           .accessibilityIdentifier("clair.spaceRenameDone")
@@ -192,17 +194,33 @@ struct SpaceHeaderView: View {
       }
       .buttonStyle(.plain)
       .padding(.leading, 20)
-      .tooltip(pinsCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs")
-      .accessibilityLabel(pinsCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs")
+      .tooltip(chevronHelp)
+      .accessibilityLabel(chevronHelp)
       .accessibilityIdentifier("clair.pinnedChevron")
       .transition(.opacity)
     }
   }
 
+  /// What the chevron does, as its tooltip and for VoiceOver.
+  private var chevronHelp: String {
+    pinsCollapsed
+      ? String(
+        localized: "Expand Pinned Tabs", bundle: #bundle,
+        comment: "Tooltip of the chevron beside the Space's name in the sidebar while its pinned tabs are hidden.")
+      : String(
+        localized: "Collapse Pinned Tabs", bundle: #bundle,
+        comment: "Tooltip of the chevron beside the Space's name in the sidebar while its pinned tabs show.")
+  }
+
   /// Arc's More button, which opens the header's menu. It stays in the view
   /// while hidden, so an open menu isn't taken away with it.
   private var moreButton: some View {
-    IconMenu(help: "More", size: Self.moreSize) {
+    IconMenu(
+      help: String(
+        localized: "More", bundle: #bundle,
+        comment: "Tooltip of the … button beside the Space's name in the sidebar, which opens the Space's menu."),
+      size: Self.moreSize
+    ) {
       RowMenuContent(items: menuItems)
     } label: {
       SymbolGlyph(systemImage: "ellipsis", size: Self.moreGlyphSize, weight: .bold)
@@ -345,7 +363,9 @@ private struct SpaceNameField: NSViewRepresentable {
     field.drawsBackground = false
     field.focusRingType = .none
     field.font = font
-    field.placeholderString = "Space name"
+    field.placeholderString = String(
+      localized: "Space name", bundle: #bundle,
+      comment: "Placeholder of the field that renames a Space, at the top of the sidebar, while it's empty.")
     field.lineBreakMode = .byTruncatingTail
     field.cell?.usesSingleLineMode = true
     field.delegate = context.coordinator

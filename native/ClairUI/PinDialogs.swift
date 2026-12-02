@@ -13,14 +13,27 @@ import SwiftUI
 enum PinDialogs {
   // MARK: Wording
 
-  static let renameTitle = "Rename Tab…"
-  static let renamePlaceholder = "Keep it short and sweet!"
-  static let renameButton = "Rename"
+  static let renameTitle = String(
+    localized: "Rename Tab…", bundle: #bundle, comment: "Title of the dialog that names a favorite.")
+  static let renamePlaceholder = String(
+    localized: "Keep it short and sweet!", bundle: #bundle,
+    comment: "Placeholder of the name field in the dialog that names a favorite.")
+  static let renameButton = String(
+    localized: "Rename", bundle: #bundle, comment: "Button in the dialog that names a favorite. Keeps the name.")
 
-  static let editTitle = "Edit Pinned URL"
-  static let editMessage = "This is what opens first when you click this tab or its favicon."
-  static let editPlaceholder = "Enter a URL…"
-  static let editButton = "Save"
+  static let editTitle = String(
+    localized: "Edit Pinned URL", bundle: #bundle,
+    comment: "Title of the dialog that changes the address a pinned tab or favorite opens.")
+  static let editMessage = String(
+    localized: "This is what opens first when you click this tab or its favicon.", bundle: #bundle,
+    comment: "Message of the Edit Pinned URL dialog.")
+  static let editPlaceholder = String(
+    localized: "Enter a URL…", bundle: #bundle,
+    comment: "Placeholder of the address field in the Edit Pinned URL dialog.")
+  static let editButton = String(localized: "Save", bundle: #bundle, comment: "Button that saves a dialog's changes.")
+
+  private static let cancel = String(
+    localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting.")
 
   // MARK: Pages
 
@@ -30,7 +43,7 @@ enum PinDialogs {
       content: AnyView(
         PinTextField(state: state, placeholder: renamePlaceholder, identifier: "clair.renameFavoriteField")),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(title: cancel, role: .cancel),
         ClairDialogButton(title: renameButton, role: .default),
       ])
   }
@@ -40,7 +53,7 @@ enum PinDialogs {
       icon: icon, title: editTitle, message: editMessage,
       content: AnyView(PinTextField(state: state, placeholder: editPlaceholder, identifier: "clair.pinnedURLField")),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(title: cancel, role: .cancel),
         ClairDialogButton(title: editButton, role: .default, isEnabled: canSave(state.text)),
       ])
   }
@@ -53,7 +66,7 @@ enum PinDialogs {
         PinTextField(
           state: state, placeholder: PinsLogic.newFolderDialogPlaceholder, identifier: "clair.newFolderField")),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(title: cancel, role: .cancel),
         ClairDialogButton(
           title: PinsLogic.newFolderDialogButton, role: .default, isEnabled: PinsLogic.canCreateFolder(state.text)),
       ])
@@ -64,7 +77,7 @@ enum PinDialogs {
     ClairDialogPage(
       title: PinsLogic.folderDeletionTitle(name), message: PinsLogic.folderDeletionMessage,
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel),
+        ClairDialogButton(title: cancel, role: .cancel),
         ClairDialogButton(title: PinsLogic.folderDeletionButton, role: .destructive),
       ])
   }

@@ -10,10 +10,15 @@ import AppKit
 /// choose.
 @MainActor
 enum BookmarksBarNotice {
-  static let title = "Heads Up"
-  static let message =
-    "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu."
-  static let ok = "OK"
+  static let title = String(
+    localized: "Heads Up", bundle: #bundle,
+    comment: "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar.")
+  static let message = String(
+    localized:
+      "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu.",
+    bundle: #bundle,
+    comment: "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar.")
+  static let ok = String(localized: "OK", bundle: #bundle, comment: "Button that closes an alert.")
 
   static func page() -> ClairDialogPage {
     ClairDialogPage(

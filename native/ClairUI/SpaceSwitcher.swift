@@ -142,7 +142,12 @@ struct SpaceSwitcherItem: View {
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
     .help(item?.name ?? "")
-    .accessibilityLabel(item?.name ?? "New Space")
+    .accessibilityLabel(
+      item?.name
+        ?? String(
+          localized: "New Space", bundle: #bundle,
+          comment: "What VoiceOver reads for the space switcher's last button, which makes a Space.")
+    )
     .accessibilityIdentifier(item?.identifier ?? "clair.space.new")
     .accessibilityAddTraits(isCurrent && item != nil ? .isSelected : [])
   }

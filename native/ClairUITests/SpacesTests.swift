@@ -171,6 +171,38 @@ struct SpacesLogicTests {
     #expect(SpacesLogic.cleanName(form.name) == "Work")
   }
 
+  /// One whole sentence for each pairing, worded for each count
+  /// (localization spec, "Counts and names sit in whole sentences").
+  @Test func theDeletionMessageIsWordedForEachCount() {
+    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Its tab will close.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Its 3 tabs will close.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Its folder will be removed.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Its 2 folders will be removed.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 1) == "Its tab will close, and its folder will be removed.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 2) == "Its tab will close, and its 2 folders will be removed.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 3, folderCount: 1) == "Its 3 tabs will close, and its folder will be removed.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 3, folderCount: 2)
+        == "Its 3 tabs will close, and its 2 folders will be removed.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1234) == "Its 1,234 tabs will close.")
+  }
+
+  @Test func aManageSpacesRowReadsItsTabsWordedForTheCount() {
+    let space = FakeSpace(id: "work", name: "Work")
+    #expect(ManageSpacesRow(space: space, tabCount: 0).accessibilityText == "Work, 0 tabs")
+    #expect(ManageSpacesRow(space: space, tabCount: 1).accessibilityText == "Work, 1 tab")
+    #expect(ManageSpacesRow(space: space, tabCount: 3).accessibilityText == "Work, 3 tabs")
+  }
+
+  @Test func aSpaceCountIsWordedForItsNumber() {
+    #expect(SpacesLogic.spaceCountLabel(0) == nil)
+    #expect(SpacesLogic.spaceCountLabel(1) == "1 Space")
+    #expect(SpacesLogic.spaceCountLabel(2) == "2 Spaces")
+  }
+
   @Test func deletingAsksOnlyForASpaceWithTabs() {
     #expect(!SpacesLogic.deletionNeedsConfirmation(tabCount: 0))
     #expect(SpacesLogic.deletionNeedsConfirmation(tabCount: 1))

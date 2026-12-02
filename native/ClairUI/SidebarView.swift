@@ -279,16 +279,22 @@ struct IncognitoBadge: View {
         .font(.system(size: 11.5, weight: .medium))
         .foregroundStyle(Color.primary.opacity(0.94))
         .frame(width: 17)
-      Text("Incognito")
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Color.primary.opacity(0.4))
+      Text(
+        "Incognito", bundle: #bundle,
+        comment: "Badge at the top of an incognito window's sidebar, where a normal window shows its Space."
+      )
+      .font(.system(size: 11, weight: .medium))
+      .foregroundStyle(Color.primary.opacity(0.4))
     }
     .padding(.leading, 6.5)
     .padding(.trailing, 6)
     .frame(height: 22)
     .background(Color.primary.opacity(0.03), in: .capsule)
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("Incognito")
+    .accessibilityLabel(
+      String(
+        localized: "Incognito", bundle: #bundle,
+        comment: "Badge at the top of an incognito window's sidebar, where a normal window shows its Space."))
   }
 }
 
@@ -359,7 +365,9 @@ struct TopRow: View {
     let showsNavigation = model.sidebarShowsNavigation
     let size = isCompact ? IconButtonSize.small : IconButtonSize.regular
     let back = IconButton(
-      systemImage: "arrow.left", help: "Go back", shortcut: ["⌘", "["], isEnabled: model.canGoBack, size: size
+      systemImage: "arrow.left",
+      help: String(localized: "Go back", bundle: #bundle, comment: "Tooltip of the sidebar's back button."),
+      shortcut: ["⌘", "["], isEnabled: model.canGoBack, size: size
     ) {
       actions?.goBack()
     }
@@ -368,8 +376,9 @@ struct TopRow: View {
         isEnabled: model.canGoBack, makeMenu: { actions?.historyMenu(.back) }))
     .accessibilityIdentifier("clair.back")
     let forward = IconButton(
-      systemImage: "arrow.right", help: "Go forward", shortcut: ["⌘", "]"], isEnabled: model.canGoForward,
-      size: size
+      systemImage: "arrow.right",
+      help: String(localized: "Go forward", bundle: #bundle, comment: "Tooltip of the sidebar's forward button."),
+      shortcut: ["⌘", "]"], isEnabled: model.canGoForward, size: size
     ) {
       actions?.goForward()
     }
@@ -391,19 +400,39 @@ struct TopRow: View {
           back
           forward
         }
-        IconMenu(help: "More options", size: IconButtonSize.small) {
+        IconMenu(
+          help: String(
+            localized: "More options", bundle: #bundle,
+            comment: "Tooltip of the … button at the top of a narrow sidebar, which opens a menu with Hide Sidebar."),
+          size: IconButtonSize.small
+        ) {
           // A split's pane headers hold reload too.
           if showsNavigation {
             Group {
               if isLoading {
-                Button("Stop") { actions?.reloadOrStop() }.keyboardShortcut(.escape, modifiers: [])
+                Button(
+                  String(
+                    localized: "Stop", bundle: #bundle,
+                    comment: "Item in the … menu at the top of a narrow sidebar. Stops loading the page.")
+                ) { actions?.reloadOrStop() }
+                .keyboardShortcut(.escape, modifiers: [])
               } else {
-                Button("Reload") { actions?.reloadOrStop() }.keyboardShortcut("r", modifiers: .command)
+                Button(
+                  String(
+                    localized: "Reload", bundle: #bundle,
+                    comment: "Item in the … menu at the top of a narrow sidebar. Reloads the page.")
+                ) { actions?.reloadOrStop() }
+                .keyboardShortcut("r", modifiers: .command)
               }
             }
             .disabled(!model.canReload || !reloadStop.isEnabled)
           }
-          Button("Hide Sidebar") { actions?.toggleSidebar() }.keyboardShortcut("s", modifiers: .command)
+          Button(
+            String(
+              localized: "Hide Sidebar", bundle: #bundle,
+              comment: "Item in the … menu at the top of a narrow sidebar. Hides the sidebar.")
+          ) { actions?.toggleSidebar() }
+          .keyboardShortcut("s", modifiers: .command)
         } label: {
           SymbolGlyph(systemImage: "ellipsis")
         }
@@ -420,7 +449,13 @@ struct TopRow: View {
         // Arc's wording: a revealed sidebar's button docks it.
         IconButton(
           systemImage: "sidebar.left",
-          help: model.sidebar.isHidden && model.sidebar.isRevealed ? "Lock sidebar" : "Hide sidebar",
+          help: model.sidebar.isHidden && model.sidebar.isRevealed
+            ? String(
+              localized: "Lock sidebar", bundle: #bundle,
+              comment: "Tooltip of the sidebar button atop a hidden sidebar shown under the pointer. Keeps it shown.")
+            : String(
+              localized: "Hide sidebar", bundle: #bundle,
+              comment: "Tooltip of the sidebar button at the top of the sidebar. Hides the sidebar."),
           shortcut: ["⌘", "S"]
         ) { actions?.toggleSidebar() }
           .accessibilityIdentifier("clair.hideSidebar")
@@ -430,7 +465,12 @@ struct TopRow: View {
             back
             forward
             IconButton(
-              help: isLoading ? "Stop loading this page" : "Reload this page",
+              help: isLoading
+                ? String(
+                  localized: "Stop loading this page", bundle: #bundle,
+                  comment: "Tooltip of the sidebar's stop button, which replaces reload while the page loads.")
+                : String(
+                  localized: "Reload this page", bundle: #bundle, comment: "Tooltip of the sidebar's reload button."),
               shortcut: isLoading ? ["esc"] : ["⌘", "R"], isEnabled: model.canReload && reloadStop.isEnabled
             ) {
               actions?.reloadOrStop()
@@ -479,11 +519,38 @@ struct URLField: View {
   }
 
   static let indicatorSymbols: [(TabIndicators, String, String)] = [
-    (.camera, "video.fill", "Camera"),
-    (.microphone, "mic.fill", "Microphone"),
-    (.location, "location.fill", "Location"),
-    (.screenCapture, "rectangle.inset.filled.on.rectangle", "Screen sharing"),
+    (
+      .camera, "video.fill",
+      String(
+        localized: "Camera", bundle: #bundle,
+        comment: "Tooltip of the red camera icon in the URL field while the page uses the camera.")
+    ),
+    (
+      .microphone, "mic.fill",
+      String(
+        localized: "Microphone", bundle: #bundle,
+        comment: "Tooltip of the red microphone icon in the URL field while the page uses the microphone.")
+    ),
+    (
+      .location, "location.fill",
+      String(
+        localized: "Location", bundle: #bundle,
+        comment: "Tooltip of the red location icon in the URL field while the page uses the user's location.")
+    ),
+    (
+      .screenCapture, "rectangle.inset.filled.on.rectangle",
+      String(
+        localized: "Screen sharing", bundle: #bundle,
+        comment: "Tooltip of the red screen icon in the URL field while the page records or shares the screen.")
+    ),
   ]
+
+  static let copyURL = String(
+    localized: "Copy URL", bundle: #bundle,
+    comment: "Tooltip of the link button at the end of the URL field, and item in its menu. Copies the page's address.")
+  static let notSecure = String(
+    localized: "Site is not secure", bundle: #bundle,
+    comment: "Tooltip of the red crossed-out lock at the start of the URL field, on a page without HTTPS.")
 
   var body: some View {
     let tab = model.activeTab
@@ -496,8 +563,8 @@ struct URLField: View {
           .font(.system(size: 11))
           .foregroundStyle(Color.red)
           .padding(.leading, 12)
-          .tooltip("Site is not secure")
-          .accessibilityLabel("Site is not secure")
+          .tooltip(Self.notSecure)
+          .accessibilityLabel(Self.notSecure)
           .accessibilityIdentifier("clair.notSecure")
       }
       if display == nil {
@@ -546,14 +613,17 @@ struct URLField: View {
 
       if showsButtons, display != nil {
         URLFieldButton(
-          systemImage: "link", help: "Copy URL", shortcut: ["⇧", "⌘", "C"], glyphSize: URLFieldButton.linkGlyphSize
+          systemImage: "link", help: Self.copyURL, shortcut: ["⇧", "⌘", "C"], glyphSize: URLFieldButton.linkGlyphSize
         ) { actions?.copyURL() }
           .accessibilityIdentifier("clair.copyURL")
           .transition(.opacity)
       }
       if showsButtons, hasSiteControls {
         URLFieldButton(
-          systemImage: "slider.horizontal.2.square", help: "Site Control Center",
+          systemImage: "slider.horizontal.2.square",
+          help: String(
+            localized: "Site Control Center", bundle: #bundle,
+            comment: "Tooltip of the button at the end of the URL field that opens the site's permissions."),
           glyphSize: URLFieldButton.siteControlsGlyphSize, glyphWeight: .regular
         ) {
           model.usedSidebarControls = true
@@ -587,11 +657,15 @@ struct URLField: View {
     .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
     .contextMenu {
       if display != nil {
-        Button("Copy URL") { actions?.copyURL() }
+        Button(Self.copyURL) { actions?.copyURL() }
         Divider()
       }
       // The field shows only while the toolbar is off (add-page-toolbar D8).
-      Button("Show as Toolbar") { actions?.setToolbarShown(true) }
+      Button(
+        String(
+          localized: "Show as Toolbar", bundle: #bundle,
+          comment: "Item in the URL field's context menu. Moves the URL and buttons to a toolbar above the page.")
+      ) { actions?.setToolbarShown(true) }
     }
   }
 }
@@ -685,13 +759,28 @@ struct SidebarFooter: View {
       }
       // The plus menu (sidebar spec, "Plus menu"): Arc's also offers Easels,
       // Boosts and Split View, which Clair hasn't.
-      IconMenu(help: "New") {
+      IconMenu(
+        help: String(
+          localized: "New", bundle: #bundle,
+          comment: "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.")
+      ) {
         ForEach(Array(SpacesLogic.plusMenu(showsSpaces: model.showsSpaces).enumerated()), id: \.offset) { _, item in
           switch item {
-          case .newSpace: Button("New Space…") { actions?.beginNewSpace() }
-          case .newFolder: Button("New Folder") { actions?.newFolder() }
+          case .newSpace:
+            Button(
+              String(
+                localized: "New Space…", bundle: #bundle,
+                comment: "Item in the sidebar's + menu. Starts making a new Space.")
+            ) { actions?.beginNewSpace() }
+          case .newFolder:
+            Button(
+              String(
+                localized: "New Folder", bundle: #bundle,
+                comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
+            ) { actions?.newFolder() }
           case .divider: Divider()
-          case .newTab: Button("New Tab") { actions?.newTab() }.keyboardShortcut("t", modifiers: .command)
+          case .newTab:
+            Button(NewTabRow.title) { actions?.newTab() }.keyboardShortcut("t", modifiers: .command)
           }
         }
       } label: {
@@ -860,7 +949,12 @@ struct DownloadsButton: View {
   @Environment(\.isWindowKey) private var isWindowKey
 
   var body: some View {
-    IconButton(help: "Downloads", action: action) {
+    IconButton(
+      help: String(
+        localized: "Downloads", bundle: #bundle,
+        comment: "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads."),
+      action: action
+    ) {
       glyph
         .frame(width: IconButtonSize.regular, height: IconButtonSize.regular)
       .overlay(alignment: .topTrailing) {
@@ -869,7 +963,16 @@ struct DownloadsButton: View {
         }
       }
     }
-    .accessibilityValue(progress.map { "\(Int($0 * 100))%" } ?? (hasUnseen ? "New" : ""))
+    .accessibilityValue(
+      progress.map { Int($0 * 100).formatted(.percent) }
+        ?? (hasUnseen
+          ? String(
+            localized: "Downloads button: New", defaultValue: "New", bundle: #bundle,
+            comment: """
+              What VoiceOver reads for the sidebar's downloads button while it has unseen downloads: an \
+              adjective, the downloads being new.
+              """)
+          : ""))
     .accessibilityIdentifier("clair.downloads")
   }
 
@@ -919,17 +1022,24 @@ struct DownloadsList: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       if model.downloads.isEmpty {
-        Text("No recent downloads")
-          .foregroundStyle(.secondary)
+        Text(
+          "No recent downloads", bundle: #bundle,
+          comment: "Shown in the popover of the sidebar's downloads button while there are no downloads."
+        )
+        .foregroundStyle(.secondary)
       } else {
         ForEach(model.downloads.prefix(8), id: \.downloadID) { download in
           DownloadRow(download: download, actions: actions)
         }
       }
       Divider()
-      Button("Show All Downloads") { actions?.openDownloadsPage() }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.accentColor)
+      Button(
+        String(
+          localized: "Show All Downloads", bundle: #bundle,
+          comment: "Button at the bottom of the sidebar's downloads popover. Opens the downloads page.")
+      ) { actions?.openDownloadsPage() }
+      .buttonStyle(.plain)
+      .foregroundStyle(Color.accentColor)
     }
     .padding(12)
     .frame(width: 300)
@@ -945,13 +1055,31 @@ struct DownloadRow: View {
     case .inProgress:
       if download.totalBytes > 0 {
         let format = ByteCountFormatter()
-        return "\(format.string(fromByteCount: download.receivedBytes)) of \(format.string(fromByteCount: download.totalBytes))"
+        let received = format.string(fromByteCount: download.receivedBytes)
+        let total = format.string(fromByteCount: download.totalBytes)
+        return String(
+          localized: "\(received) of \(total)", bundle: #bundle,
+          comment: """
+            Status of a download in the sidebar's downloads popover. The placeholders are the amount downloaded \
+            and the file's size, such as 1.2 MB and 4.5 MB.
+            """)
       }
-      return "Downloading…"
-    case .paused: return "Paused"
+      return String(
+        localized: "Downloading…", bundle: #bundle,
+        comment: "Status of a download in the sidebar's downloads popover while its size isn't known yet.")
+    case .paused:
+      return String(
+        localized: "Paused", bundle: #bundle,
+        comment: "Status of a paused download in the sidebar's downloads popover.")
     case .complete: return ByteCountFormatter.string(fromByteCount: download.totalBytes, countStyle: .file)
-    case .cancelled: return "Cancelled"
-    case .interrupted: return "Failed"
+    case .cancelled:
+      return String(
+        localized: "Cancelled", bundle: #bundle,
+        comment: "Status of a cancelled download in the sidebar's downloads popover.")
+    case .interrupted:
+      return String(
+        localized: "Failed", bundle: #bundle,
+        comment: "Status of a failed download in the sidebar's downloads popover.")
     @unknown default: return ""
     }
   }
@@ -969,19 +1097,39 @@ struct DownloadRow: View {
       }
       Spacer(minLength: 0)
       if download.needsDecision {
-        Button("Keep") { actions?.keepDownload(download.downloadID) }
-        Button("Delete") { actions?.discardDownload(download.downloadID) }
+        Button(
+          String(
+            localized: "Keep", bundle: #bundle,
+            comment: "Button on a download Clair warns about, in the sidebar's downloads popover. Keeps the file.")
+        ) { actions?.keepDownload(download.downloadID) }
+        Button(
+          String(
+            localized: "Delete", bundle: #bundle,
+            comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so.")
+        ) { actions?.discardDownload(download.downloadID) }
       } else {
         switch download.state {
         case .inProgress, .paused:
           Button { actions?.cancelDownload(download.downloadID) } label: { Image(systemName: "xmark.circle") }
-            .buttonStyle(.plain).tooltip("Cancel")
+            .buttonStyle(.plain)
+            .tooltip(
+              String(
+                localized: "Cancel", bundle: #bundle,
+                comment: "Tooltip of the button that cancels a download in the sidebar's downloads list."))
         case .interrupted where download.canResume:
           Button { actions?.resumeDownload(download.downloadID) } label: { Image(systemName: "arrow.clockwise") }
-            .buttonStyle(.plain).tooltip("Retry")
+            .buttonStyle(.plain)
+            .tooltip(
+              String(
+                localized: "Retry", bundle: #bundle,
+                comment: "Tooltip of the button on a failed download, in the sidebar's downloads popover. Resumes it."))
         case .complete:
           Button { actions?.showDownloadInFinder(download.downloadID) } label: { Image(systemName: "magnifyingglass") }
-            .buttonStyle(.plain).tooltip("Show in Finder")
+            .buttonStyle(.plain)
+            .tooltip(
+              String(
+                localized: "Show in Finder", bundle: #bundle,
+                comment: "Tooltip of the button on a finished download, in the sidebar's downloads popover."))
         default:
           EmptyView()
         }
@@ -1391,13 +1539,17 @@ struct NewTabRow: View {
   @State private var isHovered = false
   @Environment(\.colorScheme) private var colorScheme
 
+  static let title = String(
+    localized: "New Tab", bundle: #bundle,
+    comment: "The row below the sidebar's pinned tabs, and the item in the sidebar's + menu. Opens a new tab.")
+
   var body: some View {
     Button(action: action) {
       HStack(spacing: TabRow.titleGap) {
         Image(systemName: "plus")
           .font(.system(size: 15, weight: .medium))
           .frame(width: TabRow.iconSize, height: TabRow.iconSize)
-        Text("New Tab").font(TabRow.titleFont)
+        Text(Self.title).font(TabRow.titleFont)
         Spacer(minLength: 0)
       }
       .foregroundStyle(.secondary)
@@ -1602,7 +1754,17 @@ struct PeekBadge: View {
       Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07),
       in: .rect(cornerRadius: 7, style: .continuous))
     .accessibilityElement()
-    .accessibilityLabel(peek.title.isEmpty ? "Peek" : "Peek: \(peek.title)")
+    .accessibilityLabel(
+      peek.title.isEmpty
+        ? String(
+          localized: "Peek", bundle: #bundle,
+          comment: "What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview.")
+        : String(
+          localized: "Peek: \(peek.title)", bundle: #bundle,
+          comment: """
+            What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview. The \
+            placeholder is the previewed page's title.
+            """))
     .accessibilityIdentifier("clair.peekBadge")
   }
 }
@@ -1624,7 +1786,14 @@ struct TabSpeakerButton: View {
     let muted = shownMuted ?? isMuted
     // Arc's grey, which measures about 125 on the light pill.
     IconButton(
-      help: muted ? "Unmute this tab" : "Mute this tab", size: TabRow.closeSize, dimsWhenInactive: false,
+      help: muted
+        ? String(
+          localized: "Unmute this tab", bundle: #bundle,
+          comment: "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar.")
+        : String(
+          localized: "Mute this tab", bundle: #bundle,
+          comment: "Tooltip of the speaker on the row of a tab playing sound, in the sidebar."),
+      size: TabRow.closeSize, dimsWhenInactive: false,
       foreground: Color.primary.opacity(0.68)
     ) {
       setMuted(!isMuted)
@@ -1647,7 +1816,10 @@ struct TabCloseButton: View {
 
   var body: some View {
     IconButton(
-      systemImage: "xmark", help: "Close tab", shortcut: ["⌘", "W"], size: TabRow.closeSize, glyphSize: 12,
+      systemImage: "xmark",
+      help: String(
+        localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
+      shortcut: ["⌘", "W"], size: TabRow.closeSize, glyphSize: 12,
       glyphWeight: .bold, dimsWhenInactive: false, action: action
     )
     .accessibilityIdentifier("clair.tabClose")

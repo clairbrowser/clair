@@ -279,7 +279,9 @@ extension BrowserWindowController: SplitActions {
     splitWithNewTab(shownRowTabID)
   }
 
-  static let cannotAddPane = "Cannot Add New Pane"
+  static let cannotAddPane = String(
+    localized: "Cannot Add New Pane", bundle: #bundle,
+    comment: "Brief notice when View › Add Split View is chosen while the window already shows a split view.")
 
   /// View › Close Split Pane: the focused pane's tab.
   func closeSplitPane() {

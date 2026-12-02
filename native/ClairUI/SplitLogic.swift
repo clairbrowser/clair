@@ -105,17 +105,33 @@ enum SplitLogic {
     var title: String {
       switch self {
       case .heading(let title), .tab(_, let title): title
-      case .newTab: "New Tab"
-      case .moveLeft: "Move Left"
-      case .moveRight: "Move Right"
-      case .separateTabs: "Separate Tabs"
-      case .closeThisTab: "Close This Tab"
+      case .newTab:
+        String(
+          localized: "New Tab", bundle: #bundle,
+          comment: "Item of the menu that splits a tab: opens a new tab beside it.")
+      case .moveLeft:
+        String(
+          localized: "Move Left", bundle: #bundle,
+          comment: "Item of a split pane's menu. Moves the pane one place to the left.")
+      case .moveRight:
+        String(
+          localized: "Move Right", bundle: #bundle,
+          comment: "Item of a split pane's menu. Moves the pane one place to the right.")
+      case .separateTabs:
+        String(
+          localized: "Separate Tabs", bundle: #bundle,
+          comment: "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs.")
+      case .closeThisTab:
+        String(
+          localized: "Close This Tab", bundle: #bundle, comment: "Item of a split pane's menu. Closes that pane's tab.")
       case .separator: ""
       }
     }
   }
 
-  static let splitWithTabTitle = "Split with Tab"
+  static let splitWithTabTitle = String(
+    localized: "Split with Tab", bundle: #bundle,
+    comment: "Menu item of a tab, in the sidebar and the Tabs menu. Shows it side by side with another tab.")
 
   /// The Today tabs a split can be made with, in the sidebar's order: every
   /// Today row but `tabID` and the tabs already in a split.
@@ -204,8 +220,19 @@ enum SplitLogic {
   ) -> String {
     let flags = modifiers.intersection([.option, .shift, .command, .control])
     guard !inPeek else { return url }
-    if flags == .option { return "Open \(url) in Split View" }
-    if flags == .shift && opensPeekOnShiftClick { return "Open \(url) in Peek" }
+    if flags == .option {
+      return String(
+        localized: "Open \(url) in Split View", bundle: #bundle,
+        comment: "Status at the page's bottom while Option is held over a link. The placeholder is the link's address.")
+    }
+    if flags == .shift && opensPeekOnShiftClick {
+      return String(
+        localized: "Open \(url) in Peek", bundle: #bundle,
+        comment: """
+          Status at the page's bottom while Shift is held over a link. Peek is a window over the page that \
+          previews the link. The placeholder is the link's address.
+          """)
+    }
     return url
   }
 

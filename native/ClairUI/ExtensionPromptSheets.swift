@@ -19,13 +19,33 @@ enum ExtensionPromptDialog {
     switch prompt.kind {
     case .install:
       page(
-        prompt, title: "Add “\(prompt.extensionName)” to Clair?", heading: "It can:",
-        buttons: buttons(accept: "Add Extension", role: .default, cancel: "Cancel"))
+        prompt,
+        title: String(
+          localized: "Add “\(prompt.extensionName)” to Clair?", bundle: #bundle,
+          comment: """
+            Title of the dialog that confirms installing an extension. The placeholder is the extension's name.
+            """),
+        heading: String(
+          localized: "It can:", bundle: #bundle,
+          comment: "Extension install dialog: the line above the list of what the extension may do."),
+        buttons: buttons(
+          accept: String(
+            localized: "Add Extension", bundle: #bundle,
+            comment: "Extension install dialog: the button that installs the extension."),
+          role: .default, cancel: cancelTitle))
     case .remove:
       page(
-        prompt, title: "Remove “\(prompt.extensionName)” from Clair?", heading: nil,
+        prompt,
+        title: String(
+          localized: "Remove “\(prompt.extensionName)” from Clair?", bundle: #bundle,
+          comment: "Title of the dialog that confirms removing an extension. The placeholder is the extension's name."),
+        heading: nil,
         message: requesterLine(prompt.requestedByName),
-        buttons: buttons(accept: "Remove Extension", role: .default, cancel: "Cancel"))
+        buttons: buttons(
+          accept: String(
+            localized: "Remove Extension", bundle: #bundle,
+            comment: "Extension removal dialog: the button that removes the extension."),
+          role: .default, cancel: cancelTitle))
     default:
       page(
         prompt, title: prompt.title, heading: prompt.permissionsHeading,
@@ -37,8 +57,16 @@ enum ExtensionPromptDialog {
   /// (name-extension-requesting-removal D3), or nil when none did.
   private static func requesterLine(_ name: String?) -> String? {
     guard let name, !name.isEmpty else { return nil }
-    return "“\(name)” wants to remove this extension."
+    return String(
+      localized: "“\(name)” wants to remove this extension.", bundle: #bundle,
+      comment: """
+        Extension removal dialog: the line under the title when another extension asked for the removal. The \
+        placeholder is the name of the extension that asked.
+        """)
   }
+
+  private static let cancelTitle = String(
+    localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting.")
 
   /// A dialog page. Without a heading there's no permission list, and
   /// `message` is the text under the title.

@@ -156,6 +156,11 @@ struct NoticePopupView: View {
     let isDark = colorScheme == .dark
     // In Dark Mode, Arc's translucent light key with a white glyph.
     let fill = isDark ? Color.white.opacity(0.3) : OverlayStyle.background.mix(with: Color.accentColor, by: 0.08)
+    let label = String(
+      localized: "Share", bundle: #bundle,
+      comment: """
+        The share button on the popup that says the page's address was copied: its tooltip and VoiceOver label.
+        """)
     return Button {
       share?(url)
     } label: {
@@ -174,7 +179,7 @@ struct NoticePopupView: View {
     }
     .buttonStyle(.plain)
     .foregroundStyle(isDark ? Color.white : Color.primary)
-    .tooltip("Share")
-    .accessibilityLabel("Share")
+    .tooltip(label)
+    .accessibilityLabel(label)
   }
 }

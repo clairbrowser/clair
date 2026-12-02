@@ -216,7 +216,10 @@ final class BrowserRootView: NSView {
     commandBarScrim.isHidden = true
     sidebar.setAccessibilityElement(true)
     sidebar.setAccessibilityRole(.group)
-    sidebar.setAccessibilityLabel("Sidebar")
+    sidebar.setAccessibilityLabel(
+      String(
+        localized: "Sidebar", bundle: #bundle,
+        comment: "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar."))
     sidebar.setAccessibilityIdentifier("clair.sidebar")
     observeModel()
   }

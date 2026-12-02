@@ -150,7 +150,11 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
     } else if let updater, startError == nil {
       updater.checkForUpdates()
     } else {
-      prompts.showCheckFailed(reason: startError?.localizedDescription ?? "The updater isn't running.")
+      prompts.showCheckFailed(
+        reason: startError?.localizedDescription
+          ?? String(
+            localized: "The updater isn't running.", bundle: #bundle,
+            comment: "Message of the alert Check for Updates… shows when the updater couldn't start, below its title."))
     }
   }
 

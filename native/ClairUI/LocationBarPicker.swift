@@ -13,8 +13,16 @@ enum LocationBarChoice: String, CaseIterable {
 
   var label: String {
     switch self {
-    case .toolbar: "Toolbar"
-    case .sidebar: "Sidebar"
+    case .toolbar:
+      String(
+        localized: "Toolbar", bundle: #bundle,
+        comment: """
+          The toolbar above the page: VoiceOver's name for it, and its choice in Settings › General › Location bar.
+          """)
+    case .sidebar:
+      String(
+        localized: "Sidebar", bundle: #bundle,
+        comment: "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar.")
     }
   }
 
@@ -202,7 +210,9 @@ struct LocationBarPicker: View {
 
   static let spacing: CGFloat = 14
   /// What VoiceOver reads for the pair, and the runtime suite finds.
-  static let label = "Location bar"
+  static let label = String(
+    localized: "Location bar", bundle: #bundle,
+    comment: "Settings › General: the row that chooses where the browser controls show, in a toolbar or the sidebar.")
   static let identifier = "clair.locationBar"
 
   /// One choice as the row shows it.

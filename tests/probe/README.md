@@ -43,10 +43,19 @@ tests/probe/probe.sh stop
 tests/probe/serve.sh stop
 ```
 
-- `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]... [url]`
+- `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
+  [--language <id>[,<id>]...] [--double-strings] [url]`
   packages the checkout's ClairUI into `build/probe/clair/` and launches it
   with a fresh throwaway profile and the mock keychain, then prints its
-  windows. `--flag` passes a Chromium switch, such as
+  windows. It runs in English with the United States region, whatever the
+  Mac's language; `--language fr`, `fr-CA` or `it,fr` runs it in those
+  languages, in order, with the first one's region, Chromium's menus
+  included. `--double-strings` shows every string Clair looks up twice, for
+  the doubled-strings pass (`docs/native-window.md`, "Localization"). These
+  are written into Clair's preferences for the launch, since Chromium opens
+  arguments such as `(en)` as tabs, and the earlier values go back once the
+  test copy has started; an installed Clair started in those seconds would
+  read them too. `--flag` passes a Chromium switch, such as
   `--extension-mime-request-handling=always-prompt-for-install` to let a CRX
   from a local server ask to install. `--env` sets an environment variable in
   Clair, such as `CLAIR_TEST_FEED_URL` for a local appcast

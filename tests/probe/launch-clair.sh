@@ -4,15 +4,18 @@
 # keychain, so the owner's Clair data and keychain item stay untouched.
 #
 #   launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
-#                   [--keep-profile] [url]
+#                   [--language <id>[,<id>]...] [--double-strings] [--keep-profile] [url]
 #
 # --keep-profile relaunches on the profile the last launch used, as a quit
 # and relaunch would, instead of a fresh one; the packaged app is reused when
 # the checkout's engine key hasn't changed. --port opens the DevTools protocol on that port. --flag passes a switch to
 # Chromium, such as --flag --extension-mime-request-handling=always-prompt-for-install. --env sets an environment
 # variable in Clair, such as --env CLAIR_TEST_FEED_URL=http://localhost:8000/appcast.xml for a local appcast
-# (docs/updates.md). Launching again quits the previous test copy first; the probe stops with it, so start it
-# again.
+# (docs/updates.md). --language runs it in those languages, in order of preference, such as fr, fr-CA or it,fr,
+# with the first one's region; without it, Clair runs in English with the United States region, whatever the
+# Mac's language (add-localization-support D13). --double-strings shows every string Clair looks up in its catalog
+# twice, so text that isn't looked up stands out (docs/native-window.md, "Localization"). Launching again quits the
+# previous test copy first; the probe stops with it, so start it again.
 #
 # Like scripts/run-local.sh, it needs the published engine for the
 # checkout's engine key.
@@ -21,7 +24,7 @@ set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-port="" url="" flags=() envs=() keep=""
+port="" url="" flags=() envs=() keep="" languages="en" locale="en_US" double=NO
 while (($# > 0)); do
   case "$1" in
     --port) port="${2-}"; shift 2 || die "--port needs a number" ;;
@@ -31,8 +34,13 @@ while (($# > 0)); do
     --env)
       [[ "${2-}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || die "--env needs NAME=value"
       envs+=(--env "$2"); shift 2 ;;
+    --language)
+      [[ "${2-}" =~ ^[a-z]{2,3}(-[A-Za-z0-9]+)*(,[a-z]{2,3}(-[A-Za-z0-9]+)*)*$ ]] \
+        || die "--language needs language identifiers such as fr, fr-CA or it,fr"
+      languages="$2" locale="${2%%,*}"; locale="${locale//-/_}"; shift 2 ;;
+    --double-strings) double=YES; shift ;;
     --keep-profile) keep=1; shift ;;
-    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--keep/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--language/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
     *) url="$1"; shift ;;
   esac
 done
@@ -63,6 +71,34 @@ args=(--user-data-dir="$profile" --use-mock-keychain --no-first-run --no-default
 [[ -n "$port" ]] && args+=(--remote-debugging-port="$port")
 ((${#flags[@]} > 0)) && args+=("${flags[@]}")
 [[ -n "$url" ]] && args+=("$url")
+
+# The language, the region and doubled strings are Clair's preferences for
+# this launch, not arguments, which Chromium would open as tabs
+# (add-localization-support D13). The test copy shares the owner's Clair's
+# preferences, so the earlier values go back once it has started, and only
+# this launch reads these.
+saved="$work/language-defaults.plist"
+defaults export "$clair_id" "$saved" 2>/dev/null || plutil -create xml1 "$saved"
+restore_language() {
+  local key value
+  for key in AppleLanguages AppleLocale NSDoubleLocalizedStrings; do
+    if value="$(plutil -extract "$key" xml1 -o - "$saved" 2>/dev/null)"; then
+      defaults write "$clair_id" "$key" "$value"
+    else
+      defaults delete "$clair_id" "$key" 2>/dev/null || true
+    fi
+  done
+  rm -f "$saved"
+}
+trap restore_language EXIT
+IFS=, read -r -a language_list <<<"$languages"
+defaults write "$clair_id" AppleLanguages -array "${language_list[@]}"
+defaults write "$clair_id" AppleLocale -string "$locale"
+if [[ "$double" == YES ]]; then
+  defaults write "$clair_id" NSDoubleLocalizedStrings -bool YES
+else
+  defaults delete "$clair_id" NSDoubleLocalizedStrings 2>/dev/null || true
+fi
 open -n ${envs[@]+"${envs[@]}"} "$app" --args "${args[@]}"
 
 # Its windows, not those of another Clair the owner may be running.

@@ -55,7 +55,9 @@ enum ImportDialog {
   }
 
   static func page(for flow: ImportFlow, chooseFile: @escaping @MainActor (ImportFlow) -> Void) -> ClairDialogPage {
-    let cancel = ClairDialogButton(title: "Cancel", role: .cancel)
+    let cancel = ClairDialogButton(
+      title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
+      role: .cancel)
     switch flow.step {
     case .choose:
       return ClairDialogPage(
@@ -63,7 +65,11 @@ enum ImportDialog {
         buttons: [
           cancel,
           ClairDialogButton(
-            title: flow.defaultButtonTitle ?? "Continue", role: .default, isEnabled: !flow.sources.isEmpty,
+            title: flow.defaultButtonTitle
+              ?? String(
+                localized: "Continue", bundle: #bundle,
+                comment: "Import dialog, first step: the button that goes on to the browser's details."),
+            role: .default, isEnabled: !flow.sources.isEmpty,
             action: { _ in flow.continueToDetails() }),
         ],
         width: width, isStepped: true)
@@ -77,7 +83,11 @@ enum ImportDialog {
         buttons: [
           cancel,
           ClairDialogButton(
-            title: flow.defaultButtonTitle ?? "Import", role: .default, isEnabled: flow.canProceed,
+            title: flow.defaultButtonTitle
+              ?? String(
+                localized: "Import", bundle: #bundle,
+                comment: "Import dialog: the button that starts importing from the other browser."),
+            role: .default, isEnabled: flow.canProceed,
             action: { _ in
               if flow.detailsAction == .chooseFile {
                 chooseFile(flow)
@@ -87,13 +97,21 @@ enum ImportDialog {
             }),
         ],
         width: width, isStepped: true,
-        backButton: ClairDialogButton(title: "Back", role: .cancel, action: { _ in flow.back() }))
+        backButton: ClairDialogButton(
+          title: String(
+            localized: "Back", bundle: #bundle, comment: "Import dialog: the button that returns to the previous step."),
+          role: .cancel, action: { _ in flow.back() }))
     case .importing:
       return ClairDialogPage(title: flow.title, content: AnyView(ProgressStep(flow: flow)), buttons: [], width: width, isStepped: true)
     case .summary:
       return ClairDialogPage(
         title: flow.title, content: AnyView(SummaryView(flow: flow)),
-        buttons: [ClairDialogButton(title: "Done", role: .default)], width: width, escapePressesDefault: true,
+        buttons: [
+          ClairDialogButton(
+            title: String(
+              localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes."),
+            role: .default)
+        ], width: width, escapePressesDefault: true,
         isStepped: true)
     }
   }
@@ -111,7 +129,12 @@ enum ImportDialog {
     panel.canCreateDirectories = false
     panel.directoryURL = folder
     panel.message = accessMessage(for: source)
-    panel.prompt = "Allow Access"
+    panel.prompt = String(
+      localized: "Allow Access", bundle: #bundle,
+      comment: """
+        Import: the button of the folder panel that lets Clair read another browser's data. The panel's message \
+        names this button.
+        """)
     let finish: (NSApplication.ModalResponse) -> Void = { response in
       MainActor.assumeIsolated { done(response == .OK) }
     }
@@ -125,7 +148,12 @@ enum ImportDialog {
   /// The access panel's message (browser-import "Access to protected data").
   static func accessMessage(for source: any ImportSource) -> String {
     let name = source.id == "chrome" ? "Google Chrome" : source.name
-    return "Select “Allow Access” to let Clair access your \(name) data."
+    return String(
+      localized: "Select “Allow Access” to let Clair access your \(name) data.", bundle: #bundle,
+      comment: """
+        Import: the message of the folder panel that lets Clair read another browser's data. The placeholder is \
+        the browser's name, such as Google Chrome. “Allow Access” is the panel's button: use its translation.
+        """)
   }
 
   /// Asks for Safari's export with an open panel on `window`.
@@ -135,7 +163,9 @@ enum ImportDialog {
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = false
     panel.allowedContentTypes = [.zip, .folder]
-    panel.message = "Choose the .zip Safari exported, or the folder it unpacks to."
+    panel.message = String(
+      localized: "Choose the .zip Safari exported, or the folder it unpacks to.", bundle: #bundle,
+      comment: "Import from Safari: the message of the file panel that picks Safari's exported browsing data.")
     let done: (NSApplication.ModalResponse) -> Void = { response in
       if response == .OK, let url = panel.url {
         flow.chooseSafariFile(url)
@@ -343,12 +373,23 @@ private struct SafariInstructions: View {
   let chooseFile: @MainActor () -> Void
   @State private var isTargeted = false
 
-  static let intro = "Open Safari and follow these steps to import your bookmarks and history."
+  static let intro = String(
+    localized: "Open Safari and follow these steps to import your bookmarks and history.", bundle: #bundle,
+    comment: "Import from Safari: the text above the numbered steps for exporting Safari's data.")
   static let steps = [
-    "Open Safari.",
-    "Choose File › Export Browsing Data to File…",
-    "Click Download and save the file.",
-    "Upload the .zip file to Clair.",
+    String(
+      localized: "Open Safari.", bundle: #bundle,
+      comment: "Import from Safari: step 1 of exporting Safari's data."),
+    String(
+      localized: "Choose File › Export Browsing Data to File…", bundle: #bundle,
+      comment: "Import from Safari: step 2 of exporting Safari's data. Use Safari's own menu names in your language."),
+    String(
+      localized: "Click Download and save the file.", bundle: #bundle,
+      comment:
+        "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language."),
+    String(
+      localized: "Upload the .zip file to Clair.", bundle: #bundle,
+      comment: "Import from Safari: step 4 of exporting Safari's data, using the drop area below the steps."),
   ]
 
   var body: some View {
@@ -360,9 +401,13 @@ private struct SafariInstructions: View {
       VStack(alignment: .leading, spacing: 6) {
         ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
           HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(index + 1).")
-              .monospacedDigit()
-              .foregroundStyle(.secondary)
+            Text(
+              "\(index + 1).", bundle: #bundle,
+              comment:
+                "Import from Safari: the number in front of each export step. The placeholder is the step's number."
+            )
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
             Text(step)
           }
           .font(.system(size: 13))
@@ -373,8 +418,11 @@ private struct SafariInstructions: View {
         Image(systemName: "square.and.arrow.down")
           .font(.system(size: 22))
           .foregroundStyle(.secondary)
-        Text("Choose .zip file or drag it here")
-          .font(.system(size: 13, weight: .medium))
+        Text(
+          "Choose .zip file or drag it here", bundle: #bundle,
+          comment: "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file."
+        )
+        .font(.system(size: 13, weight: .medium))
         if let error = flow.safariError {
           Text(error)
             .font(.system(size: 12))
@@ -448,7 +496,9 @@ private struct SummaryView: View {
 /// and one dialog at a time.
 @MainActor
 final class ImportMenu: NSObject {
-  static let title = "Import from Another Browser…"
+  static let title = String(
+    localized: "Import from Another Browser…", bundle: #bundle,
+    comment: "Application menu item that opens the dialog importing bookmarks, history and more from another browser.")
 
   let item = NSMenuItem(title: ImportMenu.title, action: #selector(choose), keyEquivalent: "")
   private let host: any ClairHost
@@ -473,16 +523,17 @@ final class ImportMenu: NSObject {
     appMenu.insertItem(item, at: Self.insertionIndex(in: appMenu))
   }
 
+  /// Chromium's IDC_IMPORT_SETTINGS and IDC_CLEAR_BROWSING_DATA. The items
+  /// are found by their command tags, since their titles are in Chromium's
+  /// language (add-localization-support D9).
+  static let importSettingsTag = 40014
+  static let clearBrowsingDataTag = 40013
+
   static func insertionIndex(in appMenu: NSMenu) -> Int {
-    let titles = appMenu.items.map(\.title)
-    if let index = titles.firstIndex(where: { $0.hasPrefix("Import Bookmarks") }) {
-      return index + 1
-    }
-    if let index = titles.firstIndex(where: { $0.hasPrefix("Clear Browsing Data") }) {
-      return index + 1
-    }
-    if let index = titles.firstIndex(where: { $0.hasPrefix("Settings") }) {
-      return index + 1
+    for tag in [importSettingsTag, clearBrowsingDataTag, SettingsWindowController.menuTag] {
+      if let index = appMenu.items.firstIndex(where: { $0.tag == tag }) {
+        return index + 1
+      }
     }
     return min(1, appMenu.numberOfItems)
   }

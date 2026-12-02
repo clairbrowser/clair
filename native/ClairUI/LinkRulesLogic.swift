@@ -28,10 +28,20 @@ extension LinkRuleMatch {
   /// The popup's title for it, as Dia's.
   var title: String {
     switch self {
-    case .contains: "URLs containing"
-    case .prefix: "URLs starting with"
-    case .domain: "domains matching"
-    @unknown default: "URLs containing"
+    case .prefix:
+      String(
+        localized: "URLs starting with", bundle: #bundle,
+        comment:
+          "Settings › Link Rules, an item of a rule's match menu: the rule matches addresses that start with its text.")
+    case .domain:
+      String(
+        localized: "domains matching", bundle: #bundle,
+        comment: "Settings › Link Rules, an item of a rule's match menu: the rule matches a website's domain.")
+    default:
+      String(
+        localized: "URLs containing", bundle: #bundle,
+        comment:
+          "Settings › Link Rules, an item of a rule's match menu: the rule matches addresses that contain its text.")
     }
   }
 
@@ -69,16 +79,34 @@ final class LinkRulesState {
     var spaceID: SpaceID?
   }
 
-  static let title = "Link Rules"
-  static let addRule = "Add Rule"
-  static let discardChanges = "Discard Changes"
-  static let noRules = "No link rules yet"
-  static let needsTwoSpaces = "Link rules work with more than one Space. Add another Space to get started."
-  static let invalidText = "Enter a valid domain or URL."
-  static let duplicate = "Each domain or URL and matching option can only appear once."
-  static let noSpace = "Choose a Space for each rule."
-  static let removeLabel = "Remove Link Rule"
-  static let chooseSpace = "Choose a Space"
+  static let title = String(
+    localized: "Link Rules", bundle: #bundle,
+    comment: "Title of the Link Rules dialog, which sends links to chosen Spaces.")
+  static let addRule = String(
+    localized: "Add Rule", bundle: #bundle, comment: "Button in the Link Rules dialog. Adds a rule.")
+  static let discardChanges = String(
+    localized: "Discard Changes", bundle: #bundle,
+    comment: "Button in the Link Rules dialog. Closes it, dropping its changes.")
+  static let noRules = String(
+    localized: "No link rules yet", bundle: #bundle,
+    comment: "What the Link Rules dialog's list shows while it's empty.")
+  static let needsTwoSpaces = String(
+    localized: "Link rules work with more than one Space. Add another Space to get started.", bundle: #bundle,
+    comment: "What the Link Rules dialog shows when there's only one Space.")
+  static let invalidText = String(
+    localized: "Enter a valid domain or URL.", bundle: #bundle,
+    comment: "Error under a link rule whose text isn't a domain or address.")
+  static let duplicate = String(
+    localized: "Each domain or URL and matching option can only appear once.", bundle: #bundle,
+    comment: "Error under a link rule that repeats another.")
+  static let noSpace = String(
+    localized: "Choose a Space for each rule.", bundle: #bundle, comment: "Error under a link rule without a Space.")
+  static let removeLabel = String(
+    localized: "Remove Link Rule", bundle: #bundle,
+    comment: "Tooltip and VoiceOver label of the button that removes a link rule.")
+  static let chooseSpace = String(
+    localized: "Choose a Space", bundle: #bundle,
+    comment: "What a link rule's Space menu shows before a Space is chosen.")
 
   @ObservationIgnored private let host: any ClairHost
   /// The Spaces and profiles, kept up to date by the host while the dialog

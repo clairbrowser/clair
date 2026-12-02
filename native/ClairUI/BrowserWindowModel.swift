@@ -539,7 +539,18 @@ struct FindState: Equatable {
   /// "1 of 3", or nothing before there's a result.
   var resultText: String {
     if text.isEmpty { return "" }
-    if result.matchCount == 0 { return result.finished ? "0 of 0" : "" }
-    return "\(result.activeMatch) of \(result.matchCount)"
+    if result.matchCount == 0 {
+      return result.finished
+        ? String(
+          localized: "0 of 0", bundle: #bundle,
+          comment: "Find field, beside the text to find, when the page has no matches: none selected of none found.")
+        : ""
+    }
+    return String(
+      localized: "\(result.activeMatch) of \(result.matchCount)", bundle: #bundle,
+      comment: """
+        Find field, beside the text to find. The placeholders are the number of the selected match and the number \
+        of matches on the page, as in "2 of 5".
+        """)
   }
 }

@@ -23,8 +23,12 @@ enum DownloadLocationLogic {
     let isChecked: Bool
   }
 
-  static let otherTitle = "Other…"
-  static let askTitle = "Ask every time"
+  static let otherTitle = String(
+    localized: "Other…", bundle: #bundle,
+    comment: "Settings › Profiles: the Download location menu's item that opens a folder picker.")
+  static let askTitle = String(
+    localized: "Ask every time", bundle: #bundle,
+    comment: "Settings › Profiles: the Download location menu's item that asks where to save each download.")
 
   /// A folder's name, as Finder shows it.
   static func folderName(_ directory: URL?) -> String {
@@ -56,10 +60,22 @@ enum ProfileSettingsLink: CaseIterable {
 
   var title: String {
     switch self {
-    case .searchEngine: "Search Engine"
-    case .privacy: "Privacy and Security"
-    case .notifications: "Notifications"
-    case .clearBrowsingData: "Clear Browsing Data"
+    case .searchEngine:
+      String(
+        localized: "Search Engine", bundle: #bundle,
+        comment: "Settings › Profiles: a row that opens the profile's search engine settings in a tab.")
+    case .privacy:
+      String(
+        localized: "Privacy and Security", bundle: #bundle,
+        comment: "Settings › Profiles: a row that opens the profile's privacy and security settings in a tab.")
+    case .notifications:
+      String(
+        localized: "Notifications", bundle: #bundle,
+        comment: "Settings › Profiles: a row that opens the profile's website notification settings in a tab.")
+    case .clearBrowsingData:
+      String(
+        localized: "Clear Browsing Data", bundle: #bundle,
+        comment: "Settings › Profiles: a row that opens the profile's Clear Browsing Data page in a tab.")
     }
   }
 
@@ -90,7 +106,9 @@ enum ProfileSettingsLink: CaseIterable {
     }
   }
 
-  static let disabledNote = "Use this Profile in a Space to change these settings."
+  static let disabledNote = String(
+    localized: "Use this Profile in a Space to change these settings.", bundle: #bundle,
+    comment: "Settings › Profiles: under the settings rows, which are off while no Space uses the selected profile.")
 }
 
 /// What the Profiles page holds: the selected profile and its download
@@ -219,9 +237,13 @@ struct ProfilesSettingsView: View {
 
   static let listWidth: CGFloat = 205
   static let rowHeight: CGFloat = 40
-  static let helpText =
-    "Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can "
-    + "use any Profile across one or more Spaces."
+  static let helpText = String(
+    localized: """
+      Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can \
+      use any Profile across one or more Spaces.
+      """,
+    bundle: #bundle,
+    comment: "Settings › Profiles: the text at the top of the page. Spaces are Clair's groups of tabs.")
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -247,7 +269,7 @@ struct ProfilesSettingsView: View {
 
   private var profileList: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text("Your Profiles")
+      Text("Your Profiles", bundle: #bundle, comment: "Settings › Profiles: the heading of the list of profiles.")
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
@@ -293,7 +315,10 @@ struct ProfilesSettingsView: View {
         } label: {
           Image(systemName: "plus").frame(width: 26, height: 22)
         }
-        .help("Add Profile")
+        .help(
+          String(
+            localized: "Add Profile", bundle: #bundle,
+            comment: "Settings › Profiles: tooltip of the + button under the list of profiles."))
         .accessibilityIdentifier("clair.profilesAdd")
         Button {
           if let profile = state.selectedProfile { actions?.removeProfile(profile) }
@@ -301,7 +326,10 @@ struct ProfilesSettingsView: View {
           Image(systemName: "minus").frame(width: 26, height: 22)
         }
         .disabled(!state.canRemove)
-        .help("Remove Profile")
+        .help(
+          String(
+            localized: "Remove Profile", bundle: #bundle,
+            comment: "Settings › Profiles: tooltip of the − button under the list of profiles."))
         .accessibilityIdentifier("clair.profilesRemove")
         Spacer(minLength: 0)
         Button {
@@ -310,8 +338,14 @@ struct ProfilesSettingsView: View {
           Image(systemName: "character.cursor.ibeam").frame(width: 26, height: 22)
         }
         .disabled(state.selectedProfile == nil)
-        .help("Rename Profile")
-        .accessibilityLabel("Rename")
+        .help(
+          String(
+            localized: "Rename Profile", bundle: #bundle,
+            comment: "Settings › Profiles: tooltip of the rename button under the list of profiles."))
+        .accessibilityLabel(
+          String(
+            localized: "Rename", bundle: #bundle,
+            comment: "Settings › Profiles: what VoiceOver reads for the rename button under the list of profiles."))
         .accessibilityIdentifier("clair.profilesRename")
       }
       .buttonStyle(.borderless)
@@ -326,7 +360,9 @@ struct ProfilesSettingsView: View {
   private var details: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Text("Download location")
+        Text(
+          "Download location", bundle: #bundle,
+          comment: "Settings › Profiles: the label of the menu that picks where the profile's downloads go.")
           .layoutPriority(1)
         Spacer(minLength: 8)
         // At its own width while it fits; a long folder name is truncated
@@ -338,7 +374,9 @@ struct ProfilesSettingsView: View {
       }
       .padding(12)
       .background(SettingsCard.background)
-      Text("Your Data and Settings")
+      Text(
+        "Your Data and Settings", bundle: #bundle,
+        comment: "Settings › Profiles: the heading above the rows that open the profile's Chromium settings.")
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.secondary)
         .padding(.leading, 4)

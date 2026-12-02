@@ -65,8 +65,11 @@ struct SiteControlCenter: View {
   var body: some View {
     let extensions = SiteControlCenterLogic.ordered(model.extensionActions)
     VStack(alignment: .leading, spacing: 0) {
-      Text("Extensions")
-        .font(.system(size: 13.5, weight: .bold))
+      Text(
+        "Extensions", bundle: #bundle,
+        comment: "Heading of the Site Control Center, the toolbar's popover of extensions and site settings."
+      )
+      .font(.system(size: 13.5, weight: .bold))
         .frame(height: 17)
         .padding(.bottom, 10)
       grid(extensions)
@@ -123,11 +126,30 @@ struct SiteControlCenter: View {
       }
       Spacer(minLength: 0)
       // Arc's round button, filled like the tiles.
-      IconMenu(help: "More options", cornerRadius: IconButtonSize.regular / 2) {
-        Button("Manage Extensions…") { open(SiteControlCenterLink.extensions) }
-        Button("Add Extension…") { open(SiteControlCenterLink.webStore) }
+      IconMenu(
+        help: String(
+          localized: "More options", bundle: #bundle,
+          comment: """
+            Tooltip of the … button in the Site Control Center, which opens a menu of extension and site settings.
+            """),
+        cornerRadius: IconButtonSize.regular / 2
+      ) {
+        Button(
+          String(
+            localized: "Manage Extensions…", bundle: #bundle,
+            comment: "Site Control Center's … menu item. Opens the page that lists the installed extensions.")
+        ) { open(SiteControlCenterLink.extensions) }
+        Button(
+          String(
+            localized: "Add Extension…", bundle: #bundle,
+            comment: "Site Control Center's … menu item. Opens the Chrome Web Store to find extensions.")
+        ) { open(SiteControlCenterLink.webStore) }
         Divider()
-        Button("All Site Settings…") { open(SiteControlCenterLink.siteSettings) }
+        Button(
+          String(
+            localized: "All Site Settings…", bundle: #bundle,
+            comment: "Site Control Center's … menu item. Opens the settings for what every website may do.")
+        ) { open(SiteControlCenterLink.siteSettings) }
       } label: {
         SymbolGlyph(systemImage: "ellipsis")
           .frame(width: IconButtonSize.regular, height: IconButtonSize.regular)
@@ -194,7 +216,18 @@ struct SiteControlCenterTile: View {
   }
 
   private var pinBadge: some View {
-    let label = action.isPinned ? "Unpin" : "Pin"
+    let label =
+      action.isPinned
+      ? String(
+        localized: "Unpin", bundle: #bundle,
+        comment: """
+          Tooltip of the pin badge on a pinned extension in the Site Control Center. Removes it from the toolbar.
+          """)
+      : String(
+        localized: "Pin", bundle: #bundle,
+        comment: """
+          Tooltip of the pin badge on an extension in the Site Control Center. Keeps its button in the toolbar.
+          """)
     return Button {
       setPinned(!action.isPinned)
     } label: {
@@ -232,8 +265,20 @@ struct AddExtensionTile: View {
     }
     .buttonStyle(.plain)
     .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
-    .tooltip("Add Extension")
-    .accessibilityLabel("Add Extension")
+    .tooltip(
+      String(
+        localized: "Add Extension", bundle: #bundle,
+        comment: """
+          Tooltip of the + tile at the end of the Site Control Center's extensions. Opens the Chrome Web Store to \
+          find extensions.
+          """))
+    .accessibilityLabel(
+      String(
+        localized: "Add Extension", bundle: #bundle,
+        comment: """
+          Tooltip of the + tile at the end of the Site Control Center's extensions. Opens the Chrome Web Store to \
+          find extensions.
+          """))
     .accessibilityIdentifier("clair.addExtension")
   }
 }
@@ -247,8 +292,11 @@ struct SiteInfoPill: View {
 
   var body: some View {
     Button(action: action) {
-      Text("Site Info")
-        .font(.system(size: 13, weight: .medium))
+      Text(
+        "Site Info", bundle: #bundle,
+        comment: "Button in the Site Control Center. Shows the page's connection, cookies and permissions."
+      )
+      .font(.system(size: 13, weight: .medium))
         .foregroundStyle(Color.primary.opacity(0.85))
         .padding(.horizontal, 12)
         .frame(height: 32)

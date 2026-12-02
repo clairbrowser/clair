@@ -1,0 +1,1391 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@\nBack to Pinned URL" : {
+      "comment" : "Tooltip of a renamed pinned tab's icon while the tab is away from its pinned page, on two lines. The placeholder is the name the user gave the pinned tab; keep the line break."
+    },
+    "%@\nDouble-click to rename" : {
+      "comment" : "Tooltip of a tab's row, on two lines. The placeholder is the page's title."
+    },
+    "%@ of %@" : {
+      "comment" : "Status of a download in the sidebar's downloads popover. The placeholders are the amount downloaded and the file's size, such as 1.2 MB and 4.5 MB.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@, %lld tabs" : {
+      "comment" : "What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the number of its tabs.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tab"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tabs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Spaces" : {
+      "comment" : "How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Today tabs" : {
+      "comment" : "The import dialog's summary: how many unpinned tabs it brought, or Clair had already. Today is the sidebar's section of unpinned tabs. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Today tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Today tabs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld bookmarks" : {
+      "comment" : "The import dialog's summary: how many bookmarks it brought, or Clair had already. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bookmark"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bookmarks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld extensions" : {
+      "comment" : "The import dialog's summary: how many extensions it brought, or Clair had already. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld extension"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld extensions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld favorites" : {
+      "comment" : "The import dialog's summary: how many favorites it brought, or Clair had already. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld favorite"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld favorites"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld history entries" : {
+      "comment" : "The import dialog's summary: how many history entries it brought, or Clair had already. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld history entry"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld history entries"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld link rules" : {
+      "comment" : "The import dialog's summary: how many link rules it brought, or Clair had already. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld link rule"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld link rules"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "comment" : "Find field, beside the text to find. The placeholders are the number of the selected match and the number of matches on the page, as in \"2 of 5\".",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld pinned tabs" : {
+      "comment" : "The import dialog's summary: how many pinned tabs it brought, or Clair had already. The placeholder is that number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pinned tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pinned tabs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+      "comment" : "Brief notice after zooming the page in or out. The placeholder is the zoom level, such as 110."
+    },
+    "%lld." : {
+      "comment" : "Import from Safari: the number in front of each export step. The placeholder is the step's number."
+    },
+    "0 of 0" : {
+      "comment" : "Find field, beside the text to find, when the page has no matches: none selected of none found."
+    },
+    "1 update" : {
+      "comment" : "Badge on the application menu's Update Available… item. There's always exactly one update."
+    },
+    "12 hours" : {
+      "comment" : "Settings › General: the choice that closes unpinned tabs after 12 hours unused."
+    },
+    "24 hours" : {
+      "comment" : "Settings › General: the choice that closes unpinned tabs after 24 hours unused."
+    },
+    "3 days" : {
+      "comment" : "Settings › General: the choice that closes unpinned tabs after 3 days unused."
+    },
+    "7 days" : {
+      "comment" : "Settings › General: the choice that closes unpinned tabs after 7 days unused."
+    },
+    "About Clair" : {
+      "comment" : "The About window's title, which VoiceOver reads."
+    },
+    "About Profiles" : {
+      "comment" : "What VoiceOver reads for the info button beside the profile menu in the form that makes a Space."
+    },
+    "Add Extension" : {
+      "comment" : "Extension install dialog: the button that installs the extension.\nTooltip of the + tile at the end of the Site Control Center's extensions. Opens the Chrome Web Store to find extensions."
+    },
+    "Add Extension…" : {
+      "comment" : "Extensions menu item. Opens the Chrome Web Store to find an extension.\nSite Control Center's … menu item. Opens the Chrome Web Store to find extensions."
+    },
+    "Add Profile" : {
+      "comment" : "Settings › Profiles: tooltip of the + button under the list of profiles."
+    },
+    "Add Rule" : {
+      "comment" : "Button in the Link Rules dialog. Adds a rule."
+    },
+    "Add Space" : {
+      "comment" : "Tooltip of the plus button under Manage Spaces' list. Adds a Space."
+    },
+    "Add Split View" : {
+      "comment" : "View menu item. Splits the window's tab with another."
+    },
+    "Add “%@” to Clair?" : {
+      "comment" : "Title of the dialog that confirms installing an extension. The placeholder is the extension's name."
+    },
+    "Adding Spaces and tabs…" : {
+      "comment" : "The import dialog's progress line."
+    },
+    "Adding bookmarks…" : {
+      "comment" : "The import dialog's progress line."
+    },
+    "Adding history…" : {
+      "comment" : "The import dialog's progress line."
+    },
+    "Adding icons…" : {
+      "comment" : "The import dialog's progress line, while adding websites' icons."
+    },
+    "Advanced" : {
+      "comment" : "Settings window: the toolbar button and title of the Advanced page."
+    },
+    "All Site Settings…" : {
+      "comment" : "Site Control Center's … menu item. Opens the settings for what every website may do."
+    },
+    "Allow Access" : {
+      "comment" : "Import: the button of the folder panel that lets Clair read another browser's data. The panel's message names this button."
+    },
+    "Allow window dragging from the top of webpages" : {
+      "comment" : "Settings › Advanced: a switch. When on, dragging the top strip of a page moves the window."
+    },
+    "Already in Clair: %@" : {
+      "comment" : "The import dialog's summary, after what was imported. The placeholder is a list of counts of what Clair had already, such as “2 Spaces, 14 bookmarks”."
+    },
+    "Always quit" : {
+      "comment" : "Button in the quit confirmation dialog. Quits and turns the warning off for good."
+    },
+    "Are you sure you want to quit Clair?" : {
+      "comment" : "Title of the dialog Cmd+Q shows while Settings › Warn before quitting is on."
+    },
+    "Ask every time" : {
+      "comment" : "Settings › Profiles: the Download location menu's item that asks where to save each download."
+    },
+    "Automatically close unpinned tabs" : {
+      "comment" : "Settings › General: the label of the menu that picks when idle unpinned tabs close."
+    },
+    "Back" : {
+      "comment" : "Import dialog: the button that returns to the previous step."
+    },
+    "Back to Pinned URL" : {
+      "comment" : "A pinned tab's icon while the tab is away from its pinned page. Returns to that page.\nEdit Pinned Page submenu item. Goes back to the address the tab is pinned to."
+    },
+    "Bookmark" : {
+      "comment" : "VoiceOver, after a command bar suggestion's title and domain: the suggestion is a bookmark."
+    },
+    "Bookmark Added" : {
+      "comment" : "Title of the bookmark dialog when it opens for a bookmark just added."
+    },
+    "Bookmarks" : {
+      "comment" : "Bookmark dialog: in the folder menu, the top folder that holds every bookmark and folder.\nThe import dialog's list of what the old browser has to import, beside a checkbox."
+    },
+    "Camera" : {
+      "comment" : "Tooltip of the red camera icon in the URL field while the page uses the camera."
+    },
+    "Cancel" : {
+      "comment" : "Button that closes a dialog without acting.\nTooltip of the button that cancels a download in the sidebar's downloads list."
+    },
+    "Cancel New Folder" : {
+      "comment" : "Bookmark dialog: tooltip of the × button that closes the new folder field without adding a folder."
+    },
+    "Cancelled" : {
+      "comment" : "Status of a cancelled download in the sidebar's downloads popover."
+    },
+    "Cannot Add New Pane" : {
+      "comment" : "Brief notice when View › Add Split View is chosen while the window already shows a split view."
+    },
+    "Change Profile" : {
+      "comment" : "Spaces menu item, with a submenu of the profiles the window's Space can use."
+    },
+    "Change Space Icon…" : {
+      "comment" : "Menu item of the Space's name above the sidebar. Picks the Space's emoji icon."
+    },
+    "Check for Updates…" : {
+      "comment" : "Application menu item that checks for a new version of Clair."
+    },
+    "Choose .zip file or drag it here" : {
+      "comment" : "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file."
+    },
+    "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain." : {
+      "comment" : "Note in the import dialog when importing from Dia. “Dia Safe Storage” is the keychain item's name and Allow the button macOS shows: keep them as macOS shows them."
+    },
+    "Choose File › Export Browsing Data to File…" : {
+      "comment" : "Import from Safari: step 2 of exporting Safari's data. Use Safari's own menu names in your language."
+    },
+    "Choose File…" : {
+      "comment" : "Button in the import dialog. Opens a panel to choose Safari's exported file."
+    },
+    "Choose a Space" : {
+      "comment" : "What a link rule's Space menu shows before a Space is chosen."
+    },
+    "Choose a Space for each rule." : {
+      "comment" : "Error under a link rule without a Space."
+    },
+    "Choose an Icon" : {
+      "comment" : "Tooltip of the button that picks a Space's emoji icon."
+    },
+    "Choose the .zip Safari exported, or the folder it unpacks to." : {
+      "comment" : "Import from Safari: the message of the file panel that picks Safari's exported browsing data."
+    },
+    "Choose where links open inside Clair" : {
+      "comment" : "Settings › Links: the label of the row whose button opens the Link Rules dialog."
+    },
+    "Chromium Engine Version %@\n(ungoogled-chromium %@)" : {
+      "comment" : "About window, on two lines. The placeholders are the version of Chromium that websites see, such as 156.0.8078.79, and the ungoogled-chromium release, such as 156.0.8078.79-1. Keep \"Chromium\" and \"ungoogled-chromium\" as they are.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chromium Engine Version %1$@\n(ungoogled-chromium %2$@)"
+          }
+        }
+      }
+    },
+    "Clair %@ is ready" : {
+      "comment" : "Title of the alert that offers to restart into a downloaded update. The placeholder is the update's version number, such as 0.2.0."
+    },
+    "Clair couldn't check for updates" : {
+      "comment" : "Title of the alert Check for Updates… shows when the check failed, above the updater's reason."
+    },
+    "Clair couldn't import your data from %@. Try again." : {
+      "comment" : "The import dialog's summary when nothing could be imported. The placeholder is the old browser's name."
+    },
+    "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu." : {
+      "comment" : "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar."
+    },
+    "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other [open source software](%@). It's free software under the [GPLv3](%@), with no warranty." : {
+      "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project, Chromium's credits page, Clair's credits and the GPLv3 license. Keep \"Clair\", \"Chromium\" and \"GPLv3\" as they are.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clair is made possible by the [Chromium](%1$@) open source project, Chromium's [open source software](%2$@), as well as other [open source software](%3$@). It's free software under the [GPLv3](%4$@), with no warranty."
+          }
+        }
+      }
+    },
+    "Clair is up to date" : {
+      "comment" : "Title of the alert Check for Updates… shows when no update is available."
+    },
+    "Clair is your default browser." : {
+      "comment" : "Settings › General: under Default browser, while Clair is the default."
+    },
+    "Clair isn't your default browser." : {
+      "comment" : "Settings › General: under Default browser, while another browser is the default."
+    },
+    "Clear" : {
+      "comment" : "Button at the end of the line above the sidebar's unpinned tabs. Closes those tabs."
+    },
+    "Clear Browsing Data" : {
+      "comment" : "Settings › Profiles: a row that opens the profile's Clear Browsing Data page in a tab."
+    },
+    "Clear Unpinned Tabs" : {
+      "comment" : "Tabs menu item. Closes the Space's unpinned tabs."
+    },
+    "Clear unpinned tabs" : {
+      "comment" : "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones."
+    },
+    "Click Download and save the file." : {
+      "comment" : "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language."
+    },
+    "Close" : {
+      "comment" : "Button or menu item that closes the thing it's on."
+    },
+    "Close Peek" : {
+      "comment" : "VoiceOver label of the × beside a Peek, the preview of a link over the page. Closes the Peek."
+    },
+    "Close Split Pane" : {
+      "comment" : "View menu item. Closes the focused pane of a split view."
+    },
+    "Close Tab" : {
+      "comment" : "Menu item of a tab in the sidebar. Closes that tab."
+    },
+    "Close Tabs Below" : {
+      "comment" : "Menu item of an unpinned tab in the sidebar. Closes the unpinned tabs below it."
+    },
+    "Close This Folder" : {
+      "comment" : "Tooltip of the minus button on a folder's row. Closes the open tabs inside it."
+    },
+    "Close This Tab" : {
+      "comment" : "Item of a split pane's menu. Closes that pane's tab."
+    },
+    "Close and Keep Pinned" : {
+      "comment" : "Tooltip of the minus button on the selected pinned tab's row. Closes its page and keeps the pin.\nTooltip of the − on a pinned split view's row in the sidebar. Closes its tabs and keeps the pin."
+    },
+    "Close tab" : {
+      "comment" : "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab.\nTooltip of the × on a tab's row in the sidebar."
+    },
+    "Closed" : {
+      "comment" : "VoiceOver label of a sidebar folder's icon while the folder is closed."
+    },
+    "Closed, with open tabs" : {
+      "comment" : "VoiceOver label of a sidebar folder's icon while the folder is closed and one of its tabs is open."
+    },
+    "Collapse Pinned Tabs" : {
+      "comment" : "Tooltip of the chevron beside the Space's name in the sidebar while its pinned tabs show.\nView menu item. Folds the Space's pinned tabs away."
+    },
+    "Confirm" : {
+      "comment" : "The Peek's close button, grown red after the first Esc. Pressing Esc again or clicking closes the Peek."
+    },
+    "Confirm close Peek" : {
+      "comment" : "VoiceOver label of the Peek's close button after the first Esc. Pressing it closes the Peek."
+    },
+    "Continue" : {
+      "comment" : "Button in the import dialog. Goes to the next step.\nImport dialog, first step: the button that goes on to the browser's details."
+    },
+    "Copied Current URL" : {
+      "comment" : "Notice after Copy URL copies the page's address. It also offers a button to share the page."
+    },
+    "Copied Link" : {
+      "comment" : "Brief notice after Copy Link, in a tab's or pinned tab's menu in the sidebar, copies its address."
+    },
+    "Copy Link" : {
+      "comment" : "Menu item of a tab in the sidebar. Copies its page's address."
+    },
+    "Copy URL" : {
+      "comment" : "Edit menu item, after Copy. Copies the address of the page the window shows.\nToolbar button and toolbar context menu item. Copies the page's address.\nTooltip of the link button at the end of the URL field, and item in its menu. Copies the page's address."
+    },
+    "Create" : {
+      "comment" : "Button in the New Folder dialog. Makes the folder."
+    },
+    "Create Profile" : {
+      "comment" : "New Profile dialog: the button that creates the profile with the name typed."
+    },
+    "Create Space" : {
+      "comment" : "Button of the form that makes a Space. Makes it."
+    },
+    "Create a Space" : {
+      "comment" : "Title of the form that makes a Space, in place of the sidebar."
+    },
+    "Create a new Profile" : {
+      "comment" : "Title of the New Profile dialog."
+    },
+    "Creating profiles…" : {
+      "comment" : "The import dialog's progress line."
+    },
+    "Default browser" : {
+      "comment" : "Settings › General: the default browser row's title, which VoiceOver also reads for the row's checkmark while Clair is the default."
+    },
+    "Delete" : {
+      "comment" : "Button or menu item that deletes the thing it's on, after confirming where the dialog says so."
+    },
+    "Delete Folder" : {
+      "comment" : "Button in the dialog that confirms deleting a folder with tabs. Deletes it and its tabs."
+    },
+    "Delete Space" : {
+      "comment" : "Button in the dialog that confirms deleting a Space. Deletes it and closes its tabs.\nMenu item of the Space's name above the sidebar, and the confirming dialog's button. Deletes the Space."
+    },
+    "Delete Suggestion" : {
+      "comment" : "Command bar: deletes the selected suggestion. A hidden shortcut, the tooltip of a row's × button, and a VoiceOver action."
+    },
+    "Delete the “%@” Space?" : {
+      "comment" : "Title of the dialog that confirms deleting a Space with tabs or folders. The placeholder is the Space's name."
+    },
+    "Delete this Profile" : {
+      "comment" : "Title of the dialog that deletes a profile."
+    },
+    "Delete your “%@” folder?" : {
+      "comment" : "Title of the dialog that confirms deleting a folder with tabs. The placeholder is the folder's name."
+    },
+    "Deleting this folder will remove the tabs inside it." : {
+      "comment" : "Message of the dialog that confirms deleting a folder with tabs."
+    },
+    "Deleting “%@” will permanently remove any cookies, history, preferences, and logins that belong to this Profile. To continue, please type the name of this Profile:" : {
+      "comment" : "Message of the dialog that deletes a profile, above a field where the user types its name. The placeholder is the profile's name."
+    },
+    "Discard Changes" : {
+      "comment" : "Button in the Link Rules dialog. Closes it, dropping its changes."
+    },
+    "Dismiss" : {
+      "comment" : "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar.\nTooltip of the × button on the sidebar's Drag to add Favorites box. Hides the box."
+    },
+    "Domain or URL" : {
+      "comment" : "Link Rules dialog: what VoiceOver reads for a rule's field, which holds a domain or address."
+    },
+    "Done" : {
+      "comment" : "Button that closes a dialog, keeping its changes."
+    },
+    "Download location" : {
+      "comment" : "Settings › Profiles: the label of the menu that picks where the profile's downloads go."
+    },
+    "Downloading…" : {
+      "comment" : "Status of a download in the sidebar's downloads popover while its size isn't known yet."
+    },
+    "Downloads" : {
+      "comment" : "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads."
+    },
+    "Downloads button: New" : {
+      "comment" : "What VoiceOver reads for the sidebar's downloads button while it has unseen downloads: an adjective, the downloads being new.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New"
+          }
+        }
+      }
+    },
+    "Drag to add Favorites" : {
+      "comment" : "Title of the box at the top of the sidebar while there are no Favorites."
+    },
+    "Duplicate" : {
+      "comment" : "Menu item of a tab or folder in the sidebar. Makes a copy of it."
+    },
+    "ESC" : {
+      "comment" : "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it."
+    },
+    "Each Profile has different browser data, so your “%@” Space might look a little different! For example, you might get logged out of some websites or need to re-install an extension. Its tabs will reload. This action cannot be undone." : {
+      "comment" : "Message of the dialog that confirms a Space's new profile. The placeholder is the Space's name."
+    },
+    "Each domain or URL and matching option can only appear once." : {
+      "comment" : "Error under a link rule that repeats another."
+    },
+    "Edit Bookmark" : {
+      "comment" : "Title of the bookmark dialog when it opens for a bookmark that already existed."
+    },
+    "Edit Pinned Page" : {
+      "comment" : "Menu item of a pinned tab or favorite, with a submenu that changes the address it's pinned to."
+    },
+    "Edit Pinned URL" : {
+      "comment" : "Title of the dialog that changes the address a pinned tab or favorite opens."
+    },
+    "Edit…" : {
+      "comment" : "Edit Pinned Page submenu item. Opens a dialog to type the address the tab is pinned to."
+    },
+    "Enter a URL…" : {
+      "comment" : "Placeholder of the address field in the Edit Pinned URL dialog."
+    },
+    "Enter a valid domain or URL." : {
+      "comment" : "Error under a link rule whose text isn't a domain or address."
+    },
+    "Expand" : {
+      "comment" : "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab."
+    },
+    "Expand Peek into a tab" : {
+      "comment" : "VoiceOver label of the button beside a Peek, the preview of a link over the page, that opens it as a tab."
+    },
+    "Expand Pinned Tabs" : {
+      "comment" : "Tooltip of the chevron beside the Space's name in the sidebar while its pinned tabs are hidden.\nView menu item. Shows the Space's pinned tabs again."
+    },
+    "Extensions" : {
+      "comment" : "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.\nThe import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Extensions menu, before Window."
+    },
+    "Failed" : {
+      "comment" : "Status of a failed download in the sidebar's downloads popover."
+    },
+    "Favorites" : {
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox."
+    },
+    "Favorites keep your most used sites and apps close" : {
+      "comment" : "Message of the box at the top of the sidebar while there are no Favorites, below its title."
+    },
+    "Find" : {
+      "comment" : "Placeholder of the find field over the page, where you type the text to find in it."
+    },
+    "Folder" : {
+      "comment" : "Bookmark dialog: the label of the menu that picks the folder the bookmark is in.\nThe name an import gives a folder that had none in the old browser. It's kept as the folder's name."
+    },
+    "Folder Title" : {
+      "comment" : "Placeholder of the field that renames a folder in the sidebar."
+    },
+    "Folder was moved to %@" : {
+      "comment" : "Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that Space's name."
+    },
+    "General" : {
+      "comment" : "Settings window: the toolbar button and title of the General page."
+    },
+    "Go back" : {
+      "comment" : "Tooltip of the sidebar's back button.\nTooltip of the toolbar's back button. Goes to the previous page in the tab's history."
+    },
+    "Go forward" : {
+      "comment" : "Tooltip of the sidebar's forward button.\nTooltip of the toolbar's forward button. Goes to the next page in the tab's history."
+    },
+    "Heads Up" : {
+      "comment" : "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar."
+    },
+    "Hide Sidebar" : {
+      "comment" : "Item in the … menu at the top of a narrow sidebar. Hides the sidebar."
+    },
+    "Hide Toolbar" : {
+      "comment" : "View menu and page menu item. Hides the toolbar above the page, moving its buttons to the sidebar."
+    },
+    "Hide sidebar" : {
+      "comment" : "Tooltip of the sidebar button at the top of the sidebar. Hides the sidebar.\nTooltip of the toolbar button that hides the sidebar."
+    },
+    "History" : {
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox."
+    },
+    "Icon" : {
+      "comment" : "Manage Spaces, the label above the selected Space's icon button."
+    },
+    "Import" : {
+      "comment" : "Button in the import dialog. Starts importing.\nImport dialog: the button that starts importing from the other browser."
+    },
+    "Import Complete" : {
+      "comment" : "Title of the import dialog's last step, above what was imported."
+    },
+    "Import Failed" : {
+      "comment" : "Title of the import dialog's last step when nothing could be imported."
+    },
+    "Import everything you need from your old browser to hit the ground running with Clair." : {
+      "comment" : "Message of the import dialog's first step."
+    },
+    "Import from %@" : {
+      "comment" : "Title of the import dialog's second step. The placeholder is the old browser's name, such as Arc or Safari."
+    },
+    "Import from Another Browser…" : {
+      "comment" : "Application menu item that opens the dialog importing bookmarks, history and more from another browser."
+    },
+    "Import from your old browser" : {
+      "comment" : "Title of the import dialog's first step, which lists the browsers to import from."
+    },
+    "Import your extensions" : {
+      "comment" : "Title of the import dialog's extensions step."
+    },
+    "Imported" : {
+      "comment" : "The name an import gives a profile or Space that had none in the old browser. It's kept as its name."
+    },
+    "Importing your data from %@…" : {
+      "comment" : "Title of the import dialog while importing. The placeholder is the old browser's name, such as Arc or Safari."
+    },
+    "Importing…" : {
+      "comment" : "The import dialog's progress line."
+    },
+    "Incognito" : {
+      "comment" : "Badge at the top of an incognito window's sidebar, where a normal window shows its Space."
+    },
+    "Installing extensions…" : {
+      "comment" : "The import dialog's progress line."
+    },
+    "It can:" : {
+      "comment" : "Extension install dialog: the line above the list of what the extension may do."
+    },
+    "Its %lld folders will be removed." : {
+      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with folders and no tabs. The placeholder is the number of its folders.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its folder will be removed."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld folders will be removed."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Its %lld tabs will close, and its %lld folders will be removed." : {
+      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The placeholders are the number of its tabs and the number of its folders.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its %1$#@tabs@ will close, and %2$#@folders@ will be removed."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "its folder"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "its %arg folders"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "tab"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tabs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Its %lld tabs will close." : {
+      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and no folders. The placeholder is the number of its tabs.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its tab will close."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld tabs will close."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "comment" : "Button on a download Clair warns about, in the sidebar's downloads popover. Keeps the file."
+    },
+    "Keep it short and sweet!" : {
+      "comment" : "Placeholder of the name field in the dialog that names a favorite."
+    },
+    "Later" : {
+      "comment" : "Button in the alert that offers to restart into a downloaded update. Closes the alert."
+    },
+    "Link Rules" : {
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the Link Rules dialog, which sends links to chosen Spaces."
+    },
+    "Link Rules…" : {
+      "comment" : "Settings › Links: the button that opens the Link Rules dialog, which picks the Space links open in."
+    },
+    "Link rule row: Open" : {
+      "comment" : "Link Rules dialog: the word that starts each rule's row, which reads “Open [URLs containing] [example.com] in [Space]”, the brackets being a menu, a field and a menu. A verb.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "Link rules work with more than one Space. Add another Space to get started." : {
+      "comment" : "What the Link Rules dialog shows when there's only one Space."
+    },
+    "Links" : {
+      "comment" : "Settings window: the toolbar button and title of the page about how links open."
+    },
+    "Location" : {
+      "comment" : "Tooltip of the red location icon in the URL field while the page uses the user's location."
+    },
+    "Location bar" : {
+      "comment" : "Settings › General: the row that chooses where the browser controls show, in a toolbar or the sidebar."
+    },
+    "Lock sidebar" : {
+      "comment" : "Tooltip of the sidebar button atop a hidden sidebar shown under the pointer. Keeps it shown."
+    },
+    "Make Default" : {
+      "comment" : "Settings › General: the button that asks macOS to make Clair the default browser."
+    },
+    "Manage Bookmarks" : {
+      "comment" : "Bookmark dialog: the folder menu's item that closes the dialog and opens the bookmark manager.\nBookmarks menu item, in place of Chromium's Bookmark Manager. Opens the bookmarks page."
+    },
+    "Manage Extensions…" : {
+      "comment" : "Extensions menu item. Opens the page that lists the installed extensions.\nSite Control Center's … menu item. Opens the page that lists the installed extensions."
+    },
+    "Manage Spaces" : {
+      "comment" : "Title of the Manage Spaces dialog."
+    },
+    "Manage Spaces…" : {
+      "comment" : "Menu item, in the Space's menu and the Spaces menu. Opens the Manage Spaces dialog."
+    },
+    "Match" : {
+      "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu that picks how its text matches links."
+    },
+    "Microphone" : {
+      "comment" : "Tooltip of the red microphone icon in the URL field while the page uses the microphone."
+    },
+    "More" : {
+      "comment" : "Tooltip of the … button beside the Space's name in the sidebar, which opens the Space's menu."
+    },
+    "More Settings…" : {
+      "comment" : "Settings › Advanced: the button that opens Chromium's settings page in a tab."
+    },
+    "More options" : {
+      "comment" : "Tooltip of the … button at the top of a narrow sidebar, which opens a menu with Hide Sidebar.\nTooltip of the … button in the Site Control Center, which opens a menu of extension and site settings."
+    },
+    "Move Left" : {
+      "comment" : "Item of a split pane's menu. Moves the pane one place to the left."
+    },
+    "Move Right" : {
+      "comment" : "Item of a split pane's menu. Moves the pane one place to the right."
+    },
+    "Move to Space" : {
+      "comment" : "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces."
+    },
+    "Mute" : {
+      "comment" : "Menu item of a tab. Silences its sound."
+    },
+    "Mute this tab" : {
+      "comment" : "Tooltip of the speaker on the row of a tab playing sound, in the sidebar."
+    },
+    "Name" : {
+      "comment" : "Bookmark dialog: the label and placeholder of the field holding the bookmark's name.\nManage Spaces, the label above the selected Space's name field."
+    },
+    "New" : {
+      "comment" : "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create."
+    },
+    "New Clair Version Available" : {
+      "comment" : "Sidebar update banner: the pill shown while a downloaded update waits for a restart."
+    },
+    "New Folder" : {
+      "comment" : "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.\nMenu item, in the Space's menu and the sidebar's plus menu. Makes a folder in the Space."
+    },
+    "New Folder…" : {
+      "comment" : "Bookmark dialog: the folder menu's item that turns the menu into a field for a new folder's name.\nTitle of the dialog that makes a folder, and the Tabs menu item that opens it."
+    },
+    "New Profile…" : {
+      "comment" : "Last item of a menu of profiles. Makes a profile for the Space."
+    },
+    "New Space" : {
+      "comment" : "The name a Space made in Manage Spaces gets, until the user renames it. It's kept as the Space's name.\nWhat VoiceOver reads for the space switcher's last button, which makes a Space."
+    },
+    "New Space…" : {
+      "comment" : "Item in the sidebar's + menu. Starts making a new Space.\nSpaces menu item. Starts making a Space."
+    },
+    "New Tab" : {
+      "comment" : "Item of the menu that splits a tab: opens a new tab beside it.\nThe row below the sidebar's pinned tabs, and the item in the sidebar's + menu. Opens a new tab."
+    },
+    "New folder name…" : {
+      "comment" : "Bookmark dialog: the placeholder of the field for a new folder's name."
+    },
+    "Next Space" : {
+      "comment" : "Spaces menu item. Shows the next Space in the window."
+    },
+    "Next Tab" : {
+      "comment" : "Tabs menu item. Shows the next tab."
+    },
+    "Next match" : {
+      "comment" : "Find field's down-arrow button. Selects the next place the text is found on the page."
+    },
+    "No link rules yet" : {
+      "comment" : "What the Link Rules dialog's list shows while it's empty."
+    },
+    "No recent downloads" : {
+      "comment" : "Shown in the popover of the sidebar's downloads button while there are no downloads."
+    },
+    "Note: This only affects Favorites and Pinned tabs" : {
+      "comment" : "Settings › Links: the note under the switch that opens links to other sites in Peek."
+    },
+    "Notifications" : {
+      "comment" : "Settings › Profiles: a row that opens the profile's website notification settings in a tab."
+    },
+    "OK" : {
+      "comment" : "Button that closes an alert."
+    },
+    "Off" : {
+      "comment" : "Settings › General: the choice that never closes unpinned tabs by themselves."
+    },
+    "Open" : {
+      "comment" : "VoiceOver label of a sidebar folder's icon while the folder is open."
+    },
+    "Open %@ in Peek" : {
+      "comment" : "Status at the page's bottom while Shift is held over a link. Peek is a window over the page that previews the link. The placeholder is the link's address."
+    },
+    "Open %@ in Split View" : {
+      "comment" : "Status at the page's bottom while Option is held over a link. The placeholder is the link's address."
+    },
+    "Open Location Bar" : {
+      "comment" : "File menu item, in place of Chromium's Open Location…. Opens the command bar on the page's address."
+    },
+    "Open Peek in Split View" : {
+      "comment" : "VoiceOver label of the button beside a Peek, the preview of a link over the page, that shows it beside the page."
+    },
+    "Open Safari and follow these steps to import your bookmarks and history." : {
+      "comment" : "Import from Safari: the text above the numbered steps for exporting Safari's data."
+    },
+    "Open Safari." : {
+      "comment" : "Import from Safari: step 1 of exporting Safari's data."
+    },
+    "Open a Peek window when clicking on links to other sites" : {
+      "comment" : "Settings › Links: a switch. When on, a link from a pinned tab or Favorite to another site opens in Peek."
+    },
+    "Open a Peek window when clicking on links with Shift held" : {
+      "comment" : "Settings › Links: a switch. When on, Shift-clicking a link previews it in a Peek window."
+    },
+    "Open in Split View" : {
+      "comment" : "Tooltip of the button beside a Peek, the preview of a link over the page, that shows it beside the page."
+    },
+    "Open in another window" : {
+      "comment" : "VoiceOver label of the still picture of a page shown while that page is open in another window."
+    },
+    "Other…" : {
+      "comment" : "Settings › Profiles: the Download location menu's item that opens a folder picker."
+    },
+    "Page" : {
+      "comment" : "VoiceOver label of the card that holds the web page."
+    },
+    "Pane toolbar" : {
+      "comment" : "VoiceOver label of the toolbar above one page of a split view."
+    },
+    "Paused" : {
+      "comment" : "Status of a paused download in the sidebar's downloads popover."
+    },
+    "Peek" : {
+      "comment" : "VoiceOver label of a Peek, the preview of a link that opens over the page.\nWhat VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview."
+    },
+    "Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an email or news article." : {
+      "comment" : "Settings › Links: the text above the Peek switches. Peek is Clair's name for a small window that previews a link over the current page."
+    },
+    "Peek toolbar" : {
+      "comment" : "VoiceOver label of the toolbar above a Peek, the preview of a link opened over the page."
+    },
+    "Peek: %@" : {
+      "comment" : "What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview. The placeholder is the previewed page's title."
+    },
+    "Personal" : {
+      "comment" : "New Profile dialog: the example name shown in the empty name field."
+    },
+    "Pick the extensions to install. You can add more later from the Chrome Web Store." : {
+      "comment" : "Message of the import dialog's extensions step. Keep Chrome Web Store as it is."
+    },
+    "Pin" : {
+      "comment" : "Tooltip of the pin badge on an extension in the Site Control Center. Keeps its button in the toolbar."
+    },
+    "Pin Tab" : {
+      "comment" : "Menu item of an unpinned tab, in the sidebar and the Tabs menu. Pins it to the Space."
+    },
+    "Pin to Favorites" : {
+      "comment" : "Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the sidebar."
+    },
+    "Pinned Tabs" : {
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox."
+    },
+    "Previous Space" : {
+      "comment" : "Spaces menu item. Shows the previous Space in the window."
+    },
+    "Previous Tab" : {
+      "comment" : "Tabs menu item. Shows the previous tab."
+    },
+    "Previous match" : {
+      "comment" : "Find field's up-arrow button. Selects the previous place the text is found on the page."
+    },
+    "Privacy and Security" : {
+      "comment" : "Settings › Profiles: a row that opens the profile's privacy and security settings in a tab."
+    },
+    "Profile" : {
+      "comment" : "Manage Spaces, the label above the selected Space's profile menu.\nThe form that makes a Space: the label of its profile menu."
+    },
+    "Profiles" : {
+      "comment" : "Settings window: the toolbar button and title of the Profiles page."
+    },
+    "Profiles are not synced between computers." : {
+      "comment" : "New Profile dialog: the note under the name field."
+    },
+    "Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can use any Profile across one or more Spaces." : {
+      "comment" : "Settings › Profiles: the text at the top of the page. Spaces are Clair's groups of tabs."
+    },
+    "Profiles keep a Space's history, logins, cookies and extensions apart from other Profiles'." : {
+      "comment" : "Tooltip of the info button beside the profile menu in the form that makes a Space."
+    },
+    "Profiles make your Spaces truly separate — with their own history, logins, extensions, and other browsing data. No more flipping between work and personal accounts!" : {
+      "comment" : "Message of the New Profile dialog, under its title. Spaces are Clair's groups of tabs."
+    },
+    "Quit" : {
+      "comment" : "Button in the quit confirmation dialog. Quits Clair."
+    },
+    "Quit %@" : {
+      "comment" : "Button in the import dialog. Quits the old browser, which must be closed to import from it. The placeholder is its name, such as Arc."
+    },
+    "Quit %@ to import from it." : {
+      "comment" : "Note in the import dialog while the old browser runs. The placeholder is its name, such as Arc."
+    },
+    "Reading %@…" : {
+      "comment" : "The import dialog's progress line while reading the old browser's data. The placeholder is its name, such as Arc."
+    },
+    "Reload" : {
+      "comment" : "Button shown in place of a page that crashed. Loads the page again.\nItem in the … menu at the top of a narrow sidebar. Reloads the page."
+    },
+    "Reload this page" : {
+      "comment" : "Tooltip of the sidebar's reload button.\nTooltip of the toolbar's Reload button."
+    },
+    "Remove" : {
+      "comment" : "Button that removes the thing it's on."
+    },
+    "Remove Extension" : {
+      "comment" : "Extension removal dialog: the button that removes the extension."
+    },
+    "Remove Favorite" : {
+      "comment" : "Menu item of a favorite. Removes it from the favorites."
+    },
+    "Remove Link Rule" : {
+      "comment" : "Tooltip and VoiceOver label of the button that removes a link rule."
+    },
+    "Remove Pin" : {
+      "comment" : "Tooltip of the x button on a pinned tab's row. Removes the pin.\nTooltip of the × on a pinned split view's row in the sidebar. Removes the pin."
+    },
+    "Remove Profile" : {
+      "comment" : "Settings › Profiles: tooltip of the − button under the list of profiles."
+    },
+    "Remove Space" : {
+      "comment" : "Tooltip of the minus button under Manage Spaces' list. Deletes the selected Space."
+    },
+    "Remove Space Icon" : {
+      "comment" : "Menu item of the Space's name above the sidebar. Removes the Space's emoji icon."
+    },
+    "Remove “%@” from Clair?" : {
+      "comment" : "Title of the dialog that confirms removing an extension. The placeholder is the extension's name."
+    },
+    "Rename" : {
+      "comment" : "Button in the dialog that names a favorite. Keeps the name.\nSettings › Profiles: what VoiceOver reads for the rename button under the list of profiles."
+    },
+    "Rename Profile" : {
+      "comment" : "Settings › Profiles: tooltip of the rename button under the list of profiles."
+    },
+    "Rename Space" : {
+      "comment" : "Spaces menu item. Starts renaming the window's Space."
+    },
+    "Rename Space…" : {
+      "comment" : "Menu item of the Space's name above the sidebar. Starts renaming the Space."
+    },
+    "Rename Tab…" : {
+      "comment" : "Title of the dialog that names a favorite."
+    },
+    "Rename your Profile" : {
+      "comment" : "Title of the dialog that renames a profile."
+    },
+    "Rename…" : {
+      "comment" : "Menu item that starts renaming the thing it's on."
+    },
+    "Replace Pinned URL with Current" : {
+      "comment" : "Edit Pinned Page submenu item. Pins the tab to the page it shows now."
+    },
+    "Restart Clair to finish updating. Your windows and tabs will come back." : {
+      "comment" : "Message of the alert that offers to restart into a downloaded update."
+    },
+    "Restart and Update" : {
+      "comment" : "Button in the alert that offers to restart into a downloaded update. Restarts Clair now.\nSidebar update banner: the button that restarts Clair now to install the downloaded update."
+    },
+    "Retry" : {
+      "comment" : "Tooltip of the button on a failed download, in the sidebar's downloads popover. Resumes it."
+    },
+    "Save" : {
+      "comment" : "Button that saves a dialog's changes."
+    },
+    "Screen sharing" : {
+      "comment" : "Tooltip of the red screen icon in the URL field while the page records or shares the screen."
+    },
+    "Search %@" : {
+      "comment" : "Command bar hint, beside a Tab key that switches the field to search with one engine. The placeholder is the search engine's name, such as Google."
+    },
+    "Search Engine" : {
+      "comment" : "Settings › Profiles: a row that opens the profile's search engine settings in a tab."
+    },
+    "Search or Enter URL…" : {
+      "comment" : "Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web address there."
+    },
+    "Search, privacy and more" : {
+      "comment" : "Settings › Advanced: the label of the row whose button opens Chromium's settings page."
+    },
+    "Search…" : {
+      "comment" : "Placeholder of the command bar's field while it searches with one search engine (keyword mode)."
+    },
+    "See What's New" : {
+      "comment" : "Sidebar update banner: the link that opens the release notes of the update just installed."
+    },
+    "Select" : {
+      "comment" : "Settings › Profiles: the button of the folder picker that chooses where downloads go."
+    },
+    "Select the profiles you want to import." : {
+      "comment" : "The import dialog, above the list of the old browser's profiles."
+    },
+    "Select “Allow Access” to let Clair access your %@ data." : {
+      "comment" : "Import: the message of the folder panel that lets Clair read another browser's data. The placeholder is the browser's name, such as Google Chrome. “Allow Access” is the panel's button: use its translation."
+    },
+    "Separate Tabs" : {
+      "comment" : "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs."
+    },
+    "Separate your tabs for life, work, projects, and more." : {
+      "comment" : "Line under the title of the form that makes a Space."
+    },
+    "Set Profile" : {
+      "comment" : "Menu item of the Space's name above the sidebar, with a submenu of the profiles the Space can use."
+    },
+    "Settings…" : {
+      "comment" : "Application menu item that opens Clair's Settings window."
+    },
+    "Share" : {
+      "comment" : "The share button on the popup that says the page's address was copied: its tooltip and VoiceOver label."
+    },
+    "Show All Downloads" : {
+      "comment" : "Button at the bottom of the sidebar's downloads popover. Opens the downloads page."
+    },
+    "Show Toolbar" : {
+      "comment" : "View menu and page menu item. Shows the toolbar above the page."
+    },
+    "Show as Toolbar" : {
+      "comment" : "Item in the URL field's context menu. Moves the URL and buttons to a toolbar above the page."
+    },
+    "Show in Finder" : {
+      "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads popover."
+    },
+    "Show sidebar" : {
+      "comment" : "Tooltip of the toolbar button that shows the hidden sidebar."
+    },
+    "Sidebar" : {
+      "comment" : "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar."
+    },
+    "Site Control Center" : {
+      "comment" : "Tooltip of the button at the end of the URL field that opens the site's permissions.\nTooltip of the toolbar button that opens the Site Control Center, the page's extensions and site settings."
+    },
+    "Site Info" : {
+      "comment" : "Button in the Site Control Center. Shows the page's connection, cookies and permissions."
+    },
+    "Site is not secure" : {
+      "comment" : "Tooltip of the red crossed-out lock at the start of the URL field, on a page without HTTPS.\nTooltip of the red open-lock icon in the toolbar, shown when the page isn't served securely."
+    },
+    "Something went wrong while showing this page." : {
+      "comment" : "Message shown in place of a page that crashed, below its title."
+    },
+    "Space" : {
+      "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs.\nThe name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name."
+    },
+    "Space Icon" : {
+      "comment" : "What VoiceOver reads for the field that takes a Space's emoji icon."
+    },
+    "Space name" : {
+      "comment" : "Placeholder of Manage Spaces' name field.\nPlaceholder of the field that renames a Space, at the top of the sidebar, while it's empty."
+    },
+    "Space name…" : {
+      "comment" : "Placeholder of the name field in the form that makes a Space."
+    },
+    "Spaces" : {
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Spaces menu, after View."
+    },
+    "Split view" : {
+      "comment" : "Tooltip of the toolbar button that opens the split view menu, to show pages side by side."
+    },
+    "Split view divider" : {
+      "comment" : "VoiceOver label of the bar between the pages of a split view, which you drag to resize them."
+    },
+    "Split with Tab" : {
+      "comment" : "Menu item of a tab, in the sidebar and the Tabs menu. Shows it side by side with another tab."
+    },
+    "Stop" : {
+      "comment" : "Item in the … menu at the top of a narrow sidebar. Stops loading the page."
+    },
+    "Stop loading this page" : {
+      "comment" : "Tooltip of the sidebar's stop button, which replaces reload while the page loads.\nTooltip of the toolbar's Stop button, shown while the page loads."
+    },
+    "Switch it up" : {
+      "comment" : "Button in the dialog that confirms a Space's new profile. Switches the Space to it."
+    },
+    "Switch to Tab" : {
+      "comment" : "Command bar: a suggestion that switches to a tab already open on that page. A tag on the row, also read by VoiceOver."
+    },
+    "Switch to your “%@” Profile?" : {
+      "comment" : "Title of the dialog that confirms a Space's new profile. The placeholder is the profile's name."
+    },
+    "Tab was moved to %@" : {
+      "comment" : "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name."
+    },
+    "Tabs" : {
+      "comment" : "Title of the menu bar's Tabs menu, before Window."
+    },
+    "The updater isn't running." : {
+      "comment" : "Message of the alert Check for Updates… shows when the updater couldn't start, below its title."
+    },
+    "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to." : {
+      "comment" : "Error in the import dialog when the file chosen for Safari isn't Safari's export."
+    },
+    "This is what opens first when you click this tab or its favicon." : {
+      "comment" : "Message of the Edit Pinned URL dialog."
+    },
+    "This page crashed" : {
+      "comment" : "Title shown in place of a page that crashed."
+    },
+    "This won’t affect the names of any of the Spaces associated with this Profile." : {
+      "comment" : "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs."
+    },
+    "Today Tabs" : {
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's section of unpinned tabs."
+    },
+    "Toolbar" : {
+      "comment" : "The toolbar above the page: VoiceOver's name for it, and its choice in Settings › General › Location bar."
+    },
+    "Turn “%@” into Space" : {
+      "comment" : "Menu item of a folder in the sidebar. Makes a new Space of its tabs. The placeholder is the folder's name."
+    },
+    "URLs containing" : {
+      "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches addresses that contain its text."
+    },
+    "URLs starting with" : {
+      "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches addresses that start with its text."
+    },
+    "Unmute" : {
+      "comment" : "Menu item of a muted tab. Lets it play sound again."
+    },
+    "Unmute this tab" : {
+      "comment" : "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar."
+    },
+    "Unpin" : {
+      "comment" : "Tooltip of the pin badge on a pinned extension in the Site Control Center. Removes it from the toolbar."
+    },
+    "Unpin Tab" : {
+      "comment" : "Menu item of a pinned tab, in the sidebar and the Tabs menu. Turns it back into an unpinned tab."
+    },
+    "Untitled" : {
+      "comment" : "The name a new folder gets, until the user renames it. It's kept as the folder's name."
+    },
+    "Update Available…" : {
+      "comment" : "Application menu item, in place of Check for Updates…, while a downloaded update waits for a restart."
+    },
+    "Update Complete!" : {
+      "comment" : "Sidebar update banner: the card shown after Clair restarted into an update."
+    },
+    "Upload the .zip file to Clair." : {
+      "comment" : "Import from Safari: step 4 of exporting Safari's data, using the drop area below the steps."
+    },
+    "Use this Profile in a Space to change these settings." : {
+      "comment" : "Settings › Profiles: under the settings rows, which are off while no Space uses the selected profile."
+    },
+    "Version %@" : {
+      "comment" : "About window. The placeholder is Clair's version number, such as 0.1.0."
+    },
+    "Version %@ (%@)" : {
+      "comment" : "About window. The placeholders are Clair's version number, such as 0.1.0, and its build number.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Warn before quitting" : {
+      "comment" : "Settings › Advanced: a switch. When on, Cmd+Q asks before quitting Clair."
+    },
+    "What are you organizing?" : {
+      "comment" : "Placeholder of the New Folder dialog's name field."
+    },
+    "What do you want to call this Profile?" : {
+      "comment" : "New Profile dialog: the question above the field for the new profile's name."
+    },
+    "When opening Clair, restore windows from previous session" : {
+      "comment" : "Settings › Advanced: a switch. When on, Clair reopens the last session's windows at launch."
+    },
+    "You may lose unsaved work in your tabs." : {
+      "comment" : "Message of the dialog Cmd+Q shows while Settings › Warn before quitting is on."
+    },
+    "You're running Clair %@." : {
+      "comment" : "Message of the alert Check for Updates… shows when no update is available. The placeholder is Clair's version number, such as 0.1.0."
+    },
+    "Your Data and Settings" : {
+      "comment" : "Settings › Profiles: the heading above the rows that open the profile's Chromium settings."
+    },
+    "Your Profiles" : {
+      "comment" : "Settings › Profiles: the heading of the list of profiles."
+    },
+    "domains matching" : {
+      "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches a website's domain."
+    },
+    "in" : {
+      "comment" : "Link Rules dialog: the word between a rule's field and its Space menu, in a row that reads “Open [URLs containing] [example.com] in [Space]”."
+    },
+    "“%@” wants to remove this extension." : {
+      "comment" : "Extension removal dialog: the line under the title when another extension asked for the removal. The placeholder is the name of the extension that asked."
+    }
+  },
+  "version" : "1.1"
+}

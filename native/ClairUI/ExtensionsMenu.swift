@@ -9,7 +9,8 @@ import ClairHost
 /// (arc-site-control-center design D11): the main browser window's extensions
 /// from A to Z, then "Add Extension…" and "Manage Extensions…".
 final class ExtensionsMenu: NSObject, NSMenuDelegate {
-  static let title = "Extensions"
+  static let title = String(
+    localized: "Extensions", bundle: #bundle, comment: "Title of the menu bar's Extensions menu, before Window.")
   static let iconSize = NSSize(width: 16, height: 16)
 
   let menu = NSMenu(title: ExtensionsMenu.title)
@@ -29,9 +30,11 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate {
     guard let mainMenu, !mainMenu.items.contains(where: { $0.submenu === menu }) else { return false }
     let item = NSMenuItem(title: Self.title, action: nil, keyEquivalent: "")
     item.submenu = menu
+    // Window is found by Chromium's command tag, since its title is in
+    // Chromium's language (add-localization-support D9).
     let window =
       mainMenu.items.firstIndex { $0.submenu != nil && $0.submenu === NSApp.windowsMenu }
-      ?? mainMenu.items.firstIndex { $0.title == "Window" } ?? mainMenu.numberOfItems
+      ?? mainMenu.items.firstIndex { $0.tag == TabsMenu.windowMenuTag } ?? mainMenu.numberOfItems
     mainMenu.insertItem(item, at: window)
     return true
   }
@@ -57,7 +60,18 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate {
       menu.addItem(.separator())
     }
     for (title, url) in [
-      ("Add Extension…", SiteControlCenterLink.webStore), ("Manage Extensions…", SiteControlCenterLink.extensions),
+      (
+        String(
+          localized: "Add Extension…", bundle: #bundle,
+          comment: "Extensions menu item. Opens the Chrome Web Store to find an extension."),
+        SiteControlCenterLink.webStore
+      ),
+      (
+        String(
+          localized: "Manage Extensions…", bundle: #bundle,
+          comment: "Extensions menu item. Opens the page that lists the installed extensions."),
+        SiteControlCenterLink.extensions
+      ),
     ] {
       let item = NSMenuItem(title: title, action: #selector(openLink(_:)), keyEquivalent: "")
       item.target = self

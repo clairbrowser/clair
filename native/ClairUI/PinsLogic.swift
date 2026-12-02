@@ -60,8 +60,14 @@ enum PinsLogic {
 
     var help: String {
       switch self {
-      case .closeKeepingPin: "Close and Keep Pinned"
-      case .removePin: "Remove Pin"
+      case .closeKeepingPin:
+        String(
+          localized: "Close and Keep Pinned", bundle: #bundle,
+          comment: "Tooltip of the minus button on the selected pinned tab's row. Closes its page and keeps the pin.")
+      case .removePin:
+        String(
+          localized: "Remove Pin", bundle: #bundle,
+          comment: "Tooltip of the x button on a pinned tab's row. Removes the pin.")
       }
     }
 
@@ -237,10 +243,16 @@ enum PinsLogic {
     isHovered && hasOpenTabs(folder)
   }
 
-  static let closeFolderHelp = "Close This Folder"
+  static let closeFolderHelp = String(
+    localized: "Close This Folder", bundle: #bundle,
+    comment: "Tooltip of the minus button on a folder's row. Closes the open tabs inside it.")
   /// D6: a new folder's name, and its field's placeholder.
-  static let newFolderName = "Untitled"
-  static let folderNamePlaceholder = "Folder Title"
+  static let newFolderName = String(
+    localized: "Untitled", bundle: #bundle,
+    comment: "The name a new folder gets, until the user renames it. It's kept as the folder's name.")
+  static let folderNamePlaceholder = String(
+    localized: "Folder Title", bundle: #bundle,
+    comment: "Placeholder of the field that renames a folder in the sidebar.")
 
   /// What keeping `draft` in a folder's name field does: an empty name keeps
   /// the one it has.
@@ -268,7 +280,11 @@ enum PinsLogic {
     if let name, !name.isEmpty {
       return name
     }
-    return title.isEmpty ? nil : "\(title)\nDouble-click to rename"
+    return title.isEmpty
+      ? nil
+      : String(
+        localized: "\(title)\nDouble-click to rename", bundle: #bundle,
+        comment: "Tooltip of a tab's row, on two lines. The placeholder is the page's title.")
   }
 
   /// What keeping `draft` in the rename field does.
@@ -505,18 +521,66 @@ enum PinsLogic {
     var isEnabled = true
   }
 
-  static let splitWithTab = MenuItem(title: "Split with Tab", command: .splitWithTab)
-  static let separateTabs = MenuItem(title: "Separate Tabs", command: .separateTabs)
-  private static let copyLink = MenuItem(title: "Copy Link", command: .copyLink)
-  private static let duplicate = MenuItem(title: "Duplicate", command: .duplicate)
-  private static let rename = MenuItem(title: "Rename…", command: .rename)
-  private static let moveToSpace = MenuItem(title: "Move to Space", command: .moveToSpace)
-  private static let pinToFavorites = MenuItem(title: "Pin to Favorites", command: .pinToFavorites)
-  private static let closeTab = MenuItem(title: "Close Tab", command: .closeTab)
-  private static let editPinnedPage = MenuItem(title: "Edit Pinned Page", command: .editPinnedPage)
+  static let splitWithTab = MenuItem(
+    title: String(
+      localized: "Split with Tab", bundle: #bundle,
+      comment: "Menu item of a tab, in the sidebar and the Tabs menu. Shows it side by side with another tab."),
+    command: .splitWithTab)
+  static let separateTabs = MenuItem(
+    title: String(
+      localized: "Separate Tabs", bundle: #bundle,
+      comment: "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs."),
+    command: .separateTabs)
+  private static let copyLink = MenuItem(
+    title: String(
+      localized: "Copy Link", bundle: #bundle, comment: "Menu item of a tab in the sidebar. Copies its page's address."),
+    command: .copyLink)
+  private static let duplicate = MenuItem(
+    title: String(
+      localized: "Duplicate", bundle: #bundle,
+      comment: "Menu item of a tab or folder in the sidebar. Makes a copy of it."), command: .duplicate)
+  private static let rename = MenuItem(
+    title: String(localized: "Rename…", bundle: #bundle, comment: "Menu item that starts renaming the thing it's on."),
+    command: .rename)
+  private static let moveToSpace = MenuItem(
+    title: String(
+      localized: "Move to Space", bundle: #bundle,
+      comment: "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces."),
+    command: .moveToSpace)
+  private static let pinToFavorites = MenuItem(
+    title: String(
+      localized: "Pin to Favorites", bundle: #bundle,
+      comment:
+        """
+          Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the \
+          sidebar.
+          """),
+    command: .pinToFavorites)
+  private static let closeTab = MenuItem(
+    title: String(
+      localized: "Close Tab", bundle: #bundle, comment: "Menu item of a tab in the sidebar. Closes that tab."),
+    command: .closeTab)
+  private static let pinTab = MenuItem(
+    title: String(
+      localized: "Pin Tab", bundle: #bundle,
+      comment: "Menu item of an unpinned tab, in the sidebar and the Tabs menu. Pins it to the Space."), command: .pin)
+  private static let unpinTab = MenuItem(
+    title: String(
+      localized: "Unpin Tab", bundle: #bundle,
+      comment: "Menu item of a pinned tab, in the sidebar and the Tabs menu. Turns it back into an unpinned tab."),
+    command: .unpin)
+  private static let editPinnedPage = MenuItem(
+    title: String(
+      localized: "Edit Pinned Page", bundle: #bundle,
+      comment: "Menu item of a pinned tab or favorite, with a submenu that changes the address it's pinned to."),
+    command: .editPinnedPage)
 
   private static func mute(_ isMuted: Bool, isEnabled: Bool = true) -> MenuItem {
-    MenuItem(title: isMuted ? "Unmute" : "Mute", command: isMuted ? .unmute : .mute, isEnabled: isEnabled)
+    MenuItem(
+      title: isMuted
+        ? String(localized: "Unmute", bundle: #bundle, comment: "Menu item of a muted tab. Lets it play sound again.")
+        : String(localized: "Mute", bundle: #bundle, comment: "Menu item of a tab. Silences its sound."),
+      command: isMuted ? .unmute : .mute, isEnabled: isEnabled)
   }
 
   /// A menu of `groups`, with a divider (nil) between each; a group left
@@ -538,11 +602,18 @@ enum PinsLogic {
   /// place of Split with Tab (add-split-view, "The split row's menu").
   static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool, inSplit: Bool = false) -> [MenuItem?] {
     joined([
-      canPin ? [MenuItem(title: "Pin Tab", command: .pin), pinToFavorites] : [],
+      canPin ? [pinTab, pinToFavorites] : [],
       [copyLink, duplicate],
       [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
       (canPin ? [rename] : []) + [mute(isMuted)],
-      [closeTab, MenuItem(title: "Close Tabs Below", command: .closeTabsBelow)],
+      [
+        closeTab,
+        MenuItem(
+          title: String(
+            localized: "Close Tabs Below", bundle: #bundle,
+            comment: "Menu item of an unpinned tab in the sidebar. Closes the unpinned tabs below it."),
+          command: .closeTabsBelow),
+      ],
     ])
   }
 
@@ -551,7 +622,7 @@ enum PinsLogic {
   /// place of Split with Tab, and no Edit Pinned Page.
   static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool, inSplit: Bool = false) -> [MenuItem?] {
     joined([
-      [MenuItem(title: "Unpin Tab", command: .unpin), pinToFavorites],
+      [unpinTab, pinToFavorites],
       [copyLink, duplicate],
       [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
       [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
@@ -564,7 +635,12 @@ enum PinsLogic {
   /// Separate Tabs in place of Split with Tab, and no Edit Pinned Page.
   static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool, inSplit: Bool = false) -> [MenuItem?] {
     joined([
-      [MenuItem(title: "Remove Favorite", command: .removeFavorite)],
+      [
+        MenuItem(
+          title: String(
+            localized: "Remove Favorite", bundle: #bundle,
+            comment: "Menu item of a favorite. Removes it from the favorites."), command: .removeFavorite)
+      ],
       [copyLink, duplicate],
       [inSplit ? separateTabs : splitWithTab],
       [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
@@ -576,24 +652,42 @@ enum PinsLogic {
   /// with another Space.
   static func folderMenu(name: String, canMoveToSpace: Bool) -> [MenuItem?] {
     var items: [MenuItem?] = [
-      MenuItem(title: "Turn “\(name)” into Space", command: .turnIntoSpace),
+      MenuItem(
+        title: String(
+          localized: "Turn “\(name)” into Space", bundle: #bundle,
+          comment:
+            "Menu item of a folder in the sidebar. Makes a new Space of its tabs. The placeholder is the folder's name."
+        ),
+        command: .turnIntoSpace),
       nil,
-      MenuItem(title: "Rename…", command: .rename),
+      rename,
       nil,
-      MenuItem(title: "Duplicate", command: .duplicate),
+      duplicate,
     ]
     if canMoveToSpace {
-      items.append(MenuItem(title: "Move to Space", command: .moveToSpace))
+      items.append(moveToSpace)
     }
-    items += [nil, MenuItem(title: "Delete", command: .deleteFolder)]
+    items += [
+      nil,
+      MenuItem(
+        title: String(
+          localized: "Delete", bundle: #bundle,
+          comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so."),
+        command: .deleteFolder),
+    ]
     return items
   }
 
   // MARK: Folder dialogs (add-tab-folders design D6, D7)
 
-  static let newFolderDialogTitle = "New Folder…"
-  static let newFolderDialogPlaceholder = "What are you organizing?"
-  static let newFolderDialogButton = "Create"
+  static let newFolderDialogTitle = String(
+    localized: "New Folder…", bundle: #bundle,
+    comment: "Title of the dialog that makes a folder, and the Tabs menu item that opens it.")
+  static let newFolderDialogPlaceholder = String(
+    localized: "What are you organizing?", bundle: #bundle,
+    comment: "Placeholder of the New Folder dialog's name field.")
+  static let newFolderDialogButton = String(
+    localized: "Create", bundle: #bundle, comment: "Button in the New Folder dialog. Makes the folder.")
 
   /// Create needs a name (tab-folders spec, "New Folder dialog").
   static func canCreateFolder(_ text: String) -> Bool {
@@ -606,20 +700,38 @@ enum PinsLogic {
   }
 
   static func folderDeletionTitle(_ name: String) -> String {
-    "Delete your “\(name)” folder?"
+    String(
+      localized: "Delete your “\(name)” folder?", bundle: #bundle,
+      comment: "Title of the dialog that confirms deleting a folder with tabs. The placeholder is the folder's name.")
   }
 
   /// Clair has no archive: the tabs go.
-  static let folderDeletionMessage = "Deleting this folder will remove the tabs inside it."
-  static let folderDeletionButton = "Delete Folder"
+  static let folderDeletionMessage = String(
+    localized: "Deleting this folder will remove the tabs inside it.", bundle: #bundle,
+    comment: "Message of the dialog that confirms deleting a folder with tabs.")
+  static let folderDeletionButton = String(
+    localized: "Delete Folder", bundle: #bundle,
+    comment: "Button in the dialog that confirms deleting a folder with tabs. Deletes it and its tabs.")
 
   /// Edit Pinned Page's items; Back to Pinned URL and Replace need the page
   /// open away from its pinned URL.
   static func editPinnedPageMenu(_ pin: any ClairPin) -> [MenuItem] {
     [
-      MenuItem(title: "Back to Pinned URL", command: .backToPinnedURL, isEnabled: isNavigatedAway(pin)),
-      MenuItem(title: "Replace Pinned URL with Current", command: .replacePinnedURL, isEnabled: isNavigatedAway(pin)),
-      MenuItem(title: "Edit…", command: .editPinnedURL),
+      MenuItem(
+        title: String(
+          localized: "Back to Pinned URL", bundle: #bundle,
+          comment: "Edit Pinned Page submenu item. Goes back to the address the tab is pinned to."),
+        command: .backToPinnedURL, isEnabled: isNavigatedAway(pin)),
+      MenuItem(
+        title: String(
+          localized: "Replace Pinned URL with Current", bundle: #bundle,
+          comment: "Edit Pinned Page submenu item. Pins the tab to the page it shows now."),
+        command: .replacePinnedURL, isEnabled: isNavigatedAway(pin)),
+      MenuItem(
+        title: String(
+          localized: "Edit…", bundle: #bundle,
+          comment: "Edit Pinned Page submenu item. Opens a dialog to type the address the tab is pinned to."),
+        command: .editPinnedURL),
     ]
   }
 
@@ -649,10 +761,19 @@ enum PinsLogic {
 
   static func title(of command: MainMenuCommand, in state: MenuState) -> String {
     switch command {
-    case .togglePin: state.activePinIsFavorite == false ? "Unpin Tab" : "Pin Tab"
-    case .pinToFavorites: "Pin to Favorites"
-    case .clearToday: "Clear Unpinned Tabs"
-    case .toggleCollapse: state.isCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs"
+    case .togglePin: state.activePinIsFavorite == false ? unpinTab.title : pinTab.title
+    case .pinToFavorites: pinToFavorites.title
+    case .clearToday:
+      String(
+        localized: "Clear Unpinned Tabs", bundle: #bundle, comment: "Tabs menu item. Closes the Space's unpinned tabs.")
+    case .toggleCollapse:
+      state.isCollapsed
+        ? String(
+          localized: "Expand Pinned Tabs", bundle: #bundle,
+          comment: "View menu item. Shows the Space's pinned tabs again.")
+        : String(
+          localized: "Collapse Pinned Tabs", bundle: #bundle,
+          comment: "View menu item. Folds the Space's pinned tabs away.")
     case .newFolder: newFolderDialogTitle
     }
   }

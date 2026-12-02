@@ -75,6 +75,19 @@ final class AppTests: RuntimeTestCase {
     XCTAssertFalse(text.contains("first run page"), text)
   }
 
+  /// A first launch opens its own tab and no other, in English: the language
+  /// and region are preferences, not arguments Chromium would open as tabs
+  /// (add-localization-support D13).
+  func testFirstLaunchOpensOnlyItsOwnTabInEnglish() async throws {
+    let browser = try await startBrowser()
+    XCTAssertTrue(
+      browser.ui.menuBars.menuBarItems["View"].waitForExistence(timeout: 30), "Chromium's menus aren't in English")
+    // Chromium opens its command line's URLs with the first tab.
+    try await Task.sleep(for: .seconds(2))
+    let pages = try await browser.pageTargets()
+    XCTAssertEqual(pages.count, 1, "Clair opened more than its own tab: \(pages.map(\.url))")
+  }
+
   func testApplicationMenu() async throws {
     let browser = try await startBrowser(feed: upToDateFeed)
     browser.ui.activate()

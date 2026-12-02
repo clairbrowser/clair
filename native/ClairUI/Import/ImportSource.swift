@@ -13,14 +13,43 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
 
   var title: String {
     switch self {
-    case .spaces: "Spaces"
-    case .favorites: "Favorites"
-    case .pinnedTabs: "Pinned Tabs"
-    case .todayTabs: "Today Tabs"
-    case .bookmarks: "Bookmarks"
-    case .history: "History"
-    case .extensions: "Extensions"
-    case .linkRules: "Link Rules"
+    case .spaces:
+      String(
+        localized: "Spaces", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .favorites:
+      String(
+        localized: "Favorites", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .pinnedTabs:
+      String(
+        localized: "Pinned Tabs", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .todayTabs:
+      String(
+        localized: "Today Tabs", bundle: #bundle,
+        comment:
+          """
+            The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's \
+            section of unpinned tabs.
+            """
+      )
+    case .bookmarks:
+      String(
+        localized: "Bookmarks", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .history:
+      String(
+        localized: "History", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .extensions:
+      String(
+        localized: "Extensions", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .linkRules:
+      String(
+        localized: "Link Rules", bundle: #bundle,
+        comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
     }
   }
 

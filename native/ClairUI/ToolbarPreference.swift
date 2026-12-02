@@ -24,7 +24,13 @@ struct ToolbarPreference {
 
   /// The View menu's and the context menus' titles for the change.
   static func menuTitle(isOn: Bool) -> String {
-    isOn ? "Hide Toolbar" : "Show Toolbar"
+    isOn
+      ? String(
+        localized: "Hide Toolbar", bundle: #bundle,
+        comment: "View menu and page menu item. Hides the toolbar above the page, moving its buttons to the sidebar.")
+      : String(
+        localized: "Show Toolbar", bundle: #bundle,
+        comment: "View menu and page menu item. Shows the toolbar above the page.")
   }
 }
 

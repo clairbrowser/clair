@@ -298,8 +298,12 @@ struct FavoritesHintBox: View {
   /// Arc, so the zone is targeted the moment it opens
   /// (migrate-sidebar-to-appkit D13).
   static let dropZoneOvershoot: CGFloat = 10
-  static let title = "Drag to add Favorites"
-  static let message = "Favorites keep your most used sites and apps close"
+  static let title = String(
+    localized: "Drag to add Favorites", bundle: #bundle,
+    comment: "Title of the box at the top of the sidebar while there are no Favorites.")
+  static let message = String(
+    localized: "Favorites keep your most used sites and apps close", bundle: #bundle,
+    comment: "Message of the box at the top of the sidebar while there are no Favorites, below its title.")
 
   var body: some View {
     // Arc's, measured: a 16 pt star 11.5 pt from the top, the title centred
@@ -333,7 +337,13 @@ struct FavoritesHintBox: View {
     }
     .overlay(alignment: .topTrailing) {
       if !isDropZone {
-        IconButton(systemImage: "xmark", help: "Dismiss", size: 22, glyphSize: 9, glyphWeight: .bold) {
+        IconButton(
+          systemImage: "xmark",
+          help: String(
+            localized: "Dismiss", bundle: #bundle,
+            comment: "Tooltip of the × button on the sidebar's Drag to add Favorites box. Hides the box."),
+          size: 22, glyphSize: 9, glyphWeight: .bold
+        ) {
           actions?.dismissFavoritesHint()
         }
         .padding(4)
@@ -436,16 +446,28 @@ struct PinRow: View {
                 // A renamed pin's says where the icon goes; any other's is
                 // the row's own (tab-names spec).
                 .tooltip(
-                  pin.name.flatMap { $0.isEmpty ? nil : "\($0)\nBack to Pinned URL" }
+                  pin.name.flatMap { name in
+                    name.isEmpty
+                      ? nil
+                      : String(
+                        localized: "\(name)\nBack to Pinned URL", bundle: #bundle,
+                        comment: """
+                          Tooltip of a renamed pinned tab's icon while the tab is away from its pinned page, on two \
+                          lines. The placeholder is the name the user gave the pinned tab; keep the line break.
+                          """)
+                  }
                     ?? PinsLogic.tooltip(title: title, name: nil),
                   delay: TabRow.titleTooltipDelay)
                 .accessibilityElement()
-                .accessibilityLabel("Back to Pinned URL")
+                .accessibilityLabel(
+                  String(
+                    localized: "Back to Pinned URL", bundle: #bundle,
+                    comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page."))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("clair.backToPinnedURL")
             }
             .zIndex(1)
-          Text("/")
+          Text(verbatim: "/")
             .font(TabRow.titleFont)
             .foregroundStyle(.tertiary)
             .opacity(isIconHovered ? 0 : 1)
@@ -467,7 +489,9 @@ struct PinRow: View {
               .accessibilityIdentifier("clair.tabTitle")
           }
           if navigated && isIconHovered {
-            Text("Back to Pinned URL")
+            Text(
+              "Back to Pinned URL", bundle: #bundle,
+              comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page.")
               .font(.system(size: 11))
               .foregroundStyle(.secondary)
               .lineLimit(1)
@@ -540,14 +564,13 @@ extension PinMenus {
     pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
     inSplit: Bool = false
   ) -> [RowClickCatcher.Item] {
-    var items = PinMenus.items(
-      PinsLogic.pinnedMenu(
-        isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit),
-      pin: pin, actions: actions)
-    // Move to Space's submenu.
+    let menu = PinsLogic.pinnedMenu(
+      isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit)
+    // Move to Space's submenu, found by its command, since its title is in
+    // the user's language.
     let pinID = pin.pinID
-    items = items.map { item in
-      guard case .action(let title, _) = item, title == "Move to Space" else { return item }
+    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions)).map { entry, item in
+      guard entry?.command == .moveToSpace, case .action(let title, _) = item else { return item }
       return .submenu(
         title,
         moveTargets.map { space in
@@ -555,7 +578,6 @@ extension PinMenus {
           return .action(SpacesLogic.label(of: space)) { [weak actions] in actions?.movePin(pinID, toSpace: spaceID) }
         })
     }
-    return items
   }
 }
 
@@ -674,7 +696,11 @@ struct TodayDivider: View {
           HStack(spacing: 3) {
             Image(systemName: "arrow.down")
               .font(.system(size: 9, weight: .bold))
-            Text("Clear").font(.system(size: 11, weight: .medium))
+            Text(
+              "Clear", bundle: #bundle,
+              comment: "Button at the end of the line above the sidebar's unpinned tabs. Closes those tabs."
+            )
+            .font(.system(size: 11, weight: .medium))
           }
           // A little fainter than the sidebar's other secondary text.
           .foregroundStyle(isClearHovered ? Color.primary.opacity(0.8) : Color.secondary.opacity(0.75))
@@ -682,7 +708,11 @@ struct TodayDivider: View {
         }
         .buttonStyle(.plain)
         .onHover { isClearHovered = $0 }
-        .tooltip("Clear unpinned tabs", shortcut: ["⇧", "⌘", "K"])
+        .tooltip(
+          String(
+            localized: "Clear unpinned tabs", bundle: #bundle,
+            comment: "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones."),
+          shortcut: ["⇧", "⌘", "K"])
         .accessibilityIdentifier("clair.clearToday")
         .transition(.opacity)
       }

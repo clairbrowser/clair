@@ -78,6 +78,19 @@ enum Harness {
     try require(result.status == 0, "Couldn't set ClairShowsToolbar: \(result.output)")
   }
 
+  /// Runs Clair in English with the United States region, whatever the
+  /// machine's language, so tests can name controls by their English text
+  /// (add-localization-support D13). They're Clair's preferences, written
+  /// before each launch, not launch arguments: Chromium would open
+  /// `-AppleLanguages (en)`'s `(en)` as a tab. reset() deletes them with the
+  /// rest.
+  static func setEnglish() throws {
+    for arguments in [["AppleLanguages", "-array", "en"], ["AppleLocale", "-string", "en_US"]] {
+      let result = try run("/usr/bin/defaults", ["write", bundleID] + arguments)
+      try require(result.status == 0, "Couldn't set \(arguments[0]): \(result.output)")
+    }
+  }
+
   /// Clears what an earlier test left behind: running copies of Clair and
   /// Autoupdate, Sparkle's state, and Clair's data. run.sh refuses to run
   /// anywhere this could reach someone's real data.
@@ -178,6 +191,7 @@ final class Browser {
       let preferences = ["search": ["suggest_enabled": false]]
       try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
     }
+    try Harness.setEnglish()
     ui.launchArguments = try launchArguments() + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     if let feed {

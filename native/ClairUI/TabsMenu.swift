@@ -11,7 +11,8 @@ import ClairHost
 /// Split with Tab › and Move to Space ›; Clear Unpinned Tabs (⇧⌘K). The items
 /// act on the main window and its shown tab, which enables them.
 final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
-  static let title = "Tabs"
+  static let title = String(
+    localized: "Tabs", bundle: #bundle, comment: "Title of the menu bar's Tabs menu, before Window.")
   /// Chromium's IDC_WINDOW_MENU, which the Tabs menu goes before.
   static let windowMenuTag = 57321
   /// Chromium's IDC_SELECT_NEXT_TAB and IDC_SELECT_PREVIOUS_TAB, which its
@@ -73,8 +74,12 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     add(.pinToFavorites)
     add(.newFolder)
     menu.addItem(.separator())
-    nextTab = addChromium("Next Tab", tag: Self.nextTabTag, arrow: NSDownArrowFunctionKey)
-    previousTab = addChromium("Previous Tab", tag: Self.previousTabTag, arrow: NSUpArrowFunctionKey)
+    nextTab = addChromium(
+      String(localized: "Next Tab", bundle: #bundle, comment: "Tabs menu item. Shows the next tab."),
+      tag: Self.nextTabTag, arrow: NSDownArrowFunctionKey)
+    previousTab = addChromium(
+      String(localized: "Previous Tab", bundle: #bundle, comment: "Tabs menu item. Shows the previous tab."),
+      tag: Self.previousTabTag, arrow: NSUpArrowFunctionKey)
     menu.addItem(.separator())
     // With an action, the menu asks validateMenuItem whether a submenu's item
     // is on; one with a submenu and none is always on.
@@ -91,7 +96,10 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
   static func title(of command: Command, in state: PinsLogic.MenuState) -> String {
     switch command {
     case .splitWithTab: SplitLogic.splitWithTabTitle
-    case .moveToSpace: "Move to Space"
+    case .moveToSpace:
+      String(
+        localized: "Move to Space", bundle: #bundle,
+        comment: "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces.")
     default: command.pinCommand.map { PinsLogic.title(of: $0, in: state) } ?? ""
     }
   }
