@@ -11,7 +11,13 @@
 #    not Chromium's app bundle.
 # 2. Literals: no control, modifier or menu that shows its text takes a plain,
 #    non-empty literal (Button(", .help(", NSMenuItem(title: "…; see
-#    literal_patterns below). Text(verbatim:) and an empty literal pass.
+#    literal_patterns below). An empty literal passes.
+#    Wording: Text(verbatim:) is for text that isn't Clair's, and AppKit's
+#    own forms (NSTextField(labelWithString:, NSButton(title:,
+#    addButton(withTitle:, an assignment to title, stringValue, toolTip…; see
+#    appkit_patterns below) take text of any kind. In both, a literal fails
+#    when its own characters include a letter, so a value, a sign such as "/"
+#    and a number pass (close-localization-gaps design D4).
 # 3. Sync: the catalog lists exactly the strings the source looks up. A copy
 #    is synced with the build's .stringsdata (xcstringstool sync) and compared
 #    entry by entry with the committed catalog.
@@ -206,6 +212,56 @@ literal_patterns = re.compile(
     r'(#*)("""|")')
 
 
+# Text(verbatim:) with a literal argument. With a value it isn't matched.
+verbatim_pattern = re.compile(r'(?<![\w.])Text\(\s*verbatim:\s*(#*)("""|")')
+# AppKit's forms that show the text they're given, which also take signs,
+# numbers and values that aren't Clair's wording.
+appkit_patterns = re.compile(
+    r'(?:(?<![\w.])NSTextField\(\s*(?:labelWithString|wrappingLabelWithString|string):\s*'
+    r'|(?<![\w.])NSButton\(\s*(?:title|checkboxWithTitle|radioButtonWithTitle):\s*'
+    r'|(?<![\w.])NSAttributedString\(\s*string:\s*'
+    r'|\.addButton\(\s*withTitle:\s*'
+    r'|\.(?:title|stringValue|toolTip|messageText|informativeText|placeholderString|label|paletteLabel)'
+    r'\s*=\s*)'
+    r'(#*)("""|")')
+
+
+def literal_has_letter(src, masked, hashes, delimiter, start):
+    """Whether the literal whose contents begin at `start` has a letter among
+    its own characters: not inside an interpolation, and not part of an escape
+    such as \\n or \\u{2026}."""
+    close = delimiter + "#" * hashes
+    escape = "\\" + "#" * hashes
+    n = len(src)
+    depth = 0
+    k = start
+    while k < n:
+        if depth:
+            # Interpolated code: the mask keeps its parentheses and blanks the
+            # ones inside nested strings.
+            if masked[k] == "(":
+                depth += 1
+            elif masked[k] == ")":
+                depth -= 1
+            k += 1
+        elif src.startswith(close, k):
+            return False
+        elif src.startswith(escape, k):
+            j = k + len(escape)
+            if j < n and src[j] == "(":
+                depth, k = 1, j + 1
+            elif src.startswith("u{", j):
+                end = src.find("}", j)
+                k = n if end < 0 else end + 1
+            else:
+                k = j + 1
+        elif src[k].isalpha():
+            return True
+        else:
+            k += 1
+    return False
+
+
 def literal_is_empty(src, hashes, delimiter, start):
     """Whether the literal whose contents begin at `start` holds nothing: a
     single-line one closes at once, and a multiline one has only blank lines
@@ -241,6 +297,16 @@ for path in sorted(sources):
         call = re.sub(r"\s+", "", masked[match.start():match.end()]).rstrip('"#')
         fail(f"{shown}:{line}: {call} takes a plain literal; pass Text(\"…\", bundle: #bundle, comment: …) "
              "or a looked-up String")
+    for match in verbatim_pattern.finditer(masked):
+        if literal_has_letter(src, masked, len(match.group(1)), match.group(2), match.end()):
+            line = masked.count("\n", 0, match.start()) + 1
+            fail(f"{shown}:{line}: Text(verbatim: holds wording, and verbatim is for text that isn't Clair's; "
+                 "look it up with Text(\"…\", bundle: #bundle, comment: …)")
+    for match in appkit_patterns.finditer(masked):
+        if literal_has_letter(src, masked, len(match.group(1)), match.group(2), match.end()):
+            line = masked.count("\n", 0, match.start()) + 1
+            call = re.sub(r"\s+", "", masked[match.start():match.end()]).rstrip('"#')
+            fail(f"{shown}:{line}: {call} takes a plain literal with words in it; pass a looked-up String")
 
 with open(catalog_path, encoding="utf-8") as handle:
     committed = json.load(handle).get("strings", {})
