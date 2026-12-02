@@ -93,6 +93,10 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 - **WHEN** the engine key of `main`'s head can't be worked out
 - **THEN** pruning fails and deletes nothing
 
+#### Scenario: Pruning runs with a key computation that isn't main's
+- **WHEN** `main`'s head has another `scripts/engine-key.sh` than the one pruning runs with, as when `main` moved on after pruning started
+- **THEN** pruning fails and deletes nothing
+
 #### Scenario: Key of a pull request can't be worked out
 - **WHEN** the engine key of an open pull request's head can't be worked out
 - **THEN** pruning reports that pull request and goes on, so that no pull request can stop pruning, and no engine is kept for it beyond the recent engines that are kept

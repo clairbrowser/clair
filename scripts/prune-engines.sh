@@ -21,7 +21,9 @@
 # only while it is one of the <n> newest. A pull request's key that can't be
 # worked out is reported and the prune goes on: the newest <n> stay whatever
 # happens. Without main's key, nothing is deleted: main's engine could be among
-# the old ones.
+# the old ones. Nothing is deleted either when the engine-key.sh beside this
+# script is not the one main's head has, as when main moved on after this
+# checkout was made: the keys would not be main's.
 #
 # Run it in a checkout of the repository; commits it doesn't have are fetched
 # from origin. Uses gh, with GH_TOKEN and GH_REPO from the environment.
@@ -113,6 +115,8 @@ needed_by() {
 
 main_sha="$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" || die "could not read main's head"
 key="$(key_of main "$main_sha" main)" || die "could not work out main's engine key, so nothing is deleted"
+git show "$main_sha:scripts/engine-key.sh" 2>/dev/null | cmp -s - "$here/engine-key.sh" ||
+  die "the engine-key.sh beside this script is not the one main ($main_sha) has, so nothing is deleted"
 need "$key" main "$main_sha"
 # Over REST, like main's head: a token from another repository's workflow may
 # read a public repository this way.
