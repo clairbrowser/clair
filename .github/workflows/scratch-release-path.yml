@@ -22,3 +22,5 @@ jobs:
       pull-requests: read
     with:
       ref: ${{ github.ref_name }}
+    # Second try: without this, the publish job got no private key.
+    secrets: inherit
