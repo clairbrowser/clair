@@ -64,7 +64,7 @@ The engine calls it through one function, `clair::EngineText(text, name)` in `cl
 
 `ClairSpaceStore` asks `clair::EngineText(ClairEngineTextFirstSpaceName)` when it makes the first Space, in place of `kFirstSpaceName`, which becomes the English that `EngineText` falls back to. The name is stored like any other and never changed afterwards, as `localization`'s "Names Clair gives" requires.
 
-This depends on the store being made after the entry point is set. Task 2.3 confirms it from the engine workspace's source, by finding the earliest caller of `ClairSpaceStore::Get()`, and the runtime test in D5 proves it. If something makes the store earlier, `StartNativeLayer` makes it itself, straight after setting the entry point.
+This depends on the store being made after the entry point is set: a store made earlier has already named and saved its first Space in English, and nothing renames it afterwards. `StartNativeLayer` sets the entry point before the first code that can use the store (`ClairWindowGroup::Start`, `StartTabAutoClose` and `+startWithHost:`), and profiles load after it. Task 2.3 confirms that no caller of `ClairSpaceStore::Get()` runs earlier, and the runtime test in D5 proves it. If one does, that caller moves, or waits, until the entry point is set.
 
 ### D3. The notice and the alert keep their paths
 
