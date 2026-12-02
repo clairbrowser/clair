@@ -387,14 +387,17 @@ struct ManageSpacesRow: View {
     }
     .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
     .accessibilityElement(children: .combine)
-    .accessibilityLabel(
-      String(
-        localized: "\(space.name), \(tabCount) tabs", bundle: #bundle,
-        comment:
-          """
-            What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the \
-            number of its tabs.
-            """
-      ))
+    .accessibilityLabel(accessibilityText)
+  }
+
+  /// What VoiceOver reads for the row: one sentence, worded for the count
+  /// (add-localization-support D6).
+  var accessibilityText: String {
+    String(
+      localized: "\(space.name), \(tabCount) tabs", bundle: #bundle,
+      comment: """
+        What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the \
+        number of its tabs.
+        """)
   }
 }

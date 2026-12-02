@@ -374,6 +374,29 @@ struct ImportFlowTests {
     #expect(flow.summaryLines.contains("2 bookmarks"))
   }
 
+  /// Each count is one sentence, chosen for its number, with the number in
+  /// the region's format, and the counts Clair had already are joined as
+  /// the language joins a list (add-localization-support D6).
+  @Test func theSummaryWordsEachCountForItsNumber() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    host.importSummary = ImportSummary(
+      imported: .init(
+        spaces: 1, favorites: 1, pinnedTabs: 1, todayTabs: 1, bookmarks: 1234, history: 1, extensions: 1, linkRules: 1),
+      alreadyInClair: .init(spaces: 2, bookmarks: 1, history: 1500))
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    flow.proceed()
+    await flow.importTask?.value
+    #expect(
+      flow.summaryLines == [
+        "1 Space", "1 favorite", "1 pinned tab", "1 Today tab", "1,234 bookmarks", "1 history entry", "1 extension",
+        "1 link rule", "Already in Clair: 2 Spaces, 1 bookmark, 1,500 history entries",
+      ])
+  }
+
   @Test func untickedProfilesAndExtensionsStayOut() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
