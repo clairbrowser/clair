@@ -1,0 +1,24 @@
+# Temporary (move-engines-to-own-repo task 3.8): calls engine.yml the way
+# release.yml does, to check that its publish job can make the App's token
+# without the caller passing secrets. Deleted before the pull request merges.
+name: Scratch release path
+
+on:
+  push:
+    branches: [move-engines-to-own-repo]
+    paths: [.github/workflows/scratch-release-path.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine
+    uses: ./.github/workflows/engine.yml
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+      pull-requests: read
+    with:
+      ref: ${{ github.ref_name }}
