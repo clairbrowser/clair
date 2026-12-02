@@ -134,11 +134,23 @@ struct V: View {
   }
 }
 let item = NSMenuItem(title: "Copy URL", action: nil, keyEquivalent: "")
-let blank = NSMenuItem(title: "", action: nil, keyEquivalent: "")'
+let blank = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+let long = NSMenuItem(
+  title: """
+    Copy URL
+    """, action: nil, keyEquivalent: "")
+let raw = NSMenu(title: #"""
+  Tabs
+  """#)
+let blankLong = NSMenuItem(title: """
+  """, action: nil, keyEquivalent: "")
+let rawBlank = NSMenu(title: #""#)'
 run
-expect "a plain literal in a control fails, naming the file and line" 1 $? \
+status=$?
+expect "a plain literal in a control fails, naming the file and line" 1 "$status" \
   "src/A.swift:4: Button( takes a plain literal" "src/A.swift:5: .help(" "src/A.swift:9: NSMenuItem(title:"
-if grep -qE "A.swift:(6|10):" "$work/out"; then fail "an empty literal passes"; else pass "an empty literal passes"; fi
+expect "a multiline or raw literal fails too" 1 "$status" "src/A.swift:11: NSMenuItem(title:" "src/A.swift:15: NSMenu(title:"
+if grep -qE "A.swift:(6|10|18|20):" "$work/out"; then fail "an empty literal passes"; else pass "an empty literal passes"; fi
 
 # Scenario: A string the catalog doesn't list.
 fixture

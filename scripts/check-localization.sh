@@ -203,7 +203,18 @@ literal_patterns = re.compile(
     r'|\.(?:help|accessibilityLabel|accessibilityHint|accessibilityValue|navigationTitle|tooltip'
     r'|setAccessibilityLabel|setAccessibilityHelp)\(\s*'
     r'|(?<![\w.])(?:NSMenuItem|NSMenu)\(\s*title:\s*)'
-    r'(#*)"(""(?!")|"(?!""))?')
+    r'(#*)("""|")')
+
+
+def literal_is_empty(src, hashes, delimiter, start):
+    """Whether the literal whose contents begin at `start` holds nothing: a
+    single-line one closes at once, and a multiline one has only blank lines
+    before its closing delimiter."""
+    close = delimiter + "#" * hashes
+    if delimiter == '"':
+        return src.startswith(close, start)
+    end = src.find(close, start)
+    return end >= 0 and not src[start:end].strip()
 
 sources = []
 for directory, _, files in os.walk(source_dir):
@@ -224,8 +235,8 @@ for path in sorted(sources):
             call = re.sub(r"\s+", "", match.group(0)).rstrip('"#')
             fail(f"{shown}:{line}: {call} doesn't name `bundle: #bundle`, so it would read Chromium's bundle")
     for match in literal_patterns.finditer(masked):
-        if match.group(2) is not None:
-            continue  # an empty literal
+        if literal_is_empty(src, len(match.group(1)), match.group(2), match.end()):
+            continue
         line = masked.count("\n", 0, match.start()) + 1
         call = re.sub(r"\s+", "", masked[match.start():match.end()]).rstrip('"#')
         fail(f"{shown}:{line}: {call} takes a plain literal; pass Text(\"…\", bundle: #bundle, comment: …) "

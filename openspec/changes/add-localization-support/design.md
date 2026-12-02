@@ -178,6 +178,7 @@ Phase 1 converts by area, logic files and menus first (group 2), then views (gro
 - **`-AppleLanguages` may open a stray tab.** → It does (task 1.5); D13's fallback is the route.
 - **A plural string under `NSDoubleLocalizedStrings`** reads as its format, `#@value@ %#@value@`, in the doubled-strings pass. → Expected: Foundation doubles the format, not the result. The same string reads normally without it.
 - **Under a right-to-left system language Chromium's menus and pages are mirrored and `ClairUI` isn't.** → Accepted: it is the consequence of not supporting right to left, and is no worse than today.
+- **A repeat import after the language changes doesn't find what an earlier one named.** The engine merges a repeat import into the profile and Space of the same name (browser-import's "Importing again"), and D8's names for what a source left unnamed are in the language shown, so "Imported" from an English import and its translation from a later one are two profiles or Spaces, and link rules stay with the first. → Accepted: it touches only what the source left unnamed, the spec keeps a given name as the user's whatever the language, and English is the only language until one is added.
 - **Two changes edit the same views.** → D15.
 
 ## Migration Plan
