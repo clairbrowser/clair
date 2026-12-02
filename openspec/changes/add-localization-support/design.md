@@ -137,9 +137,9 @@ The script is `/bin/bash` 3.2 with the BSD userland, as the repository's scripts
 - **Runtime suite.** `Harness.launchArguments` adds `-AppleLanguages (en)` and `-AppleLocale en_US`. Chromium reads its language from the same preference, so its menus are English too, which the suite's menu lookups already assume.
 - **Probe.** `tests/probe/launch-clair.sh` passes the same by default and takes `--language <id>` for another.
 
-Chromium opens a command-line argument it doesn't know as a URL. If `(en)` opens a tab, neither launch path passes the arguments, and each sets `AppleLanguages` in Clair's preferences instead:
-- The runtime suite's `run.sh` writes it before the suite; it already owns those preferences on the machine it runs on.
-- The probe's test copy has Clair's bundle identifier, so its preferences are the owner's own Clair's. `launch-clair.sh` therefore saves the value that was there, writes the launch's language, waits until the test copy has started, and puts the saved value back, so only that launch reads it.
+Chromium opens a command-line argument it doesn't know as a URL. If `(en)` or `en_US` opens a tab, neither launch path passes the arguments, and each sets both `AppleLanguages` and `AppleLocale` in Clair's preferences instead, so the region is fixed as well as the language:
+- The runtime suite's `run.sh` writes them before the suite; it already owns those preferences on the machine it runs on.
+- The probe's test copy has Clair's bundle identifier, so its preferences are the owner's own Clair's. `launch-clair.sh` therefore saves the two values that were there, writes the launch's language and region, waits until the test copy has started, and puts the saved values back, so only that launch reads them.
 
 Task 1.5 settles which route both use.
 
