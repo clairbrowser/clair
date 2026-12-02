@@ -41,7 +41,7 @@ The owner chose A on 2026-12-01, with pruning moved into `clairbrowser/engine`.
 
 ### D1. The engines repository
 
-`clairbrowser/engine`: public, with issues, wiki and projects off, and workflow runs from every external contributor's pull request needing approval, as in `clairbrowser/clair`. The App of D3 is the only GitHub App installed on it. It holds two files:
+`clairbrowser/engine`: public, with issues, wiki and projects off, and workflow runs from every external contributor's pull request needing approval, as in `clairbrowser/clair`. The owner also turned pull requests off there on 2026-12-01: its two files change by a direct push, and contributions belong in `clairbrowser/clair`. The App of D3 is the only GitHub App installed on it. It holds two files:
 
 - `README.md`: what the releases are (build artifacts for Clair's app builds, not for users), that each is built from `clairbrowser/clair` at the commit its `engine.json` names, which is also where its source and licenses are, and that old ones are deleted.
 - `.github/workflows/prune.yml` (D5).
@@ -76,7 +76,7 @@ If `smoke` or `publish` fails, nothing is published, and there are two ways back
 
 A new GitHub App, installed on `clairbrowser/engine` only, with read and write access to contents and nothing else. The existing engine update App isn't reused: its key can write to `clairbrowser/clair`.
 
-Its ID (variable `ENGINE_PUBLISH_APP_ID`) and private key (secret `ENGINE_PUBLISH_APP_PRIVATE_KEY`) live in a new environment in `clairbrowser/clair`, `engine-publish`, that only the `publish` job names. The token is minted with `actions/create-github-app-token`, limited to the `engine` repository and to `contents: write`.
+Its ID (variable `ENGINE_PUBLISH_APP_ID`) and private key (secret `ENGINE_PUBLISH_APP_PRIVATE_KEY`) live in a new environment in `clairbrowser/clair`, `engine-publish`, that only the `publish` job names. Since #310 the workflows pass the App's client ID instead (variable `ENGINE_PUBLISH_APP_CLIENT_ID`), because the action deprecated its `app-id` input. The token is minted with `actions/create-github-app-token`, limited to the `engine` repository and to `contents: write`.
 
 The environment is open to every branch (the owner's choice on 2026-12-01), so a run started with `--ref <branch>` can publish. Only someone who can push a branch to `clairbrowser/clair` can use it, and pull requests from forks never get environment secrets. The alternative, `main` only, would make such a run build the engine and then need a second run from `main` to publish it.
 
@@ -97,9 +97,12 @@ A fork's quality checks and `run-local.sh` now find upstream's engines, where a 
 - **Two repositories.** `--engine-repo <owner/name>` names where engines are listed and deleted. `GH_REPO` stays the repository whose `main` and pull requests are read. Without the option, the engines are in `GH_REPO`, so the script's first pull request needs no workflow change.
 - **Keys from the checkout's own script.** It works out every commit's key by running the working tree's `scripts/engine-key.sh` against that commit's files. `engine-key.sh` only lists and hashes files, so a pull request's commit is read and never run. For every other pull request that changes the engine, that is the key its own build uses. A pull request that changes how the key is computed (which files count, or how they are hashed) gets the key `main` would give it, so the engine built under its own key is protected only while it is among the 5 newest. Finding that key would mean running the pull request's script, or trusting a key the pull request reports. Such pull requests are rare, and the engine is rebuilt by starting `engine.yml` again.
 - **Newest by publication time.** It orders engines by when each was published, not by GitHub's creation time. A release's creation time is the date of the commit its tag points at, and in `clairbrowser/engine` every engine's tag points at the same commit (D1). Task 2.4 found this: the four copied engines all reported the same creation time.
+- **No prune without `main`'s key.** When the key of `main`'s head can't be worked out, the script fails and deletes nothing, since `main`'s engine could be among the old ones (#312, from the review of the pull request that archived this change). A pull request's key that can't be worked out is only reported. The script also fails when the `engine-key.sh` beside it is not the one `main`'s head has (#313): `prune.yml` checks out `main` before the script reads `main`'s head, and `main` can move in between.
 - **Pull requests over REST.** It lists open pull requests with `gh api repos/$GH_REPO/pulls`, as it already reads `main`'s head, so every read of `clairbrowser/clair` uses the API a foreign workflow token is known to be allowed for public data. Task 2.2 verifies it.
 
 `clairbrowser/engine`'s `prune.yml` runs on `release: published` and on `workflow_dispatch` (with a `dry_run` input), one run at a time, with `contents: write`. It checks out `clairbrowser/clair`'s `main` with full history and no stored credentials, and runs `./scripts/prune-engines.sh --keep 5 --engine-repo clairbrowser/engine` with `GH_REPO=clairbrowser/clair`. Its token can write only to `clairbrowser/engine`, and the only code it runs is `main`'s.
+
+The owner raised the count from 5 to 20 on 2026-12-01, after the move. Five was a limit for `clairbrowser/clair`'s Releases page, which engines no longer fill, release assets cost nothing in a public repository, and the count only decides how long an engine nobody needs today stays available for a revert or an older commit. `prune.yml` passes `--keep 20`, and the spec no longer names a number.
 
 The App's token publishes the release, so the `published` event starts `prune.yml`. A release copied by hand (D6) starts it too.
 
