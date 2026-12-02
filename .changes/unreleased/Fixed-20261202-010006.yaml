@@ -1,0 +1,3 @@
+kind: Fixed
+body: When Clair runs in a language other than English, About Clair opens Clair's About window instead of a settings page, and Import from Another Browser… sits after Delete Browsing Data…, as in English.
+time: 2026-12-02T01:00:06.313617-05:00
