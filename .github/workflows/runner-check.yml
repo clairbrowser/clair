@@ -135,7 +135,8 @@ jobs:
             # the action that wrote it.
             stale=0
             while IFS= read -r depfile; do
-              outside="$(grep -a -o '/Users/[^ ]*' "$depfile" | grep -cvF "$GITHUB_WORKSPACE/")"
+              # grep -c exits 1 on a count of 0, and the step's shell has -e.
+              outside="$(grep -a -o '/Users/[^ ]*' "$depfile" | grep -cvF "$GITHUB_WORKSPACE/" || true)"
               if (( outside > 0 )); then
                 echo "$depfile"
                 stale=$((stale + 1))
