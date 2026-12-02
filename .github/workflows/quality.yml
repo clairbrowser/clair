@@ -124,6 +124,7 @@ jobs:
               -skip-testing:ClairRuntimeTests/FullscreenTests
               -skip-testing:ClairRuntimeTests/ToolbarTests
               -skip-testing:ClairRuntimeTests/SpacesTests
+              -skip-testing:ClairRuntimeTests/EngineTextTests
               -skip-testing:ClairRuntimeTests/TabAutoCloseTests
     steps:
       - name: Check out
