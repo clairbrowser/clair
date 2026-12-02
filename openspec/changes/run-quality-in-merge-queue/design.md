@@ -86,6 +86,8 @@ shellcheck, actionlint, `openspec validate`, the Changie check and the appcast's
 
 Steps 2 and 3 can be one edit of the ruleset. The deploy key and organization admins stay on its bypass list, so the release's push to `main` isn't held by the queue.
 
+To roll back after step 2, the ruleset changes first: one edit removes the merge queue rule and requires the three job names again in place of `Merge gate`. Then a pull request reverting this change merges next, before any other: its own checks run the old `ci.yml`, which reports those three names, with lint back in `Script tests and lint`. Reverting the workflows first would leave `Merge gate` required with nothing reporting it, and every pull request blocked.
+
 ## Risks / Trade-offs
 
 - [The `merge_group` path can't run before the owner enables the queue] → The scripts it relies on are tested, actionlint checks the workflow, and D7's step 4 is the first real run, with the push run on `main` as the net if it goes wrong.
