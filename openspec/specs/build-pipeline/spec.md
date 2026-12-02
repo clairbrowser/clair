@@ -99,7 +99,7 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 
 #### Scenario: Pull request changes how the key is computed
 - **WHEN** an open pull request, from a fork or not, changes how `scripts/engine-key.sh` computes the key
-- **THEN** nothing from the pull request is executed, the key that `main`'s copy of the script gives its commit is the one protected, and when the pull request's own copy gives another key, an engine built under that key is kept only while it is among the recent engines that are kept
+- **THEN** nothing from the pull request is executed, and the key that `main`'s copy of the script gives its commit is the one protected. A different key that the pull request's own copy gives earns no protection from this pull request: an engine built under it is kept only while it is recent enough or another commit needs it
 
 ### Requirement: Incremental engine rebuilds
 When the ungoogled-chromium pin is unchanged and only Clair's patches or overlay change, the engine build SHALL reuse the owner's Mac's existing source tree and build output, so that only the affected targets recompile. When it can't establish that the existing tree matches the previous key's inputs, it SHALL rebuild from a fresh source tree.
