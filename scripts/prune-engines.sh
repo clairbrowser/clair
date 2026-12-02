@@ -1,8 +1,10 @@
 #!/bin/bash
 # Deletes old engine releases (chromium-engine-<key>), each several hundred MB,
-# with their tags. It keeps the <n> newest (default 5), and any older engine
-# that main's head or an open pull request's head still needs. engine.yml runs
-# it after each build; a deleted engine is rebuilt by running engine.yml again.
+# with their tags. It keeps the <n> published last (default 5), and any older
+# engine that main's head or an open pull request's head still needs.
+# clairbrowser/engine's prune.yml runs it after each engine is published, from
+# a checkout of this repository's main; a deleted engine is rebuilt by running
+# engine.yml again.
 #
 #   prune-engines.sh [--keep <n>] [--dry-run] [--engine-repo <owner/name>]
 #
@@ -52,9 +54,12 @@ done
 : "${engine_repo:=$GH_REPO}"
 
 # Published engines, newest first. Drafts are engines still being uploaded.
-tags="$(gh release list --repo "$engine_repo" --limit 1000 --json tagName,createdAt,isDraft \
+# By publication time: GitHub's createdAt is the date of the commit a release's
+# tag points at, which is the same commit for every engine in a repository
+# that holds no source.
+tags="$(gh release list --repo "$engine_repo" --limit 1000 --json tagName,publishedAt,isDraft \
   --jq '[.[] | select(.isDraft | not) | select(.tagName | startswith("chromium-engine-"))]
-        | sort_by(.createdAt) | reverse | .[].tagName')" || die "could not list the releases"
+        | sort_by(.publishedAt) | reverse | .[].tagName')" || die "could not list the releases"
 
 work="$(mktemp -d)"
 cleanup() {

@@ -33,6 +33,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Where engines are published (engine.yml) and read.
+  ENGINE_REPO: clairbrowser/engine
+
 jobs:
   lookup:
     name: Look for a passed run that covers the commit
@@ -139,13 +143,14 @@ jobs:
         run: |
           key="$(./scripts/engine-key.sh)"
           tag="chromium-engine-$key"
-          draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [[ "$draft" != false ]]; then
-            echo "::error::no engine for $key. Build it with: gh workflow run engine.yml -f ref=$BRANCH"
+            echo "::error::no engine for $key in $ENGINE_REPO. Build it with: gh workflow run engine.yml -f ref=$BRANCH"
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/engine"
-          gh release download "$tag" --dir "$RUNNER_TEMP/engine"
+          echo "Downloading $tag from $ENGINE_REPO"
+          gh release download "$tag" --repo "$ENGINE_REPO" --dir "$RUNNER_TEMP/engine"
           (cd "$RUNNER_TEMP/engine" && shasum -a 256 -c "Clair-Chromium-Engine-$key-arm64.zip.sha256")
           echo "ENGINE_ZIP=$RUNNER_TEMP/engine/Clair-Chromium-Engine-$key-arm64.zip" >> "$GITHUB_ENV"
 

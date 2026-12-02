@@ -11,6 +11,7 @@
 - `engine.yml` is normally started on `main` (`-f ref=<branch>`), and with `--ref <branch>` when the branch changes the workflow itself.
 - No file this change touches is an engine input (`scripts/engine-key.sh --manifest`), so the key stays `main`'s.
 - GitHub starts no workflow for an event caused by a workflow's own token. An event caused by an App's token does start workflows.
+- The `engine` job runs the smoke test (`.github/scripts/smoke-test.sh`) on the Mac. Since the runner moved to its own account's LaunchDaemon (#301), its jobs have no window server session: every window gets the ID 0, and Chromium crashes when it closes them at exit (`remote_cocoa::ScopedCGWindowID`). The page still renders, so only the exit status shows it. Task 3.6's first run found this on 2026-12-01: no engine can be built until the smoke test runs somewhere with a login session.
 
 ## Goals / Non-Goals
 
@@ -57,13 +58,16 @@ Each workflow that reads or publishes engines names the repository once, as a wo
 |---|---|---|
 | `engine` | Mac | Looks for the published engine in `ENGINE_REPO`. It no longer deletes a leftover draft: it can't see one, and has no token that could. |
 | `upload` (new) | Mac | Uploads `build/package` as the workflow artifact `engine-<key>` (no compression, kept 3 days), then deletes `build/package`. A job of its own for the reason `publish` is today: it starts with fresh credentials after a compile of any length. |
-| `publish` | hosted, `engine-publish` environment | Downloads the artifact, checks that it holds exactly the three expected files and that the zip matches its `.sha256`, mints the App's token (D3), deletes a draft left by an earlier run, creates the release as a draft with every asset, then publishes it. If the release is already published, it stops with a notice. |
+| `smoke` (new) | hosted Mac (`xcode-27`) | Downloads the artifact, checks the zip against its `.sha256`, unpacks it and runs the smoke test on it. The Mac no longer runs the smoke test: a hosted Mac has the login session it needs. |
+| `publish` | hosted, `engine-publish` environment | Runs only after `smoke` passes. Downloads the artifact, checks that it holds exactly the three expected files and that the zip matches its `.sha256`, mints the App's token (D3), deletes a draft left by an earlier run, creates the release as a draft with every asset, then publishes it. If the release is already published, it stops with a notice. |
 | `recheck` | hosted | Unchanged. |
 | `prune` | | Removed (D5). |
 
 The workflow's permissions drop to `contents: read`, and `release.yml` grants its engine job `contents: read`, `actions: write`, `checks: read` and `pull-requests: read`. The key reaches `publish` as a job output, so `publish` checks it against `^[0-9a-f]{16}$` before using it in a tag or a file name.
 
-If `publish` fails, there are two ways back:
+The owner chose the hosted smoke test on 2026-12-01 over accepting the crash in the test, patching Chromium, or giving the runner a login session. It also tests the files that get published, where the Mac's smoke test tested the build output before it was zipped.
+
+If `smoke` or `publish` fails, nothing is published, and there are two ways back:
 
 - **Re-run the failed job.** It finds its run's artifact again, for the 3 days the artifact is kept, and never compiles.
 - **Start `engine.yml` again.** A new run can't use another run's artifact, so `engine` packages the engine again. While the workspace still holds that key's finished engine, that takes no compile. Once the workspace has moved on to another key, or was cleaned, the run compiles, incrementally when the pin is the same. This is what happens today when a publish fails.
@@ -76,7 +80,7 @@ Its ID (variable `ENGINE_PUBLISH_APP_ID`) and private key (secret `ENGINE_PUBLIS
 
 The environment is open to every branch (the owner's choice on 2026-12-01), so a run started with `--ref <branch>` can publish. Only someone who can push a branch to `clairbrowser/clair` can use it, and pull requests from forks never get environment secrets. The alternative, `main` only, would make such a run build the engine and then need a second run from `main` to publish it.
 
-`release.yml` reaches `publish` through a reusable workflow. Whether a job in a called workflow gets its environment's secret without the caller passing `secrets: inherit` is verified on the branch (task 3.7), and `release.yml` passes it only if it's needed.
+`release.yml` reaches `publish` through a reusable workflow, and passes `secrets: inherit`. Task 3.8 showed it is needed, with a scratch workflow that called `engine.yml` as `release.yml` does: without it, `publish` got the environment's variable but an empty private key (run 46775850289), and with it the engine was published (run 46776223971). It gives `engine.yml`'s jobs nothing else: the repository has no secrets of its own, and the release secrets are in the `release` environment, which no engine job names.
 
 ### D4. Readers
 
@@ -92,6 +96,7 @@ A fork's quality checks and `run-local.sh` now find upstream's engines, where a 
 
 - **Two repositories.** `--engine-repo <owner/name>` names where engines are listed and deleted. `GH_REPO` stays the repository whose `main` and pull requests are read. Without the option, the engines are in `GH_REPO`, so the script's first pull request needs no workflow change.
 - **Keys from the checkout's own script.** It works out every commit's key by running the working tree's `scripts/engine-key.sh` against that commit's files. `engine-key.sh` only lists and hashes files, so a pull request's commit is read and never run. For every other pull request that changes the engine, that is the key its own build uses. A pull request that changes how the key is computed (which files count, or how they are hashed) gets the key `main` would give it, so the engine built under its own key is protected only while it is among the 5 newest. Finding that key would mean running the pull request's script, or trusting a key the pull request reports. Such pull requests are rare, and the engine is rebuilt by starting `engine.yml` again.
+- **Newest by publication time.** It orders engines by when each was published, not by GitHub's creation time. A release's creation time is the date of the commit its tag points at, and in `clairbrowser/engine` every engine's tag points at the same commit (D1). Task 2.4 found this: the four copied engines all reported the same creation time.
 - **Pull requests over REST.** It lists open pull requests with `gh api repos/$GH_REPO/pulls`, as it already reads `main`'s head, so every read of `clairbrowser/clair` uses the API a foreign workflow token is known to be allowed for public data. Task 2.2 verifies it.
 
 `clairbrowser/engine`'s `prune.yml` runs on `release: published` and on `workflow_dispatch` (with a `dry_run` input), one run at a time, with `contents: write`. It checks out `clairbrowser/clair`'s `main` with full history and no stored credentials, and runs `./scripts/prune-engines.sh --keep 5 --engine-repo clairbrowser/engine` with `GH_REPO=clairbrowser/clair`. Its token can write only to `clairbrowser/engine`, and the only code it runs is `main`'s.
@@ -103,7 +108,7 @@ The App's token publishes the release, so the `published` event starts `prune.ym
 Three pull requests, with setup between the first two:
 
 1. **The prune script** (tasks 1.x): D5's changes to `scripts/prune-engines.sh`. `engine.yml`'s prune job keeps working unchanged.
-2. **Setup** (tasks 2.x): the repository with its README and `prune.yml`, the App, the environment, and a copy of the engines to carry over. Each is downloaded from `clairbrowser/clair`, checked against its SHA-256, and published to `clairbrowser/engine` as the same prerelease, oldest first, because pruning orders engines by creation time. The copy runs once, from the development machine with the owner's `gh` login. The engine for `main`'s key is left out so the new pipeline can publish it: the switch's branch has that key.
+2. **Setup** (tasks 2.x): the repository with its README and `prune.yml`, the App, the environment, and a copy of the engines to carry over. Each is downloaded from `clairbrowser/clair`, checked against its SHA-256, and published to `clairbrowser/engine` as the same prerelease, oldest first, because pruning orders engines by publication time (D5). The copy runs once, from the development machine with the owner's `gh` login. The engine for `main`'s key is left out so the new pipeline can publish it: the switch's branch has that key.
 3. **The switch** (tasks 3.x): `engine.yml`, the readers, the docs. Before merging, `engine.yml` is started on the branch. The branch's key is `main`'s, which `clairbrowser/engine` doesn't have yet. When the Mac's workspace still holds that engine, the run packages, uploads, publishes and prunes without compiling. When the workspace has moved on to another key, the run compiles incrementally instead. The branch's quality checks then read that engine from `clairbrowser/engine`.
 4. **Cleanup** (tasks 4.x), once `main`'s quality checks pass on the merge:
    - Every engine that `main` or an open pull request needs, and that `clairbrowser/engine` doesn't have, is copied there. Until the switch merges, `main`'s `engine.yml` still publishes to `clairbrowser/clair`, and so does a later run started with `--ref` on a branch cut before the switch.
@@ -116,7 +121,8 @@ Until the deletion, `clairbrowser/clair` still holds every engine, so reverting 
 
 - [A long-lived key exists where there was none] → It can write only to `clairbrowser/engine`, is used by one hosted job, and never reaches the Mac. Rotating it is a new key in the App's settings and one secret.
 - [The environment is open to every branch] → Anyone who can push to `clairbrowser/clair` can publish an engine, as they can today by starting `engine.yml`. Fork pull requests can't reach it.
-- [The engine passes through artifact storage] → `publish` checks the zip against the SHA-256 the Mac computed, and takes the artifact from its own run only.
+- [The engine passes through artifact storage] → `smoke` and `publish` each check the zip against the SHA-256 the Mac computed, and take the artifact from their own run only.
+- [The smoke test no longer gates packaging on the Mac] → A broken engine is uploaded as an artifact, kept 3 days, but never published: `publish` needs `smoke`.
 - [An engine's tag no longer points at its source commit] → `engine.json` and the release notes name the commit, and a pull request's head stays fetchable from `clairbrowser/clair` after its branch is deleted.
 - [A branch cut before the switch still reads `clairbrowser/clair`] → A pull request's checks run on its merge with `main`, so its next run reads the new repository, and D6's cleanup starts that run for every open pull request before anything is deleted. Quality checks started by hand on such a branch fail with "no engine" after the deletion until it takes `main`.
 - [The new repository is public, and the Mac is a self-hosted runner] → The runner is registered on `clairbrowser/clair` only, so `clairbrowser/engine` can't send it jobs. It must never be registered for the organization.

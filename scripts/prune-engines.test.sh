@@ -36,11 +36,13 @@ commit() {
   git -C "$repo" rev-parse HEAD
 }
 
-# Releases k1 (oldest) to k9 (newest), and one draft.
-releases="$(for i in 1 2 3 4 5 6 7 8 9; do
-  printf '{"tagName":"chromium-engine-k%s","createdAt":"2026-11-0%sT00:00:00Z","isDraft":false},' "$i" "$i"
+# Releases k1 (published first) to k9 (published last), listed in no order,
+# and one draft. They share one createdAt, as releases whose tags point at the
+# same commit do.
+releases="$(for i in 4 9 1 6 3 8 2 7 5; do
+  printf '{"tagName":"chromium-engine-k%s","createdAt":"2026-11-01T00:00:00Z","publishedAt":"2026-11-0%sT00:00:00Z","isDraft":false},' "$i" "$i"
 done)"
-releases="[${releases}{\"tagName\":\"chromium-engine-kd\",\"createdAt\":\"2026-11-01T00:00:00Z\",\"isDraft\":true},{\"tagName\":\"v0.1.0\",\"createdAt\":\"2026-10-01T00:00:00Z\",\"isDraft\":false}]"
+releases="[${releases}{\"tagName\":\"chromium-engine-kd\",\"createdAt\":\"2026-11-01T00:00:00Z\",\"publishedAt\":null,\"isDraft\":true},{\"tagName\":\"v0.1.0\",\"createdAt\":\"2026-10-01T00:00:00Z\",\"publishedAt\":\"2026-10-01T00:00:00Z\",\"isDraft\":false}]"
 
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<'FAKE'
@@ -149,7 +151,7 @@ export FAKE_MAIN="$main_new"
 # The 5 newest stay; the rest go, with their tags. Drafts and app releases stay.
 run
 check_exit "a prune succeeds" 0 $?
-check_deleted "it deletes all but the 5 newest" k1 k2 k3 k4
+check_deleted "it deletes all but the 5 published last" k1 k2 k3 k4
 check_out "it reports the count" "^Kept 5 engine\(s\); deleted 4$"
 
 # --keep changes how many stay.
