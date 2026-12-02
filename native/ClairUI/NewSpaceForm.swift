@@ -29,15 +29,20 @@ struct NewSpaceFormView: View {
       NewSpaceIllustration()
         .padding(.top, 40)
       VStack(alignment: .center, spacing: 12) {
-        Text("Create a Space")
-          .font(.system(size: 17, weight: .semibold))
-        Text("Separate your tabs for life, work, projects, and more.")
-          .font(.system(size: 13))
-          .foregroundStyle(.primary.opacity(0.85))
-          .multilineTextAlignment(.center)
-          // Arc's line wraps after "life,".
-          .frame(maxWidth: 175)
-          .fixedSize(horizontal: false, vertical: true)
+        Text(
+          "Create a Space", bundle: #bundle, comment: "Title of the form that makes a Space, in place of the sidebar."
+        )
+        .font(.system(size: 17, weight: .semibold))
+        Text(
+          "Separate your tabs for life, work, projects, and more.", bundle: #bundle,
+          comment: "Line under the title of the form that makes a Space."
+        )
+        .font(.system(size: 13))
+        .foregroundStyle(.primary.opacity(0.85))
+        .multilineTextAlignment(.center)
+        // Arc's line wraps after "life,".
+        .frame(maxWidth: 175)
+        .fixedSize(horizontal: false, vertical: true)
       }
       .padding(.top, 14)
       HStack(spacing: 6) {
@@ -69,14 +74,22 @@ struct NewSpaceFormView: View {
           .frame(width: 24, height: 24)
         }
         .buttonStyle(.plain)
-        .help("Choose an Icon")
+        .help(
+          String(
+            localized: "Choose an Icon", bundle: #bundle,
+            comment: "Tooltip of the button that picks a Space's emoji icon.")
+        )
         .accessibilityIdentifier("clair.newSpaceIcon")
-        TextField("Space name…", text: nameBinding)
-          .textFieldStyle(.plain)
-          .font(.system(size: 14))
-          .focused($nameFocused)
-          .onSubmit(create)
-          .accessibilityIdentifier("clair.newSpaceName")
+        TextField(
+          String(
+            localized: "Space name…", bundle: #bundle,
+            comment: "Placeholder of the name field in the form that makes a Space."), text: nameBinding
+        )
+        .textFieldStyle(.plain)
+        .font(.system(size: 14))
+        .focused($nameFocused)
+        .onSubmit(create)
+        .accessibilityIdentifier("clair.newSpaceName")
       }
       .padding(.horizontal, 8)
       .frame(height: Self.fieldHeight)
@@ -93,7 +106,7 @@ struct NewSpaceFormView: View {
           .font(.system(size: 13))
           .foregroundStyle(.secondary)
           .frame(width: 24)
-        Text("Profile")
+        Text("Profile", bundle: #bundle, comment: "The form that makes a Space: the label of its profile menu.")
           .font(.system(size: 13, weight: .medium))
           // A long profile name truncates, not the label.
           .fixedSize()
@@ -110,8 +123,17 @@ struct NewSpaceFormView: View {
         Image(systemName: "info.circle")
           .font(.system(size: 13))
           .foregroundStyle(.secondary)
-          .help("Profiles keep a Space's history, logins, cookies and extensions apart from other Profiles'.")
-          .accessibilityLabel("About Profiles")
+          .help(
+            String(
+              localized: "Profiles keep a Space's history, logins, cookies and extensions apart from other Profiles'.",
+              bundle: #bundle,
+              comment: "Tooltip of the info button beside the profile menu in the form that makes a Space.")
+          )
+          .accessibilityLabel(
+            String(
+              localized: "About Profiles", bundle: #bundle,
+              comment:
+                "What VoiceOver reads for the info button beside the profile menu in the form that makes a Space."))
       }
       .padding(.horizontal, 8)
       .frame(height: Self.fieldHeight)
@@ -122,7 +144,7 @@ struct NewSpaceFormView: View {
       .padding(.top, 8)
       Spacer(minLength: 16)
       Button(action: create) {
-        Text("Create Space")
+        Text("Create Space", bundle: #bundle, comment: "Button of the form that makes a Space. Makes it.")
           .font(.system(size: 14, weight: .semibold))
           .frame(maxWidth: .infinity, minHeight: Self.buttonHeight)
           .background(
@@ -136,7 +158,7 @@ struct NewSpaceFormView: View {
       Button {
         actions?.cancelNewSpace()
       } label: {
-        Text("Cancel")
+        Text("Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting.")
           .font(.system(size: 14))
           .frame(maxWidth: .infinity, minHeight: Self.buttonHeight)
           .contentShape(Rectangle())

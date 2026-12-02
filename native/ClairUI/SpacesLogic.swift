@@ -104,19 +104,49 @@ enum SpacesLogic {
   /// a Space with an icon, and Delete Space off for the only Space.
   static func headerMenu(spaceCount: Int, hasIcon: Bool) -> [MenuItem?] {
     var items: [MenuItem?] = [
-      MenuItem(title: "Change Space Icon…", command: .changeIcon, isEnabled: true),
-      MenuItem(title: "Rename Space…", command: .rename, isEnabled: true),
-      MenuItem(title: "Set Profile", command: .setProfile, isEnabled: true),
+      MenuItem(
+        title: String(
+          localized: "Change Space Icon…", bundle: #bundle,
+          comment: "Menu item of the Space's name above the sidebar. Picks the Space's emoji icon."),
+        command: .changeIcon, isEnabled: true),
+      MenuItem(
+        title: String(
+          localized: "Rename Space…", bundle: #bundle,
+          comment: "Menu item of the Space's name above the sidebar. Starts renaming the Space."), command: .rename,
+        isEnabled: true),
+      MenuItem(
+        title: String(
+          localized: "Set Profile", bundle: #bundle,
+          comment: "Menu item of the Space's name above the sidebar, with a submenu of the profiles the Space can use."),
+        command: .setProfile, isEnabled: true),
       nil,
       // add-tab-folders D6.
-      MenuItem(title: "New Folder", command: .newFolder, isEnabled: true),
+      MenuItem(
+        title: String(
+          localized: "New Folder", bundle: #bundle,
+          comment: "Menu item, in the Space's menu and the sidebar's plus menu. Makes a folder in the Space."),
+        command: .newFolder, isEnabled: true),
       nil,
-      MenuItem(title: "Manage Spaces…", command: .manage, isEnabled: true),
+      MenuItem(
+        title: String(
+          localized: "Manage Spaces…", bundle: #bundle,
+          comment: "Menu item, in the Space's menu and the Spaces menu. Opens the Manage Spaces dialog."),
+        command: .manage, isEnabled: true),
       nil,
-      MenuItem(title: "Delete Space", command: .delete, isEnabled: spaceCount > 1),
+      MenuItem(
+        title: String(
+          localized: "Delete Space", bundle: #bundle,
+          comment:
+            "Menu item of the Space's name above the sidebar, and the confirming dialog's button. Deletes the Space."),
+        command: .delete, isEnabled: spaceCount > 1),
     ]
     if hasIcon {
-      items.insert(MenuItem(title: "Remove Space Icon", command: .removeIcon, isEnabled: true), at: 1)
+      items.insert(
+        MenuItem(
+          title: String(
+            localized: "Remove Space Icon", bundle: #bundle,
+            comment: "Menu item of the Space's name above the sidebar. Removes the Space's emoji icon."),
+          command: .removeIcon, isEnabled: true), at: 1)
     }
     return items
   }
@@ -134,7 +164,9 @@ enum SpacesLogic {
     let isChecked: Bool
   }
 
-  static let newProfileTitle = "New Profile…"
+  static let newProfileTitle = String(
+    localized: "New Profile…", bundle: #bundle,
+    comment: "Last item of a menu of profiles. Makes a profile for the Space.")
 
   /// Every profile, in order, with a checkmark on `checked`, then a nil for
   /// the separator and "New Profile…", as Arc's menu.
@@ -149,34 +181,55 @@ enum SpacesLogic {
   static func spaceCountLabel(_ count: Int) -> String? {
     switch count {
     case 0: nil
-    case 1: "1 Space"
-    default: "\(count) Spaces"
+    default:
+      String(
+        localized: "\(count) Spaces", bundle: #bundle,
+        comment:
+          "How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The placeholder is that number."
+      )
     }
   }
 
   /// Text for the confirmation of a Space's new profile, after Arc's.
   static func profileChangeTitle(_ profileName: String) -> String {
-    "Switch to your “\(profileName)” Profile?"
+    String(
+      localized: "Switch to your “\(profileName)” Profile?", bundle: #bundle,
+      comment: "Title of the dialog that confirms a Space's new profile. The placeholder is the profile's name.")
   }
 
   static func profileChangeMessage(_ spaceName: String) -> String {
-    "Each Profile has different browser data, so your “\(spaceName)” Space might look a little different! "
-      + "For example, you might get logged out of some websites or need to re-install an extension. "
-      + "Its tabs will reload. This action cannot be undone."
+    String(
+      localized: """
+        Each Profile has different browser data, so your “\(spaceName)” Space might look a little different! \
+        For example, you might get logged out of some websites or need to re-install an extension. \
+        Its tabs will reload. This action cannot be undone.
+        """,
+      bundle: #bundle,
+      comment: "Message of the dialog that confirms a Space's new profile. The placeholder is the Space's name.")
   }
 
-  static let profileChangeButton = "Switch it up"
+  static let profileChangeButton = String(
+    localized: "Switch it up", bundle: #bundle,
+    comment: "Button in the dialog that confirms a Space's new profile. Switches the Space to it.")
 
   /// The notice after Move to Space moves a tab the window doesn't show
   /// (spaces spec, "Moving a tab to another Space").
   static func movedNotice(_ spaceName: String) -> String {
-    "Tab was moved to \(spaceName)"
+    String(
+      localized: "Tab was moved to \(spaceName)", bundle: #bundle,
+      comment:
+        "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name."
+    )
   }
 
   /// The same for a folder (tab-folders spec, "Moving a folder to another
   /// Space").
   static func folderMovedNotice(_ spaceName: String) -> String {
-    "Folder was moved to \(spaceName)"
+    String(
+      localized: "Folder was moved to \(spaceName)", bundle: #bundle,
+      comment:
+        "Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that Space's name."
+    )
   }
 
   /// The Spaces a tab of `spaceID` can move to, in order: every other one.
@@ -201,17 +254,36 @@ enum SpacesLogic {
 
   /// Text for the confirmation, worded for Clair: its tabs close.
   static func deletionTitle(_ name: String) -> String {
-    "Delete the “\(name)” Space?"
+    String(
+      localized: "Delete the “\(name)” Space?", bundle: #bundle,
+      comment:
+        "Title of the dialog that confirms deleting a Space with tabs or folders. The placeholder is the Space's name.")
   }
 
   static func deletionMessage(tabCount: Int, folderCount: Int = 0) -> String {
-    let folders = folderCount == 1 ? "its folder" : "its \(folderCount) folders"
-    let tabs = tabCount == 1 ? "tab" : "\(tabCount) tabs"
     switch (tabCount, folderCount) {
-    case (_, 0): return "Its \(tabs) will close."
-    case (0, 1): return "Its folder will be removed."
-    case (0, _): return "Its \(folderCount) folders will be removed."
-    default: return "Its \(tabs) will close, and \(folders) will be removed."
+    case (_, 0):
+      String(
+        localized: "Its \(tabCount) tabs will close.", bundle: #bundle,
+        comment: """
+          Message of the dialog that confirms deleting a Space, for a Space with tabs and no folders. The \
+          placeholder is the number of its tabs.
+          """)
+    case (0, _):
+      String(
+        localized: "Its \(folderCount) folders will be removed.", bundle: #bundle,
+        comment: """
+          Message of the dialog that confirms deleting a Space, for a Space with folders and no tabs. The \
+          placeholder is the number of its folders.
+          """)
+    default:
+      String(
+        localized: "Its \(tabCount) tabs will close, and its \(folderCount) folders will be removed.",
+        bundle: #bundle,
+        comment: """
+          Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The \
+          placeholders are the number of its tabs and the number of its folders.
+          """)
     }
   }
 

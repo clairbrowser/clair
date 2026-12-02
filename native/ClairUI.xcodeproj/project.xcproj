@@ -14,7 +14,7 @@
     { "path": "ClairHost.h" },
     { "path": "module.modulemap" },
     { "kind": "folder", "path": "ClairUI", "target-membership": [ "ClairUI" ] },
-    { "kind": "folder", "path": "ClairUITests", "target-membership": [ "ClairUITests" ], "opaque-folders": [ "Fixtures" ] },
+    { "kind": "folder", "path": "ClairUITests", "opaque-folders": [ "Fixtures" ], "target-membership": [ "ClairUITests" ] },
     {
       "kind": "group",
       "name": "Products",
@@ -89,8 +89,8 @@
   ],
   "build-settings": {
     "ALWAYS_SEARCH_USER_PATHS": "NO",
-    "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED": "YES",
     "ARCHS": "arm64",
+    "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED": "YES",
     "CLANG_CXX_LANGUAGE_STANDARD": "gnu++20",
     "CLANG_ENABLE_MODULES": "YES",
     "CLANG_ENABLE_OBJC_ARC": "YES",

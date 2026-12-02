@@ -41,7 +41,7 @@ nonisolated enum ArcSidebarReader {
           sections[key] = id
         }
       }
-      let name = (space["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Space"
+      let name = (space["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? ImportPlan.unnamedSpaceName
       let result = ImportSidebar.Space(
         name: name, icon: emoji(space["customInfo"]),
         pinned: sections["pinned"].map { walker.children(of: $0) } ?? [],
@@ -87,7 +87,7 @@ nonisolated enum ArcSidebarReader {
         return .tab(tab)
       }
       if data["list"] != nil {
-        return .folder(name: customName ?? "Folder", children: children(of: id))
+        return .folder(name: customName ?? ImportPlan.unnamedFolderName, children: children(of: id))
       }
       if let split = data["splitView"] as? [String: Any] {
         let childIDs = item["childrenIds"] as? [String] ?? []

@@ -104,7 +104,10 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
     ])
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
-    setAccessibilityLabel("Space Icon")
+    setAccessibilityLabel(
+      String(
+        localized: "Space Icon", bundle: #bundle,
+        comment: "What VoiceOver reads for the field that takes a Space's emoji icon."))
   }
 
   @available(*, unavailable)

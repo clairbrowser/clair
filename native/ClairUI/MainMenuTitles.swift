@@ -10,13 +10,17 @@ enum MainMenuTitles {
   /// opens the command bar on the current URL.
   static let focusLocationTag = 39001
   /// "Location" alone is vague to most people.
-  static let focusLocationTitle = "Open Location Bar"
+  static let focusLocationTitle = String(
+    localized: "Open Location Bar", bundle: #bundle,
+    comment: "File menu item, in place of Chromium's Open Location…. Opens the command bar on the page's address.")
 
   /// Chromium's IDC_SHOW_BOOKMARK_MANAGER, Bookmarks > Open Bookmarks
   /// Manager (Option+Cmd+B), which opens `chrome://bookmarks`
   /// (add-bookmarks-menu D1).
   static let bookmarkManagerTag = 40011
-  static let bookmarkManagerTitle = "Manage Bookmarks"
+  static let bookmarkManagerTitle = String(
+    localized: "Manage Bookmarks", bundle: #bundle,
+    comment: "Bookmarks menu item, in place of Chromium's Bookmark Manager. Opens the bookmarks page.")
 
   /// Edit > Copy URL's action, which the native window's root view answers
   /// through the responder chain, showing Arc's "Copied Current URL".
@@ -34,7 +38,11 @@ enum MainMenuTitles {
         if let existing = submenu.items.first(where: { $0.action == copyURLAction }) {
           return existing
         }
-        let copyURL = NSMenuItem(title: "Copy URL", action: copyURLAction, keyEquivalent: "c")
+        let copyURL = NSMenuItem(
+          title: String(
+            localized: "Copy URL", bundle: #bundle,
+            comment: "Edit menu item, after Copy. Copies the address of the page the window shows."),
+          action: copyURLAction, keyEquivalent: "c")
         copyURL.keyEquivalentModifierMask = [.command, .shift]
         submenu.insertItem(copyURL, at: copy + 1)
         return copyURL

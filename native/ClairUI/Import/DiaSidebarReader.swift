@@ -283,7 +283,9 @@ nonisolated enum DiaSidebarReader {
           default: return .split(panes: tabPanes, ratio: leadingShare(widths[node.entityID] ?? nil, count: tabPanes.count))
           }
         case "group":
-          return .folder(name: groups[node.entityID].flatMap { $0.isEmpty ? nil : $0 } ?? "Folder", children: items(under: node.id))
+          return .folder(
+            name: groups[node.entityID].flatMap { $0.isEmpty ? nil : $0 } ?? ImportPlan.unnamedFolderName,
+            children: items(under: node.id))
         default:
           return nil
         }
@@ -302,7 +304,7 @@ nonisolated enum DiaSidebarReader {
       let id = row[0] ?? ""
       profile.spaces.append(
         ImportSidebar.Space(
-          name: row[1].flatMap { $0.isEmpty ? nil : $0 } ?? "Space", icon: nil,
+          name: row[1].flatMap { $0.isEmpty ? nil : $0 } ?? ImportPlan.unnamedSpaceName, icon: nil,
           pinned: contents("pinned_container", in: id), today: contents("window", in: id), sourceID: id))
       for favorite in contents("favorites", in: id) {
         let url = favorite.tabs.first?.url ?? ""

@@ -21,17 +21,32 @@ struct ExtensionsMenuTests {
     return (browser, controller)
   }
 
-  @Test func itGoesBeforeWindow() {
+  /// Chromium's menu bar, its Window menu tagged IDC_WINDOW_MENU.
+  private func mainMenu(_ titles: [String], window: String) -> NSMenu {
     let main = NSMenu()
-    for title in ["Clair", "File", "Window", "Help"] {
+    for title in titles {
       let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
       item.submenu = NSMenu(title: title)
+      item.tag = title == window ? TabsMenu.windowMenuTag : 0
       main.addItem(item)
     }
+    return main
+  }
+
+  @Test func itGoesBeforeWindow() {
+    let main = mainMenu(["Clair", "File", "Window", "Help"], window: "Window")
     let extensions = ExtensionsMenu()
     #expect(extensions.install(in: main))
     #expect(main.items.map(\.title) == ["Clair", "File", "Extensions", "Window", "Help"])
     #expect(!extensions.install(in: main))
+  }
+
+  /// Window is found by its tag, not its title, which is in Chromium's
+  /// language (add-localization-support D9).
+  @Test func itGoesBeforeWindowInAnotherLanguage() {
+    let main = mainMenu(["Clair", "Fichier", "Fenêtre", "Aide"], window: "Fenêtre")
+    #expect(ExtensionsMenu().install(in: main))
+    #expect(main.items.map(\.title) == ["Clair", "Fichier", "Extensions", "Fenêtre", "Aide"])
   }
 
   @Test func itListsExtensionsFromAToZThenTheLinks() {
