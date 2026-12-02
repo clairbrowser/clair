@@ -135,16 +135,29 @@ jobs:
             # the action that wrote it. A path outside the workspace that
             # exists, such as the SDK's, is fine.
             stale=0
-            while IFS= read -r -d '' depfile; do
-              outside=0
-              while IFS= read -r path; do
-                [[ "$path" == "$GITHUB_WORKSPACE"/* || -e "$path" ]] || outside=$((outside + 1))
-              done < <(grep -a -o -E '(^|[ :])/[^ \\:]+' "$depfile" | sed -E 's/^[ :]//' | sort -u)
-              if (( outside > 0 )); then
-                printf '%s\n' "$depfile"
-                stale=$((stale + 1))
-              fi
-            done < <(find "$src/out" -type f -name '*.d' -print0 2>/dev/null)
+            if [[ -d "$src/out" ]]; then
+              # A scan that fails must not read as "none found".
+              list="$RUNNER_TEMP/depfiles"
+              find "$src/out" -type f -name '*.d' -print0 >"$list" 2>"$list.errors" ||
+                fail "Couldn't list the dependency files in $src/out: $(head -3 "$list.errors")"
+              while IFS= read -r -d '' depfile; do
+                if [[ ! -r "$depfile" ]]; then
+                  fail "Can't read $depfile"
+                  continue
+                fi
+                outside=0
+                # One path a line: a space ends a path unless a backslash
+                # escapes it, and a target ends in a colon.
+                while IFS= read -r path; do
+                  [[ "$path" == "$GITHUB_WORKSPACE"/* || -e "$path" ]] || outside=$((outside + 1))
+                done < <(sed -e 's/\\ /\x01/g' "$depfile" | tr '[:blank:]' '\n' | grep -a '^/' |
+                         sed -e 's/:$//' | tr '\001' ' ' | sort -u)
+                if (( outside > 0 )); then
+                  printf '%s\n' "$depfile"
+                  stale=$((stale + 1))
+                fi
+              done <"$list"
+            fi
             (( stale == 0 )) ||
               fail "$stale dependency file(s) in the build output name a path outside the workspace that isn't reachable; delete them (docs/runner.md)"
             echo "Dependency files naming an unreachable path outside the workspace: $stale"
