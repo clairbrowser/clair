@@ -137,15 +137,35 @@ struct PeekControlsView: View {
           width: PeekLayout.buttonSize.width, height: PeekLayout.buttonSize.height,
           alignment: towardPeek ? .trailing : .leading)
       PeekRoundButton(
-        systemImage: "arrow.up.left.and.arrow.down.right", glyphSize: PeekLayout.expandGlyphSize, tooltip: "Expand",
+        systemImage: "arrow.up.left.and.arrow.down.right", glyphSize: PeekLayout.expandGlyphSize,
+        tooltip: String(
+          localized: "Expand", bundle: #bundle,
+          comment: "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab."),
         shortcut: ["⌘", "O"],
-        label: "Expand Peek into a tab",
+        label: String(
+          localized: "Expand Peek into a tab", bundle: #bundle,
+          comment: """
+            VoiceOver label of the button beside a Peek, the preview of a link over the page, that opens it as a \
+            tab.
+            """),
         identifier: "clair.peekExpand"
       ) { actions?.expandPeek() }
       if model?.shownSplit == nil {
         PeekRoundButton(
-          systemImage: "rectangle.split.2x1", glyphSize: PeekLayout.expandGlyphSize, tooltip: "Open in Split View",
-          label: "Open Peek in Split View", identifier: "clair.peekSplit"
+          systemImage: "rectangle.split.2x1", glyphSize: PeekLayout.expandGlyphSize,
+          tooltip: String(
+            localized: "Open in Split View", bundle: #bundle,
+            comment: """
+              Tooltip of the button beside a Peek, the preview of a link over the page, that shows it beside the \
+              page.
+              """),
+          label: String(
+            localized: "Open Peek in Split View", bundle: #bundle,
+            comment: """
+              VoiceOver label of the button beside a Peek, the preview of a link over the page, that shows it beside \
+              the page.
+              """),
+          identifier: "clair.peekSplit"
         ) { actions?.openPeekInSplit() }
       }
     }
@@ -197,7 +217,9 @@ struct PeekCloseButton: View {
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  static let help = "Close Peek"
+  static let help = String(
+    localized: "Close Peek", bundle: #bundle,
+    comment: "VoiceOver label of the × beside a Peek, the preview of a link over the page. Closes the Peek.")
 
   var body: some View {
     Button(action: action) {
@@ -205,7 +227,12 @@ struct PeekCloseButton: View {
         Image(systemName: "xmark")
           .font(.system(size: PeekLayout.closeGlyphSize, weight: .semibold))
         if isConfirming {
-          Text("Confirm")
+          Text(
+            "Confirm", bundle: #bundle,
+            comment: """
+              The Peek's close button, grown red after the first Esc. Pressing Esc again or clicking closes the \
+              Peek.
+              """)
             .font(.system(size: 13, weight: .semibold))
             .fixedSize()
             .transition(.opacity)
@@ -229,8 +256,18 @@ struct PeekCloseButton: View {
     // Grows from the × in about 100 ms and shrinks back as fast, as in Arc.
     .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isConfirming)
     // Arc's tooltip, read by hovering its button.
-    .tooltip(isConfirming ? nil : "Close", shortcut: ["⌘", "W"])
-    .accessibilityLabel(isConfirming ? "Confirm close Peek" : Self.help)
+    .tooltip(
+      isConfirming
+        ? nil
+        : String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."),
+      shortcut: ["⌘", "W"]
+    )
+    .accessibilityLabel(
+      isConfirming
+        ? String(
+          localized: "Confirm close Peek", bundle: #bundle,
+          comment: "VoiceOver label of the Peek's close button after the first Esc. Pressing it closes the Peek.")
+        : Self.help)
     .accessibilityIdentifier("clair.peekClose")
   }
 }

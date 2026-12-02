@@ -73,7 +73,18 @@ struct CommandBarView: View {
         }
         // In keyword mode the field only searches that engine.
         TextField(
-          model.keywordName == nil ? "Search or Enter URL…" : "Search…",
+          model.keywordName == nil
+            ? String(
+              localized: "Search or Enter URL…", bundle: #bundle,
+              comment: """
+                Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web \
+                address there.
+                """)
+            : String(
+              localized: "Search…", bundle: #bundle,
+              comment: """
+                Placeholder of the command bar's field while it searches with one search engine (keyword mode).
+                """),
           text: Binding(get: { model.text }, set: { model.setText($0) })
         )
         .textFieldStyle(.plain)
@@ -106,7 +117,12 @@ struct CommandBarView: View {
           // Arc's hint, measured: 13 pt text, (182) on (251) in Light Mode and
           // (119) on (31) in Dark, 9 pt before a flat "Tab" key.
           HStack(spacing: 7) {
-            Text("Search \(offered)")
+            Text(
+              "Search \(offered)", bundle: #bundle,
+              comment: """
+                Command bar hint, beside a Tab key that switches the field to search with one engine. The \
+                placeholder is the search engine's name, such as Google.
+                """)
               .font(.system(size: 13))
               .foregroundStyle(Color.primary.opacity(0.39))
             KeyHint(key: "Tab")
@@ -122,7 +138,14 @@ struct CommandBarView: View {
       // field, so the field never gets it either. (Delete in an empty field
       // in keyword mode is caught by BrowserWindowController.)
       .background {
-        Button("Delete Suggestion") { model.deleteSelected() }
+        Button(
+          String(
+            localized: "Delete Suggestion", bundle: #bundle,
+            comment: """
+              Command bar: deletes the selected suggestion. A hidden shortcut, the tooltip of a row's × button, and \
+              a VoiceOver action.
+              """)
+        ) { model.deleteSelected() }
           .keyboardShortcut(.delete, modifiers: [.option, .command])
           .opacity(0)
           .allowsHitTesting(false)
@@ -229,8 +252,21 @@ struct SuggestionRow: View {
   var accessibilityText: String {
     var parts = [suggestion.contents]
     if let domain { parts.append(domain) }
-    if suggestion.hasTabMatch { parts.append("Switch to Tab") }
-    if suggestion.kind == .bookmark { parts.append("Bookmark") }
+    if suggestion.hasTabMatch {
+      parts.append(
+        String(
+          localized: "Switch to Tab", bundle: #bundle,
+          comment: """
+            Command bar: a suggestion that switches to a tab already open on that page. A tag on the row, also read \
+            by VoiceOver.
+            """))
+    }
+    if suggestion.kind == .bookmark {
+      parts.append(
+        String(
+          localized: "Bookmark", bundle: #bundle,
+          comment: "VoiceOver, after a command bar suggestion's title and domain: the suggestion is a bookmark."))
+    }
     return parts.joined(separator: ", ")
   }
 
@@ -247,14 +283,20 @@ struct SuggestionRow: View {
       .foregroundStyle(isSelected ? .white : OverlayStyle.secondary)
       // The domain follows the title after a dash, in the same line.
       (Text(suggestion.contents).fontWeight(.medium)
-        + Text(domain.map { " — \($0)" } ?? "")
+        + Text(verbatim: domain.map { " — \($0)" } ?? "")
         .foregroundStyle(isSelected ? .white.opacity(0.75) : OverlayStyle.secondary.opacity(0.8)))
         .font(.system(size: 15))
         .lineLimit(1)
         .truncationMode(.middle)
       Spacer(minLength: 0)
       if suggestion.hasTabMatch {
-        Text("Switch to Tab")
+        Text(
+          "Switch to Tab", bundle: #bundle,
+          comment: """
+            Command bar: a suggestion that switches to a tab already open on that page. A tag on the row, also read \
+            by VoiceOver.
+            """
+        )
           .font(.caption)
           .padding(.horizontal, 6)
           .padding(.vertical, 2)
@@ -285,7 +327,14 @@ struct SuggestionRow: View {
     // The row reads as one element, so its × is offered as an action.
     .accessibilityActions {
       if let onDelete {
-        Button("Delete Suggestion", action: onDelete)
+        Button(
+          String(
+            localized: "Delete Suggestion", bundle: #bundle,
+            comment: """
+              Command bar: deletes the selected suggestion. A hidden shortcut, the tooltip of a row's × button, and \
+              a VoiceOver action.
+              """),
+          action: onDelete)
       }
     }
   }
@@ -335,7 +384,14 @@ private struct DeleteSuggestionButton: View {
     .buttonStyle(.plain)
     .focusable(false)
     .onHover { isHovered = $0 }
-    .tooltip("Delete Suggestion", shortcut: ["⌥", "⌘", "⌫"])
+    .tooltip(
+      String(
+        localized: "Delete Suggestion", bundle: #bundle,
+        comment: """
+          Command bar: deletes the selected suggestion. A hidden shortcut, the tooltip of a row's × button, and a \
+          VoiceOver action.
+          """),
+      shortcut: ["⌥", "⌘", "⌫"])
   }
 }
 
@@ -350,7 +406,11 @@ struct FindFieldView: View {
     let find = model.find
     HStack(spacing: 6) {
       Image(systemName: "magnifyingglass").foregroundStyle(OverlayStyle.secondary)
-      TextField("Find", text: $text)
+      TextField(
+        String(
+          localized: "Find", bundle: #bundle,
+          comment: "Placeholder of the find field over the page, where you type the text to find in it."),
+        text: $text)
         .textFieldStyle(.plain)
         .frame(width: 180)
         .focused($isFocused)
@@ -373,13 +433,35 @@ struct FindFieldView: View {
       // only the field takes focus, even with keyboard navigation on.
       Button { actions?.find(text, forward: false) } label: { Image(systemName: "chevron.up") }
         .buttonStyle(.plain).disabled(text.isEmpty).focusable(false)
-        .tooltip("Previous match", shortcut: ["⇧", "↩"]).accessibilityLabel("Previous match")
+        .tooltip(
+          String(
+            localized: "Previous match", bundle: #bundle,
+            comment: "Find field's up-arrow button. Selects the previous place the text is found on the page."),
+          shortcut: ["⇧", "↩"]
+        )
+        .accessibilityLabel(
+          String(
+            localized: "Previous match", bundle: #bundle,
+            comment: "Find field's up-arrow button. Selects the previous place the text is found on the page."))
       Button { actions?.find(text, forward: true) } label: { Image(systemName: "chevron.down") }
         .buttonStyle(.plain).disabled(text.isEmpty).focusable(false)
-        .tooltip("Next match", shortcut: ["↩"]).accessibilityLabel("Next match")
+        .tooltip(
+          String(
+            localized: "Next match", bundle: #bundle,
+            comment: "Find field's down-arrow button. Selects the next place the text is found on the page."),
+          shortcut: ["↩"]
+        )
+        .accessibilityLabel(
+          String(
+            localized: "Next match", bundle: #bundle,
+            comment: "Find field's down-arrow button. Selects the next place the text is found on the page."))
       Button { actions?.closeFind() } label: { Image(systemName: "xmark") }
         .buttonStyle(.plain).focusable(false)
-        .tooltip("Close", shortcut: ["esc"]).accessibilityLabel("Close")
+        .tooltip(
+          String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."),
+          shortcut: ["esc"])
+        .accessibilityLabel(
+          String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."))
     }
     .padding(.horizontal, 10)
     .frame(height: 36)
@@ -450,8 +532,14 @@ struct InfobarsView: View {
             Image(systemName: "xmark")
           }
             .buttonStyle(.plain)
-            .tooltip("Dismiss")
-            .accessibilityLabel("Dismiss")
+            .tooltip(
+              String(
+                localized: "Dismiss", bundle: #bundle,
+                comment: "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar."))
+            .accessibilityLabel(
+              String(
+                localized: "Dismiss", bundle: #bundle,
+                comment: "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar."))
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
@@ -475,9 +563,18 @@ struct CrashedPageView: View {
       Image(systemName: "exclamationmark.triangle")
         .font(.system(size: 36))
         .foregroundStyle(.secondary)
-      Text("This page crashed").font(.title2.weight(.semibold))
-      Text("Something went wrong while showing this page.").foregroundStyle(.secondary)
-      Button("Reload") { actions?.reloadCrashedPage(of: tabID) }
+      Text("This page crashed", bundle: #bundle, comment: "Title shown in place of a page that crashed.")
+        .font(.title2.weight(.semibold))
+      Text(
+        "Something went wrong while showing this page.", bundle: #bundle,
+        comment: "Message shown in place of a page that crashed, below its title."
+      )
+      .foregroundStyle(.secondary)
+      Button(
+        String(
+          localized: "Reload", bundle: #bundle,
+          comment: "Button shown in place of a page that crashed. Loads the page again.")
+      ) { actions?.reloadCrashedPage(of: tabID) }
         .keyboardShortcut(.defaultAction)
         .accessibilityIdentifier("clair.crashedReload")
     }

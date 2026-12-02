@@ -9,7 +9,12 @@ import Foundation
 /// the host of a web page, the full URL of a page without one (chrome://
 /// pages, files), and the placeholder on the new tab page.
 enum URLDisplay {
-  static let placeholder = "Search or Enter URL…"
+  static let placeholder = String(
+    localized: "Search or Enter URL…", bundle: #bundle,
+    comment: """
+      Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web address \
+      there.
+      """)
 
   /// Whether the URL field shows the not-secure icon (arc-site-control-center
   /// design D9). Chromium decides; ClairUI has no rules of its own.

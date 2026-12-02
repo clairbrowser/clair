@@ -186,7 +186,8 @@ final class PageCardView: NSView {
     container.layer?.cornerCurve = .continuous
     container.setAccessibilityElement(true)
     container.setAccessibilityRole(.group)
-    container.setAccessibilityLabel("Page")
+    container.setAccessibilityLabel(
+      String(localized: "Page", bundle: #bundle, comment: "VoiceOver label of the card that holds the web page."))
     container.setAccessibilityIdentifier("clair.card")
     pageHolder.wantsLayer = true
     container.addSubview(pageHolder)
@@ -210,7 +211,10 @@ final class PageCardView: NSView {
     peekContainer.layer?.cornerCurve = .continuous
     peekContainer.setAccessibilityElement(true)
     peekContainer.setAccessibilityRole(.group)
-    peekContainer.setAccessibilityLabel("Peek")
+    peekContainer.setAccessibilityLabel(
+      String(
+        localized: "Peek", bundle: #bundle,
+        comment: "VoiceOver label of a Peek, the preview of a link that opens over the page."))
     peekContainer.setAccessibilityIdentifier("clair.peek")
     peekContainer.addSubview(peekToolbarLine)
     peekCard.addSubview(peekContainer)
@@ -754,7 +758,10 @@ final class StillView: NSView {
     // An accessibility element only while it shows (PageCardView.showStill).
     setAccessibilityElement(false)
     setAccessibilityRole(.image)
-    setAccessibilityLabel("Open in another window")
+    setAccessibilityLabel(
+      String(
+        localized: "Open in another window", bundle: #bundle,
+        comment: "VoiceOver label of the still picture of a page shown while that page is open in another window."))
     setAccessibilityIdentifier("clair.still")
     updateBackground()
   }

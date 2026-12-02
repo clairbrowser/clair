@@ -936,7 +936,12 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   /// The page's zoom level alone, as Arc shows it, in place of a toast
   /// (arc-popup-notices D4). A further zoom updates the popup showing.
   func showZoomLevel(_ percent: Int) {
-    model.notice.show(Notice(text: "\(percent)%", identifier: Self.zoomNoticeID))
+    model.notice.show(
+      Notice(
+        text: String(
+          localized: "\(percent)%", bundle: #bundle,
+          comment: "Brief notice after zooming the page in or out. The placeholder is the zoom level, such as 110."),
+        identifier: Self.zoomNoticeID))
   }
 
   static let zoomNoticeID = "clair.zoomNotice"
@@ -1094,7 +1099,10 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   /// Copies a row's link and says so.
   func copyLinkToPasteboard(_ link: String) {
     copyToPasteboard(link)
-    showToast("Copied Link")
+    showToast(
+      String(
+        localized: "Copied Link", bundle: #bundle,
+        comment: "Brief notice after Copy Link, in a tab's or pinned tab's menu in the sidebar, copies its address."))
   }
 
   func move(tab: TabID, to index: Int) {
@@ -1168,7 +1176,11 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     copyToPasteboard(link)
     // Arc's popup, with a share button for the page.
     model.notice.show(
-      Notice(text: "Copied Current URL", shareURL: URL(string: link), identifier: "clair.copiedURL"))
+      Notice(
+        text: String(
+          localized: "Copied Current URL", bundle: #bundle,
+          comment: "Notice after Copy URL copies the page's address. It also offers a button to share the page."),
+        shareURL: URL(string: link), identifier: "clair.copiedURL"))
   }
 
   private func copyToPasteboard(_ text: String) {
@@ -1350,8 +1362,14 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       title: SpacesLogic.deletionTitle(space.name),
       message: SpacesLogic.deletionMessage(tabCount: tabCount, folderCount: folderCount),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel, action: cancel),
-        ClairDialogButton(title: "Delete Space", role: .destructive, action: confirm),
+        ClairDialogButton(
+          title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
+          role: .cancel, action: cancel),
+        ClairDialogButton(
+          title: String(
+            localized: "Delete Space", bundle: #bundle,
+            comment: "Button in the dialog that confirms deleting a Space. Deletes it and closes its tabs."),
+          role: .destructive, action: confirm),
       ])
   }
 
@@ -1414,7 +1432,9 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       title: SpacesLogic.profileChangeTitle(change.profile.name),
       message: SpacesLogic.profileChangeMessage(change.space.name),
       buttons: [
-        ClairDialogButton(title: "Cancel", role: .cancel, action: cancel),
+        ClairDialogButton(
+          title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
+          role: .cancel, action: cancel),
         ClairDialogButton(title: SpacesLogic.profileChangeButton, role: .default, action: confirm),
       ])
   }

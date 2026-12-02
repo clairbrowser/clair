@@ -45,7 +45,10 @@ final class SplitDividerView: NSView {
     addSubview(grabber)
     setAccessibilityElement(true)
     setAccessibilityRole(.splitter)
-    setAccessibilityLabel("Split view divider")
+    setAccessibilityLabel(
+      String(
+        localized: "Split view divider", bundle: #bundle,
+        comment: "VoiceOver label of the bar between the pages of a split view, which you drag to resize them."))
     setAccessibilityIdentifier("clair.splitDivider")
   }
 
@@ -419,8 +422,14 @@ struct SplitRow: View {
 
     var help: String {
       switch self {
-      case .closeKeepingPins: "Close and Keep Pinned"
-      case .removePin: "Remove Pin"
+      case .closeKeepingPins:
+        String(
+          localized: "Close and Keep Pinned", bundle: #bundle,
+          comment: "Tooltip of the − on a pinned split view's row in the sidebar. Closes its tabs and keeps the pin.")
+      case .removePin:
+        String(
+          localized: "Remove Pin", bundle: #bundle,
+          comment: "Tooltip of the × on a pinned split view's row in the sidebar. Removes the pin.")
       }
     }
 
@@ -538,7 +547,11 @@ struct SplitRow: View {
     .overlay(alignment: .trailing) {
       if showsClose, let onChipClose {
         IconButton(
-          systemImage: "xmark", help: "Close tab", shortcut: focusedIndex == index ? ["⌘", "W"] : [],
+          systemImage: "xmark",
+          help: String(
+            localized: "Close tab", bundle: #bundle,
+            comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab."),
+          shortcut: focusedIndex == index ? ["⌘", "W"] : [],
           size: TabRow.closeSize, glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false
         ) { onChipClose(index) }
         .padding(.trailing, 1)
@@ -620,7 +633,11 @@ struct SplitButton: View {
 
   var body: some View {
     IconButton(
-      systemImage: Self.symbol, help: "Split view", height: IconButtonSize.toolbarHeight,
+      systemImage: Self.symbol,
+      help: String(
+        localized: "Split view", bundle: #bundle,
+        comment: "Tooltip of the toolbar button that opens the split view menu, to show pages side by side."),
+      height: IconButtonSize.toolbarHeight,
       glyphSize: IconButtonSize.toolbarSiteControlsGlyph, glyphWeight: .regular
     ) {
       anchor.popUp(Self.menu(entries, icon: icon, choose: choose))

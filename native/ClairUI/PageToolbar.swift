@@ -188,8 +188,14 @@ struct PageToolbar: View {
           .font(.system(size: 11))
           .foregroundStyle(Color.red)
           .frame(width: ToolbarArrangement.notSecureWidth, height: ToolbarArrangement.hostHeight)
-          .tooltip("Site is not secure")
-          .accessibilityLabel("Site is not secure")
+          .tooltip(
+            String(
+              localized: "Site is not secure", bundle: #bundle,
+              comment: "Tooltip of the red open-lock icon in the toolbar, shown when the page isn't served securely."))
+          .accessibilityLabel(
+            String(
+              localized: "Site is not secure", bundle: #bundle,
+              comment: "Tooltip of the red open-lock icon in the toolbar, shown when the page isn't served securely."))
           .accessibilityIdentifier("clair.notSecure")
           .toolbarRole(.notSecure)
       }
@@ -197,7 +203,11 @@ struct PageToolbar: View {
         .toolbarRole(.host)
       if arrangement.link != nil {
         IconButton(
-          systemImage: "link", help: "Copy URL", shortcut: ["⇧", "⌘", "C"], size: 22,
+          systemImage: "link",
+          help: String(
+            localized: "Copy URL", bundle: #bundle,
+            comment: "Toolbar button and toolbar context menu item. Copies the page's address."),
+          shortcut: ["⇧", "⌘", "C"], size: 22,
           height: IconButtonSize.toolbarHeight, glyphSize: IconButtonSize.toolbarLinkGlyph
         ) { copyURL() }
           .accessibilityIdentifier("clair.copyURL")
@@ -237,7 +247,11 @@ struct PageToolbar: View {
       }
       if content.showsClose, let paneTabID {
         IconButton(
-          systemImage: "xmark", help: "Close tab", shortcut: ["⌘", "W"], height: IconButtonSize.toolbarHeight,
+          systemImage: "xmark",
+          help: String(
+            localized: "Close tab", bundle: #bundle,
+            comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab."),
+          shortcut: ["⌘", "W"], height: IconButtonSize.toolbarHeight,
           glyphSize: IconButtonSize.toolbarGlyph
         ) { actions?.close(tab: paneTabID) }
           .accessibilityIdentifier("clair.closePane")
@@ -265,7 +279,21 @@ struct PageToolbar: View {
       }
     }
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(slot == .peek ? "Peek toolbar" : (content == .tab ? "Toolbar" : "Pane toolbar"))
+    .accessibilityLabel(
+      slot == .peek
+        ? String(
+          localized: "Peek toolbar", bundle: #bundle,
+          comment: "VoiceOver label of the toolbar above a Peek, the preview of a link opened over the page.")
+        : (content == .tab
+          ? String(
+            localized: "Toolbar", bundle: #bundle,
+            comment: """
+              The toolbar above the page: VoiceOver's name for it, and its choice in Settings › General › Location \
+              bar.
+              """)
+          : String(
+            localized: "Pane toolbar", bundle: #bundle,
+            comment: "VoiceOver label of the toolbar above one page of a split view.")))
     .accessibilityIdentifier(content.identifier)
   }
 
@@ -307,14 +335,25 @@ struct PageToolbar: View {
       // Clair keeps the toggle first, with the sidebar shown or hidden, as
       // Dia does (dia-reference/).
       IconButton(
-        systemImage: "sidebar.left", help: model.sidebar.isHidden ? "Show sidebar" : "Hide sidebar",
+        systemImage: "sidebar.left",
+        help: model.sidebar.isHidden
+          ? String(
+            localized: "Show sidebar", bundle: #bundle,
+            comment: "Tooltip of the toolbar button that shows the hidden sidebar.")
+          : String(
+            localized: "Hide sidebar", bundle: #bundle,
+            comment: "Tooltip of the toolbar button that hides the sidebar."),
         shortcut: ["⌘", "S"], height: IconButtonSize.toolbarHeight, glyphSize: IconButtonSize.toolbarGlyph
       ) { actions?.toggleSidebar() }
         .accessibilityIdentifier("clair.hideSidebar")
         .toolbarRole(.leading(0))
     }
     IconButton(
-      systemImage: "arrow.left", help: "Go back", shortcut: ["⌘", "["], isEnabled: canGoBack,
+      systemImage: "arrow.left",
+      help: String(
+        localized: "Go back", bundle: #bundle,
+        comment: "Tooltip of the toolbar's back button. Goes to the previous page in the tab's history."),
+      shortcut: ["⌘", "["], isEnabled: canGoBack,
       height: IconButtonSize.toolbarHeight, glyphSize: IconButtonSize.toolbarGlyph
     ) {
       onPane { actions?.goBack() }()
@@ -323,7 +362,11 @@ struct PageToolbar: View {
     .accessibilityIdentifier("clair.back")
     .toolbarRole(.leading(first))
     IconButton(
-      systemImage: "arrow.right", help: "Go forward", shortcut: ["⌘", "]"], isEnabled: canGoForward,
+      systemImage: "arrow.right",
+      help: String(
+        localized: "Go forward", bundle: #bundle,
+        comment: "Tooltip of the toolbar's forward button. Goes to the next page in the tab's history."),
+      shortcut: ["⌘", "]"], isEnabled: canGoForward,
       height: IconButtonSize.toolbarHeight, glyphSize: IconButtonSize.toolbarGlyph
     ) {
       onPane { actions?.goForward() }()
@@ -333,7 +376,12 @@ struct PageToolbar: View {
     .toolbarRole(.leading(first + 1))
     if arrangement.reload != nil {
       IconButton(
-        help: isLoading ? "Stop loading this page" : "Reload this page",
+        help: isLoading
+          ? String(
+            localized: "Stop loading this page", bundle: #bundle,
+            comment: "Tooltip of the toolbar's Stop button, shown while the page loads.")
+          : String(
+            localized: "Reload this page", bundle: #bundle, comment: "Tooltip of the toolbar's Reload button."),
         shortcut: isLoading ? ["esc"] : ["⌘", "R"], isEnabled: canReload,
         height: IconButtonSize.toolbarHeight
       ) {
@@ -381,7 +429,13 @@ struct PageToolbar: View {
   private func siteControls(enabled: Bool) -> some View {
     @Bindable var model = model
     return IconButton(
-      systemImage: "slider.horizontal.2.square", help: "Site Control Center", isEnabled: enabled,
+      systemImage: "slider.horizontal.2.square",
+      help: String(
+        localized: "Site Control Center", bundle: #bundle,
+        comment: """
+          Tooltip of the toolbar button that opens the Site Control Center, the page's extensions and site settings.
+          """),
+      isEnabled: enabled,
       height: IconButtonSize.toolbarHeight, glyphSize: IconButtonSize.toolbarSiteControlsGlyph,
       glyphWeight: .regular
     ) {
@@ -431,7 +485,12 @@ struct PageToolbar: View {
   ) -> [RowClickCatcher.Item] {
     var items: [RowClickCatcher.Item] = []
     if canCopy {
-      items.append(.action("Copy URL", copy))
+      items.append(
+        .action(
+          String(
+            localized: "Copy URL", bundle: #bundle,
+            comment: "Toolbar button and toolbar context menu item. Copies the page's address."),
+          copy))
     }
     if showsToolbar {
       if !items.isEmpty { items.append(.separator) }
