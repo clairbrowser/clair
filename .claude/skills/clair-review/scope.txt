@@ -112,6 +112,7 @@
 04 .github/workflows/quality.yml
 04 .github/workflows/release.yml
 04 .github/workflows/runner-check.yml
+04 .github/scripts/README.md
 04 .github/scripts/runner/prepare-runner.sh
 04 .github/scripts/runner/select-xcode.sh
 04 scripts/engine/smoke-test.sh
@@ -178,6 +179,11 @@
 07 scripts/assets/render-icon-images.*
 07 .claude/skills/clair-review/review.*
 07 scripts/run-local.*
+07 scripts/README.md
+07 scripts/assets/README.md
+07 scripts/engine/README.md
+07 scripts/package/README.md
+07 scripts/release/README.md
 07 engine/patches/series
 07 engine/patches/clair/settings-logo-icons.patch
 07 engine/patches/helium/webui-logo-icons.patch
