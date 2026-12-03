@@ -183,6 +183,25 @@ else
   [[ -z "$worker" ]] || kill "$worker" 2>/dev/null
 fi
 
+# Stopped itself, it stops such a worker too.
+rm -f "$work/detach-worker"
+(cd "$work" && exec env -u GITHUB_ACTIONS "$script" detach) >"$work/out" 2>&1 &
+runner=$!
+for _ in $(seq 1 50); do
+  [[ ! -s "$work/detach-worker" ]] || break
+  sleep 0.1
+done
+kill -TERM "$runner"
+wait "$runner"
+worker="$(cat "$work/detach-worker" 2>/dev/null)"
+sleep 0.5
+if [[ -n "$worker" ]] && ! kill -0 "$worker" 2>/dev/null; then
+  check "stopped, it stops a worker in its own group that a test started" pass
+else
+  check "stopped, it stops a worker in its own group that a test started" fail
+  [[ -z "$worker" ]] || kill "$worker" 2>/dev/null
+fi
+
 # Stopped itself, it stops the tests it runs and what they started.
 rm -f "$work/hang-child"
 : >"$events"

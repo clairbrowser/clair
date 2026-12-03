@@ -117,20 +117,26 @@ kill_group() {
 }
 
 # On the way out, stops every test still running and what it started: first
-# asking, so that a test can clean up, then for good. jobs -p also lists a
-# test started just before an interrupt, before its slot recorded it.
+# asking, so that a test can clean up, then for good, along with what each had
+# started before it was asked. jobs -p also lists a test started just before
+# an interrupt, before its slot recorded it.
 cleanup() {
-  local pid groups=""
+  local pid groups="" saved=""
   trap '' INT TERM
   for pid in $(jobs -p); do
+    saved+=" $(tree "$pid" | tr '\n' ' ')"
     if kill -TERM -- "-$pid" 2>/dev/null; then
       groups+=" $pid"
     fi
   done
+  for pid in ${run_pid[@]+"${!run_pid[@]}"}; do
+    saved+=" ${run_tree[$pid]-}"
+  done
   if [[ -n "$groups" ]]; then
     sleep 1
     for pid in $groups; do
-      kill_group "$pid"
+      # shellcheck disable=SC2086 # a list of process IDs
+      kill_group "$pid" $saved
     done
   fi
   rm -rf "$work"
