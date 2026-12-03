@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Clair for Apple Silicon macOS from the pinned ungoogled-chromium release.
 #
-# Adapted from ungoogled-chromium-macos's build.sh (BSD-3-Clause), see CREDITS.md.
+# Adapted from ungoogled-chromium-macos's build.sh (BSD-3-Clause).
 # The same stages run locally and in GitHub Actions, so CI can resume a build
 # that is split across several jobs.
 

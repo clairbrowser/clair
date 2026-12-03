@@ -3,7 +3,7 @@
 // version 3, found in the LICENSE file at the root of Clair's repository.
 //
 // The popup host follows Crest's native ExtensionView bridge (pauljoda/Crest,
-// MPL-2.0), itself after Mori's (MIT); see CREDITS.md.
+// MPL-2.0), itself after Mori's (MIT).
 
 #include "chrome/browser/clair/window/clair_extensions.h"
 

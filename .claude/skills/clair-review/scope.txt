@@ -212,6 +212,5 @@
 -  .claude/*
 -  .github/FUNDING.yml
 -  CHANGELOG.md
--  CREDITS.md
 -  LICENSE*
 -  ungoogled-chromium

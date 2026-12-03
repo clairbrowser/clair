@@ -77,7 +77,7 @@ enum AboutLink: CaseIterable {
     switch self {
     case .chromium: URL(string: "https://www.chromium.org/")!
     case .chromiumCredits: URL(string: "chrome://credits/")!
-    case .otherCredits: URL(string: "https://github.com/clairbrowser/clair/blob/main/CREDITS.md")!
+    case .otherCredits: URL(string: "https://github.com/clairbrowser/clair/blob/main/README.md#license--branding")!
     case .license: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!
     }
   }

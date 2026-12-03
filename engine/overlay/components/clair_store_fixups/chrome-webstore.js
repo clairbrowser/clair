@@ -3,7 +3,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 //
-// Adapted from Helium's chrome-webstore.js; see CREDITS.md. Names Clair on the
+// Adapted from Helium's chrome-webstore.js. Names Clair on the
 // Chrome Web Store's install button and removes its prompts to switch to
 // Chrome. The store can change its markup at any time; if it does, these fail
 // open and installs keep working.
