@@ -27,8 +27,8 @@ How should checks, merges and releases be arranged so that a pull request gets i
 * Linux runners are plentiful, so anything that can run on Linux should.
 * The runtime suite must pass before a change reaches `main`, and no release ships without it.
 * Nobody should have to start a run by hand and wait for it before merging.
-* The self-hosted Mac must never run a pull request's code, and has no login session.
-* Release secrets must never reach a job that runs pull request code or third-party code.
+* No pull request may start a job on the self-hosted Mac, and its runner has no login session.
+* Release secrets must never be given to a job that runs pull request code or compiles third-party code.
 * No paid runners.
 
 ## Considered Options
@@ -61,7 +61,7 @@ The rules that make it work:
 * **Two tiers.** A pull request runs only the merge gate. When it is added to `main`'s merge queue, its merge group runs the gate again and then the quality checks, on the commit that will land, and merges only if they pass.
 * **Quality waits for the fast jobs.** In a merge group the suite starts only after the two macOS jobs of the gate have passed. A merge group then uses two macOS runners and afterwards three, never five, and one that fails the fast jobs runs no suite.
 * **One merge-queue entry is built at a time,** since each holds three macOS runners for about 25 minutes.
-* **Documentation-only changes use no Mac in the merge gate.** Lint, OpenSpec validation and the Changie check run on Linux, and `scripts/docs-only.sh` decides whether the gate's two macOS jobs run at all. In the merge queue such a change also skips the suite, as long as the commit before it has a passed quality run; when it has none, the suite runs.
+* **Documentation-only changes use no Mac in the merge gate.** Lint, OpenSpec validation and the Changie check run on Linux, and `scripts/docs-only.sh` decides whether the gate's two macOS jobs run at all. In the merge queue such a change also skips the suite when the lookup finds a passed run that covers the merge group's commit, which for a documentation-only change includes a pass on the commit before it. The suite runs when the lookup finds none, or fails.
 * **One required check.** GitHub counts a skipped required check as passed, so the `Merge gate` job is the only check `main`'s ruleset requires from GitHub Actions. It fails unless every other job passed or was skipped on purpose (`scripts/merge-gate.sh`).
 * **A passed run is reused.** A commit whose file tree already passed the suite, or that adds only documentation to one that did, doesn't run it again (`scripts/find-quality-pass.sh`). The run on each push to `main` and each release look for a pass the same way.
 * **Never add a macOS job or a test group.** With a limit of five, every extra one makes other work wait.
@@ -133,7 +133,7 @@ Split the suite over four or five runners to shorten each group.
 Use the Mac that builds the engine for the merge gate and the suite as well.
 
 * Good, because it has more cores and memory than a hosted runner and is not subject to the limit of five.
-* Bad, because it would run pull request code on the machine that holds the engine workspace and signs releases.
+* Bad, because it would let pull requests start jobs on the machine that holds the engine workspace and signs releases.
 * Bad, because the runtime suite drives the interface and needs a login session, which the runner's account doesn't have, and it deletes the current user's Clair data.
 * Bad, because it is one machine that is not always online, and a 4-hour engine build would block every check.
 
