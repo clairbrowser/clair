@@ -1,6 +1,6 @@
 # Keeps one engine update pull request open, from the branch engine-update,
 # for the newest ungoogled-chromium tag (automate-engine-updates D1 to D6). The
-# logic is in scripts/engine-update.sh. It acts as the engine update GitHub
+# logic is in scripts/engine/engine-update.sh. It acts as the engine update GitHub
 # App, because a pull request opened with a workflow's own token starts no
 # checks. It never starts an engine build or merges: the author does.
 #
@@ -81,4 +81,4 @@ jobs:
           BOT_NAME: ${{ steps.bot.outputs.name }}
           BOT_EMAIL: ${{ steps.bot.outputs.email }}
           TAKE_NEWEST: ${{ inputs.take-newest && 'true' || 'false' }}
-        run: ./scripts/engine-update.sh
+        run: ./scripts/engine/engine-update.sh

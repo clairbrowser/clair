@@ -1,7 +1,7 @@
 # Release notes and versioning. Each user-facing change adds a fragment with
 # `changie new`; the release workflow batches them into .changes/<version>.md,
 # which becomes the GitHub release body and, rendered to HTML by
-# scripts/render-notes.sh, the Sparkle update notes. See .changes/README.md.
+# scripts/release/render-notes.sh, the Sparkle update notes. See .changes/README.md.
 changesDir: .changes
 unreleasedDir: unreleased
 headerPath: header.tpl.md
@@ -13,7 +13,7 @@ versionHeaderPath: header.md
 versionFormat: '## {{.Version}} - {{.Time.Format "2006-01-02"}}'
 # Lines are grouped by kind, in the order of `kinds` below, with no heading.
 # Changie sorts by kind only when kindFormat is set, so it prints nothing
-# rather than being empty; scripts/tidy-notes.sh removes the blank lines Changie
+# rather than being empty; scripts/release/tidy-notes.sh removes the blank lines Changie
 # still writes before each kind.
 kindFormat: '{{/* group by kind, with no heading */}}'
 changeFormat: "- {{.Kind}}: {{.Body}}"

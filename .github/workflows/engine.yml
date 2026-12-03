@@ -115,8 +115,8 @@ jobs:
         with:
           path: ci-scripts
           sparse-checkout: |
-            scripts/engine-published.sh
-            scripts/macos-sdk.sh
+            scripts/engine/engine-published.sh
+            scripts/engine/macos-sdk.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -139,7 +139,7 @@ jobs:
             exit 1
           fi
           # Prints "macOS SDK <version>: <path>" in the log.
-          if ! sdk="$(ci-scripts/scripts/macos-sdk.sh "$major")"; then
+          if ! sdk="$(ci-scripts/scripts/engine/macos-sdk.sh "$major")"; then
             echo "::error::No macOS $major SDK is installed."
             exit 1
           fi
@@ -150,16 +150,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          key="$(./scripts/engine-key.sh)"
+          key="$(./scripts/engine/engine-key.sh)"
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "KEY=$key" >> "$GITHUB_ENV"
           echo "Engine key: $key"
           echo "::group::Manifest"
-          ./scripts/engine-key.sh --manifest
+          ./scripts/engine/engine-key.sh --manifest
           echo "::endgroup::"
           # A draft left by an earlier run reads as "not found" here, and the
           # publish job deletes it.
-          if ci-scripts/scripts/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
+          if ci-scripts/scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
             echo "::notice::chromium-engine-$key is already published in $ENGINE_REPO"
             echo "published=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -296,7 +296,7 @@ jobs:
 
       - name: Verify app identity
         if: ${{ steps.key.outputs.published != 'true' }}
-        run: ./scripts/verify-app.sh --engine build/src/out/Default/Clair.app
+        run: ./scripts/package/verify-app.sh --engine build/src/out/Default/Clair.app
 
       - name: Package the engine
         id: package
@@ -312,7 +312,7 @@ jobs:
           ditto -c -k --keepParent build/src/out/Default/Clair.app "$out/$zip"
           (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256")
           chromium="$(cat ungoogled-chromium/chromium_version.txt)"
-          ./scripts/engine-key.sh --manifest > "$RUNNER_TEMP/manifest.txt"
+          ./scripts/engine/engine-key.sh --manifest > "$RUNNER_TEMP/manifest.txt"
           jq -n \
             --arg key "$KEY" \
             --arg commit "$(git rev-parse HEAD)" \
@@ -406,7 +406,7 @@ jobs:
           ditto -x -k "$RUNNER_TEMP/engine/$zip" "$RUNNER_TEMP/engine-app"
 
       - name: Smoke test
-        run: ./.github/scripts/smoke-test.sh "$RUNNER_TEMP/engine-app/Clair.app"
+        run: ./scripts/engine/smoke-test.sh "$RUNNER_TEMP/engine-app/Clair.app"
 
   publish:
     # Hosted, and the only job that names the engine-publish environment, so
@@ -437,7 +437,7 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/engine-published.sh
+          sparse-checkout: scripts/engine/engine-published.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -477,7 +477,7 @@ jobs:
           # The App's token sees drafts, so a draft reads as one (3), not as
           # no release (1).
           published=0
-          ./scripts/engine-published.sh --repo "$ENGINE_REPO" "$KEY" || published=$?
+          ./scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$KEY" || published=$?
           case "$published" in
             0)
               echo "::notice::$tag is already published in $ENGINE_REPO"

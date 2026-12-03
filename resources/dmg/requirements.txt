@@ -1,5 +1,5 @@
 # dmgbuild and its two dependencies, for package.sh's DMG (style-release-dmg
-# design D1, D2). scripts/fetch-dmgbuild.sh installs exactly these wheels with
+# design D1, D2). scripts/package/fetch-dmgbuild.sh installs exactly these wheels with
 # pip --require-hashes --no-deps --only-binary :all:, so every dependency is
 # listed here and nothing else is resolved. Change versions only together with
 # their wheels' sha256 from PyPI.

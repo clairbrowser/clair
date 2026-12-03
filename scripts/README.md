@@ -1,0 +1,41 @@
+# Scripts
+
+Tooling for the product: the engine, packaging, releases and local development. Scripts for how the CI itself works are in [`.github/scripts/`](../.github/scripts/).
+
+## How to determine where a script should live
+
+Ask one question: is the script about how the CI itself works, or about the product, with CI merely being what runs it?
+
+- **About how the CI works** (what the merge gate counts as a pass, which quality run covers a commit, preparing or checking a runner): [`.github/scripts/`](../.github/scripts/).
+- **About the product** (computing the engine key, packaging the app, publishing a release): here, even when only a workflow runs it.
+
+Then, inside either folder:
+
+- Put the script in a group's folder when it belongs with the scripts there. Leave it at the top level when it doesn't: a folder for one script helps nobody.
+- Its test, `<name>.test.sh`, sits beside it.
+- A helper that only one Claude skill uses lives in that skill's folder, as `.claude/skills/clair-review/review.sh` does.
+- A script in `.github/scripts/` may call one here. A script here never calls one in `.github/scripts/`.
+- Add the script to its folder's `README.md`.
+
+## Groups
+
+| Folder                 | Purpose                                                                  |
+| ---------------------- | ------------------------------------------------------------------------ |
+| [`engine/`](engine/)   | the engine as a build product: its key, its published builds, its updates |
+| [`package/`](package/) | what `package.sh` needs, and the checks on what it makes                  |
+| [`release/`](release/) | the steps of a release, from the version number to the appcast            |
+| [`assets/`](assets/)   | rendering the committed artwork from its SVG sources                      |
+
+## Scripts at the top level
+
+| Script                       | Purpose                                                                                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run-local.sh`               | Packages the checkout's `ClairUI` against the published engine for its key and launches it with a throwaway profile. See `docs/building.md`.           |
+| `clean-code-sign-clones.sh`  | Deletes the code-sign clones Chromium leaves behind for a bundle ID. `run-local.sh`, the engine smoke test and the probe tooling call it.              |
+| `check-localization.sh`      | Checks that `ClairUI`'s text stays translatable. Run it after changing a string; the merge gate runs it too. See "Localization" in `docs/native-window.md`. |
+| `self-hosted-runner.sh`      | Sets up, checks and removes the self-hosted Mac runner's account and service. Run by hand on that Mac. See `docs/runner.md`.                          |
+| `make-test-appcast.sh`       | Adds a release to a local test appcast, signed with the test-only key. The runtime suite uses it. See `docs/updates.md`.                              |
+
+## Tests
+
+Each `<name>.test.sh` runs by itself, from any folder: `./scripts/run-local.test.sh`. The merge gate runs all of them (`ci.yml`).

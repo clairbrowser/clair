@@ -5,10 +5,10 @@
 # author's Mac, by engine.yml, which re-runs the engine check once it publishes
 # an engine.
 #
-# A documentation-only change (scripts/docs-only.sh) runs no macOS job: the
+# A documentation-only change (.github/scripts/merge-gate/docs-only.sh) runs no macOS job: the
 # lint job, on Linux, still validates its OpenSpec files and Changie fragments.
 # The Merge gate job passes only when every other job passed or was skipped for
-# that reason (scripts/merge-gate.sh), so it is the one check main's ruleset
+# that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
 # needs to require.
 name: CI
 
@@ -72,7 +72,7 @@ jobs:
             echo "::group::Changed files"
             cat "$RUNNER_TEMP/changed.txt"
             echo "::endgroup::"
-            if ./scripts/docs-only.sh <"$RUNNER_TEMP/changed.txt"; then
+            if ./.github/scripts/merge-gate/docs-only.sh <"$RUNNER_TEMP/changed.txt"; then
               docs_only=true
             fi
           else
@@ -134,7 +134,8 @@ jobs:
       - name: Lint shell scripts
         run: |
           shellcheck --version
-          shellcheck -S warning build.sh package.sh scripts/*.sh engine/steps/*.sh tests/runtime/*.sh tests/probe/*.sh tests/probe/tools/*.sh .github/scripts/*.sh
+          shellcheck -S warning build.sh package.sh scripts/*.sh scripts/*/*.sh engine/steps/*.sh tests/runtime/*.sh tests/probe/*.sh tests/probe/tools/*.sh \
+            .github/scripts/*.sh .github/scripts/*/*.sh .claude/skills/clair-review/*.sh
 
       - name: Lint workflows
         run: |
@@ -166,19 +167,19 @@ jobs:
           persist-credentials: false
 
       - name: Select Xcode
-        run: ./.github/scripts/select-xcode.sh
+        run: ./.github/scripts/runner/select-xcode.sh
 
       - name: Install tools
         run: brew install cmark-gfm librsvg
 
-      # scripts/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.10
-      # or later (scripts/fetch-dmgbuild.sh).
+      # scripts/package/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.10
+      # or later (scripts/package/fetch-dmgbuild.sh).
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
-      # scripts/release-preflight.test.sh batches real fragments.
+      # scripts/release/release-preflight.test.sh batches real fragments.
       - name: Install Changie
         uses: miniscruff/changie-action@v3
         with:
@@ -188,7 +189,7 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check -r resources/dmg/artwork-requirements.txt
 
       # Three at a time, the slowest first, each printed whole when it
-      # finishes (scripts/run-tests.sh). No two of them share a fixed path,
+      # finishes (.github/scripts/merge-gate/run-tests.sh). No two of them share a fixed path,
       # port, keychain item or mounted disk image. The two tests that run
       # actool run alone afterwards, as they used to run after package.test.sh:
       # Xcode's tools can start CoreSimulator, whose disk image service has
@@ -199,11 +200,12 @@ jobs:
         env:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
-          ./scripts/run-tests.sh --jobs 3 --timeout 600 \
-            --skip scripts/engine-update.test.sh --skip scripts/engine-update-status.test.sh \
+          ./.github/scripts/merge-gate/run-tests.sh --jobs 3 --timeout 600 \
+            --skip scripts/engine/engine-update.test.sh --skip .github/scripts/engine-update-status.test.sh \
             --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
-            scripts/package.test.sh scripts/engine-key.test.sh scripts/run-tests.test.sh scripts/verify-app.test.sh \
-            scripts/*.test.sh engine/steps/*.test.sh
+            scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
+            scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
+            .claude/skills/clair-review/*.test.sh engine/steps/*.test.sh
 
   # engine-update.yml and engine-update-status.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
@@ -223,9 +225,9 @@ jobs:
       - name: Run the tests
         run: |
           failures=0
-          for test in scripts/engine-update.test.sh scripts/engine-update-status.test.sh \
-            scripts/docs-only.test.sh scripts/merge-gate.test.sh scripts/find-quality-pass.test.sh \
-            scripts/engine-published.test.sh; do
+          for test in scripts/engine/engine-update.test.sh .github/scripts/engine-update-status.test.sh \
+            .github/scripts/merge-gate/docs-only.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
+            .github/scripts/quality/find-quality-pass.test.sh scripts/engine/engine-published.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done
@@ -244,7 +246,7 @@ jobs:
           persist-credentials: false
 
       - name: Select Xcode
-        run: ./.github/scripts/select-xcode.sh
+        run: ./.github/scripts/runner/select-xcode.sh
 
       - name: Check the project is in Xcode's JSON format
         run: |
@@ -312,7 +314,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: ci-scripts
-          sparse-checkout: scripts/engine-published.sh
+          sparse-checkout: scripts/engine/engine-published.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -322,11 +324,19 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           # Each commit's key comes from its own engine-key.sh, as engine.yml
-          # would compute it on that commit.
+          # would compute it on that commit. A commit from before the scripts
+          # were grouped has it in scripts/ itself.
+          engine_key() {
+            local dir="$1" script
+            shift
+            script="$dir/scripts/engine/engine-key.sh"
+            [[ -f "$script" ]] || script="$dir/scripts/engine-key.sh"
+            "$script" "$@" "$dir"
+          }
           base="$RUNNER_TEMP/base"
           git worktree add --detach --quiet "$base" "$BASE_SHA"
-          key="$(./scripts/engine-key.sh)"
-          base_key="$("$base/scripts/engine-key.sh" "$base")"
+          key="$(engine_key "$PWD")"
+          base_key="$(engine_key "$base")"
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "Engine key: $key (base: $base_key)"
           if [[ "$key" == "$base_key" ]]; then
@@ -334,7 +344,7 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "::group::Changed engine inputs"
-            diff <("$base/scripts/engine-key.sh" --manifest "$base") <(./scripts/engine-key.sh --manifest) || true
+            diff <(engine_key "$base" --manifest) <(engine_key "$PWD" --manifest) || true
             echo "::endgroup::"
           fi
 
@@ -347,7 +357,7 @@ jobs:
           KEY: ${{ steps.key.outputs.key }}
         run: |
           # If the lookup fails, the patch check runs as usual.
-          if ci-scripts/scripts/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
+          if ci-scripts/scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "chromium-engine-$KEY is published in $ENGINE_REPO, so the patch check isn't needed."
           else
@@ -379,7 +389,7 @@ jobs:
           python-version: "3.13"
 
       - name: Prepare runner
-        run: ./.github/scripts/prepare-runner.sh
+        run: ./.github/scripts/runner/prepare-runner.sh
 
       - name: Fetch and patch (patch-only mode)
         run: ./build.sh fetch prepare
@@ -400,7 +410,7 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/engine-published.sh
+          sparse-checkout: scripts/engine/engine-published.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -432,7 +442,7 @@ jobs:
             echo "::error::The patch check did not pass ($PATCH_RESULT); see its log."
             exit 1
           fi
-          if ./scripts/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
+          if ./scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
             echo "$tag is published in $ENGINE_REPO."
             exit 0
           fi
@@ -451,7 +461,7 @@ jobs:
   quality:
     # The quality checks, in the merge queue only: the merge group's commit is
     # what lands on main, so a pass here covers that commit, and the run for
-    # the push to main finds it (scripts/find-quality-pass.sh). Its own lookup
+    # the push to main finds it (.github/scripts/quality/find-quality-pass.sh). Its own lookup
     # skips the suite when a passed run already covers the commit, as for a
     # documentation-only merge group. It needs the engine check, because it
     # packages the engine that check found, and it waits for the two macOS
@@ -477,7 +487,7 @@ jobs:
   gate:
     # The one check main's ruleset needs to require. It runs whatever the other
     # jobs' results, and fails unless each passed, or was skipped where that is
-    # intended (scripts/merge-gate.sh): GitHub counts a skipped required check
+    # intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
     # as passed, so no job may pass the gate by being skipped after a failure.
     name: Merge gate
     needs: [changes, lint, scripts, linux-scripts, native, engine-check, quality]
@@ -488,7 +498,7 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/merge-gate.sh
+          sparse-checkout: .github/scripts/merge-gate/merge-gate.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -504,6 +514,6 @@ jobs:
           ENGINE_CHECK: ${{ needs.engine-check.result }}
           QUALITY: ${{ needs.quality.result }}
         run: |
-          ./scripts/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" \
+          ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" \
             changes="$CHANGES" lint="$LINT" scripts="$SCRIPTS" linux-scripts="$LINUX_SCRIPTS" \
             native="$NATIVE" engine-check="$ENGINE_CHECK" quality="$QUALITY"

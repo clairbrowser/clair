@@ -33,7 +33,7 @@
 // - Activation. ClairUI never activates the app or orders the window front;
 //   Chromium shows and activates its windows itself.
 //
-// It is an engine input (scripts/engine-key.sh): a change here needs a new
+// It is an engine input (scripts/engine/engine-key.sh): a change here needs a new
 // engine, so keep it small and add to it only what ClairUI needs.
 
 #ifndef CLAIR_NATIVE_CLAIR_HOST_H_

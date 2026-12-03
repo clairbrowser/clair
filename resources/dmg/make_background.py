@@ -15,7 +15,7 @@ the script refuses a field where black text falls below LABEL_CONTRAST.
 
 Needs fontTools and uharfbuzz (pip install fonttools uharfbuzz): HarfBuzz lays
 out the text with Inter's kerning, and fontTools draws the outlines. Render the
-result with scripts/render-dmg-background.sh.
+result with scripts/assets/render-dmg-background.sh.
 
 Usage: make_background.py [--out FILE] [--font-cache DIR]
 """
