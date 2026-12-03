@@ -16,7 +16,9 @@ layout="$root/resources/dmg/layout.json"
 
 failures=0
 workdir="$(mktemp -d)"
-trap 'rm -rf "$workdir"' EXIT
+# A DMG still attached, as when the test is stopped while it checks one.
+mounted=""
+trap '[[ -z "$mounted" ]] || hdiutil detach -quiet -force "$mounted"; rm -rf "$workdir"' EXIT
 
 check() {
   local description="$1" condition="$2"
@@ -354,6 +356,7 @@ read -r window_width window_height < <("$dmg_python" -I -c 'import json, sys; w 
 mount="$workdir/mount"
 mkdir "$mount"
 if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/Clair-0.1.0-arm64.dmg" 2>/dev/null; then
+  mounted="$mount"
   if [[ -d "$mount/Clair.app" && "$(readlink "$mount/Applications")" == /Applications ]] \
       && codesign --verify --strict "$mount/Clair.app" 2>/dev/null; then
     check "the DMG holds the signed Clair.app and an /Applications link" pass
@@ -401,6 +404,7 @@ if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/Clair-0.
     fi
   done
   hdiutil detach -quiet "$mount" || true
+  mounted=""
 else
   check "the DMG holds the signed Clair.app and an /Applications link" fail
   echo "         hdiutil couldn't mount it"
@@ -599,12 +603,14 @@ else
   check "staples the app and the DMG" fail
 fi
 if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/Clair-0.1.0-arm64.dmg" 2>/dev/null; then
+  mounted="$mount"
   if [[ "$(cat "$mount/Clair.app/Contents/CodeResources" 2>/dev/null)" == stapled ]]; then
     check "builds the DMG from the stapled app" pass
   else
     check "builds the DMG from the stapled app" fail
   fi
   hdiutil detach -quiet "$mount" || true
+  mounted=""
 else
   check "builds the DMG from the stapled app" fail
   echo "         hdiutil couldn't mount it"

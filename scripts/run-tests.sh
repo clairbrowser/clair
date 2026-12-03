@@ -78,8 +78,9 @@ done
 
 work="$(mktemp -d)"
 # The running tests, slot by slot: process ID (also its process group's ID),
-# name, log file and start time, and the time it was told to stop, if it was.
-run_pid=() run_name=() run_log=() run_start=() run_stopped=()
+# name, log file and start time, the time it was told to stop, if it was, and
+# the processes it had started by then.
+run_pid=() run_name=() run_log=() run_start=() run_stopped=() run_tree=()
 started=0 active=0 passed=0
 failed=()
 
@@ -92,16 +93,27 @@ descendants() {
   done
 }
 
-# kill_group <pgid>: kills a test's process group and every process descended
-# from one in it, even in a group of its own, such as the tests of a
-# run-tests.sh that the test runs.
-kill_group() {
-  local member processes=""
+# tree <pgid>: the processes in a test's process group and those descended
+# from them, even in a group of their own, such as the tests of a run-tests.sh
+# that the test runs.
+tree() {
+  local member
   for member in $(pgrep -g "$1" || true); do
-    processes+=" $member $(descendants "$member" | tr '\n' ' ')"
+    echo "$member"
+    descendants "$member"
   done
-  # shellcheck disable=SC2086 # a list of process IDs
-  kill -KILL -- "-$1" $processes 2>/dev/null || true
+}
+
+# kill_group <pgid> [<pid>...]: kills a test's process group, the tree, and
+# the given processes with any group each leads: those the test had started
+# when it was told to stop, which may since have lost their parent.
+kill_group() {
+  local pid
+  for pid in $(tree "$1") "${@:2}"; do
+    kill -KILL -- "-$pid" 2>/dev/null || true
+    kill -KILL "$pid" 2>/dev/null || true
+  done
+  kill -KILL -- "-$1" 2>/dev/null || true
 }
 
 # On the way out, stops every test still running and what it started: first
@@ -147,6 +159,7 @@ start() {
   run_log[slot]="$log"
   run_start[slot]=$SECONDS
   run_stopped[slot]=""
+  run_tree[slot]=""
   active=$((active + 1))
 }
 
@@ -155,7 +168,8 @@ finish() {
   local slot="$1" pid="${run_pid[$1]}" test="${run_name[$1]}" status=0 result elapsed
   wait "$pid" 2>/dev/null || status=$?
   # Whatever the test left running goes with it.
-  kill_group "$pid"
+  # shellcheck disable=SC2086 # a list of process IDs
+  kill_group "$pid" ${run_tree[$slot]}
   elapsed=$((SECONDS - run_start[slot]))
   if [[ -n "${run_stopped[$slot]}" ]]; then
     result="TIMED OUT after ${timeout}s"
@@ -188,10 +202,12 @@ poll() {
     if ! kill -0 "${run_pid[$i]}" 2>/dev/null; then
       finish "$i"
     elif [[ -z "${run_stopped[$i]}" ]] && (( now - run_start[i] >= timeout )); then
+      run_tree[i]="$(tree "${run_pid[$i]}" | tr '\n' ' ')"
       kill -TERM -- "-${run_pid[$i]}" 2>/dev/null || true
       run_stopped[i]=$now
     elif [[ -n "${run_stopped[$i]}" ]] && (( now - run_stopped[i] >= grace )); then
-      kill_group "${run_pid[$i]}"
+      # shellcheck disable=SC2086 # a list of process IDs
+      kill_group "${run_pid[$i]}" ${run_tree[$i]}
     fi
   done
   if (( now - last_status >= status_interval )); then

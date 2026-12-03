@@ -161,6 +161,28 @@ else
   [[ -z "$child" ]] || kill "$child" 2>/dev/null
 fi
 
+# A test that starts a worker in a process group of its own and exits when
+# told to stop, leaving the worker without its parent.
+cat >"$work/detach" <<EOF
+#!/bin/bash
+set -m
+sleep 300 &
+echo \$! >"$work/detach-worker"
+set +m
+wait
+EOF
+chmod +x "$work/detach"
+rm -f "$work/detach-worker"
+RUN_TESTS_GRACE=1 run --timeout 1 detach
+worker="$(cat "$work/detach-worker" 2>/dev/null)"
+sleep 0.5
+if (( status == 1 )) && [[ -n "$worker" ]] && ! kill -0 "$worker" 2>/dev/null; then
+  check "stops a worker in its own group that the timed-out test left behind" pass
+else
+  check "stops a worker in its own group that the timed-out test left behind" fail
+  [[ -z "$worker" ]] || kill "$worker" 2>/dev/null
+fi
+
 # Stopped itself, it stops the tests it runs and what they started.
 rm -f "$work/hang-child"
 : >"$events"
