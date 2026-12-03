@@ -106,6 +106,20 @@ jobs:
           # build/ is the persistent engine workspace (D11).
           clean: false
 
+      # The scripts that pick the SDK and look for a published engine, from
+      # this workflow's own commit, as the steps that call them are: the branch
+      # it builds can predate them. In a folder of their own, beside build/,
+      # which this checkout doesn't touch.
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@v7
+        with:
+          path: ci-scripts
+          sparse-checkout: |
+            scripts/engine-published.sh
+            scripts/macos-sdk.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Use Homebrew's tools first
         # Python 3.13 comes last, so it goes first on PATH: gsutil, which
         # gclient runs, supports only Python 3.9 to 3.14 (design Risks).
@@ -124,22 +138,12 @@ jobs:
             echo "::error::engine/macos-sdk-major holds no version: $major"
             exit 1
           fi
-          best="" best_version=""
-          for sdk in "$(xcode-select -p)"/Platforms/MacOSX.platform/Developer/SDKs/MacOSX*.sdk \
-                     /Library/Developer/CommandLineTools/SDKs/MacOSX*.sdk; do
-            [[ -d "$sdk" && ! -L "$sdk" ]] || continue
-            version="$(/usr/libexec/PlistBuddy -c 'Print :Version' "$sdk/SDKSettings.plist" 2>/dev/null)" || continue
-            [[ "$version" =~ ^$major\.[0-9]+(\.[0-9]+)?$ ]] || continue
-            if [[ -z "$best" ]] || [[ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -1)" == "$version" ]]; then
-              best="$sdk" best_version="$version"
-            fi
-          done
-          if [[ -z "$best" ]]; then
+          # Prints "macOS SDK <version>: <path>" in the log.
+          if ! sdk="$(ci-scripts/scripts/macos-sdk.sh "$major")"; then
             echo "::error::No macOS $major SDK is installed."
             exit 1
           fi
-          echo "macOS SDK $best_version: $best"
-          echo "MACOS_SDK=$best" >> "$GITHUB_ENV"
+          echo "MACOS_SDK=$sdk" >> "$GITHUB_ENV"
 
       - name: Work out the engine key
         id: key
@@ -155,8 +159,7 @@ jobs:
           echo "::endgroup::"
           # A draft left by an earlier run reads as "not found" here, and the
           # publish job deletes it.
-          draft="$(gh release view "chromium-engine-$key" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
+          if ci-scripts/scripts/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
             echo "::notice::chromium-engine-$key is already published in $ENGINE_REPO"
             echo "published=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -430,6 +433,14 @@ jobs:
             exit 1
           fi
 
+      # This workflow's commit, for the lookup script.
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/engine-published.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Download the package
         uses: actions/download-artifact@v7
         with:
@@ -463,15 +474,20 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           tag="chromium-engine-$KEY"
-          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
-            echo "::notice::$tag is already published in $ENGINE_REPO"
-            exit 0
-          fi
-          if [[ "$draft" == true ]]; then
-            echo "Deleting the draft left by an earlier run"
-            gh release delete "$tag" --repo "$ENGINE_REPO" --yes
-          fi
+          # The App's token sees drafts, so a draft reads as one (3), not as
+          # no release (1).
+          published=0
+          ./scripts/engine-published.sh --repo "$ENGINE_REPO" "$KEY" || published=$?
+          case "$published" in
+            0)
+              echo "::notice::$tag is already published in $ENGINE_REPO"
+              exit 0 ;;
+            3)
+              echo "Deleting the draft left by an earlier run"
+              gh release delete "$tag" --repo "$ENGINE_REPO" --yes ;;
+            1) ;;
+            *) exit 1 ;;
+          esac
           # The tag points at clairbrowser/engine's own branch, since the
           # source commit isn't there: the notes and engine.json name it.
           notes="Build artifact for Clair's app builds, not for users. Engine key \`$KEY\`, built from [$GITHUB_REPOSITORY]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)'s branch \`$BRANCH\` at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$COMMIT."

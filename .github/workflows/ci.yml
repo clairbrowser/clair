@@ -207,9 +207,9 @@ jobs:
 
   # engine-update.yml and engine-update-status.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
-  # there, as do those of the scripts this workflow's and quality.yml's Linux
-  # jobs run, the Merge gate's own among them. It runs on every event, even
-  # for a documentation-only change.
+  # there, as do those of the scripts that Linux jobs of this workflow,
+  # quality.yml and engine.yml run, the Merge gate's own among them. It runs
+  # on every event, even for a documentation-only change.
   linux-scripts:
     name: Linux script tests
     runs-on: ubuntu-latest
@@ -224,7 +224,8 @@ jobs:
         run: |
           failures=0
           for test in scripts/engine-update.test.sh scripts/engine-update-status.test.sh \
-            scripts/docs-only.test.sh scripts/merge-gate.test.sh scripts/find-quality-pass.test.sh; do
+            scripts/docs-only.test.sh scripts/merge-gate.test.sh scripts/find-quality-pass.test.sh \
+            scripts/engine-published.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done
@@ -305,6 +306,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The lookup script from this workflow's own commit: a pull request's
+      # branch can predate it.
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@v7
+        with:
+          path: ci-scripts
+          sparse-checkout: scripts/engine-published.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Compare with the base
         id: key
         env:
@@ -336,8 +347,7 @@ jobs:
           KEY: ${{ steps.key.outputs.key }}
         run: |
           # If the lookup fails, the patch check runs as usual.
-          draft="$(gh release view "chromium-engine-$KEY" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
+          if ci-scripts/scripts/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "chromium-engine-$KEY is published in $ENGINE_REPO, so the patch check isn't needed."
           else
@@ -387,6 +397,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/engine-published.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Check the engine
         env:
           GH_TOKEN: ${{ github.token }}
@@ -415,8 +432,7 @@ jobs:
             echo "::error::The patch check did not pass ($PATCH_RESULT); see its log."
             exit 1
           fi
-          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
+          if ./scripts/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
             echo "$tag is published in $ENGINE_REPO."
             exit 0
           fi

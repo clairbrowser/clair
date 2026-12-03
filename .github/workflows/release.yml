@@ -100,9 +100,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           key="$(./scripts/engine-key.sh)"
-          draft="$(gh release view "chromium-engine-$key" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
           published=false
-          [[ "$draft" != false ]] || published=true
+          if ./scripts/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
+            published=true
+          fi
           echo "Engine $key published in $ENGINE_REPO: $published"
           {
             echo "key=$key"
@@ -216,10 +217,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          mkdir -p "$ENGINE_DIR"
-          gh release download "chromium-engine-$KEY" --repo "$ENGINE_REPO" --dir "$ENGINE_DIR"
-          (cd "$ENGINE_DIR" && shasum -a 256 -c "Clair-Chromium-Engine-$KEY-arm64.zip.sha256")
+        run: ./scripts/download-engine.sh --repo "$ENGINE_REPO" "$KEY" "$ENGINE_DIR"
 
       # package.sh would install it too; as its own step, a PyPI or Python
       # failure shows here. Homebrew's python3, from PATH, is 3.10 or later.
