@@ -1,5 +1,21 @@
 # Clair
 
+## Repository layout
+
+| Directory          | Purpose                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| .changes           | release notes, as Changie fragments                                                    |
+| .sparkle           | the appcast that installed copies read for updates                                     |
+| docs               | building, releasing and operations documentation, and architecture decision records    |
+| engine             | what the build adds to ungoogled-chromium: patches, new source files, flags and steps  |
+| native             | the native interface, ClairUI, and its contract with Chromium                          |
+| openspec           | specs and change proposals that plan the work                                          |
+| resources          | icon and logos, disk image layout and signing entitlements                             |
+| scripts            | build, release, CI and development tooling, with tests                                 |
+| tests              | the runtime suite, and tooling for driving Clair and Arc side by side                  |
+
+Decisions that shape how Clair is built and checked are recorded in [`docs/adr/`](docs/adr/).
+
 ## License & Branding
 
 The source code of Clair is licensed under the [GNU General Public License v3.0](LICENSE), unless stated otherwise.

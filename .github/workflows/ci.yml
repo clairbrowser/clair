@@ -2,7 +2,7 @@
 # merge queue: script tests, lint, the native layer's build and unit tests, the
 # engine check, and, in the merge queue only, the quality checks (change 1
 # design D12; run-quality-in-merge-queue). The engine is built only on the
-# owner's Mac, by engine.yml, which re-runs the engine check once it publishes
+# author's Mac, by engine.yml, which re-runs the engine check once it publishes
 # an engine.
 #
 # A documentation-only change (scripts/docs-only.sh) runs no macOS job: the
@@ -414,7 +414,7 @@ jobs:
             exit 0
           fi
           if [[ "$EVENT" == merge_group ]]; then
-            echo "::error::$tag is not published in $ENGINE_REPO. This merge group changes the engine, so it can't merge until the owner builds it: merge main into the pull request's branch, then run gh workflow run engine.yml -f ref=<that branch>, and queue the pull request again."
+            echo "::error::$tag is not published in $ENGINE_REPO. This merge group changes the engine, so it can't merge until the author builds it: merge main into the pull request's branch, then run gh workflow run engine.yml -f ref=<that branch>, and queue the pull request again."
             exit 1
           fi
           if [[ "$FORK" == true ]]; then
@@ -422,7 +422,7 @@ jobs:
           else
             how="gh workflow run engine.yml -f ref=$BRANCH"
           fi
-          echo "::error::$tag is not published in $ENGINE_REPO. This pull request changes the engine, so it can't merge until the owner builds it: $how"
+          echo "::error::$tag is not published in $ENGINE_REPO. This pull request changes the engine, so it can't merge until the author builds it: $how"
           exit 1
 
   quality:

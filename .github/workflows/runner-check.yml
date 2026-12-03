@@ -1,4 +1,4 @@
-# Checks the owner's self-hosted Mac (task 7.0): toolchain versions, free disk
+# Checks the author's self-hosted Mac (task 7.0): toolchain versions, free disk
 # space, and that the runner's folder is kept out of Time Machine and
 # Spotlight. Start it by hand with `gh workflow run runner-check.yml`.
 name: Runner check
@@ -39,7 +39,7 @@ jobs:
           echo "Memory: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
           echo "User: $(whoami)"
           # The runner runs as its own standard account, whose primary group
-          # isn't staff, so jobs can't read the owner's files (docs/runner.md).
+          # isn't staff, so jobs can't read the author's files (docs/runner.md).
           groups="$(id -Gn)"
           echo "Groups: $groups"
           for group in admin staff; do
@@ -108,7 +108,7 @@ jobs:
           fi
           # The commands the engine and release jobs call by name. The runner's
           # PATH is fixed (scripts/self-hosted-runner.sh), so a tool that only
-          # the owner's own PATH has isn't found here.
+          # the author's own PATH has isn't found here.
           for tool in gh jq go ninja esbuild cmark-gfm; do
             command -v "$tool" || fail "$tool is not on the runner's PATH ($PATH)"
           done

@@ -1,4 +1,4 @@
-# Builds Clair's engine, the patched Chromium, on the owner's Mac and publishes
+# Builds Clair's engine, the patched Chromium, on the author's Mac and publishes
 # it to clairbrowser/engine as the prerelease chromium-engine-<key> (change 1
 # design D10, D11; move-engines-to-own-repo D2, D3). Started by hand:
 # gh workflow run engine.yml -f ref=<branch>, or by a release that has no engine
