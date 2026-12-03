@@ -22,7 +22,7 @@ Where and when should Chromium be compiled, so that a change that leaves the eng
 * A fix to a patch should rebuild in minutes, not hours.
 * No paid runners.
 * A job that compiles third-party code must not see the author's files and must be given no release secrets.
-* No pull request may start a job on the machine that builds the engine. A branch is built there only when someone with write access starts the build by hand.
+* No pull request may start a job on the machine that builds the engine. A build starts there only when someone with write access starts one.
 * `main` must always have an engine to package and test.
 
 ## Considered Options
@@ -39,10 +39,10 @@ Chosen option: "Compile on a self-hosted Mac and publish one prebuilt engine per
 How it works:
 
 * **Engine key.** `scripts/engine-key.sh` hashes every engine input (the ungoogled-chromium pin, `build.sh`, `engine/`, `native/ClairHost.h` and the compiled-in branding) into a 16-character key. Clair's version and build number are not inputs, so an engine is reused across commits and releases.
-* **One engine per key.** `engine.yml` builds the engine only on the self-hosted Mac (label `clair-release`, an M1 Pro with 32 GB), only when the author starts it by hand, and it is published as `chromium-engine-<key>` in the repository `clairbrowser/engine`. Everything else downloads that engine and never compiles Chromium.
+* **One engine per key.** `engine.yml` builds the engine only on the self-hosted Mac (label `clair-release`, an M1 Pro with 32 GB), only when the author starts it, and it is published as `chromium-engine-<key>` in the repository `clairbrowser/engine`. The author starts a build in one of two ways: by running `engine.yml` by hand for a branch, or by starting a release from `main`, which builds the engine first when that commit's engine isn't published. Everything else downloads the engine and never compiles Chromium.
 * **A workspace that persists.** The Mac keeps its source tree and build output between runs, so a patch fix recompiles only what changed.
 * **The Mac only builds.** It hands the packaged engine to GitHub-hosted jobs: a hosted Mac smoke-tests it, because the runner has no login session and Chromium needs one, and a hosted Linux job publishes it as a GitHub App that can write only to `clairbrowser/engine`.
-* **An isolated runner.** The runner is its own standard account, `clair-runner`, started at boot by a LaunchDaemon. It can't read the author's files. No workflow that a pull request triggers targets it, and `engine.yml` refuses pull request refs, so code from a fork never runs there. A branch of this repository, including one with an open pull request, is built there only when someone with write access starts `engine.yml` for it by hand. The release jobs and `release-secrets-check.yml` run on the same Mac under the same account, and only they are given the release secrets, through the `release` environment.
+* **An isolated runner.** The runner is its own standard account, `clair-runner`, started at boot by a LaunchDaemon. It can't read the author's files. No workflow that a pull request triggers targets it, and `engine.yml` builds only branches of this repository and refuses pull request refs. The rule is about what can start a build, not where the code came from: a branch with an open pull request, or one that carries a fork's commits, is built there once someone with write access starts a build for it. The release jobs and `release-secrets-check.yml` run on the same Mac under the same account, and only they are given the release secrets, through the `release` environment.
 * **Engine changes wait for their engine.** A pull request that changes the engine key passes its engine check only once that engine is published. Until then a patch check on a hosted Mac fetches the source and applies every patch, without compiling, so a patch that no longer applies is named in about 20 minutes.
 * **Engine updates are proposed, not built, automatically.** A scheduled workflow keeps one pull request open for the newest ungoogled-chromium tag. Starting its build stays the author's decision.
 

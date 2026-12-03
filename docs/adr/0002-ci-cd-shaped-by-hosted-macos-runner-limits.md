@@ -47,7 +47,7 @@ The pipeline as it stands:
 
 | Work | Runs on | Started by |
 |---|---|---|
-| Engine build (`engine.yml`, see ADR 0001) | Self-hosted Mac | The author, by hand |
+| Engine build (`engine.yml`, see ADR 0001) | Self-hosted Mac | The author, by hand, or a release whose commit has no published engine |
 | Engine smoke test and publishing | Hosted Mac, then Linux as a GitHub App | The engine build |
 | Merge gate: `Lint`, `Changes`, engine check, `Merge gate` (`ci.yml`) | Linux | Every pull request, merge group and push to `main` |
 | Merge gate: script tests, native layer build and unit tests | Hosted Mac, 2 jobs | The same, unless the change is documentation-only |
