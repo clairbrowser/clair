@@ -111,8 +111,16 @@ mkdir -p "$out"
 build_tools
 
 # --- preferences and sound ---------------------------------------------------------
+# One run at a time: a second would save the first's test preferences as the
+# owner's.
+lock="$out/lock"
+if [[ -f "$lock" ]] && kill -0 "$(cat "$lock")" 2>/dev/null; then
+  die "another compare.sh runs, with the process ID $(cat "$lock")"
+fi
+echo $$ >"$lock"
 saved="$out/defaults.plist"
-defaults export "$clair_id" "$saved"
+defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
+plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
 dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
 set_dark() {
   osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"
@@ -121,8 +129,14 @@ muted="$(osascript -e 'output muted of (get volume settings)')"
 put_back() {
   "$probe_dir/probe.sh" stop || true
   quit_test_clair
-  defaults delete "$clair_id" >/dev/null 2>&1 || true
-  defaults import "$clair_id" "$saved" || echo "compare.sh: Clair's preferences are saved in $saved" >&2
+  "$probe_dir/serve.sh" stop || true
+  # import adds to what's there, so the domain is emptied first, once the
+  # saved copy is known to read.
+  if plutil -lint -s "$saved"; then
+    defaults delete "$clair_id" >/dev/null 2>&1 || true
+    defaults import "$clair_id" "$saved" || echo "compare.sh: Clair's preferences are saved in $saved" >&2
+  fi
+  rm -f "$lock"
   osascript -e "set volume output muted $muted" || true
   set_dark "$dark" || true
 }
@@ -391,7 +405,10 @@ compare() {
       found=1
       break
     fi
-    if [[ -z "$best" || "${result%% *}" -lt "${best%% *}" ]] 2>/dev/null; then best="$result"; fi
+    # A result that counts pixels beats one that says the sizes differ.
+    if [[ -z "$best" ]] || [[ "$result" != size* && ("$best" == size* || "${result%% *}" -lt "${best%% *}") ]]; then
+      best="$result"
+    fi
   done
   if [[ -z "$found" ]]; then
     differences=$((differences + 1))

@@ -95,7 +95,12 @@ class IconButtonView: NSControl {
   override var mouseDownCanMoveWindow: Bool { false }
 
   override var isEnabled: Bool {
-    didSet { if isEnabled != oldValue { updateLook() } }
+    didSet {
+      guard isEnabled != oldValue else { return }
+      // A press that began before the button went off does nothing.
+      if !isEnabled { isPressed = false }
+      updateLook()
+    }
   }
 
   /// The glyph's grey, dimmed while disabled or in a window that isn't key.
@@ -215,11 +220,11 @@ class IconButtonView: NSControl {
   }
 
   override func mouseDragged(with event: NSEvent) {
-    isPressed = contains(event)
+    isPressed = isEnabled && contains(event)
   }
 
   override func mouseUp(with event: NSEvent) {
-    let clicked = isPressed && contains(event)
+    let clicked = isEnabled && isPressed && contains(event)
     isPressed = false
     if clicked { onClick() }
   }

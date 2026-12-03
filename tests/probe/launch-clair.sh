@@ -7,7 +7,7 @@
 #                   [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
 #                   [--app <path>] [url]...
 #
-# --app launches an already packaged Clair instead of packaging the checkout's. --keep-profile relaunches on the profile the last launch used, as a quit
+# --app launches a Clair already packaged under build/probe/ instead of packaging the checkout's. --keep-profile relaunches on the profile the last launch used, as a quit
 # and relaunch would, instead of a fresh one; the packaged app is reused when
 # the checkout's engine key hasn't changed. --port opens the DevTools protocol on that port. --flag passes a switch to
 # Chromium, such as --flag --extension-mime-request-handling=always-prompt-for-install. --env sets an environment
@@ -43,8 +43,11 @@ while (($# > 0)); do
     --keep-profile) keep=1; shift ;;
     --app)
       [[ -x "${2-}/Contents/MacOS/Clair" ]] || die "--app needs a packaged Clair.app"
-      app="$(cd "$2" && pwd -P)"; shift 2 ;;
-    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--language/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+      app="$(cd "$2" && pwd -P)"
+      # A test copy is quit by its path, so it's never one the owner runs.
+      [[ "$app" == "$(cd "$work" && pwd -P)"/* ]] || die "--app takes a Clair packaged under $work"
+      shift 2 ;;
+    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--app/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
     *) urls+=("$1"); shift ;;
   esac
 done

@@ -183,6 +183,17 @@ struct IconButtonViewTests {
     #expect(log.clicks == 0)
   }
 
+  @Test func aPressEndsAsTheButtonGoesOff() throws {
+    let button = button()
+    button.mouseDown(with: try event(.leftMouseDown, at: NSPoint(x: 10, y: 10)))
+    button.isEnabled = false
+    #expect(!button.isPressed)
+    button.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: 12, y: 10)))
+    #expect(!button.isPressed)
+    button.mouseUp(with: try event(.leftMouseUp, at: NSPoint(x: 12, y: 10)))
+    #expect(log.clicks == 0)
+  }
+
   @Test func aDisabledButtonLetsClicksThrough() {
     let button = button()
     #expect(button.hitTest(NSPoint(x: 10, y: 10)) === button)
