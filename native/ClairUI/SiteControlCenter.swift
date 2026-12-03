@@ -132,7 +132,7 @@ struct SiteControlCenter: View {
           comment: """
             Tooltip of the … button in the Site Control Center, which opens a menu of extension and site settings.
             """),
-        cornerRadius: IconButtonSize.regular / 2
+        cornerRadius: Metrics.IconButton.regular / 2
       ) {
         Button(
           String(
@@ -152,7 +152,7 @@ struct SiteControlCenter: View {
         ) { open(SiteControlCenterLink.siteSettings) }
       } label: {
         SymbolGlyph(systemImage: "ellipsis")
-          .frame(width: IconButtonSize.regular, height: IconButtonSize.regular)
+          .frame(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular)
           .background(tileFill(colorScheme, false), in: .circle)
       }
       .accessibilityIdentifier("clair.siteControlsMore")

@@ -44,7 +44,8 @@ tests/probe/serve.sh stop
 ```
 
 - `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
-  [--language <id>[,<id>]...] [--double-strings] [url]`
+  [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
+  [--app <path>] [url]...`
   packages the checkout's ClairUI into `build/probe/clair/` and launches it
   with a fresh throwaway profile and the mock keychain, then prints its
   windows. It runs in English with the United States region, whatever the
@@ -61,6 +62,8 @@ tests/probe/serve.sh stop
   Clair, such as `CLAIR_TEST_FEED_URL` for a local appcast
   (`docs/updates.md`). Launching again quits the previous test copy, and the
   probe stops with it: start the probe again.
+  `--app <path>` launches an already packaged Clair, and several URLs open as
+  that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches
   it to the app (Arc, `company.thebrowser.Browser`, by default). For Clair it
   insists that the test copy runs. It also unregisters every other copy of
@@ -141,6 +144,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   centres instead), and `measure`:
   - `pixel`, `line` (every pixel along a row or column, for profiles such as a
     shadow's falloff), `bbox`, `runs` on one image;
+  - `diff` on two images: how many pixels differ, by how much at most, and
+    where;
   - `track` (a bounding box per frame), `lum` (the darkest pixel in a
     rectangle per frame) and `match` (where each frame sits between two
     templates, such as reload and stop) over a recording, printing only
@@ -170,6 +175,40 @@ These come from the add-peek change (its design.md has the numbers):
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
+
+## Comparing two builds
+
+```
+tests/probe/compare.sh                          # main against the checkout
+tests/probe/compare.sh --head main              # main against itself: the noise
+tests/probe/compare.sh --modes light --states rest,hover-tab --keep-base
+```
+
+`compare.sh` proves that a change moved nothing in the sidebar
+(migrate-sidebar-to-appkit D23). It builds both sides (a ref in a worktree
+under `build/probe/compare/`, or the checkout with its uncommitted changes),
+puts each in `sidebar-state.sh`'s state, captures it at rest, hovered,
+pressed, with menus open, not key, and so on (`--list`), in Light Mode, Dark
+Mode and with a narrow sidebar, and compares the captures with
+`measure diff` and the accessibility elements with their frames. It prints
+what differs and exits 1 when anything does. The whole list takes about 25
+minutes, `--keep-base` about half that.
+
+- **Leave the Mac alone while it runs.** It moves the real pointer and
+  activates Finder, and the sidebar shows what moves behind its window.
+- **A new state** is a line in `compare.sh`'s `states` and, if needed, a
+  function beside the others. Each ends as it began, with the pointer away.
+- **A pixel may differ by 2 of 255** between two captures of the same thing,
+  which the tool allows. What blinks, such as a caret, is captured twice.
+- **Animations aren't compared:** record them (`record.sh`).
+- **`sidebar-state.sh`** also works alone, to look at a build in that state by
+  hand. It seeds Local State (`clair.spaces`, `clair.pins`) in the throwaway
+  profile, and makes the rename and the Today split by driving Clair, then
+  relaunches it: after a rename in place, `main`'s sidebar stops showing hover
+  until Clair is activated again, which also makes `rename` the last state.
+- **Sound** goes to no device (`--disable-audio-output`): a real one makes
+  macOS ask whether Clair may use the microphone, for each new build. A tab
+  that never showed loads no sound, so the state shows it once.
 
 ## Traps
 

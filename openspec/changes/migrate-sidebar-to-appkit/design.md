@@ -259,15 +259,28 @@ New files go in `native/ClairUI/` beside the others, with no new folder, and non
 - **Observation.** A view reads the model in one `update()` and is called again when what it read changes, with `withObservationTracking` re-armed after each change, as `BrowserRootView.observeModel` does. A helper holds the re-arming, coalesces changes into one update per run loop turn, and stops when the view leaves its window.
 - **Colors.** `SidebarFill`, `PinFill` and `IconColor` gain `NSColor` forms that resolve for a view's `effectiveAppearance`, with the same values; views redraw in `viewDidChangeEffectiveAppearance`. The SwiftUI forms stay while SwiftUI views use them.
 - **Metrics.** The constants the views share (`TabRow.pitch`, `TabRow.pillHeight`, the insets, `FolderRow.indent`, `SpaceHeaderView.height`…) move to one namespace that both the SwiftUI views that remain and the AppKit ones read.
-- **Hover.** A tracking-area helper that reports the pointer entering and leaving, and drops the hover when the view moves from under a resting pointer or its window stops being key.
+- **Hover.** A tracking-area helper that reports the pointer entering and leaving, and drops the hover when the view moves from under a resting pointer or its window stops being key. The icon buttons keep theirs without key, as the SwiftUI ones did.
 - **Buttons.** `IconButtonView`, an `NSControl` with `IconButton`'s sizes, chrome, glyph weights, hover and pressed states and dimming while the window isn't key; a menu button form for `IconMenu`.
-- **Text.** Labels are `NSTextField`s that truncate at the tail, in the system font at the sizes the SwiftUI views use.
+- **Text.** Labels are `NSTextField`s that truncate at the tail, in the system font at the sizes the SwiftUI views use, with a cell that draws from the frame's edge.
 - **Menus.** `RowClickCatcher.CatcherView.menu(_:target:)` becomes a builder any view can call from `menu(for:)`, and `RowClickCatcher.Item` its item type, under a name that isn't a row's. The catcher itself stays for the SwiftUI views that use it.
 - **Tooltips.** `TooltipCenter` gains an entry for an `NSView`, with the text, the shortcut and the delay `.tooltip` takes.
 - **Accessibility.** Each view sets the identifier, label, role and selected state its SwiftUI form has. The identifiers are the 55 or so the sidebar's files set today (`clair.tabRow`, `clair.spaceHeader`, `clair.urlField`…); D23's comparison lists them.
 - **SwiftUI wrappers.** An AppKit control that a SwiftUI view still uses gets an `NSViewRepresentable` under the SwiftUI view's old name, so its call sites don't change. Each wrapper says which SwiftUI parent keeps it alive, and goes when that parent is rewritten.
 
-The Xcode project lists no source file by name, so a new file needs no project edit; task 8.1 confirms it with the first file.
+The Xcode project lists no source file by name, so a new file needs no project edit; task 8.1 confirmed it with the first file.
+
+*As built (tasks 8.1 to 8.4):* `ViewObservation`, `Fills`, `Metrics`, `HoverTracker`, `TextLabel`, `MenuBuilder` and `IconButtonView`, one file each. What they found:
+
+- **A view's `visibleRect` reaches beyond a view that doesn't clip,** and a tracking area with `inVisibleRect` with it, so `HoverTracker` tracks the view's bounds within it. Its handlers need the Objective-C names `mouseEntered:` and `mouseExited:`.
+- **`withAlphaComponent` on a system color keeps it as it is in the appearance current at the call,** so the fills resolve it in the provider of a dynamic color. `Color.primary.opacity(x)` is the label color with its own alpha times `x`. `IconColor` only ever gave `NSColor`s and needed no new form.
+- **A label draws as SwiftUI's `Text`, with no offset:** pixel for pixel in the fonts and weights the sidebar uses, truncated or not, in Light and Dark Mode, but for an emoji, which sits a fraction of a pixel away.
+- **A symbol's `size` is rounded up to whole points,** so `IconButtonView` centers it by its alignment rectangle's width. AppKit smooths a symbol's edges a little differently from SwiftUI, however it's drawn: by at most 34 of 255 on a few pixels of some glyphs.
+- **A disabled SwiftUI plain button is drawn at half opacity, on top of its gray, and a pressed one at 0.75 with its background;** the hover stays during a press that leaves the button.
+- **A wrapped button's label that isn't a symbol** (the reload crossfade, the downloads ring, the speaker, an extension's icon) is hosted in the button until its phase. `IconMenu`'s SwiftUI items open as an `NSHostingMenu`. A hosted label rounds to whole pixels for itself, so it can sit half a point off where its button starts on a half point: the speaker, in some rows (until phase 3), and the reload glyph in a split's pane headers (until phase 6). A pressed row's × keeps its size until phase 3, since SwiftUI's `scaleEffect` doesn't scale an AppKit view.
+- **An AppKit view takes a click but doesn't keep it from the gestures of the SwiftUI views around it:** a folder's − also toggled the folder. A wrapped button has an empty tap gesture, which wins over its row's.
+- **SwiftUI sets an `NSControl`'s `isEnabled` from its environment,** after `updateNSView` too, so a wrapper says it with `.disabled` and reads `context.environment.isEnabled`.
+- **A button acts on the first click in a window that isn't key** (`acceptsFirstMouse`), as a SwiftUI button does.
+- **The menu builder's item type is `MenuBuilder.Entry`,** since `SplitLogic` has a `MenuEntry`.
 
 ### D17. The rows become cells, and the table takes the mouse
 
@@ -332,6 +345,8 @@ Phases 2 to 8 change nothing a person can see, so each is checked against `main`
 - **The bar:** no pixel differs by more than the capture's noise, and no identifier, label or selected state differs. A difference that's kept is listed in the pull request with its reason.
 
 Animations are compared by recording (`record.sh`), as in phase 1.
+
+*As built (task 8.5):* `compare.sh` runs in Light Mode, Dark Mode and with a narrow sidebar, and also compares the elements' frames, types and values. Two captures of `main` differ by at most 2 of 255 in any pixel, which is the noise it allows. It found that a rename in place leaves `main`'s sidebar without hover until Clair is activated again, so the state is restored by a second launch and the rename is captured last. The tone plays to no device, since a real one makes macOS ask about the microphone for each build.
 
 ## Risks / Trade-offs
 

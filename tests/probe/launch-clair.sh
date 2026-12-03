@@ -4,9 +4,10 @@
 # keychain, so the owner's Clair data and keychain item stay untouched.
 #
 #   launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
-#                   [--language <id>[,<id>]...] [--double-strings] [--keep-profile] [url]
+#                   [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
+#                   [--app <path>] [url]...
 #
-# --keep-profile relaunches on the profile the last launch used, as a quit
+# --app launches a Clair already packaged under build/probe/ instead of packaging the checkout's. --keep-profile relaunches on the profile the last launch used, as a quit
 # and relaunch would, instead of a fresh one; the packaged app is reused when
 # the checkout's engine key hasn't changed. --port opens the DevTools protocol on that port. --flag passes a switch to
 # Chromium, such as --flag --extension-mime-request-handling=always-prompt-for-install. --env sets an environment
@@ -24,7 +25,7 @@ set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-port="" url="" flags=() envs=() keep="" languages="en" locale="en_US" double=NO
+port="" app="" urls=() flags=() envs=() keep="" languages="en" locale="en_US" double=NO
 while (($# > 0)); do
   case "$1" in
     --port) port="${2-}"; shift 2 || die "--port needs a number" ;;
@@ -40,25 +41,30 @@ while (($# > 0)); do
       languages="$2" locale="${2%%,*}"; locale="${locale//-/_}"; shift 2 ;;
     --double-strings) double=YES; shift ;;
     --keep-profile) keep=1; shift ;;
-    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--language/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
-    *) url="$1"; shift ;;
+    --app)
+      [[ -x "${2-}/Contents/MacOS/Clair" ]] || die "--app needs a packaged Clair.app"
+      app="$(cd "$2" && pwd -P)"
+      # A test copy is quit by its path, so it's never one the owner runs.
+      [[ "$app" == "$(cd "$work" && pwd -P)"/* ]] || die "--app takes a Clair packaged under $work"
+      shift 2 ;;
+    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--app/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+    *) urls+=("$1"); shift ;;
   esac
 done
 [[ -z "$port" || "$port" =~ ^[0-9]+$ ]] || die "--port needs a number"
 
 mkdir -p "$work"
 build_tools
-echo "Packaging ClairUI…"
-"$root/scripts/run-local.sh" --no-launch --work "$work/clair" >"$work/package.log" 2>&1 \
-  || { tail -5 "$work/package.log" >&2; die "packaging failed; see $work/package.log"; }
-app="$(tail -1 "$work/package.log")"
-[[ -d "$app" ]] || die "packaging printed no app; see $work/package.log"
+if [[ -z "$app" ]]; then
+  echo "Packaging ClairUI…"
+  "$root/scripts/run-local.sh" --no-launch --work "$work/clair" >"$work/package.log" 2>&1 \
+    || { tail -5 "$work/package.log" >&2; die "packaging failed; see $work/package.log"; }
+  app="$(tail -1 "$work/package.log")"
+  [[ -d "$app" ]] || die "packaging printed no app; see $work/package.log"
+fi
 
 # Quit the previous test copy, and only it.
-if test_clair_running; then
-  pkill -f "^$(test_clair)/Contents/MacOS/Clair( |$)" || true
-  for _ in 1 2 3 4 5 6 7 8 9 10; do test_clair_running || break; sleep 0.5; done
-fi
+quit_test_clair
 # pkill leaves Chromium's code-sign clone behind, several hundred MB each.
 "$root/scripts/clean-code-sign-clones.sh" "$clair_id" || true
 echo "$app" >"$work/clair-app"
@@ -70,7 +76,7 @@ profile="$work/profile"
 args=(--user-data-dir="$profile" --use-mock-keychain --no-first-run --no-default-browser-check)
 [[ -n "$port" ]] && args+=(--remote-debugging-port="$port")
 ((${#flags[@]} > 0)) && args+=("${flags[@]}")
-[[ -n "$url" ]] && args+=("$url")
+((${#urls[@]} > 0)) && args+=("${urls[@]}")
 
 # The language, the region and doubled strings are Clair's preferences for
 # this launch, not arguments, which Chromium would open as tabs

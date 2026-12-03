@@ -26,18 +26,22 @@ final class TooltipCenter {
   nonisolated static let delay: Duration = .milliseconds(470)
 
   private struct Entry {
-    let id: UUID
+    let id: AnyHashable
     var tooltip: Tooltip
     let delay: Duration
+    /// The control, when it's an AppKit view.
+    weak var view: NSView?
   }
 
   private(set) var current: Tooltip?
+  /// The innermost control's under the pointer, showing or still to show.
+  var owner: Tooltip? { hovered.last?.tooltip }
   /// The controls under the pointer, outermost first.
   private var hovered: [Entry] = []
   /// Controls clicked since the pointer entered them: a click, including the
   /// right click that opens a context menu, puts their tooltips away until
   /// the pointer leaves and comes back.
-  private var clicked: Set<UUID> = []
+  private var clicked: Set<AnyHashable> = []
   private var clickMonitor: Any?
   private var pending: Task<Void, Never>?
   /// Made on first show, and touched only while it shows: ordering even a
@@ -45,8 +49,11 @@ final class TooltipCenter {
   /// material behind the browser window for about a second (design D18).
   private var window: TooltipWindow?
 
-  /// The pointer is over control `id`.
-  func pointerMoved(over id: UUID, tooltip: Tooltip, delay: Duration = TooltipCenter.delay) {
+  /// The pointer is over control `id`, which is `view` when it's an AppKit
+  /// view (`pointer(isOver:_:tooltip:delay:)`).
+  func pointerMoved(
+    over id: AnyHashable, tooltip: Tooltip, delay: Duration = TooltipCenter.delay, view: NSView? = nil
+  ) {
     if let index = hovered.firstIndex(where: { $0.id == id }) {
       hovered[index].tooltip = tooltip
       // Follow a changing label on the owner, as reload's turning into stop.
@@ -56,13 +63,38 @@ final class TooltipCenter {
       }
       return
     }
-    hovered.append(Entry(id: id, tooltip: tooltip, delay: delay))
+    let entry = Entry(id: id, tooltip: tooltip, delay: delay, view: view)
+    let index = hovered.firstIndex { Self.isOutside(entry, $0) } ?? hovered.count
+    hovered.insert(entry, at: index)
     watchClicks()
-    scheduleOwner()
+    if index == hovered.count - 1 { scheduleOwner() }
+  }
+
+  /// Whether `entry` is known to be outside `other`, so the order the pointer
+  /// entered them in doesn't matter: an AppKit view that holds the other, or
+  /// a SwiftUI control, which an AppKit one is inside of.
+  private static func isOutside(_ entry: Entry, _ other: Entry) -> Bool {
+    guard let otherView = other.view else { return false }
+    guard let view = entry.view else { return true }
+    return otherView !== view && otherView.isDescendant(of: view)
+  }
+
+  /// The pointer is over an AppKit view, or isn't: the view calls this as its
+  /// hover changes and, while hovered, as its tooltip does. A nil tooltip is
+  /// none (migrate-sidebar-to-appkit D16).
+  func pointer(
+    isOver: Bool, _ view: NSView, tooltip: Tooltip?, delay: Duration = TooltipCenter.delay
+  ) {
+    let id = ObjectIdentifier(view)
+    if isOver, let tooltip {
+      pointerMoved(over: id, tooltip: tooltip, delay: delay, view: view)
+    } else {
+      pointerLeft(id)
+    }
   }
 
   /// The pointer left control `id`.
-  func pointerLeft(_ id: UUID) {
+  func pointerLeft(_ id: AnyHashable) {
     guard let index = hovered.firstIndex(where: { $0.id == id }) else { return }
     let wasOwner = index == hovered.count - 1
     hovered.remove(at: index)

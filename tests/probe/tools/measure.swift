@@ -27,6 +27,13 @@
 //                                          between the same rectangle in a
 //                                          (0) and b (1), e.g. reload and stop;
 //                                          prints only changes
+//   diff  <a.png> <b.png> [tolerance] [x y w h]
+//                                          how many pixels differ by more than
+//                                          `tolerance` (default 0) in any of
+//                                          r, g and b, the largest difference,
+//                                          and the differing pixels' bounding
+//                                          box; exits 1 when any differ, or
+//                                          when the images' sizes do
 import AppKit
 
 func fail(_ message: String) -> Never {
@@ -141,7 +148,7 @@ func bbox(_ image: Image, _ match: Test, _ r: (Int, Int, Int, Int), min: Int = 1
 
 let args = Array(CommandLine.arguments.dropFirst())
 guard let command = args.first else {
-  fail("usage: measure pixel|bbox|runs|track|lum|match … (see the comment at the top of measure.swift)")
+  fail("usage: measure pixel|bbox|line|runs|track|lum|match|diff … (see the comment at the top of measure.swift)")
 }
 
 switch command {
@@ -227,6 +234,28 @@ case "match" where args.count == 8:
     if line != previous { print(label(path), line) }
     previous = line
   }
+
+case "diff" where [3, 4, 8].contains(args.count):
+  let a = Image(args[1]), b = Image(args[2])
+  guard (a.width, a.height) == (b.width, b.height) else {
+    print("size \(a.width)x\(a.height) and \(b.width)x\(b.height)")
+    exit(1)
+  }
+  let tolerance = args.count > 3 ? int(args[3]) : 0
+  let r = rect(args, at: 4, in: a)
+  var count = 0, largest = 0, bounds = (Int.max, Int.max, -1, -1)
+  for y in r.1..<(r.1 + r.3) {
+    for x in r.0..<(r.0 + r.2) {
+      let p = a.rgba(x, y), q = b.rgba(x, y)
+      let difference = max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2]))
+      largest = max(largest, difference)
+      guard difference > tolerance else { continue }
+      count += 1
+      bounds = (min(bounds.0, x), min(bounds.1, y), max(bounds.2, x), max(bounds.3, y))
+    }
+  }
+  print("\(count) pixels, largest \(largest), in \(box(bounds))")
+  exit(count == 0 ? 0 : 1)
 
 default:
   fail("measure: bad arguments for \(command) (see the comment at the top of measure.swift)")

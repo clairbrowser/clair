@@ -2,57 +2,12 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import SwiftUI
 
-/// The sizes of the sidebar's icon buttons, as measured in Arc.
-enum IconButtonSize {
-  /// The top row's buttons and the downloads button.
-  static let regular: CGFloat = 32
-  /// The compact top row and the URL field's buttons.
-  static let small: CGFloat = 28
-  /// The tab row's speaker and close buttons.
-  static let tab: CGFloat = 26
-  /// The page toolbar's buttons' height, at `regular`'s width: Arc's toolbar
-  /// buttons and their hover highlight are 32 × 24 (add-page-toolbar).
-  static let toolbarHeight: CGFloat = 24
-  /// The page toolbar's glyphs, smaller than the sidebar's 16: Arc's toolbar
-  /// toggle, back, forward and reload ink match SF Symbols at 14 pt, and its
-  /// link icon at 12 (add-page-toolbar arc-reference, measured 2026-11-22).
-  static let toolbarGlyph: CGFloat = 14
-  static let toolbarLinkGlyph: CGFloat = 12
-  /// Arc's toolbar extension icons are 16 × 16, and its site-controls glyph's
-  /// ink is SF Symbols' at 18 pt (regular).
-  static let toolbarExtensionGlyph: CGFloat = 16
-  static let toolbarSiteControlsGlyph: CGFloat = 18
-  /// The permission indicators' red glyphs.
-  static let toolbarIndicatorGlyph: CGFloat = 12
-}
-
-/// The hover background every sidebar icon button draws: a rounded fill that
-/// fades in under the pointer (design D18), and none while disabled. A `Menu`
-/// label uses it directly, since a menu can't be an `IconButton`.
-struct IconButtonChrome: ViewModifier {
-  var size: CGFloat
-  /// The height, when it isn't `size`: the page toolbar's are shorter.
-  var height: CGFloat?
-  var cornerRadius: CGFloat = 6
-
-  @State private var isHovered = false
-  @Environment(\.isEnabled) private var isEnabled
-
-  func body(content: Content) -> some View {
-    content
-      .frame(width: size, height: height ?? size)
-      .background(Color.primary.opacity(isHovered && isEnabled ? 0.08 : 0), in: .rect(cornerRadius: cornerRadius))
-      .animation(sidebarHoverFade, value: isHovered)
-      .contentShape(Rectangle())
-      .onHover { isHovered = $0 }
-  }
-}
-
-/// A square button in the sidebar's style, as in Arc: a grey glyph, a hover
-/// background, Clair's tooltip, and dimmed while disabled or while the window
-/// isn't key.
+/// `IconButtonView` for the SwiftUI views that still use it: the sidebar's
+/// rows, top row and footer, until their phases of migrate-sidebar-to-appkit,
+/// and the page toolbar (`PageToolbar.swift`) and the Site Control Center.
 struct IconButton<Label: View>: View {
   let help: String
   var shortcut: [String]
@@ -68,12 +23,10 @@ struct IconButton<Label: View>: View {
   let action: () -> Void
   let label: Label
 
-  @Environment(\.isWindowKey) private var isWindowKey
-
   init(
-    help: String, shortcut: [String] = [], isEnabled: Bool = true, size: CGFloat = IconButtonSize.regular,
-    height: CGFloat? = nil, cornerRadius: CGFloat = 6, dimsWhenInactive: Bool = true, foreground: Color? = nil,
-    action: @escaping () -> Void, @ViewBuilder label: () -> Label
+    help: String, shortcut: [String] = [], isEnabled: Bool = true, size: CGFloat = Metrics.IconButton.regular,
+    height: CGFloat? = nil, cornerRadius: CGFloat = Metrics.IconButton.cornerRadius, dimsWhenInactive: Bool = true,
+    foreground: Color? = nil, action: @escaping () -> Void, @ViewBuilder label: () -> Label
   ) {
     self.help = help
     self.shortcut = shortcut
@@ -88,19 +41,127 @@ struct IconButton<Label: View>: View {
   }
 
   var body: some View {
-    Button(action: action) {
-      label.modifier(IconButtonChrome(size: size, height: height, cornerRadius: cornerRadius))
-    }
-    .buttonStyle(.plain)
-    .foregroundStyle(style)
-    .disabled(!isEnabled)
-    .tooltip(help, shortcut: shortcut)
-    .accessibilityLabel(help)
+    // SwiftUI sets an AppKit control's `isEnabled` from its environment, so
+    // that's where it's said.
+    IconButtonWrapper(button: self).disabled(!isEnabled)
+      // A row's own click doesn't see one on the button: an AppKit view in a
+      // SwiftUI one takes the events, but doesn't keep them from its gestures.
+      .gesture(TapGesture())
+  }
+}
+
+private struct IconButtonWrapper<Label: View>: NSViewRepresentable {
+  let button: IconButton<Label>
+
+  private var buttonSize: CGSize { CGSize(width: button.size, height: button.height ?? button.size) }
+
+  func makeNSView(context: Context) -> IconButtonView {
+    let view = IconButtonView(glyph: IconButtonLabel.glyph(button.label), size: buttonSize)
+    updateNSView(view, context: context)
+    return view
   }
 
-  private var style: AnyShapeStyle {
-    if let foreground { return AnyShapeStyle(foreground) }
-    return IconButtonStyle.grey(isEnabled: isEnabled, isWindowKey: isWindowKey, dimsWhenInactive: dimsWhenInactive)
+  func updateNSView(_ view: IconButtonView, context: Context) {
+    view.help = button.help
+    view.shortcut = button.shortcut
+    view.isEnabled = context.environment.isEnabled
+    view.buttonSize = buttonSize
+    view.cornerRadius = button.cornerRadius
+    view.dimsWhenInactive = button.dimsWhenInactive
+    view.isWindowKey = context.environment.isWindowKey
+    view.foreground = button.foreground.map { NSColor($0) }
+    view.onClick = button.action
+    let style =
+      button.foreground.map { AnyShapeStyle($0) }
+      ?? IconButtonStyle.grey(
+        isEnabled: view.isEnabled, isWindowKey: view.isWindowKey, dimsWhenInactive: button.dimsWhenInactive)
+    IconButtonLabel.update(view, label: button.label, style: style, environment: context.environment)
+  }
+
+  func sizeThatFits(_ proposal: ProposedViewSize, nsView: IconButtonView, context: Context) -> CGSize? {
+    buttonSize
+  }
+}
+
+/// `IconMenuButtonView` for the SwiftUI views that still use it: the Space
+/// header, the compact top row and the footer, until their phases of
+/// migrate-sidebar-to-appkit, and the Site Control Center.
+struct IconMenu<Content: View, Label: View>: View {
+  let help: String
+  var size: CGFloat = Metrics.IconButton.regular
+  var cornerRadius: CGFloat = Metrics.IconButton.cornerRadius
+  @ViewBuilder let content: () -> Content
+  @ViewBuilder let label: () -> Label
+
+  var body: some View {
+    // As `IconButton`'s.
+    IconMenuWrapper(menu: self).gesture(TapGesture())
+  }
+}
+
+private struct IconMenuWrapper<Content: View, Label: View>: NSViewRepresentable {
+  let menu: IconMenu<Content, Label>
+
+  func makeNSView(context: Context) -> IconMenuButtonView {
+    let view = IconMenuButtonView(
+      glyph: IconButtonLabel.glyph(menu.label()), size: NSSize(width: menu.size, height: menu.size))
+    updateNSView(view, context: context)
+    return view
+  }
+
+  func updateNSView(_ view: IconMenuButtonView, context: Context) {
+    view.help = menu.help
+    view.isEnabled = context.environment.isEnabled
+    view.buttonSize = NSSize(width: menu.size, height: menu.size)
+    view.cornerRadius = menu.cornerRadius
+    view.isWindowKey = context.environment.isWindowKey
+    let content = menu.content
+    view.makeMenu = { NSHostingMenu(rootView: content()) }
+    IconButtonLabel.update(
+      view, label: menu.label(), style: IconButtonStyle.grey(isWindowKey: view.isWindowKey),
+      environment: context.environment)
+  }
+
+  func sizeThatFits(_ proposal: ProposedViewSize, nsView: IconMenuButtonView, context: Context) -> CGSize? {
+    CGSize(width: menu.size, height: menu.size)
+  }
+}
+
+/// A wrapped button's SwiftUI label, as the view's glyph: a symbol as one,
+/// anything else in a hosting view.
+@MainActor
+enum IconButtonLabel {
+  static func glyph(_ label: some View) -> IconButtonView.Glyph {
+    if let symbol = label as? SymbolGlyph {
+      return .symbol(symbol.systemImage, size: symbol.size, weight: symbol.weight)
+    }
+    return .view(Host(rootView: AnyView(EmptyView())))
+  }
+
+  static func update(
+    _ view: IconButtonView, label: some View, style: AnyShapeStyle, environment: EnvironmentValues
+  ) {
+    if label is SymbolGlyph {
+      view.glyph = glyph(label)
+    } else if case .view(let host as Host) = view.glyph {
+      host.rootView = AnyView(
+        label.frame(width: view.buttonSize.width, height: view.buttonSize.height)
+          .foregroundStyle(style).environment(\.self, environment))
+    }
+  }
+
+  final class Host: NSHostingView<AnyView> {
+    required init(rootView: AnyView) {
+      super.init(rootView: rootView)
+      sizingOptions = []
+      // The top row is in the title bar's safe area.
+      safeAreaRegions = []
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
 }
 
@@ -112,50 +173,24 @@ enum IconButtonStyle {
   }
 }
 
-/// A pull-down menu in the icon buttons' style: the same hover background,
-/// grey and dimming, with a native menu under it.
-struct IconMenu<Content: View, Label: View>: View {
-  let help: String
-  var size: CGFloat = IconButtonSize.regular
-  var cornerRadius: CGFloat = 6
-  @ViewBuilder let content: () -> Content
-  @ViewBuilder let label: () -> Label
-
-  @Environment(\.isWindowKey) private var isWindowKey
-
-  var body: some View {
-    Menu {
-      content()
-    } label: {
-      label().modifier(IconButtonChrome(size: size, cornerRadius: cornerRadius))
-    }
-    .menuStyle(.button)
-    .buttonStyle(.plain)
-    .menuIndicator(.hidden)
-    .fixedSize()
-    .foregroundStyle(IconButtonStyle.grey(isWindowKey: isWindowKey))
-    .tooltip(help)
-    .accessibilityLabel(help)
-  }
-}
-
 /// An SF Symbol at an icon button's glyph size.
 struct SymbolGlyph: View {
   let systemImage: String
-  var size: CGFloat = 16
-  var weight: Font.Weight = .medium
+  var size: CGFloat = Metrics.IconButton.glyphSize
+  var weight: NSFont.Weight = .medium
 
   var body: some View {
-    Image(systemName: systemImage).font(.system(size: size, weight: weight))
+    Image(systemName: systemImage).font(Font(NSFont.systemFont(ofSize: size, weight: weight)))
   }
 }
 
 extension IconButton where Label == SymbolGlyph {
   init(
     systemImage: String, help: String, shortcut: [String] = [], isEnabled: Bool = true,
-    size: CGFloat = IconButtonSize.regular, height: CGFloat? = nil, cornerRadius: CGFloat = 6,
-    glyphSize: CGFloat = 16, glyphWeight: Font.Weight = .medium, dimsWhenInactive: Bool = true,
-    foreground: Color? = nil, action: @escaping () -> Void
+    size: CGFloat = Metrics.IconButton.regular, height: CGFloat? = nil,
+    cornerRadius: CGFloat = Metrics.IconButton.cornerRadius, glyphSize: CGFloat = Metrics.IconButton.glyphSize,
+    glyphWeight: NSFont.Weight = .medium, dimsWhenInactive: Bool = true, foreground: Color? = nil,
+    action: @escaping () -> Void
   ) {
     self.init(
       help: help, shortcut: shortcut, isEnabled: isEnabled, size: size, height: height, cornerRadius: cornerRadius,

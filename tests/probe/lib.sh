@@ -25,6 +25,14 @@ test_clair_running() {
   [[ -n "$app" ]] && pgrep -f "^$app/Contents/MacOS/Clair( |$)" >/dev/null
 }
 
+# Quits the test copy, if it runs, and waits for it.
+quit_test_clair() {
+  test_clair_running || return 0
+  pkill -f "^$(test_clair)/Contents/MacOS/Clair( |$)" || true
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10; do test_clair_running || break; sleep 0.5; done
+}
+
 # Every copy of Clair Launch Services knows, one path per line.
 registered_clairs() {
   "$lsregister" -dump | awk -v id="$clair_id" '

@@ -415,14 +415,14 @@ struct CommandBarDeletionTests {
 /// (migrate-sidebar-to-appkit D4).
 struct TabListOverflowTests {
   @Test func overflowsOnceTheRowsAndTheSlackDontFit() {
-    let rows = TabRow.pitch * 10
+    let rows = Metrics.Row.pitch * 10
     #expect(TabListTable.overflows(rowsHeight: rows, visibleHeight: rows))
     #expect(!TabListTable.overflows(rowsHeight: rows, visibleHeight: rows + TabListTable.slack))
-    #expect(!TabListTable.overflows(rowsHeight: TabRow.pitch * 3, visibleHeight: 600))
+    #expect(!TabListTable.overflows(rowsHeight: Metrics.Row.pitch * 3, visibleHeight: 600))
   }
 
   @Test func notBeforeTheListIsLaidOut() {
-    #expect(!TabListTable.overflows(rowsHeight: TabRow.pitch * 5, visibleHeight: 0))
+    #expect(!TabListTable.overflows(rowsHeight: Metrics.Row.pitch * 5, visibleHeight: 0))
   }
 }
 

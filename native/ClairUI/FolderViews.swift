@@ -20,20 +20,14 @@ struct FolderRow: View {
   @State private var isHovered = false
   @Environment(\.colorScheme) private var colorScheme
 
-  /// Arc's folder name: the row's font, bold.
-  static let nameNSFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
-  static let nameFont = Font(nameNSFont)
-  /// How far a folder's tabs are indented, as Arc's.
-  static let indent: CGFloat = 16
-
   var body: some View {
     let folderID = folder.folderID
-    HStack(spacing: TabRow.titleGap) {
+    HStack(spacing: Metrics.Row.titleGap) {
       // Arc's icon is wider than a favicon, centred where favicons are, so
       // the name lines up with the tabs' titles.
       FolderIcon(state: PinsLogic.folderIcon(folder))
-        .frame(width: FolderIcon.width, height: TabRow.iconSize)
-        .padding(.horizontal, (TabRow.iconSize - FolderIcon.width) / 2)
+        .frame(width: FolderIcon.width, height: Metrics.Row.iconSize)
+        .padding(.horizontal, (Metrics.Row.iconSize - FolderIcon.width) / 2)
         // The folder's state, which the row can't carry as a value.
         .accessibilityElement()
         .accessibilityLabel(FolderIcon.label(PinsLogic.folderIcon(folder)))
@@ -41,36 +35,36 @@ struct FolderRow: View {
       if let rename {
         RenameField(
           text: folder.name, placeholder: PinsLogic.folderNamePlaceholder, rename: rename, current: folder.name,
-          font: Self.nameNSFont,
+          font: Metrics.Folder.nameFont,
           change: { draft, current in PinsLogic.folderNameChange(draft: draft, current: current ?? "") }
         ) { change in
           actions?.endRenaming(.folder(folderID), change: change)
         }
       } else {
-        Text(folder.name).font(Self.nameFont).lineLimit(1)
+        Text(folder.name).font(Font(Metrics.Folder.nameFont)).lineLimit(1)
           .accessibilityIdentifier("clair.folderName")
       }
       Spacer(minLength: 0)
       if PinsLogic.showsCloseFolder(folder, isHovered: isHovered) && rename == nil {
         IconButton(
-          systemImage: "minus", help: PinsLogic.closeFolderHelp, size: TabRow.closeSize, glyphSize: 12,
+          systemImage: "minus", help: PinsLogic.closeFolderHelp, size: Metrics.Row.closeSize, glyphSize: 12,
           glyphWeight: .bold, dimsWhenInactive: false
         ) {
           actions?.closeTabs(inFolder: folderID)
         }
-        .padding(.trailing, TabRow.closeTrailing - TabRow.horizontalPadding)
+        .padding(.trailing, Metrics.Row.closeTrailing - Metrics.Row.horizontalPadding)
         .accessibilityIdentifier("clair.folderClose")
       }
     }
-    .padding(.horizontal, TabRow.horizontalPadding)
-    .frame(height: TabRow.pillHeight)
+    .padding(.horizontal, Metrics.Row.horizontalPadding)
+    .frame(height: Metrics.Row.pillHeight)
     .background {
       if isHovered {
-        RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
       }
     }
-    .padding(.top, TabRow.pillInset)
-    .padding(.bottom, TabRow.pillInset + TabRow.spacing)
+    .padding(.top, Metrics.Row.pillInset)
+    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
     .contentShape(Rectangle())
     .onTapGesture {
       guard rename == nil else { return }
@@ -84,7 +78,7 @@ struct FolderRow: View {
   }
 
   /// The folder's menu (tab-folders spec, "Folder menu").
-  private var menuItems: [RowClickCatcher.Item] {
+  private var menuItems: [MenuBuilder.Entry] {
     let folderID = folder.folderID
     return PinsLogic.folderMenu(name: folder.name, canMoveToSpace: !moveTargets.isEmpty).map { item in
       guard let item else { return .separator }

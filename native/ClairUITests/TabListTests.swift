@@ -215,12 +215,12 @@ struct TabListDropPlaceTests {
 @MainActor
 struct TabListPressTests {
   /// A row as wide as Arc's sidebar.
-  private let size = CGSize(width: 228, height: TabRow.pitch)
+  private let size = CGSize(width: 228, height: Metrics.Row.pitch)
   private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
 
   private func effect(
     _ kind: TabListPress.RowKind, x: CGFloat, y: CGFloat = 20, indent: CGFloat = 0, control: Bool = false,
-    renaming: Bool = false, height: CGFloat = TabRow.pitch
+    renaming: Bool = false, height: CGFloat = Metrics.Row.pitch
   ) -> TabListPress.Effect {
     TabListPress.effect(
       of: kind, at: CGPoint(x: x, y: y), in: CGSize(width: size.width, height: height), indent: indent,
@@ -234,7 +234,7 @@ struct TabListPressTests {
 
   @Test func aPinnedTabShrinksAndSelects() {
     #expect(effect(.pinnedTab(navigated: false), x: 40) == selectsAndShrinks)
-    #expect(effect(.pinnedTab(navigated: false), x: 60, indent: FolderRow.indent) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: 60, indent: Metrics.Folder.indent) == selectsAndShrinks)
   }
 
   @Test func theTrailingButtonTakesItsPress() {
@@ -280,13 +280,13 @@ struct TabListPressTests {
   }
 
   @Test func newTabShrinksAndActsOnRelease() {
-    let height = TabRow.pitch + TodayDivider.height
+    let height = Metrics.Row.pitch + Metrics.Divider.height
     #expect(
-      effect(.boundary(dividerHeight: TodayDivider.height), x: 60, y: 30, height: height)
+      effect(.boundary(dividerHeight: Metrics.Divider.height), x: 60, y: 30, height: height)
         == TabListPress.Effect(shrinks: true))
     // The divider and Clear.
     #expect(
-      effect(.boundary(dividerHeight: TodayDivider.height), x: 60, y: 8, height: height) == TabListPress.Effect())
+      effect(.boundary(dividerHeight: Metrics.Divider.height), x: 60, y: 8, height: height) == TabListPress.Effect())
     #expect(effect(.boundary(dividerHeight: 0), x: 60, y: 8) == TabListPress.Effect(shrinks: true))
   }
 

@@ -298,29 +298,6 @@ struct IncognitoBadge: View {
   }
 }
 
-/// The sidebar's fills, from Arc in Light and Dark Mode (design D18).
-enum SidebarFill {
-  /// The URL field: a flat fill, no border.
-  static func field(_ scheme: ColorScheme, hovered: Bool) -> Color {
-    scheme == .dark ? Color.white.opacity(hovered ? 0.2 : 0.15) : Color.black.opacity(hovered ? 0.09 : 0.045)
-  }
-
-  /// The active tab's pill, lighter while the window isn't key.
-  static func activePill(_ scheme: ColorScheme, isWindowKey: Bool) -> Color {
-    scheme == .dark
-      ? Color.white.opacity(isWindowKey ? 0.24 : 0.16)
-      : Color(nsColor: .controlBackgroundColor).opacity(isWindowKey ? 0.9 : 0.7)
-  }
-
-  /// The active tab's shadow, the same whether the window is key or not.
-  static let activeShadow = Color.black.opacity(0.12)
-
-  /// A hovered row or button.
-  static func hover(_ scheme: ColorScheme) -> Color {
-    scheme == .dark ? Color.white.opacity(0.09) : Color.primary.opacity(0.06)
-  }
-}
-
 /// Whether the sidebar's window is key; glyphs dim when it isn't, as in Arc.
 extension EnvironmentValues {
   @Entry var isWindowKey = true
@@ -363,7 +340,7 @@ struct TopRow: View {
     // A split's pane headers hold back, forward and reload; the row keeps its
     // height and the hide-sidebar button, as in Arc.
     let showsNavigation = model.sidebarShowsNavigation
-    let size = isCompact ? IconButtonSize.small : IconButtonSize.regular
+    let size = isCompact ? Metrics.IconButton.small : Metrics.IconButton.regular
     let back = IconButton(
       systemImage: "arrow.left",
       help: String(localized: "Go back", bundle: #bundle, comment: "Tooltip of the sidebar's back button."),
@@ -404,7 +381,7 @@ struct TopRow: View {
           help: String(
             localized: "More options", bundle: #bundle,
             comment: "Tooltip of the … button at the top of a narrow sidebar, which opens a menu with Hide Sidebar."),
-          size: IconButtonSize.small
+          size: Metrics.IconButton.small
         ) {
           // A split's pane headers hold reload too.
           if showsNavigation {
@@ -510,7 +487,7 @@ struct URLField: View {
 
   static let height: CGFloat = 36
   /// Arc's URL-field buttons: 28 pt, side by side.
-  static let buttonSize = IconButtonSize.small
+  static let buttonSize = Metrics.IconButton.small
 
   /// Whether the Site Control Center shows from this field: not while it
   /// shows from a split's pane header.
@@ -683,7 +660,7 @@ struct URLFieldButton: View {
   var shortcut: [String] = []
   var glyphSize: CGFloat = 13
   /// The square draws heavier than the link at the same weight.
-  var glyphWeight: Font.Weight = .medium
+  var glyphWeight: NSFont.Weight = .medium
   let action: () -> Void
 
   var body: some View {
@@ -721,13 +698,6 @@ struct ToolsRow: View {
 struct SidebarFooter: View {
   @Bindable var model: BrowserWindowModel
   weak var actions: (any SidebarActions)?
-
-  static let height: CGFloat = 50
-  /// The footer's glyphs: medium weight like Arc's footer symbols (17 pt
-  /// medium), 18 pt, so a circled symbol is 18 pt across. The grey is the
-  /// buttons' `.secondary`, which matches Arc's.
-  static let glyphSize: CGFloat = 18
-  static let glyphWeight: Font.Weight = .medium
 
   var body: some View {
     // While the New Space form shows, the footer shows only the Spaces and a
@@ -784,14 +754,14 @@ struct SidebarFooter: View {
           }
         }
       } label: {
-        SymbolGlyph(systemImage: "plus", size: Self.glyphSize, weight: Self.glyphWeight)
+        SymbolGlyph(systemImage: "plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
       }
       .accessibilityIdentifier("clair.footerNew")
       .opacity(creating ? 0 : 1)
       .allowsHitTesting(!creating)
     }
     .padding(.horizontal, 8)
-    .frame(height: Self.height)
+    .frame(height: Metrics.Footer.height)
   }
 }
 
@@ -920,7 +890,7 @@ struct SpacePage: View {
   }
 
   /// The sidebar's own menu: the Space header's.
-  private var sidebarMenuItems: [RowClickCatcher.Item] {
+  private var sidebarMenuItems: [MenuBuilder.Entry] {
     guard let space else { return [] }
     return SpaceHeaderView.menuItems(for: space, model: model, actions: actions)
   }
@@ -956,7 +926,7 @@ struct DownloadsButton: View {
       action: action
     ) {
       glyph
-        .frame(width: IconButtonSize.regular, height: IconButtonSize.regular)
+        .frame(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular)
       .overlay(alignment: .topTrailing) {
         if hasUnseen {
           Circle().fill(Color.accentColor).frame(width: 7, height: 7).padding(2)
@@ -984,7 +954,7 @@ struct DownloadsButton: View {
         Image(systemName: "arrow.down.circle", variableValue: progress)
           .symbolRenderingMode(.palette)
           .symbolVariableValueMode(.draw)
-          .font(.system(size: SidebarFooter.glyphSize, weight: SidebarFooter.glyphWeight))
+          .font(Font(NSFont.systemFont(ofSize: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)))
           .foregroundStyle(arrowColor, Color.accentColor)
       } else {
         // Variable Draw needs macOS 26, and the symbol has no variable
@@ -996,7 +966,7 @@ struct DownloadsButton: View {
               .trim(from: 0, to: progress)
               .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
               .rotationEffect(.degrees(-90))
-              .frame(width: SidebarFooter.glyphSize - 1.75, height: SidebarFooter.glyphSize - 1.75)
+              .frame(width: Metrics.Footer.glyphSize - 1.75, height: Metrics.Footer.glyphSize - 1.75)
           }
       }
     } else {
@@ -1005,7 +975,7 @@ struct DownloadsButton: View {
   }
 
   private var footerGlyph: SymbolGlyph {
-    SymbolGlyph(systemImage: "arrow.down.circle", size: SidebarFooter.glyphSize, weight: SidebarFooter.glyphWeight)
+    SymbolGlyph(systemImage: "arrow.down.circle", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
   }
 
   /// The palette replaces the button's grey, so the arrow dims itself.
@@ -1185,14 +1155,14 @@ struct TabList: View {
 
     /// The row's height.
     var height: CGFloat {
-      if case .boundary(let showsDivider) = self { return TabRow.pitch + (showsDivider ? TodayDivider.height : 0) }
-      return TabRow.pitch
+      if case .boundary(let showsDivider) = self { return Metrics.Row.pitch + (showsDivider ? Metrics.Divider.height : 0) }
+      return Metrics.Row.pitch
     }
 
     /// How far its content is indented: a folder's tabs are (add-tab-folders
     /// D4).
     var indent: CGFloat {
-      if case .pinned(let row) = self, row.parent != nil { return FolderRow.indent }
+      if case .pinned(let row) = self, row.parent != nil { return Metrics.Folder.indent }
       return 0
     }
 
@@ -1212,7 +1182,7 @@ struct TabList: View {
       case .pinned(.pin(let pin, _)): .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin))
       case .pinned(.split): .pinnedSplit
       case .pinned(.folder(let folder)): .folder(showsClose: PinsLogic.hasOpenTabs(folder))
-      case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? TodayDivider.height : 0)
+      case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? Metrics.Divider.height : 0)
       case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: .todaySplit
       case .tab(let tab): .todayTab(showsSpeaker: tab.isAudible || tab.isMuted)
       }
@@ -1303,7 +1273,7 @@ struct TabList: View {
   }
 
   /// The sidebar's own menu: the Space header's.
-  private var sidebarMenuItems: [RowClickCatcher.Item] {
+  private var sidebarMenuItems: [MenuBuilder.Entry] {
     guard let space = model.shownSpace else { return [] }
     return SpaceHeaderView.menuItems(for: space, model: model, actions: actions)
   }
@@ -1495,7 +1465,7 @@ struct TabListSplitPreview: View {
   static let pageOpacity: CGFloat = 0.35
 
   var body: some View {
-    HStack(spacing: SplitRow.chipGap) {
+    HStack(spacing: Metrics.Split.chipGap) {
       if side == .leading {
         accentChip
         pageChip
@@ -1504,10 +1474,10 @@ struct TabListSplitPreview: View {
         accentChip
       }
     }
-    .padding(.horizontal, SplitRow.inset)
-    .frame(height: TabRow.pillHeight)
-    .padding(.top, TabRow.pillInset)
-    .padding(.bottom, TabRow.pillInset + TabRow.spacing)
+    .padding(.horizontal, Metrics.Split.inset)
+    .frame(height: Metrics.Row.pillHeight)
+    .padding(.top, Metrics.Row.pillInset)
+    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(page.title)
     .accessibilityIdentifier("clair.splitPreview")
@@ -1521,9 +1491,9 @@ struct TabListSplitPreview: View {
 
   private var pageChip: some View {
     HStack(spacing: 6) {
-      PinIcon(icon: page.icon, size: TabRow.faviconSize)
-        .frame(width: TabRow.iconSize, height: TabRow.iconSize)
-      Text(page.title).font(TabRow.titleFont).lineLimit(1)
+      PinIcon(icon: page.icon, size: Metrics.Row.faviconSize)
+        .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
+      Text(page.title).font(Font(Metrics.Row.titleFont)).lineLimit(1)
       Spacer(minLength: 0)
     }
     .padding(.horizontal, 6)
@@ -1545,22 +1515,22 @@ struct NewTabRow: View {
 
   var body: some View {
     Button(action: action) {
-      HStack(spacing: TabRow.titleGap) {
+      HStack(spacing: Metrics.Row.titleGap) {
         Image(systemName: "plus")
           .font(.system(size: 15, weight: .medium))
-          .frame(width: TabRow.iconSize, height: TabRow.iconSize)
-        Text(Self.title).font(TabRow.titleFont)
+          .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
+        Text(Self.title).font(Font(Metrics.Row.titleFont))
         Spacer(minLength: 0)
       }
       .foregroundStyle(.secondary)
-      .padding(.horizontal, TabRow.horizontalPadding)
-      .frame(height: TabRow.pillHeight)
+      .padding(.horizontal, Metrics.Row.horizontalPadding)
+      .frame(height: Metrics.Row.pillHeight)
       .background(
         isHighlighted ? Color.accentColor.opacity(0.18) : (isHovered ? SidebarFill.hover(colorScheme) : .clear),
-        in: .rect(cornerRadius: TabRow.cornerRadius, style: .continuous)
+        in: .rect(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
       )
-      .padding(.top, TabRow.pillInset)
-      .padding(.bottom, TabRow.pillInset + TabRow.spacing)
+      .padding(.top, Metrics.Row.pillInset)
+      .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -1595,29 +1565,8 @@ struct TabRow: View {
   @State private var showsSpeaker = false
   @Environment(\.colorScheme) private var colorScheme
 
-  /// How long the pointer rests on a row before its full title shows.
-  static let titleTooltipDelay: Duration = .seconds(2)
-
-  // Arc's metrics: 40 pt rows on a 41 pt pitch, an 18 pt favicon frame 9 pt
-  // into the pill with the favicon drawn at 16 pt, the title 8 pt after it,
-  // and a 36 pt pill. The close button is 26 pt, 5 pt from the pill's end.
-  static let pillHeight: CGFloat = 36
-  static let pillInset: CGFloat = 2
-  static let spacing: CGFloat = 1
-  static let pitch = pillHeight + 2 * pillInset + spacing
-  static let horizontalPadding: CGFloat = 9
-  static let iconSize: CGFloat = 18
-  static let faviconSize: CGFloat = 16
-  static let closeSize = IconButtonSize.tab
-  static let speakerLeading: CGFloat = 4.5
-  static let speakerTrailing: CGFloat = 5.5
-  static let closeTrailing: CGFloat = 5
-  static let titleGap: CGFloat = 8
-  static let cornerRadius: CGFloat = 10
-  static let titleFont = Font.system(size: 14)
-
   var body: some View {
-    HStack(spacing: Self.titleGap) {
+    HStack(spacing: Metrics.Row.titleGap) {
       // The favicon, the speaker and the title, with their own gaps: the
       // speaker sits between the other two, as in Arc, and collapses to
       // nothing while there's no sound.
@@ -1631,12 +1580,12 @@ struct TabRow: View {
             Image(systemName: "eye.slash").foregroundStyle(Color.primary.opacity(0.94))
           } else if let favicon = tab.favicon {
             Image(nsImage: favicon).resizable().interpolation(.high)
-              .frame(width: Self.faviconSize, height: Self.faviconSize)
+              .frame(width: Metrics.Row.faviconSize, height: Metrics.Row.faviconSize)
           } else {
             Image(systemName: "globe").foregroundStyle(.secondary)
           }
         }
-        .frame(width: Self.iconSize, height: Self.iconSize)
+        .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
         .accessibilityElement()
         .accessibilityIdentifier("clair.tabFavicon")
         // The speaker's glyph keeps the same visible gap from the favicon and
@@ -1648,9 +1597,9 @@ struct TabRow: View {
         TabSpeakerButton(isMuted: tab.isMuted) { muted in actions?.setMuted(muted, tab: tab.tabID) }
           .scaleEffect(showsSpeaker ? 1 : 0.5)
           .opacity(showsSpeaker ? 1 : 0)
-          .frame(width: showsSpeaker ? TabRow.closeSize : 0)
-          .padding(.leading, showsSpeaker ? Self.speakerLeading : 0)
-          .padding(.trailing, showsSpeaker ? Self.speakerTrailing : Self.titleGap)
+          .frame(width: showsSpeaker ? Metrics.Row.closeSize : 0)
+          .padding(.leading, showsSpeaker ? Metrics.Row.speakerLeading : 0)
+          .padding(.trailing, showsSpeaker ? Metrics.Row.speakerTrailing : Metrics.Row.titleGap)
           .allowsHitTesting(showsSpeaker)
           .accessibilityHidden(!showsSpeaker)
         if let rename {
@@ -1658,43 +1607,43 @@ struct TabRow: View {
             actions?.endRenaming(.tab(tab.tabID), change: change)
           }
         } else {
-          Text(shownTitle).font(Self.titleFont).lineLimit(1)
+          Text(shownTitle).font(Font(Metrics.Row.titleFont)).lineLimit(1)
             .accessibilityIdentifier("clair.tabTitle")
         }
       }
       Spacer(minLength: 0)
       if let peek {
         PeekBadge(peek: peek)
-          .padding(.trailing, isHovered ? 0 : PeekBadge.trailing - Self.horizontalPadding)
+          .padding(.trailing, isHovered ? 0 : Metrics.PeekBadge.trailing - Metrics.Row.horizontalPadding)
       }
       // A double-click's field leaves the button, as Arc's; Rename…'s takes
       // its room.
       if isHovered && rename?.selectsAll != true {
         TabCloseButton { actions?.close(tab: tab.tabID) }
-          .padding(.trailing, Self.closeTrailing - Self.horizontalPadding)
+          .padding(.trailing, Metrics.Row.closeTrailing - Metrics.Row.horizontalPadding)
       }
     }
-    .padding(.horizontal, Self.horizontalPadding)
-    .frame(height: Self.pillHeight)
+    .padding(.horizontal, Metrics.Row.horizontalPadding)
+    .frame(height: Metrics.Row.pillHeight)
     .background {
       if isActive {
         // Lighter while the window isn't key, as in Arc.
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
           .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
           .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
       } else if isHovered {
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
       }
     }
-    .padding(.top, Self.pillInset)
-    .padding(.bottom, Self.pillInset + Self.spacing)
+    .padding(.top, Metrics.Row.pillInset)
+    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
     .contentShape(Rectangle())
     // The table selects the tab on the press (migrate-sidebar-to-appkit D12).
     // tab-names: a double-click renames, with the caret where it clicked.
     .simultaneousGesture(
       SpatialTapGesture(count: 2).onEnded { value in
         guard canPin else { return }
-        let titleStart = Self.horizontalPadding + Self.iconSize + Self.titleGap
+        let titleStart = Metrics.Row.horizontalPadding + Metrics.Row.iconSize + Metrics.Row.titleGap
         actions?.beginRenaming(
           RowRename(
             row: .tab(tab.tabID), selectsAll: false,
@@ -1709,7 +1658,7 @@ struct TabRow: View {
     // on the row (design D18, tab-names spec).
     .tooltip(
       canPin ? PinsLogic.tooltip(title: tab.title, name: tab.name) : (tab.title.isEmpty ? nil : tab.title),
-      delay: Self.titleTooltipDelay)
+      delay: Metrics.Row.titleTooltipDelay)
     // The speaker comes and goes with the sound, the title making room. The
     // list's rows ignore implicit animations, so the row animates its own
     // state.
@@ -1731,13 +1680,6 @@ struct TabRow: View {
 struct PeekBadge: View {
   let peek: any ClairTab
 
-  // Arc's, measured: a 24 pt tile holding a 14 pt favicon, 6 pt from the
-  // pill's end.
-  static let size: CGFloat = 24
-  static let faviconSize: CGFloat = 14
-  /// From the badge to the pill's end while the close button is hidden.
-  static let trailing: CGFloat = 6
-
   @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
@@ -1748,8 +1690,8 @@ struct PeekBadge: View {
         Image(systemName: "globe").resizable().foregroundStyle(.secondary)
       }
     }
-    .frame(width: Self.faviconSize, height: Self.faviconSize)
-    .frame(width: Self.size, height: Self.size)
+    .frame(width: Metrics.PeekBadge.faviconSize, height: Metrics.PeekBadge.faviconSize)
+    .frame(width: Metrics.PeekBadge.size, height: Metrics.PeekBadge.size)
     .background(
       Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07),
       in: .rect(cornerRadius: 7, style: .continuous))
@@ -1793,7 +1735,7 @@ struct TabSpeakerButton: View {
         : String(
           localized: "Mute this tab", bundle: #bundle,
           comment: "Tooltip of the speaker on the row of a tab playing sound, in the sidebar."),
-      size: TabRow.closeSize, dimsWhenInactive: false,
+      size: Metrics.Row.closeSize, dimsWhenInactive: false,
       foreground: Color.primary.opacity(0.68)
     ) {
       setMuted(!isMuted)
@@ -1819,7 +1761,7 @@ struct TabCloseButton: View {
       systemImage: "xmark",
       help: String(
         localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
-      shortcut: ["⌘", "W"], size: TabRow.closeSize, glyphSize: 12,
+      shortcut: ["⌘", "W"], size: Metrics.Row.closeSize, glyphSize: 12,
       glyphWeight: .bold, dimsWhenInactive: false, action: action
     )
     .accessibilityIdentifier("clair.tabClose")
@@ -1829,7 +1771,7 @@ struct TabCloseButton: View {
 extension TabRow {
   /// The row's context menu (sidebar spec, "Today tab menu"): Rename… and
   /// the pin items only where the window shows pins.
-  var menuItems: [RowClickCatcher.Item] {
+  var menuItems: [MenuBuilder.Entry] {
     Self.menuItems(tab: tab, canPin: canPin, moveTargets: moveTargets, actions: actions)
   }
 
@@ -1838,11 +1780,11 @@ extension TabRow {
   static func menuItems(
     tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
     inSplit: Bool = false
-  ) -> [RowClickCatcher.Item] {
+  ) -> [MenuBuilder.Entry] {
     let tabID = tab.tabID, isMuted = tab.isMuted
     let menu = PinsLogic.todayMenu(
       isMuted: isMuted, canMoveToSpace: !moveTargets.isEmpty, canPin: canPin, inSplit: inSplit)
-    return menu.compactMap { item -> RowClickCatcher.Item? in
+    return menu.compactMap { item -> MenuBuilder.Entry? in
       guard let item else { return .separator }
       switch item.command {
       case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
@@ -1876,32 +1818,8 @@ extension TabRow {
 /// Control-click), and lets every other click through. Opening the menu here
 /// keeps the press from the list, which would otherwise ring the row.
 struct RowClickCatcher: NSViewRepresentable {
-  enum Item {
-    case action(String, () -> Void)
-    /// An action with a checkmark, as the Space's profile in Set Profile.
-    case checked(String, () -> Void)
-    /// Shown, but can't be chosen.
-    case disabled(String)
-    case submenu(String, [Item])
-    /// An action with an icon, as a tab with its favicon (add-split-view D9).
-    case icon(String, NSImage?, () -> Void)
-    /// A disabled submenu.
-    case disabledSubmenu(String)
-    case separator
-
-    /// The item's title, or nil for a separator.
-    var title: String? {
-      switch self {
-      case .action(let title, _), .checked(let title, _), .disabled(let title), .submenu(let title, _),
-        .icon(let title, _, _), .disabledSubmenu(let title):
-        title
-      case .separator: nil
-      }
-    }
-  }
-
   let onMiddleClick: () -> Void
-  let menuItems: [Item]
+  let menuItems: [MenuBuilder.Entry]
   /// A ready-made menu, used instead of `menuItems`.
   var menuProvider: (() -> NSMenu?)?
 
@@ -1919,7 +1837,7 @@ struct RowClickCatcher: NSViewRepresentable {
 
   final class CatcherView: NSView {
     var onMiddleClick: (() -> Void)?
-    var menuItems: [Item] = []
+    var menuItems: [MenuBuilder.Entry] = []
     var menuProvider: (() -> NSMenu?)?
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -1955,60 +1873,7 @@ struct RowClickCatcher: NSViewRepresentable {
       if let menuProvider {
         return menuProvider()
       }
-      return Self.menu(menuItems, target: self)
-    }
-
-    /// The menu for `items`, whose actions `target` runs.
-    static func menu(_ items: [Item], target: CatcherView) -> NSMenu {
-      let menu = NSMenu()
-      menu.autoenablesItems = false
-      for item in items {
-        switch item {
-        case .separator:
-          menu.addItem(.separator())
-        case .action(let title, let action), .checked(let title, let action):
-          let menuItem = NSMenuItem(title: title, action: #selector(runItem(_:)), keyEquivalent: "")
-          menuItem.target = target
-          menuItem.representedObject = ItemAction(run: action)
-          if case .checked = item {
-            menuItem.state = .on
-          }
-          menu.addItem(menuItem)
-        case .disabled(let title):
-          let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-          menuItem.isEnabled = false
-          menu.addItem(menuItem)
-        case .disabledSubmenu(let title):
-          let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-          menuItem.submenu = NSMenu()
-          menuItem.isEnabled = false
-          menu.addItem(menuItem)
-        case .icon(let title, let image, let action):
-          let menuItem = NSMenuItem(title: title, action: #selector(runItem(_:)), keyEquivalent: "")
-          menuItem.target = target
-          menuItem.representedObject = ItemAction(run: action)
-          menuItem.setFavicon(image)
-          menu.addItem(menuItem)
-        case .submenu(let title, let items):
-          let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-          menuItem.submenu = Self.menu(items, target: target)
-          menu.addItem(menuItem)
-        }
-      }
-      return menu
-    }
-
-    @objc private func runItem(_ sender: NSMenuItem) {
-      (sender.representedObject as? ItemAction)?.run()
-    }
-  }
-
-  /// A menu item's action, boxed for `representedObject`.
-  final class ItemAction: NSObject {
-    let run: () -> Void
-
-    init(run: @escaping () -> Void) {
-      self.run = run
+      return MenuBuilder.menu(menuItems)
     }
   }
 }

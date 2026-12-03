@@ -1,0 +1,374 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+
+/// A square button in Clair's style, as in Arc: a grey glyph, a rounded hover
+/// background that fades in under the pointer, Clair's tooltip, and dimmed
+/// while disabled or while the window isn't key (migrate-sidebar-to-appkit
+/// D16).
+class IconButtonView: NSControl {
+  /// What the button shows, in its middle.
+  enum Glyph: Equatable {
+    case symbol(String, size: CGFloat, weight: NSFont.Weight)
+    /// A view that draws itself and takes no events.
+    case view(NSView)
+  }
+
+  /// How much of a disabled button, and of a pressed one, shows.
+  static let disabledOpacity: CGFloat = 0.5
+  static let pressedOpacity: CGFloat = 0.75
+  /// The hover background's share of the label colour.
+  static let hoverOpacity: CGFloat = 0.08
+  /// How fast it fades.
+  static let hoverFade: CFTimeInterval = 0.15
+
+  var glyph: Glyph {
+    didSet { if glyph != oldValue { updateGlyph(from: oldValue) } }
+  }
+  var buttonSize: NSSize {
+    didSet { if buttonSize != oldValue { invalidateIntrinsicContentSize() } }
+  }
+  var cornerRadius: CGFloat = Metrics.IconButton.cornerRadius {
+    didSet { chrome.cornerRadius = cornerRadius }
+  }
+  /// Whether the glyph dims while the window isn't key. The tab row's buttons
+  /// don't: the row has its own inactive styling.
+  var dimsWhenInactive = true {
+    didSet { if dimsWhenInactive != oldValue { updateLook() } }
+  }
+  /// Whether the window is key, as its owner tells it.
+  var isWindowKey = true {
+    didSet { if isWindowKey != oldValue { updateLook() } }
+  }
+  /// A fixed colour in place of the dimming greys.
+  var foreground: NSColor? {
+    didSet { if foreground != oldValue { updateLook() } }
+  }
+  /// The tooltip, and what VoiceOver reads.
+  var help = "" {
+    didSet { if help != oldValue { updateTooltip() } }
+  }
+  var shortcut: [String] = [] {
+    didSet { if shortcut != oldValue { updateTooltip() } }
+  }
+  var onClick: () -> Void = {}
+
+  private let chrome = CALayer()
+  private let symbol = GlyphView()
+  /// What dims as a whole while disabled or pressed: the background and the
+  /// glyph.
+  private let content = ContentView()
+  private(set) lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.hoverChanged($0) }
+
+  /// Whether a press that began here may still click.
+  private var isTracking = false
+
+  /// Whether the button is drawn pressed.
+  var isPressed = false {
+    didSet { if isPressed != oldValue { updateLook() } }
+  }
+
+  init(glyph: Glyph, size: NSSize) {
+    self.glyph = glyph
+    buttonSize = size
+    super.init(frame: NSRect(origin: .zero, size: size))
+    wantsLayer = true
+    content.wantsLayer = true
+    content.frame = bounds
+    content.autoresizingMask = [.width, .height]
+    chrome.cornerRadius = cornerRadius
+    chrome.cornerCurve = .continuous
+    chrome.opacity = 0
+    content.layer?.addSublayer(chrome)
+    content.addSubview(symbol)
+    addSubview(content)
+    updateGlyph(from: nil)
+    updateLook()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  // MARK: Look
+
+  override var isFlipped: Bool { true }
+  override var intrinsicContentSize: NSSize { buttonSize }
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  override var isEnabled: Bool {
+    didSet {
+      guard isEnabled != oldValue else { return }
+      // A press that began before the button went off does nothing.
+      if !isEnabled {
+        isTracking = false
+        isPressed = false
+      }
+      updateLook()
+    }
+  }
+
+  /// The glyph's grey, dimmed while disabled or in a window that isn't key.
+  private var grey: NSColor {
+    isEnabled && (isWindowKey || !dimsWhenInactive) ? .secondaryLabelColor : .tertiaryLabelColor
+  }
+
+  private func updateGlyph(from old: Glyph?) {
+    if case .view(let view)? = old { view.removeFromSuperview() }
+    switch glyph {
+    case .symbol(let name, let size, let weight):
+      symbol.isHidden = false
+      symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
+    case .view(let view):
+      symbol.isHidden = true
+      view.frame = content.bounds
+      view.autoresizingMask = [.width, .height]
+      content.addSubview(view)
+    }
+    needsLayout = true
+  }
+
+  private func updateLook() {
+    content.alphaValue = (isEnabled ? 1 : Self.disabledOpacity) * (isPressed ? Self.pressedOpacity : 1)
+    updateColors()
+    updateChrome(animated: false)
+  }
+
+  private func updateColors() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      chrome.backgroundColor = NSColor.labelColor.cgColor
+      CATransaction.commit()
+    }
+    symbol.color = foreground ?? grey
+  }
+
+  private func updateChrome(animated: Bool) {
+    let opacity = Float(hover.isHovered && isEnabled ? Self.hoverOpacity : 0)
+    guard chrome.opacity != opacity else { return }
+    CATransaction.begin()
+    if animated {
+      CATransaction.setAnimationDuration(Self.hoverFade)
+      CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+    } else {
+      CATransaction.setDisableActions(true)
+    }
+    chrome.opacity = opacity
+    CATransaction.commit()
+  }
+
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    chrome.frame = content.bounds
+    CATransaction.commit()
+    symbol.place(in: content.bounds)
+  }
+
+  override func viewDidChangeBackingProperties() {
+    super.viewDidChangeBackingProperties()
+    needsLayout = true
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateColors()
+  }
+
+  // MARK: Hover
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+    needsLayout = true
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    hover.update()
+  }
+
+  private func hoverChanged(_ isHovered: Bool) {
+    updateChrome(animated: true)
+    updateTooltip()
+  }
+
+  private func updateTooltip() {
+    TooltipCenter.shared.pointer(isOver: hover.isHovered, self, tooltip: Tooltip(text: help, shortcut: shortcut))
+  }
+
+  // MARK: Clicks
+
+  /// A disabled button takes no clicks: what's behind it does.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    isEnabled && super.hitTest(point) != nil ? self : nil
+  }
+
+  /// A click acts in a window that isn't key too, as a SwiftUI button's.
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  override func mouseDown(with event: NSEvent) {
+    isTracking = isEnabled
+    isPressed = isTracking
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    isPressed = isTracking && contains(event)
+  }
+
+  override func mouseUp(with event: NSEvent) {
+    let clicked = isTracking && contains(event)
+    isTracking = false
+    isPressed = false
+    if clicked { onClick() }
+  }
+
+  private func contains(_ event: NSEvent) -> Bool {
+    bounds.contains(convert(event.locationInWindow, from: nil))
+  }
+
+  // MARK: The keyboard
+
+  /// Full keyboard access reaches the button, and a click doesn't focus it.
+  override var acceptsFirstResponder: Bool {
+    isEnabled && NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
+  }
+
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { bounds.fill() }
+
+  override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      onClick()
+    } else {
+      super.keyDown(with: event)
+    }
+  }
+
+  // MARK: Accessibility
+
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .button }
+  override func accessibilityLabel() -> String? { help }
+  override func isAccessibilityEnabled() -> Bool { isEnabled }
+  override func accessibilityChildren() -> [Any]? { [] }
+
+  /// The button's own frame: a control's default is a point larger each side.
+  override func accessibilityFrame() -> NSRect {
+    window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
+  }
+
+  override func accessibilityPerformPress() -> Bool {
+    guard isEnabled else { return false }
+    onClick()
+    return true
+  }
+
+  /// The background and the glyph, which take no clicks of their own.
+  private final class ContentView: NSView {
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+}
+
+/// An SF Symbol in one colour, at its own size.
+private final class GlyphView: NSView {
+  var image: NSImage? {
+    didSet { needsDisplay = true }
+  }
+  var color = NSColor.secondaryLabelColor {
+    didSet { needsDisplay = true }
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Centres the symbol on whole pixels, as SwiftUI does: by its alignment
+  /// rectangle's width, since a symbol's size is rounded up to whole points.
+  func place(in bounds: CGRect) {
+    guard let image else { return }
+    let scale = window?.backingScaleFactor ?? 2
+    let size = image.size
+    frame = CGRect(
+      x: (((bounds.width - image.alignmentRect.width) / 2) * scale).rounded() / scale,
+      y: (((bounds.height - size.height) / 2) * scale).rounded() / scale, width: size.width, height: size.height)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let image else { return }
+    image.draw(in: bounds)
+    color.setFill()
+    bounds.fill(using: .sourceIn)
+  }
+}
+
+/// A pull-down menu in the icon buttons' style: the same hover background,
+/// grey and dimming, with a menu that opens on the press.
+final class IconMenuButtonView: IconButtonView {
+  /// Builds the menu, as it opens.
+  var makeMenu: () -> NSMenu? = { nil }
+
+  /// The gap between the button and its menu, and the menu's own room around
+  /// its items.
+  static let menuGap: CGFloat = 3
+  static let menuPadding: CGFloat = 5
+
+  override func mouseDown(with event: NSEvent) {
+    openMenu()
+  }
+
+  override func mouseDragged(with event: NSEvent) {}
+  override func mouseUp(with event: NSEvent) {}
+
+  override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      openMenu()
+    } else {
+      super.keyDown(with: event)
+    }
+  }
+
+  /// Opens the menu under the button, or over it where the screen has no
+  /// room below.
+  private func openMenu() {
+    guard let menu = makeMenu(), let window else { return }
+    menu.update()
+    // Where the first item's corner goes, as a SwiftUI menu's: as far out of
+    // the button's leading edge as the menu's room around its items.
+    let below = bounds.maxY + Self.menuGap + Self.menuPadding
+    let above = -Self.menuGap + Self.menuPadding - menu.size.height
+    let bottom = window.convertPoint(toScreen: convert(NSPoint(x: 0, y: below), to: nil)).y - menu.size.height
+    let fits = bottom >= window.screen?.visibleFrame.minY ?? 0
+    isPressed = true
+    menu.popUp(positioning: nil, at: NSPoint(x: -Self.menuPadding, y: fits ? below : above), in: self)
+    isPressed = false
+    // The menu took the pointer's events.
+    hover.update()
+  }
+
+  override func accessibilityRole() -> NSAccessibility.Role? { .menuButton }
+  override func accessibilityLabel() -> String? { nil }
+  override func accessibilityTitle() -> String? { help }
+
+  override func accessibilityPerformPress() -> Bool {
+    guard isEnabled else { return false }
+    // After the accessibility call returns: the menu runs its own loop.
+    DispatchQueue.main.async { [weak self] in self?.openMenu() }
+    return true
+  }
+
+  override func accessibilityPerformShowMenu() -> Bool { accessibilityPerformPress() }
+}

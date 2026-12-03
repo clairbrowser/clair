@@ -64,24 +64,11 @@ struct SpaceHeaderView: View {
   /// accent band (migrate-sidebar-to-appkit D7).
   var isDropTarget = false
 
-  static let height: CGFloat = 32
-  /// Room under the header, so the name's centre sits 41 pt above the "New
-  /// Tab" row's, as in Arc.
-  static let bottomGap: CGFloat = 4.5
-  static let leading: CGFloat = 16
-  static let iconSize: CGFloat = 26
-  static let nameGap: CGFloat = 2
-  /// Arc's name: 13 pt semibold, in the sidebar's secondary grey.
-  static let nameNSFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
-  static let nameFont = Font(nameNSFont)
-
   @State private var draft = ""
   @State private var isHovered = false
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  /// Where the name starts while the chevron shows.
-  static let chevronLeading: CGFloat = 44
   /// Arc's, recorded at 60 fps: the pill shows and goes at once, while the
   /// name slides aside, and back, in about 85 ms as the chevron fades.
   static let chevronSlide = Animation.easeInOut(duration: 0.085)
@@ -90,14 +77,6 @@ struct SpaceHeaderView: View {
   static var collapseAnimation: Animation? {
     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : chevronSlide
   }
-
-  /// The More button: 24 pt, 6 pt in from the pill's trailing edge, as in
-  /// Arc, with the name kept clear of it.
-  static let moreSize: CGFloat = 24
-  static let moreTrailing: CGFloat = 14
-  static let moreGlyphSize: CGFloat = 13
-  private static let trailing: CGFloat = 13
-  private static let trailingWithMore: CGFloat = moreTrailing + moreSize + 4
 
   private var showsMore: Bool { isHovered && edit == nil && space != nil }
 
@@ -109,13 +88,13 @@ struct SpaceHeaderView: View {
   private var edit: SpaceHeaderEdit? { isCurrent ? model.spaceHeaderEdit : nil }
 
   var body: some View {
-    HStack(spacing: Self.nameGap) {
+    HStack(spacing: Metrics.SpaceHeader.nameGap) {
       if edit == .icon || space?.icon != nil {
         icon
       }
       if edit == .renaming {
         SpaceNameField(
-          text: space?.name ?? "", font: Self.nameNSFont,
+          text: space?.name ?? "", font: Metrics.SpaceHeader.nameFont,
           onChange: { draft = $0 }, onSubmit: commitName, onCancel: { actions?.endEditingSpaceHeader() }
         )
         .onAppear { draft = space?.name ?? "" }
@@ -127,7 +106,7 @@ struct SpaceHeaderView: View {
           .accessibilityIdentifier("clair.spaceRenameDone")
       } else {
         Text(space?.name ?? "")
-          .font(Self.nameFont)
+          .font(Font(Metrics.SpaceHeader.nameFont))
           .lineLimit(1)
           .foregroundStyle(.secondary)
           .accessibilityIdentifier("clair.spaceName")
@@ -137,15 +116,15 @@ struct SpaceHeaderView: View {
     // Arc's header under the pointer, while the Space has pinned tabs: a
     // pill, the chevron at x=20.5 and the name slid from x=17 to x=45; the
     // chevron stays, pointing sideways, while the pinned tabs are collapsed.
-    .padding(.leading, showsChevron ? Self.chevronLeading : Self.leading)
+    .padding(.leading, showsChevron ? Metrics.SpaceHeader.chevronLeading : Metrics.SpaceHeader.leading)
     .animation(reduceMotion ? nil : Self.chevronSlide, value: showsChevron)
-    .padding(.trailing, showsMore ? Self.trailingWithMore : Self.trailing)
+    .padding(.trailing, showsMore ? Metrics.SpaceHeader.trailingWithMore : Metrics.SpaceHeader.trailing)
     // The name makes room for the More button as the button fades in.
     .animation(reduceMotion ? nil : sidebarHoverFade, value: showsMore)
-    .frame(height: Self.height)
+    .frame(height: Metrics.SpaceHeader.height)
     .background {
       if isHovered && edit == nil && onToggleCollapse != nil && !isDropTarget {
-        RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
           .fill(SidebarFill.hover(colorScheme))
           .padding(.horizontal, 8)
       }
@@ -164,7 +143,7 @@ struct SpaceHeaderView: View {
       }
     }
     .onHover { isHovered = $0 }
-    .padding(.bottom, Self.bottomGap)
+    .padding(.bottom, Metrics.SpaceHeader.bottomGap)
     // Arc's band under a drag: the header's height across the sidebar, the
     // accent color at about 50%, square, behind its content.
     .background {
@@ -189,7 +168,7 @@ struct SpaceHeaderView: View {
           .font(.system(size: 12.5, weight: .bold))
           .foregroundStyle(.secondary)
           .rotationEffect(.degrees(pinsCollapsed ? -90 : 0))
-          .frame(width: 12, height: Self.height)
+          .frame(width: 12, height: Metrics.SpaceHeader.height)
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -219,13 +198,13 @@ struct SpaceHeaderView: View {
       help: String(
         localized: "More", bundle: #bundle,
         comment: "Tooltip of the … button beside the Space's name in the sidebar, which opens the Space's menu."),
-      size: Self.moreSize
+      size: Metrics.SpaceHeader.moreSize
     ) {
       RowMenuContent(items: menuItems)
     } label: {
-      SymbolGlyph(systemImage: "ellipsis", size: Self.moreGlyphSize, weight: .bold)
+      SymbolGlyph(systemImage: "ellipsis", size: Metrics.SpaceHeader.moreGlyphSize, weight: .bold)
     }
-    .padding(.trailing, Self.moreTrailing)
+    .padding(.trailing, Metrics.SpaceHeader.moreTrailing)
     .opacity(showsMore ? 1 : 0)
     .animation(reduceMotion ? nil : sidebarHoverFade, value: showsMore)
     // Out of VoiceOver's way while it isn't showing; right-clicking the
@@ -242,7 +221,7 @@ struct SpaceHeaderView: View {
       },
       onEnd: { actions?.endEditingSpaceHeader() }
     )
-    .frame(width: Self.iconSize, height: Self.iconSize)
+    .frame(width: Metrics.SpaceHeader.iconSize, height: Metrics.SpaceHeader.iconSize)
     .overlay {
       // Arc shows a dashed square where the icon goes while the picker is
       // open.
@@ -264,7 +243,7 @@ struct SpaceHeaderView: View {
   }
 
   /// The header's menu (spaces spec, "Space header").
-  private var menuItems: [RowClickCatcher.Item] {
+  private var menuItems: [MenuBuilder.Entry] {
     guard let space else { return [] }
     return Self.menuItems(for: space, model: model, actions: actions)
   }
@@ -272,7 +251,7 @@ struct SpaceHeaderView: View {
   /// The header's menu for `space`, which its More button and the sidebar's
   /// own menu offer too (add-tab-folders D10).
   static func menuItems(for space: any ClairSpace, model: BrowserWindowModel, actions: (any SpaceActions)?)
-    -> [RowClickCatcher.Item]
+    -> [MenuBuilder.Entry]
   {
     SpacesLogic.headerMenu(spaceCount: model.spaces.spaces.count, hasIcon: space.icon != nil).map { item in
       guard let item else { return .separator }
@@ -296,7 +275,7 @@ struct SpaceHeaderView: View {
 
   /// Set Profile's items for `space` (add-profiles D10).
   static func profileItems(for space: any ClairSpace, in spaces: SpacesModel, actions: (any SpaceActions)?)
-    -> [RowClickCatcher.Item]
+    -> [MenuBuilder.Entry]
   {
     let spaceID = space.spaceID
     return SpacesLogic.profileMenu(spaces.profiles, checked: space.profileID).map { item in
@@ -315,7 +294,7 @@ struct SpaceHeaderView: View {
 /// A row's menu items as SwiftUI menu content, for a menu button that offers
 /// the same menu as right-clicking the row.
 struct RowMenuContent: View {
-  let items: [RowClickCatcher.Item]
+  let items: [MenuBuilder.Entry]
 
   var body: some View {
     ForEach(Array(items.enumerated()), id: \.offset) { _, item in

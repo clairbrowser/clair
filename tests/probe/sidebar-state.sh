@@ -1,0 +1,134 @@
+#!/bin/bash
+# Launches a test copy of Clair with a fixed set of tabs, pinned tabs, folders,
+# splits, favorites and Spaces, and starts the probe on it, so two builds can
+# be compared (tests/probe/README.md, migrate-sidebar-to-appkit D23).
+#
+#   sidebar-state.sh [--app <path>] [--width <points>]
+#
+# The state: a favorite with an icon and one without; pinned, "Mail", the open
+# folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
+# one, and a split; Today, two plain tabs, one playing a tone, one renamed and
+# a split; a second Space "Work" with an icon. The toolbar is off, the sidebar
+# 228 pt wide and the last Today tab is active. The sound plays to no device.
+#
+# --app launches a packaged Clair instead of packaging the checkout's, and
+# --width with a sidebar that wide. It changes
+# Clair's preferences (the toolbar, the sidebar's width, the collapsed Spaces),
+# which compare.sh puts back, and it quits the test copy that's running.
+
+set -euo pipefail
+# shellcheck source=tests/probe/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+# The sound plays to no device: a real one makes macOS ask whether Clair may
+# use the microphone, once per build.
+launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
+width=228
+while (($# > 0)); do
+  case "$1" in
+    --app) launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
+    --width) width="${2-}"; shift 2 || die "--width needs a number" ;;
+    *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+  esac
+done
+[[ "$width" =~ ^[0-9]+$ ]] || die "--width needs a number"
+
+probe() { "$probe_dir/probe.sh" send "$@"; }
+
+"$probe_dir/probe.sh" stop
+quit_test_clair
+"$probe_dir/serve.sh" start >/dev/null
+
+# --- preferences and saved state ---------------------------------------------------
+for key in ClairCollapsedPinnedSpaces ClairFavoritesHintDone; do
+  defaults delete "$clair_id" "$key" 2>/dev/null || true
+done
+defaults write "$clair_id" ClairShowsToolbar -bool NO
+defaults write "$clair_id" ClairRestoreWindows -bool YES
+defaults write "$clair_id" ClairSidebarHidden -bool NO
+defaults write "$clair_id" ClairSidebarWidth -float "$width"
+
+pages=http://localhost:8765
+profile_id=00000000-0000-4000-8000-000000000001
+home=00000000-0000-4000-8000-000000000011
+work_space=00000000-0000-4000-8000-000000000012
+docs=00000000-0000-4000-8000-000000000021
+archive=00000000-0000-4000-8000-000000000022
+split=00000000-0000-4000-8000-000000000023
+pin() { echo "00000000-0000-4000-8000-0000000000$1"; }
+
+profile="$work/profile"
+rm -rf "$profile"
+mkdir -p "$profile/Default"
+echo '{"search":{"suggest_enabled":false}}' >"$profile/Default/Preferences"
+cat >"$profile/Local State" <<JSON
+{"profile": {"info_cache": {"Default": {"name": "Personal"}}},
+ "clair": {
+  "profiles": {"$profile_id": "Default"},
+  "last_space": "$home",
+  "spaces": {"version": 1, "spaces": {
+    "$home": {"name": "Home", "order": "a0", "profile": "$profile_id"},
+    "$work_space": {"name": "Work", "icon": "💼", "order": "a1", "profile": "$profile_id"}}},
+  "closed_groups": ["$archive"],
+  "pins": {"version": 1, "items": {
+    "$(pin 31)": {"kind": "pin", "profile": "$profile_id", "order": "a0", "url": "$pages/favicon.html?star", "title": "Star"},
+    "$(pin 32)": {"kind": "pin", "profile": "$profile_id", "order": "a1", "url": "$pages/counter.html?favorite", "title": "Counter favorite"},
+    "$(pin 33)": {"kind": "pin", "space": "$home", "order": "a0", "url": "$pages/favicon.html?mail", "title": "Mail"},
+    "$docs": {"kind": "group", "space": "$home", "order": "a1", "name": "Docs"},
+    "$(pin 34)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a0", "url": "$pages/counter.html?guide", "title": "Counter guide"},
+    "$(pin 35)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a1", "url": "$pages/counter.html?notes", "title": "Counter notes", "name": "Renamed notes with a name long enough to truncate"},
+    "$archive": {"kind": "group", "space": "$home", "order": "a2", "name": "Archive"},
+    "$(pin 36)": {"kind": "pin", "space": "$home", "group": "$archive", "order": "a0", "url": "$pages/counter.html?old", "title": "Counter old"},
+    "$split": {"kind": "split", "space": "$home", "order": "a3", "ratio": 0.5},
+    "$(pin 37)": {"kind": "pin", "split": "$split", "index": 0, "url": "$pages/counter.html?left", "title": "Counter left"},
+    "$(pin 38)": {"kind": "pin", "split": "$split", "index": 1, "url": "$pages/counter.html?right", "title": "Counter right"}}}}}
+JSON
+
+# --- the launch --------------------------------------------------------------------
+urls=()
+for name in counter.html?one favicon.html?two audio.html counter.html?named counter.html?paneA counter.html?paneB; do
+  urls+=("$pages/$name")
+done
+"$probe_dir/launch-clair.sh" "${launch[@]}" "${urls[@]}"
+"$probe_dir/probe.sh" start "$clair_id" >/dev/null
+
+# Waits for the accessibility tree to hold every one of the texts given.
+shows() {
+  local tree text missing _
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    tree="$(probe "sleep 1" tree)" missing=""
+    for text in "$@"; do
+      grep -qF "$text" <<<"$tree" || missing="$missing $text;"
+    done
+    [[ -n "$missing" ]] || return 0
+  done
+  die "the sidebar shows no$missing"
+}
+
+shows "'Counter one'" "'Clair favicon test page'" "'Probe audio'" "'Counter named'" "'Counter paneA'" "'Counter paneB'"
+
+# --- what only a running Clair can have --------------------------------------------
+# The centre of the first element of that identifier or label, in the window.
+click() { "$probe_dir/click-element.sh" "$@"; }
+
+click "Counter named" right
+probe "sleep 0.8" "menu Rename…" "sleep 0.8" "type Renamed tab" "key return" "sleep 0.5" >/dev/null
+click "Counter paneA" right
+probe "sleep 0.8" >/dev/null
+click "Split with Tab"
+probe "sleep 0.8" "menu Counter paneB" "sleep 1.5" >/dev/null
+shows "'Counter paneA, Counter paneB'" "'Renamed tab'"
+
+# A rename in place leaves the sidebar without hover until Clair is next
+# activated, so this state is restored by another launch.
+"$probe_dir/probe.sh" stop
+quit_test_clair
+"$probe_dir/launch-clair.sh" "${launch[@]}"
+"$probe_dir/probe.sh" start "$clair_id" >/dev/null
+shows "'Counter one'" "'Clair favicon test page'" "'Renamed tab'" "'Counter paneA, Counter paneB'"
+# Chromium loads no sound in a tab that never showed.
+click "Probe audio"
+shows clair.tabSpeaker
+click "Counter one"
+# The pointer rests on the page, over nothing that reacts to it.
+probe "hover 700 600" "sleep 1.5" >/dev/null

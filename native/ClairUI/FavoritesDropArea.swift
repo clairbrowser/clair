@@ -154,7 +154,7 @@ struct DraggedTile: View {
 
   var body: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: FavoriteTile.cornerRadius, style: .continuous)
+      RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
         .fill(PinFill.tile(colorScheme, hovered: false, selected: true))
         .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
       HStack(spacing: 0) {
@@ -165,7 +165,7 @@ struct DraggedTile: View {
               .frame(width: 1)
               .padding(.vertical, 10)
           }
-          PinIcon(icon: icon, size: FavoriteTile.iconSize)
+          PinIcon(icon: icon, size: Metrics.FavoriteTile.iconSize)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       }
