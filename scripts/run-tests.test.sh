@@ -161,6 +161,45 @@ else
   [[ -z "$child" ]] || kill "$child" 2>/dev/null
 fi
 
+# Stopped itself, it stops the tests it runs and what they started.
+rm -f "$work/hang-child"
+: >"$events"
+(cd "$work" && exec env -u GITHUB_ACTIONS "$script" hang a) >"$work/out" 2>&1 &
+runner=$!
+for _ in $(seq 1 50); do
+  [[ ! -s "$work/hang-child" ]] || break
+  sleep 0.1
+done
+kill -TERM "$runner"
+wait "$runner"
+status=$?
+child="$(cat "$work/hang-child" 2>/dev/null)"
+sleep 0.5
+if (( status == 143 )) && [[ -n "$child" ]] && ! kill -0 "$child" 2>/dev/null; then
+  check "stopped, it stops the tests it runs and what they started" pass
+else
+  check "stopped, it stops the tests it runs and what they started" fail
+  [[ -z "$child" ]] || kill "$child" 2>/dev/null
+fi
+
+# A test that runs run-tests.sh itself and times out: the inner run stops its
+# own tests.
+cat >"$work/nested" <<EOF
+#!/bin/bash
+"$script" hang
+EOF
+chmod +x "$work/nested"
+rm -f "$work/hang-child"
+RUN_TESTS_GRACE=5 run --timeout 2 nested
+child="$(cat "$work/hang-child" 2>/dev/null)"
+if (( status == 1 )) && grep -q "^==> nested: TIMED OUT after 2s" "$work/out" \
+    && [[ -n "$child" ]] && ! kill -0 "$child" 2>/dev/null; then
+  check "a nested run that times out stops its own tests" pass
+else
+  check "a nested run that times out stops its own tests" fail
+  [[ -z "$child" ]] || kill "$child" 2>/dev/null
+fi
+
 # A test that ignores the request to stop.
 cat >"$work/stubborn" <<EOF
 #!/bin/bash

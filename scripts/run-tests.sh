@@ -83,11 +83,23 @@ run_pid=() run_name=() run_log=() run_start=() run_stopped=()
 started=0 active=0 passed=0
 failed=()
 
+# On the way out, stops every test still running and what it started: first
+# asking, so that a test can clean up (a nested run-tests.sh stops its own
+# tests), then for good. jobs -p also lists a test started just before an
+# interrupt, before its slot recorded it.
 cleanup() {
-  local i
-  for i in ${run_pid[@]+"${!run_pid[@]}"}; do
-    [[ -z "${run_pid[$i]}" ]] || kill -KILL -- "-${run_pid[$i]}" 2>/dev/null || true
+  local pid groups=""
+  for pid in $(jobs -p); do
+    if kill -TERM -- "-$pid" 2>/dev/null; then
+      groups+=" $pid"
+    fi
   done
+  if [[ -n "$groups" ]]; then
+    sleep 1
+    for pid in $groups; do
+      kill -KILL -- "-$pid" 2>/dev/null || true
+    done
+  fi
   rm -rf "$work"
 }
 trap cleanup EXIT
