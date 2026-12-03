@@ -101,7 +101,7 @@ Merge it once its checks pass. The tag stays on the original commit, which is wh
 
 ## Secrets
 
-The `release` environment is limited to `main`, and only the `package` and `publish` jobs use it. `.github/workflows/release-secrets-check.yml` reports each secret as present without printing it.
+The `release` environment is limited to `main`, and only the `package` and `publish` jobs use it. A dry run uses every secret but the deploy key, which only `publish` uses, so it shows whether the others are set and work.
 
 | Secret | What it is | Backup |
 |---|---|---|
