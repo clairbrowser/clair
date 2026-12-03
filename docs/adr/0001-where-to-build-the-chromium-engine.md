@@ -4,7 +4,7 @@ date: 2026-12-02
 decision-makers: itsjoshpark
 ---
 
-# How to build the Chromium engine
+# Where to build the Chromium engine
 
 ## Context and Problem Statement
 
