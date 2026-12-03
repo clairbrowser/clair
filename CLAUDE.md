@@ -80,7 +80,6 @@ Every piece of text `ClairUI` shows is a lookup in its string catalog, `native/C
 - `.github/scripts/`: CI helpers (runner preparation, packing and unpacking the build directory, the smoke test).
 - `scripts/`: release, CI and development tooling (the engine key, appcast entries, deltas, release notes rendering, release preflight, `run-local.sh`, the self-hosted runner's setup in `self-hosted-runner.sh`), each with a `*.test.sh`. `package.sh`'s test is here too.
 - `resources/`: the icon and logos (`icon/`, an engine input), the DMG layout (`dmg/`) and the signing entitlements (`entitlements/`).
-- `licenses/`: the licenses of the projects `CREDITS.md` lists.
 - `.claude/skills/clair-review/` and `scripts/review.sh`: the whole-codebase architecture, quality and security review, run with `/clair-review` (see its `SKILL.md`). Its reports go to `build/review/`, which git ignores. Never commit or quote them: the repository is public and they describe unfixed security problems.
 - `.claude/skills/clair-fix/`: fixes one section report's findings one at a time, most severe first, with `/clair-fix <report.md>` (see its `SKILL.md`). `scripts/review.sh work` keeps the record of each finding beside its report.
 - `.sparkle/`: `appcast.xml`, served from `main` as Sparkle's feed.

@@ -214,5 +214,4 @@
 -  CHANGELOG.md
 -  CREDITS.md
 -  LICENSE*
--  licenses/*
 -  ungoogled-chromium
