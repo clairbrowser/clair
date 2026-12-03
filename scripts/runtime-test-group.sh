@@ -20,7 +20,7 @@ group_1=(
 )
 group_2=(
   ProfilesTests LinkRulesTests ExtensionActionTests DialogTests FullscreenTests ToolbarTests
-  TabAutoCloseTests
+  TabAutoCloseTests TabSwitcherTests
 )
 
 usage() {
