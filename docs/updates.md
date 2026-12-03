@@ -21,7 +21,7 @@ A site with a "Leave site?" prompt holds an idle install without asking, until i
 
 The EdDSA key pair signs every update. `package.sh` writes its public half, `.sparkle/public-ed-key.txt`, into `Info.plist` as `SUPublicEDKey`.
 
-- **Private key:** the `release` environment's `SPARKLE_ED_PRIVATE_KEY` secret, backed up in the owner's 1Password. It exists nowhere else.
+- **Private key:** the `release` environment's `SPARKLE_ED_PRIVATE_KEY` secret, backed up in the author's 1Password. It exists nowhere else.
 - **If the key is lost:** installed copies can't take another update, so users would have to reinstall by hand. That's why the backup matters.
 - **If the key leaks:** someone else could sign updates. Ship an update with a new public key at once, signed with the old key, and rotate the secret and the backup.
 

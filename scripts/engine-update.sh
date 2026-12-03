@@ -236,7 +236,7 @@ write_block() {
     else
       echo "- **ungoogled-chromium-macos:** follows its tag \`$macos_tag\`${macos_from:+, after \`$macos_from\`}."
     fi
-    echo "- **Engine build:** the pin changes, so the engine compiles Chromium from scratch (about 4 hours) on the owner's Mac. Only the owner starts it: \`gh workflow run engine.yml -f ref=$branch\`."
+    echo "- **Engine build:** the pin changes, so the engine compiles Chromium from scratch (about 4 hours) on the author's Mac. Only the author starts it: \`gh workflow run engine.yml -f ref=$branch\`."
     echo "- **Ready for review** means every patch applies, not that the engine compiles. The comment below follows each patch check."
     if [[ "$kind" == major ]]; then
       echo
@@ -406,7 +406,7 @@ if (( open_count == 0 )); then
     '[.[] | select(.merged_at == null and ((.body // "") | contains($marker)))] | first | .number // empty' \
     "$work/closed.json")"
   if [[ -n "$declined" ]]; then
-    echo "#$declined, for $target, was closed without merging: the owner declined that tag. Nothing to do until a newer one."
+    echo "#$declined, for $target, was closed without merging: the author declined that tag. Nothing to do until a newer one."
     exit 0
   fi
   if [[ -n "$branch_commit" ]]; then

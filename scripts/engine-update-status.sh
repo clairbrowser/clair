@@ -109,7 +109,7 @@ ready=false
     if [[ "$engine_check_result" == success ]]; then
       echo "**Every Clair patch applies** at $short, and its engine is published: no engine build is needed."
     else
-      echo "**Every Clair patch applies** at $short. Build the engine on the owner's Mac. The pin changed, so it compiles Chromium from scratch (about 4 hours):"
+      echo "**Every Clair patch applies** at $short. Build the engine on the author's Mac. The pin changed, so it compiles Chromium from scratch (about 4 hours):"
       echo
       echo '```sh'
       echo "gh workflow run engine.yml -f ref=$branch"

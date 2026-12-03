@@ -2,7 +2,7 @@
 # for the newest ungoogled-chromium tag (automate-engine-updates D1 to D6). The
 # logic is in scripts/engine-update.sh. It acts as the engine update GitHub
 # App, because a pull request opened with a workflow's own token starts no
-# checks. It never starts an engine build or merges: the owner does.
+# checks. It never starts an engine build or merges: the author does.
 #
 # Started every 6 hours, or by hand: gh workflow run engine-update.yml, with
 # -f take-newest=true to move a held pull request's pin anyway.

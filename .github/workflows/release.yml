@@ -291,9 +291,10 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
-      # The runner runs as the owner, whose SSH config offers the owner's own key
-      # before checkout's deploy key. A push as the owner is refused by main's ruleset
-      # (0.1.0's publish), so git's ssh ignores that config and uses only the deploy key.
+      # When the runner ran in the author's account, their SSH config offered their
+      # own key before checkout's deploy key, and a push as the author was refused by
+      # main's ruleset (0.1.0's publish). So git's ssh ignores any SSH config and
+      # uses only the deploy key.
       - name: Push with the deploy key only
         run: |
           ssh_command="$(git config --local core.sshCommand)" ||
