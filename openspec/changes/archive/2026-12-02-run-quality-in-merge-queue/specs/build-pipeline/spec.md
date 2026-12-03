@@ -94,11 +94,11 @@ A pull request, merge group or push to `main` that changes only documentation (`
 
 #### Scenario: Documentation-only pull request
 - **WHEN** a pull request, a merge group or a push to `main` changes only files under `openspec/` and `docs/`
-- **THEN** no job of the merge gate runs on macOS, the OpenSpec validation and the Changie check run, and the merge gate passes when they do
+- **THEN** no job of the merge gate runs on macOS, the OpenSpec validation and the Changie check run, and the merge gate passes only when every job that ran passed
 
 #### Scenario: Documentation with code
 - **WHEN** a pull request changes a file under `docs/` and a Markdown file under `native/`
-- **THEN** every job of the merge gate runs
+- **THEN** the merge gate's macOS jobs run, as for any pull request that changes code
 
 ### Requirement: Quality runs started by hand on a branch
 A quality run started by hand on a branch SHALL cancel an older run started by hand on that branch that is still running. No quality run on `main`, in the merge queue or in a release SHALL be cancelled by a newer one.

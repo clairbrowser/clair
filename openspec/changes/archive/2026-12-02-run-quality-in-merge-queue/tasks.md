@@ -33,7 +33,7 @@ One pull request implements tasks 1.x to 4.x. Tasks 5.x are the owner's settings
 ## 6. The merge queue's first entries
 
 - [x] 6.1 Queue a pull request that changes code. Verify that its merge group runs `ci.yml` with the `Quality` job, that `Merge gate` and `CodeRabbit` report on the merge group's commit, that the queue merges it, and that the quality run for the push to `main` finds the merge group's run and skips the suite. If `CodeRabbit` never reports there, remove it from the required checks.
-- [ ] 6.2 Queue a documentation-only pull request. Verify that its merge group runs no macOS job and merges.
+- [x] 6.2 Queue a documentation-only pull request. Verify that its merge group runs no macOS job and merges.
 
 ## Workflow follow-up
 
