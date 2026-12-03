@@ -1,6 +1,6 @@
 # The self-hosted runner
 
-Clair's engine builds and releases run on a self-hosted Mac runner with the label `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, `release-secrets-check.yml` and `runner-check.yml`. It never runs pull request jobs.
+Clair's engine builds and releases run on a self-hosted Mac runner with the label `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, and `runner-check.yml`. It never runs pull request jobs.
 
 GitHub's free hosted macOS runners can't build the engine. They have far less memory and disk than a Chromium build needs (see [System requirements](building.md#system-requirements)), a clean build on one would run past GitHub's 6-hour job limit, and each job starts from a fresh machine, so no build would ever be incremental. Use a self-hosted Mac that keeps its workspace between runs instead. This page describes the recommended setup for that Mac. "Your account" below means the admin account you use on it.
 
@@ -67,7 +67,6 @@ Pass the same `--account`, `--name` and `--repo` to `status` and `remove` when y
 ```sh
 scripts/self-hosted-runner.sh status
 gh workflow run runner-check.yml
-gh workflow run release-secrets-check.yml
 ```
 
 `status` shows the LaunchDaemon, the runner's process and whether GitHub sees it online. `runner-check.yml` reports the account as `clair-runner` and fails if it's an admin or in `staff`, if a command the jobs call isn't on the runner's `PATH`, or if the engine workspace's Node doesn't run or its build output names another folder. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.

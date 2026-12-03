@@ -111,7 +111,6 @@
 04 .github/workflows/engine.yml
 04 .github/workflows/quality.yml
 04 .github/workflows/release.yml
-04 .github/workflows/release-secrets-check.yml
 04 .github/workflows/runner-check.yml
 04 .github/scripts/prepare-runner.sh
 04 .github/scripts/select-xcode.sh
