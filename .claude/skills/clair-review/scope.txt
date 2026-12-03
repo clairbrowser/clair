@@ -1,6 +1,6 @@
 # Which review section owns each tracked file: "<section id or -> <glob>".
 # The first rule that matches a path wins, "-" excludes the path, and "*" also
-# matches "/". `scripts/review.sh check` fails when a tracked file matches no
+# matches "/". `.claude/skills/clair-review/review.sh check` fails when a tracked file matches no
 # rule.
 #
 # Source files are listed one by one on purpose. A new source file then fails
@@ -89,32 +89,33 @@
 04 engine/patches/clair/versioning.patch
 04 engine/patches/clair/branding.patch
 04 package.sh
-04 scripts/package.test.sh
+04 scripts/package/package.test.sh
 04 version.txt
 04 .changie.yaml
-04 scripts/append-appcast-item.*
-04 scripts/check-release-credentials.*
-04 scripts/fetch-dmgbuild.*
-04 scripts/fetch-sparkle.*
-04 scripts/find-quality-pass.*
-04 scripts/make-deltas.*
+04 scripts/release/append-appcast-item.*
+04 scripts/release/check-release-credentials.*
+04 scripts/package/fetch-dmgbuild.*
+04 scripts/package/fetch-sparkle.*
+04 .github/scripts/quality/find-quality-pass.*
+04 scripts/release/make-deltas.*
 04 scripts/make-test-appcast.*
-04 scripts/prune-engines.*
-04 scripts/publish-release.*
-04 scripts/release-keychain.*
-04 scripts/release-preflight.*
-04 scripts/render-dmg-background.*
-04 scripts/render-notes.*
-04 scripts/report-quality.*
-04 scripts/verify-app.*
+04 scripts/engine/prune-engines.*
+04 scripts/release/publish-release.*
+04 scripts/release/release-keychain.*
+04 scripts/release/release-preflight.*
+04 scripts/assets/render-dmg-background.*
+04 scripts/release/render-notes.*
+04 .github/scripts/quality/report-quality.*
+04 scripts/package/verify-app.*
 04 .github/workflows/ci.yml
 04 .github/workflows/engine.yml
 04 .github/workflows/quality.yml
 04 .github/workflows/release.yml
 04 .github/workflows/runner-check.yml
-04 .github/scripts/prepare-runner.sh
-04 .github/scripts/select-xcode.sh
-04 .github/scripts/smoke-test.sh
+04 .github/scripts/README.md
+04 .github/scripts/runner/prepare-runner.sh
+04 .github/scripts/runner/select-xcode.sh
+04 scripts/engine/smoke-test.sh
 04 .github/actionlint.yaml
 04 resources/entitlements/*
 04 .sparkle/*
@@ -174,10 +175,15 @@
 07 .gitignore
 07 engine/steps/*
 07 scripts/clean-code-sign-clones.*
-07 scripts/engine-key.*
-07 scripts/render-icon-images.*
-07 scripts/review.*
+07 scripts/engine/engine-key.*
+07 scripts/assets/render-icon-images.*
+07 .claude/skills/clair-review/review.*
 07 scripts/run-local.*
+07 scripts/README.md
+07 scripts/assets/README.md
+07 scripts/engine/README.md
+07 scripts/package/README.md
+07 scripts/release/README.md
 07 engine/patches/series
 07 engine/patches/clair/settings-logo-icons.patch
 07 engine/patches/helium/webui-logo-icons.patch

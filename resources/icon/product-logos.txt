@@ -3,7 +3,7 @@
 #
 # <source> <size> <destination>
 #   source       file in resources/icon/
-#   size         WxH: rendered by scripts/render-icon-images.sh to logos/<destination>
+#   size         WxH: rendered by scripts/assets/render-icon-images.sh to logos/<destination>
 #                -  : copied as it is
 #   destination  path in the Chromium source tree
 

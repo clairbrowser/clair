@@ -55,7 +55,7 @@ Nobody chose most of what you will find. A mitigation that is off because a flag
 
 **What only a running build can show**
 
-This review reads source. Arguments say what was asked for, and some of what matters can only be seen in the built app: that each process type is sandboxed, which site-isolation mode is in force, which entitlements and hardened-runtime flags the signed bundle and each helper carry. For each claim you could not settle from the tree, say so under "Limits", and recommend the check that would settle it for good: a test in `tests/runtime` (it drives the app through the DevTools protocol and can read `chrome://` pages), or an assertion in `scripts/verify-app.sh`. Section 04 owns the entitlement files and section 07 the runtime suite; address the recommendation to them under "Questions for other sections".
+This review reads source. Arguments say what was asked for, and some of what matters can only be seen in the built app: that each process type is sandboxed, which site-isolation mode is in force, which entitlements and hardened-runtime flags the signed bundle and each helper carry. For each claim you could not settle from the tree, say so under "Limits", and recommend the check that would settle it for good: a test in `tests/runtime` (it drives the app through the DevTools protocol and can read `chrome://` pages), or an assertion in `scripts/package/verify-app.sh`. Section 04 owns the entitlement files and section 07 the runtime suite; address the recommendation to them under "Questions for other sections".
 
 ## Reporting
 

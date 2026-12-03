@@ -14,9 +14,9 @@
 # Options:
 #   --clairui <dir>      a built ClairUI.framework (default: build it from
 #                        native/ClairUI.xcodeproj, Release)
-#   --sparkle <dir>      a directory from scripts/fetch-sparkle.sh (default:
+#   --sparkle <dir>      a directory from scripts/package/fetch-sparkle.sh (default:
 #                        fetch into build/sparkle)
-#   --dmgbuild <path>    dmgbuild, as scripts/fetch-dmgbuild.sh prints it
+#   --dmgbuild <path>    dmgbuild, as scripts/package/fetch-dmgbuild.sh prints it
 #                        (default: install into build/dmgbuild)
 #   --version <x.y.z>    the Clair version (default: version.txt)
 #   --build <n>          the build number (default: git rev-list --count HEAD)
@@ -123,7 +123,7 @@ fi
 
 if $dmg; then
   if [[ -z "$dmgbuild" ]]; then
-    dmgbuild="$("$root/scripts/fetch-dmgbuild.sh" "$root/build/dmgbuild")" || die "couldn't install dmgbuild"
+    dmgbuild="$("$root/scripts/package/fetch-dmgbuild.sh" "$root/build/dmgbuild")" || die "couldn't install dmgbuild"
   fi
   [[ -f "$dmgbuild" && -x "$dmgbuild" ]] || die "no dmgbuild at $dmgbuild"
 fi
@@ -180,7 +180,7 @@ ditto "$clairui" "$frameworks/ClairUI.framework"
 
 # --- Sparkle ------------------------------------------------------------------------
 if [[ -z "$sparkle" ]]; then
-  sparkle="$("$root/scripts/fetch-sparkle.sh" "$root/build/sparkle")"
+  sparkle="$("$root/scripts/package/fetch-sparkle.sh" "$root/build/sparkle")"
 fi
 sparkle="${sparkle%/}"
 [[ -f "$sparkle/.sparkle-release" && -d "$sparkle/Sparkle.framework" ]] ||

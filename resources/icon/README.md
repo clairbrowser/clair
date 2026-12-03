@@ -19,7 +19,7 @@ The artwork here (the icon, logos, wordmarks and their rendered and vector forms
 | `make_wordmark.py` | Writes the wordmark: the mark plus "Clair" in Albert Sans, as outlines | hand |
 | `wordmark.svg`, `wordmark-white.svg` | Wordmark with dark text, and with white text | `make_wordmark.py` |
 | `product-logos.txt` | Every Chromium file Clair replaces, and its source and size | hand |
-| `logos/` | Rendered PNGs, at the same paths as Chromium's | `scripts/render-icon-images.sh` |
+| `logos/` | Rendered PNGs, at the same paths as Chromium's | `scripts/assets/render-icon-images.sh` |
 
 The app icon itself (`Assets.car` and `app.icns`) is not committed. `./build.sh prepare` runs `engine/steps/replace-icon-resources.sh`, which compiles it from `AppIcon.icon` with `engine/steps/compile-icon.sh` into `chrome/app/theme/chromium/mac/`, then copies every `product-logos.txt` entry over its Chromium file. If a destination no longer exists in Chromium, `prepare` fails and names the path; update `product-logos.txt` for the new Chromium version.
 
@@ -31,7 +31,7 @@ The geometry lives in two places that must agree: the shapes in `geometry.svg` a
 python3 resources/icon/make_layers.py
 python3 -m venv /tmp/clair-fonttools && /tmp/clair-fonttools/bin/pip install fonttools
 /tmp/clair-fonttools/bin/python resources/icon/make_wordmark.py
-scripts/render-icon-images.sh resources/icon/product-logos.txt resources/icon resources/icon/logos
+scripts/assets/render-icon-images.sh resources/icon/product-logos.txt resources/icon resources/icon/logos
 ```
 
 - **Previews:** `make_layers.py --preview <dir>` also writes each `.icon` file back out as an SVG you can open.

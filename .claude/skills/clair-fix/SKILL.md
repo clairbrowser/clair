@@ -3,12 +3,12 @@ name: clair-fix
 description: Fixes the findings of one /clair-review section report, named as its argument, one finding per invocation, most severe first. It checks that the finding still holds, fixes it on its own branch, records it as fixed, opens the pull request and stops. Use only when the owner asks to fix review findings; it changes code and opens pull requests.
 argument-hint: "<report.md> [status | <finding id> | defer <id> <why> | drop <id> <why> | reopen <id>]"
 disable-model-invocation: true
-allowed-tools: Bash(./scripts/review.sh *)
+allowed-tools: Bash(./.claude/skills/clair-review/review.sh *)
 ---
 
 # Clair fixer
 
-The first argument is the file name of a section report, such as `04-release-chain.md`, that sits directly in `build/review/` of the main checkout (git ignores it). Its findings are headed `### S<section>-<number> [<Severity>] <title>`. `./scripts/review.sh work <report.md>` lists every finding in it below Info, most severe first and then by number, and keeps what became of each in `<report name>.work.txt` beside it. Which finding comes next is the script's rule, not your judgement. The script finds the reports from any worktree.
+The first argument is the file name of a section report, such as `04-release-chain.md`, that sits directly in `build/review/` of the main checkout (git ignores it). Its findings are headed `### S<section>-<number> [<Severity>] <title>`. `./.claude/skills/clair-review/review.sh work <report.md>` lists every finding in it below Info, most severe first and then by number, and keeps what became of each in `<report name>.work.txt` beside it. Which finding comes next is the script's rule, not your judgement. The script finds the reports from any worktree.
 
 If no report name was given, list the `.md` files directly in `build/review/`, ask the owner which one to use, and stop.
 
@@ -26,12 +26,12 @@ Arguments: `$ARGUMENTS`
 
 | Argument | Do this |
 |---|---|
-| `<report.md>` alone | Run `./scripts/review.sh work <report.md> next` and act on its line, below. |
-| `<report.md> status` | Bring the record up to date as under "Keeping the record", print `./scripts/review.sh work <report.md>`, and stop. |
+| `<report.md>` alone | Run `./.claude/skills/clair-review/review.sh work <report.md> next` and act on its line, below. |
+| `<report.md> status` | Bring the record up to date as under "Keeping the record", print `./.claude/skills/clair-review/review.sh work <report.md>`, and stop. |
 | `<report.md> <finding id>` | Fix that finding now, as under "Fixing a finding", whatever `next` would have chosen. If it is already fixed, merged or dropped, say so and stop. |
-| `<report.md> defer <id> <why>` | `./scripts/review.sh work <report.md> set <id> deferred <why>`. Print the list and stop. |
-| `<report.md> drop <id> <why>` | `./scripts/review.sh work <report.md> set <id> dropped <why>`. Print the list and stop. |
-| `<report.md> reopen <id>` | `./scripts/review.sh work <report.md> set <id> open`. Print the list and stop. |
+| `<report.md> defer <id> <why>` | `./.claude/skills/clair-review/review.sh work <report.md> set <id> deferred <why>`. Print the list and stop. |
+| `<report.md> drop <id> <why>` | `./.claude/skills/clair-review/review.sh work <report.md> set <id> dropped <why>`. Print the list and stop. |
+| `<report.md> reopen <id>` | `./.claude/skills/clair-review/review.sh work <report.md> set <id> open`. Print the list and stop. |
 
 ## What `work next` prints
 
@@ -58,7 +58,7 @@ Arguments: `$ARGUMENTS`
 
    If another open finding turns out to share the cause and this change settles it, it is part of this fix.
 
-5. **Check it.** Run the checks `CLAUDE.md` lists for the kind of change before pushing: the script tests and `shellcheck` for scripts, the `ClairUI` build and unit tests for Swift, `openspec validate --all --strict` for specs. Run `./scripts/engine-key.sh` and compare with `origin/main`'s: if the key changed, the pull request needs an engine build and a patch check, so tell the owner before you push, and push once with everything in it.
+5. **Check it.** Run the checks `CLAUDE.md` lists for the kind of change before pushing: the script tests and `shellcheck` for scripts, the `ClairUI` build and unit tests for Swift, `openspec validate --all --strict` for specs. Run `./scripts/engine/engine-key.sh` and compare with `origin/main`'s: if the key changed, the pull request needs an engine build and a patch check, so tell the owner before you push, and push once with everything in it.
 
 6. **Open the pull request and mark it fixed.** Commit, push and open one pull request. Then record `work <report.md> set <id> fixed <number>`, and the same for any other finding in the report that the change settles.
 

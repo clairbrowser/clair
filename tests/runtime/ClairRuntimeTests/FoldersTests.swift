@@ -500,7 +500,7 @@ final class FoldersTests: NativeWindowTestCase {
   /// rewrites only its own record and keeps its place across a relaunch, a
   /// folder moving to another Space rewrites its record and its pins', and a
   /// pinned tab whose folder's record is gone lists at its Space's top level.
-  /// Placing keys in any order is scripts/order-key.test.sh's.
+  /// Placing keys in any order is scripts/engine/order-key.test.sh's.
   func testFolderRecords() async throws {
     executionTimeAllowance = 420
     try Harness.setRestoreWindows(false)

@@ -1,7 +1,7 @@
 # Checks the author's self-hosted Mac (task 7.0): toolchain versions, free disk
 # space, and that the runner's folder is kept out of Time Machine and
 # Spotlight. Start it by hand with `gh workflow run runner-check.yml`. The
-# checks are in scripts/runner-check.sh, which only reads.
+# checks are in .github/scripts/runner/runner-check.sh, which only reads.
 name: Runner check
 
 on:
@@ -25,11 +25,11 @@ jobs:
         with:
           path: ci-scripts
           sparse-checkout: |
-            scripts/runner-check.sh
-            scripts/macos-sdk.sh
+            .github/scripts/runner/runner-check.sh
+            scripts/engine/macos-sdk.sh
             engine/macos-sdk-major
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Check toolchain, disk and exclusions
-        run: ci-scripts/scripts/runner-check.sh
+        run: ci-scripts/.github/scripts/runner/runner-check.sh

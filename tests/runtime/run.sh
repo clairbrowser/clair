@@ -86,7 +86,7 @@ prepare() {
   update_build=$((build + 1))
 
   local sparkle="$root/build/sparkle"
-  "$root/scripts/fetch-sparkle.sh" "$sparkle" >/dev/null
+  "$root/scripts/package/fetch-sparkle.sh" "$sparkle" >/dev/null
   echo "==> Building ClairUI"
   xcodebuild -project "$root/native/ClairUI.xcodeproj" -scheme ClairUI \
     -configuration Release -destination "platform=macOS,arch=arm64" \

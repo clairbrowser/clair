@@ -94,7 +94,7 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 - **THEN** pruning fails and deletes nothing
 
 #### Scenario: Pruning runs with a key computation that isn't main's
-- **WHEN** `main`'s head has another `scripts/engine-key.sh` than the one pruning runs with, as when `main` moved on after pruning started
+- **WHEN** `main`'s head has another `scripts/engine/engine-key.sh` than the one pruning runs with, as when `main` moved on after pruning started
 - **THEN** pruning fails and deletes nothing
 
 #### Scenario: Key of a pull request can't be worked out
@@ -102,7 +102,7 @@ After each engine is published, `clairbrowser/engine` SHALL delete old engines w
 - **THEN** pruning reports that pull request and goes on, so that no pull request can stop pruning, and no engine is kept for it beyond the recent engines that are kept
 
 #### Scenario: Pull request changes how the key is computed
-- **WHEN** an open pull request, from a fork or not, changes how `scripts/engine-key.sh` computes the key
+- **WHEN** an open pull request, from a fork or not, changes how `scripts/engine/engine-key.sh` computes the key
 - **THEN** nothing from the pull request is executed, and the key that `main`'s copy of the script gives its commit is the one protected. A different key that the pull request's own copy gives earns no protection from this pull request: an engine built under it is kept only while it is recent enough or another commit needs it
 
 ### Requirement: Incremental engine rebuilds
