@@ -21,7 +21,7 @@ Where and when should Chromium be compiled, so that a change that leaves the eng
 * Most pull requests don't change the engine and should be checked in minutes.
 * A fix to a patch should rebuild in minutes, not hours.
 * No paid runners.
-* The machine that compiles third-party code must not see the author's files or the release secrets, and must never run a pull request's code.
+* A job that compiles third-party code must not see the author's files and must be given no release secrets, and the machine it runs on must never run a pull request's code.
 * `main` must always have an engine to package and test.
 
 ## Considered Options
@@ -41,7 +41,7 @@ How it works:
 * **One engine per key.** `engine.yml` builds the engine only on the self-hosted Mac (label `clair-release`, an M1 Pro with 32 GB), only when the author starts it by hand, and it is published as `chromium-engine-<key>` in the repository `clairbrowser/engine`. Everything else downloads that engine and never compiles Chromium.
 * **A workspace that persists.** The Mac keeps its source tree and build output between runs, so a patch fix recompiles only what changed.
 * **The Mac only builds.** It hands the packaged engine to GitHub-hosted jobs: a hosted Mac smoke-tests it, because the runner has no login session and Chromium needs one, and a hosted Linux job publishes it as a GitHub App that can write only to `clairbrowser/engine`.
-* **An isolated runner.** The runner is its own standard account, `clair-runner`, started at boot by a LaunchDaemon. It can't read the author's files. No pull request workflow targets it, and `engine.yml` refuses pull request refs.
+* **An isolated runner.** The runner is its own standard account, `clair-runner`, started at boot by a LaunchDaemon. It can't read the author's files. No pull request workflow targets it, and `engine.yml` refuses pull request refs. Release jobs run on the same Mac under the same account, and only they are given the release secrets, through the `release` environment.
 * **Engine changes wait for their engine.** A pull request that changes the engine key passes its engine check only once that engine is published. Until then a patch check on a hosted Mac fetches the source and applies every patch, without compiling, so a patch that no longer applies is named in about 20 minutes.
 * **Engine updates are proposed, not built, automatically.** A scheduled workflow keeps one pull request open for the newest ungoogled-chromium tag. Starting its build stays the author's decision.
 
@@ -55,6 +55,7 @@ How it works:
 * Bad, because every engine build depends on one machine. It is offline while it sleeps and after a restart until its disk is unlocked, and engine pull requests wait until it is back.
 * Bad, because a change to the ungoogled-chromium pin compiles from scratch, about 4 hours, and someone has to start it.
 * Bad, because a pull request that changes the engine can't merge until its engine is built. This is accepted so that `main` always has an engine.
+* Bad, because engine builds and release jobs share one machine and one account. What keeps third-party code away from the release secrets is which job is given them, not a boundary between machines.
 * Bad, because the workspace takes about 38 GB of the Mac's internal disk, and a build refuses to start unless 30 GB would stay free.
 * Bad, because an incremental build is only as correct as the logic that updates the tree in place. Where the two conflict, `build.sh` starts from fresh source.
 

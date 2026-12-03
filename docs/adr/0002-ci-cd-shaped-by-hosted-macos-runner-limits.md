@@ -61,7 +61,7 @@ The rules that make it work:
 * **Two tiers.** A pull request runs only the merge gate. When it is added to `main`'s merge queue, its merge group runs the gate again and then the quality checks, on the commit that will land, and merges only if they pass.
 * **Quality waits for the fast jobs.** In a merge group the suite starts only after the two macOS jobs of the gate have passed. A merge group then uses two macOS runners and afterwards three, never five, and one that fails the fast jobs runs no suite.
 * **One merge-queue entry is built at a time,** since each holds three macOS runners for about 25 minutes.
-* **Documentation-only changes use no Mac.** Lint, OpenSpec validation and the Changie check run on Linux, and `scripts/docs-only.sh` decides whether the macOS jobs run at all.
+* **Documentation-only changes use no Mac in the merge gate.** Lint, OpenSpec validation and the Changie check run on Linux, and `scripts/docs-only.sh` decides whether the gate's two macOS jobs run at all. In the merge queue such a change also skips the suite, as long as the commit before it has a passed quality run; when it has none, the suite runs.
 * **One required check.** GitHub counts a skipped required check as passed, so the `Merge gate` job is the only check `main`'s ruleset requires from GitHub Actions. It fails unless every other job passed or was skipped on purpose (`scripts/merge-gate.sh`).
 * **A passed run is reused.** A commit whose file tree already passed the suite, or that adds only documentation to one that did, doesn't run it again (`scripts/find-quality-pass.sh`). The run on each push to `main` and each release look for a pass the same way.
 * **Never add a macOS job or a test group.** With a limit of five, every extra one makes other work wait.
@@ -70,7 +70,7 @@ The rules that make it work:
 ### Consequences
 
 * Good, because a pull request's merge gate takes about 6 minutes when a runner is free.
-* Good, because a documentation-only change uses no macOS runner and went through the queue in under a minute (#326).
+* Good, because a documentation-only change normally uses no macOS runner, and went through the queue in under a minute (#326).
 * Good, because a code change merges by itself about 30 minutes after it is queued (#325: 29.5 minutes), with no run to start or watch.
 * Good, because `main` receives the exact commit the queue tested.
 * Good, because the suite runs once per merge instead of on a branch and then sometimes again on `main`.
