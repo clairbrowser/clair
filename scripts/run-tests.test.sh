@@ -205,6 +205,7 @@ cat >"$work/stubborn" <<EOF
 #!/bin/bash
 trap '' TERM
 echo "start stubborn" >>"$events"
+echo \$\$ >"$work/stubborn-pid"
 while :; do sleep 0.1; done
 EOF
 chmod +x "$work/stubborn"
@@ -215,6 +216,49 @@ if (( status == 1 && taken < 10 )) && grep -qx "==> stubborn: TIMED OUT after 1s
   check "kills a test that ignores the request to stop" pass
 else
   check "kills a test that ignores the request to stop" fail
+fi
+
+# gone <pid file>: whether the process that wrote the file is gone, killing
+# it if not.
+gone() {
+  local pid
+  pid="$(cat "$1" 2>/dev/null)"
+  [[ -n "$pid" ]] || return 1
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -KILL "$pid" 2>/dev/null
+    return 1
+  fi
+}
+
+# A nested run whose test ignores the request to stop, stopped from outside
+# while it runs, and when it times out.
+cat >"$work/nested-stubborn" <<EOF
+#!/bin/bash
+"$script" stubborn
+EOF
+chmod +x "$work/nested-stubborn"
+rm -f "$work/stubborn-pid"
+(cd "$work" && exec env -u GITHUB_ACTIONS "$script" nested-stubborn) >"$work/out" 2>&1 &
+runner=$!
+for _ in $(seq 1 50); do
+  [[ ! -s "$work/stubborn-pid" ]] || break
+  sleep 0.1
+done
+kill -TERM "$runner"
+wait "$runner"
+sleep 0.5
+if gone "$work/stubborn-pid"; then
+  check "stopped, it kills a nested run's test that ignores the request to stop" pass
+else
+  check "stopped, it kills a nested run's test that ignores the request to stop" fail
+fi
+rm -f "$work/stubborn-pid"
+RUN_TESTS_GRACE=1 run --timeout 1 nested-stubborn
+sleep 0.5
+if (( status == 1 )) && gone "$work/stubborn-pid"; then
+  check "a nested run that times out leaves no test running, even one that ignores the request to stop" pass
+else
+  check "a nested run that times out leaves no test running, even one that ignores the request to stop" fail
 fi
 
 RUN_TESTS_STATUS_INTERVAL=1 run --jobs 2 a e c

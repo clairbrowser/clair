@@ -83,12 +83,33 @@ run_pid=() run_name=() run_log=() run_start=() run_stopped=()
 started=0 active=0 passed=0
 failed=()
 
+# descendants <pid>: the processes descended from it, one per line.
+descendants() {
+  local child
+  for child in $(pgrep -P "$1" || true); do
+    echo "$child"
+    descendants "$child"
+  done
+}
+
+# kill_group <pgid>: kills a test's process group and every process descended
+# from one in it, even in a group of its own, such as the tests of a
+# run-tests.sh that the test runs.
+kill_group() {
+  local member processes=""
+  for member in $(pgrep -g "$1" || true); do
+    processes+=" $member $(descendants "$member" | tr '\n' ' ')"
+  done
+  # shellcheck disable=SC2086 # a list of process IDs
+  kill -KILL -- "-$1" $processes 2>/dev/null || true
+}
+
 # On the way out, stops every test still running and what it started: first
-# asking, so that a test can clean up (a nested run-tests.sh stops its own
-# tests), then for good. jobs -p also lists a test started just before an
-# interrupt, before its slot recorded it.
+# asking, so that a test can clean up, then for good. jobs -p also lists a
+# test started just before an interrupt, before its slot recorded it.
 cleanup() {
   local pid groups=""
+  trap '' INT TERM
   for pid in $(jobs -p); do
     if kill -TERM -- "-$pid" 2>/dev/null; then
       groups+=" $pid"
@@ -97,7 +118,7 @@ cleanup() {
   if [[ -n "$groups" ]]; then
     sleep 1
     for pid in $groups; do
-      kill -KILL -- "-$pid" 2>/dev/null || true
+      kill_group "$pid"
     done
   fi
   rm -rf "$work"
@@ -134,7 +155,7 @@ finish() {
   local slot="$1" pid="${run_pid[$1]}" test="${run_name[$1]}" status=0 result elapsed
   wait "$pid" 2>/dev/null || status=$?
   # Whatever the test left running goes with it.
-  kill -KILL -- "-$pid" 2>/dev/null || true
+  kill_group "$pid"
   elapsed=$((SECONDS - run_start[slot]))
   if [[ -n "${run_stopped[$slot]}" ]]; then
     result="TIMED OUT after ${timeout}s"
@@ -170,7 +191,7 @@ poll() {
       kill -TERM -- "-${run_pid[$i]}" 2>/dev/null || true
       run_stopped[i]=$now
     elif [[ -n "${run_stopped[$i]}" ]] && (( now - run_stopped[i] >= grace )); then
-      kill -KILL -- "-${run_pid[$i]}" 2>/dev/null || true
+      kill_group "${run_pid[$i]}"
     fi
   done
   if (( now - last_status >= status_interval )); then
