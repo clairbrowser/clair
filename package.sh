@@ -242,7 +242,7 @@ declarations=UTExportedTypeDeclarations
 # --- signing ------------------------------------------------------------------------
 # Inside out, each bundle with its own identifier (see ungoogled-chromium-macos
 # issue 361), never with --deep. Ported from ungoogled-chromium-macos's
-# sign_and_package_app.sh (BSD-3-Clause, see CREDITS.md).
+# sign_and_package_app.sh (BSD-3-Clause).
 sign() {
   if [[ -n "$identity" ]]; then
     codesign --sign "$identity" ${keychain_args[@]+"${keychain_args[@]}"} --force --timestamp "$@"

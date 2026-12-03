@@ -25,7 +25,7 @@ check "openspec/ is documentation" 0 "openspec/changes/x/proposal.md${nl}openspe
 check "docs/ is documentation, whatever the file" 0 "docs/building.md${nl}docs/images/a.png${nl}"
 check "a Changie fragment is documentation" 0 ".changes/unreleased/Fixed-1.yaml${nl}"
 check "Markdown at the root is documentation" 0 "README.md${nl}CHANGELOG.md${nl}CLAUDE.md${nl}"
-check "every kind together" 0 "docs/a.md${nl}openspec/b.md${nl}.changes/c.yaml${nl}CREDITS.md${nl}"
+check "every kind together" 0 "docs/a.md${nl}openspec/b.md${nl}.changes/c.yaml${nl}README.md${nl}"
 check "no paths count as documentation" 0 ""
 check "blank lines are ignored" 0 "${nl}docs/a.md${nl}${nl}"
 check "the last line needs no newline" 0 "docs/a.md${nl}README.md"
