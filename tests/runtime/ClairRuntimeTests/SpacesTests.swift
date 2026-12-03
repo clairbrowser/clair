@@ -37,10 +37,10 @@ extension Browser {
   }
 
   func chooseSpacesItem(_ title: String) throws {
-    try require(spacesMenu.waitForExistence(timeout: 30), "The menu bar has no Spaces menu")
+    try require(spacesMenu.appears(within: 30), "The menu bar has no Spaces menu")
     spacesMenu.click()
     let item = spacesMenu.menuItems[title]
-    try require(item.waitForExistence(timeout: 5), "The Spaces menu has no \(title)")
+    try require(item.appears(within: 5), "The Spaces menu has no \(title)")
     item.click()
   }
 

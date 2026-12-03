@@ -412,7 +412,7 @@ jobs:
     # Hosted, and the only job that names the engine-publish environment, so
     # the App's private key never reaches the Mac. Re-running this job alone
     # publishes the same artifact again, while the artifact is kept.
-    name: Publish chromium-engine-${{ needs.engine.outputs.key }}
+    name: Publish the engine
     needs: [engine, upload, smoke]
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: ubuntu-latest

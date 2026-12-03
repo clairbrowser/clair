@@ -341,14 +341,20 @@ extension RuntimeTestCase {
 /// input.
 @MainActor
 final class IdleInstallTests: RuntimeTestCase {
-  // Three of these per blocker is most of the test's time. The download
-  // starts before the update is waiting, so the first check, half of this
-  // after, finds it.
-  private let idleSeconds = 15
+  // Three of these per blocker is most of the test's time. Clair checks every
+  // half period once an update is waiting, and tries to install at most once
+  // a period (IdleInstaller), so each blocker alone sees two or three tries.
+  // The download starts within seconds of launch and the update waits 15 to
+  // 25 seconds after it, so the first check, half a period later, finds the
+  // download. Every step that hands one blocker to the next starts the
+  // next first and waits until Clair sees it, so the period doesn't race
+  // them; what's left is the audible tab's two-second tail after its tone
+  // stops, which still leaves the page that asks alone for two tries.
+  private let idleSeconds = 5
 
   override func setUp() async throws {
-    // This waits for the update, four blockers' idle periods and a relaunch,
-    // about four minutes, past run.sh's default allowance.
+    // This waits for the update, which may take up to three minutes, four
+    // blockers' idle periods and a relaunch: past run.sh's default allowance.
     executionTimeAllowance = 720
     try await super.setUp()
   }
@@ -378,8 +384,8 @@ final class IdleInstallTests: RuntimeTestCase {
   }
 
   /// Each blocker in turn holds the install for three idle periods on its own:
-  /// the next one starts before the last one ends, so the update never sees a
-  /// moment with none. Once the last one ends, the update installs and the tabs
+  /// the next one is in place before the last one ends, so the update never
+  /// sees a moment with none. Once the last one ends, the update installs and the tabs
   /// come back.
   func testIdleInstallWaitsForEveryBlocker() async throws {
     let browser = try await startBrowser(feed: updateFeed, idleSeconds: idleSeconds)
@@ -408,6 +414,11 @@ final class IdleInstallTests: RuntimeTestCase {
     defer { audio.close() }
     let state = try await audio.evaluate("startTone()") as? String
     try require(state == "running", "The test tone didn't start")
+    // The tab counts as audible once Clair has heard it, which its speaker
+    // shows; only then may the download end. Reading the sidebar isn't input.
+    let speaker = browser.element("clair.tabSpeaker")
+    let audible = await Harness.wait(for: 15) { speaker.exists }
+    try require(audible, "The tab playing the tone shows no speaker")
     let finish = URL(string: "\(fixture.baseURL)/slow-download/finish")!
     _ = try await URLSession.shared.data(from: finish)
     try await assertStaysRunning(browser, reason: "an audible tab")
