@@ -62,6 +62,9 @@ class IconButtonView: NSControl {
   private let content = ContentView()
   private(set) lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.hoverChanged($0) }
 
+  /// Whether a press that began here may still click.
+  private var isTracking = false
+
   /// Whether the button is drawn pressed.
   var isPressed = false {
     didSet { if isPressed != oldValue { updateLook() } }
@@ -98,7 +101,10 @@ class IconButtonView: NSControl {
     didSet {
       guard isEnabled != oldValue else { return }
       // A press that began before the button went off does nothing.
-      if !isEnabled { isPressed = false }
+      if !isEnabled {
+        isTracking = false
+        isPressed = false
+      }
       updateLook()
     }
   }
@@ -216,15 +222,17 @@ class IconButtonView: NSControl {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
-    isPressed = true
+    isTracking = isEnabled
+    isPressed = isTracking
   }
 
   override func mouseDragged(with event: NSEvent) {
-    isPressed = isEnabled && contains(event)
+    isPressed = isTracking && contains(event)
   }
 
   override func mouseUp(with event: NSEvent) {
-    let clicked = isEnabled && isPressed && contains(event)
+    let clicked = isTracking && contains(event)
+    isTracking = false
     isPressed = false
     if clicked { onClick() }
   }

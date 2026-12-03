@@ -190,6 +190,10 @@ struct IconButtonViewTests {
     #expect(!button.isPressed)
     button.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: 12, y: 10)))
     #expect(!button.isPressed)
+    // Nor does it come back once the button is on again.
+    button.isEnabled = true
+    button.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: 14, y: 10)))
+    #expect(!button.isPressed)
     button.mouseUp(with: try event(.leftMouseUp, at: NSPoint(x: 12, y: 10)))
     #expect(log.clicks == 0)
   }

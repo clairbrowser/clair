@@ -114,10 +114,13 @@ build_tools
 # One run at a time: a second would save the first's test preferences as the
 # owner's.
 lock="$out/lock"
-if [[ -f "$lock" ]] && kill -0 "$(cat "$lock")" 2>/dev/null; then
-  die "another compare.sh runs, with the process ID $(cat "$lock")"
+take_lock() { (set -o noclobber && echo $$ >"$lock") 2>/dev/null; }
+if ! take_lock; then
+  kill -0 "$(cat "$lock")" 2>/dev/null && die "another compare.sh runs, with the process ID $(cat "$lock")"
+  # Left by a run that was killed.
+  rm -f "$lock"
+  take_lock || die "another compare.sh just started"
 fi
-echo $$ >"$lock"
 saved="$out/defaults.plist"
 defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
 plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
