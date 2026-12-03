@@ -2,7 +2,7 @@
 
 Clair's engine builds and releases run on a self-hosted Mac runner with the label `clair-release`: engine builds (`engine.yml`), the release's `validate`, `engine`, `package` and `publish` jobs, `release-secrets-check.yml` and `runner-check.yml`. It never runs pull request jobs.
 
-[ADR 0001](adr/0001-build-the-engine-on-a-self-hosted-mac.md) records why the engine is built on a self-hosted Mac that keeps its workspace between runs, and not on GitHub's hosted runners. This page describes the recommended setup for that Mac. "Your account" below means the admin account you use on it.
+[ADR 0001](adr/0001-how-to-build-the-chromium-engine.md) records why the engine is built on a self-hosted Mac that keeps its workspace between runs, and not on GitHub's hosted runners. This page describes the recommended setup for that Mac. "Your account" below means the admin account you use on it.
 
 The runner doesn't run in your account. Run it as its own standard account, `clair-runner`, started at boot by a LaunchDaemon:
 

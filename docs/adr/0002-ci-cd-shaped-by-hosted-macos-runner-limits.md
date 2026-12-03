@@ -8,7 +8,7 @@ decision-makers: itsjoshpark
 
 ## Context and Problem Statement
 
-Every change to Clair needs a Mac to check it: the native layer has to build and pass its tests, and the runtime suite has to drive the packaged app. [ADR 0001](0001-build-the-engine-on-a-self-hosted-mac.md) keeps the Chromium build off those Macs, but everything else runs on GitHub's hosted macOS runners, which are slow and scarce:
+Every change to Clair needs a Mac to check it: the native layer has to build and pass its tests, and the runtime suite has to drive the packaged app. [ADR 0001](0001-how-to-build-the-chromium-engine.md) keeps the Chromium build off those Macs, but everything else runs on GitHub's hosted macOS runners, which are slow and scarce:
 
 * We can run at most 5 macOS jobs at once, sometimes fewer.
 * The image we need is a preview. About a quarter of our macOS jobs waited more than 2 minutes for a runner, and a few never got one.
@@ -101,10 +101,3 @@ A pull request runs only the merge gate. When it is queued, its merge group runs
 * Bad, because pull requests could then start jobs on the machine that signs releases.
 * Bad, because the suite needs a login session, which the runner doesn't have, and deletes the current user's Clair data.
 * Bad, because a 4-hour engine build would block every check.
-
-## More Information
-
-* [Building](../building.md) and [Releasing](../releasing.md) describe how it works day to day.
-* [ADR 0001](0001-build-the-engine-on-a-self-hosted-mac.md) covers the engine build.
-* Design records: the archived OpenSpec changes [`ship-plain-ungoogled-build`](../../openspec/changes/archive/2026-11-05-ship-plain-ungoogled-build/design.md) and [`run-quality-in-merge-queue`](../../openspec/changes/archive/2026-12-02-run-quality-in-merge-queue/design.md).
-* Revisit this if the limit of five changes, a test group takes more than about 30 minutes, or one merge at a time starts to hold work up.

@@ -4,7 +4,7 @@ date: 2026-12-02
 decision-makers: itsjoshpark
 ---
 
-# Build the engine on a self-hosted Mac
+# How to build the Chromium engine
 
 ## Context and Problem Statement
 
@@ -77,10 +77,3 @@ We build the engine on one self-hosted Mac that keeps its workspace between runs
 
 * Good, because unchanged files wouldn't be recompiled.
 * Bad, because it needs paid storage, and the memory limit stays.
-
-## More Information
-
-* [Building](../building.md) and [The self-hosted runner](../runner.md) describe how it works day to day, with the measured build times.
-* [ADR 0002](0002-ci-cd-shaped-by-hosted-macos-runner-limits.md) covers the checks and merges built around this decision.
-* Design records: the archived OpenSpec changes [`ship-plain-ungoogled-build`](../../openspec/changes/archive/2026-11-05-ship-plain-ungoogled-build/design.md), [`automate-engine-updates`](../../openspec/changes/archive/2026-11-20-automate-engine-updates/design.md) and [`move-engines-to-own-repo`](../../openspec/changes/archive/2026-12-01-move-engines-to-own-repo/design.md).
-* Revisit this if the Mac can no longer serve as the build machine, or if we need engine builds more often than the author can start them.
