@@ -1,0 +1,55 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+
+/// One line of text that truncates at its tail, placed as SwiftUI's `Text`
+/// places it: its frame is the text's own box, with no margin
+/// (migrate-sidebar-to-appkit D16).
+final class TextLabel: NSTextField {
+  override class var cellClass: AnyClass? {
+    get { TextLabelCell.self }
+    set {}
+  }
+
+  init(_ text: String = "", font: NSFont, color: NSColor) {
+    super.init(frame: .zero)
+    isEditable = false
+    isSelectable = false
+    isBordered = false
+    drawsBackground = false
+    lineBreakMode = .byTruncatingTail
+    maximumNumberOfLines = 1
+    cell?.usesSingleLineMode = true
+    cell?.truncatesLastVisibleLine = true
+    setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    self.font = font
+    textColor = color
+    stringValue = text
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  /// Clicks and hover are the view's it's in.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// The text's own size, its width rounded up to a whole pixel as SwiftUI's.
+  override var intrinsicContentSize: NSSize {
+    let size = attributedStringValue.size()
+    let scale = window?.backingScaleFactor ?? 2
+    return NSSize(width: (size.width * scale).rounded(.up) / scale, height: size.height.rounded(.up))
+  }
+}
+
+/// Draws the text from its frame's edge, without a text field's 2 pt.
+private final class TextLabelCell: NSTextFieldCell {
+  override func drawingRect(forBounds rect: NSRect) -> NSRect { rect }
+  override func titleRect(forBounds rect: NSRect) -> NSRect { rect }
+
+  override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+    attributedStringValue.draw(
+      with: cellFrame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
+  }
+}

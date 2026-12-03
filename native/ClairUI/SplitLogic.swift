@@ -266,5 +266,5 @@ protocol SplitActions: AnyObject {
   func focusPane(_ tabID: TabID)
   /// A tab menu's Split with Tab › items for a Today tab, or a pin
   /// (add-split-view D9).
-  func splitWithTabItems(tab: TabID?, pin: PinID?) -> [RowClickCatcher.Item]
+  func splitWithTabItems(tab: TabID?, pin: PinID?) -> [MenuBuilder.Entry]
 }

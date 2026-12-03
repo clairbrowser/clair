@@ -239,7 +239,7 @@ extension BrowserWindowController: SplitActions {
     pending.then(pin.tabID)
   }
 
-  func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [RowClickCatcher.Item] {
+  func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [MenuBuilder.Entry] {
     let ownTab = tabID ?? pinID.flatMap { model.spaces.pin($0) }?.tabID ?? ClairTabIDNone
     let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0.favicon) }, uniquingKeysWith: { first, _ in first })
     // Runs `action` on the menu's tab, opening a closed pin's page first.

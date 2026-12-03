@@ -205,6 +205,7 @@ The `add-localization-support` change's `design.md` has the reasoning (D1–D15)
 | Window, layout, card and overlays | `native/ClairUI/BrowserWindowController.swift`, `BrowserRootView.swift`, `PageCardView.swift`, `WindowLayout.swift`, `OverlayViews.swift` |
 | Sidebar, tab list, URL field, extensions and downloads | `native/ClairUI/SidebarView.swift`, `TabListLogic.swift`, `URLDisplay.swift`, `AnchorResolver.swift` |
 | The tab list's table: cells, slides, drops, the line and band, the press | `native/ClairUI/TabListTable.swift`, `TabListChange.swift`, `TabListDropPlace.swift`, `TabListPress.swift` |
+| What views share: colors, sizes and fonts, hover, labels, menus, icon buttons and their SwiftUI wrappers, the tooltip, following the model from AppKit (migrate-sidebar-to-appkit D16) | `native/ClairUI/Fills.swift`, `Metrics.swift`, `HoverTracker.swift`, `TextLabel.swift`, `MenuBuilder.swift`, `IconButtonView.swift`, `IconButton.swift`, `Tooltip.swift`, `ViewObservation.swift` |
 | The toolbar: its view, layout, preference, `PageHeaderPolicy` and View-menu item | `native/ClairUI/PageToolbar.swift`, `ToolbarLayout.swift`, `ToolbarPreference.swift`, `MainMenuTitles.swift` |
 | Settings › General's "Location bar" row and its drawings | `native/ClairUI/LocationBarPicker.swift`, `SettingsWindow.swift` |
 | Settings › General's "Automatically close unpinned tabs" row | `native/ClairUI/SettingsWindow.swift` (`TabAutoClosePreference`) |

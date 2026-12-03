@@ -172,11 +172,11 @@ struct ToolbarExtensionButton: View {
   let run: () -> Void
 
   var body: some View {
-    IconButton(help: action.title, height: IconButtonSize.toolbarHeight) {
+    IconButton(help: action.title, height: Metrics.IconButton.toolbarHeight) {
       if action.isEnabled { run() }
     } label: {
       ExtensionActionGlyph(
-        action: action, iconSize: IconButtonSize.toolbarExtensionGlyph, boxSize: IconButtonSize.toolbarHeight)
+        action: action, iconSize: Metrics.IconButton.toolbarExtensionGlyph, boxSize: Metrics.IconButton.toolbarHeight)
     }
     .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: [], menuProvider: contextMenu))
     .accessibilityValue(action.badgeText)

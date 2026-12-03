@@ -617,17 +617,17 @@ struct LocationBarPickerTests {
   }
 
   @Test func toolbarButtonsAreArcsSize() {
-    let button = IconButton(systemImage: "arrow.clockwise", help: "Reload", height: IconButtonSize.toolbarHeight) {}
+    let button = IconButton(systemImage: "arrow.clockwise", help: "Reload", height: Metrics.IconButton.toolbarHeight) {}
     #expect(size(of: button) == CGSize(width: 32, height: 24))
   }
 
   @Test func theLinkIsAsTallAsTheOthers() {
-    let link = IconButton(systemImage: "link", help: "Copy URL", size: 22, height: IconButtonSize.toolbarHeight) {}
+    let link = IconButton(systemImage: "link", help: "Copy URL", size: 22, height: Metrics.IconButton.toolbarHeight) {}
     #expect(size(of: link) == CGSize(width: 22, height: 24))
   }
 
   @Test func sidebarButtonsStaySquare() {
     #expect(size(of: IconButton(systemImage: "arrow.clockwise", help: "Reload") {}) == CGSize(width: 32, height: 32))
-    #expect(size(of: IconButton(systemImage: "link", help: "Copy URL", size: IconButtonSize.small) {}) == CGSize(width: 28, height: 28))
+    #expect(size(of: IconButton(systemImage: "link", help: "Copy URL", size: Metrics.IconButton.small) {}) == CGSize(width: 28, height: 28))
   }
 }

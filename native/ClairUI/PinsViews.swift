@@ -235,20 +235,16 @@ struct FavoriteTile: View {
   @State private var isHovered = false
   @Environment(\.colorScheme) private var colorScheme
 
-  static let cornerRadius: CGFloat = 10
-  /// Arc draws the icon at about 16 pt, whatever the tile's size.
-  static let iconSize: CGFloat = 16
-
   var body: some View {
     let icon = PinsLogic.icon(of: pin, tab: tab)
     ZStack {
-      RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+      RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
         .fill(PinFill.tile(colorScheme, hovered: isHovered, selected: isSelected))
       if isSelected {
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
           .strokeBorder(Color(nsColor: IconColor.ring(of: icon)), lineWidth: 2)
       }
-      PinIcon(icon: icon, isLoading: tab?.isLoading == true, size: Self.iconSize)
+      PinIcon(icon: icon, isLoading: tab?.isLoading == true, size: Metrics.FavoriteTile.iconSize)
     }
     .overlay(alignment: .topTrailing) {
       if let peek {
@@ -269,7 +265,7 @@ struct FavoriteTile: View {
     .accessibilityIdentifier("clair.favoriteTile")
   }
 
-  private var menuItems: [RowClickCatcher.Item] {
+  private var menuItems: [MenuBuilder.Entry] {
     let isMuted = tab?.isMuted == true
     return PinMenus.items(
       PinsLogic.favoriteMenu(isShown: isShown, isOpen: tab != nil, isMuted: isMuted), pin: pin, actions: actions)
@@ -411,36 +407,29 @@ struct PinRow: View {
   @State private var isIconHovered = false
   @Environment(\.colorScheme) private var colorScheme
 
-  /// Arc's Back to Pinned URL button: 38 pt, 10 pt before the icon.
-  static let backButtonSize: CGFloat = 38
-  static let backButtonLeading: CGFloat = 10
-  /// The "/" between the icon and the title, which starts 10 pt after the
-  /// icon, as Arc's at x=45.
-  static let slashWidth: CGFloat = 10
-
   var body: some View {
     let navigated = PinsLogic.isNavigatedAway(pin)
     let title = PinsLogic.title(of: pin, tab: tab)
     let button = PinsLogic.rowButton(isSelected: isActive)
-    HStack(spacing: TabRow.titleGap) {
+    HStack(spacing: Metrics.Row.titleGap) {
       HStack(spacing: 0) {
         if navigated {
           // D6: the icon turns into Back to Pinned URL under the pointer:
           // Arc's 38 pt button, from 10 pt before the icon to the title,
           // covering the "/".
-          PinIcon(icon: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: TabRow.faviconSize)
-            .frame(width: TabRow.iconSize, height: TabRow.iconSize)
+          PinIcon(icon: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
+            .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
             .background {
               RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(isIconHovered ? PinFill.backButton(colorScheme) : .clear)
-                .frame(width: Self.backButtonSize, height: Self.backButtonSize)
-                .offset(x: (Self.backButtonSize - TabRow.iconSize) / 2 - Self.backButtonLeading)
+                .frame(width: Metrics.PinnedRow.backButtonSize, height: Metrics.PinnedRow.backButtonSize)
+                .offset(x: (Metrics.PinnedRow.backButtonSize - Metrics.Row.iconSize) / 2 - Metrics.PinnedRow.backButtonLeading)
             }
             .overlay {
               Color.clear
-                .frame(width: Self.backButtonSize, height: Self.backButtonSize)
+                .frame(width: Metrics.PinnedRow.backButtonSize, height: Metrics.PinnedRow.backButtonSize)
                 .contentShape(Rectangle())
-                .offset(x: (Self.backButtonSize - TabRow.iconSize) / 2 - Self.backButtonLeading)
+                .offset(x: (Metrics.PinnedRow.backButtonSize - Metrics.Row.iconSize) / 2 - Metrics.PinnedRow.backButtonLeading)
                 .onTapGesture { actions?.returnToPinnedURL(pin.pinID) }
                 .onHover { isIconHovered = $0 }
                 // A renamed pin's says where the icon goes; any other's is
@@ -457,7 +446,7 @@ struct PinRow: View {
                           """)
                   }
                     ?? PinsLogic.tooltip(title: title, name: nil),
-                  delay: TabRow.titleTooltipDelay)
+                  delay: Metrics.Row.titleTooltipDelay)
                 .accessibilityElement()
                 .accessibilityLabel(
                   String(
@@ -468,14 +457,14 @@ struct PinRow: View {
             }
             .zIndex(1)
           Text(verbatim: "/")
-            .font(TabRow.titleFont)
+            .font(Font(Metrics.Row.titleFont))
             .foregroundStyle(.tertiary)
             .opacity(isIconHovered ? 0 : 1)
-            .frame(width: Self.slashWidth)
+            .frame(width: Metrics.PinnedRow.slashWidth)
         } else {
-          PinIcon(icon: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: TabRow.faviconSize)
-            .frame(width: TabRow.iconSize, height: TabRow.iconSize)
-            .padding(.trailing, TabRow.titleGap)
+          PinIcon(icon: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
+            .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
+            .padding(.trailing, Metrics.Row.titleGap)
         }
         VStack(alignment: .leading, spacing: 1) {
           if let rename {
@@ -485,7 +474,7 @@ struct PinRow: View {
               actions?.endRenaming(.pin(pin.pinID), change: change)
             }
           } else {
-            Text(title).font(TabRow.titleFont).lineLimit(1)
+            Text(title).font(Font(Metrics.Row.titleFont)).lineLimit(1)
               .accessibilityIdentifier("clair.tabTitle")
           }
           if navigated && isIconHovered {
@@ -501,13 +490,13 @@ struct PinRow: View {
       Spacer(minLength: 0)
       if let peek {
         PeekBadge(peek: peek)
-          .padding(.trailing, isHovered ? 0 : PeekBadge.trailing - TabRow.horizontalPadding)
+          .padding(.trailing, isHovered ? 0 : Metrics.PeekBadge.trailing - Metrics.Row.horizontalPadding)
       }
       // A double-click's field leaves the button, as Arc's; Rename…'s takes
       // its room.
       if isHovered && rename?.selectsAll != true {
         IconButton(
-          systemImage: button.systemImage, help: button.help, shortcut: button.shortcut, size: TabRow.closeSize,
+          systemImage: button.systemImage, help: button.help, shortcut: button.shortcut, size: Metrics.Row.closeSize,
           glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false
         ) {
           if button == .closeKeepingPin {
@@ -516,23 +505,23 @@ struct PinRow: View {
             actions?.removePin(pin.pinID)
           }
         }
-        .padding(.trailing, TabRow.closeTrailing - TabRow.horizontalPadding)
+        .padding(.trailing, Metrics.Row.closeTrailing - Metrics.Row.horizontalPadding)
         .accessibilityIdentifier(button == .closeKeepingPin ? "clair.pinClose" : "clair.pinRemove")
       }
     }
-    .padding(.horizontal, TabRow.horizontalPadding)
-    .frame(height: TabRow.pillHeight)
+    .padding(.horizontal, Metrics.Row.horizontalPadding)
+    .frame(height: Metrics.Row.pillHeight)
     .background {
       if isActive {
-        RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
           .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
           .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
       } else if isHovered {
-        RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
       }
     }
-    .padding(.top, TabRow.pillInset)
-    .padding(.bottom, TabRow.pillInset + TabRow.spacing)
+    .padding(.top, Metrics.Row.pillInset)
+    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
     .contentShape(Rectangle())
     // The table selects the pinned tab on the press
     // (migrate-sidebar-to-appkit D12).
@@ -543,7 +532,7 @@ struct PinRow: View {
       })
     .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: menuItems))
     .onHover { isHovered = $0 }
-    .tooltip(PinsLogic.tooltip(title: title, name: pin.name), delay: TabRow.titleTooltipDelay)
+    .tooltip(PinsLogic.tooltip(title: title, name: pin.name), delay: Metrics.Row.titleTooltipDelay)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(title)
     // The press that selects is the table's; VoiceOver selects here.
@@ -552,7 +541,7 @@ struct PinRow: View {
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }
 
-  private var menuItems: [RowClickCatcher.Item] {
+  private var menuItems: [MenuBuilder.Entry] {
     PinMenus.pinnedItems(pin: pin, tab: tab, moveTargets: moveTargets, actions: actions)
   }
 }
@@ -563,7 +552,7 @@ extension PinMenus {
   static func pinnedItems(
     pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
     inSplit: Bool = false
-  ) -> [RowClickCatcher.Item] {
+  ) -> [MenuBuilder.Entry] {
     let menu = PinsLogic.pinnedMenu(
       isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit)
     // Move to Space's submenu, found by its command, since its title is in
@@ -607,10 +596,10 @@ struct PinIcon: View {
 @MainActor
 enum PinMenus {
   static func items(_ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any SidebarActions)?)
-    -> [RowClickCatcher.Item]
+    -> [MenuBuilder.Entry]
   {
     let pinID = pin.pinID
-    return menu.map { item -> RowClickCatcher.Item in
+    return menu.map { item -> MenuBuilder.Entry in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
@@ -680,17 +669,12 @@ struct TodayDivider: View {
 
   @State private var isClearHovered = false
 
-  static let height: CGFloat = 17
-
-  /// Where the hairline sits in the row, as Arc's.
-  static let hairlineY: CGFloat = 7.5
-
   var body: some View {
     HStack(spacing: 6) {
       Rectangle()
         .fill(PinFill.divider)
         .frame(height: 0.5)
-        .offset(y: Self.hairlineY + 0.25 - Self.height / 2)
+        .offset(y: Metrics.Divider.hairlineY + 0.25 - Metrics.Divider.height / 2)
       if showsClear {
         Button(action: action) {
           HStack(spacing: 3) {
@@ -719,33 +703,10 @@ struct TodayDivider: View {
     }
     .padding(.leading, 10)
     .padding(.trailing, 10)
-    .frame(height: Self.height)
+    .frame(height: Metrics.Divider.height)
     .animation(sidebarHoverFade, value: showsClear)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("clair.todayDivider")
-  }
-}
-
-/// The pinned section's fills, as contrasts against the sidebar (design
-/// D11, "Arc reference"): black overlays in Light Mode, white in Dark Mode.
-enum PinFill {
-  static func tile(_ scheme: ColorScheme, hovered: Bool, selected: Bool) -> Color {
-    if selected {
-      return scheme == .dark ? Color(white: 0.6) : Color.white
-    }
-    // Arc's tiles sit 16 below the sidebar in Light Mode and 19 above it in
-    // Dark Mode, 22 and 29 under the pointer, out of 255.
-    return scheme == .dark
-      ? Color.white.opacity(hovered ? 0.12 : 0.08) : Color.black.opacity(hovered ? 0.10 : 0.07)
-  }
-
-  /// The divider's hairline, a little stronger than Arc's.
-  static let divider = Color.primary.opacity(0.22)
-
-  /// The Back to Pinned URL button under the pointer: Arc's hovered × or −
-  /// background.
-  static func backButton(_ scheme: ColorScheme) -> Color {
-    scheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
   }
 }
 

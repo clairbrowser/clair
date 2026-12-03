@@ -13,9 +13,6 @@ import SwiftUI
 /// pinned section in and out (D3), takes drops with Arc's places, line and
 /// band (D6, D7), and reads a press on a row (D8, D12).
 struct TabListTable: NSViewRepresentable {
-  /// The rows' inset from the sidebar's edges, as padding in each cell, so a
-  /// band reaches both edges.
-  static let inset: CGFloat = 8
   /// Room below the last row, so a list that fits never scrolls.
   static let slack: CGFloat = 8
   /// Room around a dragged row's image for its shadow.
@@ -51,7 +48,7 @@ struct TabListTable: NSViewRepresentable {
   let onPress: (Int, TabListPress.Selection) -> Void
   /// The sidebar's own menu, for a right-click where no row takes it, or nil
   /// for none.
-  let menuItems: [RowClickCatcher.Item]?
+  let menuItems: [MenuBuilder.Entry]?
   /// Whether the rows overflow, for the line above the footer.
   let onOverflow: ((Bool) -> Void)?
   let press: TabListPress
@@ -135,8 +132,6 @@ struct TabListTable: NSViewRepresentable {
     private let line = TabListInsertionLine()
     /// The row view showing the band: rows may come and go under a drag.
     private weak var bandView: TabListRowView?
-    /// Runs the sidebar menu's items.
-    let menuTarget = RowClickCatcher.CatcherView()
 
     init(_ parent: TabListTable) {
       self.parent = parent
@@ -231,7 +226,7 @@ struct TabListTable: NSViewRepresentable {
     private func cell(_ index: Int) -> AnyView {
       AnyView(
         parent.row(index)
-          .padding(.horizontal, TabListTable.inset)
+          .padding(.horizontal, Metrics.Row.inset)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
           .id(ids[index]))
     }
@@ -252,7 +247,7 @@ struct TabListTable: NSViewRepresentable {
     func numberOfRows(in tableView: NSTableView) -> Int { ids.count }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-      heights.indices.contains(row) ? heights[row] : TabRow.pitch
+      heights.indices.contains(row) ? heights[row] : Metrics.Row.pitch
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
@@ -445,8 +440,8 @@ struct TabListTable: NSViewRepresentable {
       let indent = parent.indents.indices.contains(row) ? parent.indents[row] : 0
       let rect = table.rect(ofRow: row)
       let pill = NSRect(
-        x: rect.minX + TabListTable.inset + indent, y: rect.minY,
-        width: rect.width - 2 * TabListTable.inset - indent, height: rect.height)
+        x: rect.minX + Metrics.Row.inset + indent, y: rect.minY,
+        width: rect.width - 2 * Metrics.Row.inset - indent, height: rect.height)
       let padding = TabListTable.dragImagePadding
       draggingItem.setDraggingFrame(
         pill.insetBy(dx: -padding, dy: -padding),
@@ -471,8 +466,8 @@ struct TabListTable: NSViewRepresentable {
       return NSImage(size: size, flipped: true) { _ in
         // The row's pill: 36 pt, 2 pt from its top.
         let shape = NSRect(
-          x: padding, y: padding + TabRow.pillInset, width: pill.width, height: TabRow.pillHeight)
-        let path = NSBezierPath(roundedRect: shape, xRadius: TabRow.cornerRadius, yRadius: TabRow.cornerRadius)
+          x: padding, y: padding + Metrics.Row.pillInset, width: pill.width, height: Metrics.Row.pillHeight)
+        let path = NSBezierPath(roundedRect: shape, xRadius: Metrics.Row.cornerRadius, yRadius: Metrics.Row.cornerRadius)
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
@@ -527,7 +522,7 @@ struct TabListTable: NSViewRepresentable {
     // MARK: The empty area (D4)
 
     func menu() -> NSMenu? {
-      parent.menuItems.map { RowClickCatcher.CatcherView.menu($0, target: menuTarget) }
+      parent.menuItems.map { MenuBuilder.menu($0) }
     }
   }
 }
@@ -615,7 +610,7 @@ final class TabListInsertionLine: NSView {
 
   /// Puts the line at `y` in a table `width` wide.
   func place(at y: CGFloat, inFolder: Bool, width: CGFloat) {
-    let leading = Self.leading + (inFolder ? FolderRow.indent : 0)
+    let leading = Self.leading + (inFolder ? Metrics.Folder.indent : 0)
     let height = Self.ring + Self.thickness
     frame = NSRect(
       x: leading - Self.thickness / 2, y: max(0, y - height / 2),

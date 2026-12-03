@@ -18,7 +18,7 @@ nonisolated struct ToolbarArrangement: Equatable {
   /// Arc's leading buttons with the sidebar hidden, from the card's leading
   /// edge: the sidebar toggle, back, forward and reload.
   static let leadingCentres: [CGFloat] = [21, 57.75, 94.75, 132]
-  /// IconButtonSize.regular.
+  /// Metrics.IconButton.regular.
   static let buttonSize: CGFloat = 32
   /// The first trailing control, from the card's trailing edge, and the
   /// distance between them: Arc's site-controls and split-view buttons.

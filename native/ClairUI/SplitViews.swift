@@ -453,20 +453,15 @@ struct SplitRow: View {
   /// The chip of the focused pane while the split shows, whose × Cmd+W is.
   var focusedIndex: Int?
   /// Each chip's context menu, by its index.
-  let menuItems: (Int) -> [RowClickCatcher.Item]
+  let menuItems: (Int) -> [MenuBuilder.Entry]
   /// Ends a chip's rename in place.
   var onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
 
   @State private var isHovered = false
   @Environment(\.colorScheme) private var colorScheme
 
-  /// The gap between the chips.
-  static let chipGap: CGFloat = 3
-  /// The row's inset around its chips.
-  static let inset: CGFloat = 4
-
   var body: some View {
-    HStack(spacing: Self.chipGap) {
+    HStack(spacing: Metrics.Split.chipGap) {
       ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
         chip(page, index: index)
           // The divider sits in the gap without taking room, so the chips
@@ -477,32 +472,32 @@ struct SplitRow: View {
               Rectangle()
                 .fill(PinFill.divider)
                 .frame(width: 1, height: 16)
-                .offset(x: -(Self.chipGap + 1) / 2)
+                .offset(x: -(Metrics.Split.chipGap + 1) / 2)
                 .opacity(isActive ? 0 : 1)
             }
           }
       }
       if isHovered, let button {
         IconButton(
-          systemImage: button.systemImage, help: button.help, shortcut: button.shortcut, size: TabRow.closeSize,
+          systemImage: button.systemImage, help: button.help, shortcut: button.shortcut, size: Metrics.Row.closeSize,
           glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false, action: onButton
         )
         .accessibilityIdentifier(button.identifier)
       }
     }
-    .padding(.horizontal, Self.inset)
-    .frame(height: TabRow.pillHeight)
+    .padding(.horizontal, Metrics.Split.inset)
+    .frame(height: Metrics.Row.pillHeight)
     .background {
       if isActive {
-        RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
           .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
           .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
       } else if isHovered {
-        RoundedRectangle(cornerRadius: TabRow.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
+        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
       }
     }
-    .padding(.top, TabRow.pillInset)
-    .padding(.bottom, TabRow.pillInset + TabRow.spacing)
+    .padding(.top, Metrics.Row.pillInset)
+    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
     .contentShape(Rectangle())
     // The table shows the split on the press (migrate-sidebar-to-appkit D12).
     .onHover { isHovered = $0 }
@@ -516,21 +511,21 @@ struct SplitRow: View {
   private func chip(_ page: SplitChipPage, index: Int) -> some View {
     let showsClose = onChipClose != nil && isHovered
     return HStack(spacing: 6) {
-      PinIcon(icon: page.icon, isLoading: page.tab?.isLoading == true && page.icon == nil, size: TabRow.faviconSize)
-        .frame(width: TabRow.iconSize, height: TabRow.iconSize)
+      PinIcon(icon: page.icon, isLoading: page.tab?.isLoading == true && page.icon == nil, size: Metrics.Row.faviconSize)
+        .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
       if let rename = page.rename, let row = page.renameRow {
         RenameField(
           text: page.title, placeholder: page.pin?.title ?? page.tab?.title ?? "", rename: rename,
           current: page.pin == nil ? page.tab?.name : nil
         ) { change in onRenameEnd?(row, change) }
       } else {
-        Text(page.title).font(TabRow.titleFont).lineLimit(1)
+        Text(page.title).font(Font(Metrics.Row.titleFont)).lineLimit(1)
       }
       Spacer(minLength: 0)
     }
     .padding(.leading, 6)
     // Room for the chip's ×, which then covers the title's end.
-    .padding(.trailing, showsClose ? TabRow.closeSize : 6)
+    .padding(.trailing, showsClose ? Metrics.Row.closeSize : 6)
     .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
     .background {
       if isActive {
@@ -552,7 +547,7 @@ struct SplitRow: View {
             localized: "Close tab", bundle: #bundle,
             comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab."),
           shortcut: focusedIndex == index ? ["⌘", "W"] : [],
-          size: TabRow.closeSize, glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false
+          size: Metrics.Row.closeSize, glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false
         ) { onChipClose(index) }
         .padding(.trailing, 1)
         .accessibilityIdentifier("clair.splitClose.\(index)")
@@ -570,7 +565,7 @@ struct FavoriteSplitTile: View {
   let icons: [NSImage?]
   let isSelected: Bool
   let onTap: () -> Void
-  let menuItems: (Int) -> [RowClickCatcher.Item]
+  let menuItems: (Int) -> [MenuBuilder.Entry]
   let titles: [String]
 
   @State private var isHovered = false
@@ -578,10 +573,10 @@ struct FavoriteSplitTile: View {
 
   var body: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: FavoriteTile.cornerRadius, style: .continuous)
+      RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
         .fill(PinFill.tile(colorScheme, hovered: isHovered, selected: isSelected))
       if isSelected {
-        RoundedRectangle(cornerRadius: FavoriteTile.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
           .strokeBorder(
             LinearGradient(
               colors: icons.map { Color(nsColor: IconColor.ring(of: $0)) }, startPoint: .leading,
@@ -596,7 +591,7 @@ struct FavoriteSplitTile: View {
               .frame(width: 1)
               .padding(.vertical, 10)
           }
-          PinIcon(icon: icon, size: FavoriteTile.iconSize)
+          PinIcon(icon: icon, size: Metrics.FavoriteTile.iconSize)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: menuItems(index)))
@@ -637,8 +632,8 @@ struct SplitButton: View {
       help: String(
         localized: "Split view", bundle: #bundle,
         comment: "Tooltip of the toolbar button that opens the split view menu, to show pages side by side."),
-      height: IconButtonSize.toolbarHeight,
-      glyphSize: IconButtonSize.toolbarSiteControlsGlyph, glyphWeight: .regular
+      height: Metrics.IconButton.toolbarHeight,
+      glyphSize: Metrics.IconButton.toolbarSiteControlsGlyph, glyphWeight: .regular
     ) {
       anchor.popUp(Self.menu(entries, icon: icon, choose: choose))
     }
@@ -663,13 +658,13 @@ struct SplitButton: View {
         menu.addItem(.sectionHeader(title: title))
         continue
       case .tab(let tabID, let title):
-        item = MenuAnchor.item(title) { choose(entry) }
+        item = MenuBuilder.item(title) { choose(entry) }
         item.setFavicon(icon(tabID))
       case .moveLeft(let isEnabled), .moveRight(let isEnabled):
-        item = MenuAnchor.item(entry.title) { choose(entry) }
+        item = MenuBuilder.item(entry.title) { choose(entry) }
         item.isEnabled = isEnabled
       case .newTab, .separateTabs, .closeThisTab:
-        item = MenuAnchor.item(entry.title) { choose(entry) }
+        item = MenuBuilder.item(entry.title) { choose(entry) }
       }
       menu.addItem(item)
     }
@@ -707,23 +702,6 @@ struct MenuAnchor: NSViewRepresentable {
 
   private final class AnchorView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-  }
-
-  /// A menu item that runs `action`.
-  static func item(_ title: String, action: @escaping () -> Void) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: #selector(ItemTarget.run(_:)), keyEquivalent: "")
-    item.target = ItemTarget.shared
-    item.representedObject = RowClickCatcher.ItemAction(run: action)
-    return item
-  }
-
-  @MainActor
-  private final class ItemTarget: NSObject {
-    static let shared = ItemTarget()
-
-    @objc func run(_ sender: NSMenuItem) {
-      (sender.representedObject as? RowClickCatcher.ItemAction)?.run()
-    }
   }
 }
 
