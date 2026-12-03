@@ -264,8 +264,10 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertFalse(browser.ui.buttons["clair.dialogDefault"].isEnabled, "Save is on without a URL")
     field.typeKey("a", modifierFlags: .command)
     field.typeText(url("pins.html?edited"))
+    XCTAssertEqual(field.value as? String, url("pins.html?edited"), "The URL field doesn't hold what was typed")
     browser.ui.buttons["clair.dialogDefault"].click()
-    try await Task.sleep(for: .seconds(1))
+    let saved = await Harness.wait(for: 10) { !field.exists }
+    try require(saved, "Save didn't close the dialog")
     // Edit Pinned Page › Back to Pinned URL (add-tab-switcher-and-tabs-menu
     // D6).
     browser.pinRow("Clair pins guide").rightClick()
@@ -275,7 +277,8 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertTrue(backItem.isEnabled, "Back to Pinned URL is off on a page away from its pinned URL")
     backItem.click()
     let edited = await browser.waitForTarget("pins.html?edited")
-    try require(edited, "Back to Pinned URL didn't load the edited URL")
+    let openURLs = try await browser.pageTargets().map(\.url)
+    try require(edited, "Back to Pinned URL didn't load the edited URL: \(openURLs)")
 
     // From the pinned tab, another subdomain is another site, as in Arc.
     try await tab.click("sub")

@@ -696,6 +696,11 @@ final class ExtensionActionTests: NativeWindowTestCase {
     let extensionPath = Fixture.directory.appending(path: "extensions/popup-badge").path
     let (browser, tab) = try await startWithPage(arguments: ["--load-extension=\(extensionPath)"])
     defer { tab.close() }
+    // The session keeps the background script, which opens the popup last,
+    // from going idle: Chromium stops it after 30 seconds, and the test can
+    // take longer.
+    let worker = try await extensionWorker(browser, named: "Clair Test Action")
+    defer { worker.close() }
     let pinned = try browser.pinExtensionFromSiteControls()
     let badge = await Harness.wait(for: 15) { (pinned.value as? String) == "3" }
     XCTAssertTrue(badge, "The pinned action doesn't show its badge")
@@ -745,8 +750,6 @@ final class ExtensionActionTests: NativeWindowTestCase {
     try require(closedAgain, "The popup from the Extensions menu didn't close")
 
     // The background script.
-    let worker = try await extensionWorker(browser, named: "Clair Test Action")
-    defer { worker.close() }
     _ = try await worker.evaluate("chrome.action.openPopup()")
     XCTAssertTrue(popup.waitForExistence(timeout: 15), "chrome.action.openPopup() didn't open the popup")
   }

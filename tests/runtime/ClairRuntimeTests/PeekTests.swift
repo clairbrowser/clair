@@ -39,12 +39,27 @@ extension Browser {
 
 extension DevToolsSession {
   /// Clicks the element with `id` as the user would, with CDP's modifier bits
-  /// (8 is Shift).
+  /// (8 is Shift). Waits until the page has it and has painted: a page's URL
+  /// changes before its document loads, and Chromium drops the clicks a page
+  /// gets before its first paint.
   func click(_ id: String, modifiers: Int = 0) async throws {
-    let center =
-      try await evaluate(
-        "(() => { const r = document.getElementById('\(id)').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"
-      ) as? [Double] ?? [0, 0]
+    var center: [Double] = []
+    let ready = await Harness.wait(for: 15) {
+      center =
+        try await self.evaluate(
+          """
+          (() => {
+            const element = document.getElementById('\(id)');
+            if (!element || document.readyState === 'loading' || !performance.getEntriesByType('paint').length) {
+              return [];
+            }
+            const r = element.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+          })()
+          """) as? [Double] ?? []
+      return center.count == 2
+    }
+    try require(ready, "The page didn't show #\(id) to click")
     for type in ["mousePressed", "mouseReleased"] {
       try await send(
         "Input.dispatchMouseEvent",
