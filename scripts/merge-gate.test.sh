@@ -16,8 +16,8 @@ gate() {
   [[ "$event" != push ]] || engine=skipped
   [[ "$event" != merge_group ]] || quality=success
   "$script" --event "$event" --docs-only "$docs" changes=success lint=success \
-    scripts=success native=success engine-check="$engine" quality="$quality" "$@" \
-    >"$work/out" 2>&1
+    scripts=success linux-scripts=success native=success engine-check="$engine" \
+    quality="$quality" "$@" >"$work/out" 2>&1
 }
 
 # A job given twice is refused, so the overrides go through this instead.
@@ -26,8 +26,8 @@ override() {
   shift 2
   [[ "$event" != push ]] || engine=skipped
   [[ "$event" != merge_group ]] || quality=success
-  local -a defaults=(changes=success lint=success scripts=success native=success
-    "engine-check=$engine" "quality=$quality")
+  local -a defaults=(changes=success lint=success scripts=success linux-scripts=success
+    native=success "engine-check=$engine" "quality=$quality")
   for job in "${defaults[@]}"; do
     [[ " $* " == *" ${job%%=*}="* ]] || args+=("$job")
   done
@@ -85,8 +85,20 @@ check "skipped lint fails" 1 $?
 override pull_request true lint=skipped scripts=skipped native=skipped
 check "skipped lint fails a docs-only change" 1 $?
 
+# The Linux script tests run on every event, documentation-only or not.
+for event in pull_request merge_group push; do
+  override "$event" false linux-scripts=skipped
+  check "skipped Linux script tests fail a $event" 1 $?
+  override "$event" true linux-scripts=skipped scripts=skipped native=skipped
+  check "skipped Linux script tests fail a docs-only $event" 1 $?
+done
+grep -q "FAIL     linux-scripts: skipped, expected success" "$work/out"
+check "it names the Linux script tests" 0 $?
+override push true scripts=skipped native=skipped
+check "a docs-only push whose Linux script tests passed passes" 0 $?
+
 # Each job's failure fails the gate.
-for job in changes lint scripts native engine-check; do
+for job in changes lint scripts linux-scripts native engine-check; do
   override pull_request false "$job=failure"
   check "a failed $job fails the gate" 1 $?
   override pull_request false "$job=cancelled"
@@ -118,6 +130,11 @@ check "failed quality checks fail a push" 1 $?
 # Bad input is refused.
 "$script" --event pull_request --docs-only false changes=success >"$work/out" 2>&1
 check "a missing job is refused" 2 $?
+"$script" --event pull_request --docs-only false changes=success lint=success scripts=success \
+  native=success engine-check=success quality=skipped >"$work/out" 2>&1
+check "a missing Linux script tests result is refused" 2 $?
+grep -q "no result given for 'linux-scripts'" "$work/out"
+check "it names the missing job" 0 $?
 gate pull_request false changes=success
 check "a job given twice is refused" 2 $?
 gate pull_request false other=success
@@ -128,11 +145,11 @@ gate workflow_dispatch false
 check "an unknown event is refused" 2 $?
 gate pull_request yes
 check "an unknown docs-only value is refused" 2 $?
-"$script" --docs-only false changes=success lint=success scripts=success native=success \
-  engine-check=success quality=skipped >"$work/out" 2>&1
+"$script" --docs-only false changes=success lint=success scripts=success linux-scripts=success \
+  native=success engine-check=success quality=skipped >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
-"$script" --event pull_request changes=success lint=success scripts=success native=success \
-  engine-check=success quality=skipped >"$work/out" 2>&1
+"$script" --event pull_request changes=success lint=success scripts=success \
+  linux-scripts=success native=success engine-check=success quality=skipped >"$work/out" 2>&1
 check "a missing docs-only value is refused" 2 $?
 gate pull_request false --verbose
 check "an unknown option is refused" 2 $?

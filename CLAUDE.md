@@ -53,7 +53,7 @@ Every piece of text `ClairUI` shows is a lookup in its string catalog, `native/C
 - Use Conventional Commits (`feat:`, `fix:`, `build:`, `ci:`, `docs:`, `chore:`…) for commits and PR titles. The PR title becomes the squash commit message.
 - Work on a branch and open a PR. Never push to `main`.
 - A user-facing change adds a Changie fragment in the same PR (`changie new`). CI, refactors and docs don't.
-- Merge with `gh pr merge <number> --squash`. It adds the PR to `main`'s merge queue once its checks pass and it is approved. The queue runs the merge gate and the quality checks on the commit that will land, then merges it. Afterwards, switch to `main` and pull.
+- Merge with `gh pr merge <number> --squash`. It adds the PR to `main`'s merge queue once its checks pass and it is approved. The queue runs the merge gate and the quality checks on the commit that will land, then merges it. A merge group that fails removes the PR from the queue: fix it and queue it again. Afterwards, switch to `main` and pull.
 - Every push to a PR that changes the engine key restarts the patch check, about 20 minutes, unless that key's engine is published. Build the engine first and push docs afterwards.
 - After an OpenSpec change's implementation PR merges, one docs-only PR ticks its remaining tasks, syncs its delta specs and archives the change. Don't push to the implementation PR just to tick tasks.
 

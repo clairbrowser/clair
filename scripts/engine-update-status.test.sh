@@ -56,7 +56,7 @@ jobs() {
      completed_at: ((("2026-11-20T10:00:00Z" | fromdateiso8601) + $secs) | todateiso8601),
      html_url: "https://example.com/job/502"},
     {id: 503, name: "Engine check", conclusion: $check, html_url: "https://example.com/job/503"},
-    {id: 504, name: "Script tests and lint", conclusion: "failure", html_url: "https://example.com/job/504"}]}' \
+    {id: 504, name: "Script tests", conclusion: "failure", html_url: "https://example.com/job/504"}]}' \
     >"$state/jobs.json"
 }
 

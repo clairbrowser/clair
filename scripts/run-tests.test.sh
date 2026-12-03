@@ -1,0 +1,253 @@
+#!/bin/bash
+# Tests for run-tests.sh. Run directly: ./scripts/run-tests.test.sh
+# The tests it runs are small scripts written here, which log when they start
+# and end.
+
+set -uo pipefail
+
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/run-tests.sh"
+work="$(mktemp -d)"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+check() {
+  local name="$1" result="$2"
+  if [[ "$result" == pass ]]; then
+    echo "ok       $name"
+  else
+    echo "FAIL     $name"
+    echo "--- output"
+    cat "$work/out"
+    failures=$((failures + 1))
+  fi
+}
+
+# fake <name> <seconds> [<exit status>]: a test that logs its start, prints two
+# lines a moment apart, sleeps, logs its end and exits with that status.
+events="$work/events"
+fake() {
+  cat >"$work/$1" <<EOF
+#!/bin/bash
+echo "start $1" >>"$events"
+echo "$1 first line"
+sleep 0.3
+echo "$1 second line"
+sleep $2
+echo "end $1" >>"$events"
+exit ${3:-0}
+EOF
+  chmod +x "$work/$1"
+}
+
+run() {
+  : >"$events"
+  (cd "$work" && "$script" "$@") >"$work/out" 2>&1
+  status=$?
+}
+
+# Most running at once, from the event log.
+most_at_once() {
+  awk '/^start/ { n++; if (n > max) max = n } /^end/ { n-- } END { print max + 0 }' "$events"
+}
+
+# lines_of <name>: the output's lines from that test's header to its blank line.
+lines_of() {
+  awk -v header="==> $1:" 'index($0, header) == 1 { on = 1 } on { print } on && $0 == "" { exit }' "$work/out"
+}
+
+fake a 0.6
+fake b 0.6
+fake c 0.6
+fake d 0.6
+fake e 0.1
+fake bad 0.1 3
+
+# --- passing tests ------------------------------------------------------------
+run --jobs 2 a b c d
+if (( status == 0 )) && grep -q "^4 of 4 tests passed" "$work/out"; then
+  check "passes when every test passes" pass
+else
+  check "passes when every test passes" fail
+fi
+if [[ "$(most_at_once)" == 2 && "$(grep -c '^start' "$events")" == 4 ]]; then
+  check "runs every test, as many at once as --jobs says" pass
+else
+  check "runs every test, as many at once as --jobs says" fail
+fi
+ok=pass
+for name in a b c d; do
+  [[ "$(lines_of "$name" | sed -n 2,3p)" == "$name first line"$'\n'"$name second line" ]] || ok=fail
+  lines_of "$name" | head -1 | grep -qE "^==> $name: passed in [0-9]+s$" || ok=fail
+done
+check "prints each test's output whole, under a header with its result" "$ok"
+
+run a b c d
+if [[ "$(most_at_once)" == 3 ]]; then
+  check "runs three at once by default" pass
+else
+  check "runs three at once by default" fail
+fi
+
+run --jobs 1 c a b
+if [[ "$(grep '^start' "$events" | tr '\n' ' ')" == "start c start a start b " && "$(most_at_once)" == 1 ]]; then
+  check "starts the tests in the order given" pass
+else
+  check "starts the tests in the order given" fail
+fi
+
+run a b a
+if (( status == 0 )) && [[ "$(grep -c '^start a' "$events")" == 1 ]] && grep -q "^2 of 2 tests passed" "$work/out"; then
+  check "runs a test given twice once" pass
+else
+  check "runs a test given twice once" fail
+fi
+
+# --- failures -----------------------------------------------------------------
+run a bad b
+if (( status == 1 )) && [[ "$(grep -c '^end' "$events")" == 3 ]]; then
+  check "fails when a test fails, after running the others" pass
+else
+  check "fails when a test fails, after running the others" fail
+fi
+if lines_of bad | head -1 | grep -qE "^==> bad: FAILED with exit status 3 after [0-9]+s$" \
+    && grep -q "^2 of 3 tests passed" "$work/out" && tail -2 "$work/out" | grep -qx "1 failed:" \
+    && tail -1 "$work/out" | grep -qx "  bad"; then
+  check "names the failed test, its exit status and the count" pass
+else
+  check "names the failed test, its exit status and the count" fail
+fi
+if ! grep -q "::error" "$work/out"; then
+  check "prints no annotation outside GitHub Actions" pass
+else
+  check "prints no annotation outside GitHub Actions" fail
+fi
+: >"$events"
+(cd "$work" && GITHUB_ACTIONS=true "$script" a bad) >"$work/out" 2>&1
+if grep -qx "::error title=Script test failed::bad: FAILED with exit status 3 after [0-9]*s" "$work/out" \
+    && [[ "$(grep -c "::error" "$work/out")" == 1 ]]; then
+  check "annotates the failed test in GitHub Actions" pass
+else
+  check "annotates the failed test in GitHub Actions" fail
+fi
+
+# --- timeouts -----------------------------------------------------------------
+# A test that hangs, with a child of its own that would outlive it.
+cat >"$work/hang" <<EOF
+#!/bin/bash
+echo "start hang" >>"$events"
+echo "hang is waiting"
+sleep 300 &
+echo \$! >"$work/hang-child"
+wait
+EOF
+chmod +x "$work/hang"
+rm -f "$work/hang-child"
+before=$SECONDS
+RUN_TESTS_GRACE=1 run --timeout 2 hang a
+taken=$((SECONDS - before))
+if (( status == 1 && taken < 10 )) && lines_of hang | head -1 | grep -qx "==> hang: TIMED OUT after 2s" \
+    && lines_of hang | grep -qx "hang is waiting" && tail -1 "$work/out" | grep -qx "  hang (timed out)"; then
+  check "stops a test that runs past the timeout, showing its output, and fails" pass
+else
+  check "stops a test that runs past the timeout, showing its output, and fails" fail
+fi
+child="$(cat "$work/hang-child" 2>/dev/null)"
+if [[ -n "$child" ]] && ! kill -0 "$child" 2>/dev/null; then
+  check "stops what the test started too" pass
+else
+  check "stops what the test started too" fail
+  [[ -z "$child" ]] || kill "$child" 2>/dev/null
+fi
+
+# A test that ignores the request to stop.
+cat >"$work/stubborn" <<EOF
+#!/bin/bash
+trap '' TERM
+echo "start stubborn" >>"$events"
+while :; do sleep 0.1; done
+EOF
+chmod +x "$work/stubborn"
+before=$SECONDS
+RUN_TESTS_GRACE=1 run --timeout 1 stubborn
+taken=$((SECONDS - before))
+if (( status == 1 && taken < 10 )) && grep -qx "==> stubborn: TIMED OUT after 1s" "$work/out"; then
+  check "kills a test that ignores the request to stop" pass
+else
+  check "kills a test that ignores the request to stop" fail
+fi
+
+RUN_TESTS_STATUS_INTERVAL=1 run --jobs 2 a e c
+if grep -qE '^\.\.\. still running: (a|c) \([0-9]+s\)' "$work/out"; then
+  check "names the tests still running at intervals" pass
+else
+  check "names the tests still running at intervals" fail
+fi
+run a
+if ! grep -q "still running" "$work/out"; then
+  check "says nothing between tests that take less than a minute" pass
+else
+  check "says nothing between tests that take less than a minute" fail
+fi
+
+# --- serial and skipped tests ---------------------------------------------------
+run --jobs 3 --serial c --serial e a b c d
+order="$(tr '\n' ' ' <"$events")"
+if (( status == 0 )) && [[ "$order" == *"end a"*"start c"* && "$order" == *"end b"*"start c"* \
+    && "$order" == *"end d"*"start c"* && "$order" == *"end c start e"* ]] \
+    && [[ "$(grep -c '^start c' "$events")" == 1 ]] && grep -q "^5 of 5 tests passed" "$work/out"; then
+  check "runs --serial tests alone, after the others, in their order" pass
+else
+  check "runs --serial tests alone, after the others, in their order" fail
+fi
+if grep -qx "Running 5 tests, 3 at a time, then 2 alone." "$work/out"; then
+  check "says how it runs them" pass
+else
+  check "says how it runs them" fail
+fi
+
+run --skip b --skip e a b --serial e c
+if (( status == 0 )) && ! grep -qE '^start (b|e)' "$events" && [[ "$(grep -c '^start' "$events")" == 2 ]] \
+    && grep -q "^2 of 2 tests passed" "$work/out"; then
+  check "doesn't run --skip tests, even when listed or serial" pass
+else
+  check "doesn't run --skip tests, even when listed or serial" fail
+fi
+
+run --serial bad a
+if (( status == 1 )) && tail -1 "$work/out" | grep -qx "  bad"; then
+  check "a failed --serial test fails the run" pass
+else
+  check "a failed --serial test fails the run" fail
+fi
+
+# --- bad input ------------------------------------------------------------------
+refused() {
+  local name="$1"
+  shift
+  run "$@"
+  if (( status == 2 )) && grep -q "^run-tests: " "$work/out" && [[ ! -s "$events" ]]; then
+    check "$name" pass
+  else
+    check "$name" fail
+  fi
+}
+refused "refuses no tests" --jobs 2
+refused "refuses only skipped tests" --skip a a
+refused "refuses --jobs 0" --jobs 0 a
+refused "refuses a --jobs that isn't a number" --jobs two a
+refused "refuses a missing --jobs value" a --jobs
+refused "refuses --timeout 0" --timeout 0 a
+refused "refuses an unknown option" --verbose a
+refused "refuses a missing test, running none" a missing
+chmod -x "$work/e"
+refused "refuses a test that isn't executable" a e
+chmod +x "$work/e"
+RUN_TESTS_STATUS_INTERVAL=soon refused "refuses a bad status interval" a
+
+echo
+if (( failures > 0 )); then
+  echo "$failures test(s) failed"
+  exit 1
+fi
+echo "all tests passed"
