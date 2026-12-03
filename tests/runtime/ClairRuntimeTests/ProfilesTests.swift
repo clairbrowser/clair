@@ -51,7 +51,8 @@ extension Browser {
   /// button.
   func answerDialog(field: String, with name: String) throws {
     let input = dialogElement(field)
-    try require(input.waitForExistence(timeout: 10), "The dialog has no field \(field)")
+    // The dialog was waited for, and the click gives the field the focus.
+    try require(input.appears(within: 10), "The dialog has no field \(field)")
     input.click()
     input.typeKey("a", modifierFlags: .command)
     input.typeText(name)
@@ -78,8 +79,9 @@ extension Browser {
     field.click()
     field.typeText(name)
     if let profile {
+      // The form was waited for before typing the name.
       let popup = element("clair.profilePopup")
-      try require(popup.waitForExistence(timeout: 5), "The form has no profile popup")
+      try require(popup.appears(within: 5), "The form has no profile popup")
       popup.click()
       try await openMenuItem(profile).click()
     }
@@ -340,7 +342,7 @@ final class ProfilesTests: NativeWindowTestCase {
     move.hover()
     // The submenu's own item: the Spaces menu has one of the same title.
     let item = move.menuItems[space]
-    try require(item.waitForExistence(timeout: 5), "Move to Space doesn't list \(space)")
+    try require(item.appears(within: 5), "Move to Space doesn't list \(space)")
     item.click()
   }
 
@@ -726,10 +728,15 @@ final class ProfilesTests: NativeWindowTestCase {
     _ = await browser.waitForSpace("Home")
     let homeSettings = try await browser.open("chrome://settings/downloads")
     defer { homeSettings.close() }
-    try await Task.sleep(for: .seconds(2))
-    let homeAsks = try await homeSettings.evaluate(
-      "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
-    XCTAssertEqual(homeAsks as? Bool, true, "Work's folder applied to the default profile")
+    // Read once the page can answer.
+    var homeAsks: Bool?
+    _ = await Harness.wait(for: 15) {
+      homeAsks = try await homeSettings.evaluate(
+        "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
+        as? Bool
+      return homeAsks != nil
+    }
+    XCTAssertEqual(homeAsks, true, "Work's folder applied to the default profile")
 
     // The Extensions menu acts for the shown Space's profile.
     func manageExtensions() {
@@ -771,10 +778,10 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertFalse(browser.dialog.exists, "Cancel left the dialog open")
 
     let clair = browser.ui.menuBars.menuBarItems["Clair"]
-    try require(clair.waitForExistence(timeout: 10), "There's no Clair menu")
+    try require(clair.appears(within: 10), "There's no Clair menu")
     clair.click()
     let quitItem = browser.clairMenuItem(titled: "Quit Clair")
-    try require(quitItem.waitForExistence(timeout: 10), "The Clair menu has no Quit Clair item")
+    try require(quitItem.appears(within: 10), "The Clair menu has no Quit Clair item")
     quitItem.click()
     try require(browser.dialog.waitForExistence(timeout: 10), "Quit Clair didn't ask before quitting")
     browser.dialogButton("clair.dialogLeading").click()

@@ -1,10 +1,10 @@
 # The quality checks (change 1 design D12): packages the app from the commit's
 # prebuilt engine and runs the static checks and the runtime suite against it. The
 # suite runs in three parallel jobs of about the same length, split by test class
-# from a full run's timings; the last takes every class the others don't name, so
-# a new class always runs. A failure on main opens or updates a
-# quality-failure issue, and a later pass closes it. No release ships without
-# these passing.
+# from a full run's timings (scripts/runtime-test-group.sh); the last takes every
+# class the others don't name, so a new class always runs. A failure on main
+# opens or updates a quality-failure issue, and a later pass closes it. No
+# release ships without these passing.
 #
 # They run in main's merge queue, called by ci.yml for each merge group, so a
 # pull request merges only if they pass on the commit that lands
@@ -88,7 +88,12 @@ jobs:
           esac
 
   quality:
-    name: "Runtime Tests: Group ${{ matrix.name }}"
+    # One key only: GitHub shows each job as "Runtime Tests (1)" and so on, and
+    # a skipped one as "Runtime Tests", where a name built from the matrix
+    # would show unexpanded. Each group's classes are in
+    # scripts/runtime-test-group.sh, numbered, not described, since tests move
+    # between them to keep them even.
+    name: Runtime Tests
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: xcode-27
@@ -96,52 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Numbered, not described: tests move between them to keep them even.
-          - shard: updates
-            name: 1
-            tests: >-
-              -only-testing:ClairRuntimeTests/AppTests
-              -only-testing:ClairRuntimeTests/UpdateMenuTests
-              -only-testing:ClairRuntimeTests/IdleInstallTests
-              -only-testing:ClairRuntimeTests/CertificateDataTests
-              -only-testing:ClairRuntimeTests/RestoreTests
-              -only-testing:ClairRuntimeTests/SharedTabsTests
-              -only-testing:ClairRuntimeTests/CommandBarTests
-              -only-testing:ClairRuntimeTests/SpacesTests
-              -only-testing:ClairRuntimeTests/EngineTextTests
-              -only-testing:ClairRuntimeTests/BookmarksTests
-          - shard: profiles
-            name: 2
-            tests: >-
-              -only-testing:ClairRuntimeTests/ProfilesTests
-              -only-testing:ClairRuntimeTests/LinkRulesTests
-              -only-testing:ClairRuntimeTests/ExtensionActionTests
-              -only-testing:ClairRuntimeTests/DialogTests
-              -only-testing:ClairRuntimeTests/FullscreenTests
-              -only-testing:ClairRuntimeTests/ToolbarTests
-              -only-testing:ClairRuntimeTests/TabAutoCloseTests
-          # Everything else, so it must skip every class named above.
-          - shard: app
-            name: 3
-            tests: >-
-              -skip-testing:ClairRuntimeTests/AppTests
-              -skip-testing:ClairRuntimeTests/UpdateMenuTests
-              -skip-testing:ClairRuntimeTests/IdleInstallTests
-              -skip-testing:ClairRuntimeTests/CertificateDataTests
-              -skip-testing:ClairRuntimeTests/RestoreTests
-              -skip-testing:ClairRuntimeTests/SharedTabsTests
-              -skip-testing:ClairRuntimeTests/CommandBarTests
-              -skip-testing:ClairRuntimeTests/ProfilesTests
-              -skip-testing:ClairRuntimeTests/LinkRulesTests
-              -skip-testing:ClairRuntimeTests/ExtensionActionTests
-              -skip-testing:ClairRuntimeTests/DialogTests
-              -skip-testing:ClairRuntimeTests/FullscreenTests
-              -skip-testing:ClairRuntimeTests/ToolbarTests
-              -skip-testing:ClairRuntimeTests/SpacesTests
-              -skip-testing:ClairRuntimeTests/EngineTextTests
-              -skip-testing:ClairRuntimeTests/TabAutoCloseTests
-              -skip-testing:ClairRuntimeTests/BookmarksTests
+        group: [1, 2, 3]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -149,6 +109,13 @@ jobs:
           # The build number is the commit count.
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Select the group's tests
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          tests="$(./scripts/runtime-test-group.sh "$GROUP")"
+          echo "TESTS=$tests" >> "$GITHUB_ENV"
 
       - name: Select Xcode
         run: ./.github/scripts/select-xcode.sh
@@ -182,19 +149,16 @@ jobs:
       - name: Package the app and build the tests
         env:
           DMGBUILD_PYTHON: ${{ steps.python.outputs.python-path }}
-          TESTS: ${{ matrix.tests }}
         run: |
           read -r -a tests <<<"$TESTS"
           ./tests/runtime/run.sh prepare "$ENGINE_ZIP" "$RUNNER_TEMP/engine/engine.json" "$RUNNER_TEMP/runtime" "${tests[@]}"
 
       # The package is the same in every job, so one checks it.
       - name: Verify the app (no signing checks)
-        if: ${{ matrix.shard == 'app' }}
+        if: ${{ matrix.group == 3 }}
         run: ./scripts/verify-app.sh --skip-signing "$RUNNER_TEMP/runtime/Clair.app"
 
       - name: Run the runtime suite
-        env:
-          TESTS: ${{ matrix.tests }}
         run: |
           read -r -a tests <<<"$TESTS"
           ./tests/runtime/run.sh test "$RUNNER_TEMP/runtime" "${tests[@]}"
@@ -204,7 +168,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: failures-${{ matrix.shard }}
+          name: failures-${{ matrix.group }}
           retention-days: 1
           if-no-files-found: ignore
           path: ${{ runner.temp }}/runtime/failures.txt
@@ -213,7 +177,7 @@ jobs:
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: runtime-results-${{ matrix.shard }}
+          name: runtime-results-${{ matrix.group }}
           retention-days: 14
           if-no-files-found: ignore
           path: |

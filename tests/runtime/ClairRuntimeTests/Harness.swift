@@ -122,6 +122,21 @@ enum Harness {
   }
 }
 
+@MainActor
+extension XCUIElement {
+  /// Whether the element exists within `timeout`, as `waitForExistence(timeout:)`
+  /// says, but looked for at once first: XCTest's own wait makes its first
+  /// check a second in, even for an element that's already there. Use it
+  /// only where that second buys nothing: a menu bar item, an item of a menu
+  /// that's open, a control of a dialog or form that was already waited for,
+  /// or a window waited for with a sleep after. A window, sheet, form or
+  /// field that has only just appeared keeps `waitForExistence(timeout:)`'s
+  /// second to settle, and to take the keyboard focus that typing relies on.
+  func appears(within timeout: TimeInterval) -> Bool {
+    exists || waitForExistence(timeout: timeout)
+  }
+}
+
 /// A failed step that later ones depend on. It throws rather than stopping the
 /// test with `continueAfterFailure = false`, which hangs an async test: XCTest
 /// raises an exception through the continuation, and the test then sits until

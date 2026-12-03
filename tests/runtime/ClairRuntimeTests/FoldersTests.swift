@@ -116,7 +116,8 @@ extension Browser {
     try await quit()
     try body()
     try await start()
-    try require(nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    // The sleep after it lets the window settle.
+    try require(nativeWindow.appears(within: 60), "Clair didn't come back")
     try await Task.sleep(for: .seconds(2))
   }
 
@@ -184,7 +185,7 @@ extension Browser {
     let plus = element("clair.footerNew")
     plus.click()
     let item = plus.menuItems["New Folder"]
-    try require(item.waitForExistence(timeout: 5), "The plus menu has no New Folder")
+    try require(item.appears(within: 5), "The plus menu has no New Folder")
     item.click()
     let field = element("clair.renameField")
     try require(field.waitForExistence(timeout: 10), "New Folder showed no name field")
@@ -318,7 +319,9 @@ final class FoldersTests: NativeWindowTestCase {
       browser.pinnedSection, ["Counter home", "[Trip]", "[Docs]", "  Counter plan", "  Counter spec"],
       "Plan left its folder")
 
-    try await browser.relaunch()
+    // What the stores saved, read once Clair has quit and written Local
+    // State; nothing after this needs it running again.
+    try await browser.quit()
     let records = try browser.pinRecords()
     let folders = records.filter { $0.value["kind"] as? String == "group" }
     XCTAssertEqual(Set(folders.values.compactMap { $0["name"] as? String }), ["Trip", "Docs"])
@@ -476,7 +479,7 @@ final class FoldersTests: NativeWindowTestCase {
     try await browser.createSpace("Work")
     browser.element("clair.spaceHeader").rightClick()
     let newFolder = browser.ui.menuItems["New Folder"]
-    try require(newFolder.waitForExistence(timeout: 5), "The header's menu has no New Folder")
+    try require(newFolder.appears(within: 5), "The header's menu has no New Folder")
     newFolder.click()
     try require(browser.element("clair.renameField").waitForExistence(timeout: 10), "New Folder showed no field")
     browser.ui.typeText("Ideas\r")
@@ -486,7 +489,8 @@ final class FoldersTests: NativeWindowTestCase {
     try require(browser.dialog.waitForExistence(timeout: 10), "Deleting a Space with a folder didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     _ = await browser.waitForSpace("Home")
-    try await browser.relaunch()
+    // What the stores saved, read once Clair has quit and written Local State.
+    try await browser.quit()
     let records = try browser.pinRecords()
     XCTAssertFalse(
       records.values.contains { $0["name"] as? String == "Ideas" }, "The deleted Space's folder is still saved")

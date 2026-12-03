@@ -21,7 +21,8 @@ extension Browser {
   func openLinkRules() throws {
     let button = ui.windows["Links"].descendants(matching: .any).matching(identifier: "clair.linkRulesButton")
       .firstMatch
-    try require(button.waitForExistence(timeout: 10), "The Links page has no Link Rules… button")
+    // The page was waited for when it opened.
+    try require(button.appears(within: 10), "The Links page has no Link Rules… button")
     button.click()
     try require(dialog.waitForExistence(timeout: 10), "Link Rules… didn't open the dialog")
   }
