@@ -4,7 +4,7 @@
 # it on the self-hosted Mac: it deletes Xcode versions and simulators.
 #
 # Based on ungoogled-chromium-macos's github_prepare_xcode.sh and
-# github_setup_env_toolchain.sh (BSD-3-Clause), see CREDITS.md.
+# github_setup_env_toolchain.sh (BSD-3-Clause).
 
 set -euo pipefail
 shopt -s extglob nullglob

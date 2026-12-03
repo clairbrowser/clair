@@ -54,14 +54,14 @@ struct AboutInfo: Equatable {
       localized: """
         Clair is made possible by the [Chromium](\(AboutLink.chromium.url.absoluteString)) open source project, \
         Chromium's [open source software](\(AboutLink.chromiumCredits.url.absoluteString)), as well as other \
-        [open source software](\(AboutLink.otherCredits.url.absoluteString)). It's free software under the \
+        open source software. It's free software under the \
         [GPLv3](\(AboutLink.license.url.absoluteString)), with no warranty.
         """,
       bundle: #bundle,
       comment: """
         About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its \
         address. Keep each link around the words that name what it opens: the Chromium project, Chromium's \
-        credits page, Clair's credits and the GPLv3 license. Keep "Clair", "Chromium" and "GPLv3" as they are.
+        credits page and the GPLv3 license. Keep "Clair", "Chromium" and "GPLv3" as they are.
         """)
   }
 }
@@ -70,14 +70,12 @@ struct AboutInfo: Equatable {
 enum AboutLink: CaseIterable {
   case chromium
   case chromiumCredits
-  case otherCredits
   case license
 
   var url: URL {
     switch self {
     case .chromium: URL(string: "https://www.chromium.org/")!
     case .chromiumCredits: URL(string: "chrome://credits/")!
-    case .otherCredits: URL(string: "https://github.com/clairbrowser/clair/blob/main/CREDITS.md")!
     case .license: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!
     }
   }

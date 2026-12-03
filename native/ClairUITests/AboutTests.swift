@@ -38,10 +38,10 @@ struct AboutInfoTests {
     #expect(info.engine == "Chromium Engine Version 156.0.8078.1\n(ungoogled-chromium 156.0.8078.1-2)")
   }
 
-  @Test func creditsLinkChromiumItsCreditsOtherCreditsAndTheLicense() {
+  @Test func creditsLinkChromiumItsCreditsAndTheLicense() {
     let credits = info(plist).credits
     let links = credits.runs.compactMap { run in run.link.map { (String(credits[run.range].characters), $0) } }
-    #expect(links.map(\.0) == ["Chromium", "open source software", "open source software", "GPLv3"])
+    #expect(links.map(\.0) == ["Chromium", "open source software", "GPLv3"])
     #expect(links.map(\.1) == AboutLink.allCases.map(\.url))
     #expect(String(credits.characters).hasSuffix("It's free software under the GPLv3, with no warranty."))
   }

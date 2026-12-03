@@ -1,6 +1,6 @@
 # Registers Clair's Chrome Web Store fixups component extension, which lives in
 # engine/overlay/components/clair_store_fixups (arc-extension-experience, design D3).
-# Adapted from Helium's fixups-component-setup.patch (GPL-3.0); see CREDITS.md.
+# Adapted from Helium's fixups-component-setup.patch (GPL-3.0).
 
 --- a/tools/gritsettings/resource_ids.spec
 +++ b/tools/gritsettings/resource_ids.spec

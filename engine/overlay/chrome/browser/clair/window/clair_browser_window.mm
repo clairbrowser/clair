@@ -4,7 +4,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 //
 // Adapted in part from Crest's CrestBrowserWindow (pauljoda/Crest, MPL-2.0),
-// which adapts Mori's (MIT, see CREDITS.md), and from Chromium's own
+// which adapts Mori's (MIT), and from Chromium's own
 // WebUIBrowserWindow and BrowserNativeWidgetMac (BSD-3-Clause).
 
 #include "chrome/browser/clair/window/clair_browser_window.h"
