@@ -428,13 +428,13 @@
     "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu." : {
       "comment" : "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar."
     },
-    "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other [open source software](%@). It's free software under the [GPLv3](%@), with no warranty." : {
-      "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project, Chromium's credits page, Clair's credits and the GPLv3 license. Keep \"Clair\", \"Chromium\" and \"GPLv3\" as they are.",
+    "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software. It's free software under the [GPLv3](%@), with no warranty." : {
+      "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project, Chromium's credits page and the GPLv3 license. Keep \"Clair\", \"Chromium\" and \"GPLv3\" as they are.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Clair is made possible by the [Chromium](%1$@) open source project, Chromium's [open source software](%2$@), as well as other [open source software](%3$@). It's free software under the [GPLv3](%4$@), with no warranty."
+            "value" : "Clair is made possible by the [Chromium](%1$@) open source project, Chromium's [open source software](%2$@), as well as other open source software. It's free software under the [GPLv3](%3$@), with no warranty."
           }
         }
       }
