@@ -160,17 +160,12 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           key="$(./scripts/engine-key.sh)"
-          tag="chromium-engine-$key"
-          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" != false ]]; then
+          if ! ./scripts/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
             echo "::error::no engine for $key in $ENGINE_REPO. Build it with: gh workflow run engine.yml -f ref=$BRANCH"
             exit 1
           fi
-          mkdir -p "$RUNNER_TEMP/engine"
-          echo "Downloading $tag from $ENGINE_REPO"
-          gh release download "$tag" --repo "$ENGINE_REPO" --dir "$RUNNER_TEMP/engine"
-          (cd "$RUNNER_TEMP/engine" && shasum -a 256 -c "Clair-Chromium-Engine-$key-arm64.zip.sha256")
-          echo "ENGINE_ZIP=$RUNNER_TEMP/engine/Clair-Chromium-Engine-$key-arm64.zip" >> "$GITHUB_ENV"
+          zip="$(./scripts/download-engine.sh --repo "$ENGINE_REPO" "$key" "$RUNNER_TEMP/engine")"
+          echo "ENGINE_ZIP=$zip" >> "$GITHUB_ENV"
 
       # package.sh builds the update's DMG with dmgbuild, which needs Python
       # 3.10 or later (scripts/fetch-dmgbuild.sh). Only dmgbuild gets it: on

@@ -20,6 +20,8 @@ The runtime suite doesn't run here ([ADR 0002](adr/0002-ci-cd-shaped-by-hosted-m
 | LaunchDaemon | `/Library/LaunchDaemons/com.clairbrowser.actions-runner.plist` |
 | Service logs | `/Users/clair-runner/Library/Logs/actions-runner/`, plus the runner's own `_diag/` |
 
+The engine workspace's checkout also holds two folders that aren't part of the engine: `release/`, where the release jobs check out, and `ci-scripts/`, where `engine.yml` and `runner-check.yml` check out the scripts they run from their own commit. Neither checkout touches `build/`.
+
 ## One-time setup
 
 ### 1. Tools
@@ -69,7 +71,7 @@ scripts/self-hosted-runner.sh status
 gh workflow run runner-check.yml
 ```
 
-`status` shows the LaunchDaemon, the runner's process and whether GitHub sees it online. `runner-check.yml` reports the account as `clair-runner` and fails if it's an admin or in `staff`, if a command the jobs call isn't on the runner's `PATH`, or if the engine workspace's Node doesn't run or its build output names another folder. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.
+`status` shows the LaunchDaemon, the runner's process and whether GitHub sees it online. `runner-check.yml` runs `scripts/runner-check.sh`, which only reads, and reports the account as `clair-runner` and fails if it's an admin or in `staff`, if a command the jobs call isn't on the runner's `PATH`, or if the engine workspace's Node doesn't run or its build output names another folder. Before the next real release, start a dry run (see [Releasing](releasing.md#start-a-release)), which signs and notarizes under the daemon.
 
 ## Day to day
 
