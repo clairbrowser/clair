@@ -1,6 +1,6 @@
 # Release scripts
 
-The steps of a release, in the order `release.yml` runs them. See `docs/releasing.md` and `docs/updates.md`.
+The steps of a release, in the order [`.github/workflows/release.yml`](../../.github/workflows/release.yml) runs them. See [`docs/releasing.md`](../../docs/releasing.md) and [`docs/updates.md`](../../docs/updates.md).
 
 | Script                           | Purpose                                                                                                                         |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,4 +11,4 @@ The steps of a release, in the order `release.yml` runs them. See `docs/releasin
 | `publish-release.sh`             | Makes the release commit, tags it, creates the GitHub Release and pushes to `main` last.                                        |
 | `tidy-notes.sh`                  | Tidies a release's notes as `changie batch` writes them. `release-preflight.sh` and `publish-release.sh` call it.               |
 | `render-notes.sh`                | Renders the Markdown release notes as the HTML the appcast holds. `release-preflight.sh` and `publish-release.sh` call it.      |
-| `append-appcast-item.sh`         | Inserts a release at the top of the Sparkle appcast. `publish-release.sh` and `scripts/make-test-appcast.sh` call it.           |
+| `append-appcast-item.sh`         | Inserts a release at the top of the Sparkle appcast. `publish-release.sh` and [`scripts/make-test-appcast.sh`](../make-test-appcast.sh) call it.           |

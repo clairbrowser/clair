@@ -13,7 +13,7 @@ Then, inside either folder:
 
 - Put the script in a group's folder when it belongs with the scripts there. Leave it at the top level when it doesn't: a folder for one script helps nobody.
 - Its test, `<name>.test.sh`, sits beside it.
-- A helper that only one Claude skill uses lives in that skill's folder, as `.claude/skills/clair-review/review.sh` does.
+- A helper that only one Claude skill uses lives in that skill's folder, as [`.claude/skills/clair-review/review.sh`](../.claude/skills/clair-review/review.sh) does.
 - A script in `.github/scripts/` may call one here. A script here never calls one in `.github/scripts/`.
 - Add the script to its folder's `README.md`.
 
@@ -30,12 +30,12 @@ Then, inside either folder:
 
 | Script                       | Purpose                                                                                                                                               |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run-local.sh`               | Packages the checkout's `ClairUI` against the published engine for its key and launches it with a throwaway profile. See `docs/building.md`.           |
+| `run-local.sh`               | Packages the checkout's `ClairUI` against the published engine for its key and launches it with a throwaway profile. See [`docs/building.md`](../docs/building.md).           |
 | `clean-code-sign-clones.sh`  | Deletes the code-sign clones Chromium leaves behind for a bundle ID. `run-local.sh`, the engine smoke test and the probe tooling call it.              |
-| `check-localization.sh`      | Checks that `ClairUI`'s text stays translatable. Run it after changing a string; the merge gate runs it too. See "Localization" in `docs/native-window.md`. |
-| `self-hosted-runner.sh`      | Sets up, checks and removes the self-hosted Mac runner's account and service. Run by hand on that Mac. See `docs/runner.md`.                          |
-| `make-test-appcast.sh`       | Adds a release to a local test appcast, signed with the test-only key. The runtime suite uses it. See `docs/updates.md`.                              |
+| `check-localization.sh`      | Checks that `ClairUI`'s text stays translatable. Run it after changing a string; the merge gate runs it too. See "Localization" in [`docs/native-window.md`](../docs/native-window.md). |
+| `self-hosted-runner.sh`      | Sets up, checks and removes the self-hosted Mac runner's account and service. Run by hand on that Mac. See [`docs/runner.md`](../docs/runner.md).                          |
+| `make-test-appcast.sh`       | Adds a release to a local test appcast, signed with the test-only key. The runtime suite uses it. See [`docs/updates.md`](../docs/updates.md).                              |
 
 ## Tests
 
-Each `<name>.test.sh` runs by itself, from any folder: `./scripts/run-local.test.sh`. The merge gate runs all of them (`ci.yml`).
+Each `<name>.test.sh` runs by itself, from any folder: `./scripts/run-local.test.sh`. The merge gate runs all of them ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)).

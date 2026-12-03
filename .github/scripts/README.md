@@ -8,28 +8,28 @@ Each script's test, `<name>.test.sh`, sits beside it and runs in the merge gate.
 
 | Script            | Purpose                                                                                                   | Run by                     |
 | ----------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `docs-only.sh`    | Decides whether a change is documentation-only, so the merge gate can skip its macOS jobs.                | `ci.yml`, `quality/find-quality-pass.sh` |
-| `merge-gate.sh`   | The merge gate's verdict: passes only when every other job passed or was skipped on purpose.              | `ci.yml`                   |
-| `run-tests.sh`    | Runs the script tests a few at a time, and prints each one's output whole when it finishes.               | `ci.yml`                   |
+| `docs-only.sh`    | Decides whether a change is documentation-only, so the merge gate can skip its macOS jobs.                | [`.github/workflows/ci.yml`](../workflows/ci.yml), [`.github/scripts/quality/find-quality-pass.sh`](quality/find-quality-pass.sh) |
+| `merge-gate.sh`   | The merge gate's verdict: passes only when every other job passed or was skipped on purpose.              | [`.github/workflows/ci.yml`](../workflows/ci.yml)                   |
+| `run-tests.sh`    | Runs the script tests a few at a time, and prints each one's output whole when it finishes.               | [`.github/workflows/ci.yml`](../workflows/ci.yml)                   |
 
 ## `quality/`
 
 | Script                    | Purpose                                                                                        | Run by                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `find-quality-pass.sh`    | Finds a passed quality run that covers a commit, so the suite doesn't run again on the same files. | `ci.yml`, `quality.yml`, `release.yml` |
-| `runtime-test-group.sh`   | Prints the test classes of one group of the runtime suite; each group runs in its own job.     | `quality.yml`                        |
-| `report-quality.sh`       | Opens, comments on or closes the `quality-failure` issue after a quality run on `main`.        | `quality.yml`                        |
+| `find-quality-pass.sh`    | Finds a passed quality run that covers a commit, so the suite doesn't run again on the same files. | [`.github/workflows/ci.yml`](../workflows/ci.yml), [`.github/workflows/quality.yml`](../workflows/quality.yml), [`.github/workflows/release.yml`](../workflows/release.yml) |
+| `runtime-test-group.sh`   | Prints the test classes of one group of the runtime suite; each group runs in its own job.     | [`.github/workflows/quality.yml`](../workflows/quality.yml)                        |
+| `report-quality.sh`       | Opens, comments on or closes the `quality-failure` issue after a quality run on `main`.        | [`.github/workflows/quality.yml`](../workflows/quality.yml)                        |
 
 ## `runner/`
 
 | Script                | Purpose                                                                                                          | Run by                          |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `select-xcode.sh`     | Selects Xcode 27 on a GitHub-hosted runner and prints its path.                                                  | `ci.yml`, `quality.yml`, `prepare-runner.sh` |
-| `prepare-runner.sh`   | Prepares a GitHub-hosted runner for the patch check. Never run it on the self-hosted Mac: it deletes Xcode versions and simulators. | `ci.yml`       |
-| `runner-check.sh`     | Checks the self-hosted Mac: its account, toolchain, engine workspace and free disk space. It only reads.         | `runner-check.yml`              |
+| `select-xcode.sh`     | Selects Xcode 27 on a GitHub-hosted runner and prints its path.                                                  | [`.github/workflows/ci.yml`](../workflows/ci.yml), [`.github/workflows/quality.yml`](../workflows/quality.yml), `prepare-runner.sh` |
+| `prepare-runner.sh`   | Prepares a GitHub-hosted runner for the patch check. Never run it on the self-hosted Mac: it deletes Xcode versions and simulators. | [`.github/workflows/ci.yml`](../workflows/ci.yml)       |
+| `runner-check.sh`     | Checks the self-hosted Mac: its account, toolchain, engine workspace and free disk space. It only reads.         | [`.github/workflows/runner-check.yml`](../workflows/runner-check.yml)              |
 
 ## Top level
 
 | Script                      | Purpose                                                                                              | Run by                       |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `engine-update-status.sh`   | Follows the patch check on the engine update pull request: marks it ready or draft, and keeps its status comment. | `engine-update-status.yml` |
+| `engine-update-status.sh`   | Follows the patch check on the engine update pull request: marks it ready or draft, and keeps its status comment. | [`.github/workflows/engine-update-status.yml`](../workflows/engine-update-status.yml) |
