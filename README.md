@@ -2,7 +2,7 @@
 
 ## License & Branding
 
-The source code of Clair is licensed under the [GNU General Public License v3.0](LICENSE), except for code from other projects, which keeps its original license.
+The source code of Clair is licensed under the [GNU General Public License v3.0](LICENSE), unless stated otherwise.
 
 ### Trademark & Artwork Exception
 
