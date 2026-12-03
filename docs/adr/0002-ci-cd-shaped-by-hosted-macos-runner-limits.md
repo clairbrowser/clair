@@ -38,9 +38,9 @@ How do we arrange checks, merges and releases so that a pull request gets its an
 
 ## Decision Outcome
 
-Chosen option: "Quality checks in a merge queue, behind a fast merge gate", because it runs the suite once per merge on the commit that lands, keeps a pull request's checks at a few minutes, and makes the suite a gate that nobody waits on.
+Chosen option: "Quality checks in a merge queue, behind a fast merge gate", because it makes the suite a gate that nobody waits on, runs it at most once per merge, and keeps a pull request's checks at a few minutes.
 
-A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
+A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
 | Work | Runs on | Started by |
 |---|---|---|
@@ -56,7 +56,7 @@ A pull request runs only the merge gate. When it is queued, its merge group runs
 * Good, because a pull request's checks take about 6 minutes.
 * Good, because a code change merges by itself about 30 minutes after it is queued.
 * Good, because a documentation-only change normally needs no macOS runner and merges in about a minute.
-* Good, because `main` gets the exact commit the queue tested.
+* Good, because `main` only takes a commit whose files have passed the suite, or that adds only documentation to one that has.
 * Bad, because code merges go one at a time, about two an hour.
 * Bad, because we still depend on GitHub Actions and on hosted macOS runners being available. When they aren't, nothing merges.
 * Bad, because the suite still takes about 23 minutes, and only faster tests can shorten it, not more runners.
@@ -79,7 +79,7 @@ A pull request runs only the merge gate. When it is queued, its merge group runs
 
 ### Quality checks in a merge queue, behind a fast merge gate
 
-* Good, because the suite runs once per merge, on the commit that lands.
+* Good, because the suite runs at most once per merge, on the commit that lands.
 * Good, because queuing replaces waiting.
 * Good, because one merge uses at most three macOS runners at once.
 * Bad, because a merge takes about 30 minutes, and merges are serialized.
