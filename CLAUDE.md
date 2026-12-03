@@ -56,7 +56,6 @@ Every piece of text `ClairUI` shows is a lookup in its string catalog, `native/C
 - Merge with `gh pr merge <number> --squash`. It adds the PR to `main`'s merge queue once its checks pass and it is approved. The queue runs the merge gate and the quality checks on the commit that will land, then merges it. Afterwards, switch to `main` and pull.
 - Every push to a PR that changes the engine key restarts the patch check, about 20 minutes, unless that key's engine is published. Build the engine first and push docs afterwards.
 - After an OpenSpec change's implementation PR merges, one docs-only PR ticks its remaining tasks, syncs its delta specs and archives the change. Don't push to the implementation PR just to tick tasks.
-- Never commit or quote the reports of `/clair-review` (`build/review/`): the repository is public and they describe unfixed security problems.
 
 ## Identifiers: never change these
 
