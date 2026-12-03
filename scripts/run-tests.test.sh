@@ -40,9 +40,10 @@ EOF
   chmod +x "$work/$1"
 }
 
+# Outside GitHub Actions, even when these tests run there.
 run() {
   : >"$events"
-  (cd "$work" && "$script" "$@") >"$work/out" 2>&1
+  (cd "$work" && env -u GITHUB_ACTIONS "$script" "$@") >"$work/out" 2>&1
   status=$?
 }
 
