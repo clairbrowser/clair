@@ -104,15 +104,21 @@ tree() {
   done
 }
 
+# kill_processes [<pid>...]: kills each process and any group it leads.
+kill_processes() {
+  local pid
+  for pid in "$@"; do
+    kill -KILL -- "-$pid" 2>/dev/null || true
+    kill -KILL "$pid" 2>/dev/null || true
+  done
+}
+
 # kill_group <pgid> [<pid>...]: kills a test's process group, the tree, and
 # the given processes with any group each leads: those the test had started
 # when it was told to stop, which may since have lost their parent.
 kill_group() {
-  local pid
-  for pid in $(tree "$1") "${@:2}"; do
-    kill -KILL -- "-$pid" 2>/dev/null || true
-    kill -KILL "$pid" 2>/dev/null || true
-  done
+  # shellcheck disable=SC2046 # a list of process IDs
+  kill_processes $(tree "$1") "${@:2}"
   kill -KILL -- "-$1" 2>/dev/null || true
 }
 
@@ -121,7 +127,7 @@ kill_group() {
 # started before it was asked. jobs -p also lists a test started just before
 # an interrupt, before its slot recorded it.
 cleanup() {
-  local pid groups="" saved=""
+  local i pid groups="" saved=""
   trap '' INT TERM
   for pid in $(jobs -p); do
     saved+=" $(tree "$pid" | tr '\n' ' ')"
@@ -129,16 +135,20 @@ cleanup() {
       groups+=" $pid"
     fi
   done
-  for pid in ${run_pid[@]+"${!run_pid[@]}"}; do
-    saved+=" ${run_tree[$pid]-}"
+  # The trees saved at timeouts, of tests not yet finished.
+  for i in ${run_pid[@]+"${!run_pid[@]}"}; do
+    [[ -z "${run_pid[$i]}" ]] || saved+=" ${run_tree[$i]-}"
   done
   if [[ -n "$groups" ]]; then
     sleep 1
     for pid in $groups; do
-      # shellcheck disable=SC2086 # a list of process IDs
-      kill_group "$pid" $saved
+      kill_group "$pid"
     done
   fi
+  # Even when a test's own group is gone, as for a timed-out test whose leader
+  # exited just before the interrupt.
+  # shellcheck disable=SC2086 # a list of process IDs
+  kill_processes $saved
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -194,6 +204,7 @@ finish() {
   fi
   echo
   run_pid[slot]=""
+  run_tree[slot]=""
   active=$((active - 1))
 }
 
