@@ -87,6 +87,7 @@ EOF
 }
 
 # --- arguments ---------------------------------------------------------------------
+arguments=("$@")
 base_ref=main head_ref="" modes=light,dark,narrow only="" keep_base=""
 while (($# > 0)); do
   case "$1" in
@@ -108,19 +109,17 @@ if [[ -n "$only" ]]; then
 fi
 
 mkdir -p "$out"
+# One run at a time: a second would save the first's test preferences as the
+# owner's. lockf holds the lock until this script ends, however it ends.
+if [[ -z "${CLAIR_COMPARE_LOCKED-}" ]]; then
+  status=0
+  CLAIR_COMPARE_LOCKED=1 lockf -k -s -t 0 "$out/lock" "$probe_dir/compare.sh" ${arguments[@]+"${arguments[@]}"} || status=$?
+  ((status != 75)) || die "another compare.sh runs"
+  exit "$status"
+fi
 build_tools
 
 # --- preferences and sound ---------------------------------------------------------
-# One run at a time: a second would save the first's test preferences as the
-# owner's.
-lock="$out/lock"
-take_lock() { (set -o noclobber && echo $$ >"$lock") 2>/dev/null; }
-if ! take_lock; then
-  kill -0 "$(cat "$lock")" 2>/dev/null && die "another compare.sh runs, with the process ID $(cat "$lock")"
-  # Left by a run that was killed.
-  rm -f "$lock"
-  take_lock || die "another compare.sh just started"
-fi
 saved="$out/defaults.plist"
 defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
 plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
@@ -139,7 +138,6 @@ put_back() {
     defaults delete "$clair_id" >/dev/null 2>&1 || true
     defaults import "$clair_id" "$saved" || echo "compare.sh: Clair's preferences are saved in $saved" >&2
   fi
-  rm -f "$lock"
   osascript -e "set volume output muted $muted" || true
   set_dark "$dark" || true
 }
