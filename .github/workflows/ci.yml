@@ -154,12 +154,11 @@ jobs:
           xmllint --noout .sparkle/appcast.xml
 
   scripts:
-    # Keeps the name main's ruleset requires until the Merge gate replaces it;
-    # the lint it names now runs in the Lint job.
-    name: Script tests and lint
+    name: Script tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: xcode-27
+    timeout-minutes: 20
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -188,22 +187,30 @@ jobs:
       - name: Install the DMG artwork tools
         run: python3 -m pip install --disable-pip-version-check -r resources/dmg/artwork-requirements.txt
 
+      # Three at a time, the slowest first, each printed whole when it
+      # finishes (scripts/run-tests.sh). No two of them share a fixed path,
+      # port, keychain item or mounted disk image. The two tests that run
+      # actool run alone afterwards, as they used to run after package.test.sh:
+      # Xcode's tools can start CoreSimulator, whose disk image service has
+      # unmounted DMGs under dmgbuild (see package.sh). The engine update
+      # scripts' tests run in the Linux script tests job, where those scripts
+      # run.
       - name: Run script tests
         env:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
-          failures=0
-          for test in scripts/*.test.sh engine/steps/*.test.sh; do
-            echo "==> $test"
-            "$test" || failures=$((failures + 1))
-          done
-          exit "$failures"
+          ./scripts/run-tests.sh --jobs 3 --timeout 600 \
+            --skip scripts/engine-update.test.sh --skip scripts/engine-update-status.test.sh \
+            --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
+            scripts/package.test.sh scripts/engine-key.test.sh scripts/run-tests.test.sh scripts/verify-app.test.sh \
+            scripts/*.test.sh engine/steps/*.test.sh
 
   # engine-update.yml and engine-update-status.yml run their scripts on
-  # ubuntu-latest, with GNU tools and mawk, so their tests run there too, as do
-  # those of the scripts this workflow's and quality.yml's Linux jobs run. Not
-  # part of the Merge gate (automate-engine-updates D1).
-  engine-update-scripts:
+  # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
+  # there, as do those of the scripts this workflow's and quality.yml's Linux
+  # jobs run, the Merge gate's own among them. It runs on every event, even
+  # for a documentation-only change.
+  linux-scripts:
     name: Linux script tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -457,7 +464,7 @@ jobs:
     # intended (scripts/merge-gate.sh): GitHub counts a skipped required check
     # as passed, so no job may pass the gate by being skipped after a failure.
     name: Merge gate
-    needs: [changes, lint, scripts, native, engine-check, quality]
+    needs: [changes, lint, scripts, linux-scripts, native, engine-check, quality]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -476,10 +483,11 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
           SCRIPTS: ${{ needs.scripts.result }}
+          LINUX_SCRIPTS: ${{ needs.linux-scripts.result }}
           NATIVE: ${{ needs.native.result }}
           ENGINE_CHECK: ${{ needs.engine-check.result }}
           QUALITY: ${{ needs.quality.result }}
         run: |
           ./scripts/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" \
-            changes="$CHANGES" lint="$LINT" scripts="$SCRIPTS" native="$NATIVE" \
-            engine-check="$ENGINE_CHECK" quality="$QUALITY"
+            changes="$CHANGES" lint="$LINT" scripts="$SCRIPTS" linux-scripts="$LINUX_SCRIPTS" \
+            native="$NATIVE" engine-check="$ENGINE_CHECK" quality="$QUALITY"

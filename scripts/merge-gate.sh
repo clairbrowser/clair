@@ -5,7 +5,8 @@
 # check as passed, and a job is skipped when a job it needs fails, so the gate
 # accepts a skipped job only where skipping is intended:
 #
-# - changes, lint: must pass.
+# - changes, lint, linux-scripts (the Linux script tests, which run on every
+#   event): must pass.
 # - scripts, native (the macOS jobs): must pass, or be skipped because the
 #   change is documentation-only, which the changes job, having passed, said.
 # - engine-check: must pass on pull_request and merge_group; skipped on push.
@@ -22,7 +23,7 @@
 
 set -euo pipefail
 
-jobs="changes lint scripts native engine-check quality"
+jobs="changes lint scripts linux-scripts native engine-check quality"
 
 die() {
   echo "merge-gate: $1" >&2
@@ -75,6 +76,7 @@ expect() {
 
 expect changes success
 expect lint success
+expect linux-scripts success
 if [[ "$docs_only" == true && "$(result_of changes)" == success ]]; then
   expect scripts success skipped
   expect native success skipped

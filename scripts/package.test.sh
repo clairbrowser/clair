@@ -16,7 +16,16 @@ layout="$root/resources/dmg/layout.json"
 
 failures=0
 workdir="$(mktemp -d)"
-trap 'rm -rf "$workdir"' EXIT
+# Detaches any DMG still attached at the test's mount points, as when the test
+# is stopped while it attaches, checks or detaches one, whatever it recorded.
+cleanup() {
+  local point
+  for point in "$workdir/mount" "$workdir/mount-notary"; do
+    [[ ! -d "$point" ]] || hdiutil detach -quiet -force "$point" 2>/dev/null || true
+  done
+  rm -rf "$workdir"
+}
+trap cleanup EXIT
 
 check() {
   local description="$1" condition="$2"
