@@ -10,7 +10,7 @@ The runner doesn't run in your account. Run it as its own standard account, `cla
 - **No login needed:** a LaunchDaemon starts the runner once the disk is unlocked at boot, whether or not anyone signs in, and nobody ever signs in to `clair-runner`. The jobs that run here don't need a login session. The engine's smoke test does, so it runs on a GitHub-hosted Mac instead (`engine.yml`'s `smoke` job): under the daemon there is no window server, every window Chromium creates gets the ID 0, and Chromium crashes when it closes them. The release jobs sign with a keychain they create themselves (`scripts/release/release-keychain.sh`), and the plist's `SessionCreate` gives them a security session to keep it in.
 - **You can still read the engine workspace:** your account is a member of the `clair-runner` group, so it can read the workspace's `build/` folder to write patches (see [Editing patches](building.md#editing-patches)), but not change it.
 
-The runtime suite doesn't run here ([ADR 0002](adr/0002-ci-cd-shaped-by-hosted-macos-runner-limits.md)).
+The runtime suite doesn't run here ([ADR 0003](adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md)).
 
 | | |
 |---|---|
