@@ -6,7 +6,7 @@ See [`openspec/changes/redesign-app-icon-as-cabbit/proposal.md`](proposal.md) fo
 
 Today the icon is an Icon Composer document, [`resources/icon/AppIcon.icon/`](../../../resources/icon/AppIcon.icon/), whose three SVG layers `make_layers.py` writes. [`engine/steps/compile-icon.sh`](../../../engine/steps/compile-icon.sh) compiles it with `actool` into `Assets.car` and `app.icns`, and [`engine/steps/replace-icon-resources.sh`](../../../engine/steps/replace-icon-resources.sh) copies both into Chromium's tree with the logos listed in [`resources/icon/product-logos.txt`](../../../resources/icon/product-logos.txt). Chromium's `app-Info.plist` already names both (`CFBundleIconFile = app.icns`, `CFBundleIconName = AppIcon`).
 
-The cabbit was drawn over fourteen rounds on 2026-12-03 and 2026-12-04, each rendered by macOS itself from a throwaway app bundle, on the owner's private concept page <https://claude.ai/artifact/6xHmeA9aY79DsaVeAtA6iW>. The owner's reference drawing and Rex's icon, which set the direction, aren't in the repository.
+The cabbit was drawn over fourteen rounds on 2026-12-03 and 2026-12-04, each rendered by macOS itself from a throwaway app bundle and reviewed by the owner. The owner's reference drawing, which set the direction, isn't in the repository.
 
 ## Goals / Non-Goals
 

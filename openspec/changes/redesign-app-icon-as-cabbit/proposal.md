@@ -2,7 +2,7 @@
 
 ## Why
 
-Clair's icon is a letter C with a sun, which says nothing about what Clair is. On 2026-12-03 the owner decided that Clair is the name of a mascot, a cabbit: a cat with a rabbit's ears. The icon becomes that character, drawn simply enough to be recognised at once in the Dock, as Rex's dinosaur is.
+Clair's icon is a letter C with a sun, which says nothing about what Clair is. On 2026-12-03 the owner decided that Clair is the name of a mascot, a cabbit: a cat with a rabbit's ears. The icon becomes that character, drawn simply enough to be recognised at once in the Dock.
 
 The cabbit can't be one drawing at every size, because a face loses its features when it shrinks. Icon Composer draws one design at every size, so the icon leaves it and is drawn once per size as bitmaps.
 
