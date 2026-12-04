@@ -84,7 +84,7 @@ None.
 - **`native/ClairUI/PinsViews.swift` and `BrowserWindowController+Pins.swift`:** `SidebarDropTarget` gains the drop on a tab's row, which calls the existing `split(tab:with:side:)`.
 - **`BrowserWindowController`:** the sidebar is a view controller's view in place of `NSHostingView<SidebarView>`, and the controls' frames for popovers come from the views themselves.
 - **`PageToolbar.swift` and `SiteControlCenter.swift`:** unchanged but for the wrappers they use for the shared controls.
-- **Runtime suite:** every phase alters views it drives, so each runs the quality checks on its branch. The rows keep their accessibility identifiers. `SplitViewTests` gains the drop on a row, and `FoldersTests`' drags onto an open folder's row aim at its lower half. `FoldersTests` and `NativeWindowTests` drag rows, so they cover the table's drops. Views the suite drives change, so the quality checks run on the branch before merging.
+- **Runtime suite:** every phase alters views it drives. The rows keep their accessibility identifiers. `SplitViewTests` gains the drop on a row, and `FoldersTests`' drags onto an open folder's row aim at its lower half. `FoldersTests` and `NativeWindowTests` drag rows, so they cover the table's drops.
 - **Arc references:** probed on 2026-12-01 in Arc 1.174.2, in this change's `arc-reference/`, with the spike that tried the table. The list is also compared with the screenshots in `ship-plain-ungoogled-build`'s, `add-tab-folders`' and `add-split-view`'s `arc-reference/`.
 - **Probe tooling:** `tests/probe/tools/drag.swift` captures a screenshot at each point of a path (`shots:`), and `record.sh` records while a command runs (`--run`).
 - **Release notes:** a Changie fragment, as folders now animate and rows respond to a press.

@@ -366,12 +366,12 @@ Animations are compared by recording (`record.sh`), as in phase 1.
 - **Volume:** about 5,000 lines of tuned views are rewritten, and any of them can come out a pixel or a state wrong → D23's comparison runs for every phase, and each phase is small enough to review and to revert.
 - **Text sits differently in `NSTextField` than in SwiftUI's `Text`,** by a fraction of a point → Phase 2 settles it on one label, and the label helper carries the offset once.
 - **Two forms of a color, a metric or a control drift apart while both exist** → One namespace holds the values (D16), and each phase deletes the SwiftUI it replaces.
-- **The runtime suite reads the accessibility tree** → D23 compares the identifiers, labels and selected states, and each phase runs the suite's classes that drive its views locally before the quality checks.
+- **The runtime suite reads the accessibility tree** → D23 compares the identifiers, labels and selected states, and each phase runs the suite's classes that drive its views locally.
 - **Phase 1's bridges are written and then removed in phase 3** (the press monitor, two observables) → They're small, the spike already wrote them, and the logic beside them is kept.
 - **The page toolbar's layout shifts when its controls become wrapped AppKit views** → The wrappers report the SwiftUI controls' sizes, and D23's states include the toolbar.
 - **The window's later rewrite wants different pieces than the sidebar needed** → D16's pieces are the ones every part needs, and nothing sidebar-shaped goes in them.
 
-- **The synthetic drags in `FoldersTests` and `NativeWindowTests` fail against the new drop code** → The quality checks run on the branch, and the probe drags rows by hand first.
+- **The synthetic drags in `FoldersTests` and `NativeWindowTests` fail against the new drop code** → The probe drags rows by hand first.
 - **Reordering gets harder, with a split zone in the middle of every tab's row** → The zones are Arc's, and the line or the preview always shows which the drop will be.
 - **A split made by accident, by a drop meant as a reorder** → Separate Tabs undoes it, and the preview is the warning.
 - **Selecting on the press changes what a drag does:** dragging a row now shows its page. → It's Arc's behavior, and the runtime suite's row drags and clicks are checked in tasks 3.6 and 5.3.
