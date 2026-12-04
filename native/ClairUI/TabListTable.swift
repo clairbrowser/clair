@@ -609,6 +609,7 @@ struct TabListTable {
     func draggingSession(
       _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
+      SidebarDragItem.endDrag()
       dragEnded()
       updateHovers()
     }

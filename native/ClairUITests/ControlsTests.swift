@@ -284,6 +284,30 @@ struct HoverTrackerTests {
     #expect(changes == [true, false])
   }
 
+  /// As the Space header did when its window closed: a view leaving the
+  /// window hides another, whose tracker updates while the window is being
+  /// freed. Keeping a weak reference to that window aborted Clair.
+  @Test func survivesItsWindowBeingFreed() {
+    let tracked = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    let tracker = HoverTracker(tracked) { _ in }
+    let leaving = LeavingView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    leaving.onLeave = { tracker.update() }
+    autoreleasepool {
+      var window: NSWindow? = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered,
+        defer: true)
+      window?.isReleasedWhenClosed = false
+      // The leaving view first, so it leaves while the other is still in.
+      window?.contentView?.addSubview(leaving)
+      window?.contentView?.addSubview(tracked)
+      tracker.update()
+      window = nil
+    }
+    #expect(leaving.left)
+    #expect(tracked.window == nil)
+    #expect(!tracker.isHovered)
+  }
+
   @Test func endsOutsideAWindow() throws {
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
     var changes: [Bool] = []
@@ -291,5 +315,18 @@ struct HoverTrackerTests {
     tracker.perform(NSSelectorFromString("mouseEntered:"), with: nil)
     tracker.update()
     #expect(changes == [true, false])
+  }
+}
+
+/// A view that runs `onLeave` as it leaves its window.
+private final class LeavingView: NSView {
+  var onLeave: (() -> Void)?
+  private(set) var left = false
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard window == nil else { return }
+    left = true
+    onLeave?()
   }
 }

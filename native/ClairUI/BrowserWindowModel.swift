@@ -280,6 +280,12 @@ final class BrowserWindowModel {
   var tabListOverflows = false
   /// Whether the empty favorites box shows, for a profile with none.
   var showsFavoritesHint = false
+  /// Whether a drag above the Space header opened the favorites' drop zone
+  /// (show-favorites-drop-zone D1). It closes when the drag ends (D2).
+  var favoritesDropZoneOpen = false
+  /// The slot a drag over the favorites would drop into, which the tiles make
+  /// room for (migrate-sidebar-to-appkit D19).
+  var favoritesDropSlot: Int?
   /// The New Space form, while it shows in place of the header and list.
   var newSpaceForm: NewSpaceFormState?
   /// The slide from the Space shown before, while it runs.

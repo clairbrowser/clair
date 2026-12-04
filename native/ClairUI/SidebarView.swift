@@ -113,9 +113,6 @@ struct SidebarView: View {
   /// The height of what's above the favorites: the top row, the URL field,
   /// the extensions and the incognito badge.
   @State private var topHeight: CGFloat = 0
-  /// Whether a drag above the Space header opened the favorites' drop zone
-  /// (show-favorites-drop-zone D1). It closes when the drag ends (D2).
-  @State private var showsFavoritesDropZone = false
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -129,6 +126,7 @@ struct SidebarView: View {
   }
 
   var body: some View {
+    let favorites = FavoritesView.Section.of(model)
     // Arc's metrics: the top row at y+8, the URL field at y+46, the list
     // from y+90 with rows the sidebar's width less 8 pt each side.
     VStack(alignment: .leading, spacing: 0) {
@@ -162,15 +160,15 @@ struct SidebarView: View {
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
       // The profile's favorites, which stay put as the Spaces of the profile
-      // slide under them (add-pinned-tabs-and-favorites D11).
-      if model.showsPins && model.newSpaceForm == nil {
-        if !model.favorites.isEmpty {
-          FavoritesGrid(model: model, actions: actions)
-        } else if model.showsFavoritesHint {
-          FavoritesHintBox(model: model, actions: actions)
-        } else if showsFavoritesDropZone && canOpenFavoritesDropZone {
-          FavoritesHintBox(model: model, actions: actions, isDropZone: true)
-        }
+      // slide under them (add-pinned-tabs-and-favorites D11). The drop zone
+      // lies over the sidebar's top, and takes its room here.
+      switch favorites {
+      case .grid, .hint:
+        Favorites(model: model, actions: actions, section: favorites)
+      case .dropZone(isOpen: true):
+        Color.clear.frame(height: FavoritesBoxView.sectionHeight)
+      case .none, .dropZone(isOpen: false):
+        EmptyView()
       }
       // The Space's header and tabs, or the New Space form, between the URL
       // field and the footer: the part that slides between Spaces
@@ -178,7 +176,7 @@ struct SidebarView: View {
       // list is; the space between moves the window like the rest of the
       // sidebar.
       SpacePager(model: model, actions: actions, isSidebarHovered: isHovered)
-        .padding(.top, tabListTopPadding)
+        .padding(.top, tabListTopPadding(favorites))
         .frame(maxHeight: .infinity, alignment: .top)
       // The update banner's slot, between the list and the footer; its cards
       // open upward over the list (add-update-banners D4). Later in the stack,
@@ -209,32 +207,9 @@ struct SidebarView: View {
     // Above the Space header, a drag opens the favorites' drop zone and a
     // drop makes the first favorite, as in Arc (show-favorites-drop-zone D1).
     .overlay(alignment: .top) {
-      if canOpenFavoritesDropZone {
-        FavoritesDropTrigger(
-          onEnter: { showsFavoritesDropZone = true },
-          onDrop: { [actions] item in
-            showsFavoritesDropZone = false
-            actions?.drop(item, on: .favorites(0))
-          }
-        )
-        // The open zone's own area reaches above it (migrate-sidebar-to-appkit
-        // D13), and takes the drags there.
-        .frame(
-          height: topHeight
-            + (showsFavoritesDropZone
-              ? FavoritesHintBox.topInset - FavoritesHintBox.dropZoneOvershoot : tabListTopPadding))
+      if case .dropZone = favorites {
+        Favorites(model: model, actions: actions, section: favorites, top: topHeight)
       }
-    }
-    // The drags start in SwiftUI, which reports no end, so the zone closes
-    // once the mouse button is up (D2).
-    .task(id: showsFavoritesDropZone) {
-      while showsFavoritesDropZone && !Task.isCancelled {
-        try? await Task.sleep(for: .milliseconds(100))
-        if NSEvent.pressedMouseButtons & 1 == 0 { showsFavoritesDropZone = false }
-      }
-    }
-    .onChange(of: canOpenFavoritesDropZone) { _, canOpen in
-      if !canOpen { showsFavoritesDropZone = false }
     }
     .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
     .environment(\.isWindowKey, model.isWindowKey)
@@ -246,26 +221,14 @@ struct SidebarView: View {
 
   /// Under the URL field or the pinned extensions: the Space name's text
   /// starts 17 pt below, as in Arc, or the list 8 pt below in a guest window.
-  private var tabListTopPadding: CGFloat {
+  private func tabListTopPadding(_ favorites: FavoritesView.Section) -> CGFloat {
     switch model.profileKind {
     case .incognito: 0
     // Below the favorites, or their empty box, the name's centre sits
     // 18.5 pt down, as in Arc.
-    case .regular: showsFavoritesSection ? 2.5 : 9
+    case .regular: favorites.isShown ? 2.5 : FavoritesView.openerGap
     default: 8
     }
-  }
-
-  private var showsFavoritesSection: Bool {
-    model.showsPins && model.newSpaceForm == nil
-      && (!model.favorites.isEmpty || model.showsFavoritesHint
-        || (showsFavoritesDropZone && canOpenFavoritesDropZone))
-  }
-
-  /// Whether a drag above the Space header may open the favorites' drop
-  /// zone: the profile has no favorites, and their box doesn't show.
-  private var canOpenFavoritesDropZone: Bool {
-    model.showsPins && model.newSpaceForm == nil && model.favorites.isEmpty && !model.showsFavoritesHint
   }
 }
 

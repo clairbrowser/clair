@@ -212,6 +212,10 @@ hour and three quarters, `--keep-base` about half that.
   until Clair is activated again, which also makes `rename` the last state.
   It also stops the text caret from blinking in the test copy: a caret fades
   as it blinks, so two captures of the same field could differ.
+  `--favorites <n>` gives the profile 0 to 9 favorites in place of two (the
+  third is a split), and `--no-hint` dismisses the "Drag to add Favorites"
+  box. The `favorites-…` states relaunch Clair that way, and the state after
+  them relaunches it as it was.
 - **Sound** goes to no device (`--disable-audio-output`): a real one makes
   macOS ask whether Clair may use the microphone, for each new build. A tab
   that never showed loads no sound, so the state shows it once.

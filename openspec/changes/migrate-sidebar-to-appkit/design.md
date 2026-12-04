@@ -272,6 +272,7 @@ The Xcode project lists no source file by name, so a new file needs no project e
 *As built (tasks 8.1 to 8.4):* `ViewObservation`, `Fills`, `Metrics`, `HoverTracker`, `TextLabel`, `MenuBuilder` and `IconButtonView`, one file each. What they found:
 
 - **A view's `visibleRect` reaches beyond a view that doesn't clip,** and a tracking area with `inVisibleRect` with it, so `HoverTracker` tracks the view's bounds within it. Its handlers need the Objective-C names `mouseEntered:` and `mouseExited:`.
+- **`HoverTracker` keeps no reference to its view's window** (found in phase 5). It listens to every window's key changes and picks its view's. While a window is being freed, its views can still update (the Space header's hover ending hides its More button), and a weak reference to that window then aborts Clair.
 - **`withAlphaComponent` on a system color keeps it as it is in the appearance current at the call,** so the fills resolve it in the provider of a dynamic color. `Color.primary.opacity(x)` is the label color with its own alpha times `x`. `IconColor` only ever gave `NSColor`s and needed no new form.
 - **A label draws as SwiftUI's `Text`, with no offset:** pixel for pixel in the fonts and weights the sidebar uses, truncated or not, in Light and Dark Mode, but for an emoji, which sits a fraction of a pixel away.
 - **A symbol's `size` is rounded up to whole points,** so `IconButtonView` centers it by its alignment rectangle's width. AppKit smooths a symbol's edges a little differently from SwiftUI, however it's drawn: by at most 34 of 255 on a few pixels of some glyphs.
@@ -332,9 +333,26 @@ A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operati
 
 ### D19. The favorites
 
-An `NSCollectionView` with a layout that places tiles as `FavoritesLayout` does. Tiles, split tiles, the "Drag to add Favorites" box and the drop zone are AppKit views.
+One AppKit view that places its tiles as `FavoritesLayout` does. Tiles, split tiles, the "Drag to add Favorites" box and the drop zone are AppKit views.
 
-The collection view is the drag source and destination: tiles make room for a dragged item, a row dragged in shows as the tile it would become, and the drop zone opens when a drag goes above the Space header, with D13's overshoot. `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger` and `DraggedTile`'s SwiftUI rendering go; the tile image is drawn by the tile view itself.
+That view is the drag source and destination: tiles make room for a dragged item, a row dragged in shows as the tile it would become, and the drop zone opens when a drag goes above the Space header, with D13's overshoot. `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger` and `DraggedTile`'s SwiftUI rendering go; the tile image is drawn by the tile view itself.
+
+*As built (group 11):* `FavoritesView` (the section and the drags), `FavoriteTileView` (a favorite's or a favorited split's tile) and `FavoritesBoxView` (the box and the zone). Until phase 8, `SidebarView` shows the view through the `Favorites` wrapper: in its stack for the grid and the box, and over the sidebar's top while no favorites show, since a drag anywhere above the Space header opens the zone. What it found:
+
+- **The zone and the room are the window's state.** Whether the zone is open and the slot a drag would take are `BrowserWindowModel`'s, so SwiftUI's stack and the AppKit view change in the same update.
+- **The poll is gone.** The table and the favorites post `SidebarDragItem.dragEnded` when their drags end, dropped or not, and every window's favorites close the zone. A drop on the zone keeps it open until the new favorite arrives (or a second passes), so the Space header doesn't jump up and back down.
+- **The tiles make room a frame at a time,** with `.snappy(duration: 0.15)`'s spring (`SpringProgress`, which now takes a length), since a slot opening can change every tile's width.
+- **SwiftUI rounds each view where it was laid out,** before any rounding of the views around it, to the window's nearest pixel, half a pixel going down or to the trailing side. A tile laid out at 154⅔ pt is drawn from 154.5, but its globe goes where 154⅔ puts it. `FavoritesView` gives each tile its unrounded frame for that (`FavoriteTileView.layoutFrame`).
+- **The tile a drag shows over the favorites** was an `ImageRenderer` image. Its shadow is a Core Graphics shadow with a 1 px offset and a 6.5 px blur, and its size is whole pixels, as that image's was. `ImageRenderer` draws a symbol a little differently from SwiftUI's views, so the globe in it differs slightly.
+- **The tile's Peek badge** is a row's, scaled to 0.75 as `scaleEffect` scaled it.
+- **SwiftUI reports an image's inked box as its frame,** as the box's star shows.
+- **The edges of shapes** (the shown tile's ring, the box's border and its star's circle) are smoothed a little differently by SwiftUI than by Core Graphics, on their edge pixels only.
+- **A tile takes the click that brings its window forward,** as SwiftUI's did, unlike the list's rows.
+- **In a narrow sidebar the box's message has room for two lines,** and SwiftUI cut it there with "…": `CentredText` does the same when given a height.
+- **An open menu is the tile's child** in the accessibility tree, where it was its click catcher's.
+- **Main kept the first drag's tile image** for every later drag of the same slot size, so a second row could show the first one's icon. The view draws it again for each drag.
+
+- **Alternative: an `NSCollectionView`,** as this decision first planned. The grid lays itself out again whenever a slot opens: four tiles and a dragged one become two rows of three, so every tile moves and changes width. A collection view's drop gap assumes the other items keep their size, it starts drags of its own, its items are view controllers, and it expects to sit in a scroll view. A plain view does this with less code.
 
 ### D20. The top row, the URL field and the extensions
 

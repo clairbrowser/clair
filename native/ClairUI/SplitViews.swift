@@ -379,61 +379,6 @@ struct DraggedPageCard: View {
   }
 }
 
-// MARK: The favorite split tile (add-split-view spec, "The favorite split tile")
-
-/// A favorited split's tile: a segment per page with its icon, a thin line
-/// between them, and, while shown, a white or light grey tile with a ring
-/// blending from the leading page's icon colour to the trailing page's.
-struct FavoriteSplitTile: View {
-  let icons: [NSImage?]
-  let isSelected: Bool
-  let onTap: () -> Void
-  let menuItems: (Int) -> [MenuBuilder.Entry]
-  let titles: [String]
-
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    ZStack {
-      RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
-        .fill(PinFill.tile(colorScheme, hovered: isHovered, selected: isSelected))
-      if isSelected {
-        RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
-          .strokeBorder(
-            LinearGradient(
-              colors: icons.map { Color(nsColor: IconColor.ring(of: $0)) }, startPoint: .leading,
-              endPoint: .trailing),
-            lineWidth: 2)
-      }
-      HStack(spacing: 0) {
-        ForEach(Array(icons.enumerated()), id: \.offset) { index, icon in
-          if index > 0 {
-            Rectangle()
-              .fill(PinFill.divider)
-              .frame(width: 1)
-              .padding(.vertical, 10)
-          }
-          PinIcon(icon: icon, size: Metrics.FavoriteTile.iconSize)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: menuItems(index)))
-            .accessibilityElement()
-            .accessibilityLabel(titles.indices.contains(index) ? titles[index] : "")
-            .accessibilityIdentifier("clair.splitChip.\(index)")
-        }
-      }
-    }
-    .contentShape(Rectangle())
-    .onTapGesture(perform: onTap)
-    .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(titles.joined(separator: ", "))
-    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    .accessibilityIdentifier("clair.favoriteSplitTile")
-  }
-}
-
 // MARK: The split button (add-split-view design D9)
 
 /// The split button, as in Arc, with Dia's menu: Split with Tab on a single
@@ -606,28 +551,6 @@ enum SplitRows {
           pin: pages[index].pin!, tab: pages[index].tab, moveTargets: moveTargets, actions: actions, inSplit: true)
       },
       onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) })
-  }
-
-  /// A favorited split's tile.
-  static func favorite(_ split: any ClairPinnedSplit, model: BrowserWindowModel, actions: (any SidebarActions)?)
-    -> some View
-  {
-    let pins = split.pins
-    let tabs = pins.map { model.tab(ofPin: $0) }
-    let highlighted = model.highlightedTab
-    let isShown = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
-    let openTab = pins.first { $0.tabID != ClairTabIDNone }?.tabID
-    let firstPin = pins.first?.pinID
-    return FavoriteSplitTile(
-      icons: zip(pins, tabs).map { PinsLogic.icon(of: $0, tab: $1) }, isSelected: isShown,
-      onTap: { [weak actions] in open(openTab: openTab, firstPin: firstPin, actions: actions) },
-      menuItems: { [weak actions] index in
-        PinMenus.items(
-          PinsLogic.favoriteMenu(
-            isShown: isShown, isOpen: tabs[index] != nil, isMuted: tabs[index]?.isMuted == true, inSplit: true),
-          pin: pins[index], actions: actions)
-      },
-      titles: zip(pins, tabs).map { PinsLogic.title(of: $0, tab: $1) })
   }
 
   /// Shows an open pinned split with the pane focused last, or opens its
