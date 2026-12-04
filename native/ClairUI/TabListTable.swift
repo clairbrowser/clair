@@ -527,6 +527,7 @@ struct TabListTable: NSViewRepresentable {
     }
 
     func middleMouseDown(_ event: NSEvent) {
+      middlePress = nil
       guard parent.isLive else { return }
       middlePress = cell(under: event).flatMap { cell, point in cell.middleClickAction(at: point) }
     }
