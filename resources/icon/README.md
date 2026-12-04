@@ -20,6 +20,7 @@ The artwork here (the icon, logos, wordmarks and their rendered and vector forms
 | `wordmark.svg`, `wordmark-white.svg` | Wordmark with dark text, and with white text | `make_wordmark.py` |
 | `product-logos.txt` | Every Chromium file Clair replaces, and its source and size | hand |
 | `logos/` | Rendered PNGs, at the same paths as Chromium's | `scripts/assets/render-icon-images.sh` |
+| `concepts/` | The two candidate icons of the `redesign-app-icon-as-cabbit` change, until one is chosen (see its `README.md`) | `concepts/make_cabbit.py` |
 
 The app icon itself (`Assets.car` and `app.icns`) is not committed. `./build.sh prepare` runs `engine/steps/replace-icon-resources.sh`, which compiles it from `AppIcon.icon` with `engine/steps/compile-icon.sh` into `chrome/app/theme/chromium/mac/`, then copies every `product-logos.txt` entry over its Chromium file. If a destination no longer exists in Chromium, `prepare` fails and names the path; update `product-logos.txt` for the new Chromium version.
 
