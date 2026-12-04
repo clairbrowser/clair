@@ -74,6 +74,21 @@ struct SpacePagerTests {
     #expect(pager.outgoing == nil)
   }
 
+  /// A pager with no width yet still ends its slide, however many layouts
+  /// come before it has one.
+  @Test func aSlideWithoutAWidthStillEnds() throws {
+    pager.frame.size.width = 0
+    let space = try #require(w.model.shownSpace)
+    w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: true)
+    for _ in 0..<3 {
+      pager.needsLayout = true
+      settle()
+    }
+    #expect(pager.outgoing == nil)
+    settle(for: 0.6)
+    #expect(w.model.spaceSlide == nil)
+  }
+
   @Test func theFormEndsASlide() throws {
     let space = try #require(w.model.shownSpace)
     w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: false)

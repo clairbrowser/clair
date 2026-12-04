@@ -119,8 +119,11 @@ final class SpacePagerView: NSView {
     guard let slide, !slideStarted, let page else { return }
     let width = bounds.width
     guard window != nil, width > 0 else {
-      // It ends anyway, laid out or not.
-      endTimer = timer(after: 0.3) { [weak self] in self?.finish(slide.id) }
+      // It ends anyway, laid out or not: one timer, however many layouts
+      // come without a width.
+      if endTimer == nil {
+        endTimer = timer(after: 0.3) { [weak self] in self?.finish(slide.id) }
+      }
       return
     }
     slideStarted = true
@@ -150,6 +153,7 @@ final class SpacePagerView: NSView {
     }
     // By the clock, not by the animation, which a window out of sight may
     // never finish.
+    endTimer?.invalidate()
     endTimer = timer(after: duration) { [weak self] in self?.finish(slide.id) }
   }
 
