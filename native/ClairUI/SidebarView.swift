@@ -765,137 +765,6 @@ struct SidebarFooter: View {
   }
 }
 
-/// The sidebar's content between the URL field and the footer: the Space's
-/// header and tab list, sliding sideways to another Space's as in Arc, or the
-/// New Space form (add-spaces D10).
-struct SpacePager: View {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-  /// Whether the pointer is over the sidebar, which shows Clear.
-  var isSidebarHovered = false
-
-  @State private var width: CGFloat = 0
-  /// 0 as a slide starts, 1 once the new Space is in place.
-  @State private var progress: CGFloat = 1
-  /// The slide `progress` animates; a newer one starts from 0 before its
-  /// first frame.
-  @State private var animatedSlide: UUID?
-
-  /// Arc's slide, recorded at 60 fps on an M1 Pro (add-spaces task 3.4):
-  /// about 90% of the way within two frames, settled by about 100 ms. A
-  /// critically damped spring of 0.08 s is 90% there at 50 ms and settled by
-  /// 85 ms.
-  static let slide = Animation.spring(response: 0.08, dampingFraction: 1)
-
-  var body: some View {
-    ZStack(alignment: .topLeading) {
-      if model.newSpaceForm != nil {
-        NewSpaceFormView(model: model, actions: actions)
-      } else {
-        let slide = model.spaceSlide
-        let direction: CGFloat = slide?.fromTrailing == false ? -1 : 1
-        let progress = slide != nil && slide?.id != animatedSlide ? 0 : self.progress
-        // The earlier Space stays for the whole slide, and goes without a
-        // transition of its own once it's out: removed inside the slide's
-        // animation, it would fade where it was instead of sliding out.
-        if let slide {
-          SpacePage(model: model, space: slide.fromSpace, tabs: slide.fromTabs, items: slide.fromItems, actions: nil)
-            .offset(x: -direction * width * progress)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .transition(.identity)
-        }
-        SpacePage(
-          model: model, space: model.shownSpace, tabs: model.tabs, items: model.pinnedItems, actions: actions,
-          isSidebarHovered: isSidebarHovered
-        )
-        .offset(x: slide == nil ? 0 : direction * width * (1 - progress))
-      }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .clipped()
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    // From the first appearance too: a window a group swaps in may draw its
-    // sidebar for the first time with the slide already set (add-profiles
-    // D12), and a slide that never starts would leave the page offset.
-    .onChange(of: model.spaceSlide?.id, initial: true) { _, id in
-      guard id != nil else { return }
-      animatedSlide = id
-      progress = 0
-      withAnimation(Self.slide) {
-        progress = 1
-      } completion: {
-        if model.spaceSlide?.id == id {
-          var done = Transaction()
-          done.disablesAnimations = true
-          withTransaction(done) { model.spaceSlide = nil }
-        }
-      }
-    }
-  }
-}
-
-/// One Space's header and tab list.
-struct SpacePage: View {
-  let model: BrowserWindowModel
-  let space: (any ClairSpace)?
-  let tabs: [any ClairTab]
-  /// Its pinned items, pinned tabs and folders (add-pinned-tabs-and-favorites
-  /// D11, add-tab-folders D4).
-  var items: [any ClairPinnedItem] = []
-  weak var actions: (any SidebarActions)?
-  var isSidebarHovered = false
-
-  @State private var isHeaderTargeted = false
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if model.showsSpaces {
-        let isShown = space?.spaceID == model.shownSpaceID
-        let collapsed = isShown ? model.isPinnedSectionCollapsed : false
-        SpaceHeaderView(
-          model: model, space: space, actions: actions, pinsCollapsed: collapsed,
-          // No chevron or hover pill without pinned tabs or folders, as in
-          // Arc.
-          onToggleCollapse: PinsLogic.offersCollapse(pinCount: items.count, collapsed: collapsed)
-            ? { [weak actions] in actions?.togglePinnedSection() } : nil,
-          isDropTarget: isHeaderTargeted)
-        // A row or tile dropped on the header is pinned last, as Pin Tab
-        // pins, whether the section is empty or collapsed.
-        .onDrop(
-          of: [SidebarDragItem.type],
-          delegate: PinningDropDelegate(
-            isEnabled: isShown && model.showsPins, target: .pinned(items.count), isTargeted: $isHeaderTargeted,
-            actions: actions))
-      }
-      // Down to the footer, as in Arc: its empty area below the rows moves
-      // the window and opens the sidebar's menu (migrate-sidebar-to-appkit
-      // D4).
-      TabList(
-        model: model, spaceID: space?.spaceID, tabs: tabs, items: items, isSidebarHovered: isSidebarHovered,
-        actions: actions
-      )
-      .frame(maxHeight: .infinity)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    // add-tab-folders D10: right-clicking the sidebar where there's no row
-    // or control, as below the list, opens the header's menu; other clicks
-    // go through, so the sidebar still moves the window.
-    .background {
-      if model.showsSpaces, actions != nil, space?.spaceID == model.shownSpaceID {
-        RowClickCatcher(onMiddleClick: {}, menuItems: sidebarMenuItems)
-          .accessibilityHidden(true)
-      }
-    }
-  }
-
-  /// The sidebar's own menu: the Space header's.
-  private var sidebarMenuItems: [MenuBuilder.Entry] {
-    guard let space else { return [] }
-    return SpaceHeaderView.menuItems(for: space, model: model, actions: actions)
-  }
-}
-
 struct ExtensionIcon: View {
   let action: any ClairExtensionAction
   var size: CGFloat = 16
@@ -1118,9 +987,11 @@ struct DownloadRow: View {
 
 /// The pinned section, the divider, the "New Tab" row and the Today tabs, in
 /// one list that scrolls (add-pinned-tabs-and-favorites D11), shown by an
-/// AppKit table (migrate-sidebar-to-appkit D1). Rows drag between the pinned
-/// section and Today, and to and from the favorites.
-struct TabList: View {
+/// AppKit table (migrate-sidebar-to-appkit D1, D18): this works out its rows
+/// from the model. Rows drag between the pinned section and Today, and to
+/// and from the favorites.
+@MainActor
+struct TabList {
   let model: BrowserWindowModel
   /// The Space whose list it is.
   var spaceID: SpaceID?
@@ -1212,7 +1083,8 @@ struct TabList: View {
     }
   }
 
-  var body: some View {
+  /// What the table shows.
+  var table: TabListTable {
     // A Peek has no row; its parent's row stands for both (add-peek D4).
     // Worked out once per update, not per row.
     let rows = TabListLogic.rows(tabs)
@@ -1228,7 +1100,7 @@ struct TabList: View {
     let isLive = actions != nil
     let renaming = model.renaming
     let allTabs = model.allTabs
-    TabListTable(
+    return TabListTable(
       space: spaceID, pinsCollapsed: collapsed,
       rows: listItems.map { item in
         TabListTable.Row(

@@ -4,15 +4,15 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
-/// The tab list's rows in an AppKit table, which `TabList` feeds
-/// (migrate-sidebar-to-appkit D1 to D8, D17): one column as wide as the
-/// sidebar, a cell per row, in a scroll view that fills the room down to the
-/// footer. The table slides a folder's tabs and the pinned section in and out
-/// (D3), takes the mouse (D8, D12), and is the source and the destination of
-/// drags, with Arc's places, line and band (D5 to D7).
-struct TabListTable: NSViewRepresentable {
+/// What the tab list's AppKit table shows, which `TabList` works out and a
+/// Space's page hands to the table's coordinator (migrate-sidebar-to-appkit
+/// D1 to D8, D17, D18): one column as wide as the sidebar, a cell per row, in
+/// a scroll view that fills the room down to the footer. The table slides a
+/// folder's tabs and the pinned section in and out (D3), takes the mouse (D8,
+/// D12), and is the source and the destination of drags, with Arc's places,
+/// line and band (D5 to D7).
+struct TabListTable {
   /// Room below the last row, so a list that fits never scrolls.
   static let slack: CGFloat = 8
   /// Room around a dragged row's image for its shadow.
@@ -61,14 +61,6 @@ struct TabListTable: NSViewRepresentable {
 
   var state: TabListChange.State {
     TabListChange.State(space: space, rows: rows.map(\.listRow), pinsCollapsed: pinsCollapsed)
-  }
-
-  func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-  func makeNSView(context: Context) -> TabListScrollView { context.coordinator.makeView() }
-
-  func updateNSView(_ scroll: TabListScrollView, context: Context) {
-    context.coordinator.update(self)
   }
 
   /// Whether rows `rowsHeight` tall overflow a scroll view `visibleHeight`
@@ -304,7 +296,7 @@ struct TabListTable: NSViewRepresentable {
         rowsHeight: heights.reduce(0, +), visibleHeight: scroll.contentView.bounds.height)
       guard now != overflows else { return }
       overflows = now
-      // Not while SwiftUI updates the view.
+      // Not while the sidebar's SwiftUI lays out the page.
       DispatchQueue.main.async { onOverflow(now) }
     }
 

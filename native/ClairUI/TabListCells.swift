@@ -63,10 +63,14 @@ class TabListTitleCell: TabListCell {
     return x - gap
   }
 
-  /// Places the title, or its field, from `x` to `end`.
-  final func layoutTitle(from x: CGFloat, to end: CGFloat) {
+  /// Places the title, or its field, from `x` to `end`, in the row's middle
+  /// or with its top at `top`. Each frame is set once per layout: with Auto
+  /// Layout on in the window, a frame moved twice asks for another pass, which
+  /// moves it twice again, until AppKit gives up.
+  final func layoutTitle(from x: CGFloat, to end: CGFloat, top: CGFloat? = nil) {
     let height = titleLabel.intrinsicContentSize.height
-    let frame = NSRect(x: pixel(x), y: pixel(rowMiddle - height / 2), width: max(0, pixel(end - x)), height: height)
+    let frame = NSRect(
+      x: pixel(x), y: top ?? pixel(rowMiddle - height / 2), width: max(0, pixel(end - x)), height: height)
     titleLabel.frame = frame
     if let field { field.frame = field.frame(forAlignmentRect: frame) }
   }
@@ -476,17 +480,17 @@ final class PinCell: TabListTitleCell {
     slash.frame = NSRect(
       x: icon.frame.maxX + (Metrics.PinnedRow.slashWidth - slashSize.width) / 2,
       y: pixel(rowMiddle - slashSize.height / 2), width: slashSize.width, height: slashSize.height)
-    layoutTitle(from: start, to: end)
-    if isBackHovered {
-      // The title moves up for a line under it.
-      let height = backLabel.intrinsicContentSize.height
-      let top = pixel(rowMiddle - (titleLabel.frame.height + Self.lineGap + height) / 2)
-      titleLabel.setFrameOrigin(NSPoint(x: titleLabel.frame.minX, y: top))
-      if let field { field.frame = field.frame(forAlignmentRect: titleLabel.frame) }
-      backLabel.frame = NSRect(
-        x: titleLabel.frame.minX, y: titleLabel.frame.maxY + Self.lineGap, width: titleLabel.frame.width,
-        height: height)
+    guard isBackHovered else {
+      layoutTitle(from: start, to: end)
+      return
     }
+    // The title moves up for a line under it.
+    let height = backLabel.intrinsicContentSize.height
+    let titleHeight = titleLabel.intrinsicContentSize.height
+    layoutTitle(from: start, to: end, top: pixel(rowMiddle - (titleHeight + Self.lineGap + height) / 2))
+    backLabel.frame = NSRect(
+      x: titleLabel.frame.minX, y: titleLabel.frame.maxY + Self.lineGap, width: titleLabel.frame.width,
+      height: height)
   }
 
   /// Between the title and the line under it.

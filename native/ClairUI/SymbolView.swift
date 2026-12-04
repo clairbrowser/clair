@@ -27,9 +27,13 @@ final class SymbolView: NSView {
   /// and half a pixel goes up, also for a symbol wider than `bounds`.
   func place(in bounds: CGRect) {
     guard let image else { return }
-    let scale = window?.backingScaleFactor ?? 2
+    frame = Self.frame(of: image, in: bounds, scale: window?.backingScaleFactor ?? 2)
+  }
+
+  /// Where `place(in:)` puts `image`.
+  static func frame(of image: NSImage, in bounds: CGRect, scale: CGFloat) -> CGRect {
     let size = image.size
-    frame = CGRect(
+    return CGRect(
       x: ((bounds.minX + (bounds.width - image.alignmentRect.width) / 2) * scale + 0.5).rounded(.down) / scale,
       y: ((bounds.minY + (bounds.height - size.height) / 2) * scale + 0.5).rounded(.down) / scale,
       width: size.width, height: size.height)
@@ -37,18 +41,41 @@ final class SymbolView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     guard let image, let context = NSGraphicsContext.current?.cgContext else { return }
-    // Drawn for the screen's pixels: left to itself, a symbol that's drawn
-    // again can come out fitted to other pixels, and narrower.
-    let scale = window?.backingScaleFactor ?? 2
-    var rect = bounds
-    let symbol = image.cgImage(forProposedRect: &rect, context: nil, hints: [.ctm: AffineTransform(scale: scale)])
+    Self.draw(image, color: color, in: bounds, scale: window?.backingScaleFactor ?? 2, context: context)
+  }
+
+  /// Draws `image` in `rect` in one colour. It's drawn for the screen's
+  /// pixels: left to itself, a symbol that's drawn again can come out fitted
+  /// to other pixels, and narrower.
+  static func draw(_ image: NSImage, color: NSColor, in rect: CGRect, scale: CGFloat, context: CGContext) {
+    var proposed = rect
+    let symbol = image.cgImage(forProposedRect: &proposed, context: nil, hints: [.ctm: AffineTransform(scale: scale)])
     guard let symbol else { return }
     // On its own, so that the colour fills the symbol and not what's behind
     // it, as when a drag's image is made of the row.
     context.beginTransparencyLayer(auxiliaryInfo: nil)
-    context.draw(symbol, in: rect)
+    context.draw(symbol, in: proposed)
     color.setFill()
-    bounds.fill(using: .sourceIn)
+    rect.fill(using: .sourceIn)
     context.endTransparencyLayer()
+  }
+
+  /// `image` in one colour, as `draw` draws it, for a layer's contents.
+  static func image(of image: NSImage, color: NSColor, scale: CGFloat, appearance: NSAppearance) -> CGImage? {
+    let size = image.size
+    let width = Int((size.width * scale).rounded(.up)), height = Int((size.height * scale).rounded(.up))
+    guard
+      let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.scaleBy(x: scale, y: scale)
+    let previous = NSGraphicsContext.current
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+    appearance.performAsCurrentDrawingAppearance {
+      draw(image, color: color, in: CGRect(origin: .zero, size: size), scale: scale, context: context)
+    }
+    NSGraphicsContext.current = previous
+    return context.makeImage()
   }
 }

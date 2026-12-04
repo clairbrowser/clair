@@ -102,6 +102,20 @@ drop-header       LD  drop clair.spaceHeader 1 0 0
 drop-split        LD  drop clair.tabRow 1 -60 0
 drop-split-after  LD  drop clair.tabRow 1 60 0
 drop-split-pin    LD  drop clair.pinRow 2 60 0
+hover-chevron     LD  in_header hover clair.pinnedChevron
+press-chevron     LD  in_header press clair.pinnedChevron
+press-header      LD  press clair.spaceHeader
+menu-header       L   menu clair.spaceHeader
+collapsed-hover   LD  collapsed_hover
+inactive-header   LD  inactive_hover clair.spaceHeader
+space-work-hover  LDN in_work hover clair.spaceHeader
+new-space         LDN new_space rest
+new-space-filled  LDN new_space typed Elsewhere rest
+new-space-hover   LD  new_space typed Elsewhere hover clair.createSpace
+new-space-inactive LD new_space inactive
+press-create      LD  new_space typed Elsewhere press clair.createSpace
+press-cancel      LD  new_space press clair.cancelNewSpace
+menu-profile      L   new_space click_open clair.profilePopup
 peek              LD  with_peek rest
 peek-hover        LD  with_peek hover clair.tabRow 4
 incognito         L   incognito rest
@@ -116,6 +130,10 @@ toolbar-controls  LD  hover clair.siteControls
 toolbar-split     LD  hover clair.splitButton
 toolbar-press     LD  press clair.hideSidebar
 toolbar-inactive  LD  inactive
+header-rename     LDN header_edit rest
+header-typed      LD  header_edit typed Elsewhere rest
+header-empty      L   header_edit emptied rest
+header-long       LD  header_long
 rename-pin        LD  rename clair.pinRow 3
 rename-folder     LD  rename clair.folderRow
 rename-split      LD  rename clair.splitChip.0 2
@@ -362,7 +380,7 @@ inactive() {
   probe activate "sleep 1" >/dev/null
 }
 inactive_hover() {
-  find_spot clair.downloads
+  find_spot "${1:-clair.downloads}"
   osascript -e 'tell application "Finder" to activate'
   "$bin/mouse" move "$((wx + x))" "$((wy + y))"
   sleep 1.2
@@ -400,6 +418,83 @@ space_work() {
   find_spot clair.space.1
   probe "click $x $y" "sleep 1" >/dev/null
   away
+}
+
+# Runs the rest of the line with the pointer over the Space header, which
+# shows its chevron and More button.
+in_header() {
+  find_spot clair.spaceHeader
+  probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
+  "$@"
+  tree
+}
+collapsed_hover() {
+  find_spot clair.spaceHeader
+  probe "click $x $y" "sleep 0.8" >/dev/null
+  hover_at "$x" "$y"
+  probe "click $x $y" "sleep 0.8" >/dev/null
+  away
+}
+# Runs the rest of the line in the Space Work, which has an icon and no
+# pinned tabs.
+in_work() {
+  find_spot clair.space.2
+  probe "click $x $y" "sleep 1" "key escape" "sleep 0.8" "hover $away_x $away_y" "sleep 0.8" >/dev/null
+  tree
+  "$@"
+  find_spot clair.space.1
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+}
+# Runs the rest of the line with the New Space form open, then closes it.
+new_space() {
+  probe "menu New Space…" "sleep 1.2" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 0.8" >/dev/null
+  tree
+  if grep -q clair.cancelNewSpace "$tree_file"; then
+    find_spot clair.cancelNewSpace
+    probe "click $x $y" "sleep 0.8" >/dev/null
+  fi
+  away
+  tree
+}
+# Types the word `$1` into the field that has the keyboard, and runs the rest
+# of the line.
+typed() {
+  probe "type $1" "sleep 0.5" >/dev/null
+  "${@:2}"
+}
+# Empties the field that has the keyboard, and runs the rest of the line.
+emptied() {
+  probe "key a cmd" "key delete" "sleep 0.5" >/dev/null
+  "$@"
+}
+# Runs the rest of the line while the Space's name is a field, then cancels.
+header_edit() {
+  find_spot clair.spaceHeader
+  probe "rclick $x $y" "sleep 0.8" "menu Rename Space…" "sleep 1" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 0.5" >/dev/null
+  away
+  tree
+}
+# A name too long for the header, then the name it had.
+header_long() {
+  find_spot clair.spaceHeader
+  probe "rclick $x $y" "sleep 0.8" "menu Rename Space…" "sleep 1" "type A name long enough to truncate" \
+    "key return" "sleep 0.8" >/dev/null
+  away
+  tree
+  shoot
+  probe "rclick $x $y" "sleep 0.8" "menu Rename Space…" "sleep 1" "type Home" "key return" "sleep 0.8" >/dev/null
+  away
+  tree
 }
 
 # Clear, which shows while the pointer is over the sidebar.

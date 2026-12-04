@@ -192,7 +192,7 @@ pressed, with menus open, not key, and so on (`--list`), in Light Mode, Dark
 Mode and with a narrow sidebar, and compares the captures with
 `measure diff` and the accessibility elements with their frames. It prints
 what differs and exits 1 when anything does. The whole list takes about an
-hour and a half, `--keep-base` about half that.
+hour and three quarters, `--keep-base` about half that.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.
@@ -210,6 +210,8 @@ hour and a half, `--keep-base` about half that.
   profile, and makes the rename and the Today split by driving Clair, then
   relaunches it: after a rename in place, `main`'s sidebar stops showing hover
   until Clair is activated again, which also makes `rename` the last state.
+  It also stops the text caret from blinking in the test copy: a caret fades
+  as it blinks, so two captures of the same field could differ.
 - **Sound** goes to no device (`--disable-audio-output`): a real one makes
   macOS ask whether Clair may use the microphone, for each new build. A tab
   that never showed loads no sound, so the state shows it once.
@@ -227,6 +229,12 @@ hour and a half, `--keep-base` about half that.
 - **Spaces**: `activate` can switch to the app's Space; record only after it
   settles, or the recording shows the owner's other windows. Record with
   `-R`: `screencapture -v -l` adds the window's shadow and scales the frame.
+- **Clicks during a recording**: `record.sh` takes a second or two to start,
+  and on the owner's Mac, clicks and keys sent while it records may not reach
+  the app at all, in Clair and in `main`'s build alike. Check the frames show
+  the change before you compare them. For an animation that's short or hard
+  to catch, build a throwaway copy with its duration made long, and take
+  screenshots partway through instead.
 - **Arc's windows**: the owner's blank test window is a
   `standaloneBrowserWindow`. Shift+click inside a Peek there opens the link as
   a tab in the owner's main window (their Personal space): close it there
