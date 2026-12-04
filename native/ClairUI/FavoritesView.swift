@@ -365,8 +365,8 @@ final class FavoritesView: NSView, NSDraggingSource {
     dragItem = sender.draggingSource == nil ? nil : SidebarDragItem(sender.draggingPasteboard)
     originals = [:]
     lifted = nil
-    // A new drag: the zone stays open for it until it ends.
-    endDropWait()
+    // A new drag of Clair's: the zone stays open for it until it ends.
+    if dragItem != nil { endDropWait() }
     return dragUpdated(sender)
   }
 
