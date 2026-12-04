@@ -5,8 +5,8 @@
 import AppKit
 import SwiftUI
 
-// Each fill has a SwiftUI form and an `NSColor` form with the same value
-// (migrate-sidebar-to-appkit D16). The `NSColor` forms resolve for the
+// Each fill has an `NSColor` form, and while SwiftUI views use it, a SwiftUI
+// form with the same value (migrate-sidebar-to-appkit D16). The `NSColor` forms resolve for the
 // appearance they're drawn in, so a view that keeps one's `cgColor` takes it
 // again in `viewDidChangeEffectiveAppearance`.
 
@@ -14,6 +14,16 @@ extension NSColor {
   /// `Color.primary.opacity(_:)`: the label colour with its own alpha scaled.
   static func primary(opacity: CGFloat) -> NSColor {
     NSColor(name: nil) { .labelColor.faded(opacity, in: $0) }
+  }
+
+  /// `Color.secondary.opacity(_:)`, the same way.
+  static func secondary(opacity: CGFloat) -> NSColor {
+    NSColor(name: nil) { .secondaryLabelColor.faded(opacity, in: $0) }
+  }
+
+  /// The accent color, the same way.
+  static func accent(opacity: CGFloat) -> NSColor {
+    NSColor(name: nil) { .controlAccentColor.faded(opacity, in: $0) }
   }
 
   /// A colour that differs between Light and Dark Mode, each worked out for
@@ -53,12 +63,6 @@ enum SidebarFill {
   }
 
   /// The active tab's pill, lighter while the window isn't key.
-  static func activePill(_ scheme: ColorScheme, isWindowKey: Bool) -> Color {
-    scheme == .dark
-      ? Color.white.opacity(isWindowKey ? 0.24 : 0.16)
-      : Color(nsColor: .controlBackgroundColor).opacity(isWindowKey ? 0.9 : 0.7)
-  }
-
   static func activePillColor(isWindowKey: Bool) -> NSColor {
     NSColor(
       light: { .controlBackgroundColor.faded(isWindowKey ? 0.9 : 0.7, in: $0) },
@@ -66,7 +70,6 @@ enum SidebarFill {
   }
 
   /// The active tab's shadow, the same whether the window is key or not.
-  static let activeShadow = Color.black.opacity(0.12)
   static let activeShadowColor = NSColor(white: 0, alpha: 0.12)
 
   /// A hovered row or button.
@@ -75,6 +78,12 @@ enum SidebarFill {
   }
 
   static let hoverColor = NSColor(light: .primary(opacity: 0.06), dark: NSColor(white: 1, alpha: 0.09))
+
+  /// A chip of the split that shows.
+  static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.1))
+
+  /// The tile behind a Peek's favicon.
+  static let badgeColor = NSColor(light: .primary(opacity: 0.07), dark: .primary(opacity: 0.12))
 }
 
 /// The pinned section's fills, as contrasts against the sidebar (design
@@ -104,9 +113,5 @@ enum PinFill {
 
   /// The Back to Pinned URL button under the pointer: Arc's hovered × or −
   /// background.
-  static func backButton(_ scheme: ColorScheme) -> Color {
-    scheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
-  }
-
   static let backButtonColor = NSColor(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.14))
 }

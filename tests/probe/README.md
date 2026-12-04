@@ -191,8 +191,8 @@ puts each in `sidebar-state.sh`'s state, captures it at rest, hovered,
 pressed, with menus open, not key, and so on (`--list`), in Light Mode, Dark
 Mode and with a narrow sidebar, and compares the captures with
 `measure diff` and the accessibility elements with their frames. It prints
-what differs and exits 1 when anything does. The whole list takes about 25
-minutes, `--keep-base` about half that.
+what differs and exits 1 when anything does. The whole list takes about an
+hour and a half, `--keep-base` about half that.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.
@@ -200,6 +200,10 @@ minutes, `--keep-base` about half that.
   function beside the others. Each ends as it began, with the pointer away.
 - **A pixel may differ by 2 of 255** between two captures of the same thing,
   which the tool allows. What blinks, such as a caret, is captured twice.
+- **The drop states** (`drop-…`) hold a dragged row over a place and let go
+  where it began. Where the lifted row sits under the pointer varies by a few
+  points between runs.
+- **Don't edit `compare.sh` while it runs:** bash reads a script as it goes.
 - **Animations aren't compared:** record them (`record.sh`).
 - **`sidebar-state.sh`** also works alone, to look at a build in that state by
   hand. It seeds Local State (`clair.spaces`, `clair.pins`) in the throwaway

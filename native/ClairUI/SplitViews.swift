@@ -379,183 +379,6 @@ struct DraggedPageCard: View {
   }
 }
 
-// MARK: The split row (add-split-view design D13)
-
-/// One page of a split row.
-struct SplitChipPage {
-  let title: String
-  let icon: NSImage?
-  /// The tab, while the page is open.
-  let tab: (any ClairTab)?
-  /// The pin, for a pinned or favorited split's page.
-  let pin: (any ClairPin)?
-  /// The row Rename… edits for this chip: its tab's, or its pinned tab's; a
-  /// favorite's is a dialog.
-  var renameRow: RowRename.Row? = nil
-  /// The rename in progress in this chip, or nil.
-  var rename: RowRename? = nil
-
-  /// `page`'s chip, with its rename while `renaming` is its row's.
-  static func editable(
-    title: String, icon: NSImage?, tab: (any ClairTab)?, pin: (any ClairPin)?, renaming: RowRename?
-  ) -> SplitChipPage {
-    let row: RowRename.Row? =
-      if let pin { pin.isFavorite ? nil : .pin(pin.pinID) } else { tab.map { .tab($0.tabID) } }
-    return SplitChipPage(
-      title: title, icon: icon, tab: tab, pin: pin, renameRow: row,
-      rename: row != nil && renaming?.row == row ? renaming : nil)
-  }
-}
-
-/// A split as one row in the sidebar, as in Arc: a chip per page with its
-/// favicon and title, a thin line between them while not selected, a grey
-/// pill each while selected. In Today, hovering the row shows a × on each
-/// chip, which closes that page; in the pinned section, the row shows − or ×.
-struct SplitRow: View {
-  let pages: [SplitChipPage]
-  let isActive: Bool
-  let isWindowKey: Bool
-  /// The button the row shows on hover.
-  enum Button: Equatable {
-    case closeKeepingPins
-    case removePin
-
-    var help: String {
-      switch self {
-      case .closeKeepingPins:
-        String(
-          localized: "Close and Keep Pinned", bundle: #bundle,
-          comment: "Tooltip of the − on a pinned split view's row in the sidebar. Closes its tabs and keeps the pin.")
-      case .removePin:
-        String(
-          localized: "Remove Pin", bundle: #bundle,
-          comment: "Tooltip of the × on a pinned split view's row in the sidebar. Removes the pin.")
-      }
-    }
-
-    var systemImage: String { self == .closeKeepingPins ? "minus" : "xmark" }
-    var shortcut: [String] { self == .removePin ? [] : ["⌘", "W"] }
-    var identifier: String {
-      switch self {
-      case .closeKeepingPins: "clair.pinClose"
-      case .removePin: "clair.pinRemove"
-      }
-    }
-  }
-
-  /// The row's button, or nil for a × on each chip.
-  let button: Button?
-  /// Shows the split, as a press on the row does; VoiceOver's action.
-  let onActivate: () -> Void
-  let onButton: () -> Void
-  /// Closes a chip's page, by its index: its × and a middle-click.
-  var onChipClose: ((Int) -> Void)?
-  /// The chip of the focused pane while the split shows, whose × Cmd+W is.
-  var focusedIndex: Int?
-  /// Each chip's context menu, by its index.
-  let menuItems: (Int) -> [MenuBuilder.Entry]
-  /// Ends a chip's rename in place.
-  var onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
-
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    HStack(spacing: Metrics.Split.chipGap) {
-      ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-        chip(page, index: index)
-          // The divider sits in the gap without taking room, so the chips
-          // stay as close as Arc's and don't move as it hides while
-          // selected.
-          .background(alignment: .leading) {
-            if index > 0 {
-              Rectangle()
-                .fill(PinFill.divider)
-                .frame(width: 1, height: 16)
-                .offset(x: -(Metrics.Split.chipGap + 1) / 2)
-                .opacity(isActive ? 0 : 1)
-            }
-          }
-      }
-      if isHovered, let button {
-        IconButton(
-          systemImage: button.systemImage, help: button.help, shortcut: button.shortcut, size: Metrics.Row.closeSize,
-          glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false, action: onButton
-        )
-        .accessibilityIdentifier(button.identifier)
-      }
-    }
-    .padding(.horizontal, Metrics.Split.inset)
-    .frame(height: Metrics.Row.pillHeight)
-    .background {
-      if isActive {
-        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
-          .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
-          .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
-      } else if isHovered {
-        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
-      }
-    }
-    .padding(.top, Metrics.Row.pillInset)
-    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
-    .contentShape(Rectangle())
-    // The table shows the split on the press (migrate-sidebar-to-appkit D12).
-    .onHover { isHovered = $0 }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(pages.map(\.title).joined(separator: ", "))
-    .accessibilityAction { onActivate() }
-    .accessibilityIdentifier("clair.splitRow")
-    .accessibilityAddTraits(isActive ? .isSelected : [])
-  }
-
-  private func chip(_ page: SplitChipPage, index: Int) -> some View {
-    let showsClose = onChipClose != nil && isHovered
-    return HStack(spacing: 6) {
-      PinIcon(icon: page.icon, isLoading: page.tab?.isLoading == true && page.icon == nil, size: Metrics.Row.faviconSize)
-        .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
-      if let rename = page.rename, let row = page.renameRow {
-        RenameField(
-          text: page.title, placeholder: page.pin?.title ?? page.tab?.title ?? "", rename: rename,
-          current: page.pin == nil ? page.tab?.name : nil
-        ) { change in onRenameEnd?(row, change) }
-      } else {
-        Text(page.title).font(Font(Metrics.Row.titleFont)).lineLimit(1)
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(.leading, 6)
-    // Room for the chip's ×, which then covers the title's end.
-    .padding(.trailing, showsClose ? Metrics.Row.closeSize : 6)
-    .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
-    .background {
-      if isActive {
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
-          .fill(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.06))
-      }
-    }
-    .contentShape(Rectangle())
-    .overlay(
-      RowClickCatcher(onMiddleClick: { onChipClose?(index) }, menuItems: menuItems(index)))
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(page.title)
-    .accessibilityIdentifier("clair.splitChip.\(index)")
-    .overlay(alignment: .trailing) {
-      if showsClose, let onChipClose {
-        IconButton(
-          systemImage: "xmark",
-          help: String(
-            localized: "Close tab", bundle: #bundle,
-            comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab."),
-          shortcut: focusedIndex == index ? ["⌘", "W"] : [],
-          size: Metrics.Row.closeSize, glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false
-        ) { onChipClose(index) }
-        .padding(.trailing, 1)
-        .accessibilityIdentifier("clair.splitClose.\(index)")
-      }
-    }
-  }
-}
-
 // MARK: The favorite split tile (add-split-view spec, "The favorite split tile")
 
 /// A favorited split's tile: a segment per page with its icon, a thin line
@@ -707,7 +530,7 @@ struct MenuAnchor: NSViewRepresentable {
 
 // MARK: The sidebar's split rows (add-split-view design D2, D10)
 
-/// Builds a split's row in Today or the pinned section.
+/// What a split's row in Today or the pinned section shows.
 @MainActor
 enum SplitRows {
   /// A Today split's row, its chips in pane order. A chip holding a pinned
@@ -715,7 +538,7 @@ enum SplitRows {
   static func today(
     _ tab: any ClairTab, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any SidebarActions)?
-  ) -> some View {
+  ) -> SplitCell.Content {
     let panes = TabListLogic.panes(of: tab, in: model.allTabs).map { [$0.leading, $0.trailing] } ?? [tab]
     let pages = panes.map { pane in
       SplitChipPage.editable(
@@ -726,7 +549,7 @@ enum SplitRows {
     let focusedIndex = model.shownSplit.flatMap { split in
       panes.contains { $0.tabID == split.paneIDs[split.focusedIndex] } ? split.focusedIndex : nil
     }
-    return SplitRow(
+    return SplitCell.Content(
       pages: pages, isActive: panes.contains { $0.tabID == highlighted }, isWindowKey: model.isWindowKey,
       button: nil,
       onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
@@ -744,7 +567,7 @@ enum SplitRows {
               actions: actions)
             : PinMenus.pinnedItems(pin: pin, tab: pane, moveTargets: moveTargets, actions: actions, inSplit: true)
         }
-        return TabRow.menuItems(
+        return TabMenus.items(
           tab: pane, canPin: model.showsPins, moveTargets: moveTargets, actions: actions, inSplit: true)
       },
       onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) })
@@ -756,7 +579,7 @@ enum SplitRows {
   static func pinned(
     _ split: any ClairPinnedSplit, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any SidebarActions)?
-  ) -> some View {
+  ) -> SplitCell.Content {
     let pins = split.pins
     let pages = pins.map { pin in
       let tab = model.tab(ofPin: pin)
@@ -767,7 +590,7 @@ enum SplitRows {
     let isActive = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
     let openTab = pins.first { $0.tabID != ClairTabIDNone }?.tabID
     let firstPin = pins.first?.pinID
-    return SplitRow(
+    return SplitCell.Content(
       pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
       button: isActive ? .closeKeepingPins : .removePin,
       onActivate: { [weak actions] in open(split, actions: actions) },

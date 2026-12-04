@@ -8,6 +8,7 @@ import AppKit
 /// (migrate-sidebar-to-appkit D16). The hover also ends when the view moves
 /// from under a resting pointer, leaves its window or is hidden, and when its
 /// window stops being key, unless it `staysWithoutKey`, as the icon buttons'.
+/// Views that move while the button is down keep the hover they had.
 ///
 /// The view keeps the tracker and calls `update()` from its
 /// `updateTrackingAreas()`, which AppKit calls as the view moves or resizes,
@@ -45,8 +46,9 @@ final class HoverTracker: NSObject {
       }
       window = view.window
     }
-    // The pointer may rest where the view came to, or left from.
-    let isOver = isPointerOver
+    // The pointer may rest where the view came to, or left from. Not while the
+    // button is down: a drag passes over views without hovering over them.
+    let isOver = NSEvent.pressedMouseButtons == 0 ? isPointerOver : isHovered && canBeHovered
     let rect = trackedRect
     if area?.rect != rect || isOver != isHovered { track(rect, in: view, isOver: isOver) }
     isHovered = isOver
@@ -72,11 +74,15 @@ final class HoverTracker: NSObject {
     return view.bounds.intersection(view.visibleRect)
   }
 
-  /// Whether the pointer is over the part of the view that shows, in its key
-  /// window unless it `staysWithoutKey`.
+  /// Whether the view shows, in its key window unless it `staysWithoutKey`.
+  private var canBeHovered: Bool {
+    guard let view, let window = view.window else { return false }
+    return (window.isKeyWindow || staysWithoutKey) && !view.isHiddenOrHasHiddenAncestor
+  }
+
+  /// Whether the pointer is over the part of the view that shows.
   private var isPointerOver: Bool {
-    guard let view, let window = view.window, window.isKeyWindow || staysWithoutKey,
-      !view.isHiddenOrHasHiddenAncestor,
+    guard canBeHovered, let view, let window = view.window,
       trackedRect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil))
     else { return false }
     // Another window may be in front of one that isn't key.

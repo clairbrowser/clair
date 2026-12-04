@@ -289,13 +289,26 @@ Each kind of row is an `NSTableCellView` subclass: a Today tab, a pinned tab, a 
 With no hosting view in the way, the table handles the mouse itself, and phase 1's bridges go:
 
 - **Drags:** the table's `mouseDragged` starts the session that the press monitor starts from phase 1 (D5).
-- **The press:** the table's `mouseDown` selects and sets the pressed row, in place of the event monitor (D8, D12). `TabListPress` goes.
-- **Clicks:** the double-click to rename, the middle click and the context menu are the table's (`doubleAction`, `otherMouseUp`, `menu(for:)`). `RowClickCatcher` leaves the rows.
+- **The press:** the table's `mouseDown` selects and sets the pressed row, in place of the event monitor (D8, D12). `TabListPress`' observable goes.
+- **Clicks:** the double-click to rename, the middle click and the context menu are the table's (`mouseUp`, `otherMouseUp`, `menu(for:)`). `RowClickCatcher` leaves the rows.
 - **The split preview and the band** are a cell's state and a view of the table's. `TabListDropState` goes.
 
 `TabListChange`, `TabListDropPlace` and the press function are unchanged: they were written without SwiftUI.
 
 A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operation:)`). Once the tiles' drags do too, in phase 5, the 100 ms poll of the mouse button that closes the favorites drop zone goes, which is why phase 5 follows this one (D15).
+
+*As built (group 9):* `TabListCell` with its subclasses `TabCell`, `PinCell`, `FolderCell`, `SplitCell` and `BoundaryCell`. `TabList` works out a `TabListTable.Row` for each row, with the `TabListContent` its cell shows, so every value the rows read is read in its body. `TabListPress` is now a namespace for the press function. What it found:
+
+- **The table is its rows' hit view,** but for a row's buttons and its rename field, so a press, its release and its drag reach the table even when the row's view goes meanwhile. The whole row is the table's for the other buttons and a Control-click, as `RowClickCatcher` had it.
+- **The table calls `doubleClick(at:)` itself on the second release,** not through `doubleAction`: its own `mouseDown` replaces the table's.
+- **Only "New Tab" takes the click that brings the window forward,** as the SwiftUI button did; a row's own buttons do too.
+- **A plain `NSView` says it's disabled** to accessibility, and reads its role out as "unknown": `ElementView` says neither.
+- **A symbol that's drawn again can come out a pixel narrower,** and its tint filled the whole box in the lifted row's image. `SymbolView` draws it for the screen's pixels, on its own.
+- **An editable field is placed by its alignment rectangle,** which is what SwiftUI sized.
+- **A hover can't begin while a button is down** (`HoverTracker`): rows that update during a drag took the pointer passing over them for a hover.
+- **`NSTableView` has no `draggingEnded(_:)`,** so calling its form from an override crashed Clair on Esc during a drag, from phase 1 on.
+- **An open menu is the table's child** in the accessibility tree, where it was the row's, and the group around each row, its hosting view, is gone.
+- **The speaker's spring** is `SpringProgress`, laid out a frame at a time, since it moves the title as it grows.
 
 ### D18. The Space header, the pager and the New Space form
 
@@ -353,12 +366,12 @@ Animations are compared by recording (`record.sh`), as in phase 1.
 - **Volume:** about 5,000 lines of tuned views are rewritten, and any of them can come out a pixel or a state wrong → D23's comparison runs for every phase, and each phase is small enough to review and to revert.
 - **Text sits differently in `NSTextField` than in SwiftUI's `Text`,** by a fraction of a point → Phase 2 settles it on one label, and the label helper carries the offset once.
 - **Two forms of a color, a metric or a control drift apart while both exist** → One namespace holds the values (D16), and each phase deletes the SwiftUI it replaces.
-- **The runtime suite reads the accessibility tree** → D23 compares the identifiers, labels and selected states, and each phase runs the suite's classes that drive its views locally before the quality checks.
+- **The runtime suite reads the accessibility tree** → D23 compares the identifiers, labels and selected states, and each phase runs the suite's classes that drive its views locally.
 - **Phase 1's bridges are written and then removed in phase 3** (the press monitor, two observables) → They're small, the spike already wrote them, and the logic beside them is kept.
 - **The page toolbar's layout shifts when its controls become wrapped AppKit views** → The wrappers report the SwiftUI controls' sizes, and D23's states include the toolbar.
 - **The window's later rewrite wants different pieces than the sidebar needed** → D16's pieces are the ones every part needs, and nothing sidebar-shaped goes in them.
 
-- **The synthetic drags in `FoldersTests` and `NativeWindowTests` fail against the new drop code** → The quality checks run on the branch, and the probe drags rows by hand first.
+- **The synthetic drags in `FoldersTests` and `NativeWindowTests` fail against the new drop code** → The probe drags rows by hand first.
 - **Reordering gets harder, with a split zone in the middle of every tab's row** → The zones are Arc's, and the line or the preview always shows which the drop will be.
 - **A split made by accident, by a drop meant as a reorder** → Separate Tabs undoes it, and the preview is the warning.
 - **Selecting on the press changes what a drag does:** dragging a row now shows its page. → It's Arc's behavior, and the runtime suite's row drags and clicks are checked in tasks 3.6 and 5.3.

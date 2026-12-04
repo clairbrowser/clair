@@ -387,164 +387,7 @@ struct FavoritesHintBox: View {
   private var border: Color { Color.accentColor.opacity(isDropZone ? 0.3 : 0.6) }
 }
 
-// MARK: The pinned section (pinned-tabs spec)
-
-/// A pinned tab's row: its icon and title, "/" and the current title while
-/// navigated away, with its icon turning into Back to Pinned URL under the
-/// pointer, and − or × by selection.
-struct PinRow: View {
-  let pin: any ClairPin
-  let tab: (any ClairTab)?
-  let peek: (any ClairTab)?
-  let isActive: Bool
-  let isWindowKey: Bool
-  var moveTargets: [any ClairSpace] = []
-  /// The rename in progress on this row, if any.
-  var rename: RowRename?
-  weak var actions: (any SidebarActions)?
-
-  @State private var isHovered = false
-  @State private var isIconHovered = false
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    let navigated = PinsLogic.isNavigatedAway(pin)
-    let title = PinsLogic.title(of: pin, tab: tab)
-    let button = PinsLogic.rowButton(isSelected: isActive)
-    HStack(spacing: Metrics.Row.titleGap) {
-      HStack(spacing: 0) {
-        if navigated {
-          // D6: the icon turns into Back to Pinned URL under the pointer:
-          // Arc's 38 pt button, from 10 pt before the icon to the title,
-          // covering the "/".
-          PinIcon(icon: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
-            .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
-            .background {
-              RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isIconHovered ? PinFill.backButton(colorScheme) : .clear)
-                .frame(width: Metrics.PinnedRow.backButtonSize, height: Metrics.PinnedRow.backButtonSize)
-                .offset(x: (Metrics.PinnedRow.backButtonSize - Metrics.Row.iconSize) / 2 - Metrics.PinnedRow.backButtonLeading)
-            }
-            .overlay {
-              Color.clear
-                .frame(width: Metrics.PinnedRow.backButtonSize, height: Metrics.PinnedRow.backButtonSize)
-                .contentShape(Rectangle())
-                .offset(x: (Metrics.PinnedRow.backButtonSize - Metrics.Row.iconSize) / 2 - Metrics.PinnedRow.backButtonLeading)
-                .onTapGesture { actions?.returnToPinnedURL(pin.pinID) }
-                .onHover { isIconHovered = $0 }
-                // A renamed pin's says where the icon goes; any other's is
-                // the row's own (tab-names spec).
-                .tooltip(
-                  pin.name.flatMap { name in
-                    name.isEmpty
-                      ? nil
-                      : String(
-                        localized: "\(name)\nBack to Pinned URL", bundle: #bundle,
-                        comment: """
-                          Tooltip of a renamed pinned tab's icon while the tab is away from its pinned page, on two \
-                          lines. The placeholder is the name the user gave the pinned tab; keep the line break.
-                          """)
-                  }
-                    ?? PinsLogic.tooltip(title: title, name: nil),
-                  delay: Metrics.Row.titleTooltipDelay)
-                .accessibilityElement()
-                .accessibilityLabel(
-                  String(
-                    localized: "Back to Pinned URL", bundle: #bundle,
-                    comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page."))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("clair.backToPinnedURL")
-            }
-            .zIndex(1)
-          Text(verbatim: "/")
-            .font(Font(Metrics.Row.titleFont))
-            .foregroundStyle(.tertiary)
-            .opacity(isIconHovered ? 0 : 1)
-            .frame(width: Metrics.PinnedRow.slashWidth)
-        } else {
-          PinIcon(icon: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
-            .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
-            .padding(.trailing, Metrics.Row.titleGap)
-        }
-        VStack(alignment: .leading, spacing: 1) {
-          if let rename {
-            RenameField(
-              text: pin.name ?? title, placeholder: pin.title, rename: rename
-            ) { change in
-              actions?.endRenaming(.pin(pin.pinID), change: change)
-            }
-          } else {
-            Text(title).font(Font(Metrics.Row.titleFont)).lineLimit(1)
-              .accessibilityIdentifier("clair.tabTitle")
-          }
-          if navigated && isIconHovered {
-            Text(
-              "Back to Pinned URL", bundle: #bundle,
-              comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page.")
-              .font(.system(size: 11))
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
-          }
-        }
-      }
-      Spacer(minLength: 0)
-      if let peek {
-        PeekBadge(peek: peek)
-          .padding(.trailing, isHovered ? 0 : Metrics.PeekBadge.trailing - Metrics.Row.horizontalPadding)
-      }
-      // A double-click's field leaves the button, as Arc's; Rename…'s takes
-      // its room.
-      if isHovered && rename?.selectsAll != true {
-        IconButton(
-          systemImage: button.systemImage, help: button.help, shortcut: button.shortcut, size: Metrics.Row.closeSize,
-          glyphSize: 12, glyphWeight: .bold, dimsWhenInactive: false
-        ) {
-          if button == .closeKeepingPin {
-            actions?.closeKeepingPin(pin.pinID)
-          } else {
-            actions?.removePin(pin.pinID)
-          }
-        }
-        .padding(.trailing, Metrics.Row.closeTrailing - Metrics.Row.horizontalPadding)
-        .accessibilityIdentifier(button == .closeKeepingPin ? "clair.pinClose" : "clair.pinRemove")
-      }
-    }
-    .padding(.horizontal, Metrics.Row.horizontalPadding)
-    .frame(height: Metrics.Row.pillHeight)
-    .background {
-      if isActive {
-        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
-          .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
-          .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
-      } else if isHovered {
-        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
-      }
-    }
-    .padding(.top, Metrics.Row.pillInset)
-    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
-    .contentShape(Rectangle())
-    // The table selects the pinned tab on the press
-    // (migrate-sidebar-to-appkit D12).
-    .simultaneousGesture(
-      SpatialTapGesture(count: 2).onEnded { value in
-        actions?.beginRenaming(
-          RowRename(row: .pin(pin.pinID), selectsAll: false, caret: RenameField.caret(in: title, at: value.location.x)))
-      })
-    .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: menuItems))
-    .onHover { isHovered = $0 }
-    .tooltip(PinsLogic.tooltip(title: title, name: pin.name), delay: Metrics.Row.titleTooltipDelay)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(title)
-    // The press that selects is the table's; VoiceOver selects here.
-    .accessibilityAction { actions?.openPin(pin.pinID) }
-    .accessibilityIdentifier("clair.pinRow")
-    .accessibilityAddTraits(isActive ? .isSelected : [])
-  }
-
-  private var menuItems: [MenuBuilder.Entry] {
-    PinMenus.pinnedItems(pin: pin, tab: tab, moveTargets: moveTargets, actions: actions)
-  }
-}
+// MARK: The menus of pinned tabs and favorites
 
 extension PinMenus {
   /// A pinned tab's menu, with Move to Space's submenu; a pinned split's
@@ -570,7 +413,45 @@ extension PinMenus {
   }
 }
 
-/// A pin's icon: its favicon, a spinner while it loads without one, or a
+/// `PeekBadgeView` for the favorite's tile, until phase 5 of
+/// migrate-sidebar-to-appkit: the favicon of a tab's Peek on a small rounded
+/// tile (add-peek design D4).
+struct PeekBadge: View {
+  let peek: any ClairTab
+
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    Group {
+      if let favicon = peek.favicon {
+        Image(nsImage: favicon).resizable().interpolation(.high)
+      } else {
+        Image(systemName: "globe").resizable().foregroundStyle(.secondary)
+      }
+    }
+    .frame(width: Metrics.PeekBadge.faviconSize, height: Metrics.PeekBadge.faviconSize)
+    .frame(width: Metrics.PeekBadge.size, height: Metrics.PeekBadge.size)
+    .background(
+      Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07),
+      in: .rect(cornerRadius: 7, style: .continuous))
+    .accessibilityElement()
+    .accessibilityLabel(
+      peek.title.isEmpty
+        ? String(
+          localized: "Peek", bundle: #bundle,
+          comment: "What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview.")
+        : String(
+          localized: "Peek: \(peek.title)", bundle: #bundle,
+          comment: """
+            What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview. The \
+            placeholder is the previewed page's title.
+            """))
+    .accessibilityIdentifier("clair.peekBadge")
+  }
+}
+
+/// A pin's icon in the SwiftUI views that still show one, the favorites and
+/// the tab switcher: its favicon, a spinner while it loads without one, or a
 /// globe.
 struct PinIcon: View {
   let icon: NSImage?
@@ -592,7 +473,7 @@ struct PinIcon: View {
   }
 }
 
-/// The context menus of pinned tabs and favorites, as RowClickCatcher items.
+/// The context menus of pinned tabs and favorites, as `MenuBuilder` entries.
 @MainActor
 enum PinMenus {
   static func items(_ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any SidebarActions)?)
@@ -657,201 +538,6 @@ enum PinMenus {
     case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
       .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs:
       break
-    }
-  }
-}
-
-/// The line between the pinned section and "New Tab", with "↓ Clear" at its
-/// trailing end while the pointer is over the sidebar.
-struct TodayDivider: View {
-  let showsClear: Bool
-  let action: () -> Void
-
-  @State private var isClearHovered = false
-
-  var body: some View {
-    HStack(spacing: 6) {
-      Rectangle()
-        .fill(PinFill.divider)
-        .frame(height: 0.5)
-        .offset(y: Metrics.Divider.hairlineY + 0.25 - Metrics.Divider.height / 2)
-      if showsClear {
-        Button(action: action) {
-          HStack(spacing: 3) {
-            Image(systemName: "arrow.down")
-              .font(.system(size: 9, weight: .bold))
-            Text(
-              "Clear", bundle: #bundle,
-              comment: "Button at the end of the line above the sidebar's unpinned tabs. Closes those tabs."
-            )
-            .font(.system(size: 11, weight: .medium))
-          }
-          // A little fainter than the sidebar's other secondary text.
-          .foregroundStyle(isClearHovered ? Color.primary.opacity(0.8) : Color.secondary.opacity(0.75))
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isClearHovered = $0 }
-        .tooltip(
-          String(
-            localized: "Clear unpinned tabs", bundle: #bundle,
-            comment: "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones."),
-          shortcut: ["⇧", "⌘", "K"])
-        .accessibilityIdentifier("clair.clearToday")
-        .transition(.opacity)
-      }
-    }
-    .padding(.leading, 10)
-    .padding(.trailing, 10)
-    .frame(height: Metrics.Divider.height)
-    .animation(sidebarHoverFade, value: showsClear)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("clair.todayDivider")
-  }
-}
-
-// MARK: Renaming in place (tab-names spec, design D11)
-
-/// A row's title as a field: the same font, no border, on the row's pill.
-/// Return keeps the text; Esc, or the field losing the keyboard, discards it.
-struct RenameField: NSViewRepresentable {
-  let text: String
-  /// What an empty field shows: the page's title.
-  let placeholder: String
-  let rename: RowRename
-  let onEnd: (PinsLogic.NameChange) -> Void
-  /// The custom name now, which an unchanged draft keeps.
-  var current: String?
-  /// The field's font: a folder's name is semibold (add-tab-folders D4).
-  var font: NSFont = RenameField.font
-  /// What a draft does to the current name: a row's name clears when
-  /// emptied, a folder's stays (add-tab-folders D6).
-  var change: (String, String?) -> PinsLogic.NameChange = { PinsLogic.nameChange(draft: $0, current: $1) }
-
-  init(
-    text: String, placeholder: String, rename: RowRename, current: String? = nil, font: NSFont = RenameField.font,
-    change: @escaping (String, String?) -> PinsLogic.NameChange = { PinsLogic.nameChange(draft: $0, current: $1) },
-    onEnd: @escaping (PinsLogic.NameChange) -> Void
-  ) {
-    self.text = text
-    self.placeholder = placeholder
-    self.rename = rename
-    self.current = current
-    self.font = font
-    self.change = change
-    self.onEnd = onEnd
-  }
-
-  static let font = NSFont.systemFont(ofSize: 14)
-
-  /// The caret's offset in `title` for a click `x` points from its start.
-  static func caret(in title: String, at x: CGFloat) -> Int {
-    let attributes: [NSAttributedString.Key: Any] = [.font: font]
-    var offset = 0
-    for index in title.indices {
-      let prefix = String(title[..<title.index(after: index)])
-      let width = (prefix as NSString).size(withAttributes: attributes).width
-      let previous = (String(title[..<index]) as NSString).size(withAttributes: attributes).width
-      if x < (previous + width) / 2 {
-        return offset
-      }
-      offset += 1
-    }
-    return title.count
-  }
-
-  func makeCoordinator() -> Coordinator {
-    Coordinator(onEnd: onEnd, current: current, change: change)
-  }
-
-  func makeNSView(context: Context) -> NSTextField {
-    let field = FocusingField(string: text)
-    field.isBordered = false
-    field.drawsBackground = false
-    field.focusRingType = .none
-    field.font = font
-    field.placeholderString = placeholder
-    field.lineBreakMode = .byTruncatingTail
-    field.cell?.usesSingleLineMode = true
-    field.delegate = context.coordinator
-    field.setAccessibilityIdentifier("clair.renameField")
-    let rename = self.rename
-    let coordinator = context.coordinator
-    // Once it's in the window: before then, it can't take the keyboard.
-    field.onWindow = { [weak field] in
-      guard let field, let window = field.window, window.makeFirstResponder(field),
-        let editor = field.currentEditor()
-      else { return }
-      let length = (field.stringValue as NSString).length
-      if rename.selectsAll {
-        editor.selectedRange = NSRange(location: 0, length: length)
-      } else {
-        editor.selectedRange = NSRange(location: min(rename.caret ?? length, length), length: 0)
-      }
-      coordinator.isEditing = true
-    }
-    return field
-  }
-
-  /// A field that runs `onWindow` once, after it joins a window.
-  final class FocusingField: NSTextField {
-    var onWindow: (@MainActor () -> Void)?
-
-    override func viewDidMoveToWindow() {
-      super.viewDidMoveToWindow()
-      guard window != nil, let onWindow else { return }
-      self.onWindow = nil
-      Task { @MainActor in onWindow() }
-    }
-  }
-
-  func updateNSView(_ field: NSTextField, context: Context) {
-    field.placeholderString = placeholder
-    context.coordinator.onEnd = onEnd
-    context.coordinator.current = current
-    context.coordinator.change = change
-  }
-
-  final class Coordinator: NSObject, NSTextFieldDelegate {
-    var onEnd: (PinsLogic.NameChange) -> Void
-    var current: String?
-    var change: (String, String?) -> PinsLogic.NameChange
-    var isEditing = false
-    private var ended = false
-
-    init(
-      onEnd: @escaping (PinsLogic.NameChange) -> Void, current: String?,
-      change: @escaping (String, String?) -> PinsLogic.NameChange
-    ) {
-      self.onEnd = onEnd
-      self.current = current
-      self.change = change
-    }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-      switch selector {
-      case #selector(NSResponder.insertNewline(_:)):
-        end(change(textView.string, current))
-        return true
-      case #selector(NSResponder.cancelOperation(_:)):
-        end(.unchanged)
-        return true
-      default:
-        return false
-      }
-    }
-
-    func controlTextDidEndEditing(_ notification: Notification) {
-      // Clicking elsewhere keeps the edit, as in Arc (tab-names spec); an end
-      // before the field has the keyboard is no edit at all.
-      guard isEditing, let field = notification.object as? NSTextField else { return }
-      end(change(field.stringValue, current))
-    }
-
-    private func end(_ change: PinsLogic.NameChange) {
-      guard !ended else { return }
-      ended = true
-      onEnd(change)
     }
   }
 }

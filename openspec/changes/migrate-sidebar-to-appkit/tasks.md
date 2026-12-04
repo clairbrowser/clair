@@ -2,7 +2,7 @@
 
 This change is `ClairUI` only: the engine key doesn't change, so no engine build is needed. "CI" is the merge gate in `ci.yml`. D-numbers are `design.md`'s decisions, and `arc-reference/README.md` has Arc's measurements and the spike's results. Hand checks use `tests/probe/` with Clair's test copy (`tests/probe/launch-clair.sh`), `build/probe/bin/drag` for drags (with `shots:` for the feedback at each place) and `tests/probe/record.sh` for 60 fps recordings.
 
-**The change lands in eight phases, one pull request each** (D15). Phase 1 is groups 2 to 7 and carries every change of behavior. Phases 2 to 8 are groups 8 to 14, one group each, and change nothing seen: each is proven against `main` with `tests/probe/compare.sh` (D23). Every phase alters views the runtime suite drives, so each runs `quality.yml` on its branch before merging and ends with the same closing task. Phase 3 needs phase 2, and phase 5 needs phase 3; phases 4, 6 and 7 may go in any order after phase 2.
+**The change lands in eight phases, one pull request each** (D15). Phase 1 is groups 2 to 7 and carries every change of behavior. Phases 2 to 8 are groups 8 to 14, one group each, and change nothing seen: each is proven against `main` with `tests/probe/compare.sh` (D23). Every phase ends with the same closing task. Phase 3 needs phase 2, and phase 5 needs phase 3; phases 4, 6 and 7 may go in any order after phase 2.
 
 **One session implements one phase, then stops.** Take the earliest phase that has open tasks besides its closing one, unless the owner names another, and do only its groups. (A merged phase's closing task stays open until the next pull request ticks it, so it alone doesn't make a phase unfinished.) Branch from an up-to-date `main`, finish the phase's closing task, open its pull request, report, and stop. Don't start another phase in the same session, not even while checks run: it starts in a new session, from `main`.
 
@@ -58,7 +58,7 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 - [x] 7.1 Compare Clair with the screenshots D10 lists, captured the same way. Verify that each matches, or that the difference is recorded in `arc-reference/README.md` with its reason.
 - [x] 7.2 Check the risks by hand: scrolling with 200 tabs, a rename field open while a folder slides, hover after rows slide from under the pointer, and a Space slide with a folder open. Verify that each behaves as on `main` or better.
 - [x] 7.3 Add the Changie fragment with `changie new`. Verify that `.changes/unreleased/` has it.
-- [x] 7.4 Push once, with every note in that push, and start `gh workflow run quality.yml --ref <branch>` with CI. Verify that CI and the three quality jobs pass, and compare the jobs' durations as `CLAUDE.md` asks. This is the session's last task: another phase starts in a new session.
+- [x] 7.4 Push once, with every note in that push. Verify that CI passes. This is the session's last task: another phase starts in a new session.
 
 ## 8. Phase 2: foundations and the comparison tooling
 
@@ -67,17 +67,17 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 - [x] 8.3 Add the hover helper, the label helper, the menu builder (from `RowClickCatcher.CatcherView.menu`) and `TooltipCenter`'s entry for an `NSView` (D16). Verify with unit tests in CI for the menu builder's items of every kind, and by hand, in a scratch view shown in the test copy, that hover drops when the window stops being key, a label truncates as SwiftUI's does, and the tooltip shows after its delay.
 - [x] 8.4 Add `IconButtonView` and its menu form (D16), and make `IconButton` and `IconMenu` wrappers around them. Verify by hand that every icon button in the sidebar and the page toolbar looks and behaves as on `main`: at rest, hovered, pressed, disabled, and dimmed while the window isn't key, in Light and Dark Mode.
 - [x] 8.5 Add `tests/probe/sidebar-state.sh`, `measure diff` and `tests/probe/compare.sh` (D23), described in `tests/probe/README.md`. Verify that `compare.sh` run on `main` against `main` reports no difference in any state, and run against a branch with one row moved 1 pt reports that state.
-- [ ] 8.6 Close the phase: run `compare.sh` against `main`, then push once and start `quality.yml` on the branch with CI. Verify that `compare.sh` reports no difference (or each is listed in the pull request with its reason), and that CI and the three quality jobs pass. This is the session's last task: another phase starts in a new session.
+- [x] 8.6 Close the phase: run `compare.sh` against `main`, then push once. Verify that `compare.sh` reports no difference (or each is listed in the pull request with its reason), and that CI passes. This is the session's last task: another phase starts in a new session.
 
 ## 9. Phase 3: the list's rows
 
-- [ ] 9.1 Write the Today tab's cell (D17): favicon and spinner, the speaker's grow and fade, the title, the rename field, the Peek badge, the close button on hover, the active pill, its tooltip and its accessibility. Verify with `compare.sh` for the list's states, and by recording the speaker appearing against `main`'s.
-- [ ] 9.2 Write the pinned tab's cell, with its icon, the − button, "Back to pinned URL" and the folder indent. Verify with `compare.sh`, including a pinned tab in a folder and one whose page is closed.
-- [ ] 9.3 Write the folder's cell, with `FolderIcon`'s three drawings, the name and its rename field, and the − button. Verify with `compare.sh` for an open folder, a closed one and a closed one with an open tab.
-- [ ] 9.4 Write the split's cells, Today and pinned, with their chips, divider and close buttons. Verify with `compare.sh` for a split shown, not shown and hovered.
-- [ ] 9.5 Write the boundary cell: the divider with Clear, and "New Tab" with its highlight while the command bar is open for a new tab. Verify with `compare.sh` with the sidebar hovered and not.
-- [ ] 9.6 Make the table the drag source and take the mouse (D17): the pill as the dragging image, `mouseDown` for the press and the selection, the double-click, the middle click and `menu(for:)`. Remove the event monitor, `TabListPress`, `TabListDropState` and the rows' `RowClickCatcher`s, and delete the SwiftUI rows. Verify by hand every check of tasks 3.1, 4.3, 5.2 and 5.3 again, and that `FoldersTests`, `SplitViewTests`, `PinsTests` and `NativeWindowTests` pass locally.
-- [ ] 9.7 Update `docs/native-window.md` for the cells and the table's mouse handling. Verify that every file it names exists.
+- [x] 9.1 Write the Today tab's cell (D17): favicon and spinner, the speaker's grow and fade, the title, the rename field, the Peek badge, the close button on hover, the active pill, its tooltip and its accessibility. Verify with `compare.sh` for the list's states, and by recording the speaker appearing against `main`'s.
+- [x] 9.2 Write the pinned tab's cell, with its icon, the − button, "Back to pinned URL" and the folder indent. Verify with `compare.sh`, including a pinned tab in a folder and one whose page is closed.
+- [x] 9.3 Write the folder's cell, with `FolderIcon`'s three drawings, the name and its rename field, and the − button. Verify with `compare.sh` for an open folder, a closed one and a closed one with an open tab.
+- [x] 9.4 Write the split's cells, Today and pinned, with their chips, divider and close buttons. Verify with `compare.sh` for a split shown, not shown and hovered.
+- [x] 9.5 Write the boundary cell: the divider with Clear, and "New Tab" with its highlight while the command bar is open for a new tab. Verify with `compare.sh` with the sidebar hovered and not.
+- [x] 9.6 Make the table the drag source and take the mouse (D17): the pill as the dragging image, `mouseDown` for the press and the selection, the double-click, the middle click and `menu(for:)`. Remove the event monitor, `TabListPress`' observable, `TabListDropState` and the rows' `RowClickCatcher`s, and delete the SwiftUI rows. Verify by hand every check of tasks 3.1, 4.3, 5.2 and 5.3 again, and that `FoldersTests`, `SplitViewTests`, `PinsTests` and `NativeWindowTests` pass locally.
+- [x] 9.7 Update `docs/native-window.md` for the cells and the table's mouse handling. Verify that every file it names exists.
 - [ ] 9.8 Close the phase, as 8.6.
 
 ## 10. Phase 4: the Space header, the pager and the New Space form

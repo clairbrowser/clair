@@ -337,7 +337,7 @@ private struct SpaceNameField: NSViewRepresentable {
   }
 
   func makeNSView(context: Context) -> NSTextField {
-    let field = RenameField.FocusingField(string: text)
+    let field = FocusingField(string: text)
     field.isBordered = false
     field.drawsBackground = false
     field.focusRingType = .none

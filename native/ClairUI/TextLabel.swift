@@ -25,6 +25,8 @@ final class TextLabel: NSTextField {
     cell?.truncatesLastVisibleLine = true
     setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     self.font = font
+    // At the start of its room whatever its script, as SwiftUI's.
+    alignment = .left
     textColor = color
     stringValue = text
   }
@@ -34,6 +36,27 @@ final class TextLabel: NSTextField {
 
   /// Clicks and hover are the view's it's in.
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Where the text is drawn: a text field's own frame reaches a point beyond
+  /// it, and to the end of its room.
+  override func accessibilityFrame() -> NSRect {
+    guard let window else { return .zero }
+    var text = bounds
+    text.size.width = min(bounds.width, drawnWidth)
+    return window.convertToScreen(convert(text, to: nil))
+  }
+
+  /// The width of the text as it's drawn, truncated or not, in whole pixels.
+  private var drawnWidth: CGFloat {
+    let full = intrinsicContentSize.width
+    guard full > bounds.width else { return full }
+    let line = CTLineCreateWithAttributedString(attributedStringValue)
+    let mark = CTLineCreateWithAttributedString(
+      NSAttributedString(string: "…", attributes: attributedStringValue.attributes(at: 0, effectiveRange: nil)))
+    guard let truncated = CTLineCreateTruncatedLine(line, bounds.width, .end, mark) else { return bounds.width }
+    let scale = window?.backingScaleFactor ?? 2
+    return (CTLineGetTypographicBounds(truncated, nil, nil, nil) * scale).rounded(.up) / scale
+  }
 
   /// The text's own size, its width rounded up to a whole pixel as SwiftUI's.
   override var intrinsicContentSize: NSSize {

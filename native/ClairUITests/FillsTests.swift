@@ -50,10 +50,18 @@ struct FillsTests {
     for flag in [false, true] {
       try expectSame(SidebarFill.fieldColor(hovered: flag), SidebarFill.field(mode.scheme, hovered: flag), mode)
       try expectSame(
-        SidebarFill.activePillColor(isWindowKey: flag), SidebarFill.activePill(mode.scheme, isWindowKey: flag), mode)
+        SidebarFill.activePillColor(isWindowKey: flag),
+        mode.scheme == .dark
+          ? Color.white.opacity(flag ? 0.24 : 0.16) : Color(nsColor: .controlBackgroundColor).opacity(flag ? 0.9 : 0.7),
+        mode)
     }
-    try expectSame(SidebarFill.activeShadowColor, SidebarFill.activeShadow, mode)
+    try expectSame(SidebarFill.activeShadowColor, Color.black.opacity(0.12), mode)
     try expectSame(SidebarFill.hoverColor, SidebarFill.hover(mode.scheme), mode)
+    try expectSame(
+      SidebarFill.chipColor, mode.scheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.06), mode)
+    try expectSame(SidebarFill.badgeColor, Color.primary.opacity(mode.scheme == .dark ? 0.12 : 0.07), mode)
+    try expectSame(.secondary(opacity: 0.75), Color.secondary.opacity(0.75), mode)
+    try expectSame(.accent(opacity: 0.5), Color(nsColor: .controlAccentColor).opacity(0.5), mode)
   }
 
   @Test(arguments: modes) func pinFills(_ mode: Mode) throws {
@@ -65,7 +73,7 @@ struct FillsTests {
       }
     }
     try expectSame(PinFill.dividerColor, PinFill.divider, mode)
-    try expectSame(PinFill.backButtonColor, PinFill.backButton(mode.scheme), mode)
+    try expectSame(PinFill.backButtonColor, mode.scheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08), mode)
   }
 
   @Test(arguments: modes) func iconColors(_ mode: Mode) throws {

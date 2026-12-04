@@ -2,17 +2,11 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
-import ClairHost
 import Foundation
-import Observation
 
-/// The tab list's row the primary mouse button is down on, which draws a
-/// little smaller (migrate-sidebar-to-appkit D8).
-@MainActor
-@Observable
-final class TabListPress {
-  var id: String?
-
+/// What a press of the primary mouse button on a row of the tab list does
+/// (migrate-sidebar-to-appkit D8, D12). The table takes the press.
+enum TabListPress {
   /// How much smaller a pressed row draws, about its centre: Arc's, about
   /// 1 pt each side of a row.
   static let scale: CGFloat = 0.99
@@ -107,19 +101,4 @@ final class TabListPress {
       return point.y >= dividerHeight ? Effect(shrinks: true) : Effect()
     }
   }
-}
-
-/// A split a dragged tab would make with a row, which the row previews
-/// (migrate-sidebar-to-appkit D9).
-@MainActor
-@Observable
-final class TabListDropState {
-  struct Split: Equatable {
-    /// The target row's ID.
-    var id: String
-    /// The side the dragged tab would take.
-    var side: SplitSide
-  }
-
-  var split: Split?
 }

@@ -750,7 +750,7 @@ struct SidebarFooter: View {
             ) { actions?.newFolder() }
           case .divider: Divider()
           case .newTab:
-            Button(NewTabRow.title) { actions?.newTab() }.keyboardShortcut("t", modifiers: .command)
+            Button(NewTabRowView.title) { actions?.newTab() }.keyboardShortcut("t", modifiers: .command)
           }
         }
       } label: {
@@ -1133,9 +1133,6 @@ struct TabList: View {
   var isSidebarHovered = false
   weak var actions: (any SidebarActions)?
 
-  @State private var press = TabListPress()
-  @State private var dropState = TabListDropState()
-
   /// One of the list's items.
   enum Item: Identifiable {
     /// A pinned tab or a folder (add-tab-folders D4).
@@ -1188,12 +1185,6 @@ struct TabList: View {
       }
     }
 
-    /// Whether a press draws it smaller: every row but a folder's.
-    var shrinks: Bool {
-      if case .pinned(.folder) = self { return false }
-      return true
-    }
-
     /// What a drag of the row carries, if it can be dragged.
     var dragItem: SidebarDragItem? {
       switch self {
@@ -1238,26 +1229,14 @@ struct TabList: View {
     let renaming = model.renaming
     let allTabs = model.allTabs
     TabListTable(
-      state: TabListChange.State(space: spaceID, rows: listItems.map(\.listRow), pinsCollapsed: collapsed),
-      heights: listItems.map(\.height),
-      dropRows: listItems.map(dropRow),
-      pressKinds: listItems.map(\.pressKind),
-      indents: listItems.map(\.indent),
-      // A pinned tab whose page is in a Today split shows the field in both
-      // its rows.
-      renamingRows: Set(listItems.indices.filter { index in
-        let item = listItems[index]
-        guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: [], panePins: []) }
-        let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] }
-          ?? [tab.tabID]
-        // A Today split's pane holding a pinned tab's page renames the pin.
-        return item.isRenamed(
-          by: renaming, panes: panes, panePins: panes.compactMap { model.pin(ofTab: $0)?.pinID })
-      }),
-      row: { index in
-        AnyView(cell(listItems[index], peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
+      space: spaceID, pinsCollapsed: collapsed,
+      rows: listItems.map { item in
+        TabListTable.Row(
+          listRow: item.listRow, height: item.height, indent: item.indent, dropRow: dropRow(item),
+          pressKind: item.pressKind, isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
+          splitPage: splitPage(of: item),
+          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
       },
-      dragItems: listItems.map(\.dragItem),
       isLive: isLive,
       dragged: { item in dragged(item, in: listItems) },
       target: { place, item, draggedRow in
@@ -1268,8 +1247,16 @@ struct TabList: View {
         if listItems.indices.contains(index) { select(listItems[index]) }
       },
       menuItems: model.showsSpaces && isLive ? sidebarMenuItems : nil,
-      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil,
-      press: press, dropState: dropState)
+      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil)
+  }
+
+  /// Whether the row shows a rename field. A pinned tab whose page is in a
+  /// Today split shows it in both its rows.
+  private func isRenamed(_ item: Item, by renaming: RowRename?, in allTabs: [any ClairTab]) -> Bool {
+    guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: [], panePins: []) }
+    let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] } ?? [tab.tabID]
+    // A Today split's pane holding a pinned tab's page renames the pin.
+    return item.isRenamed(by: renaming, panes: panes, panePins: panes.compactMap { model.pin(ofTab: $0)?.pinID })
   }
 
   /// The sidebar's own menu: the Space header's.
@@ -1370,22 +1357,8 @@ struct TabList: View {
 
   // MARK: Rows
 
-  /// The row in its cell: smaller while pressed, and the split it would make
-  /// while a drag over it would make one.
-  private func cell(
-    _ item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
-  ) -> some View {
-    TabListCell(id: item.id, shrinks: item.shrinks, press: press, dropState: dropState) {
-      row(item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets)
-        .padding(.leading, item.indent)
-    } preview: { side in
-      TabListSplitPreview(page: splitPreviewPage(item), side: side)
-        .padding(.leading, item.indent)
-    }
-  }
-
-  /// The chip of the row's own page in its split preview.
-  private func splitPreviewPage(_ item: Item) -> SplitChipPage {
+  /// The chip of the row's own page in the split a drop on it would make.
+  private func splitPage(of item: Item) -> SplitChipPage? {
     switch item {
     case .pinned(.pin(let pin, _)):
       let tab = model.tab(ofPin: pin)
@@ -1395,421 +1368,51 @@ struct TabList: View {
       return SplitChipPage(
         title: tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title, icon: tab.favicon, tab: tab, pin: nil)
     default:
-      return SplitChipPage(title: "", icon: nil, tab: nil, pin: nil)
+      return nil
     }
   }
 
-  @ViewBuilder
-  private func row(
-    _ item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
-  ) -> some View {
+  /// What the row's cell shows.
+  private func content(
+    of item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
+  ) -> TabListContent {
     switch item {
     case .pinned(.pin(let pin, _)):
       let tab = model.tab(ofPin: pin)
-      PinRow(
-        pin: pin, tab: tab, peek: tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil },
-        isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, isWindowKey: model.isWindowKey,
-        moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
-        actions: actions
-      )
+      return .pin(
+        PinCell.Content(
+          pin: pin, tab: tab, peek: tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil },
+          isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, isWindowKey: model.isWindowKey,
+          moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
+          actions: actions))
     case .pinned(.split(let split, _)):
-      SplitRows.pinned(
-        split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions
-      )
+      return .split(
+        SplitRows.pinned(split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions))
     case .pinned(.folder(let folder)):
-      FolderRow(
-        folder: folder, moveTargets: moveTargets,
-        rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions
-      )
+      return .folder(
+        FolderCell.Content(
+          folder: folder, moveTargets: moveTargets,
+          rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions))
     case .boundary(let showsDivider):
-      VStack(spacing: 0) {
-        if showsDivider {
-          TodayDivider(
-            showsClear: PinsLogic.showsClear(
-              todayRowCount: TabListLogic.rowCount(tabs), showsPins: model.showsPins,
-              isSidebarHovered: isSidebarHovered)
-          ) { actions?.clearToday() }
-        }
-        NewTabRow(isHighlighted: model.commandBar?.mode == .newTab) { actions?.newTab() }
-          // add-tab-folders D10: right-clicking "New Tab" opens the header's
-          // menu, as in Arc.
-          .overlay {
-            if model.showsSpaces && actions != nil {
-              RowClickCatcher(onMiddleClick: {}, menuItems: sidebarMenuItems)
-            }
-          }
-      }
+      return .boundary(
+        BoundaryCell.Content(
+          showsDivider: showsDivider,
+          showsClear: PinsLogic.showsClear(
+            todayRowCount: TabListLogic.rowCount(tabs), showsPins: model.showsPins,
+            isSidebarHovered: isSidebarHovered),
+          isHighlighted: model.commandBar?.mode == .newTab,
+          menuItems: model.showsSpaces && actions != nil ? sidebarMenuItems : nil, actions: actions))
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
       // add-split-view D2: a split's row, its chips in pane order.
-      SplitRows.today(tab, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
+      return .split(
+        SplitRows.today(tab, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions))
     case .tab(let tab):
-      TabRow(
-        tab: tab, isActive: tab.tabID == highlighted, isWindowKey: model.isWindowKey,
-        isIncognito: model.profileKind == .incognito, canPin: model.showsPins,
-        peek: peeks[tab.tabID], moveTargets: moveTargets,
-        rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil, actions: actions
-      )
-    }
-  }
-}
-
-/// The split a tab dropped on a row would make (migrate-sidebar-to-appkit
-/// D9): two chips, the one on the dragged tab's side filled with the accent
-/// color, the other the row's own page, faint.
-struct TabListSplitPreview: View {
-  let page: SplitChipPage
-  let side: SplitSide
-
-  /// Arc's accent chip, the band's color, and its faint page.
-  static let accentOpacity: CGFloat = 0.5
-  static let pageOpacity: CGFloat = 0.35
-
-  var body: some View {
-    HStack(spacing: Metrics.Split.chipGap) {
-      if side == .leading {
-        accentChip
-        pageChip
-      } else {
-        pageChip
-        accentChip
-      }
-    }
-    .padding(.horizontal, Metrics.Split.inset)
-    .frame(height: Metrics.Row.pillHeight)
-    .padding(.top, Metrics.Row.pillInset)
-    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(page.title)
-    .accessibilityIdentifier("clair.splitPreview")
-  }
-
-  private var accentChip: some View {
-    RoundedRectangle(cornerRadius: 7, style: .continuous)
-      .fill(Color.accentColor.opacity(Self.accentOpacity))
-      .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
-  }
-
-  private var pageChip: some View {
-    HStack(spacing: 6) {
-      PinIcon(icon: page.icon, size: Metrics.Row.faviconSize)
-        .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
-      Text(page.title).font(Font(Metrics.Row.titleFont)).lineLimit(1)
-      Spacer(minLength: 0)
-    }
-    .padding(.horizontal, 6)
-    .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
-    .opacity(Self.pageOpacity)
-  }
-}
-
-struct NewTabRow: View {
-  let isHighlighted: Bool
-  let action: () -> Void
-
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
-
-  static let title = String(
-    localized: "New Tab", bundle: #bundle,
-    comment: "The row below the sidebar's pinned tabs, and the item in the sidebar's + menu. Opens a new tab.")
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: Metrics.Row.titleGap) {
-        Image(systemName: "plus")
-          .font(.system(size: 15, weight: .medium))
-          .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
-        Text(Self.title).font(Font(Metrics.Row.titleFont))
-        Spacer(minLength: 0)
-      }
-      .foregroundStyle(.secondary)
-      .padding(.horizontal, Metrics.Row.horizontalPadding)
-      .frame(height: Metrics.Row.pillHeight)
-      .background(
-        isHighlighted ? Color.accentColor.opacity(0.18) : (isHovered ? SidebarFill.hover(colorScheme) : .clear),
-        in: .rect(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
-      )
-      .padding(.top, Metrics.Row.pillInset)
-      .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .onHover { isHovered = $0 }
-    .accessibilityIdentifier("clair.newTabRow")
-  }
-}
-
-/// One tab: favicon, title, the speaker while it plays or is muted, and the
-/// close button on hover.
-struct TabRow: View {
-  let tab: any ClairTab
-  let isActive: Bool
-  let isWindowKey: Bool
-  var isIncognito = false
-  /// Whether its menu offers the pin items: not in incognito and guest
-  /// windows (add-pinned-tabs-and-favorites).
-  var canPin = false
-  /// The tab's Peek, whose favicon the row shows as a badge (add-peek D4).
-  var peek: (any ClairTab)?
-  /// The Spaces "Move to Space" lists: every other one, or none with one
-  /// Space (add-spaces D7).
-  var moveTargets: [any ClairSpace] = []
-  /// The rename in progress on this row, if any (tab-names spec).
-  var rename: RowRename?
-  weak var actions: (any SidebarActions)?
-
-  /// What the row reads: the tab's custom name, or its title.
-  var shownTitle: String { tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title }
-
-  @State private var isHovered = false
-  @State private var showsSpeaker = false
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    HStack(spacing: Metrics.Row.titleGap) {
-      // The favicon, the speaker and the title, with their own gaps: the
-      // speaker sits between the other two, as in Arc, and collapses to
-      // nothing while there's no sound.
-      HStack(spacing: 0) {
-        Group {
-          if tab.isLoading && tab.favicon == nil {
-            ProgressView().controlSize(.small)
-          } else if isIncognito && tab.isNewTabPage {
-            // Chromium gives the incognito new tab its goggles as a favicon. Show the
-            // crossed-out eye instead, near-white like the header's badge, as in Arc.
-            Image(systemName: "eye.slash").foregroundStyle(Color.primary.opacity(0.94))
-          } else if let favicon = tab.favicon {
-            Image(nsImage: favicon).resizable().interpolation(.high)
-              .frame(width: Metrics.Row.faviconSize, height: Metrics.Row.faviconSize)
-          } else {
-            Image(systemName: "globe").foregroundStyle(.secondary)
-          }
-        }
-        .frame(width: Metrics.Row.iconSize, height: Metrics.Row.iconSize)
-        .accessibilityElement()
-        .accessibilityIdentifier("clair.tabFavicon")
-        // The speaker's glyph keeps the same visible gap from the favicon and
-        // from the title as the title has from the favicon without it (10 pt
-        // drawn to drawn): its 26 pt button pads the glyph by about 4 pt, and
-        // the drawn favicon sits 1 pt inside its frame. It stays in the row,
-        // collapsed, so it grows and fades in and out; the list's rows don't
-        // animate an inserted view.
-        TabSpeakerButton(isMuted: tab.isMuted) { muted in actions?.setMuted(muted, tab: tab.tabID) }
-          .scaleEffect(showsSpeaker ? 1 : 0.5)
-          .opacity(showsSpeaker ? 1 : 0)
-          .frame(width: showsSpeaker ? Metrics.Row.closeSize : 0)
-          .padding(.leading, showsSpeaker ? Metrics.Row.speakerLeading : 0)
-          .padding(.trailing, showsSpeaker ? Metrics.Row.speakerTrailing : Metrics.Row.titleGap)
-          .allowsHitTesting(showsSpeaker)
-          .accessibilityHidden(!showsSpeaker)
-        if let rename {
-          RenameField(text: shownTitle, placeholder: tab.title, rename: rename, current: tab.name) { change in
-            actions?.endRenaming(.tab(tab.tabID), change: change)
-          }
-        } else {
-          Text(shownTitle).font(Font(Metrics.Row.titleFont)).lineLimit(1)
-            .accessibilityIdentifier("clair.tabTitle")
-        }
-      }
-      Spacer(minLength: 0)
-      if let peek {
-        PeekBadge(peek: peek)
-          .padding(.trailing, isHovered ? 0 : Metrics.PeekBadge.trailing - Metrics.Row.horizontalPadding)
-      }
-      // A double-click's field leaves the button, as Arc's; Rename…'s takes
-      // its room.
-      if isHovered && rename?.selectsAll != true {
-        TabCloseButton { actions?.close(tab: tab.tabID) }
-          .padding(.trailing, Metrics.Row.closeTrailing - Metrics.Row.horizontalPadding)
-      }
-    }
-    .padding(.horizontal, Metrics.Row.horizontalPadding)
-    .frame(height: Metrics.Row.pillHeight)
-    .background {
-      if isActive {
-        // Lighter while the window isn't key, as in Arc.
-        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous)
-          .fill(SidebarFill.activePill(colorScheme, isWindowKey: isWindowKey))
-          .shadow(color: SidebarFill.activeShadow, radius: 2, y: 1)
-      } else if isHovered {
-        RoundedRectangle(cornerRadius: Metrics.Row.cornerRadius, style: .continuous).fill(SidebarFill.hover(colorScheme))
-      }
-    }
-    .padding(.top, Metrics.Row.pillInset)
-    .padding(.bottom, Metrics.Row.pillInset + Metrics.Row.spacing)
-    .contentShape(Rectangle())
-    // The table selects the tab on the press (migrate-sidebar-to-appkit D12).
-    // tab-names: a double-click renames, with the caret where it clicked.
-    .simultaneousGesture(
-      SpatialTapGesture(count: 2).onEnded { value in
-        guard canPin else { return }
-        let titleStart = Metrics.Row.horizontalPadding + Metrics.Row.iconSize + Metrics.Row.titleGap
-        actions?.beginRenaming(
-          RowRename(
-            row: .tab(tab.tabID), selectsAll: false,
-            caret: RenameField.caret(in: shownTitle, at: value.location.x - titleStart)))
-      })
-    // AppKit's context menu rather than SwiftUI's, which makes the list draw
-    // a selection ring around the row (design D18).
-    .overlay(RowClickCatcher(onMiddleClick: { actions?.close(tab: tab.tabID) }, menuItems: menuItems))
-    // The hover background and the close button come and go at once.
-    .onHover { isHovered = $0 }
-    // The name, or the full title and the hint, once the pointer has rested
-    // on the row (design D18, tab-names spec).
-    .tooltip(
-      canPin ? PinsLogic.tooltip(title: tab.title, name: tab.name) : (tab.title.isEmpty ? nil : tab.title),
-      delay: Metrics.Row.titleTooltipDelay)
-    // The speaker comes and goes with the sound, the title making room. The
-    // list's rows ignore implicit animations, so the row animates its own
-    // state.
-    .onAppear { showsSpeaker = tab.isAudible || tab.isMuted }
-    .onChange(of: tab.isAudible || tab.isMuted) { _, shows in
-      withAnimation(.snappy(duration: 0.25)) { showsSpeaker = shows }
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(shownTitle)
-    // The press that selects is the table's; VoiceOver selects here.
-    .accessibilityAction { actions?.activate(tab: tab.tabID) }
-    .accessibilityIdentifier("clair.tabRow")
-    .accessibilityAddTraits(isActive ? .isSelected : [])
-  }
-}
-
-/// The favicon of a tab's Peek, at the trailing end of the tab's row
-/// (add-peek design D4): the page's favicon on a small rounded tile.
-struct PeekBadge: View {
-  let peek: any ClairTab
-
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    Group {
-      if let favicon = peek.favicon {
-        Image(nsImage: favicon).resizable().interpolation(.high)
-      } else {
-        Image(systemName: "globe").resizable().foregroundStyle(.secondary)
-      }
-    }
-    .frame(width: Metrics.PeekBadge.faviconSize, height: Metrics.PeekBadge.faviconSize)
-    .frame(width: Metrics.PeekBadge.size, height: Metrics.PeekBadge.size)
-    .background(
-      Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07),
-      in: .rect(cornerRadius: 7, style: .continuous))
-    .accessibilityElement()
-    .accessibilityLabel(
-      peek.title.isEmpty
-        ? String(
-          localized: "Peek", bundle: #bundle,
-          comment: "What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview.")
-        : String(
-          localized: "Peek: \(peek.title)", bundle: #bundle,
-          comment: """
-            What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview. The \
-            placeholder is the previewed page's title.
-            """))
-    .accessibilityIdentifier("clair.peekBadge")
-  }
-}
-
-/// The tab's speaker, as in Arc: the outline speaker with three waves, or
-/// crossed out while muted, 17.5 pt wide in mid-grey on a 26 pt button
-/// with a hover background. SF Symbols animates the change.
-struct TabSpeakerButton: View {
-  let isMuted: Bool
-  /// Asks for the tab to be muted (true) or unmuted.
-  let setMuted: (Bool) -> Void
-
-  /// What Chromium last reported, kept here so the change animates: the
-  /// list's rows ignore implicit animations. The button only ever shows what
-  /// Chromium reports, so it can't fall out of step with the tab.
-  @State private var shownMuted: Bool?
-
-  var body: some View {
-    let muted = shownMuted ?? isMuted
-    // Arc's grey, which measures about 125 on the light pill.
-    IconButton(
-      help: muted
-        ? String(
-          localized: "Unmute this tab", bundle: #bundle,
-          comment: "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar.")
-        : String(
-          localized: "Mute this tab", bundle: #bundle,
-          comment: "Tooltip of the speaker on the row of a tab playing sound, in the sidebar."),
-      size: Metrics.Row.closeSize, dimsWhenInactive: false,
-      foreground: Color.primary.opacity(0.68)
-    ) {
-      setMuted(!isMuted)
-    } label: {
-      Image(systemName: muted ? "speaker.slash" : "speaker.wave.3")
-        .font(.system(size: 13.5, weight: .medium))
-        .contentTransition(.symbolEffect(.replace.magic(fallback: .replace), options: .speed(1.5)))
-    }
-    .onChange(of: isMuted) { _, reported in
-      withAnimation(.snappy(duration: 0.2)) { shownMuted = reported }
-    }
-    .accessibilityIdentifier("clair.tabSpeaker")
-  }
-}
-
-/// The tab's close button, as in Arc: 26 pt with a 10 pt glyph and its own
-/// hover background.
-struct TabCloseButton: View {
-  let action: () -> Void
-
-  var body: some View {
-    IconButton(
-      systemImage: "xmark",
-      help: String(
-        localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
-      shortcut: ["⌘", "W"], size: Metrics.Row.closeSize, glyphSize: 12,
-      glyphWeight: .bold, dimsWhenInactive: false, action: action
-    )
-    .accessibilityIdentifier("clair.tabClose")
-  }
-}
-
-extension TabRow {
-  /// The row's context menu (sidebar spec, "Today tab menu"): Rename… and
-  /// the pin items only where the window shows pins.
-  var menuItems: [MenuBuilder.Entry] {
-    Self.menuItems(tab: tab, canPin: canPin, moveTargets: moveTargets, actions: actions)
-  }
-
-  /// A Today tab's menu, or a Today split's chip's with `inSplit`
-  /// (add-split-view, "The split row's menu").
-  static func menuItems(
-    tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
-    inSplit: Bool = false
-  ) -> [MenuBuilder.Entry] {
-    let tabID = tab.tabID, isMuted = tab.isMuted
-    let menu = PinsLogic.todayMenu(
-      isMuted: isMuted, canMoveToSpace: !moveTargets.isEmpty, canPin: canPin, inSplit: inSplit)
-    return menu.compactMap { item -> MenuBuilder.Entry? in
-      guard let item else { return .separator }
-      switch item.command {
-      case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
-      case .rename:
-        return .action(item.title) {
-          actions?.beginRenaming(RowRename(row: .tab(tabID), selectsAll: true, caret: nil))
-        }
-      case .duplicate: return .action(item.title) { actions?.duplicate(tab: tabID) }
-      case .mute, .unmute: return .action(item.title) { actions?.setMuted(!isMuted, tab: tabID) }
-      case .pin: return .action(item.title) { actions?.pin(tab: tabID) }
-      case .pinToFavorites: return .action(item.title) { actions?.pinToFavorites(tab: tabID) }
-      case .moveToSpace:
-        // add-spaces D7: every other Space, and no item with one Space.
-        return .submenu(
-          item.title,
-          moveTargets.map { space in
-            let spaceID = space.spaceID
-            return .action(SpacesLogic.label(of: space)) { actions?.moveTab(tabID, toSpace: spaceID) }
-          })
-      case .closeTab: return .action(item.title) { actions?.close(tab: tabID) }
-      case .closeTabsBelow: return .action(item.title) { actions?.closeTabs(below: tabID) }
-      case .splitWithTab: return .submenu(item.title, actions?.splitWithTabItems(tab: tabID, pin: nil) ?? [])
-      case .separateTabs: return .action(item.title) { actions?.separateSplit(of: tabID) }
-      default: return nil
-      }
+      return .tab(
+        TabCell.Content(
+          tab: tab, isActive: tab.tabID == highlighted, isWindowKey: model.isWindowKey,
+          isIncognito: model.profileKind == .incognito, canPin: model.showsPins, peek: peeks[tab.tabID],
+          moveTargets: moveTargets, rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil,
+          actions: actions))
     }
   }
 }
