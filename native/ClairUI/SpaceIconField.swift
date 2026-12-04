@@ -124,15 +124,20 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
   /// moved twice in one pass asks for another.
   override func layout() {
     super.layout()
+    // By their alignment rectangles, as constraints placed them: a text
+    // field's frame reaches past its text.
     let inputHeight = input.intrinsicContentSize.height
     input.frame = backingAlignedRect(
-      NSRect(x: 0, y: (bounds.height - inputHeight) / 2, width: bounds.width, height: inputHeight),
+      input.frame(
+        forAlignmentRect: NSRect(
+          x: 0, y: (bounds.height - inputHeight) / 2, width: bounds.width, height: inputHeight)),
       options: .alignAllEdgesNearest)
     let size = label.intrinsicContentSize
     label.frame = backingAlignedRect(
-      NSRect(
-        x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width,
-        height: size.height),
+      label.frame(
+        forAlignmentRect: NSRect(
+          x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width,
+          height: size.height)),
       options: .alignAllEdgesNearest)
   }
 

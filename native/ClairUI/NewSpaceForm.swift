@@ -596,6 +596,8 @@ private final class FormButton: ElementView {
 private final class CentredText: ElementView {
   private let text: NSAttributedString
   private let maxWidth: CGFloat
+  /// The width it was last measured in, which it wraps in.
+  private var room: CGFloat
 
   init(_ string: String, font: NSFont, color: NSColor, maxWidth: CGFloat) {
     let paragraph = NSMutableParagraphStyle()
@@ -603,6 +605,7 @@ private final class CentredText: ElementView {
     text = NSAttributedString(
       string: string, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
     self.maxWidth = maxWidth
+    room = maxWidth
     super.init(.staticText, identifier: "")
     setAccessibilityValue(string)
   }
@@ -611,15 +614,16 @@ private final class CentredText: ElementView {
 
   /// Its size in `width` at most, in whole pixels.
   func fittingSize(in width: CGFloat) -> NSSize {
+    room = min(width, maxWidth)
+    needsDisplay = true
     let rect = text.boundingRect(
-      with: NSSize(width: min(width, maxWidth), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin])
+      with: NSSize(width: room, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin])
     let scale = window?.backingScaleFactor ?? 2
     return NSSize(width: (rect.width * scale).rounded(.up) / scale, height: (rect.height * scale).rounded(.up) / scale)
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    // Laid out in the room it wraps in, so it wraps where it was measured.
-    let room = min(maxWidth, max(bounds.width, maxWidth))
+    // Laid out in the room it was measured in, so it wraps there.
     text.draw(
       with: NSRect(x: bounds.midX - room / 2, y: 0, width: room, height: bounds.height),
       options: [.usesLineFragmentOrigin])
