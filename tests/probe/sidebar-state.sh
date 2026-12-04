@@ -3,7 +3,7 @@
 # splits, favorites and Spaces, and starts the probe on it, so two builds can
 # be compared (tests/probe/README.md, migrate-sidebar-to-appkit D23).
 #
-#   sidebar-state.sh [--app <path>] [--width <points>]
+#   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -12,7 +12,9 @@
 # 228 pt wide and the last Today tab is active. The sound plays to no device.
 #
 # --app launches a packaged Clair instead of packaging the checkout's, and
-# --width with a sidebar that wide. It changes Clair's preferences (the
+# --width with a sidebar that wide. --favorites gives the profile 0 to 9
+# favorites in place of two: the third is a split. With none, the "Drag to add
+# Favorites" box shows, unless --no-hint dismissed it. It changes Clair's preferences (the
 # toolbar, the sidebar's width, the collapsed Spaces, the caret's blinking),
 # which compare.sh puts back, and it quits the test copy that's running.
 
@@ -23,15 +25,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228
+width=228 favorites=2 hint=1
 while (($# > 0)); do
   case "$1" in
     --app) launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
     --width) width="${2-}"; shift 2 || die "--width needs a number" ;;
+    --favorites) favorites="${2-}"; shift 2 || die "--favorites needs a number" ;;
+    --no-hint) hint=""; shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
 [[ "$width" =~ ^[0-9]+$ ]] || die "--width needs a number"
+[[ "$favorites" =~ ^[0-9]$ ]] || die "--favorites needs a number from 0 to 9"
 
 probe() { "$probe_dir/probe.sh" send "$@"; }
 
@@ -47,6 +52,7 @@ defaults write "$clair_id" ClairShowsToolbar -bool NO
 defaults write "$clair_id" ClairRestoreWindows -bool YES
 defaults write "$clair_id" ClairSidebarHidden -bool NO
 defaults write "$clair_id" ClairSidebarWidth -float "$width"
+[[ -n "$hint" ]] || defaults write "$clair_id" ClairFavoritesHintDone -array Default
 # The caret stays on, so that two captures of a field match.
 defaults write "$clair_id" NSTextInsertionPointBlinkPeriodOn -float 1000000
 defaults write "$clair_id" NSTextInsertionPointBlinkPeriodOff -float 0
@@ -59,6 +65,20 @@ docs=00000000-0000-4000-8000-000000000021
 archive=00000000-0000-4000-8000-000000000022
 split=00000000-0000-4000-8000-000000000023
 pin() { echo "00000000-0000-4000-8000-0000000000$1"; }
+fav_split=00000000-0000-4000-8000-000000000024
+
+# The profile's favorites: the first `$favorites` of these tiles, two pages,
+# a split, then more pages. Each tile is one line, its records joined.
+favorite_tiles() {
+  local tiles=() n
+  tiles+=("\"$(pin 31)\": {\"kind\": \"pin\", \"profile\": \"$profile_id\", \"order\": \"a0\", \"url\": \"$pages/favicon.html?star\", \"title\": \"Star\"},")
+  tiles+=("\"$(pin 32)\": {\"kind\": \"pin\", \"profile\": \"$profile_id\", \"order\": \"a1\", \"url\": \"$pages/counter.html?favorite\", \"title\": \"Counter favorite\"},")
+  tiles+=("\"$fav_split\": {\"kind\": \"split\", \"profile\": \"$profile_id\", \"order\": \"a2\", \"ratio\": 0.5}, \"$(pin 41)\": {\"kind\": \"pin\", \"split\": \"$fav_split\", \"index\": 0, \"url\": \"$pages/counter.html?fav-left\", \"title\": \"Counter fav-left\"}, \"$(pin 42)\": {\"kind\": \"pin\", \"split\": \"$fav_split\", \"index\": 1, \"url\": \"$pages/favicon.html?fav-right\", \"title\": \"Fav right\"},")
+  for n in 3 4 5 6 7 8; do
+    tiles+=("\"$(pin "5$n")\": {\"kind\": \"pin\", \"profile\": \"$profile_id\", \"order\": \"a$n\", \"url\": \"$pages/counter.html?fav-$n\", \"title\": \"Counter fav-$n\"},")
+  done
+  for ((n = 0; n < favorites; n++)); do echo "${tiles[$n]}"; done
+}
 
 profile="$work/profile"
 rm -rf "$profile"
@@ -74,8 +94,7 @@ cat >"$profile/Local State" <<JSON
     "$work_space": {"name": "Work", "icon": "💼", "order": "a1", "profile": "$profile_id"}}},
   "closed_groups": ["$archive"],
   "pins": {"version": 1, "items": {
-    "$(pin 31)": {"kind": "pin", "profile": "$profile_id", "order": "a0", "url": "$pages/favicon.html?star", "title": "Star"},
-    "$(pin 32)": {"kind": "pin", "profile": "$profile_id", "order": "a1", "url": "$pages/counter.html?favorite", "title": "Counter favorite"},
+$(favorite_tiles)
     "$(pin 33)": {"kind": "pin", "space": "$home", "order": "a0", "url": "$pages/favicon.html?mail", "title": "Mail"},
     "$docs": {"kind": "group", "space": "$home", "order": "a1", "name": "Docs"},
     "$(pin 34)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a0", "url": "$pages/counter.html?guide", "title": "Counter guide"},

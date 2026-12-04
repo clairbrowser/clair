@@ -365,14 +365,14 @@ struct TabListSplitDropTests {
 /// D13).
 struct FavoritesOvershootTests {
   @Test func theZonesAreaReachesTenPointsAboveIt() {
-    let size = CGSize(width: 212, height: FavoritesHintBox.height)
-    let zone = FavoritesHintBox.dropArea(in: size, isDropZone: true)
+    let size = CGSize(width: 212, height: FavoritesBoxView.height)
+    let zone = FavoritesBoxView.dropArea(in: size, isDropZone: true)
     #expect(zone.minY == -10)
     #expect(zone.maxY == size.height)
     #expect(zone.contains(CGPoint(x: 100, y: -8)))
     #expect(!zone.contains(CGPoint(x: 100, y: -14)))
     // Not the box that shows while a profile has none.
-    #expect(FavoritesHintBox.dropArea(in: size, isDropZone: false) == CGRect(origin: .zero, size: size))
+    #expect(FavoritesBoxView.dropArea(in: size, isDropZone: false) == CGRect(origin: .zero, size: size))
   }
 }
 

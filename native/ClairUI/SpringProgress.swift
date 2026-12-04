@@ -8,13 +8,15 @@ import AppKit
 /// spring, a frame at a time, for a view that lays itself out by it.
 @MainActor
 final class SpringProgress: NSObject {
-  /// `.snappy(duration: 0.25)`: a spring of that length with a bounce of 0.15.
+  /// `.snappy`'s length by default, 0.25 s, with its bounce of 0.15.
   static let duration: CGFloat = 0.25
   static let damping: CGFloat = 1 - 0.15
   /// When the spring counts as at rest, in lengths.
   static let settled: CGFloat = 2.5
 
   private(set) var value: CGFloat = 0
+  /// The spring's length, as `.snappy(duration:)` takes it.
+  let duration: CGFloat
   private weak var view: NSView?
   private let onChange: () -> Void
   private var start: CGFloat = 0
@@ -22,8 +24,9 @@ final class SpringProgress: NSObject {
   private var startTime: CFTimeInterval?
   private var link: CADisplayLink?
 
-  init(_ view: NSView, onChange: @escaping () -> Void) {
+  init(_ view: NSView, duration: CGFloat = SpringProgress.duration, onChange: @escaping () -> Void) {
     self.view = view
+    self.duration = duration
     self.onChange = onChange
   }
 
@@ -55,10 +58,10 @@ final class SpringProgress: NSObject {
     let startTime = self.startTime ?? link.timestamp
     self.startTime = startTime
     let time = CGFloat(link.targetTimestamp - startTime)
-    if time >= Self.duration * Self.settled {
+    if time >= duration * Self.settled {
       finish()
     } else {
-      set(start + (target - start) * Self.progress(at: time))
+      set(start + (target - start) * Self.progress(at: time, duration: duration))
     }
   }
 
@@ -70,7 +73,7 @@ final class SpringProgress: NSObject {
 
   /// How far the spring is after `time` seconds, from 0 to 1 and a little
   /// beyond.
-  static func progress(at time: CGFloat) -> CGFloat {
+  static func progress(at time: CGFloat, duration: CGFloat = SpringProgress.duration) -> CGFloat {
     let frequency = 2 * CGFloat.pi / duration
     let decay = damping * frequency
     let oscillation = frequency * (1 - damping * damping).squareRoot()

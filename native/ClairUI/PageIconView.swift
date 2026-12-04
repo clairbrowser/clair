@@ -83,6 +83,17 @@ final class PageIconView: ElementView {
     needsLayout = true
   }
 
+  /// The size of what it draws, which a view that places it by its own
+  /// rounding gives it.
+  var contentSize: NSSize {
+    switch icon {
+    case .favicon: NSSize(width: faviconSize, height: faviconSize)
+    case .globe, .incognito: symbol.image?.size ?? .zero
+    case .spinner: spinner?.frame.size ?? .zero
+    case nil: .zero
+    }
+  }
+
   override func layout() {
     super.layout()
     image.frame = centred(NSSize(width: faviconSize, height: faviconSize))

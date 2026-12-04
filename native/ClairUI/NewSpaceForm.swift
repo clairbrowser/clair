@@ -592,18 +592,25 @@ private final class FormButton: ElementView {
   }
 }
 
-/// Text on more than one line, centred, as wide as its widest line.
-private final class CentredText: ElementView {
+/// Text on more than one line, centred, as wide as its widest line. Given
+/// too little height, it keeps the lines that fit and ends the last with
+/// "…", as SwiftUI cuts a `Text`.
+final class CentredText: ElementView {
   private let text: NSAttributedString
+  private let font: NSFont
   private let maxWidth: CGFloat
   /// The width it was last measured in, which it wraps in.
   private var room: CGFloat
+  /// The lines it shows when they don't all fit, laid out. The storage owns
+  /// its layout manager, not the other way round, so it's kept too.
+  private var cut: (storage: NSTextStorage, layout: NSLayoutManager, container: NSTextContainer)?
 
   init(_ string: String, font: NSFont, color: NSColor, maxWidth: CGFloat) {
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = .center
     text = NSAttributedString(
       string: string, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
+    self.font = font
     self.maxWidth = maxWidth
     room = maxWidth
     super.init(.staticText, identifier: "")
@@ -612,18 +619,38 @@ private final class CentredText: ElementView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// Its size in `width` at most, in whole pixels.
-  func fittingSize(in width: CGFloat) -> NSSize {
+  /// Its size in `width` at most, and `height` at most, in whole pixels.
+  func fittingSize(in width: CGFloat, height: CGFloat = .greatestFiniteMagnitude) -> NSSize {
     room = min(width, maxWidth)
     needsDisplay = true
-    let rect = text.boundingRect(
-      with: NSSize(width: room, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin])
+    var size = text.boundingRect(
+      with: NSSize(width: room, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]
+    ).size
+    cut = nil
+    if size.height > height + 0.5 {
+      let storage = NSTextStorage(attributedString: text)
+      let layout = NSLayoutManager()
+      storage.addLayoutManager(layout)
+      let container = NSTextContainer(size: NSSize(width: room, height: .greatestFiniteMagnitude))
+      container.lineFragmentPadding = 0
+      container.lineBreakMode = .byTruncatingTail
+      container.maximumNumberOfLines = max(1, Int(height / layout.defaultLineHeight(for: font)))
+      layout.addTextContainer(container)
+      layout.ensureLayout(for: container)
+      size = layout.usedRect(for: container).size
+      cut = (storage, layout, container)
+    }
     let scale = window?.backingScaleFactor ?? 2
-    return NSSize(width: (rect.width * scale).rounded(.up) / scale, height: (rect.height * scale).rounded(.up) / scale)
+    return NSSize(width: (size.width * scale).rounded(.up) / scale, height: (size.height * scale).rounded(.up) / scale)
   }
 
   override func draw(_ dirtyRect: NSRect) {
     // Laid out in the room it was measured in, so it wraps there.
+    if let cut {
+      cut.layout.drawGlyphs(
+        forGlyphRange: cut.layout.glyphRange(for: cut.container), at: NSPoint(x: bounds.midX - room / 2, y: 0))
+      return
+    }
     text.draw(
       with: NSRect(x: bounds.midX - room / 2, y: 0, width: room, height: bounds.height),
       options: [.usesLineFragmentOrigin])
