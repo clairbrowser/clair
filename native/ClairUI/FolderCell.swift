@@ -47,6 +47,8 @@ final class FolderCell: TabListTitleCell {
       })
     button.onClick = { [weak actions] in actions?.closeTabs(inFolder: folderID) }
     box.setAccessibilityLabel(folder.name)
+    box.onAccessibilityPress =
+      content.rename == nil ? { [weak actions] in actions?.toggleFolder(folderID) } : nil
     hoverChanged()
   }
 

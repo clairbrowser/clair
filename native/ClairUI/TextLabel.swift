@@ -25,6 +25,8 @@ final class TextLabel: NSTextField {
     cell?.truncatesLastVisibleLine = true
     setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     self.font = font
+    // At the start of its room whatever its script, as SwiftUI's.
+    alignment = .left
     textColor = color
     stringValue = text
   }

@@ -94,7 +94,9 @@ class TabListCell: NSTableCellView {
   /// A click that ends on the row it began on.
   func click(at point: NSPoint) {}
   func doubleClick(at point: NSPoint) {}
-  func middleClick(at point: NSPoint) {}
+  /// What a middle click pressed at `point` does on release, if anything: to
+  /// what's there now, whatever the row shows by then.
+  func middleClickAction(at point: NSPoint) -> (() -> Void)? { nil }
 
   /// The menu a right-click opens, or nil for the sidebar's own.
   func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? { nil }

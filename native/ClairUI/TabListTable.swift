@@ -89,8 +89,8 @@ struct TabListTable: NSViewRepresentable {
     private var overflows: Bool?
     /// The press in progress.
     private var press: Press?
-    /// The row the middle button went down on, and where in it.
-    private var middlePress: (id: String, point: NSPoint)?
+    /// What the middle button, while it's down, does on release.
+    private var middlePress: (() -> Void)?
     /// The row drawn smaller while the button is down.
     private var shrunkID: String? {
       didSet {
@@ -516,9 +516,8 @@ struct TabListTable: NSViewRepresentable {
       if event.clickCount == 2, let index, !parent.rows[index].isRenaming {
         cell.doubleClick(at: point)
       }
-      if !press.isNewTab || (cell as? BoundaryCell)?.isNewTab(at: point) == true {
-        cell.click(at: point)
-      }
+      // The divider's row is "New Tab"'s too.
+      if !(cell is BoundaryCell) || press.isNewTab { cell.click(at: point) }
     }
 
     private func endPress() {
@@ -529,14 +528,13 @@ struct TabListTable: NSViewRepresentable {
 
     func middleMouseDown(_ event: NSEvent) {
       guard parent.isLive else { return }
-      middlePress = cell(under: event).flatMap { cell, point in cell.rowID.map { ($0, point) } }
+      middlePress = cell(under: event).flatMap { cell, point in cell.middleClickAction(at: point) }
     }
 
-    /// Acts on the row it was pressed on, wherever that is by now.
+    /// Acts on what was pressed, wherever that is by now.
     func middleMouseUp() {
-      guard let (id, point) = middlePress else { return }
+      middlePress?()
       middlePress = nil
-      cell(of: id)?.middleClick(at: point)
     }
 
     /// The row's menu, or the sidebar's own where no row has one (D4).

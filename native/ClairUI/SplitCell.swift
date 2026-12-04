@@ -184,8 +184,9 @@ final class SplitCell: TabListCell {
     return chips.firstIndex { $0.frame.contains(point) }
   }
 
-  override func middleClick(at point: NSPoint) {
-    if let index = chip(at: point) { content?.onChipClose?(index) }
+  override func middleClickAction(at point: NSPoint) -> (() -> Void)? {
+    guard let index = chip(at: point), let close = content?.onChipClose else { return nil }
+    return { close(index) }
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {

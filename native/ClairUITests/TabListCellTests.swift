@@ -128,6 +128,22 @@ struct TabListCellTests {
     #expect(w.model.renaming?.caret == 4)
   }
 
+  @Test func theCaretCountsFromTheTitleInEveryRow() throws {
+    let w = PinWindow()
+    let song = FakeTab(id: 1, title: "Song", isAudible: true)
+    let audible = cell(
+      TabCell.self, .tab(TabCell.Content(tab: song, isActive: true, isWindowKey: true, canPin: true, actions: w.controller)))
+    audible.doubleClick(at: NSPoint(x: 8 + 63, y: 20))
+    #expect(w.model.renaming?.caret == 0)
+    let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail")
+    let pinned = cell(
+      PinCell.self,
+      .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: false, isWindowKey: true, actions: w.controller)))
+    pinned.doubleClick(at: NSPoint(x: 8 + 35, y: 20))
+    #expect(w.model.renaming?.row == .pin("mail"))
+    #expect(w.model.renaming?.caret == 0)
+  }
+
   @Test func menusAndMiddleClicksAreInTheRowsBox() {
     let w = PinWindow()
     let news = w.browser.addTab(title: "News")
@@ -136,9 +152,14 @@ struct TabListCellTests {
       .tab(TabCell.Content(tab: news, isActive: true, isWindowKey: true, canPin: true, actions: w.controller)))
     #expect(cell.menuEntries(at: NSPoint(x: 4, y: 20)) == nil)
     #expect(cell.menuEntries(at: NSPoint(x: 60, y: 20))?.contains { $0.title == "Copy Link" } == true)
-    cell.middleClick(at: NSPoint(x: 4, y: 20))
+    #expect(cell.middleClickAction(at: NSPoint(x: 4, y: 20)) == nil)
     #expect(w.host.tab(news.tabID) != nil)
-    cell.middleClick(at: NSPoint(x: 60, y: 20))
+    let action = cell.middleClickAction(at: NSPoint(x: 60, y: 20))
+    // The tab that was pressed, though the row shows another by now.
+    cell.show(
+      .tab(TabCell.Content(tab: FakeTab(id: 99), isActive: false, isWindowKey: true, actions: w.controller)), id: "row",
+      indent: 0)
+    action?()
     #expect(w.host.tab(news.tabID) == nil)
   }
 
@@ -179,6 +200,11 @@ struct TabListCellTests {
     #expect(element("clair.folderName", in: cell) != nil)
     #expect(element("clair.folderClose", in: cell) == nil)
     #expect(cell.menuEntries(at: NSPoint(x: 60, y: 20))?.isEmpty == false)
+    #expect(cell.box.accessibilityPerformPress())
+    let rename = RowRename(row: .folder("docs"), selectsAll: true, caret: nil)
+    cell.show(
+      .folder(FolderCell.Content(folder: folder, rename: rename, actions: w.controller)), id: "row", indent: 0)
+    #expect(!cell.box.accessibilityPerformPress())
     cell.show(.folder(FolderCell.Content(folder: FakeFolder(id: "docs", name: "Docs", pins: [open]))), id: "row", indent: 0)
     #expect(element("clair.folderIcon", in: cell)?.accessibilityLabel() == "Open")
   }
@@ -200,7 +226,7 @@ struct TabListCellTests {
     #expect(cell.menuEntries(at: NSPoint(x: 60, y: 20))?.first?.title == "Chip 0")
     #expect(cell.menuEntries(at: NSPoint(x: 160, y: 20))?.first?.title == "Chip 1")
     #expect(cell.menuEntries(at: NSPoint(x: 60, y: 3)) == nil)
-    cell.middleClick(at: NSPoint(x: 160, y: 20))
+    cell.middleClickAction(at: NSPoint(x: 160, y: 20))?()
     #expect(closed == [1])
   }
 
@@ -247,6 +273,8 @@ struct TabListCellTests {
     #expect(RenameField.caret(in: "News", at: -5) == 0)
     #expect(RenameField.caret(in: "News", at: 500) == 4)
     #expect(RenameField.caret(in: "", at: 10) == 0)
+    // As `NSRange` counts.
+    #expect(RenameField.caret(in: "😀News", at: 500) == 6)
   }
 
   /// SwiftUI's `.snappy`: at rest at each end, with a little overshoot.
@@ -373,6 +401,12 @@ struct TabListTableMouseTests {
     coordinator.mouseUp(try event(.leftMouseUp, row: 1, y: 40))
     #expect(!boundary.isPressed && !boundary.isNewTabPressed)
     #expect(w.model.commandBar?.mode == .newTab)
+  }
+
+  @Test func aPressOnTheDividerDoesntOpenATab() throws {
+    _ = coordinator.mouseDown(try event(.leftMouseDown, row: 1, y: 8), isFirstClick: false)
+    coordinator.mouseUp(try event(.leftMouseUp, row: 1, y: 40))
+    #expect(w.model.commandBar == nil)
   }
 
   @Test func aFirstClickOnNewTabDoesntShrinkIt() throws {

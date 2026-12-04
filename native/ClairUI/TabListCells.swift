@@ -71,6 +71,9 @@ class TabListTitleCell: TabListCell {
     if let field { field.frame = field.frame(forAlignmentRect: frame) }
   }
 
+  /// How far a point of the cell is from the title's start.
+  final func titleOffset(of point: NSPoint) -> CGFloat { convert(point, to: titleLabel).x }
+
   /// The pill's middle.
   final var rowMiddle: CGFloat { Metrics.Row.pillInset + Metrics.Row.pillHeight / 2 }
 }
@@ -228,16 +231,16 @@ final class TabCell: TabListTitleCell {
   /// tab-names: a double-click renames, with the caret where it clicked.
   override func doubleClick(at point: NSPoint) {
     guard let content, content.canPin, box.frame.contains(point) else { return }
-    let titleStart = Metrics.Row.horizontalPadding + Metrics.Row.iconSize + Metrics.Row.titleGap
     content.actions?.beginRenaming(
       RowRename(
         row: .tab(content.tab.tabID), selectsAll: false,
-        caret: RenameField.caret(in: content.shownTitle, at: point.x - box.frame.minX - titleStart)))
+        caret: RenameField.caret(in: content.shownTitle, at: titleOffset(of: point))))
   }
 
-  override func middleClick(at point: NSPoint) {
-    guard let content, box.frame.contains(point) else { return }
-    content.actions?.close(tab: content.tab.tabID)
+  override func middleClickAction(at point: NSPoint) -> (() -> Void)? {
+    guard let content, box.frame.contains(point) else { return nil }
+    let tabID = content.tab.tabID
+    return { [weak actions = content.actions] in actions?.close(tab: tabID) }
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {
@@ -497,7 +500,7 @@ final class PinCell: TabListTitleCell {
     content.actions?.beginRenaming(
       RowRename(
         row: .pin(content.pin.pinID), selectsAll: false,
-        caret: RenameField.caret(in: title, at: point.x - box.frame.minX)))
+        caret: RenameField.caret(in: title, at: titleOffset(of: point))))
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {

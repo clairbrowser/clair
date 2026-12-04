@@ -77,7 +77,8 @@ final class RenameField: FocusingField, NSTextFieldDelegate {
     isEditing = true
   }
 
-  /// The caret's offset in `title` for a click `x` points from its start.
+  /// The caret's offset in `title`, as `NSRange` counts, for a click `x`
+  /// points from its start.
   static func caret(in title: String, at x: CGFloat) -> Int {
     let attributes: [NSAttributedString.Key: Any] = [.font: Metrics.Row.titleFont]
     var offset = 0
@@ -88,9 +89,9 @@ final class RenameField: FocusingField, NSTextFieldDelegate {
       if x < (previous + width) / 2 {
         return offset
       }
-      offset += 1
+      offset += title[index].utf16.count
     }
-    return title.count
+    return title.utf16.count
   }
 
   // MARK: NSTextFieldDelegate
