@@ -360,9 +360,13 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    dragItem = SidebarDragItem(sender.draggingPasteboard)
+    // Only Clair's own drags, which say when they end and so close the zone:
+    // another app's has no source here.
+    dragItem = sender.draggingSource == nil ? nil : SidebarDragItem(sender.draggingPasteboard)
     originals = [:]
     lifted = nil
+    // A new drag: the zone stays open for it until it ends.
+    endDropWait()
     return dragUpdated(sender)
   }
 

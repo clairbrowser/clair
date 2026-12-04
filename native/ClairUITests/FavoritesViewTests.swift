@@ -71,10 +71,23 @@ struct FavoritesViewTests {
   @Test func tilesSitAsTheLayoutPlacesThemOnWholePixels() {
     for index in 0..<5 { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
     settle()
-    // Three columns of 65⅓ pt: SwiftUI's tiles were 65.5, 65 and 65.5 pt wide.
-    #expect(view.tiles.map(\.frame.minX) == [8, 81.5, 154.5, 8, 81.5])
-    #expect(view.tiles.map(\.frame.width) == [65.5, 65, 65.5, 65.5, 65])
+    // Three columns of 65⅓ pt, each edge on the window's nearest pixel.
+    let scale = view.window?.backingScaleFactor ?? 2
+    let layout = FavoritesLayout(count: 5, width: SidebarState.defaultWidth)
+    let edges = (0..<5).map { index in
+      let frame = layout.frame(of: index)
+      return (
+        FavoriteTileView.onPixel(frame.minX, offset: 0, scale: scale),
+        FavoriteTileView.onPixel(frame.maxX, offset: 0, scale: scale))
+    }
+    #expect(view.tiles.map(\.frame.minX) == edges.map(\.0))
+    #expect(view.tiles.map(\.frame.width) == edges.map { $0.1 - $0.0 })
     #expect(view.tiles.map(\.frame.minY) == [8, 8, 8, 63, 63])
+    // On a Retina display, SwiftUI's tiles were 65.5, 65 and 65.5 pt wide.
+    if scale == 2 {
+      #expect(view.tiles.map(\.frame.minX) == [8, 81.5, 154.5, 8, 81.5])
+      #expect(view.tiles.map(\.frame.width) == [65.5, 65, 65.5, 65.5, 65])
+    }
   }
 
   @Test func tilesMakeRoomForADrag() {

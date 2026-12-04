@@ -31,10 +31,10 @@ tolerance=2
 # --- the states --------------------------------------------------------------------
 # One per line: the state's name, the modes it's captured in (L, D, N), and
 # what it does, as functions below. The pointer is away from the sidebar
-# before and after each. The toolbar shows from its first state on. The states
-# with other favorites (with_favorites) relaunch Clair, and the state after
-# them relaunches it as it was. The rename is last: one leaves the sidebar
-# without hover.
+# before and after each. The states with other favorites (with_favorites)
+# relaunch Clair, and the state after them relaunches it as it was. The
+# toolbar shows from its first state on, also after a relaunch. The rename is
+# last: one leaves the sidebar without hover.
 states() {
   cat <<'EOF'
 rest              LDN rest
@@ -130,6 +130,19 @@ peek              LD  with_peek rest
 peek-hover        LD  with_peek hover clair.tabRow 4
 incognito         L   incognito rest
 incognito-hover   L   incognito hover clair.tabRow
+favorites-1       LD  with_favorites 1 rest
+favorites-5       LDN with_favorites 5 rest
+favorites-5-hover LD  with_favorites 5 hover clair.favoriteSplitTile
+drop-favorites-5  LD  with_favorites 5 drop clair.favoriteTile 4 30 0
+favorites-split   LD  with_favorites 5 with_favorite_split rest
+favorites-9       LDN with_favorites 9 rest
+drop-favorites-9  LD  with_favorites 9 drop clair.favoriteTile 8 30 0
+favorites-box     LDN with_favorites 0 rest
+favorites-box-hover LD with_favorites 0 hover clair.favoritesHintDismiss
+drop-box          LD  with_favorites 0 drop clair.favoritesHint 1 0 0
+favorites-none    LD  with_favorites none rest
+drop-zone         LD  with_favorites none drop_zone -22 -22
+drop-zone-above   LD  with_favorites none drop_zone -22 -33
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
 toolbar-hide      LD  hover clair.hideSidebar
@@ -144,19 +157,6 @@ header-rename     LDN header_edit rest
 header-typed      LD  header_edit typed Elsewhere rest
 header-empty      L   header_edit emptied rest
 header-long       LD  header_long
-favorites-1       LD  with_favorites 1 rest
-favorites-5       LDN with_favorites 5 rest
-favorites-5-hover LD  with_favorites 5 hover clair.favoriteSplitTile
-drop-favorites-5  LD  with_favorites 5 drop clair.favoriteTile 4 30 0
-favorites-split   LD  with_favorites 5 with_favorite_split rest
-favorites-9       LDN with_favorites 9 rest
-drop-favorites-9  LD  with_favorites 9 drop clair.favoriteTile 8 30 0
-favorites-box     LDN with_favorites 0 rest
-favorites-box-hover LD with_favorites 0 hover clair.favoritesHintDismiss
-drop-box          LD  with_favorites 0 drop clair.favoritesHint 1 0 0
-favorites-none    LD  with_favorites none rest
-drop-zone         LD  with_favorites none drop_zone -22 -22
-drop-zone-above   LD  with_favorites none drop_zone -22 -33
 rename-pin        LD  rename clair.pinRow 3
 rename-folder     LD  rename clair.folderRow
 rename-split      LD  rename clair.splitChip.0 2
@@ -261,6 +261,8 @@ place_window() {
   read -r wx wy ww wh <<<"$(tr -d '(),' <<<"$frame" | awk '{ printf "%d %d %d %d", $1, $2, $3, $4 }')"
   strip="$wx,$wy,520,$wh"
   top="$wx,$((wy + 12)),$((ww - 16)),160"
+  # Past the window's trailing edge, where a drag drops nothing.
+  outside_x=$((wx + ww + 60))
   # A place that reacts to no pointer, on the page.
   away_x=700 away_y=600
 }
@@ -633,7 +635,8 @@ drag_over() {
 }
 # The drag of the last Today tab up from the Space header, `$1` points from
 # its centre, which opens the favorites' drop zone, then to `$2` points from
-# it, where it's captured. It lets go where it began.
+# it, where it's captured. It lets go outside the window, which drops nothing:
+# with the zone open, the rows have moved down from where it began.
 drop_zone() {
   local shots="$out/press" fx fy p1 p2
   find_spot clair.tabRow 4
@@ -643,7 +646,7 @@ drop_zone() {
   rm -rf "$shots"
   probe "hover $fx $fy" "sleep 0.5" >/dev/null
   # shellcheck disable=SC2086 # Each point is its x and its y.
-  "$bin/drag" "shots:$shots:$strip" "$((wx + fx))" "$((wy + fy))" $p1 $p1 $p2 $p2 $p2 "$((wx + fx))" "$((wy + fy))" \
+  "$bin/drag" "shots:$shots:$strip" "$((wx + fx))" "$((wy + fy))" $p1 $p1 $p2 $p2 $p2 "$outside_x" "$((wy + 200))" \
     >/dev/null
   set -- "$shots"/*.png
   cp "$4" "$dir/$state.1.png"
@@ -696,11 +699,12 @@ with_favorites() {
   "${@:2}"
 }
 # Launches the build of `capture` in sidebar-state.sh's state, with the
-# options given.
+# options given, and the toolbar if a state showed it already.
 launch_state() {
   "$probe_dir/sidebar-state.sh" "${args[@]}" "$@" >"$out/$side-$mode.log" 2>&1 ||
     { tail -3 "$out/$side-$mode.log" >&2; die "the state wasn't reached; see $out/$side-$mode.log"; }
   place_window
+  [[ -z "${toolbar-}" ]] || probe "menu Show Toolbar" "sleep 1.5" >/dev/null
   away
   tree
 }
