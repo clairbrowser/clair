@@ -200,7 +200,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       ) { [weak self] _ in
         // The collapse animates, as in Arc: the rows below slide over the
         // pinned rows that go, and the chevron turns.
-        MainActor.assumeIsolated { self?.refreshPinPreferences(animatingCollapse: true) }
+        MainActor.assumeIsolated { self?.refreshPinPreferences() }
       })
     // Every way of changing the toolbar preference reaches every window
     // (add-page-toolbar D8). Posted on the thread that changed the defaults:

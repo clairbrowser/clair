@@ -130,34 +130,6 @@ enum SidebarDropTarget: Equatable {
   case split(onto: SidebarDragItem, side: SplitSide)
 }
 
-/// Takes a row or tile dropped on a view for one place, such as the Space
-/// header for the end of the pinned section: a move, so the pointer shows no
-/// "+".
-struct PinningDropDelegate: DropDelegate {
-  let isEnabled: Bool
-  let target: SidebarDropTarget
-  @Binding var isTargeted: Bool
-  weak var actions: (any SidebarActions)?
-
-  func validateDrop(info: DropInfo) -> Bool { isEnabled }
-
-  func dropEntered(info: DropInfo) { isTargeted = true }
-
-  func dropExited(info: DropInfo) { isTargeted = false }
-
-  func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-
-  func performDrop(info: DropInfo) -> Bool {
-    isTargeted = false
-    let actions = actions
-    let target = target
-    SidebarDragItem.load(from: info.itemProviders(for: [SidebarDragItem.type])) { item in
-      actions?.drop(item, on: target)
-    }
-    return true
-  }
-}
-
 // MARK: Favorites (favorites spec, design D11)
 
 /// The favorites grid between the URL field and the Space header: tiles of

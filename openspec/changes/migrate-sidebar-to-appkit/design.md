@@ -317,6 +317,19 @@ A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operati
 - **The header** draws the icon, the name, the chevron that slides the name aside on hover, and the More button; edits the name in place; opens its menu; and is a dragging destination that shows the band (D7), in place of `PinningDropDelegate`.
 - **The New Space form** takes the pager's place while it shows, with its name field, icon field, profile pop-up, illustration and buttons. The icon picker it opens stays SwiftUI in its popover.
 
+*As built (group 10):* `SpacePagerView`, `SpacePageView` (`SpacePager.swift`), `SpaceHeaderView` and `NewSpaceFormView`, shown in the SwiftUI sidebar by the `SpacePager` wrapper until phase 8. `TabList` is no longer a view: it works out a `TabListTable`, which the page hands to the table's coordinator. `ProfilePopupButton` is the form's pop-up, and Manage Spaces shows it through the `ProfilePopup` wrapper. What it found:
+
+- **The slide is a Core Animation spring** with SwiftUI's response and no bounce, added to each page's position, so both pages sit where they end and the pointer meets the new Space's rows at once. A timer, not the animation, ends it: a window out of sight may never run the animation to its end.
+- **The header keeps its hover in a window that isn't key,** as SwiftUI's did, and so does the icon buttons' hover. Its top 32 pt takes the press and never moves the window; the 4.5 pt below it does, as the rest of the sidebar's empty room.
+- **The chevron turns in a layer of its own,** about the middle of its 12 × 32 pt box, as SwiftUI turns an image; a turn from one matrix to the other would shrink it on the way, so it's animated frame by frame. It turns only when the collapse changes in the Space shown, which is when SwiftUI's `withAnimation` ran.
+- **SwiftUI's "Done" is a text button,** not an `NSButton`: the text's own size, the secondary grey, the label colour while pressed.
+- **A disabled SwiftUI button draws the accent colour grey:** about 49% white at 31% opacity, under the button's half opacity, in Light and Dark Mode.
+- **The dashed squares are SwiftUI's continuous rounded rectangles,** whose dashes start where SwiftUI's do; `NSBezierPath`'s start elsewhere.
+- **An emoji sits on the system font's line,** which is shorter than the emoji font's: drawn on its own line, it came out a point lower.
+- **Text fields' carets fade as they blink,** so `sidebar-state.sh` keeps the test copy's caret on, in its own preferences.
+- **Constraints anywhere in the window turn on Auto Layout for all of it.** Then a view whose frame moves twice in one layout pass asks for another pass, and AppKit throws once there are more passes than views. A pinned tab's row did that while Back to Pinned URL was hovered, and crashed Clair as soon as the header's icon field, which used constraints, was always in the window. The row now places its title once, and the icon field lays itself out by hand.
+- **Esc cancels the form from any of its controls,** as SwiftUI's exit command did: the icon button and the profile pop-up pass it on.
+
 ### D19. The favorites
 
 An `NSCollectionView` with a layout that places tiles as `FavoritesLayout` does. Tiles, split tiles, the "Drag to add Favorites" box and the drop zone are AppKit views.

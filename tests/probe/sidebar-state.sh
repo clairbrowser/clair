@@ -12,8 +12,8 @@
 # 228 pt wide and the last Today tab is active. The sound plays to no device.
 #
 # --app launches a packaged Clair instead of packaging the checkout's, and
-# --width with a sidebar that wide. It changes
-# Clair's preferences (the toolbar, the sidebar's width, the collapsed Spaces),
+# --width with a sidebar that wide. It changes Clair's preferences (the
+# toolbar, the sidebar's width, the collapsed Spaces, the caret's blinking),
 # which compare.sh puts back, and it quits the test copy that's running.
 
 set -euo pipefail
@@ -47,6 +47,9 @@ defaults write "$clair_id" ClairShowsToolbar -bool NO
 defaults write "$clair_id" ClairRestoreWindows -bool YES
 defaults write "$clair_id" ClairSidebarHidden -bool NO
 defaults write "$clair_id" ClairSidebarWidth -float "$width"
+# The caret stays on, so that two captures of a field match.
+defaults write "$clair_id" NSTextInsertionPointBlinkPeriodOn -float 1000000
+defaults write "$clair_id" NSTextInsertionPointBlinkPeriodOff -float 0
 
 pages=http://localhost:8765
 profile_id=00000000-0000-4000-8000-000000000001

@@ -48,12 +48,18 @@ struct SpaceIconField: NSViewRepresentable {
 final class IconPickerView: NSView, NSTextFieldDelegate {
   /// The icon it shows, or nil for none.
   var icon: String? {
-    didSet { label.stringValue = icon ?? "" }
+    didSet {
+      label.stringValue = icon ?? ""
+      needsLayout = true
+    }
   }
 
   /// The point size of the emoji.
   var size: CGFloat = 18 {
-    didSet { label.font = .systemFont(ofSize: size) }
+    didSet {
+      label.font = .systemFont(ofSize: size)
+      needsLayout = true
+    }
   }
 
   /// The picker chose an emoji, different from `icon`, or Delete removed it.
@@ -85,23 +91,13 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
     input.alignment = .center
     input.delegate = self
     input.setAccessibilityElement(false)
-    input.translatesAutoresizingMaskIntoConstraints = false
     addSubview(input)
 
     label.font = .systemFont(ofSize: size)
     label.alignment = .center
     label.lineBreakMode = .byClipping
     label.setAccessibilityElement(false)
-    label.translatesAutoresizingMaskIntoConstraints = false
     addSubview(label)
-
-    NSLayoutConstraint.activate([
-      input.leadingAnchor.constraint(equalTo: leadingAnchor),
-      input.trailingAnchor.constraint(equalTo: trailingAnchor),
-      input.centerYAnchor.constraint(equalTo: centerYAnchor),
-      label.centerXAnchor.constraint(equalTo: centerXAnchor),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor),
-    ])
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
     setAccessibilityLabel(
@@ -121,6 +117,28 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
 
   override func hitTest(_ point: NSPoint) -> NSView? {
     nil
+  }
+
+  /// The field across the view and the icon in its middle, laid out by hand:
+  /// constraints would turn on Auto Layout for the whole window, where a view
+  /// moved twice in one pass asks for another.
+  override func layout() {
+    super.layout()
+    let inputHeight = input.intrinsicContentSize.height
+    input.frame = backingAlignedRect(
+      NSRect(x: 0, y: (bounds.height - inputHeight) / 2, width: bounds.width, height: inputHeight),
+      options: .alignAllEdgesNearest)
+    let size = label.intrinsicContentSize
+    label.frame = backingAlignedRect(
+      NSRect(
+        x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width,
+        height: size.height),
+      options: .alignAllEdgesNearest)
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
   }
 
   /// Starts an edit: focuses the invisible field and opens the emoji picker,
