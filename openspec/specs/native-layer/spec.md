@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines Clair's native layer: a Swift framework that Chromium loads at start-up, and the contract it uses to reach Chromium. In this change it hosts the updater and the update menu. Later changes build Clair's native interface on it.
+Defines Clair's native layer: a Swift framework that Chromium loads at start-up, and the contract it uses to reach Chromium.
 
 ## Requirements
 

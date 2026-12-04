@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-02
+date: 2026-10-31
 decision-makers: itsjoshpark
 ---
 

@@ -3,8 +3,7 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 //
 // ClairHost.h: the one contract between Chromium and Clair's native layer,
-// ClairUI.framework (change 1, native-layer spec and design D4; the window
-// contract is replace-browser-window's design D3).
+// ClairUI.framework.
 //
 // Chromium loads ClairUI.framework from Clair.app/Contents/Frameworks once it
 // has built the main menu, takes the bundle's principal class, checks that it
