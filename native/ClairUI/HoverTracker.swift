@@ -19,7 +19,6 @@ final class HoverTracker: NSObject {
   private let staysWithoutKey: Bool
   private let onChange: (Bool) -> Void
   private var area: NSTrackingArea?
-  private weak var window: NSWindow?
 
   private(set) var isHovered = false {
     didSet {
@@ -31,21 +30,19 @@ final class HoverTracker: NSObject {
     self.view = view
     self.staysWithoutKey = staysWithoutKey
     self.onChange = onChange
+    super.init()
+    // Every window's, and `keyChanged` picks the view's own. Keeping the
+    // window to follow its notifications alone would mean a weak reference
+    // to it, which the runtime refuses, and aborts, while the window is
+    // being freed and its views still hover.
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(keyChanged), name: name, object: nil)
+    }
   }
 
   /// Follows the view's place and window.
   func update() {
     guard let view else { return }
-    if window !== view.window {
-      let center = NotificationCenter.default
-      for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
-        if let window { center.removeObserver(self, name: name, object: window) }
-        if let window = view.window {
-          center.addObserver(self, selector: #selector(keyChanged), name: name, object: window)
-        }
-      }
-      window = view.window
-    }
     // The pointer may rest where the view came to, or left from. Not while the
     // button is down: a drag passes over views without hovering over them.
     let isOver = NSEvent.pressedMouseButtons == 0 ? isPointerOver : isHovered && canBeHovered
@@ -90,7 +87,8 @@ final class HoverTracker: NSObject {
       || NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
   }
 
-  @objc private func keyChanged() {
+  @objc private func keyChanged(_ notification: Notification) {
+    guard let window = notification.object as? NSWindow, window === view?.window else { return }
     update()
   }
 
