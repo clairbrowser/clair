@@ -141,10 +141,10 @@ struct SpacesLogicTests {
   }
 
   @Test func tabRowMenuHasMoveToSpaceWithOtherSpaces() {
-    let row = TabRow(
-      tab: FakeTab(id: 1, title: "One"), isActive: false, isWindowKey: true,
-      moveTargets: SpacesLogic.moveTargets(from: "a", in: spaces))
-    let move = row.menuItems.first { $0.title == "Move to Space" }
+    let menu = TabMenus.items(
+      tab: FakeTab(id: 1, title: "One"), canPin: false, moveTargets: SpacesLogic.moveTargets(from: "a", in: spaces),
+      actions: nil)
+    let move = menu.first { $0.title == "Move to Space" }
     guard case .submenu(_, let items) = move else {
       Issue.record("The row's menu has no Move to Space")
       return
@@ -153,10 +153,10 @@ struct SpacesLogicTests {
   }
 
   @Test func tabRowMenuHasNoMoveToSpaceWithOneSpace() {
-    let row = TabRow(tab: FakeTab(id: 1, title: "One"), isActive: false, isWindowKey: true, moveTargets: [])
-    #expect(!row.menuItems.contains { $0.title == "Move to Space" })
+    let menu = TabMenus.items(tab: FakeTab(id: 1, title: "One"), canPin: false, moveTargets: [], actions: nil)
+    #expect(!menu.contains { $0.title == "Move to Space" })
     // Without pins, as in an incognito window: no pin items or Rename….
-    #expect(row.menuItems.compactMap(\.title) == ["Copy Link", "Duplicate", "Split with Tab", "Mute", "Close Tab", "Close Tabs Below"])
+    #expect(menu.compactMap(\.title) == ["Copy Link", "Duplicate", "Split with Tab", "Mute", "Close Tab", "Close Tabs Below"])
   }
 
   // MARK: Names and the form

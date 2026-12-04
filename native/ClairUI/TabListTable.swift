@@ -7,11 +7,11 @@ import ClairHost
 import SwiftUI
 
 /// The tab list's rows in an AppKit table, which `TabList` feeds
-/// (migrate-sidebar-to-appkit D1 to D8): one column as wide as the sidebar,
-/// each row a hosting view of its SwiftUI row, in a scroll view that fills
-/// the room down to the footer. The table slides a folder's tabs and the
-/// pinned section in and out (D3), takes drops with Arc's places, line and
-/// band (D6, D7), and reads a press on a row (D8, D12).
+/// (migrate-sidebar-to-appkit D1 to D8, D17): one column as wide as the
+/// sidebar, a cell per row, in a scroll view that fills the room down to the
+/// footer. The table slides a folder's tabs and the pinned section in and out
+/// (D3), takes the mouse (D8, D12), and is the source and the destination of
+/// drags, with Arc's places, line and band (D5 to D7).
 struct TabListTable: NSViewRepresentable {
   /// Room below the last row, so a list that fits never scrolls.
   static let slack: CGFloat = 8
@@ -20,21 +20,28 @@ struct TabListTable: NSViewRepresentable {
   /// How far the pointer moves with the button down before a drag starts.
   static let dragThreshold: CGFloat = 4
 
-  /// The rows as `TabListChange` compares them, with the list's Space and
-  /// its pinned section's state.
-  let state: TabListChange.State
-  let heights: [CGFloat]
-  /// The rows as a drop and a press see them.
-  let dropRows: [TabListDropPlace.Row]
-  let pressKinds: [TabListPress.RowKind]
-  /// How far each row's content is indented, in a folder.
-  let indents: [CGFloat]
-  /// The rows showing a rename field, which takes its own clicks.
-  let renamingRows: Set<Int>
-  /// Each row's view, without the inset.
-  let row: (Int) -> AnyView
-  /// What a drag of each row carries, or nil for a row that isn't dragged.
-  let dragItems: [SidebarDragItem?]
+  /// A row as the table sees it.
+  struct Row {
+    let listRow: TabListRow
+    let height: CGFloat
+    /// How far its content is indented, in a folder.
+    let indent: CGFloat
+    /// The row as a drop and a press see it.
+    let dropRow: TabListDropPlace.Row
+    let pressKind: TabListPress.RowKind
+    /// Whether it shows a rename field, which takes its own clicks.
+    let isRenaming: Bool
+    /// What a drag of it carries, or nil when it isn't dragged.
+    let dragItem: SidebarDragItem?
+    /// Its page's chip in the split a drop on it would make.
+    let splitPage: SplitChipPage?
+    let content: TabListContent
+  }
+
+  /// The Space whose list it is, and whether its pinned section is collapsed.
+  let space: SpaceID?
+  let pinsCollapsed: Bool
+  let rows: [Row]
   /// Whether the list animates its changes and takes presses and drops: not
   /// the page sliding out between Spaces.
   let isLive: Bool
@@ -51,58 +58,17 @@ struct TabListTable: NSViewRepresentable {
   let menuItems: [MenuBuilder.Entry]?
   /// Whether the rows overflow, for the line above the footer.
   let onOverflow: ((Bool) -> Void)?
-  let press: TabListPress
-  let dropState: TabListDropState
+
+  var state: TabListChange.State {
+    TabListChange.State(space: space, rows: rows.map(\.listRow), pinsCollapsed: pinsCollapsed)
+  }
 
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-  func makeNSView(context: Context) -> TabListScrollView {
-    let table = TabListTableView()
-    table.headerView = nil
-    table.backgroundColor = .clear
-    table.style = .plain
-    table.intercellSpacing = .zero
-    table.gridStyleMask = []
-    table.selectionHighlightStyle = .none
-    table.allowsEmptySelection = true
-    table.refusesFirstResponder = true
-    table.rowSizeStyle = .custom
-    table.usesAutomaticRowHeights = false
-    table.focusRingType = .none
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("rows"))
-    column.resizingMask = .autoresizingMask
-    table.addTableColumn(column)
-    table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    table.registerForDraggedTypes([SidebarDragItem.pasteboardType])
-    // The line and the band are Clair's own (D6, D7).
-    table.draggingDestinationFeedbackStyle = .none
-    table.setAccessibilityIdentifier("clair.tabList")
-    let scroll = TabListScrollView()
-    scroll.documentView = table
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.hasHorizontalScroller = false
-    scroll.autohidesScrollers = true
-    scroll.verticalScroller?.controlSize = .small
-    scroll.automaticallyAdjustsContentInsets = false
-    scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Self.slack, right: 0)
-    let coordinator = context.coordinator
-    table.coordinator = coordinator
-    table.dataSource = coordinator
-    table.delegate = coordinator
-    scroll.onResize = { [weak coordinator] in coordinator?.reportOverflow() }
-    coordinator.table = table
-    coordinator.scroll = scroll
-    coordinator.start()
-    return scroll
-  }
+  func makeNSView(context: Context) -> TabListScrollView { context.coordinator.makeView() }
 
   func updateNSView(_ scroll: TabListScrollView, context: Context) {
     context.coordinator.update(self)
-  }
-
-  static func dismantleNSView(_ scroll: TabListScrollView, coordinator: Coordinator) {
-    coordinator.stop()
   }
 
   /// Whether rows `rowsHeight` tall overflow a scroll view `visibleHeight`
@@ -121,10 +87,24 @@ struct TabListTable: NSViewRepresentable {
     private var shown: TabListChange.State?
     private var heights: [CGFloat] = []
     private var overflows: Bool?
-    private var monitor: Any?
-    /// The ID of the row the button went down on and where, until a drag
-    /// starts or the button is up: rows may come and go meanwhile.
-    private var pressed: (id: String, point: NSPoint)?
+    /// The press in progress.
+    private var press: Press?
+    /// The row the middle button went down on, and where in it.
+    private var middlePress: (id: String, point: NSPoint)?
+    /// The row drawn smaller while the button is down.
+    private var shrunkID: String? {
+      didSet {
+        guard shrunkID != oldValue else { return }
+        for id in [oldValue, shrunkID] { if let id { cell(of: id)?.isPressed = id == shrunkID } }
+      }
+    }
+    /// The row showing the split a drop on it would make.
+    private var split: Split? {
+      didSet {
+        guard split != oldValue else { return }
+        for id in [oldValue?.id, split?.id] { if let id, let cell = cell(of: id) { showSplit(in: cell, id: id) } }
+      }
+    }
     /// Whether a drag the table would take is over it.
     private var isDropTargeted = false
     /// The target of the last place a drag was over, until the rows change.
@@ -137,22 +117,79 @@ struct TabListTable: NSViewRepresentable {
       self.parent = parent
     }
 
-    func start() {
+    /// A press of the primary button on a row: rows may come and go while it
+    /// lasts, so it names its row by ID.
+    private struct Press {
+      let id: String
+      /// In the window.
+      let start: NSPoint
+      /// Whether moving the pointer lifts the row.
+      var drags: Bool
+      let isNewTab: Bool
+    }
+
+    /// A split a dragged tab would make with a row.
+    private struct Split: Equatable {
+      var id: String
+      /// The side the dragged tab would take.
+      var side: SplitSide
+    }
+
+    /// The scroll view with the table in it.
+    func makeView() -> TabListScrollView {
+      let table = TabListTableView()
+      table.headerView = nil
+      table.backgroundColor = .clear
+      table.style = .plain
+      table.intercellSpacing = .zero
+      table.gridStyleMask = []
+      table.selectionHighlightStyle = .none
+      table.allowsEmptySelection = true
+      table.refusesFirstResponder = true
+      table.rowSizeStyle = .custom
+      table.usesAutomaticRowHeights = false
+      table.focusRingType = .none
+      let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("rows"))
+      column.resizingMask = .autoresizingMask
+      table.addTableColumn(column)
+      table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+      table.registerForDraggedTypes([SidebarDragItem.pasteboardType])
+      // The line and the band are Clair's own (D6, D7).
+      table.draggingDestinationFeedbackStyle = .none
+      table.setAccessibilityIdentifier("clair.tabList")
+      let scroll = TabListScrollView()
+      scroll.documentView = table
+      scroll.drawsBackground = false
+      scroll.hasVerticalScroller = true
+      scroll.hasHorizontalScroller = false
+      scroll.autohidesScrollers = true
+      scroll.verticalScroller?.controlSize = .small
+      scroll.automaticallyAdjustsContentInsets = false
+      scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: TabListTable.slack, right: 0)
+      table.coordinator = self
+      table.dataSource = self
+      table.delegate = self
+      scroll.onResize = { [weak self] in self?.reportOverflow() }
+      self.table = table
+      self.scroll = scroll
       update(parent)
-      guard parent.isLive else { return }
-      monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) {
-        [weak self] event in
-        MainActor.assumeIsolated { self?.pressEvent(event) }
-        return event
-      }
+      // Rows scroll from under a pointer that rests.
+      scroll.contentView.postsBoundsChangedNotifications = true
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+      return scroll
     }
 
-    func stop() {
-      if let monitor { NSEvent.removeMonitor(monitor) }
-      monitor = nil
+    private(set) var ids: [String] = []
+
+    private func cell(at row: Int) -> TabListCell? {
+      guard let table, row >= 0, row < table.numberOfRows else { return nil }
+      return table.view(atColumn: 0, row: row, makeIfNecessary: false) as? TabListCell
     }
 
-    var ids: [String] { shown?.rows.map(\.id) ?? [] }
+    private func cell(of id: String) -> TabListCell? {
+      ids.firstIndex(of: id).flatMap { cell(at: $0) }
+    }
 
     // MARK: Updates (D3)
 
@@ -163,11 +200,13 @@ struct TabListTable: NSViewRepresentable {
       let old = shown
       let oldHeights = Dictionary(
         zip(old?.rows.map(\.id) ?? [], heights), uniquingKeysWith: { first, _ in first })
-      shown = new.state
-      heights = new.heights
+      let state = new.state
+      shown = state
+      ids = state.rows.map(\.id)
+      heights = new.rows.map(\.height)
       let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       let change = TabListChange.between(
-        old ?? TabListChange.State(rows: []), new.state,
+        old ?? TabListChange.State(rows: []), state,
         animates: new.isLive && table.window != nil && !reduceMotion)
       if old == nil {
         table.reloadData()
@@ -177,25 +216,58 @@ struct TabListTable: NSViewRepresentable {
       // Rows that stayed and changed height, such as "New Tab" as the
       // divider comes and goes.
       let resized = IndexSet(
-        new.state.rows.indices.filter { index in
-          oldHeights[new.state.rows[index].id].map { $0 != heights[index] } ?? false
-        })
+        ids.indices.filter { index in oldHeights[ids[index]].map { $0 != heights[index] } ?? false })
       if !resized.isEmpty {
         NSAnimationContext.runAnimationGroup { context in
           context.duration = 0
           table.noteHeightOfRows(withIndexesChanged: resized)
         }
       }
-      // The rows that stayed get their views again, which SwiftUI diffs.
+      // The rows that stayed show what changed. One that became another kind,
+      // as a tab that joined a split, needs another cell.
+      var replaced = IndexSet()
       table.enumerateAvailableRowViews { rowView, index in
-        guard index < self.ids.count, let host = rowView.view(atColumn: 0) as? NSHostingView<AnyView> else { return }
-        host.rootView = self.cell(index)
+        guard self.ids.indices.contains(index), let cell = rowView.view(atColumn: 0) as? TabListCell else { return }
+        if type(of: cell) == new.rows[index].content.cellType {
+          self.show(index, in: cell)
+        } else {
+          replaced.insert(index)
+        }
+      }
+      if !replaced.isEmpty {
+        table.reloadData(forRowIndexes: replaced, columnIndexes: IndexSet(integer: 0))
       }
       // New cells lay their rows out now, so they draw on this frame rather
       // than a frame or two late, as they would sliding in with a Space.
       table.layoutSubtreeIfNeeded()
       if bandView != nil || line.superview != nil, !isDropTargeted { clearFeedback() }
+      updateHovers()
       reportOverflow()
+    }
+
+    private func show(_ index: Int, in cell: TabListCell) {
+      let row = parent.rows[index]
+      cell.show(row.content, id: ids[index], indent: row.indent)
+      cell.isPressed = ids[index] == shrunkID
+      showSplit(in: cell, id: ids[index])
+    }
+
+    private func showSplit(in cell: TabListCell, id: String) {
+      guard let split, split.id == id, let index = ids.firstIndex(of: id), let page = parent.rows[index].splitPage
+      else {
+        cell.setSplitPreview(nil, side: .leading)
+        return
+      }
+      cell.setSplitPreview(page, side: split.side)
+    }
+
+    @objc private func scrolled() { updateHovers() }
+
+    /// Rows moved, perhaps from under the pointer or to it.
+    private func updateHovers() {
+      table?.enumerateAvailableRowViews { rowView, _ in
+        (rowView.view(atColumn: 0) as? TabListCell)?.updateHover()
+      }
     }
 
     private func apply(_ change: TabListChange, in table: NSTableView) {
@@ -209,6 +281,8 @@ struct TabListTable: NSViewRepresentable {
           table.removeRows(at: change.removals, withAnimation: .slideUp)
           table.insertRows(at: change.insertions, withAnimation: .slideDown)
           table.endUpdates()
+        } completionHandler: { [weak self] in
+          MainActor.assumeIsolated { self?.updateHovers() }
         }
       case .atOnce:
         // Without reloading the rows that stay, so a row under a press, a
@@ -221,14 +295,6 @@ struct TabListTable: NSViewRepresentable {
           table.endUpdates()
         }
       }
-    }
-
-    private func cell(_ index: Int) -> AnyView {
-      AnyView(
-        parent.row(index)
-          .padding(.horizontal, Metrics.Row.inset)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-          .id(ids[index]))
     }
 
     /// Reports whether the rows overflow, once it changes.
@@ -258,15 +324,14 @@ struct TabListTable: NSViewRepresentable {
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-      let identifier = NSUserInterfaceItemIdentifier("row")
-      if let host = tableView.makeView(withIdentifier: identifier, owner: nil) as? NSHostingView<AnyView> {
-        host.rootView = cell(row)
-        return host
-      }
-      let host = NSHostingView(rootView: cell(row))
-      host.sizingOptions = []
-      host.identifier = identifier
-      return host
+      guard ids.indices.contains(row) else { return nil }
+      let type = parent.rows[row].content.cellType
+      let identifier = NSUserInterfaceItemIdentifier(String(describing: type))
+      let cell =
+        tableView.makeView(withIdentifier: identifier, owner: nil) as? TabListCell ?? type.init(frame: .zero)
+      cell.identifier = identifier
+      show(row, in: cell)
+      return cell
     }
 
     // MARK: Drops (D6, D7, D9)
@@ -283,7 +348,7 @@ struct TabListTable: NSViewRepresentable {
     /// view calls this on every move too: Arc's zones are finer than halves,
     /// and the side of a split follows the pointer across the sidebar.
     func updateDrag(_ info: any NSDraggingInfo) -> NSDragOperation {
-      parent.press.id = nil
+      shrunkID = nil
       guard let table, let drop = drop(at: info) else {
         isDropTargeted = false
         clearFeedback()
@@ -307,7 +372,7 @@ struct TabListTable: NSViewRepresentable {
       let index = over >= 0 && over < ids.count ? over : nil
       let fraction = index.map { (point.y - table.rect(ofRow: $0).minY) / table.rect(ofRow: $0).height } ?? 0
       let place = TabListDropPlace.place(
-        rows: parent.dropRows, over: index, fraction: fraction, leading: point.x < table.bounds.midX,
+        rows: parent.rows.map(\.dropRow), over: index, fraction: fraction, leading: point.x < table.bounds.midX,
         dragged: dragged, draggedRow: draggedRow)
       // Working out a gap's place walks Today's rows, so it's done once per
       // place and item rather than on every move.
@@ -338,7 +403,7 @@ struct TabListTable: NSViewRepresentable {
       case .gap(let gap):
         tableView.setDropRow(gap, dropOperation: .above)
         setBand(nil)
-        setSplit(nil)
+        split = nil
         let y =
           gap < ids.count
           ? tableView.rect(ofRow: gap).minY : (ids.isEmpty ? 0 : tableView.rect(ofRow: ids.count - 1).maxY)
@@ -351,20 +416,20 @@ struct TabListTable: NSViewRepresentable {
       case .intoFolder(let row):
         tableView.setDropRow(row, dropOperation: .on)
         line.removeFromSuperview()
-        setSplit(nil)
+        split = nil
         setBand(row)
       case .split(let row, let side):
         tableView.setDropRow(row, dropOperation: .on)
         line.removeFromSuperview()
         setBand(nil)
-        setSplit(TabListDropState.Split(id: ids[row], side: side))
+        split = Split(id: ids[row], side: side)
       }
     }
 
     func clearFeedback() {
       line.removeFromSuperview()
       setBand(nil)
-      setSplit(nil)
+      split = nil
     }
 
     /// The drag left the table or ended.
@@ -381,51 +446,106 @@ struct TabListTable: NSViewRepresentable {
       bandView = view
     }
 
-    private func setSplit(_ split: TabListDropState.Split?) {
-      if parent.dropState.split != split { parent.dropState.split = split }
+    // MARK: The mouse (D8, D12, D17)
+
+    /// The row at a point of the table, as the mouse sees it.
+    private func row(at point: NSPoint) -> Int? {
+      guard let table else { return nil }
+      let row = table.row(at: point)
+      return ids.indices.contains(row) ? row : nil
     }
 
-    // MARK: The press (D8, D12)
+    private func point(of event: NSEvent) -> NSPoint {
+      table?.convert(event.locationInWindow, from: nil) ?? .zero
+    }
 
-    private func pressEvent(_ event: NSEvent) {
-      guard let table else { return }
-      switch event.type {
-      case .leftMouseDown:
-        pressed = nil
-        guard event.window === table.window, let row = pressedRow(event, in: table) else { return }
-        let rect = table.rect(ofRow: row)
-        let point = table.convert(event.locationInWindow, from: nil)
-        guard parent.pressKinds.indices.contains(row) else { return }
-        let kind = parent.pressKinds[row]
-        let effect = TabListPress.effect(
-          of: kind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
-          indent: parent.indents.indices.contains(row) ? parent.indents[row] : 0,
-          control: event.modifierFlags.contains(.control), isRenaming: parent.renamingRows.contains(row))
-        if effect.drags {
-          pressed = (ids[row], event.locationInWindow)
-        }
-        if effect.shrinks {
-          parent.press.id = ids[row]
-        }
-        if effect.selects != .none {
-          parent.onPress(row, effect.selects)
-        }
-      case .leftMouseDragged:
-        guard let pressed,
-          hypot(event.locationInWindow.x - pressed.point.x, event.locationInWindow.y - pressed.point.y)
-            > TabListTable.dragThreshold
-        else { return }
-        self.pressed = nil
-        if parent.press.id != nil { parent.press.id = nil }
-        // The row as it's listed now, if it still is.
-        guard let row = ids.firstIndex(of: pressed.id) else { return }
-        beginDrag(of: row, with: event, in: table)
-      case .leftMouseUp:
-        pressed = nil
-        if parent.press.id != nil { parent.press.id = nil }
-      default:
-        break
+    /// The cell under an event, and the event's point in it.
+    private func cell(under event: NSEvent) -> (cell: TabListCell, point: NSPoint)? {
+      let point = point(of: event)
+      guard let table, let row = row(at: point), let cell = cell(at: row) else { return nil }
+      return (cell, cell.convert(point, from: table))
+    }
+
+    /// Whether an event is on "New Tab", which acts on the first click in a
+    /// window that isn't key too, as a button does.
+    func isOnNewTab(_ event: NSEvent) -> Bool {
+      guard let (cell, point) = cell(under: event), let boundary = cell as? BoundaryCell else { return false }
+      return boundary.isNewTab(at: point)
+    }
+
+    /// A press on a row; false where there's none. `isFirstClick` is one that
+    /// also brings its window forward.
+    func mouseDown(_ event: NSEvent, isFirstClick: Bool) -> Bool {
+      endPress()
+      guard let table, let row = row(at: point(of: event)) else { return false }
+      guard parent.isLive else { return true }
+      let rect = table.rect(ofRow: row)
+      let point = point(of: event)
+      let model = parent.rows[row]
+      let effect = TabListPress.effect(
+        of: model.pressKind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
+        indent: model.indent, control: event.modifierFlags.contains(.control), isRenaming: model.isRenaming)
+      let isNewTab = isOnNewTab(event)
+      press = Press(id: ids[row], start: event.locationInWindow, drags: effect.drags, isNewTab: isNewTab)
+      if isNewTab { (cell(at: row) as? BoundaryCell)?.isNewTabPressed = true }
+      if effect.shrinks && !isFirstClick { shrunkID = ids[row] }
+      if effect.selects != .none { parent.onPress(row, effect.selects) }
+      return true
+    }
+
+    func mouseDragged(_ event: NSEvent) {
+      guard let press, let table else { return }
+      if press.isNewTab {
+        (cell(of: press.id) as? BoundaryCell)?.isNewTabPressed = isOnNewTab(event)
       }
+      guard press.drags,
+        hypot(event.locationInWindow.x - press.start.x, event.locationInWindow.y - press.start.y)
+          > TabListTable.dragThreshold
+      else { return }
+      endPress()
+      // The row as it's listed now, if it still is.
+      guard let row = ids.firstIndex(of: press.id) else { return }
+      beginDrag(of: row, with: event, in: table)
+    }
+
+    func mouseUp(_ event: NSEvent) {
+      guard let press else { return }
+      endPress()
+      guard let (cell, point) = cell(under: event), cell.rowID == press.id else { return }
+      let index = ids.firstIndex(of: press.id)
+      if event.clickCount == 2, let index, !parent.rows[index].isRenaming {
+        cell.doubleClick(at: point)
+      }
+      if !press.isNewTab || (cell as? BoundaryCell)?.isNewTab(at: point) == true {
+        cell.click(at: point)
+      }
+    }
+
+    private func endPress() {
+      if let press, press.isNewTab { (cell(of: press.id) as? BoundaryCell)?.isNewTabPressed = false }
+      press = nil
+      shrunkID = nil
+    }
+
+    func middleMouseDown(_ event: NSEvent) {
+      guard parent.isLive else { return }
+      middlePress = cell(under: event).flatMap { cell, point in cell.rowID.map { ($0, point) } }
+    }
+
+    /// Acts on the row it was pressed on, wherever that is by now.
+    func middleMouseUp() {
+      guard let (id, point) = middlePress else { return }
+      middlePress = nil
+      cell(of: id)?.middleClick(at: point)
+    }
+
+    /// The row's menu, or the sidebar's own where no row has one (D4).
+    func menu(for event: NSEvent) -> NSMenu? {
+      guard parent.isLive else { return nil }
+      if let (cell, point) = cell(under: event), let entries = cell.menuEntries(at: point) {
+        return MenuBuilder.menu(entries)
+      }
+      return parent.menuItems.map { MenuBuilder.menu($0) }
     }
 
     // MARK: Drags (D5)
@@ -433,11 +553,11 @@ struct TabListTable: NSViewRepresentable {
     /// Lifts row `row`: the table is the drag source, the row stays where it
     /// is until the drop, and the image is the row as a pill with a shadow.
     private func beginDrag(of row: Int, with event: NSEvent, in table: NSTableView) {
-      guard parent.dragItems.indices.contains(row), let item = parent.dragItems[row] else { return }
+      guard parent.rows.indices.contains(row), let item = parent.rows[row].dragItem else { return }
       let pasteboardItem = NSPasteboardItem()
       pasteboardItem.setString(item.payload, forType: SidebarDragItem.pasteboardType)
       let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
-      let indent = parent.indents.indices.contains(row) ? parent.indents[row] : 0
+      let indent = parent.rows[row].indent
       let rect = table.rect(ofRow: row)
       let pill = NSRect(
         x: rect.minX + Metrics.Row.inset + indent, y: rect.minY,
@@ -499,30 +619,7 @@ struct TabListTable: NSViewRepresentable {
       _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
       dragEnded()
-    }
-
-    /// The row a press lands on: in the table's visible rows, with nothing
-    /// of the window above it there, in the key window. A window that isn't
-    /// key takes its first click only to come forward, as the rows' own
-    /// clicks did, and a window with a sheet takes none.
-    private func pressedRow(_ event: NSEvent, in table: NSTableView) -> Int? {
-      let point = table.convert(event.locationInWindow, from: nil)
-      guard let window = table.window, window.isKeyWindow, window.attachedSheet == nil,
-        !table.isHiddenOrHasHiddenAncestor, table.visibleRect.contains(point)
-      else { return nil }
-      let row = table.row(at: point)
-      guard row >= 0, row < ids.count,
-        let hit = table.window?.contentView?.hitTest(
-          table.window?.contentView?.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow),
-        hit === table || hit.isDescendant(of: table)
-      else { return nil }
-      return row
-    }
-
-    // MARK: The empty area (D4)
-
-    func menu() -> NSMenu? {
-      parent.menuItems.map { MenuBuilder.menu($0) }
+      updateHovers()
     }
   }
 }
@@ -537,22 +634,70 @@ final class TabListScrollView: NSScrollView {
   }
 }
 
-/// The table: its empty area moves the window and opens the sidebar's menu
-/// (D4), and a drag leaving it takes its feedback away.
+/// The table: it takes the mouse for its rows (D17), its empty area moves the
+/// window and opens the sidebar's menu (D4), and a drag leaving it takes its
+/// feedback away.
 final class TabListTableView: NSTableView {
   weak var coordinator: TabListTable.Coordinator?
+  /// The event that brought the window forward as it clicked.
+  private var firstClick: Int?
+
+  /// A row's buttons and its rename field take their own clicks. The rest of
+  /// a row is the table's, which outlives the row's view; so is the whole row
+  /// for the other buttons and a Control-click.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    guard let hit, hit !== self else { return hit }
+    switch NSApp.currentEvent?.type {
+    case .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp: return self
+    case .leftMouseDown where NSApp.currentEvent?.modifierFlags.contains(.control) == true: return self
+    default: break
+    }
+    var view: NSView? = hit
+    while let current = view, current !== self {
+      if current is IconButtonView || current is BackToPinnedURLButton || current is RenameField { return hit }
+      view = current.superview
+    }
+    return self
+  }
+
+  override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool { true }
+
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+    guard let event, coordinator?.isOnNewTab(event) == true else { return false }
+    firstClick = event.eventNumber
+    return true
+  }
 
   override func mouseDown(with event: NSEvent) {
-    if row(at: convert(event.locationInWindow, from: nil)) < 0 {
+    let isFirstClick = firstClick == event.eventNumber
+    firstClick = nil
+    if event.modifierFlags.contains(.control) {
+      openMenu(for: event)
+    } else if coordinator?.mouseDown(event, isFirstClick: isFirstClick) != true {
       window?.performDrag(with: event)
-    } else {
-      super.mouseDown(with: event)
     }
   }
 
-  override func menu(for event: NSEvent) -> NSMenu? {
-    coordinator?.menu()
+  override func mouseDragged(with event: NSEvent) { coordinator?.mouseDragged(event) }
+  override func mouseUp(with event: NSEvent) { coordinator?.mouseUp(event) }
+
+  override func otherMouseDown(with event: NSEvent) {
+    if event.buttonNumber == 2 { coordinator?.middleMouseDown(event) }
   }
+
+  override func otherMouseUp(with event: NSEvent) {
+    if event.buttonNumber == 2 { coordinator?.middleMouseUp() }
+  }
+
+  /// Opened here, so that the table doesn't ring the row.
+  override func rightMouseDown(with event: NSEvent) { openMenu(for: event) }
+
+  private func openMenu(for event: NSEvent) {
+    if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? { coordinator?.menu(for: event) }
 
   override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
     let operation = super.draggingUpdated(sender)
@@ -564,8 +709,9 @@ final class TabListTableView: NSTableView {
     coordinator?.dragEnded()
   }
 
+  /// Not passed on: `NSTableView` doesn't have it, and Esc during a drag
+  /// would quit Clair.
   override func draggingEnded(_ sender: any NSDraggingInfo) {
-    super.draggingEnded(sender)
     coordinator?.dragEnded()
   }
 
@@ -640,25 +786,3 @@ extension SidebarDragItem {
     self.init(payload: payload)
   }
 }
-
-/// A row of the tab list in its cell: drawn smaller while pressed (D8), and
-/// as the split it would make while a drag over it would make one (D9).
-struct TabListCell<Content: View, Preview: View>: View {
-  let id: String
-  /// Whether a press draws it smaller.
-  let shrinks: Bool
-  let press: TabListPress
-  let dropState: TabListDropState
-  @ViewBuilder let content: Content
-  /// The split it would make, the dragged tab on the given side.
-  @ViewBuilder let preview: (SplitSide) -> Preview
-
-  var body: some View {
-    if let split = dropState.split, split.id == id {
-      preview(split.side)
-    } else {
-      content.scaleEffect(shrinks && press.id == id ? TabListPress.scale : 1)
-    }
-  }
-}
-

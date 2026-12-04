@@ -38,6 +38,10 @@ class IconButtonView: NSControl {
   var dimsWhenInactive = true {
     didSet { if dimsWhenInactive != oldValue { updateLook() } }
   }
+  /// Whether a background fades in under the pointer.
+  var hasHoverBackground = true {
+    didSet { if hasHoverBackground != oldValue { updateLook() } }
+  }
   /// Whether the window is key, as its owner tells it.
   var isWindowKey = true {
     didSet { if isWindowKey != oldValue { updateLook() } }
@@ -56,7 +60,7 @@ class IconButtonView: NSControl {
   var onClick: () -> Void = {}
 
   private let chrome = CALayer()
-  private let symbol = GlyphView()
+  private let symbol = SymbolView()
   /// What dims as a whole while disabled or pressed: the background and the
   /// glyph.
   private let content = ContentView()
@@ -147,7 +151,7 @@ class IconButtonView: NSControl {
   }
 
   private func updateChrome(animated: Bool) {
-    let opacity = Float(hover.isHovered && isEnabled ? Self.hoverOpacity : 0)
+    let opacity = Float(hover.isHovered && isEnabled && hasHoverBackground ? Self.hoverOpacity : 0)
     guard chrome.opacity != opacity else { return }
     CATransaction.begin()
     if animated {
@@ -202,7 +206,7 @@ class IconButtonView: NSControl {
     hover.update()
   }
 
-  private func hoverChanged(_ isHovered: Bool) {
+  func hoverChanged(_ isHovered: Bool) {
     updateChrome(animated: true)
     updateTooltip()
   }
@@ -282,36 +286,6 @@ class IconButtonView: NSControl {
   private final class ContentView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-  }
-}
-
-/// An SF Symbol in one colour, at its own size.
-private final class GlyphView: NSView {
-  var image: NSImage? {
-    didSet { needsDisplay = true }
-  }
-  var color = NSColor.secondaryLabelColor {
-    didSet { needsDisplay = true }
-  }
-
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  /// Centres the symbol on whole pixels, as SwiftUI does: by its alignment
-  /// rectangle's width, since a symbol's size is rounded up to whole points.
-  func place(in bounds: CGRect) {
-    guard let image else { return }
-    let scale = window?.backingScaleFactor ?? 2
-    let size = image.size
-    frame = CGRect(
-      x: (((bounds.width - image.alignmentRect.width) / 2) * scale).rounded() / scale,
-      y: (((bounds.height - size.height) / 2) * scale).rounded() / scale, width: size.width, height: size.height)
-  }
-
-  override func draw(_ dirtyRect: NSRect) {
-    guard let image else { return }
-    image.draw(in: bounds)
-    color.setFill()
-    bounds.fill(using: .sourceIn)
   }
 }
 

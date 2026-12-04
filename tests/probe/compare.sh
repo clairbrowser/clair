@@ -55,13 +55,22 @@ hover-pinClose    LD  hover_trailing clair.pinRow
 hover-folder      LD  hover clair.folderRow
 hover-split       LD  hover clair.splitChip.0 2
 hover-splitClose  LD  hover_trailing clair.splitChip.0 2
+hover-pinSplit    LDN hover clair.splitChip.0
+hover-removePins  LD  hover_trailing clair.splitRow
+hover-folderPin   LDN hover clair.pinRow 2
 hover-newTab      LD  hover clair.newTabRow
+hover-clear       LDN hover_clear
 press-hide        LD  press clair.hideSidebar
 press-reload      LD  press clair.reload
 press-downloads   LD  press clair.downloads
-press-tab         LD  press_row 4
+press-tab         LD  press_row clair.tabRow 4
 press-tabClose    LD  press_trailing clair.tabRow
 press-speaker     LD  press clair.tabSpeaker
+menu-tab          L   menu clair.tabRow
+menu-pin          L   menu clair.pinRow
+menu-folder       L   menu clair.folderRow
+menu-split        L   menu clair.splitChip.1 2
+menu-newTab       L   menu clair.newTabRow
 menu-new          LD  click_open clair.footerNew
 menu-more         LD  menu_more
 menu-topRow       N   click_open clair.topRowMenu
@@ -72,6 +81,31 @@ folder-closed     LD  folder_closed
 collapsed         LD  collapsed
 command-bar       LD  command_bar
 space-work        LD  space_work
+muted             LD  toggles clair.tabSpeaker
+pin-open          LD  with_pin 1 rest
+pin-open-hover    LD  with_pin 1 hover clair.pinRow
+pin-open-press    LD  with_pin 1 press_row clair.pinRow
+pin-away          LDN with_pin 1 away_from_pin rest
+pin-away-hover    LDN with_pin 1 away_from_pin hover clair.backToPinnedURL
+folder-open-tab   LD  with_pin 2 folder_closed
+folder-tab-hover  LD  with_pin 2 folder_closed_hover
+split-shown       LDN with_split rest
+split-hover       LD  with_split hover clair.splitChip.1 2
+split-press       LD  with_split press_row clair.splitChip.0 2
+pinSplit-shown    LD  with_pin_split rest
+pinSplit-hover    LDN with_pin_split hover clair.splitChip.0
+press-newTab      LD  press clair.newTabRow
+drop-line         LD  drop clair.tabRow 1 0 -16
+drop-line-folder  LD  drop clair.folderRow 1 0 12
+drop-band         LD  drop clair.folderRow 2 0 0
+drop-header       LD  drop clair.spaceHeader 1 0 0
+drop-split        LD  drop clair.tabRow 1 -60 0
+drop-split-after  LD  drop clair.tabRow 1 60 0
+drop-split-pin    LD  drop clair.pinRow 2 60 0
+peek              LD  with_peek rest
+peek-hover        LD  with_peek hover clair.tabRow 4
+incognito         L   incognito rest
+incognito-hover   L   incognito hover clair.tabRow
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
 toolbar-hide      LD  hover clair.hideSidebar
@@ -82,7 +116,11 @@ toolbar-controls  LD  hover clair.siteControls
 toolbar-split     LD  hover clair.splitButton
 toolbar-press     LD  press clair.hideSidebar
 toolbar-inactive  LD  inactive
-rename            LD  rename
+rename-pin        LD  rename clair.pinRow 3
+rename-folder     LD  rename clair.folderRow
+rename-split      LD  rename clair.splitChip.0 2
+rename-double     LD  rename_double clair.tabRow
+rename            LD  rename clair.tabRow 2
 EOF
 }
 
@@ -279,10 +317,10 @@ press_trailing() {
   probe "hover $x $y" "sleep 0.6" >/dev/null
   press_at "$tx" "$y"
 }
-# The `$1`th Today tab, pressed where it is; the press selects it.
+# A row that's shown already, pressed and released where it is.
 press_row() {
   local shots="$out/press"
-  find_spot clair.tabRow "$1"
+  find_spot "$@"
   rm -rf "$shots"
   probe "hover $x $y" "sleep 0.8" >/dev/null
   "$bin/drag" "shots:$shots:$strip" "$((wx + x))" "$((wy + y))" "$((wx + x))" "$((wy + y))" >/dev/null
@@ -293,6 +331,14 @@ press_row() {
 click_open() {
   find_spot "$@"
   probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" >/dev/null
+  shoot
+  probe "key escape" "sleep 0.5" >/dev/null
+  away
+}
+# The menu a right-click opens.
+menu() {
+  find_spot "$@"
+  probe "hover $x $y" "sleep 0.8" "rclick $x $y" "sleep 1" >/dev/null
   shoot
   probe "key escape" "sleep 0.5" >/dev/null
   away
@@ -333,7 +379,7 @@ toggles() {
 folder_closed() { toggles clair.folderRow; }
 collapsed() { toggles clair.spaceHeader; }
 rename() {
-  find_spot clair.tabRow 2
+  find_spot "$@"
   probe "rclick $x $y" "sleep 0.8" "menu Rename…" "sleep 0.8" >/dev/null
   shoot
   probe "key escape" "sleep 0.5" >/dev/null
@@ -353,6 +399,122 @@ space_work() {
   shoot
   find_spot clair.space.1
   probe "click $x $y" "sleep 1" >/dev/null
+  away
+}
+
+# Clear, which shows while the pointer is over the sidebar.
+hover_clear() {
+  find_spot clair.newTabRow
+  probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
+  hover clair.clearToday
+  tree
+}
+folder_closed_hover() {
+  find_spot clair.folderRow
+  probe "click $x $y" "sleep 1" >/dev/null
+  hover clair.folderRow
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+}
+# Shows the last Today tab, which the state began with, again.
+show_last_tab() {
+  find_spot clair.tabRow 4
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+}
+# Opens the `$1`th pinned tab, runs the rest of the line, and closes its page
+# again with its −.
+with_pin() {
+  local pin="$1"
+  find_spot clair.pinRow "$pin"
+  probe "click $x $y" "sleep 1.5" >/dev/null
+  away
+  tree
+  "${@:2}"
+  find_spot clair.pinRow "$pin"
+  probe "hover $x $y" "sleep 0.6" "click $tx $y" "sleep 1" >/dev/null
+  tree
+  show_last_tab
+}
+# Loads another page in the tab that's shown, and runs the rest of the line.
+load() {
+  probe "key l cmd" "sleep 0.8" "type localhost:8765/$1" "key return" "sleep 2" >/dev/null
+  away
+  tree
+}
+away_from_pin() { load "counter.html?away"; "$@"; }
+# Shows the Today split and runs the rest of the line.
+with_split() {
+  find_spot clair.splitChip.0 2
+  probe "click $x $y" "sleep 1.5" >/dev/null
+  away
+  tree
+  "$@"
+  show_last_tab
+}
+# Opens the pinned split, runs the rest of the line, and closes its pages.
+with_pin_split() {
+  find_spot clair.splitChip.0
+  probe "click $x $y" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+  find_spot clair.splitRow
+  probe "hover $x $y" "sleep 0.6" "click $tx $y" "sleep 1" >/dev/null
+  tree
+  show_last_tab
+}
+# Opens a Peek from the last Today tab, and runs the rest of the line.
+with_peek() {
+  load colour.html
+  probe "click 496 332 shift" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+}
+# Runs the rest of the line in an incognito window.
+incognito() {
+  probe "key n cmd,shift" "sleep 2.5" >/dev/null
+  place_window
+  away
+  tree
+  "$@"
+  probe "key w cmd,shift" "sleep 1.5" >/dev/null
+  place_window
+  away
+  tree
+}
+# The drag of the last Today tab over the `$2`th element with the identifier
+# `$1`, `$3` and `$4` points from its centre. It lets go where it began.
+drop() {
+  local shots="$out/press" fx fy
+  find_spot clair.tabRow 4
+  fx="$x" fy="$y"
+  find_spot "$1" "$2"
+  rm -rf "$shots"
+  probe "hover $fx $fy" "sleep 0.5" >/dev/null
+  # The lifted row trails the pointer, so it waits there a few times.
+  "$bin/drag" "shots:$shots:$strip" "$((wx + fx))" "$((wy + fy))" "$((wx + x + $3))" "$((wy + y + $4))" \
+    "$((wx + x + $3))" "$((wy + y + $4))" "$((wx + x + $3))" "$((wy + y + $4))" "$((wx + fx))" "$((wy + fy))" \
+    >/dev/null
+  set -- "$shots"/*.png
+  cp "$2" "$dir/$state.1.png"
+  cp "$3" "$dir/$state.2.png"
+  probe "sleep 0.8" >/dev/null
+  away
+  tree
+}
+# A double-click's field, with the caret where it clicked.
+rename_double() {
+  find_spot "$@"
+  "$bin/mouse" doubleclick "$((wx + x - 30))" "$((wy + y))"
+  sleep 1
+  shoot
+  probe "key escape" "sleep 0.5" >/dev/null
   away
 }
 
