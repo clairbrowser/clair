@@ -17,12 +17,25 @@ fail() {
   failures=$((failures + 1))
 }
 
-# fixture: an empty source folder, catalog and derived data folder.
+# fixture: an empty source folder, catalog and derived data folder, and a
+# project with English only.
 fixture() {
   rm -rf "$work/src" "$work/dd"
   mkdir -p "$work/src" "$work/dd/Build/Intermediates.noindex/ClairUI.build/Debug/ClairUI.build/Objects-normal/arm64"
   catalog '{}'
   strings_used
+  supported
+}
+
+# supported <language>...: the project's "supported" languages besides Base,
+# in project.xcproj's layout, trailing commas included.
+supported() {
+  local list='      "Base",\n' language
+  for language in "$@"; do
+    list+="      \"$language\",\n"
+  done
+  printf '{\n  "default-configuration": "Release",\n  "localizations": {\n    "development": "en",\n    "supported": [\n%b    ],\n  },\n  "files": [\n    "ClairUI/A.swift",\n  ],\n}\n' \
+    "$list" >"$work/project.xcproj"
 }
 
 # source <file> <text>: a Swift source file.
@@ -52,7 +65,7 @@ strings_used() {
 }
 
 run() {
-  "$script" --source "$work/src" --derived-data "$work/dd" "$@" >"$work/out" 2>&1
+  "$script" --source "$work/src" --derived-data "$work/dd" --project "$work/project.xcproj" "$@" >"$work/out" 2>&1
 }
 
 # expect <name> <exit> [<text the output has>]...
@@ -361,8 +374,66 @@ catalog '{
     }
   }'
 strings_used "Close Tab" "Tab menu item." "Copy Link" "Tab menu item."
+supported fr
 run
 expect "a string without a French translation passes" 0 $? "translatable"
+
+# translation-sync: "The merge gate rejects languages that don't ship".
+# french <language>...: a catalog whose "Close Tab" is translated into each
+# language, and whose "Copy Link" is translated into the first.
+french() {
+  local localizations="" language
+  for language in "$@"; do
+    [[ -z "$localizations" ]] || localizations+=","
+    localizations+="\"$language\" : { \"stringUnit\" : { \"state\" : \"translated\", \"value\" : \"Fermer\" } }"
+  done
+  catalog "{
+    \"Close Tab\" : {
+      \"comment\" : \"Tab menu item.\",
+      \"localizations\" : { $localizations }
+    },
+    \"Copy Link\" : {
+      \"comment\" : \"Tab menu item.\",
+      \"localizations\" : { \"$1\" : { \"stringUnit\" : { \"state\" : \"translated\", \"value\" : \"Copier\" } } }
+    }
+  }"
+  strings_used "Close Tab" "Tab menu item." "Copy Link" "Tab menu item."
+}
+
+# Scenario: A shipped language.
+fixture
+french fr
+supported fr
+run
+expect "a language in \"supported\" passes" 0 $? "translatable"
+
+# Scenario: A stale pull request brings back a removed language.
+fixture
+french de fr
+supported fr
+run
+expect "a language not in \"supported\" fails, naming it and its strings" 1 $? \
+  'language not shipped: de is in the catalog ("Close Tab", "Copy Link")' 'project.xcproj'
+if grep -q 'language not shipped: fr' "$work/out"; then
+  fail "a supported language beside it isn't named"
+else
+  pass "a supported language beside it isn't named"
+fi
+
+# English, the development language, needs no entry in "supported", as plural
+# forms in English show.
+fixture
+french en
+run
+expect "the development language passes without being in \"supported\"" 0 $? "translatable"
+
+# A project that can't be read.
+fixture
+catalog "$good_catalog"
+strings_used "Close Tab" "Tab menu item."
+printf '{ "localizations": \n' >"$work/project.xcproj"
+run
+expect "a project that can't be read fails" 1 $? "project.xcproj can't be read"
 
 # --write syncs the catalog, as an Xcode build does.
 fixture
@@ -381,6 +452,9 @@ run
 expect "derived data without ClairUI's strings exits 2" 2 $? "build ClairUI first"
 "$script" --bogus >"$work/out" 2>&1
 expect "an unknown argument exits 2" 2 $? "unknown argument"
+fixture
+run --project "$work/none.xcproj"
+expect "a missing project exits 2" 2 $? "no project"
 
 if ((failures > 0)); then
   echo "$failures test(s) failed"

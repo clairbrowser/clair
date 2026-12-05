@@ -33,3 +33,9 @@ Each script's test, `<name>.test.sh`, sits beside it and runs in the merge gate.
 | Script                      | Purpose                                                                                              | Run by                       |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `engine-update-status.sh`   | Follows the patch check on the engine update pull request: marks it ready or draft, and keeps its status comment. | [`.github/workflows/engine-update-status.yml`](../workflows/engine-update-status.yml) |
+
+## `crowdin/`
+
+| Script              | Purpose                                                                                                   | Run by                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `translation-pr.sh` | Keeps the one translation pull request in step with the latest Crowdin download: opens, rebuilds or closes it. | [`.github/workflows/crowdin.yml`](../workflows/crowdin.yml) |
