@@ -178,6 +178,11 @@ update_copy() {
   rm -rf "$dir/app" && mkdir -p "$dir/app" "$dir/new" "$dir/feed"
   ditto "$app" "$copy"
   /usr/libexec/PlistBuddy -c "Set :SUPublicEDKey $key" "$copy/Contents/Info.plist"
+  # Only a package marked non-official reads CLAIR_TEST_FEED_URL. The test
+  # copies are, but the mark is set again in case the app was packaged
+  # another way.
+  /usr/libexec/PlistBuddy -c "Delete :ClairNonOfficialPackage" "$copy/Contents/Info.plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :ClairNonOfficialPackage bool true" "$copy/Contents/Info.plist"
   codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$copy" 2>/dev/null ||
     die "couldn't sign the copy of the app"
   # The update is the same app with a newer version; made once, as zipping

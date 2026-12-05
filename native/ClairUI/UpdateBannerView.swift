@@ -362,6 +362,31 @@ private class PlainButtonView: NSView {
     bounds.contains(convert(event.locationInWindow, from: nil))
   }
 
+  // MARK: The keyboard
+
+  /// Full Keyboard Access reaches the button, as it reached SwiftUI's, and a
+  /// click doesn't focus it. Space presses it, as it does a SwiftUI button.
+  override var acceptsFirstResponder: Bool {
+    NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
+  }
+
+  /// The ring's corners: the button's own.
+  var focusCornerRadius: CGFloat { 5 }
+
+  override var focusRingMaskBounds: NSRect { bounds }
+
+  override func drawFocusRingMask() {
+    NSBezierPath(roundedRect: bounds, xRadius: focusCornerRadius, yRadius: focusCornerRadius).fill()
+  }
+
+  override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      onClick()
+    } else {
+      super.keyDown(with: event)
+    }
+  }
+
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .button }
   override func isAccessibilityEnabled() -> Bool { true }
@@ -566,6 +591,8 @@ private final class WaitingCardView: ElementView, BannerCard {
 /// colour animation (proposal).
 private final class RestartButton: PlainButtonView {
   static let height: CGFloat = 22
+
+  override var focusCornerRadius: CGFloat { 6 }
 
   private let fill = CALayer()
   private let text = CardText.label(

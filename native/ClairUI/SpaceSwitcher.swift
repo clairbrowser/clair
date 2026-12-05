@@ -151,6 +151,9 @@ final class SpaceSwitcherView: ElementView {
 
   /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`).
   private func drop(_ spaceID: SpaceID, at translation: CGFloat) {
+    // The order and the pitch from the same layout: an update may have
+    // changed the Spaces since the last one.
+    superview?.layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
     endDrag()
     guard let from = order.firstIndex(of: spaceID) else { return }
@@ -438,6 +441,28 @@ final class SpaceSwitcherItemView: NSView {
       onDrop(event.locationInWindow.x - start.x)
     } else if bounds.contains(convert(event.locationInWindow, from: nil)) {
       onClick()
+    }
+  }
+
+  // MARK: The keyboard
+
+  /// Full Keyboard Access reaches the item, as it reached SwiftUI's button,
+  /// and a click doesn't focus it.
+  override var acceptsFirstResponder: Bool {
+    item != nil && NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
+  }
+
+  override var focusRingMaskBounds: NSRect { bounds }
+
+  override func drawFocusRingMask() {
+    NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill()
+  }
+
+  override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      onClick()
+    } else {
+      super.keyDown(with: event)
     }
   }
 

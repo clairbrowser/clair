@@ -73,7 +73,8 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
   private let anchor = PopoverAnchor()
   private let line = CALayer()
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
-  private var popover: NSPopover?
+  /// The downloads list, while it shows.
+  private(set) var popover: NSPopover?
   /// Whether the switcher shows.
   private var showsSwitcher = false
 

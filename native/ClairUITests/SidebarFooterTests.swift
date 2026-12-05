@@ -112,13 +112,20 @@ struct SidebarFooterTests {
 
   @Test func theDownloadsButtonOpensTheList() throws {
     let button = try #require(view("clair.downloads") as? IconButtonView)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
     button.onClick()
+    settle()
     #expect(w.model.isDownloadsListOpen)
+    #expect(footer.popover?.isShown == true)
     // A click while it's open goes to the popover, which closes.
-    settle()
     #expect(button.ignoresClicks)
-    w.model.isDownloadsListOpen = false
+    footer.popover?.performClose(nil)
+    // After the popover's closing animation.
+    RunLoop.main.run(until: .now + 0.8)
     settle()
+    #expect(!w.model.isDownloadsListOpen)
+    #expect(footer.popover == nil)
     #expect(!button.ignoresClicks)
   }
 
