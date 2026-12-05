@@ -113,17 +113,7 @@ struct SidebarView: View {
   /// The height of what's above the favorites: the top row, the URL field,
   /// the extensions and the incognito badge.
   @State private var topHeight: CGFloat = 0
-  @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  /// Arc's line between a list that scrolls and what's below it: 1 pt across
-  /// the sidebar, about 4% black in Light Mode and 8% white in Dark Mode, as
-  /// measured. It sits above the update banner while one shows.
-  @ViewBuilder private var overflowLine: some View {
-    if model.tabListOverflows {
-      Rectangle().fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.04)).frame(height: 1)
-    }
-  }
 
   var body: some View {
     let favorites = FavoritesView.Section.of(model)
@@ -155,16 +145,13 @@ struct SidebarView: View {
         .frame(maxHeight: .infinity, alignment: .top)
       // The update banner's slot, between the list and the footer; its cards
       // open upward over the list (add-update-banners D4). Later in the stack,
-      // it draws above the list.
+      // it draws above the list. The line above it, or above the footer,
+      // shows while the list scrolls.
       if model.updateBanner.banner != .none {
-        UpdateBannerView(banner: model.updateBanner.banner, actions: actions)
-          .background(alignment: .top) { overflowLine }
-          .transition(UpdateBannerView.slotTransition(reduceMotion: reduceMotion))
+        UpdateBannerSlot(banner: model.updateBanner.banner, showsLine: model.tabListOverflows, actions: actions)
+          .transition(UpdateBannerSlot.transition(reduceMotion: reduceMotion))
       }
       SidebarFooter(model: model, actions: actions)
-        .overlay(alignment: .top) {
-          if model.updateBanner.banner == .none { overflowLine }
-        }
     }
     // The pill shows, and the complete card closes, by sliding down 15 pt and
     // fading (add-update-banners D5).
@@ -215,80 +202,6 @@ extension EnvironmentValues {
 /// How fast the sidebar's hover backgrounds and buttons fade (design D18).
 let sidebarHoverFade = Animation.easeOut(duration: 0.15)
 
-/// The sidebar's footer, as in Arc: a 50 pt band at the bottom of the sidebar,
-/// with the downloads button always where Arc has its library button and the
-/// plus menu at the other end, each 8 pt in from the side and 9 pt from the
-/// bottom.
-struct SidebarFooter: View {
-  @Bindable var model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-
-  var body: some View {
-    // While the New Space form shows, the footer shows only the Spaces and a
-    // dot for the new one, as in Arc.
-    let creating = model.newSpaceForm != nil
-    // The form's dot follows every Space's, even the only one's.
-    let items =
-      model.showsSpaces
-      ? SpacesLogic.switcherItems(
-        model.spaces.spaces, shown: model.shownSpaceID, includingOne: creating) : []
-    HStack(spacing: 0) {
-      DownloadsButton(progress: model.downloadProgress, hasUnseen: model.hasUnseenDownloads) {
-        model.isDownloadsListOpen.toggle()
-        if model.isDownloadsListOpen { actions?.downloadsListOpened() }
-      }
-      .anchorFrame(.downloads)
-      .popover(isPresented: $model.isDownloadsListOpen, arrowEdge: .trailing) {
-        DownloadsList(model: model, actions: actions)
-      }
-      .opacity(creating ? 0 : 1)
-      .allowsHitTesting(!creating)
-      // Arc's strip runs from 2 pt after the downloads button to 2 pt before
-      // the plus.
-      Spacer(minLength: 2)
-      if !items.isEmpty || (creating && model.showsSpaces) {
-        SpaceSwitcher(
-          items: creating ? items.map { $0.notCurrent } : items, showsNewSpaceDot: creating, actions: actions)
-        Spacer(minLength: 2)
-      }
-      // The plus menu (sidebar spec, "Plus menu"): Arc's also offers Easels,
-      // Boosts and Split View, which Clair hasn't.
-      IconMenu(
-        help: String(
-          localized: "New", bundle: #bundle,
-          comment: "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.")
-      ) {
-        ForEach(Array(SpacesLogic.plusMenu(showsSpaces: model.showsSpaces).enumerated()), id: \.offset) { _, item in
-          switch item {
-          case .newSpace:
-            Button(
-              String(
-                localized: "New Space…", bundle: #bundle,
-                comment: "Item in the sidebar's + menu. Starts making a new Space.")
-            ) { actions?.beginNewSpace() }
-          case .newFolder:
-            Button(
-              String(
-                localized: "New Folder", bundle: #bundle,
-                comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
-            ) { actions?.newFolder() }
-          case .divider: Divider()
-          case .newTab:
-            Button(NewTabRowView.title) { actions?.newTab() }.keyboardShortcut("t", modifiers: .command)
-          }
-        }
-      } label: {
-        SymbolGlyph(systemImage: "plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
-      }
-      .accessibilityIdentifier("clair.footerNew")
-      .opacity(creating ? 0 : 1)
-      .allowsHitTesting(!creating)
-    }
-    .padding(.horizontal, 8)
-    .frame(height: Metrics.Footer.height)
-  }
-}
-
 struct ExtensionIcon: View {
   let action: any ClairExtensionAction
   var size: CGFloat = 16
@@ -299,81 +212,6 @@ struct ExtensionIcon: View {
     } else {
       Image(systemName: "puzzlepiece").frame(width: size, height: size)
     }
-  }
-}
-
-/// The downloads button, 32 pt as in Arc's footer, with the running
-/// downloads' progress on the glyph's circle and a dot for unseen downloads.
-struct DownloadsButton: View {
-  let progress: Double?
-  let hasUnseen: Bool
-  let action: () -> Void
-
-  @Environment(\.isWindowKey) private var isWindowKey
-
-  var body: some View {
-    IconButton(
-      help: String(
-        localized: "Downloads", bundle: #bundle,
-        comment: "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads."),
-      action: action
-    ) {
-      glyph
-        .frame(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular)
-      .overlay(alignment: .topTrailing) {
-        if hasUnseen {
-          Circle().fill(Color.accentColor).frame(width: 7, height: 7).padding(2)
-        }
-      }
-    }
-    .accessibilityValue(
-      progress.map { Int($0 * 100).formatted(.percent) }
-        ?? (hasUnseen
-          ? String(
-            localized: "Downloads button: New", defaultValue: "New", bundle: #bundle,
-            comment: """
-              What VoiceOver reads for the sidebar's downloads button while it has unseen downloads: an \
-              adjective, the downloads being new.
-              """)
-          : ""))
-    .accessibilityIdentifier("clair.downloads")
-  }
-
-  @ViewBuilder private var glyph: some View {
-    if let progress {
-      if #available(macOS 26, *) {
-        // The symbol draws its own ring up to the progress (Variable Draw):
-        // the arrow in the button's grey, the ring in the accent colour.
-        Image(systemName: "arrow.down.circle", variableValue: progress)
-          .symbolRenderingMode(.palette)
-          .symbolVariableValueMode(.draw)
-          .font(Font(NSFont.systemFont(ofSize: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)))
-          .foregroundStyle(arrowColor, Color.accentColor)
-      } else {
-        // Variable Draw needs macOS 26, and the symbol has no variable
-        // layers before it, so macOS 15 draws the progress over the ring:
-        // 18 pt across with a stroke of about 1.75 pt.
-        footerGlyph
-          .overlay {
-            Circle()
-              .trim(from: 0, to: progress)
-              .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-              .rotationEffect(.degrees(-90))
-              .frame(width: Metrics.Footer.glyphSize - 1.75, height: Metrics.Footer.glyphSize - 1.75)
-          }
-      }
-    } else {
-      footerGlyph
-    }
-  }
-
-  private var footerGlyph: SymbolGlyph {
-    SymbolGlyph(systemImage: "arrow.down.circle", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
-  }
-
-  /// The palette replaces the button's grey, so the arrow dims itself.
-  private var arrowColor: Color {
-    Color(nsColor: isWindowKey ? .secondaryLabelColor : .tertiaryLabelColor)
   }
 }
 

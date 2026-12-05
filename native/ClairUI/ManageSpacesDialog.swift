@@ -401,3 +401,38 @@ struct ManageSpacesRow: View {
         """)
   }
 }
+
+/// The drag that reorders Spaces in Manage Spaces: the dragged one follows
+/// the pointer along `axis`, and is moved to the slot it's dropped on
+/// (`SpacesLogic.dragTarget`).
+@MainActor
+enum SpaceReorderDrag {
+  /// - Parameters:
+  ///   - order: every Space, as laid out, `pitch` apart.
+  ///   - dragged: the Space being dragged, for the view to offset by `offset`.
+  ///   - move: called once, at the drop, when the Space lands on another slot.
+  static func gesture(
+    for spaceID: SpaceID, in order: [SpaceID], along axis: Axis, pitch: CGFloat,
+    dragged: Binding<SpaceID?>, offset: Binding<CGFloat>, move: @escaping (SpaceID, Int) -> Void
+  ) -> some Gesture {
+    func distance(_ value: DragGesture.Value) -> CGFloat {
+      axis == .horizontal ? value.translation.width : value.translation.height
+    }
+    return DragGesture(minimumDistance: 4)
+      .onChanged { value in
+        dragged.wrappedValue = spaceID
+        offset.wrappedValue = distance(value)
+      }
+      .onEnded { value in
+        if let from = order.firstIndex(of: spaceID) {
+          let to = SpacesLogic.dragTarget(
+            from: from, translation: distance(value), pitch: pitch, count: order.count)
+          if to != from {
+            move(spaceID, to)
+          }
+        }
+        dragged.wrappedValue = nil
+        offset.wrappedValue = 0
+      }
+  }
+}

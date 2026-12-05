@@ -1,5 +1,6 @@
 #!/bin/bash
-# Starts or stops the probe's web server (server.py) in the background.
+# Starts or stops the probe's web server (server.py) in the background. It
+# serves $work/update/feed as /feed/, for sidebar-state.sh --update waiting.
 #
 #   serve.sh start [port]   default port 8765
 #   serve.sh stop
@@ -24,7 +25,8 @@ case "${1-}" in
     stop
     mkdir -p "$work"
     # -I: run isolated from the current directory and the user's site packages.
-    nohup python3 -I "$probe_dir/server.py" "$port" >"$work/server.log" 2>&1 &
+    mkdir -p "$work/update/feed"
+    nohup python3 -I "$probe_dir/server.py" "$port" "$work/update/feed" >"$work/server.log" 2>&1 &
     echo $! >"$pidfile"
     for _ in 1 2 3 4 5 6 7 8 9 10; do
       if curl -fs -o /dev/null "http://127.0.0.1:$port/colour.html"; then

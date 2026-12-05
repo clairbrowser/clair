@@ -172,6 +172,9 @@ These come from the add-peek change (its design.md has the numbers):
 - **Load timing.** `/slow-links` links to pages the server sends after 200 ms
   to 3 s. Record the toolbar while Shift+clicking one, and `measure match`
   each frame between a reload frame and a stop frame to time the button.
+- **Downloads.** `/download?bytes=N&hold=S` sends a text file of N bytes to
+  download: half of it, then the rest S seconds later, so a download can be
+  held at 50%.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
@@ -200,9 +203,10 @@ hour and three quarters, `--keep-base` about half that.
   function beside the others. Each ends as it began, with the pointer away.
   A state named `top-…` captures the window's top, as the toolbar's states
   do: the page headers of a split, and the top row without the tab rows,
-  whose spinners turn while a page loads. `relaunched <option>` runs a state
-  in Clair launched with one of `sidebar-state.sh`'s options, such as
-  `--extensions`, and the state after it relaunches Clair as it was.
+  whose spinners turn while a page loads. `relaunched <options>` runs a state
+  in Clair launched with `sidebar-state.sh`'s options, joined by commas, such
+  as `--extensions` or `--spaces,3`, and the state after it relaunches Clair
+  as it was.
 - **A pixel may differ by 2 of 255** between two captures of the same thing,
   which the tool allows. What blinks, such as a caret, is captured twice.
 - **The drop states** (`drop-…`) hold a dragged row over a place and let go
@@ -226,6 +230,20 @@ hour and three quarters, `--keep-base` about half that.
   makes `http://insecure.test:8765/` the page server, a page Clair marks not
   secure (localhost counts as secure); Chromium then shows a bar about the
   switch above every page, which is why only the states that need it use it.
+  `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
+  third on they have no icon, so their switcher items are dots.
+  `--many-tabs` adds twelve Today tabs, so the list scrolls and the line
+  above the footer shows. `--download running` starts a download that the
+  page server holds at 50%, and `--download done` one that has finished and
+  that no one has looked at yet; downloads go to `build/probe/downloads/`.
+  `--update complete` shows the "Update Complete!" card, by saying an older
+  version ran last. `--update waiting` shows the pill of an update that
+  waits to install. That update is real: it needs `--app`, and launches a
+  copy of that app under `build/probe/update/` that trusts the test-only key
+  (`tests/runtime/update-key/`) and reads a test feed from the page server
+  (`CLAIR_TEST_FEED_URL`). Sparkle downloads and unpacks the update, a copy
+  of the app with a newer version, which takes up to a minute. Quitting the
+  copy installs that update into the copy, never into the app itself.
 - **Sound** goes to no device (`--disable-audio-output`): a real one makes
   macOS ask whether Clair may use the microphone, for each new build. A tab
   that never showed loads no sound, so the state shows it once.

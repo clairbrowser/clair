@@ -2,10 +2,16 @@
 """The probe's web server (tests/probe/README.md): the pages in pages/, plus
 responses delayed on purpose, for timing a browser's loading UI.
 
-    server.py <port>
+    server.py <port> [feed dir]
 
     GET /slow?ms=N     a small page, sent after N ms
     GET /slow-links    a coloured page of links to /slow, from 200 ms to 3 s
+    GET /download?bytes=N&hold=S
+                       a text file to download, N bytes: half of it, then
+                       after S seconds the rest, so a download can be held
+                       at 50% (at most 10 MB and an hour)
+    GET /feed/<file>   a file of the feed dir, such as a test appcast and its
+                       update (sidebar-state.sh --update waiting)
 
 It listens on 127.0.0.1 only. Pages served from localhost that link to
 127.0.0.1 (or the reverse) are cross-origin, which esc.html's iframe cases use.
@@ -13,11 +19,13 @@ It listens on 127.0.0.1 only. Pages served from localhost that link to
 
 import http.server
 import os
+import shutil
 import sys
 import time
 import urllib.parse
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pages")
+FEED = None
 DELAYS = [200, 400, 600, 800, 1000, 1500, 3000]
 
 
@@ -44,6 +52,42 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "a{display:block;margin:40px 200px;background:#fd6;width:max-content;padding:6px;color:#000}"
                 "</style>" + links
             )
+        elif url.path == "/download":
+            query = urllib.parse.parse_qs(url.query)
+            try:
+                size = max(2, min(10_000_000, int(query.get("bytes", ["1000"])[0])))
+                hold = max(0, min(3600, int(query.get("hold", ["0"])[0])))
+            except ValueError:
+                size, hold = 1000, 0
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Disposition", 'attachment; filename="probe-download.txt"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            try:
+                self.wfile.write(b"x" * (size // 2))
+                self.wfile.flush()
+                time.sleep(hold)
+                self.wfile.write(b"x" * (size - size // 2))
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+        elif url.path.startswith("/feed/") and FEED:
+            name = os.path.basename(url.path)
+            path = os.path.join(FEED, name)
+            if not name or not os.path.isfile(path):
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/xml" if name.endswith(".xml") else "application/zip")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(os.path.getsize(path)))
+            self.end_headers()
+            with open(path, "rb") as file:
+                try:
+                    shutil.copyfileobj(file, self.wfile)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
         else:
             super().do_GET()
 
@@ -67,6 +111,8 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not sys.argv[1].isdigit():
-        sys.exit("usage: server.py <port>")
+    if len(sys.argv) not in (2, 3) or not sys.argv[1].isdigit():
+        sys.exit("usage: server.py <port> [feed dir]")
+    if len(sys.argv) == 3:
+        FEED = os.path.abspath(sys.argv[2])
     Server(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()

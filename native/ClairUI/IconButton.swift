@@ -5,8 +5,7 @@
 import AppKit
 import SwiftUI
 
-/// `IconButtonView` for the SwiftUI views that still use it: the sidebar's
-/// footer, until its phase of migrate-sidebar-to-appkit, and the page toolbar
+/// `IconButtonView` for the SwiftUI views that still use it: the page toolbar
 /// (`PageToolbar.swift`) and the Site Control Center. With `historyMenu`, it's
 /// a `HistoryButtonView`, back or forward.
 struct IconButton<Label: View>: View {
@@ -98,8 +97,8 @@ private struct IconButtonWrapper<Label: View>: NSViewRepresentable {
   }
 }
 
-/// `IconMenuButtonView` for the SwiftUI views that still use it: the footer,
-/// until its phase of migrate-sidebar-to-appkit, and the Site Control Center.
+/// `IconMenuButtonView` for the SwiftUI views that still use it: the Site
+/// Control Center.
 struct IconMenu<Content: View, Label: View>: View {
   let help: String
   var size: CGFloat = Metrics.IconButton.regular
