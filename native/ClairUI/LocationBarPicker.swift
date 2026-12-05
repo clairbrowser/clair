@@ -132,11 +132,11 @@ struct LayoutThumbnail: View {
   /// The top row's toggle, back, forward and reload, and the URL field, at
   /// the sidebar's own places.
   private func sidebarControls(width: CGFloat, controls: WindowControlsMetrics) -> some View {
-    let pitch = 32 + TopRow.gap
-    let reloadX = width - TopRow.trailing - 16
+    let pitch = 32 + TopRowView.gap
+    let reloadX = width - TopRowView.trailing - 16
     let y = controls.centreY
     return ZStack(alignment: .topLeading) {
-      glyph("sidebar.left", at: CGPoint(x: TopRow.hideSidebarX(width: width, controls: controls) + 16, y: y))
+      glyph("sidebar.left", at: CGPoint(x: TopRowView.hideSidebarX(width: width, controls: controls) + 16, y: y))
       glyph("arrow.left", at: CGPoint(x: reloadX - 2 * pitch, y: y))
       glyph("arrow.right", at: CGPoint(x: reloadX - pitch, y: y))
       glyph("arrow.clockwise", at: CGPoint(x: reloadX, y: y))

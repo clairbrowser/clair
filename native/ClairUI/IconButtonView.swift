@@ -12,7 +12,8 @@ class IconButtonView: NSControl {
   /// What the button shows, in its middle.
   enum Glyph: Equatable {
     case symbol(String, size: CGFloat, weight: NSFont.Weight)
-    /// A view that draws itself and takes no events.
+    /// A view that draws itself and takes no events. One that's a
+    /// `TintedGlyph` is told the button's grey.
     case view(NSView)
   }
 
@@ -42,6 +43,11 @@ class IconButtonView: NSControl {
   var hasHoverBackground = true {
     didSet { if hasHoverBackground != oldValue { updateLook() } }
   }
+  /// Whether the whole button dims while pressed. A subclass that dims only
+  /// part of it does so itself.
+  var dimsWhenPressed = true {
+    didSet { if dimsWhenPressed != oldValue { updateLook() } }
+  }
   /// Whether the window is key, as its owner tells it.
   var isWindowKey = true {
     didSet { if isWindowKey != oldValue { updateLook() } }
@@ -58,6 +64,9 @@ class IconButtonView: NSControl {
     didSet { if shortcut != oldValue { updateTooltip() } }
   }
   var onClick: () -> Void = {}
+  /// Whether clicks pass through the button, as SwiftUI's
+  /// `allowsHitTesting(false)`, while it looks as it does.
+  var ignoresClicks = false
 
   private let chrome = CALayer()
   private let symbol = SymbolView()
@@ -118,6 +127,9 @@ class IconButtonView: NSControl {
     isEnabled && (isWindowKey || !dimsWhenInactive) ? .secondaryLabelColor : .tertiaryLabelColor
   }
 
+  /// The glyph's colour: `foreground`, or the grey.
+  var glyphColor: NSColor { foreground ?? grey }
+
   private func updateGlyph(from old: Glyph?) {
     if case .view(let view)? = old { view.removeFromSuperview() }
     switch glyph {
@@ -130,12 +142,13 @@ class IconButtonView: NSControl {
       view.frame = content.bounds
       view.autoresizingMask = [.width, .height]
       content.addSubview(view)
+      (view as? TintedGlyph)?.tint = glyphColor
     }
     needsLayout = true
   }
 
   private func updateLook() {
-    content.alphaValue = (isEnabled ? 1 : Self.disabledOpacity) * (isPressed ? Self.pressedOpacity : 1)
+    content.alphaValue = (isEnabled ? 1 : Self.disabledOpacity) * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
     updateColors()
     updateChrome(animated: false)
   }
@@ -147,7 +160,8 @@ class IconButtonView: NSControl {
       chrome.backgroundColor = NSColor.labelColor.cgColor
       CATransaction.commit()
     }
-    symbol.color = foreground ?? grey
+    symbol.color = glyphColor
+    if case .view(let view as TintedGlyph) = glyph { view.tint = glyphColor }
   }
 
   private func updateChrome(animated: Bool) {
@@ -219,7 +233,7 @@ class IconButtonView: NSControl {
 
   /// A disabled button takes no clicks: what's behind it does.
   override func hitTest(_ point: NSPoint) -> NSView? {
-    isEnabled && super.hitTest(point) != nil ? self : nil
+    isEnabled && !ignoresClicks && super.hitTest(point) != nil ? self : nil
   }
 
   /// A click acts in a window that isn't key too, as a SwiftUI button's.
@@ -287,6 +301,12 @@ class IconButtonView: NSControl {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
+}
+
+/// A glyph view that takes its button's colour.
+@MainActor
+protocol TintedGlyph: NSView {
+  var tint: NSColor { get set }
 }
 
 /// A pull-down menu in the icon buttons' style: the same hover background,

@@ -55,7 +55,7 @@ enum TitleBarDoubleClickAction {
 /// the card and the sidebar's top row. The title bar is transparent, so
 /// AppKit leaves double-clicks there alone; this view moves the window on a
 /// press and calls `onDoubleClick` on a double-click.
-final class TitleBarAreaView: NSView {
+class TitleBarAreaView: NSView {
   var onDoubleClick: () -> Void = {}
 
   /// Moves the window itself rather than letting AppKit's title bar do it,
@@ -75,7 +75,8 @@ final class TitleBarAreaView: NSView {
   }
 }
 
-/// `TitleBarAreaView` for SwiftUI.
+/// `TitleBarAreaView` for the page toolbar (`PageToolbar.swift`), until it's
+/// rewritten in AppKit.
 struct TitleBarArea: NSViewRepresentable {
   var onDoubleClick: () -> Void
 

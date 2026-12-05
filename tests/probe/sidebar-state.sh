@@ -4,6 +4,7 @@
 # be compared (tests/probe/README.md, migrate-sidebar-to-appkit D23).
 #
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
+#                    [--extensions] [--insecure-host]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -14,7 +15,12 @@
 # --app launches a packaged Clair instead of packaging the checkout's, and
 # --width with a sidebar that wide. --favorites gives the profile 0 to 9
 # favorites in place of two: the third is a split. With none, the "Drag to add
-# Favorites" box shows, unless --no-hint dismissed it. It changes Clair's preferences (the
+# Favorites" box shows, unless --no-hint dismissed it. --extensions loads two
+# test extensions, pinned: extensions/icon-badge, with a drawn icon and a
+# coloured badge, and the runtime suite's popup-badge, with no icon and the
+# default badge. --insecure-host makes http://insecure.test:8765/ the page
+# server too, for a page Clair marks not secure (localhost counts as secure);
+# Chromium then warns about the switch above every page. It changes Clair's preferences (the
 # toolbar, the sidebar's width, the collapsed Spaces, the caret's blinking),
 # which compare.sh puts back, and it quits the test copy that's running.
 
@@ -25,13 +31,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1
+width=228 favorites=2 hint=1 extensions=""
 while (($# > 0)); do
   case "$1" in
     --app) launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
     --width) width="${2-}"; shift 2 || die "--width needs a number" ;;
     --favorites) favorites="${2-}"; shift 2 || die "--favorites needs a number" ;;
     --no-hint) hint=""; shift ;;
+    --extensions) extensions=1; shift ;;
+    --insecure-host) launch+=(--flag "--host-resolver-rules=MAP insecure.test 127.0.0.1"); shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
@@ -80,10 +88,27 @@ favorite_tiles() {
   for ((n = 0; n < favorites; n++)); do echo "${tiles[$n]}"; done
 }
 
+# The extensions, by their IDs: Chromium names an unpacked
+# extension after its folder's full path, as letters a to p for the hex digits
+# of the path's SHA-256.
+extension_id() {
+  printf '%s' "$1" | shasum -a 256 | cut -c1-32 | tr 0-9a-f a-p
+}
+pinned=""
+if [[ -n "$extensions" ]]; then
+  paths=()
+  for folder in "$probe_dir/extensions/icon-badge" "$root/tests/runtime/extensions/popup-badge"; do
+    paths+=("$(cd "$folder" && pwd -P)")
+    pinned="$pinned${pinned:+,}\"$(extension_id "${paths[${#paths[@]} - 1]}")\""
+  done
+  launch+=(--flag "--load-extension=$(IFS=,; echo "${paths[*]}")")
+fi
+
 profile="$work/profile"
 rm -rf "$profile"
 mkdir -p "$profile/Default"
-echo '{"search":{"suggest_enabled":false}}' >"$profile/Default/Preferences"
+echo "{\"search\":{\"suggest_enabled\":false},\"extensions\":{\"pinned_extensions\":[$pinned]}}" \
+  >"$profile/Default/Preferences"
 cat >"$profile/Local State" <<JSON
 {"profile": {"info_cache": {"Default": {"name": "Personal"}}},
  "clair": {
@@ -152,5 +177,6 @@ shows "'Counter one'" "'Clair favicon test page'" "'Renamed tab'" "'Counter pane
 click "Probe audio"
 shows clair.tabSpeaker
 click "Counter one"
+[[ -z "$extensions" ]] || shows "'Probe icon and badge'" "'3 badges for this page'"
 # The pointer rests on the page, over nothing that reacts to it.
 probe "hover 700 600" "sleep 1.5" >/dev/null

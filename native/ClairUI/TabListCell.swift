@@ -309,10 +309,74 @@ final class PillView: NSView {
   }
 }
 
+/// A rounded fill that fades from one colour to the next, as SwiftUI's
+/// hover fills do with `sidebarHoverFade`.
+final class FadingFillView: NSView {
+  private let fill = CALayer()
+  private var color: NSColor?
+
+  init(cornerRadius: CGFloat) {
+    super.init(frame: .zero)
+    wantsLayer = true
+    fill.cornerRadius = cornerRadius
+    fill.cornerCurve = .continuous
+    layer?.addSublayer(fill)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Shows `color`, fading to it over `IconButtonView.hoverFade` when
+  /// `animated`.
+  func show(_ color: NSColor, animated: Bool) {
+    self.color = color
+    CATransaction.begin()
+    if animated {
+      CATransaction.setAnimationDuration(IconButtonView.hoverFade)
+      CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+    } else {
+      CATransaction.setDisableActions(true)
+    }
+    effectiveAppearance.performAsCurrentDrawingAppearance { fill.backgroundColor = color.cgColor }
+    CATransaction.commit()
+  }
+
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fill.frame = bounds
+    CATransaction.commit()
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    if let color { show(color, animated: false) }
+  }
+}
+
 extension NSView {
   /// `value` on a whole pixel, as SwiftUI places views.
   func pixel(_ value: CGFloat) -> CGFloat {
     let scale = window?.backingScaleFactor ?? 2
     return (value * scale).rounded() / scale
+  }
+
+  /// `rect`, in the view's flipped coordinates, with its edges on the
+  /// window's pixels, as SwiftUI places views (`FavoriteTileView.onPixel`).
+  func onPixels(_ rect: CGRect) -> CGRect {
+    let scale = window?.backingScaleFactor ?? 2
+    let corner = convert(NSPoint.zero, to: nil)
+    let top = (window?.frame.height ?? 0) - corner.y
+    func x(_ value: CGFloat) -> CGFloat { FavoriteTileView.onPixel(value, offset: corner.x, scale: scale) }
+    func y(_ value: CGFloat) -> CGFloat { FavoriteTileView.onPixel(value, offset: top, scale: scale) }
+    return CGRect(x: x(rect.minX), y: y(rect.minY), width: x(rect.maxX) - x(rect.minX), height: y(rect.maxY) - y(rect.minY))
   }
 }

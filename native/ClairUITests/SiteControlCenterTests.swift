@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 import Testing
 
 @testable import ClairUI
@@ -63,14 +62,14 @@ struct PinnedExtensionsGridTests {
   }
 
   @Test(arguments: [(CGFloat(212), CGFloat(64)), (CGFloat(171), CGFloat(100))])
-  func theLayoutReportsItsRowsHeight(width: CGFloat, height: CGFloat) {
-    let layout = PinnedExtensionsLayout {
-      ForEach(0..<10, id: \.self) { _ in Color.clear }
-    }
-    let host = NSHostingController(rootView: layout)
-    let size = host.sizeThatFits(in: CGSize(width: width, height: 1000))
-    #expect(size.width == width)
-    #expect(size.height == height)
+  func theRowReportsItsRowsHeight(width: CGFloat, height: CGFloat) {
+    #expect(PinnedExtensionsView.height(count: 10, width: width) == height)
+    let row = PinnedExtensionsView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+    row.show((0..<10).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)") })
+    row.layoutSubtreeIfNeeded()
+    #expect(row.tiles.count == 10)
+    #expect(row.tiles.map(\.frame.maxY).max() == height)
+    #expect(row.tiles.map(\.frame.maxX).max() == width)
   }
 }
 

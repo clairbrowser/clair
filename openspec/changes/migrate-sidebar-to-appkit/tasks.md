@@ -93,14 +93,14 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 - [x] 11.1 Write the tiles, the split tile, the "Drag to add Favorites" box and the drop zone as AppKit views, in a view laid out as `FavoritesLayout` (D19). Verify with `compare.sh` with one, two, five and nine favorites, a selected one, one with a Peek badge, the box, and none.
 - [x] 11.2 Make the favorites' view the drag source and destination (D19): tiles making room, a row shown as its tile, a tile dragged out to the list and the header, the zone opening above the header with its overshoot, and the zone closing when the drag ends. Remove `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger`, `DraggedTile` and, with phase 3 merged so that every sidebar drag starts in AppKit, the poll of the mouse button. Verify by hand that the zone closes when a row's drag and a tile's drag end anywhere, dropped or cancelled, and against `show-favorites-drop-zone`'s `arc-reference/` and this change's `favorites-overshoot.jpg`, and that the favorites' runtime tests pass locally.
 - [x] 11.3 Delete `FavoritesGrid`'s, `FavoriteTile`'s and `FavoritesHintBox`'s SwiftUI, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of them referenced.
-- [ ] 11.4 Close the phase, as 8.6.
+- [x] 11.4 Close the phase, as 8.6.
 
 ## 12. Phase 6: the top row, the URL field and the extensions
 
-- [ ] 12.1 Write the top row (D20): the sidebar toggle, back and forward with their history menus, reload and stop with its hover, over `TitleBarAreaView`. Verify with `compare.sh` with back and forward enabled and not, while loading, and with a split shown.
-- [ ] 12.2 Write the URL field (D20): the host, the placeholder, the not-secure mark, its buttons fading in with the sidebar's hover, its menus, and the click that opens the command bar; and make `URLField` a wrapper around it for `PageToolbar`. Verify with `compare.sh` with the toolbar off and on, hovered and not, on a page, a new tab and an insecure page.
-- [ ] 12.3 Write the pinned extensions' row and the extension button, with badges and menus, and the incognito badge; make `ToolbarExtensionButton` and `SplitButton` wrappers for `PageToolbar`. Verify with `compare.sh` with pinned extensions in the sidebar and in the toolbar, and in an incognito window.
-- [ ] 12.4 Delete the SwiftUI these replace, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of it referenced, and that the toolbar's runtime tests pass locally.
+- [x] 12.1 Write the top row (D20): the sidebar toggle, back and forward with their history menus, reload and stop with its hover, over `TitleBarAreaView`. Verify with `compare.sh` with back and forward enabled and not, while loading, and with a split shown.
+- [x] 12.2 Write the URL field (D20): the host, the placeholder, the not-secure mark, its buttons fading in with the sidebar's hover, its menus, and the click that opens the command bar; and share the permission indicators with `PageToolbar`, which draws its own host and never showed `URLField` (D20, as built). Verify with `compare.sh` with the toolbar off and on, hovered and not, on a page, a new tab and an insecure page.
+- [x] 12.3 Write the pinned extensions' row and the extension button, with badges and menus, and the incognito badge; make `ToolbarExtensionButton` and `SplitButton` wrappers for `PageToolbar`. Verify with `compare.sh` with pinned extensions in the sidebar and in the toolbar, and in an incognito window.
+- [x] 12.4 Delete the SwiftUI these replace, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of it referenced, and that the toolbar's runtime tests pass locally.
 - [ ] 12.5 Close the phase, as 8.6.
 
 ## 13. Phase 7: the footer and the update banner
