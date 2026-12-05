@@ -373,6 +373,7 @@ The top row's empty space stays the window's title bar: `TitleBarAreaView` is al
 - **A view that starts hidden needs its hover tracked again when it's shown:** the not-secure lock showed no tooltip until it did, in `viewDidUnhide`, as the icon buttons do.
 - **AppKit lists a popover in the accessibility tree under the view it hangs from,** if that view is an element, and otherwise at the end of the nearest one around it. The Site Control Center hangs from a view after the field's buttons that's an element while it shows, so it's listed where SwiftUI listed it.
 - **An open menu is its button's child in the accessibility tree:** the history menus, the split button's and an extension's, where SwiftUI's catchers listed them elsewhere.
+- **`docs/native-window.md` names none of these views:** since #343 the page no longer lists each feature's files, so the phase left it as it is.
 - **The reload glyph in a split's pane headers** is now a `SymbolView` in the button, as every other glyph is, not a hosted SwiftUI view that rounds to whole pixels on its own. In every window size tried, the panes' headers started on whole points, where both drew it in the same place.
 
 ### D21. The footer and the update banner
