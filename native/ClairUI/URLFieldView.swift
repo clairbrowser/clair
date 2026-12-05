@@ -427,11 +427,12 @@ final class URLFieldView: NSView, NSPopoverDelegate {
 
   /// Clears the model's flag on the next turn of the run loop, outside the
   /// layout or teardown that closed the popover, unless the toolbar holds
-  /// the Site Control Center by then.
+  /// the Site Control Center by then, or the field has shown it again
+  /// meanwhile from the same flag.
   private func acknowledgeClosed() {
-    RunLoop.main.perform(inModes: [.common]) { [weak model] in
+    RunLoop.main.perform(inModes: [.common]) { [weak self, weak model] in
       MainActor.assumeIsolated {
-        guard let model, model.isSiteControlCenterOpen, model.bubblesInSidebar else { return }
+        guard self?.popover == nil, let model, model.isSiteControlCenterOpen, model.bubblesInSidebar else { return }
         model.isSiteControlCenterOpen = false
       }
     }
