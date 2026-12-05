@@ -13,7 +13,7 @@ Tasks marked **(owner)** need the repository owner, because they are a visual ju
 - [x] 2.2 Add `resources/icon/AppIcon.appiconset/` (design D3): its `Contents.json` and the ten PNGs, rendered by `scripts/assets/render-icon-images.sh` from the five drawings as `resources/icon/app-icon-images.txt` lists them, with the script's test covering the icon set. Verify that `scripts/assets/render-icon-images.test.sh` passes and that each PNG's pixel size is the one its `Contents.json` entry names.
 - [x] 2.3 Try a drawn shadow under the tile for macOS 15 (design's open question): render the icon set with and without it and ask `NSWorkspace` for a test bundle's icon at 16, 32, 128 and 512 px on macOS 26 or later. Verify that the version kept shows no grey tile at any of those sizes, and record the outcome in `design.md` in place of the open question.
 - [x] 2.4 Rewrite `resources/icon/README.md` for the cabbit: what the mark is, the files and what makes each, how to change the drawing or the background colours and regenerate, and how to check the compiled icon. Verify that every command in it runs as written from the repository root.
-- [ ] 2.5 **(owner)** Reword the scope paragraph of `resources/icon/LICENSE` for the icon set, the drawings and `make_icon.py`. Verify that it names no file that no longer exists.
+- [x] 2.5 **(owner)** Reword the scope paragraph of `resources/icon/LICENSE` for the icon set, the drawings and `make_icon.py`. Verify that it names no file that no longer exists.
 
 ## 3. Build steps
 
