@@ -418,17 +418,20 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     if !handingOver { acknowledgeClosed() }
   }
 
+  /// The person closed it: the window learns at once, so that no refresh of
+  /// the field shows it again from the same request.
   func popoverDidClose(_ notification: Notification) {
     guard let closed = notification.object as? NSPopover, closed === popover else { return }
     popover = nil
     anchor.popover = nil
-    acknowledgeClosed()
+    if model.isSiteControlCenterOpen && model.bubblesInSidebar { model.isSiteControlCenterOpen = false }
   }
 
-  /// Clears the model's flag on the next turn of the run loop, outside the
-  /// layout or teardown that closed the popover, unless the toolbar holds
-  /// the Site Control Center by then, or the field has shown it again
-  /// meanwhile from the same flag.
+  /// After the field went away: clears the model's flag on the next turn of
+  /// the run loop, outside the layout or teardown that closed the popover,
+  /// unless the toolbar holds the Site Control Center by then, or the field,
+  /// shown again meanwhile, has shown it again too. A hidden field or one
+  /// out of its window shows nothing in between.
   private func acknowledgeClosed() {
     RunLoop.main.perform(inModes: [.common]) { [weak self, weak model] in
       MainActor.assumeIsolated {
