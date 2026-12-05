@@ -285,6 +285,12 @@ class IconButtonView: NSControl {
   override func isAccessibilityEnabled() -> Bool { isEnabled }
   override func accessibilityChildren() -> [Any]? { [] }
 
+  /// The button itself, wherever on it. A control's default asks its cell,
+  /// and this one has none, so it answered nothing: VoiceOver and XCUITest,
+  /// which ask what's under a point, then missed the button. While the
+  /// sidebar was a SwiftUI hosting view, that view answered for it.
+  nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+
   /// The button's own frame: a control's default is a point larger each side.
   override func accessibilityFrame() -> NSRect {
     window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero

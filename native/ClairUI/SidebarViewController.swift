@@ -10,9 +10,12 @@ import ClairHost
 @MainActor
 final class SidebarViewController: NSViewController {
   let model: BrowserWindowModel
+  /// The sidebar's root, which is the controller's view.
+  let sidebarView: SidebarRootView
 
   init(model: BrowserWindowModel) {
     self.model = model
+    sidebarView = SidebarRootView(model: model)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -20,12 +23,7 @@ final class SidebarViewController: NSViewController {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override func loadView() {
-    view = SidebarRootView(model: model)
-  }
-
-  var sidebarView: SidebarRootView {
-    // swiftlint:disable:next force_cast
-    view as! SidebarRootView
+    view = sidebarView
   }
 
   /// Builds the sidebar's sections, which act through `actions`: the window
