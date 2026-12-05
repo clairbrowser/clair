@@ -502,7 +502,7 @@ struct SplitWindowTests {
   @Test func theSplitButtonsMenuHasAHeadingAndItsTabs() {
     var chosen: SplitLogic.MenuEntry?
     let entries = SplitLogic.singlePageMenu(shown: docs.tabID, today: browser.tabs)
-    let menu = SplitButton.menu(entries, icon: { _ in nil }) { chosen = $0 }
+    let menu = SplitButtonView.menu(entries, icon: { _ in nil }) { chosen = $0 }
     #expect(menu.items.map(\.title) == ["Split with Tab", "Mail", "", "New Tab"])
     #expect(menu.items[0].isSectionHeader)
     // A page without a favicon shows the globe.
@@ -513,7 +513,7 @@ struct SplitWindowTests {
     let mailItem = menu.items[1]
     _ = (mailItem.target as? NSObject)?.perform(mailItem.action, with: mailItem)
     #expect(chosen == .tab(mail.tabID, title: "Mail"))
-    let pane = SplitButton.menu(SplitLogic.paneMenu(isLeading: true), icon: { _ in nil }) { _ in }
+    let pane = SplitButtonView.menu(SplitLogic.paneMenu(isLeading: true), icon: { _ in nil }) { _ in }
     #expect(!pane.items[0].isEnabled && pane.items[1].isEnabled)
   }
 

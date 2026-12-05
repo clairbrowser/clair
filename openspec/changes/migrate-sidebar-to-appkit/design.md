@@ -362,6 +362,20 @@ The sidebar toggle, back and forward with their history menus, reload with its h
 
 The top row's empty space stays the window's title bar: `TitleBarAreaView` is already AppKit and becomes the row's background directly.
 
+*As built (group 12):* `SidebarTopView` stacks `TopRowView` (a `TitleBarAreaView`), `URLFieldView`, `PinnedExtensionsView` and `IncognitoBadgeView`. Until phase 8, `SidebarView` shows it through the `SidebarTop` wrapper, which also passes the controls' frames on to `AnchorFramesKey`. The controls the toolbar shares are `HistoryButtonView` (back and forward), `ReloadButtonView`, `SplitButtonView` and `ExtensionButtonView`; the toolbar shows them through `IconButton`'s `.historyMenu`, `ReloadButton`, `SplitButton` and `ToolbarExtensionButton`. `HistoryButtonCatcher` and `MenuAnchor` are gone. What it found:
+
+- **The toolbar never showed the URL field.** It draws its own host, so `URLField` needed no wrapper; the two share only the list of permission indicators (`URLFieldView.indicatorSymbols`).
+- **SwiftUI lines an image's alignment rectangle up with its frame.** Most symbols' rectangles start at the image's edge, but the not-secure lock's starts half a point in, so it's drawn half a point further out than `SymbolView.place` would put it.
+- **The extension icons match SwiftUI only when a layer scales them.** Drawn in `draw(_:)`, even with high interpolation, a 32 px icon scaled to 36 px came out up to 36 of 255 different on its edges; as a layer's contents it's the same, pixel for pixel.
+- **A view taken out of its window, even for a moment, loses the press it tracks.** The extension row re-added its tiles in order on every update, and the window becoming key on the press that clicked a tile is an update, so that first click did nothing. The row now moves its tiles only when their order changes.
+- **The field keeps the buttons' trailing room whenever the tab has any indicator,** also a blocked permission, which it doesn't draw, as SwiftUI's did; the text ends 7 pt earlier then.
+- **SwiftUI's capsules have continuous corners,** like its rounded rectangles: the badges' fills are drawn that way.
+- **A view that starts hidden needs its hover tracked again when it's shown:** the not-secure lock showed no tooltip until it did, in `viewDidUnhide`, as the icon buttons do.
+- **AppKit lists a popover in the accessibility tree under the view it hangs from,** if that view is an element, and otherwise at the end of the nearest one around it. The Site Control Center hangs from a view after the field's buttons that's an element while it shows, so it's listed where SwiftUI listed it.
+- **An open menu is its button's child in the accessibility tree:** the history menus, the split button's and an extension's, where SwiftUI's catchers listed them elsewhere.
+- **`docs/native-window.md` names none of these views:** since #343 the page no longer lists each feature's files, so the phase left it as it is.
+- **The reload glyph in a split's pane headers** is now a `SymbolView` in the button, as every other glyph is, not a hosted SwiftUI view that rounds to whole pixels on its own. In every window size tried, the panes' headers started on whole points, where both drew it in the same place.
+
 ### D21. The footer and the update banner
 
 - **The footer:** the downloads button with its progress ring and dot, anchoring the downloads list's popover (the list stays SwiftUI in it); the Space switcher with its items, hover and reorder drag; and the plus button with its menu.

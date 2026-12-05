@@ -198,6 +198,11 @@ hour and three quarters, `--keep-base` about half that.
   activates Finder, and the sidebar shows what moves behind its window.
 - **A new state** is a line in `compare.sh`'s `states` and, if needed, a
   function beside the others. Each ends as it began, with the pointer away.
+  A state named `top-…` captures the window's top, as the toolbar's states
+  do: the page headers of a split, and the top row without the tab rows,
+  whose spinners turn while a page loads. `relaunched <option>` runs a state
+  in Clair launched with one of `sidebar-state.sh`'s options, such as
+  `--extensions`, and the state after it relaunches Clair as it was.
 - **A pixel may differ by 2 of 255** between two captures of the same thing,
   which the tool allows. What blinks, such as a caret, is captured twice.
 - **The drop states** (`drop-…`) hold a dragged row over a place and let go
@@ -215,7 +220,12 @@ hour and three quarters, `--keep-base` about half that.
   `--favorites <n>` gives the profile 0 to 9 favorites in place of two (the
   third is a split), and `--no-hint` dismisses the "Drag to add Favorites"
   box. The `favorites-…` states relaunch Clair that way, and the state after
-  them relaunches it as it was.
+  them relaunches it as it was. `--extensions` loads and pins two
+  extensions: `extensions/icon-badge`, which draws its own icon and has a
+  coloured badge, and the runtime suite's `popup-badge`. `--insecure-host`
+  makes `http://insecure.test:8765/` the page server, a page Clair marks not
+  secure (localhost counts as secure); Chromium then shows a bar about the
+  switch above every page, which is why only the states that need it use it.
 - **Sound** goes to no device (`--disable-audio-output`): a real one makes
   macOS ask whether Clair may use the microphone, for each new build. A tab
   that never showed loads no sound, so the state shows it once.

@@ -78,4 +78,35 @@ final class SymbolView: NSView {
     NSGraphicsContext.current = previous
     return context.makeImage()
   }
+
+  /// The part of `image` that has ink, from its top-leading corner, in whole
+  /// pixels.
+  static func inkBox(of image: NSImage, scale: CGFloat) -> CGRect {
+    let width = Int((image.size.width * scale).rounded(.up)), height = Int((image.size.height * scale).rounded(.up))
+    guard
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+    else { return CGRect(origin: .zero, size: image.size) }
+    // In points before the context is made, so that it draws at `scale`.
+    bitmap.size = image.size
+    guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return CGRect(origin: .zero, size: image.size) }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    image.draw(in: NSRect(origin: .zero, size: image.size))
+    NSGraphicsContext.restoreGraphicsState()
+    var minX = width, maxX = -1, minY = height, maxY = -1
+    for y in 0..<height {
+      for x in 0..<width where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.02 {
+        minX = min(minX, x)
+        maxX = max(maxX, x)
+        minY = min(minY, y)
+        maxY = max(maxY, y)
+      }
+    }
+    guard maxX >= minX, maxY >= minY else { return CGRect(origin: .zero, size: image.size) }
+    return CGRect(
+      x: CGFloat(minX) / scale, y: CGFloat(minY) / scale, width: CGFloat(maxX + 1 - minX) / scale,
+      height: CGFloat(maxY + 1 - minY) / scale)
+  }
 }

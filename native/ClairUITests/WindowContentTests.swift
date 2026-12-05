@@ -145,8 +145,8 @@ struct WindowLayoutTests {
   }
 
   @Test func hideSidebarButtonMakesRoomInANarrowRow() {
-    #expect(TopRow.hideSidebarX(width: 228, controls: .macOS27) == 81)
-    #expect(TopRow.hideSidebarX(width: 218, controls: .macOS27) == 78)
+    #expect(TopRowView.hideSidebarX(width: 228, controls: .macOS27) == 81)
+    #expect(TopRowView.hideSidebarX(width: 218, controls: .macOS27) == 78)
   }
 }
 

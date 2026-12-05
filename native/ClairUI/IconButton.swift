@@ -6,8 +6,9 @@ import AppKit
 import SwiftUI
 
 /// `IconButtonView` for the SwiftUI views that still use it: the sidebar's
-/// rows, top row and footer, until their phases of migrate-sidebar-to-appkit,
-/// and the page toolbar (`PageToolbar.swift`) and the Site Control Center.
+/// footer, until its phase of migrate-sidebar-to-appkit, and the page toolbar
+/// (`PageToolbar.swift`) and the Site Control Center. With `historyMenu`, it's
+/// a `HistoryButtonView`, back or forward.
 struct IconButton<Label: View>: View {
   let help: String
   var shortcut: [String]
@@ -20,6 +21,8 @@ struct IconButton<Label: View>: View {
   var dimsWhenInactive: Bool
   /// A fixed colour in place of the dimming greys.
   var foreground: Color?
+  /// Back's or forward's history menu, which a right click opens.
+  var makeHistoryMenu: (() -> HistoryMenuBuilder?)?
   let action: () -> Void
   let label: Label
 
@@ -48,6 +51,14 @@ struct IconButton<Label: View>: View {
       // SwiftUI one takes the events, but doesn't keep them from its gestures.
       .gesture(TapGesture())
   }
+
+  /// The button as back or forward, whose right click or Control-click opens
+  /// `make`'s history menu under it.
+  func historyMenu(_ make: @escaping () -> HistoryMenuBuilder?) -> Self {
+    var button = self
+    button.makeHistoryMenu = make
+    return button
+  }
 }
 
 private struct IconButtonWrapper<Label: View>: NSViewRepresentable {
@@ -56,7 +67,10 @@ private struct IconButtonWrapper<Label: View>: NSViewRepresentable {
   private var buttonSize: CGSize { CGSize(width: button.size, height: button.height ?? button.size) }
 
   func makeNSView(context: Context) -> IconButtonView {
-    let view = IconButtonView(glyph: IconButtonLabel.glyph(button.label), size: buttonSize)
+    let glyph = IconButtonLabel.glyph(button.label)
+    let view =
+      button.makeHistoryMenu == nil
+      ? IconButtonView(glyph: glyph, size: buttonSize) : HistoryButtonView(glyph: glyph, size: buttonSize)
     updateNSView(view, context: context)
     return view
   }
@@ -71,6 +85,7 @@ private struct IconButtonWrapper<Label: View>: NSViewRepresentable {
     view.isWindowKey = context.environment.isWindowKey
     view.foreground = button.foreground.map { NSColor($0) }
     view.onClick = button.action
+    if let view = view as? HistoryButtonView, let make = button.makeHistoryMenu { view.makeHistoryMenu = make }
     let style =
       button.foreground.map { AnyShapeStyle($0) }
       ?? IconButtonStyle.grey(
@@ -83,9 +98,8 @@ private struct IconButtonWrapper<Label: View>: NSViewRepresentable {
   }
 }
 
-/// `IconMenuButtonView` for the SwiftUI views that still use it: the Space
-/// header, the compact top row and the footer, until their phases of
-/// migrate-sidebar-to-appkit, and the Site Control Center.
+/// `IconMenuButtonView` for the SwiftUI views that still use it: the footer,
+/// until its phase of migrate-sidebar-to-appkit, and the Site Control Center.
 struct IconMenu<Content: View, Label: View>: View {
   let help: String
   var size: CGFloat = Metrics.IconButton.regular

@@ -297,16 +297,6 @@ final class FavoritesView: NSView, NSDraggingSource {
       height: FavoritesBoxView.height)
   }
 
-  /// `rect` with its edges on the window's pixels, as SwiftUI places views.
-  private func onPixels(_ rect: CGRect) -> CGRect {
-    let scale = window?.backingScaleFactor ?? 2
-    let corner = convert(NSPoint.zero, to: nil)
-    let top = (window?.frame.height ?? 0) - corner.y
-    func x(_ value: CGFloat) -> CGFloat { FavoriteTileView.onPixel(value, offset: corner.x, scale: scale) }
-    func y(_ value: CGFloat) -> CGFloat { FavoriteTileView.onPixel(value, offset: top, scale: scale) }
-    return CGRect(x: x(rect.minX), y: y(rect.minY), width: x(rect.maxX) - x(rect.minX), height: y(rect.maxY) - y(rect.minY))
-  }
-
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
     needsLayout = true

@@ -168,7 +168,7 @@ struct PageToolbar: View {
     let hostText = display ?? URLDisplay.placeholder
     let notSecure = URLDisplay.showsNotSecure(for: tab)
     let indicators =
-      content.showsIndicators ? URLField.indicatorSymbols.filter { tab?.indicators.contains($0.0) == true } : []
+      content.showsIndicators ? URLFieldView.indicatorSymbols.filter { tab?.indicators.contains($0.0) == true } : []
     let extensions = content.showsExtensions ? model.pinnedExtensionActions : []
     let layoutContent = ToolbarArrangement.Content(
       leadingCount: content.leadingCount, hasReload: content.showsReload, hasLink: display != nil,
@@ -358,7 +358,7 @@ struct PageToolbar: View {
     ) {
       onPane { actions?.goBack() }()
     }
-    .overlay(HistoryButtonCatcher(isEnabled: canGoBack, makeMenu: { historyMenu(.back) }))
+    .historyMenu { historyMenu(.back) }
     .accessibilityIdentifier("clair.back")
     .toolbarRole(.leading(first))
     IconButton(
@@ -371,31 +371,28 @@ struct PageToolbar: View {
     ) {
       onPane { actions?.goForward() }()
     }
-    .overlay(HistoryButtonCatcher(isEnabled: canGoForward, makeMenu: { historyMenu(.forward) }))
+    .historyMenu { historyMenu(.forward) }
     .accessibilityIdentifier("clair.forward")
     .toolbarRole(.leading(first + 1))
     if arrangement.reload != nil {
-      IconButton(
+      ReloadButton(
+        isLoading: isLoading,
         help: isLoading
           ? String(
             localized: "Stop loading this page", bundle: #bundle,
             comment: "Tooltip of the toolbar's Stop button, shown while the page loads.")
           : String(
             localized: "Reload this page", bundle: #bundle, comment: "Tooltip of the toolbar's Reload button."),
-        shortcut: isLoading ? ["esc"] : ["⌘", "R"], isEnabled: canReload,
-        height: Metrics.IconButton.toolbarHeight
+        shortcut: isLoading ? ["esc"] : ["⌘", "R"],
+        // The focused pane's Reload/Stop timing; an unfocused pane's follows
+        // its page.
+        onHover: { hovering in if !hovering || !isOtherPane { actions?.reloadButtonHovered(hovering) } }
       ) {
         if isOtherPane, let paneTabID { actions?.reloadOrStop(pane: paneTabID) } else { actions?.reloadOrStop() }
-      } label: {
-        ZStack {
-          SymbolGlyph(systemImage: "arrow.clockwise", size: Metrics.IconButton.toolbarGlyph).opacity(isLoading ? 0 : 1)
-          SymbolGlyph(systemImage: "xmark", size: Metrics.IconButton.toolbarGlyph).opacity(isLoading ? 1 : 0)
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.1), value: isLoading)
       }
-      // The focused pane's Reload/Stop timing; an unfocused pane's follows
-      // its page.
-      .onHover { hovering in if !hovering || !isOtherPane { actions?.reloadButtonHovered(hovering) } }
+      .disabled(!canReload)
+      // A tap on the button isn't one on what's around it, as `IconButton`'s.
+      .gesture(TapGesture())
       .accessibilityIdentifier("clair.reload")
       .toolbarRole(.reload)
       .transition(.opacity)

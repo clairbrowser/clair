@@ -31,10 +31,12 @@ tolerance=2
 # --- the states --------------------------------------------------------------------
 # One per line: the state's name, the modes it's captured in (L, D, N), and
 # what it does, as functions below. The pointer is away from the sidebar
-# before and after each. The states with other favorites (with_favorites)
-# relaunch Clair, and the state after them relaunches it as it was. The
-# toolbar shows from its first state on, also after a relaunch. The rename is
-# last: one leaves the sidebar without hover.
+# before and after each. The states with other favorites (with_favorites) or
+# another of sidebar-state.sh's options (relaunched) relaunch Clair, and the
+# state after them relaunches it as it was. The toolbar shows from its first state on,
+# also after a relaunch. A state named top-… captures the window's top, as
+# the toolbar's do, to show the page headers and keep the tab rows' spinners
+# out. The rename is last: one leaves the sidebar without hover.
 states() {
   cat <<'EOF'
 rest              LDN rest
@@ -128,8 +130,29 @@ press-cancel      LD  new_space press clair.cancelNewSpace
 menu-profile      L   new_space click_open clair.profilePopup
 peek              LD  with_peek rest
 peek-hover        LD  with_peek hover clair.tabRow 4
-incognito         L   incognito rest
-incognito-hover   L   incognito hover clair.tabRow
+incognito         LD  incognito rest
+incognito-hover   LD  incognito hover clair.tabRow
+new-window        LDN new_window rest
+new-window-hover  LD  new_window hover_in_sidebar clair.siteControls
+history-back      LDN in_new_tab counter.html?first loaded counter.html?second rest
+hover-back-on     LD  in_new_tab counter.html?first loaded counter.html?second hover clair.back
+press-back        LD  in_new_tab counter.html?first loaded counter.html?second press clair.back
+menu-back         L   in_new_tab counter.html?first loaded counter.html?second menu clair.back
+history-forward   LDN in_new_tab counter.html?first loaded counter.html?second go_back rest
+top-loading       LDN in_new_tab counter.html?first loading rest
+top-loading-hover LD  in_new_tab counter.html?first loading hover clair.reload
+top-loading-menu  N   in_new_tab counter.html?first loading click_open clair.topRowMenu
+insecure          LDN relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html rest
+insecure-hover    LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover clair.notSecure
+insecure-buttons  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover_in_sidebar clair.copyURL
+top-split         LDN with_split rest
+top-split-pane    LD  with_split hover clair.paneToolbar.1
+top-split-reload  LD  with_split hover clair.reload
+extensions        LDN relaunched --extensions rest
+extensions-hover  LD  relaunched --extensions hover clair.extensionAction 2
+extensions-press  LD  relaunched --extensions press clair.extensionAction
+extensions-inactive LD relaunched --extensions inactive
+menu-extension    L   relaunched --extensions menu clair.extensionAction
 favorites-1       LD  with_favorites 1 rest
 favorites-5       LDN with_favorites 5 rest
 favorites-5-hover LD  with_favorites 5 hover clair.favoriteSplitTile
@@ -153,6 +176,14 @@ toolbar-controls  LD  hover clair.siteControls
 toolbar-split     LD  hover clair.splitButton
 toolbar-press     LD  press clair.hideSidebar
 toolbar-inactive  LD  inactive
+toolbar-history   LD  in_new_tab counter.html?first loaded counter.html?second rest
+toolbar-loading   LD  in_new_tab counter.html?first loading rest
+toolbar-insecure  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html rest
+toolbar-split-shown LD with_split rest
+toolbar-split-reload LD with_split hover clair.reload
+toolbar-split-menu L  with_split click_open clair.splitButton
+toolbar-extensions LD relaunched --extensions rest
+toolbar-extensions-hover LD relaunched --extensions hover clair.extensionAction 2
 header-rename     LDN header_edit rest
 header-typed      LD  header_edit typed Elsewhere rest
 header-empty      L   header_edit emptied rest
@@ -294,7 +325,7 @@ find_spot() {
 # the two. With the toolbar, it's the window's top.
 shoot() {
   local rect="$strip"
-  [[ "$state" == toolbar* && "$state" != toolbar-sidebar ]] && rect="$top"
+  [[ ("$state" == toolbar* && "$state" != toolbar-sidebar) || "$state" == top-* ]] && rect="$top"
   screencapture -x -R "$rect" "$dir/$state.1.png"
   sleep 0.6
   screencapture -x -R "$rect" "$dir/$state.2.png"
@@ -564,6 +595,49 @@ load() {
   tree
 }
 away_from_pin() { load "counter.html?away"; "$@"; }
+# Loads the page `$1` in the tab that's shown, which can then go back, and
+# runs the rest of the line.
+loaded() { load "$1"; "${@:2}"; }
+# Goes back in the tab that's shown, and runs the rest of the line.
+go_back() {
+  probe "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+  "$@"
+}
+# Starts loading a page that takes 30 s in the tab that's shown, and runs the
+# rest of the line while it loads.
+loading() {
+  probe "key l cmd" "sleep 0.8" "type localhost:8765/slow?ms=30000" "key return" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+}
+# Opens the page `$1`, a page of the server or a full URL, in a new tab, runs
+# the rest of the line, and closes the tab.
+in_new_tab() {
+  local url="$1"
+  [[ "$url" == http* ]] || url="localhost:8765/$url"
+  probe "key t cmd" "sleep 1" "type $url" "key return" "sleep 2" >/dev/null
+  away
+  tree
+  "${@:2}"
+  probe "key w cmd" "sleep 1" >/dev/null
+  show_last_tab
+}
+# Runs the rest of the line in a new window, on its new tab with the command
+# bar closed, then closes the window.
+new_window() {
+  probe "key n cmd" "sleep 2.5" "key escape" "sleep 0.8" >/dev/null
+  place_window
+  away
+  tree
+  "$@"
+  probe "key w cmd,shift" "sleep 1.5" >/dev/null
+  place_window
+  away
+  tree
+}
 # Shows the Today split and runs the rest of the line.
 with_split() {
   find_spot clair.splitChip.0 2
@@ -698,6 +772,15 @@ with_favorites() {
   fi
   "${@:2}"
 }
+# Runs the rest of the line in Clair launched with sidebar-state.sh's option
+# `$1`, such as --extensions, relaunching it unless it runs that way already.
+relaunched() {
+  if [[ "$favorites" != "$1" ]]; then
+    launch_state "$1"
+    favorites="$1"
+  fi
+  "${@:2}"
+}
 # Launches the build of `capture` in sidebar-state.sh's state, with the
 # options given, and the toolbar if a state showed it already.
 launch_state() {
@@ -737,14 +820,15 @@ capture() {
   rm -rf "$dir"
   mkdir -p "$dir"
   launch_state
-  # The favorites the state has: sidebar-state.sh's.
+  # The favorites the state has: sidebar-state.sh's, or the option it was
+  # relaunched with, with those two.
   favorites=2
   local toolbar="" line words
   while read -r -u 3 line; do
     read -r -a words <<<"$line"
     state="${words[0]}"
     grep -qxF -- "$state" <<<"$names" || continue
-    if [[ "${words[2]}" != with_favorites && "$favorites" != 2 ]]; then
+    if [[ "${words[2]}" != with_favorites && "${words[2]}" != relaunched && "$favorites" != 2 ]]; then
       launch_state
       favorites=2
     fi
