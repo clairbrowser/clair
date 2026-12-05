@@ -126,7 +126,10 @@ final class SpaceSwitcherView: ElementView {
       var item = CGRect(
         x: strip.minX + CGFloat(index) * pitch, y: strip.minY, width: itemWidth, height: Self.itemHeight)
       if view.item?.spaceID == dragged { item.origin.x += dragOffset }
-      view.frame = footer.onPixels(item).offsetBy(dx: -frame.minX, dy: -frame.minY)
+      let rounded = footer.onPixels(item)
+      view.layoutX = item.minX - rounded.minX
+      view.layoutWidth = itemWidth
+      view.frame = rounded.offsetBy(dx: -frame.minX, dy: -frame.minY)
     }
     let last = CGRect(
       x: strip.minX + CGFloat(views.count) * pitch, y: strip.minY, width: Self.itemWidth, height: Self.itemHeight)
@@ -183,6 +186,14 @@ final class SpaceSwitcherItemView: NSView {
   /// Nil for the New Space form's Space, which has no item yet.
   var item: SpacesLogic.SwitcherItem? {
     didSet { if item != oldValue { itemChanged(from: oldValue) } }
+  }
+  /// Where the item starts and how wide it is before rounding, in its own
+  /// coordinates: SwiftUI placed its dot or icon from there.
+  var layoutX: CGFloat = 0 {
+    didSet { if layoutX != oldValue { needsLayout = true } }
+  }
+  var layoutWidth = SpaceSwitcherView.itemWidth {
+    didSet { if layoutWidth != oldValue { needsLayout = true } }
   }
   var onClick: () -> Void = {}
   var onDrag: (CGFloat) -> Void = { _ in }
@@ -285,13 +296,19 @@ final class SpaceSwitcherItemView: NSView {
     let scale = window?.backingScaleFactor ?? 2
     let size = bounds.size
     guard size.width > 0, size.height > 0 else { return }
+    // Where SwiftUI put a box `width` wide: in the middle of the item as it
+    // was laid out, on the window's nearest pixel.
+    func left(_ width: CGFloat) -> CGFloat {
+      onPixels(CGRect(x: layoutX + (layoutWidth - width) / 2, y: 0, width: width, height: 1)).minX
+    }
     var image: CGImage?
     effectiveAppearance.performAsCurrentDrawingAppearance {
       if let icon = item?.icon {
-        image = Self.image(of: icon, size: size, scale: scale, saturation: isCurrent ? 1 : Self.otherSaturation)
+        image = Self.image(
+          of: icon, size: size, scale: scale, saturation: isCurrent ? 1 : Self.otherSaturation, left: left)
       } else {
         let color = NSColor.primary(opacity: isCurrent ? Self.currentDotOpacity : Self.otherDotOpacity)
-        image = Self.dot(color: color, size: size, scale: scale)
+        image = Self.dot(color: color, size: size, scale: scale, left: left(Self.dotSize))
       }
     }
     CATransaction.begin()
@@ -315,12 +332,11 @@ final class SpaceSwitcherItemView: NSView {
     return context
   }
 
-  /// The dot, 8 pt across, in the middle.
-  private static func dot(color: NSColor, size: CGSize, scale: CGFloat) -> CGImage? {
+  /// The dot, 8 pt across, in the middle, from `left`.
+  private static func dot(color: NSColor, size: CGSize, scale: CGFloat, left: CGFloat) -> CGImage? {
     bitmap(size: size, scale: scale) { context in
       context.setFillColor(color.cgColor)
-      context.fillEllipse(
-        in: CGRect(x: (size.width - dotSize) / 2, y: (size.height - dotSize) / 2, width: dotSize, height: dotSize))
+      context.fillEllipse(in: CGRect(x: left, y: (size.height - dotSize) / 2, width: dotSize, height: dotSize))
     }?.makeImage()
   }
 
@@ -328,19 +344,24 @@ final class SpaceSwitcherItemView: NSView {
 
   /// The icon at 15 pt, in the middle, centred as SwiftUI centres a line of
   /// text: on the line of the system font, which is shorter than the emoji
-  /// font's. `saturation` below 1 takes some of its colour away, as
-  /// SwiftUI's `saturation`.
-  static func image(of icon: String, size: CGSize, scale: CGFloat, saturation: CGFloat) -> CGImage? {
+  /// font's. `left` says where a box that wide starts, when it fits.
+  /// `saturation` below 1 takes some of its colour away, as SwiftUI's
+  /// `saturation`.
+  static func image(
+    of icon: String, size: CGSize, scale: CGFloat, saturation: CGFloat, left: (CGFloat) -> CGFloat
+  ) -> CGImage? {
     let font = NSFont.systemFont(ofSize: SpaceSwitcherView.iconSize)
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: icon, attributes: [.font: font]))
     let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+    // The text's box is its width in whole pixels.
+    let box = (width * scale).rounded(.up) / scale
+    let x = box <= size.width ? left(box) : (size.width - width) / 2
     guard
       let context = bitmap(
         size: size, scale: scale,
         draw: { context in
           let lineHeight = font.ascender - font.descender
-          context.textPosition = CGPoint(
-            x: (size.width - width) / 2, y: (size.height - lineHeight) / 2 - font.descender)
+          context.textPosition = CGPoint(x: x, y: (size.height - lineHeight) / 2 - font.descender)
           CTLineDraw(line, context)
         })
     else { return nil }

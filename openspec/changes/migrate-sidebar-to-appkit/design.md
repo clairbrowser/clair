@@ -388,7 +388,9 @@ The top row's empty space stays the window's title bar: `TitleBarAreaView` is al
 - **The cards grow above the banner's slot,** so the banner's view is taller than its slot. Only the cards take clicks; the room above them is the list's, and the slot's bottom moves the window.
 - **SwiftUI read the waiting card's title as one text the size of the whole card,** and the complete card's title at its unrounded place. Each card has an element for its title that says the same.
 - **A symbol is drawn upside down in a flipped view** unless the drawing flips it back, as the downloads glyph does.
-- **An emoji in the switcher sits on the system font's line** with no extra raise, unlike the New Space form's cards, which sit half a point higher.
+- **An emoji in the switcher sits on the system font's line** with no extra raise, unlike the New Space form's cards, which sit half a point higher. The dot and the emoji go to the pixel nearest where they'd be in the item's unrounded frame, not its rounded one.
+- **SwiftUI's `minimumScaleFactor` tries smaller font sizes 1% at a time,** down to 85%, and keeps the first that fits: in a 180 pt sidebar the pill's title is at 85%, though 86% nearly fits. A smaller size isn't a scaled drawing, since letters sit further apart at small sizes, so each size is measured. The shrunk title still sits about 0.2 pt left of `main`'s.
+- **SwiftUI can lay a view out before it has a width.** A label given a negative size then crashed Clair, so the cards' text skips a room that's empty.
 - **SwiftUI hides views at zero opacity from VoiceOver:** the downloads and plus buttons are hidden while the New Space form shows.
 - **The update banner's states are checked against a real update:** `sidebar-state.sh --update waiting` makes a copy of the app that trusts the test-only key, and the page server offers it a newer copy of itself through `CLAIR_TEST_FEED_URL`.
 

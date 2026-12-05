@@ -105,9 +105,9 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 
 ## 13. Phase 7: the footer and the update banner
 
-- [ ] 13.1 Write the footer (D21): the downloads button with its progress ring and dot, anchoring the list's popover; the Space switcher with its reorder drag; and the plus button with its menu. Verify with `compare.sh` with one Space and three, a download running and one unseen, and by hand that Spaces reorder by dragging.
-- [ ] 13.2 Write the update banner's pill and its two cards with their animations, and the line above the footer or the banner while the list scrolls (D21). Verify with `compare.sh` for each banner state with `CLAIR_TEST_FEED_URL`, and by recording the pill showing and the complete card closing against `main`'s.
-- [ ] 13.3 Delete the SwiftUI these replace, and update `docs/native-window.md` and `docs/updates.md` where they describe them. Verify that `ClairUI` builds with none of it referenced; that neither page names a deleted view or says the footer or the banner is SwiftUI (since #343, `docs/native-window.md` lists no feature's files); and that the update tests pass: `UpdateMenuTests` and `IdleInstallTests` need dmgbuild, so they run in the merge queue's quality checks.
+- [x] 13.1 Write the footer (D21): the downloads button with its progress ring and dot, anchoring the list's popover; the Space switcher with its reorder drag; and the plus button with its menu. Verify with `compare.sh` with one Space and three, a download running and one unseen, and by hand that Spaces reorder by dragging.
+- [x] 13.2 Write the update banner's pill and its two cards with their animations, and the line above the footer or the banner while the list scrolls (D21). Verify with `compare.sh` for each banner state with `CLAIR_TEST_FEED_URL`, and by recording the pill showing and the complete card closing against `main`'s.
+- [x] 13.3 Delete the SwiftUI these replace, and update `docs/native-window.md` and `docs/updates.md` where they describe them. Verify that `ClairUI` builds with none of it referenced; that neither page names a deleted view or says the footer or the banner is SwiftUI (since #343, `docs/native-window.md` lists no feature's files); and that the update tests pass: `UpdateMenuTests` and `IdleInstallTests` need dmgbuild, so they run in the merge queue's quality checks.
 - [ ] 13.4 Close the phase, as 8.6.
 
 ## 14. Phase 8: the sidebar's root

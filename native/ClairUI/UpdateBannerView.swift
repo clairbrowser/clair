@@ -265,25 +265,37 @@ private enum CardText {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
 
-  /// Sizes `label`'s font for `room`, and returns its frame, centred in
-  /// `room` and on its pixels, in `view`'s coordinates.
-  static func centre(_ label: TextLabel, in room: CGRect, of view: NSView) -> CGRect {
-    view.onPixels(unrounded(label, in: room))
+  /// Sets `label`'s font to the largest size that fits `room`, as SwiftUI's
+  /// `minimumScaleFactor` does: it tries 13 pt, then 1% smaller each time,
+  /// down to 85%; past that, the text truncates. A smaller size isn't just a
+  /// smaller drawing: its letters sit further apart, so each size is
+  /// measured. (Measured on `main` in 180 pt and 195 pt sidebars.)
+  static func fit(_ label: TextLabel, in room: CGRect) {
+    func width(_ size: CGFloat) -> CGFloat {
+      NSAttributedString(string: label.stringValue, attributes: [.font: NSFont.systemFont(ofSize: size)]).size().width
+    }
+    var percent = 100
+    while percent > Int(minimumScale * 100), width(fontSize * CGFloat(percent) / 100) > room.width {
+      percent -= 1
+    }
+    label.font = .systemFont(ofSize: fontSize * CGFloat(percent) / 100)
   }
 
-  /// Sizes `label`'s font for `room`, and returns its frame, centred in
-  /// `room`, before SwiftUI's rounding, which is where its element is.
+  /// Where `label` shows, its font fitted to `room`: centred in `room`,
+  /// before SwiftUI's rounding, which is where its element is.
   static func unrounded(_ label: TextLabel, in room: CGRect) -> CGRect {
-    label.font = .systemFont(ofSize: fontSize)
-    let full = label.intrinsicContentSize.width
-    if full > room.width, full > 0 {
-      label.font = .systemFont(ofSize: fontSize * max(minimumScale, room.width / full))
-    }
+    fit(label, in: room)
     let size = label.intrinsicContentSize
-    let width = min(size.width, room.width)
+    let width = max(0, min(size.width, room.width))
     return CGRect(
       x: room.minX + (room.width - width) / 2, y: room.minY + (room.height - size.height) / 2, width: width,
       height: size.height)
+  }
+
+  /// Places `label` centred in `room`, on its pixels, in `view`'s
+  /// coordinates, in the font that fits.
+  static func place(_ label: TextLabel, in room: CGRect, of view: NSView) {
+    label.frame = view.onPixels(unrounded(label, in: room))
   }
 }
 
@@ -495,8 +507,7 @@ private final class WaitingCardView: ElementView, BannerCard {
 
   /// The title in its 24 pt row, 10 pt clear of each side.
   private func place(_ text: TextLabel, row top: CGFloat, width: CGFloat) {
-    text.frame = CardText.centre(
-      text, in: CGRect(x: 10, y: top, width: width - 20, height: UpdateBannerView.pillHeight), of: self)
+    CardText.place(text, in: CGRect(x: 10, y: top, width: width - 20, height: UpdateBannerView.pillHeight), of: self)
   }
 
   override func setFrameSize(_ newSize: NSSize) {
@@ -586,7 +597,7 @@ private final class RestartButton: PlainButtonView {
     CATransaction.setDisableActions(true)
     fill.frame = bounds
     CATransaction.commit()
-    text.frame = CardText.centre(text, in: bounds.insetBy(dx: 6, dy: 0), of: self)
+    CardText.place(text, in: bounds.insetBy(dx: 6, dy: 0), of: self)
   }
 
   override func setFrameSize(_ newSize: NSSize) {
@@ -685,7 +696,7 @@ private final class CompleteCardView: ElementView, BannerCard {
     background.show(in: bounds, openness: 1)
     let side = Self.closeSize + 6
     let room = CGRect(x: side, y: 0, width: width - 2 * side, height: UpdateBannerView.pillHeight)
-    titleText.frame = CardText.centre(titleText, in: room, of: self)
+    CardText.place(titleText, in: room, of: self)
     titleElement.frame = CardText.unrounded(titleText, in: room)
     close.frame = onPixels(
       CGRect(

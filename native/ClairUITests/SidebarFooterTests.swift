@@ -176,6 +176,17 @@ struct UpdateBannerViewTests {
     #expect(banner.hitTest(CGPoint(x: 4, y: UpdateBannerView.height - 8 - 12)) == nil)
   }
 
+  /// A banner laid out before it has a width, as SwiftUI may, lays its cards
+  /// out without room for their text.
+  @Test func aBannerWithoutAWidthLaysOut() {
+    banner.frame.size.width = 0
+    banner.show(.waiting(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
+    banner.show(.complete(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
+    #expect(identifiers() == ["clair.updateComplete"])
+  }
+
   @Test func theCompleteCardHasWhatsNewOnlyForAReleasedVersion() throws {
     banner.show(.complete(version: "1.2.3"))
     let card = try #require(banner.subviews.first)
