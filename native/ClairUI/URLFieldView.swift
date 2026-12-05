@@ -160,7 +160,7 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     super.viewDidMoveToWindow()
     hover.update()
     observation.viewDidMoveToWindow()
-    if window == nil { closePopover() }
+    if window == nil { closePopover(handingOver: false) }
   }
 
   // MARK: The model
@@ -318,14 +318,18 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     hover.update()
   }
 
+  /// The field hides for the New Space form, and while the toolbar holds the
+  /// controls.
   override func viewDidHide() {
     super.viewDidHide()
     hover.update()
+    closePopover(handingOver: false)
   }
 
   override func viewDidUnhide() {
     super.viewDidUnhide()
     hover.update()
+    update()
   }
 
   // MARK: The mouse
@@ -379,9 +383,11 @@ final class URLFieldView: NSView, NSPopoverDelegate {
   /// Shows the Site Control Center from where the site-controls button shows
   /// on hover, or closes it.
   private func showPopover(_ shows: Bool) {
+    let shows = shows && window != nil && !isHiddenOrHasHiddenAncestor
     guard shows != (popover != nil) else { return }
-    guard shows, window != nil else {
-      closePopover()
+    guard shows else {
+      // The model closed it, or the toolbar's button takes it over.
+      closePopover(handingOver: true)
       return
     }
     let popover = NSPopover()
@@ -400,18 +406,35 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
   }
 
-  private func closePopover() {
+  /// Closes the popover. Unless another presenter takes it over, the model
+  /// learns it's closed, as SwiftUI's popover told it when its view went:
+  /// left open, the flag would keep the site-controls buttons from taking
+  /// clicks and a revealed sidebar from hiding.
+  private func closePopover(handingOver: Bool) {
     guard let popover else { return }
     self.popover = nil
     anchor.popover = nil
     popover.close()
+    if !handingOver { acknowledgeClosed() }
   }
 
   func popoverDidClose(_ notification: Notification) {
     guard let closed = notification.object as? NSPopover, closed === popover else { return }
     popover = nil
     anchor.popover = nil
-    if model.isSiteControlCenterOpen && model.bubblesInSidebar { model.isSiteControlCenterOpen = false }
+    acknowledgeClosed()
+  }
+
+  /// Clears the model's flag on the next turn of the run loop, outside the
+  /// layout or teardown that closed the popover, unless the toolbar holds
+  /// the Site Control Center by then.
+  private func acknowledgeClosed() {
+    RunLoop.main.perform(inModes: [.common]) { [weak model] in
+      MainActor.assumeIsolated {
+        guard let model, model.isSiteControlCenterOpen, model.bubblesInSidebar else { return }
+        model.isSiteControlCenterOpen = false
+      }
+    }
   }
 
   /// The site-controls button's place, which the popover hangs from. While
