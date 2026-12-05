@@ -30,7 +30,7 @@ ICON = os.path.join(HERE, "..", "icon")
 # Importing these would otherwise leave __pycache__ in resources/icon/.
 sys.dont_write_bytecode = True
 sys.path.insert(0, ICON)
-import make_layers  # noqa: E402
+import make_icon  # noqa: E402
 
 from fontTools.pens.svgPathPen import SVGPathPen  # noqa: E402
 from fontTools.pens.transformPen import TransformPen  # noqa: E402
@@ -81,7 +81,7 @@ def load_layout():
 
 
 def n(value):
-    return make_layers.num(value, 2)
+    return make_icon.num(value, 2)
 
 
 def font_path(cache):
@@ -135,7 +135,7 @@ def caption(font_file, width):
     runs = []
     for colour, weight, glyphs in shaped:
         glyph_set = fonts[weight].getGlyphSet()
-        pen = SVGPathPen(glyph_set, lambda v: make_layers.num(v, 2))
+        pen = SVGPathPen(glyph_set, lambda v: make_icon.num(v, 2))
         for name, offset, adv in glyphs:
             # Font units are y-up; the canvas is y-down.
             glyph_set[name].draw(TransformPen(pen, (scale, 0, 0, -scale, x + offset * scale, baseline)))

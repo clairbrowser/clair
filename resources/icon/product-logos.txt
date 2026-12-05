@@ -1,5 +1,5 @@
-# Clair's replacements for Chromium's product logos (design D3, D4 and D6 of the
-# design-app-icon change), checked against Chromium 156.0.8078.47.
+# Clair's replacements for Chromium's product logos (design D5 of the
+# redesign-app-icon-as-cabbit change), checked against Chromium 156.0.8078.47.
 #
 # <source> <size> <destination>
 #   source       file in resources/icon/
@@ -7,17 +7,18 @@
 #                -  : copied as it is
 #   destination  path in the Chromium source tree
 
-# Colour mark
-logo.svg 16x16 chrome/app/theme/chromium/product_logo_16.png
-logo.svg 24x24 chrome/app/theme/chromium/product_logo_24.png
-logo.svg 48x48 chrome/app/theme/chromium/product_logo_48.png
-logo.svg 64x64 chrome/app/theme/chromium/product_logo_64.png
+# Colour logo: each size takes the drawing made for it (logo-tiny.svg at 16 px,
+# logo-small.svg at 24 and 32 px, logo-mid.svg at 48 and 64 px, logo.svg above)
+logo-tiny.svg 16x16 chrome/app/theme/chromium/product_logo_16.png
+logo-small.svg 24x24 chrome/app/theme/chromium/product_logo_24.png
+logo-mid.svg 48x48 chrome/app/theme/chromium/product_logo_48.png
+logo-mid.svg 64x64 chrome/app/theme/chromium/product_logo_64.png
 logo.svg 128x128 chrome/app/theme/chromium/product_logo_128.png
 logo.svg 256x256 chrome/app/theme/chromium/product_logo_256.png
-logo.svg 16x16 chrome/app/theme/default_100_percent/chromium/product_logo_16.png
-logo.svg 32x32 chrome/app/theme/default_100_percent/chromium/product_logo_32.png
-logo.svg 32x32 chrome/app/theme/default_200_percent/chromium/product_logo_16.png
-logo.svg 64x64 chrome/app/theme/default_200_percent/chromium/product_logo_32.png
+logo-tiny.svg 16x16 chrome/app/theme/default_100_percent/chromium/product_logo_16.png
+logo-small.svg 32x32 chrome/app/theme/default_100_percent/chromium/product_logo_32.png
+logo-small.svg 32x32 chrome/app/theme/default_200_percent/chromium/product_logo_16.png
+logo-mid.svg 64x64 chrome/app/theme/default_200_percent/chromium/product_logo_32.png
 logo.svg - chrome/app/theme/chromium/product_logo.svg
 
 # Single-colour mark

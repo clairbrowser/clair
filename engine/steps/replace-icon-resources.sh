@@ -1,10 +1,10 @@
 #!/bin/bash
 # Replaces Chromium's app icon and product logos with Clair's, in a patched
-# Chromium source tree (change 1 design D2, design-app-icon design D5 and D6).
+# Chromium source tree (change 1 design D2, redesign-app-icon-as-cabbit design D3 and D5).
 #
 #   replace-icon-resources.sh build/src [resources/icon]
 #
-# Compiles <icon-dir>/AppIcon.icon with compile-icon.sh and copies Assets.car
+# Compiles <icon-dir>/AppIcon.appiconset with compile-icon.sh and copies Assets.car
 # and app.icns into chrome/app/theme/chromium/mac/. Then copies every entry in
 # <icon-dir>/product-logos.txt over its Chromium file: WxH entries from
 # <icon-dir>/logos/<destination>, "-" entries from <icon-dir>/<source>.
@@ -73,7 +73,7 @@ done
 [[ "$missing" -eq 0 ]] ||
   die "$missing destination(s) missing; update $list for this Chromium version"
 
-"$script_dir/compile-icon.sh" "$icon_dir/AppIcon.icon" "$work/compiled"
+"$script_dir/compile-icon.sh" "$icon_dir/AppIcon.appiconset" "$work/compiled"
 
 i=0
 while [[ "$i" -lt ${#sources[@]} ]]; do

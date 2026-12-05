@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Write the Clair wordmark: the colour mark followed by "Clair" in Albert Sans.
+"""Write the Clair wordmark: the colour logo followed by "Clair" in Albert Sans.
 
 Writes wordmark.svg (dark text) and wordmark-white.svg (white text) on the
-171 x 32 canvas of Chromium's wordmark (design D7). The text is converted to
+171 x 32 canvas of Chromium's wordmark. The logo is the cabbit on its tile, in the
+"small" drawing that make_icon.py draws for this size. The text is converted to
 outlines, so the SVGs contain no <text> and render the same everywhere.
 
 Needs fontTools (pip install fonttools). The Albert Sans font (SIL Open Font
@@ -21,7 +22,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
-import make_layers
+sys.dont_write_bytecode = True    # importing make_icon would otherwise leave __pycache__ here
+import make_icon  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -31,8 +33,8 @@ FONT_URL = ("https://raw.githubusercontent.com/google/fonts/%s/ofl/albertsans/Al
 WEIGHT = 500
 
 WIDTH, HEIGHT = 171, 32
-MARK_HEIGHT = 28        # the disc's diameter, in canvas pixels
-MARK_LEFT = 2           # the disc's left edge
+MARK_HEIGHT = 28        # the tile's side, in canvas pixels
+MARK_LEFT = 2           # the tile's left edge
 TEXT_LEFT = 38          # where "Clair" starts
 CAP_HEIGHT = 17         # height of the capital C, in canvas pixels
 TEXT = "Clair"
@@ -54,7 +56,7 @@ def text_outline(path):
     baseline = HEIGHT / 2 + CAP_HEIGHT / 2
     glyphs = font.getGlyphSet()
     cmap = font.getBestCmap()
-    pen = SVGPathPen(glyphs, lambda v: make_layers.num(v, 2))
+    pen = SVGPathPen(glyphs, lambda v: make_icon.num(v, 2))
     x = TEXT_LEFT
     for char in TEXT:
         name = cmap[ord(char)]
@@ -70,13 +72,13 @@ def main(argv):
     if text_right > WIDTH:
         sys.exit("make_wordmark: the text runs past the %d px canvas" % WIDTH)
 
-    mapping = (MARK_HEIGHT / 2, MARK_LEFT + MARK_HEIGHT / 2, HEIGHT / 2)
-    defs, marks = make_layers.colour_mark(mapping)
+    mark = make_icon.drawing("small", crop=MARK_HEIGHT,
+                             placing='x="%d" y="%s" ' % (MARK_LEFT, make_icon.num((HEIGHT - MARK_HEIGHT) / 2, 2)))
     for name, colour in TEXT_COLOURS.items():
-        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">\n%s%s\n'
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">\n%s'
                '  <path fill="%s" d="%s"/>\n</svg>\n'
-               % (WIDTH, HEIGHT, WIDTH, HEIGHT, defs, marks, colour, text_d))
-        make_layers.write(os.path.join(HERE, name), svg)
+               % (WIDTH, HEIGHT, WIDTH, HEIGHT, mark, colour, text_d))
+        make_icon.write(os.path.join(HERE, name), svg)
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ logo_list="$icon_dir/product-logos.txt"
 inputs=(
   build.sh engine native/ClairHost.h scripts/engine/engine-key.sh
   ':(exclude)engine/steps/*.test.sh' ':(exclude)engine/steps/prune-download-cache.py'
-  "$icon_dir/AppIcon.icon" "$icon_dir/logos" "$icon_dir/vector_icons" "$logo_list"
+  "$icon_dir/AppIcon.appiconset" "$icon_dir/logos" "$icon_dir/vector_icons" "$logo_list"
 )
 # "-" entries in product-logos.txt copy a file from resources/icon itself.
 if [[ -f "$logo_list" ]]; then

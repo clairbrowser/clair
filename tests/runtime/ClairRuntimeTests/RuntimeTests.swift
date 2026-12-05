@@ -2,6 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import Foundation
 import XCTest
 
@@ -154,6 +155,54 @@ final class AppTests: RuntimeTestCase {
       binary.range(of: Data("Chromium Safe Storage".utf8)),
       "The engine still names the \"Chromium Safe Storage\" keychain item")
     XCTAssertNotNil(binary.range(of: Data("Clair Safe Storage".utf8)))
+  }
+
+  /// macOS 26 and later shrink an app icon they can't show whole onto a grey tile:
+  /// one with only an .icns at 16 and 32 px, or one drawn outside its tile at every
+  /// size. Clair's must reach its tile's edges (redesign-app-icon-as-cabbit D3).
+  func testAppIconFillsItsTile() throws {
+    // A fresh copy, so Icon Services reads this package's icon and not a cached one.
+    let browser = try Browser()
+    self.browser = browser
+    let icon = NSWorkspace.shared.icon(forFile: browser.appPath.path)
+    for size in [16, 32, 128] {
+      let edges = Self.tileEdgeColourfulness(of: icon, size: size)
+      XCTAssertEqual(edges.count, 6, "The app icon has no tile to measure at \(size) px")
+      // The tile's left and right edges are pink, red, orange and violet. Measured on
+      // macOS 27: 0.23 or more for the icon whole, 0.01 or less on the grey tile.
+      XCTAssertTrue(
+        edges.allSatisfy { $0 > 0.12 },
+        "At \(size) px the app icon's tile is grey at its edges, not the icon's colours: \(edges)")
+    }
+  }
+
+  /// The colours just inside the left and right edges of an app icon's tile, drawn at
+  /// `size` pixels: for three rows around the middle, the pixel a sixteenth of the size
+  /// in from the first opaque one on each side. Each is how far its strongest colour
+  /// channel is from its weakest, so grey is 0. Empty when there is no tile to measure.
+  private static func tileEdgeColourfulness(of icon: NSImage, size: Int) -> [Double] {
+    guard
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+    else { return [] }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    icon.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+    NSGraphicsContext.restoreGraphicsState()
+
+    let step = max(1, size / 16)
+    var found: [Double] = []
+    for row in [size * 2 / 5, size / 2, size * 3 / 5] {
+      let opaque = (0..<size).filter { (bitmap.colorAt(x: $0, y: row)?.alphaComponent ?? 0) > 0.9 }
+      guard let left = opaque.first, let right = opaque.last, right - left > 4 * step else { return [] }
+      for column in [left + step, right - step] {
+        guard let colour = bitmap.colorAt(x: column, y: row) else { return [] }
+        let channels = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+        found.append(Double((channels.max() ?? 0) - (channels.min() ?? 0)))
+      }
+    }
+    return found
   }
 }
 

@@ -41,48 +41,62 @@ reject() {
   [[ ! -e "$workdir/bad-out" ]] || { check "$description: wrote nothing" fail; rm -rf "$workdir/bad-out"; }
 }
 
-# --- the real list ----------------------------------------------------------
-out="$workdir/logos"
-if "$render" "$icons/product-logos.txt" "$icons" "$out" >/dev/null 2>&1; then
-  check "renders the real product-logos.txt" pass
-else
-  check "renders the real product-logos.txt" fail
-fi
-
-rendered=0
-while read -r source size destination; do
-  [[ -z "${source-}" || "$source" == \#* || "$size" == "-" ]] && continue
-  rendered=$((rendered + 1))
-  actual="$(pixel_size "$out/$destination")"
-  if [[ "$actual" == "$size" ]]; then
-    check "$destination is $size" pass
+# --- the real lists ---------------------------------------------------------
+# Renders a list and checks every image's size, then that each is committed at
+# that size in <committed-dir>. Byte-for-byte equality with a fresh render would
+# depend on the librsvg version.
+check_list() {
+  local name="$1" committed="$2" out="$workdir/$1.out" rendered=0 missing=0 actual source size destination
+  if "$render" "$icons/$name" "$icons" "$out" >/dev/null 2>&1; then
+    check "renders the real $name" pass
   else
-    check "$destination is $size (got ${actual:-nothing})" fail
+    check "renders the real $name" fail
   fi
-done <"$icons/product-logos.txt"
-if [[ "$rendered" -gt 0 ]]; then
-  check "the list has PNG entries" pass
-else
-  check "the list has PNG entries" fail
-fi
 
-if [[ -z "$(find "$out" -name '*.icon' -o -name '*.svg')" ]]; then
+  while read -r source size destination; do
+    [[ -z "${source-}" || "$source" == \#* || "$size" == "-" ]] && continue
+    rendered=$((rendered + 1))
+    actual="$(pixel_size "$out/$destination")"
+    if [[ "$actual" == "$size" ]]; then
+      check "$destination is $size" pass
+    else
+      check "$destination is $size (got ${actual:-nothing})" fail
+    fi
+    [[ "$(pixel_size "$committed/$destination")" == "$size" ]] || missing=$((missing + 1))
+  done <"$icons/$name"
+  if [[ "$rendered" -gt 0 ]]; then
+    check "$name has PNG entries" pass
+  else
+    check "$name has PNG entries" fail
+  fi
+  if [[ "$missing" -eq 0 ]]; then
+    check "every PNG in $name is committed at its size" pass
+  else
+    check "every PNG in $name is committed at its size ($missing missing or wrong)" fail
+  fi
+}
+
+check_list product-logos.txt "$icons/logos"
+if [[ -z "$(find "$workdir/product-logos.txt.out" -name '*.icon' -o -name '*.svg')" ]]; then
   check "copy-only entries are not rendered" pass
 else
   check "copy-only entries are not rendered" fail
 fi
 
-# --- every listed PNG is committed at its size ------------------------------
-# Byte-for-byte equality with a fresh render would depend on the librsvg version.
-missing=0
-while read -r source size destination; do
-  [[ -z "${source-}" || "$source" == \#* || "$size" == "-" ]] && continue
-  [[ "$(pixel_size "$icons/logos/$destination")" == "$size" ]] || missing=$((missing + 1))
-done <"$icons/product-logos.txt"
-if [[ "$missing" -eq 0 ]]; then
-  check "every listed PNG is committed in resources/icon/logos at its size" pass
+# The app icon's images. The icon set's Contents.json names the same ten files.
+check_list app-icon-images.txt "$icons/AppIcon.appiconset"
+listed="$(grep -v '^[[:space:]]*#' "$icons/app-icon-images.txt" | awk 'NF == 3 { print $3 }' | LC_ALL=C sort)"
+named="$(grep -o '"filename" *: *"[^"]*"' "$icons/AppIcon.appiconset/Contents.json" | sed 's/.*"\([^"]*\)"$/\1/' | LC_ALL=C sort)"
+if [[ -n "$listed" && "$listed" == "$named" && "$(wc -l <<<"$listed")" -eq 10 ]]; then
+  check "app-icon-images.txt lists the ten files Contents.json names" pass
 else
-  check "every listed PNG is committed in resources/icon/logos at its size ($missing missing or wrong)" fail
+  check "app-icon-images.txt lists the ten files Contents.json names" fail
+fi
+committed="$(cd "$icons/AppIcon.appiconset" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort)"
+if [[ "$committed" == "$listed" ]]; then
+  check "the icon set holds no other PNG" pass
+else
+  check "the icon set holds no other PNG" fail
 fi
 
 # --- bad input --------------------------------------------------------------

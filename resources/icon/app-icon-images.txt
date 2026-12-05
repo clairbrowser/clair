@@ -1,0 +1,21 @@
+# The app icon's ten images and the drawing each is rendered from (design D2 and D3
+# of the redesign-app-icon-as-cabbit change), in product-logos.txt's format:
+#
+# <source> <size> <destination>
+#   source       drawing in resources/icon/, written by make_icon.py
+#   size         WxH in pixels
+#   destination  file in resources/icon/AppIcon.appiconset/, named in its Contents.json
+#
+# Render with:
+#   scripts/assets/render-icon-images.sh resources/icon/app-icon-images.txt resources/icon resources/icon/AppIcon.appiconset
+
+drawings/tiny.svg 16x16 icon_16x16.png
+drawings/small.svg 32x32 icon_16x16_2x.png
+drawings/small.svg 32x32 icon_32x32.png
+drawings/mid.svg 64x64 icon_32x32_2x.png
+drawings/dock.svg 128x128 icon_128x128.png
+drawings/dock.svg 256x256 icon_128x128_2x.png
+drawings/dock.svg 256x256 icon_256x256.png
+drawings/large.svg 512x512 icon_256x256_2x.png
+drawings/large.svg 512x512 icon_512x512.png
+drawings/large.svg 1024x1024 icon_512x512_2x.png

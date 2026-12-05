@@ -13,7 +13,7 @@ The cabbit can't be one drawing at every size, because a face loses its features
 - **Bitmaps, not Icon Composer.** The icon is a set of PNGs, one per size, compiled into the asset catalog and the `.icns`. It has no Liquid Glass layers and no dark, tinted or clear versions of its own: in those settings macOS applies its own treatment, which the owner accepted on 2026-12-03.
 - **Everything stays inside the tile.** macOS 26 and later shrink an icon that draws outside its tile onto a grey tile, so nothing does, and a plain `.icns` gets the same grey tile at 16 and 32 px, so the icon ships in an asset catalog.
 - **The in-app logos follow.** The colour logo is the cabbit on its tile, as the app icon draws it at that size. The one-colour logo is the cabbit's head as a silhouette. The wordmark is the colour logo followed by "Clair".
-- **Two candidates stay open.** They differ only in the ears: in A the ears end inside the tile, and in B longer ears are cut off by the tile's top edge. Both are in [`resources/icon/concepts/`](../../../resources/icon/concepts/); the owner chooses one before this change's pull request leaves draft, and the other is deleted.
+- **The ears end inside the tile.** Two candidates were drawn that differed only in the ears: A, whose ears end inside the tile, and B, whose longer ears the tile's top edge cut off. The owner chose A on 2026-12-04.
 
 ## Capabilities
 
