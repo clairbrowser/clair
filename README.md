@@ -15,7 +15,7 @@
 | scripts            | engine, packaging, release and development tooling, with tests                         |
 | tests              | the runtime suite, and tooling for driving Clair and Arc side by side                  |
 
-Decisions that shape how Clair is built and checked are recorded in [`docs/adr/`](docs/adr/).
+Architecturally significant decisions are recorded in [`docs/adr/`](docs/adr/): those that are hard to change later, or that commit the development team to supporting a new tool, technology or practice.
 
 ## License & Branding
 
