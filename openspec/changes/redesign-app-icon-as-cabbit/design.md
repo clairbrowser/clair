@@ -96,7 +96,7 @@ These were read through `NSWorkspace` at one scale, not in the Dock itself, so t
 
 ### D5. In-app logos
 
-The owner hasn't reviewed this decision yet: the rounds were all about the app icon. It is the proposal this change's specs are written to.
+The owner reviewed these on 2026-12-04, as rendered and in a test copy of the app, and accepted them.
 
 - **Colour logo: the cabbit on its tile.** The previous mark was drawn without the tile, in its own colours. The cabbit is white and pale lilac, which disappears on a light settings page, so the colour logo keeps the tile, cropped to its edges and without the tile's shadow. Each rendered size uses the drawing of D2 nearest to it: "tiny" at 16 px (`logo-tiny.svg`), "small" at 24 and 32 px (`logo-small.svg`), "mid" at 48 and 64 px (`logo-mid.svg`), "dock" at 128 px and for `product_logo.svg` (`logo.svg`), "large" at 256 px (`logo-large.svg`).
 - **One-colour logo: the head as a silhouette.** The ears and the head with one cheek tuft a side, as one shape, with the two eyes cut out, and no tile. It is the "tiny" drawing's outline, the form already made to read at 16 px. The head and the two ears are three overlapping sub-paths wound one way, and the eyes two wound the other, so the non-zero fill rule joins the first three and cuts the eyes out. The even-odd rule would cut holes where the ears overlap the head, so the vector icons set `FILL_RULE_NONZERO` and the two WebUI patches drop the `fill-rule="evenodd"` the old mark's path needed.
@@ -124,4 +124,4 @@ Users get the new icon with the app update that carries it. Nothing is stored th
 
 ## Open Questions
 
-- **The in-app logos** (D5), which the owner hasn't reviewed.
+None.

@@ -5,7 +5,7 @@ Tasks marked **(owner)** need the repository owner, because they are a visual ju
 ## 1. Decisions
 
 - [x] 1.1 **(owner)** Choose candidate A or B (design D1) after trying both in the Dock, and for B decide on its three suggested adjustments. Verify that design D1 records the choice and its date, and that the "A or B" and "B's three adjustments" open questions are gone from `design.md`.
-- [ ] 1.2 **(owner)** Confirm or change the in-app logos of design D5. Verify that D5 no longer says the owner hasn't reviewed it, and that the delta spec's "Product logo inside the app", "Single-color product logo" and "Clair wordmark" requirements say what was decided.
+- [x] 1.2 **(owner)** Confirm or change the in-app logos of design D5. Verify that D5 no longer says the owner hasn't reviewed it, and that the delta spec's "Product logo inside the app", "Single-color product logo" and "Clair wordmark" requirements say what was decided.
 
 ## 2. Artwork
 
