@@ -2,9 +2,9 @@
 
 ## Context
 
-See [`openspec/changes/redesign-app-icon-as-cabbit/proposal.md`](proposal.md) for why the mark changes.
+See [`openspec/changes/archive/2026-12-04-redesign-app-icon-as-cabbit/proposal.md`](proposal.md) for why the mark changes.
 
-Today the icon is an Icon Composer document, [`resources/icon/AppIcon.icon/`](../../../resources/icon/AppIcon.icon/), whose three SVG layers `make_layers.py` writes. [`engine/steps/compile-icon.sh`](../../../engine/steps/compile-icon.sh) compiles it with `actool` into `Assets.car` and `app.icns`, and [`engine/steps/replace-icon-resources.sh`](../../../engine/steps/replace-icon-resources.sh) copies both into Chromium's tree with the logos listed in [`resources/icon/product-logos.txt`](../../../resources/icon/product-logos.txt). Chromium's `app-Info.plist` already names both (`CFBundleIconFile = app.icns`, `CFBundleIconName = AppIcon`).
+Today the icon is an Icon Composer document, [`resources/icon/AppIcon.icon/`](../../../../resources/icon/AppIcon.icon/), whose three SVG layers `make_layers.py` writes. [`engine/steps/compile-icon.sh`](../../../../engine/steps/compile-icon.sh) compiles it with `actool` into `Assets.car` and `app.icns`, and [`engine/steps/replace-icon-resources.sh`](../../../../engine/steps/replace-icon-resources.sh) copies both into Chromium's tree with the logos listed in [`resources/icon/product-logos.txt`](../../../../resources/icon/product-logos.txt). Chromium's `app-Info.plist` already names both (`CFBundleIconFile = app.icns`, `CFBundleIconName = AppIcon`).
 
 The cabbit was drawn over fourteen rounds on 2026-12-03 and 2026-12-04, each rendered by macOS itself from a throwaway app bundle and reviewed by the owner. The owner's reference drawing, which set the direction, isn't in the repository.
 
@@ -81,18 +81,18 @@ So the artwork keeps the 100 px inset and macOS 11's corner radius, which macOS 
 
 These were read through `NSWorkspace` at one scale, not in the Dock itself, so the tasks check a real package in the Dock and in Finder.
 
-- **The same `actool` step as today.** [`engine/steps/compile-icon.sh`](../../../engine/steps/compile-icon.sh) wraps `AppIcon.appiconset` in a temporary asset catalog and runs `actool` with the same arguments. Its two outputs keep their names, so Chromium's `app-Info.plist` and [`engine/steps/replace-icon-resources.sh`](../../../engine/steps/replace-icon-resources.sh)'s copying don't change.
+- **The same `actool` step as today.** [`engine/steps/compile-icon.sh`](../../../../engine/steps/compile-icon.sh) wraps `AppIcon.appiconset` in a temporary asset catalog and runs `actool` with the same arguments. Its two outputs keep their names, so Chromium's `app-Info.plist` and [`engine/steps/replace-icon-resources.sh`](../../../../engine/steps/replace-icon-resources.sh)'s copying don't change.
 - **`iconutil` writes the `.icns`.** The one `actool` writes holds four of the ten images (16 and 128 pt, at 1x and 2x) and leaves the rest to `Assets.car`. The `.icns` is also the disk image's volume icon and what anything that reads the file itself gets, so the step builds it from all ten with `iconutil` and doesn't use `actool`'s. Both outputs are the same bytes on every run.
 - **The tile has a drawn shadow, for macOS 15.** macOS 15 shows the icon as drawn, and icons there carry their own shadow in the canvas's margin: black at 30%, 10 px down, blurred. Tried on macOS 27.2.1 on 2026-12-04 with and without it: `NSWorkspace` shows the same pixels from 64 px up and differs by at most 3 levels in 19 pixels at 16 px, so macOS 26 and later mask it away and it brings no grey tile. It is the one thing drawn outside the tile. How it looks on macOS 15 is for the check in a macOS 15.6 virtual machine.
 - **The PNGs are committed**, as the rendered logos are, because `rsvg-convert` is a development-machine tool and the PNGs change only when the artwork does. `Assets.car` and `app.icns` stay uncommitted.
 
 ### D4. One generator
 
-[`resources/icon/make_icon.py`](../../../resources/icon/make_icon.py) replaces `make_layers.py`. It grew from the concept generator's candidate A, and writes every vector form of the mark: the five drawings in `resources/icon/drawings/`, the in-app logos of D5 and the Chromium vector icons. [`scripts/assets/render-icon-images.sh`](../../../scripts/assets/render-icon-images.sh) renders the PNGs from them: the icon set's from [`resources/icon/app-icon-images.txt`](../../../resources/icon/app-icon-images.txt), which names each image's drawing and size, and `logos/` from `product-logos.txt`. The icon set's `Contents.json` is written by hand, and the render script's test checks that it and the list name the same ten files.
+[`resources/icon/make_icon.py`](../../../../resources/icon/make_icon.py) replaces `make_layers.py`. It grew from the concept generator's candidate A, and writes every vector form of the mark: the five drawings in `resources/icon/drawings/`, the in-app logos of D5 and the Chromium vector icons. [`scripts/assets/render-icon-images.sh`](../../../../scripts/assets/render-icon-images.sh) renders the PNGs from them: the icon set's from [`resources/icon/app-icon-images.txt`](../../../../resources/icon/app-icon-images.txt), which names each image's drawing and size, and `logos/` from `product-logos.txt`. The icon set's `Contents.json` is written by hand, and the render script's test checks that it and the list name the same ten files.
 
 - **Drawings are SVG.** They use gradients, clip paths and drop-shadow filters, which `rsvg-convert` renders. Soft shading is drawn in, since the system adds no glass.
 - **`geometry.svg` goes.** It mirrored three circles by hand. The cabbit's geometry is too large to keep in two places, so the generator is its only source and the README says so.
-- **The number formatter** that [`resources/dmg/make_background.py`](../../../resources/dmg/make_background.py) and `make_wordmark.py` import from `make_layers.py` moves with it into `make_icon.py`.
+- **The number formatter** that [`resources/dmg/make_background.py`](../../../../resources/dmg/make_background.py) and `make_wordmark.py` import from `make_layers.py` moves with it into `make_icon.py`.
 
 ### D5. In-app logos
 
@@ -107,7 +107,7 @@ Considered and rejected for the colour logo: the cabbit without its tile, outlin
 
 ### D6. What goes with the old mark
 
-`AppIcon.icon/`, `geometry.svg`, `make_layers.py` and the `ictool` instructions in [`resources/icon/README.md`](../../../resources/icon/README.md) are deleted. [`scripts/engine/engine-key.sh`](../../../scripts/engine/engine-key.sh) hashes `AppIcon.appiconset` in place of `AppIcon.icon`. [`resources/icon/LICENSE`](../../../resources/icon/LICENSE) names the Icon Composer document and the two generator scripts in its scope, and the owner rewords it; nobody else edits that file. `resources/icon/concepts/` is deleted when the chosen candidate becomes `make_icon.py`.
+`AppIcon.icon/`, `geometry.svg`, `make_layers.py` and the `ictool` instructions in [`resources/icon/README.md`](../../../../resources/icon/README.md) are deleted. [`scripts/engine/engine-key.sh`](../../../../scripts/engine/engine-key.sh) hashes `AppIcon.appiconset` in place of `AppIcon.icon`. [`resources/icon/LICENSE`](../../../../resources/icon/LICENSE) names the Icon Composer document and the two generator scripts in its scope, and the owner rewords it; nobody else edits that file. `resources/icon/concepts/` is deleted when the chosen candidate becomes `make_icon.py`.
 
 ## Risks / Trade-offs
 
