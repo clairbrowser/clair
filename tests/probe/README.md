@@ -241,9 +241,9 @@ hour and three quarters, `--keep-base` about half that.
   waits to install. That update is real: it needs `--app`, and launches a
   copy of that app under `build/probe/update/` that trusts the test-only key
   (`tests/runtime/update-key/`) and reads a test feed from the page server
-  (`CLAIR_TEST_FEED_URL`). Sparkle downloads and unpacks the update, a copy
-  of the app with a newer version, which takes up to a minute. Quitting the
-  copy installs that update into the copy, never into the app itself.
+  (`CLAIR_TEST_FEED_URL`). Sparkle downloads and unpacks the update, a test
+  copy of Clair with a newer version, which takes up to a minute. Quitting
+  the copy installs that update into the copy, never into the app itself.
 - **Sound** goes to no device (`--disable-audio-output`): a real one makes
   macOS ask whether Clair may use the microphone, for each new build. A tab
   that never showed loads no sound, so the state shows it once.

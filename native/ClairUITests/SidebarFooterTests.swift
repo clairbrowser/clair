@@ -194,6 +194,9 @@ struct UpdateBannerViewTests {
     banner.layoutSubtreeIfNeeded()
     #expect(identifiers() == ["clair.updateComplete"])
     #expect(banner.subviews.first?.frame.width == 0)
+    // No view in the card gets a negative width either.
+    func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    #expect(views(banner).allSatisfy { $0.frame.width >= 0 })
   }
 
   @Test func theCompleteCardHasWhatsNewOnlyForAReleasedVersion() throws {

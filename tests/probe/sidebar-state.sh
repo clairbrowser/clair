@@ -176,6 +176,9 @@ update_copy() {
   local dir="$work/update" key copy new zip version=99.0.0 build=99999
   key="$(cat "$root/tests/runtime/update-key/public-ed-key.txt")"
   copy="$dir/app/Clair.app" new="$dir/new/Clair.app" zip="$dir/feed/Clair-$version.zip"
+  # Quitting the last copy started Sparkle's installer on it. Wait for that to
+  # finish before the copy is replaced.
+  for _ in $(seq 1 60); do pgrep -x Autoupdate >/dev/null || break; sleep 1; done
   rm -rf "$dir/app" && mkdir -p "$dir/app" "$dir/new" "$dir/feed"
   ditto "$app" "$copy"
   /usr/libexec/PlistBuddy -c "Set :SUPublicEDKey $key" "$copy/Contents/Info.plist"
@@ -186,8 +189,9 @@ update_copy() {
   /usr/libexec/PlistBuddy -c "Add :ClairNonOfficialPackage bool true" "$copy/Contents/Info.plist"
   codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$copy" 2>/dev/null ||
     die "couldn't sign the copy of the app"
-  # The update is the same app with a newer version; made once, as zipping
-  # takes a while.
+  # The update is a test copy of Clair with a newer version. It's made once,
+  # from the first app used, since zipping takes a while: only its version
+  # and its signature matter, and it's only ever installed into the copy.
   if [[ ! -f "$zip" ]]; then
     rm -rf "$new"
     ditto "$copy" "$new"

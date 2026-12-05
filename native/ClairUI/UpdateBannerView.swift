@@ -791,7 +791,7 @@ private final class WhatsNewButton: PlainButtonView {
       let start = box.maxX + 6
       text.frame = onPixels(
         CGRect(
-          x: start, y: (bounds.height - size.height) / 2, width: min(size.width, bounds.width - 4 - start),
+          x: start, y: (bounds.height - size.height) / 2, width: max(0, min(size.width, bounds.width - 4 - start)),
           height: size.height))
     }
   }

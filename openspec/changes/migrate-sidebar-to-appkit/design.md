@@ -392,7 +392,7 @@ The top row's empty space stays the window's title bar: `TitleBarAreaView` is al
 - **SwiftUI's `minimumScaleFactor` tries smaller font sizes 1% at a time,** down to 85%, and keeps the first that fits: in a 180 pt sidebar the pill's title is at 85%, though 86% nearly fits. A smaller size isn't a scaled drawing, since letters sit further apart at small sizes, so each size is measured. The shrunk title still sits about 0.2 pt left of `main`'s.
 - **SwiftUI can lay a view out before it has a width.** A label given a negative size then crashed Clair, so the cards' text skips a room that's empty.
 - **SwiftUI hides views at zero opacity from VoiceOver:** the downloads and plus buttons are hidden while the New Space form shows.
-- **The update banner's states are checked against a real update:** `sidebar-state.sh --update waiting` makes a copy of the app that trusts the test-only key, and the page server offers it a newer copy of itself through `CLAIR_TEST_FEED_URL`.
+- **The update banner's states are checked against a real update:** `sidebar-state.sh --update waiting` makes a copy of the app that trusts the test-only key, and the page server offers it a test copy of Clair with a newer version through `CLAIR_TEST_FEED_URL`.
 
 ### D22. The root
 
