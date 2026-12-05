@@ -5,8 +5,8 @@
 # that download, as the translation GitHub App: a pull request opened with this
 # workflow's own token would start no checks. It never pushes to main or merges.
 #
-# Started after a push to main that changes the catalog, crowdin.yml or this
-# workflow, daily, and by hand: gh workflow run crowdin.yml
+# Started after a push to main that changes the catalog, crowdin.yml, this
+# workflow or its scripts, daily, and by hand: gh workflow run crowdin.yml
 name: Crowdin
 
 on:
@@ -16,6 +16,7 @@ on:
       - native/ClairUI/Localizable.xcstrings
       - crowdin.yml
       - .github/workflows/crowdin.yml
+      - .github/scripts/crowdin/**
   schedule:
     - cron: "41 4 * * *"
   workflow_dispatch:
