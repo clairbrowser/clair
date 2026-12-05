@@ -5,7 +5,7 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 ## 1. Setup (owner)
 
 - [x] 1.1 Owner: create a Crowdin personal access token with the Projects, Source files & strings, Translations and Translation Status scopes (D4), and authorize the CLI on the development machine with `crowdin login` in their own terminal (D5). Verify that `crowdin config lint` passes in the repository.
-- [ ] 1.2 Owner: create the GitHub App with read and write access to contents and pull requests, install it on this repository only, and create the `crowdin` environment limited to `main`, with the variable `CROWDIN_APP_CLIENT_ID` and the secrets `CROWDIN_APP_PRIVATE_KEY` and `CROWDIN_PERSONAL_TOKEN` (D4). Verify that `gh api repos/clairbrowser/clair/environments/crowdin` reports custom branch policies (`deployment_branch_policy.custom_branch_policies` is `true`), that `gh api repos/clairbrowser/clair/environments/crowdin/deployment-branch-policies` lists exactly one policy, the branch `main`, and that the App is installed on no other repository.
+- [x] 1.2 Owner: create the GitHub App with read and write access to contents and pull requests, install it on this repository only, and create the `crowdin` environment limited to `main`, with the variable `CROWDIN_APP_CLIENT_ID` and the secrets `CROWDIN_APP_PRIVATE_KEY` and `CROWDIN_PERSONAL_TOKEN` (D4). Verify that `gh api repos/clairbrowser/clair/environments/crowdin` reports custom branch policies (`deployment_branch_policy.custom_branch_policies` is `true`), that `gh api repos/clairbrowser/clair/environments/crowdin/deployment-branch-policies` lists exactly one policy, the branch `main`, and that the App is installed on no other repository.
 
 ## 2. Connect the catalog to Crowdin
 
@@ -19,7 +19,7 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 
 - [x] 3.1 Add `.github/scripts/crowdin/translation-pr.sh` (D3, D4) and `translation-pr.test.sh` beside it, run by `ci.yml`'s Linux script tests job and listed in `.github/scripts/README.md`. Verify that the test covers: a changed catalog with no open pull request (one commit on the run's `main`, force-pushed, pull request opened); a changed catalog with one open (branch rebuilt, body edited, no second pull request); an unchanged catalog with one open (closed with a comment, branch deleted); an unchanged catalog with none open (nothing happens); a skipped download treated as unchanged; and a working tree with a change outside the catalog failing without pushing. Verify that `shellcheck -S warning` passes.
 - [x] 3.2 Add `.github/workflows/crowdin.yml` (D3, D4): the triggers, `permissions: {}`, the `crowdin` environment, the App's token, a checkout without persisted credentials, the guard step that reads `export_languages` with `yq`, one `crowdin/github-action@v3` step with every upload and download flag set explicitly and `push_translations: false`, and `translation-pr.sh` with the pull request's branch, base, title, commit message, body and bot identity. Verify that `actionlint` passes, that no secret is passed through `with:`, that no project id is passed besides `crowdin.yml`'s, and that the pull request's title follows Conventional Commits.
-- [ ] 3.3 Verify that the merge gate passes on the implementation pull request.
+- [x] 3.3 Verify that the merge gate passes on the implementation pull request. (#347: the merge gate passed, and it merged through the queue as 2ea620f.)
 
 ## 4. Docs
 
@@ -28,8 +28,9 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 
 ## 5. After merging
 
-- [ ] 5.1 Start the workflow by hand (`gh workflow run crowdin.yml`). Verify that its log shows the upload, that it changed nothing in Crowdin, that it downloaded nothing and opened no pull request, and that the App's token doesn't appear in the log.
-- [ ] 5.2 Merge a change that adds or changes a string. Verify that the workflow ran on that push, and that Crowdin shows the new English with its comment within minutes.
+- [x] 5.1 Start the workflow by hand (`gh workflow run crowdin.yml`). Verify that its log shows the upload, that it changed nothing in Crowdin, that it downloaded nothing and opened no pull request, and that the App's token doesn't appear in the log. (Run 47483677845, and the push run 47483615612 before it: "Shipped languages: none", the upload, no download, "Nothing to do", no pull request; the file kept its one revision of 359 strings; no token in either log. The action logs `could not lock config file //.gitconfig` at start-up, because `user: auto` runs it as the runner's user with `/` as its home; it does no git work with `push_translations: false`, so the warning is harmless.)
+
+Deferred on 2026-12-05, when the owner asked to archive the change, to the first change that adds or changes a string, and not part of this change: when that change merges, the workflow runs on its push, and Crowdin shows the new English with its comment within minutes.
 
 ## Workflow follow-up
 
