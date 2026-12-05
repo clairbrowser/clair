@@ -456,13 +456,12 @@ struct SpaceActionsTests {
     #expect(browser.shownSpaceID == FakeHost.homeID)
   }
 
-  /// Esc in the form, from its focused name field, cancels through SwiftUI's
-  /// exit command.
+  /// Esc in the form, from its focused name field, cancels.
   @Test func escInTheFormCreatesNothing() throws {
     let (host, _, controller) = spacesWindow()
     controller.beginNewSpace()
     controller.model.newSpaceForm?.name = "Nope"
-    let form = NSHostingView(rootView: NewSpaceFormView(model: controller.model, actions: controller))
+    let form = NewSpaceFormView(model: controller.model, actions: controller)
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 260, height: 600), styleMask: [.titled], backing: .buffered,
       defer: false)

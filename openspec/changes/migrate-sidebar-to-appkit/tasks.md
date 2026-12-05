@@ -78,21 +78,21 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 - [x] 9.5 Write the boundary cell: the divider with Clear, and "New Tab" with its highlight while the command bar is open for a new tab. Verify with `compare.sh` with the sidebar hovered and not.
 - [x] 9.6 Make the table the drag source and take the mouse (D17): the pill as the dragging image, `mouseDown` for the press and the selection, the double-click, the middle click and `menu(for:)`. Remove the event monitor, `TabListPress`' observable, `TabListDropState` and the rows' `RowClickCatcher`s, and delete the SwiftUI rows. Verify by hand every check of tasks 3.1, 4.3, 5.2 and 5.3 again, and that `FoldersTests`, `SplitViewTests`, `PinsTests` and `NativeWindowTests` pass locally.
 - [x] 9.7 Update `docs/native-window.md` for the cells and the table's mouse handling. Verify that every file it names exists.
-- [ ] 9.8 Close the phase, as 8.6.
+- [x] 9.8 Close the phase, as 8.6.
 
 ## 10. Phase 4: the Space header, the pager and the New Space form
 
-- [ ] 10.1 Write the Space header (D18): the icon, the name, the chevron's slide on hover, the More button and its menu, the name's edit in place, a click that collapses, and the dragging destination with the band. Verify with `compare.sh` at rest, hovered, collapsed and editing, and by recording the chevron's slide against `main`'s.
-- [ ] 10.2 Write the page and the pager (D18), the page owning the table without `TabListTable`'s wrapper, and the slide between Spaces. Verify by recording a switch to the next Space and back against `main`'s, and that `SpacesTests` passes locally.
-- [ ] 10.3 Write the New Space form (D18). Verify with `compare.sh` with the form open, empty and filled, and that the tests that create a Space pass locally.
-- [ ] 10.4 Delete `SpaceHeaderView`'s, `SpacePager`'s, `SpacePage`'s and `NewSpaceFormView`'s SwiftUI and `PinningDropDelegate`, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of them referenced.
-- [ ] 10.5 Close the phase, as 8.6.
+- [x] 10.1 Write the Space header (D18): the icon, the name, the chevron's slide on hover, the More button and its menu, the name's edit in place, a click that collapses, and the dragging destination with the band. Verify with `compare.sh` at rest, hovered, collapsed and editing, and by recording the chevron's slide against `main`'s.
+- [x] 10.2 Write the page and the pager (D18), the page owning the table without `TabListTable`'s wrapper, and the slide between Spaces. Verify by recording a switch to the next Space and back against `main`'s, and that `SpacesTests` passes locally.
+- [x] 10.3 Write the New Space form (D18). Verify with `compare.sh` with the form open, empty and filled, and that the tests that create a Space pass locally.
+- [x] 10.4 Delete `SpaceHeaderView`'s, `SpacePager`'s, `SpacePage`'s and `NewSpaceFormView`'s SwiftUI and `PinningDropDelegate`, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of them referenced.
+- [x] 10.5 Close the phase, as 8.6.
 
 ## 11. Phase 5: the favorites
 
-- [ ] 11.1 Write the tiles, the split tile, the "Drag to add Favorites" box and the drop zone as AppKit views, in a collection view laid out as `FavoritesLayout` (D19). Verify with `compare.sh` with one, two, five and nine favorites, a selected one, one with a Peek badge, the box, and none.
-- [ ] 11.2 Make the collection view the drag source and destination (D19): tiles making room, a row shown as its tile, a tile dragged out to the list and the header, the zone opening above the header with its overshoot, and the zone closing when the drag ends. Remove `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger`, `DraggedTile` and, with phase 3 merged so that every sidebar drag starts in AppKit, the poll of the mouse button. Verify by hand that the zone closes when a row's drag and a tile's drag end anywhere, dropped or cancelled, and against `show-favorites-drop-zone`'s `arc-reference/` and this change's `favorites-overshoot.jpg`, and that the favorites' runtime tests pass locally.
-- [ ] 11.3 Delete `FavoritesGrid`'s, `FavoriteTile`'s and `FavoritesHintBox`'s SwiftUI, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of them referenced.
+- [x] 11.1 Write the tiles, the split tile, the "Drag to add Favorites" box and the drop zone as AppKit views, in a view laid out as `FavoritesLayout` (D19). Verify with `compare.sh` with one, two, five and nine favorites, a selected one, one with a Peek badge, the box, and none.
+- [x] 11.2 Make the favorites' view the drag source and destination (D19): tiles making room, a row shown as its tile, a tile dragged out to the list and the header, the zone opening above the header with its overshoot, and the zone closing when the drag ends. Remove `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger`, `DraggedTile` and, with phase 3 merged so that every sidebar drag starts in AppKit, the poll of the mouse button. Verify by hand that the zone closes when a row's drag and a tile's drag end anywhere, dropped or cancelled, and against `show-favorites-drop-zone`'s `arc-reference/` and this change's `favorites-overshoot.jpg`, and that the favorites' runtime tests pass locally.
+- [x] 11.3 Delete `FavoritesGrid`'s, `FavoriteTile`'s and `FavoritesHintBox`'s SwiftUI, and update `docs/native-window.md`. Verify that `ClairUI` builds with none of them referenced.
 - [ ] 11.4 Close the phase, as 8.6.
 
 ## 12. Phase 6: the top row, the URL field and the extensions

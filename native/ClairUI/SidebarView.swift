@@ -113,9 +113,6 @@ struct SidebarView: View {
   /// The height of what's above the favorites: the top row, the URL field,
   /// the extensions and the incognito badge.
   @State private var topHeight: CGFloat = 0
-  /// Whether a drag above the Space header opened the favorites' drop zone
-  /// (show-favorites-drop-zone D1). It closes when the drag ends (D2).
-  @State private var showsFavoritesDropZone = false
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -129,6 +126,7 @@ struct SidebarView: View {
   }
 
   var body: some View {
+    let favorites = FavoritesView.Section.of(model)
     // Arc's metrics: the top row at y+8, the URL field at y+46, the list
     // from y+90 with rows the sidebar's width less 8 pt each side.
     VStack(alignment: .leading, spacing: 0) {
@@ -162,15 +160,15 @@ struct SidebarView: View {
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
       // The profile's favorites, which stay put as the Spaces of the profile
-      // slide under them (add-pinned-tabs-and-favorites D11).
-      if model.showsPins && model.newSpaceForm == nil {
-        if !model.favorites.isEmpty {
-          FavoritesGrid(model: model, actions: actions)
-        } else if model.showsFavoritesHint {
-          FavoritesHintBox(model: model, actions: actions)
-        } else if showsFavoritesDropZone && canOpenFavoritesDropZone {
-          FavoritesHintBox(model: model, actions: actions, isDropZone: true)
-        }
+      // slide under them (add-pinned-tabs-and-favorites D11). The drop zone
+      // lies over the sidebar's top, and takes its room here.
+      switch favorites {
+      case .grid, .hint:
+        Favorites(model: model, actions: actions, section: favorites)
+      case .dropZone(isOpen: true):
+        Color.clear.frame(height: FavoritesBoxView.sectionHeight)
+      case .none, .dropZone(isOpen: false):
+        EmptyView()
       }
       // The Space's header and tabs, or the New Space form, between the URL
       // field and the footer: the part that slides between Spaces
@@ -178,7 +176,7 @@ struct SidebarView: View {
       // list is; the space between moves the window like the rest of the
       // sidebar.
       SpacePager(model: model, actions: actions, isSidebarHovered: isHovered)
-        .padding(.top, tabListTopPadding)
+        .padding(.top, tabListTopPadding(favorites))
         .frame(maxHeight: .infinity, alignment: .top)
       // The update banner's slot, between the list and the footer; its cards
       // open upward over the list (add-update-banners D4). Later in the stack,
@@ -209,32 +207,9 @@ struct SidebarView: View {
     // Above the Space header, a drag opens the favorites' drop zone and a
     // drop makes the first favorite, as in Arc (show-favorites-drop-zone D1).
     .overlay(alignment: .top) {
-      if canOpenFavoritesDropZone {
-        FavoritesDropTrigger(
-          onEnter: { showsFavoritesDropZone = true },
-          onDrop: { [actions] item in
-            showsFavoritesDropZone = false
-            actions?.drop(item, on: .favorites(0))
-          }
-        )
-        // The open zone's own area reaches above it (migrate-sidebar-to-appkit
-        // D13), and takes the drags there.
-        .frame(
-          height: topHeight
-            + (showsFavoritesDropZone
-              ? FavoritesHintBox.topInset - FavoritesHintBox.dropZoneOvershoot : tabListTopPadding))
+      if case .dropZone = favorites {
+        Favorites(model: model, actions: actions, section: favorites, top: topHeight)
       }
-    }
-    // The drags start in SwiftUI, which reports no end, so the zone closes
-    // once the mouse button is up (D2).
-    .task(id: showsFavoritesDropZone) {
-      while showsFavoritesDropZone && !Task.isCancelled {
-        try? await Task.sleep(for: .milliseconds(100))
-        if NSEvent.pressedMouseButtons & 1 == 0 { showsFavoritesDropZone = false }
-      }
-    }
-    .onChange(of: canOpenFavoritesDropZone) { _, canOpen in
-      if !canOpen { showsFavoritesDropZone = false }
     }
     .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
     .environment(\.isWindowKey, model.isWindowKey)
@@ -246,26 +221,14 @@ struct SidebarView: View {
 
   /// Under the URL field or the pinned extensions: the Space name's text
   /// starts 17 pt below, as in Arc, or the list 8 pt below in a guest window.
-  private var tabListTopPadding: CGFloat {
+  private func tabListTopPadding(_ favorites: FavoritesView.Section) -> CGFloat {
     switch model.profileKind {
     case .incognito: 0
     // Below the favorites, or their empty box, the name's centre sits
     // 18.5 pt down, as in Arc.
-    case .regular: showsFavoritesSection ? 2.5 : 9
+    case .regular: favorites.isShown ? 2.5 : FavoritesView.openerGap
     default: 8
     }
-  }
-
-  private var showsFavoritesSection: Bool {
-    model.showsPins && model.newSpaceForm == nil
-      && (!model.favorites.isEmpty || model.showsFavoritesHint
-        || (showsFavoritesDropZone && canOpenFavoritesDropZone))
-  }
-
-  /// Whether a drag above the Space header may open the favorites' drop
-  /// zone: the profile has no favorites, and their box doesn't show.
-  private var canOpenFavoritesDropZone: Bool {
-    model.showsPins && model.newSpaceForm == nil && model.favorites.isEmpty && !model.showsFavoritesHint
   }
 }
 
@@ -765,137 +728,6 @@ struct SidebarFooter: View {
   }
 }
 
-/// The sidebar's content between the URL field and the footer: the Space's
-/// header and tab list, sliding sideways to another Space's as in Arc, or the
-/// New Space form (add-spaces D10).
-struct SpacePager: View {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-  /// Whether the pointer is over the sidebar, which shows Clear.
-  var isSidebarHovered = false
-
-  @State private var width: CGFloat = 0
-  /// 0 as a slide starts, 1 once the new Space is in place.
-  @State private var progress: CGFloat = 1
-  /// The slide `progress` animates; a newer one starts from 0 before its
-  /// first frame.
-  @State private var animatedSlide: UUID?
-
-  /// Arc's slide, recorded at 60 fps on an M1 Pro (add-spaces task 3.4):
-  /// about 90% of the way within two frames, settled by about 100 ms. A
-  /// critically damped spring of 0.08 s is 90% there at 50 ms and settled by
-  /// 85 ms.
-  static let slide = Animation.spring(response: 0.08, dampingFraction: 1)
-
-  var body: some View {
-    ZStack(alignment: .topLeading) {
-      if model.newSpaceForm != nil {
-        NewSpaceFormView(model: model, actions: actions)
-      } else {
-        let slide = model.spaceSlide
-        let direction: CGFloat = slide?.fromTrailing == false ? -1 : 1
-        let progress = slide != nil && slide?.id != animatedSlide ? 0 : self.progress
-        // The earlier Space stays for the whole slide, and goes without a
-        // transition of its own once it's out: removed inside the slide's
-        // animation, it would fade where it was instead of sliding out.
-        if let slide {
-          SpacePage(model: model, space: slide.fromSpace, tabs: slide.fromTabs, items: slide.fromItems, actions: nil)
-            .offset(x: -direction * width * progress)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .transition(.identity)
-        }
-        SpacePage(
-          model: model, space: model.shownSpace, tabs: model.tabs, items: model.pinnedItems, actions: actions,
-          isSidebarHovered: isSidebarHovered
-        )
-        .offset(x: slide == nil ? 0 : direction * width * (1 - progress))
-      }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .clipped()
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    // From the first appearance too: a window a group swaps in may draw its
-    // sidebar for the first time with the slide already set (add-profiles
-    // D12), and a slide that never starts would leave the page offset.
-    .onChange(of: model.spaceSlide?.id, initial: true) { _, id in
-      guard id != nil else { return }
-      animatedSlide = id
-      progress = 0
-      withAnimation(Self.slide) {
-        progress = 1
-      } completion: {
-        if model.spaceSlide?.id == id {
-          var done = Transaction()
-          done.disablesAnimations = true
-          withTransaction(done) { model.spaceSlide = nil }
-        }
-      }
-    }
-  }
-}
-
-/// One Space's header and tab list.
-struct SpacePage: View {
-  let model: BrowserWindowModel
-  let space: (any ClairSpace)?
-  let tabs: [any ClairTab]
-  /// Its pinned items, pinned tabs and folders (add-pinned-tabs-and-favorites
-  /// D11, add-tab-folders D4).
-  var items: [any ClairPinnedItem] = []
-  weak var actions: (any SidebarActions)?
-  var isSidebarHovered = false
-
-  @State private var isHeaderTargeted = false
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if model.showsSpaces {
-        let isShown = space?.spaceID == model.shownSpaceID
-        let collapsed = isShown ? model.isPinnedSectionCollapsed : false
-        SpaceHeaderView(
-          model: model, space: space, actions: actions, pinsCollapsed: collapsed,
-          // No chevron or hover pill without pinned tabs or folders, as in
-          // Arc.
-          onToggleCollapse: PinsLogic.offersCollapse(pinCount: items.count, collapsed: collapsed)
-            ? { [weak actions] in actions?.togglePinnedSection() } : nil,
-          isDropTarget: isHeaderTargeted)
-        // A row or tile dropped on the header is pinned last, as Pin Tab
-        // pins, whether the section is empty or collapsed.
-        .onDrop(
-          of: [SidebarDragItem.type],
-          delegate: PinningDropDelegate(
-            isEnabled: isShown && model.showsPins, target: .pinned(items.count), isTargeted: $isHeaderTargeted,
-            actions: actions))
-      }
-      // Down to the footer, as in Arc: its empty area below the rows moves
-      // the window and opens the sidebar's menu (migrate-sidebar-to-appkit
-      // D4).
-      TabList(
-        model: model, spaceID: space?.spaceID, tabs: tabs, items: items, isSidebarHovered: isSidebarHovered,
-        actions: actions
-      )
-      .frame(maxHeight: .infinity)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    // add-tab-folders D10: right-clicking the sidebar where there's no row
-    // or control, as below the list, opens the header's menu; other clicks
-    // go through, so the sidebar still moves the window.
-    .background {
-      if model.showsSpaces, actions != nil, space?.spaceID == model.shownSpaceID {
-        RowClickCatcher(onMiddleClick: {}, menuItems: sidebarMenuItems)
-          .accessibilityHidden(true)
-      }
-    }
-  }
-
-  /// The sidebar's own menu: the Space header's.
-  private var sidebarMenuItems: [MenuBuilder.Entry] {
-    guard let space else { return [] }
-    return SpaceHeaderView.menuItems(for: space, model: model, actions: actions)
-  }
-}
-
 struct ExtensionIcon: View {
   let action: any ClairExtensionAction
   var size: CGFloat = 16
@@ -1118,9 +950,11 @@ struct DownloadRow: View {
 
 /// The pinned section, the divider, the "New Tab" row and the Today tabs, in
 /// one list that scrolls (add-pinned-tabs-and-favorites D11), shown by an
-/// AppKit table (migrate-sidebar-to-appkit D1). Rows drag between the pinned
-/// section and Today, and to and from the favorites.
-struct TabList: View {
+/// AppKit table (migrate-sidebar-to-appkit D1, D18): this works out its rows
+/// from the model. Rows drag between the pinned section and Today, and to
+/// and from the favorites.
+@MainActor
+struct TabList {
   let model: BrowserWindowModel
   /// The Space whose list it is.
   var spaceID: SpaceID?
@@ -1212,7 +1046,8 @@ struct TabList: View {
     }
   }
 
-  var body: some View {
+  /// What the table shows.
+  var table: TabListTable {
     // A Peek has no row; its parent's row stands for both (add-peek D4).
     // Worked out once per update, not per row.
     let rows = TabListLogic.rows(tabs)
@@ -1228,7 +1063,7 @@ struct TabList: View {
     let isLive = actions != nil
     let renaming = model.renaming
     let allTabs = model.allTabs
-    TabListTable(
+    return TabListTable(
       space: spaceID, pinsCollapsed: collapsed,
       rows: listItems.map { item in
         TabListTable.Row(

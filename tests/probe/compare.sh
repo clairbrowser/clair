@@ -31,8 +31,10 @@ tolerance=2
 # --- the states --------------------------------------------------------------------
 # One per line: the state's name, the modes it's captured in (L, D, N), and
 # what it does, as functions below. The pointer is away from the sidebar
-# before and after each. The toolbar shows from its first state on. The rename
-# is last: one leaves the sidebar without hover.
+# before and after each. The states with other favorites (with_favorites)
+# relaunch Clair, and the state after them relaunches it as it was. The
+# toolbar shows from its first state on, also after a relaunch. The rename is
+# last: one leaves the sidebar without hover.
 states() {
   cat <<'EOF'
 rest              LDN rest
@@ -102,10 +104,45 @@ drop-header       LD  drop clair.spaceHeader 1 0 0
 drop-split        LD  drop clair.tabRow 1 -60 0
 drop-split-after  LD  drop clair.tabRow 1 60 0
 drop-split-pin    LD  drop clair.pinRow 2 60 0
+menu-favorite     L   menu clair.favoriteTile
+favorite-shown    LD  with_favorite 2 rest
+favorite-hover    LD  with_favorite 2 hover clair.favoriteTile 2
+favorite-peek     LD  with_favorite 2 with_favorite_peek rest
+drop-favorites    LD  drop clair.favoriteTile 1 0 0
+drop-favorites-end LD drop clair.favoriteTile 2 30 0
+drag-favorite     LD  drag_over clair.favoriteTile 1 clair.tabRow 1 0 0
+drag-favorite-grid LD drag_over clair.favoriteTile 1 clair.favoriteTile 2 20 0
+hover-chevron     LD  in_header hover clair.pinnedChevron
+press-chevron     LD  in_header press clair.pinnedChevron
+press-header      LD  press clair.spaceHeader
+menu-header       L   menu clair.spaceHeader
+collapsed-hover   LD  collapsed_hover
+inactive-header   LD  inactive_hover clair.spaceHeader
+space-work-hover  LDN in_work hover clair.spaceHeader
+new-space         LDN new_space rest
+new-space-filled  LDN new_space typed Elsewhere rest
+new-space-hover   LD  new_space typed Elsewhere hover clair.createSpace
+new-space-inactive LD new_space inactive
+press-create      LD  new_space typed Elsewhere press clair.createSpace
+press-cancel      LD  new_space press clair.cancelNewSpace
+menu-profile      L   new_space click_open clair.profilePopup
 peek              LD  with_peek rest
 peek-hover        LD  with_peek hover clair.tabRow 4
 incognito         L   incognito rest
 incognito-hover   L   incognito hover clair.tabRow
+favorites-1       LD  with_favorites 1 rest
+favorites-5       LDN with_favorites 5 rest
+favorites-5-hover LD  with_favorites 5 hover clair.favoriteSplitTile
+drop-favorites-5  LD  with_favorites 5 drop clair.favoriteTile 4 30 0
+favorites-split   LD  with_favorites 5 with_favorite_split rest
+favorites-9       LDN with_favorites 9 rest
+drop-favorites-9  LD  with_favorites 9 drop clair.favoriteTile 8 30 0
+favorites-box     LDN with_favorites 0 rest
+favorites-box-hover LD with_favorites 0 hover clair.favoritesHintDismiss
+drop-box          LD  with_favorites 0 drop clair.favoritesHint 1 0 0
+favorites-none    LD  with_favorites none rest
+drop-zone         LD  with_favorites none drop_zone -22 -22
+drop-zone-above   LD  with_favorites none drop_zone -22 -33
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
 toolbar-hide      LD  hover clair.hideSidebar
@@ -116,6 +153,10 @@ toolbar-controls  LD  hover clair.siteControls
 toolbar-split     LD  hover clair.splitButton
 toolbar-press     LD  press clair.hideSidebar
 toolbar-inactive  LD  inactive
+header-rename     LDN header_edit rest
+header-typed      LD  header_edit typed Elsewhere rest
+header-empty      L   header_edit emptied rest
+header-long       LD  header_long
 rename-pin        LD  rename clair.pinRow 3
 rename-folder     LD  rename clair.folderRow
 rename-split      LD  rename clair.splitChip.0 2
@@ -220,6 +261,8 @@ place_window() {
   read -r wx wy ww wh <<<"$(tr -d '(),' <<<"$frame" | awk '{ printf "%d %d %d %d", $1, $2, $3, $4 }')"
   strip="$wx,$wy,520,$wh"
   top="$wx,$((wy + 12)),$((ww - 16)),160"
+  # Past the window's trailing edge, where a drag drops nothing.
+  outside_x=$((wx + ww + 60))
   # A place that reacts to no pointer, on the page.
   away_x=700 away_y=600
 }
@@ -362,7 +405,7 @@ inactive() {
   probe activate "sleep 1" >/dev/null
 }
 inactive_hover() {
-  find_spot clair.downloads
+  find_spot "${1:-clair.downloads}"
   osascript -e 'tell application "Finder" to activate'
   "$bin/mouse" move "$((wx + x))" "$((wy + y))"
   sleep 1.2
@@ -400,6 +443,83 @@ space_work() {
   find_spot clair.space.1
   probe "click $x $y" "sleep 1" >/dev/null
   away
+}
+
+# Runs the rest of the line with the pointer over the Space header, which
+# shows its chevron and More button.
+in_header() {
+  find_spot clair.spaceHeader
+  probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
+  "$@"
+  tree
+}
+collapsed_hover() {
+  find_spot clair.spaceHeader
+  probe "click $x $y" "sleep 0.8" >/dev/null
+  hover_at "$x" "$y"
+  probe "click $x $y" "sleep 0.8" >/dev/null
+  away
+}
+# Runs the rest of the line in the Space Work, which has an icon and no
+# pinned tabs.
+in_work() {
+  find_spot clair.space.2
+  probe "click $x $y" "sleep 1" "key escape" "sleep 0.8" "hover $away_x $away_y" "sleep 0.8" >/dev/null
+  tree
+  "$@"
+  find_spot clair.space.1
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+}
+# Runs the rest of the line with the New Space form open, then closes it.
+new_space() {
+  probe "menu New Space…" "sleep 1.2" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 0.8" >/dev/null
+  tree
+  if grep -q clair.cancelNewSpace "$tree_file"; then
+    find_spot clair.cancelNewSpace
+    probe "click $x $y" "sleep 0.8" >/dev/null
+  fi
+  away
+  tree
+}
+# Types the word `$1` into the field that has the keyboard, and runs the rest
+# of the line.
+typed() {
+  probe "type $1" "sleep 0.5" >/dev/null
+  "${@:2}"
+}
+# Empties the field that has the keyboard, and runs the rest of the line.
+emptied() {
+  probe "key a cmd" "key delete" "sleep 0.5" >/dev/null
+  "$@"
+}
+# Runs the rest of the line while the Space's name is a field, then cancels.
+header_edit() {
+  find_spot clair.spaceHeader
+  probe "rclick $x $y" "sleep 0.8" "menu Rename Space…" "sleep 1" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 0.5" >/dev/null
+  away
+  tree
+}
+# A name too long for the header, then the name it had.
+header_long() {
+  find_spot clair.spaceHeader
+  probe "rclick $x $y" "sleep 0.8" "menu Rename Space…" "sleep 1" "type A name long enough to truncate" \
+    "key return" "sleep 0.8" >/dev/null
+  away
+  tree
+  shoot
+  probe "rclick $x $y" "sleep 0.8" "menu Rename Space…" "sleep 1" "type Home" "key return" "sleep 0.8" >/dev/null
+  away
+  tree
 }
 
 # Clear, which shows while the pointer is over the sidebar.
@@ -490,10 +610,15 @@ incognito() {
 }
 # The drag of the last Today tab over the `$2`th element with the identifier
 # `$1`, `$3` and `$4` points from its centre. It lets go where it began.
-drop() {
+drop() { drag_over clair.tabRow 4 "$@"; }
+# The drag of the `$2`th element with the identifier `$1` over the `$4`th
+# with the identifier `$3`, `$5` and `$6` points from its centre. It lets go
+# where it began.
+drag_over() {
   local shots="$out/press" fx fy
-  find_spot clair.tabRow 4
+  find_spot "$1" "$2"
   fx="$x" fy="$y"
+  shift 2
   find_spot "$1" "$2"
   rm -rf "$shots"
   probe "hover $fx $fy" "sleep 0.5" >/dev/null
@@ -505,6 +630,81 @@ drop() {
   cp "$2" "$dir/$state.1.png"
   cp "$3" "$dir/$state.2.png"
   probe "sleep 0.8" >/dev/null
+  away
+  tree
+}
+# The drag of the last Today tab up from the Space header, `$1` points from
+# its centre, which opens the favorites' drop zone, then to `$2` points from
+# it, where it's captured. It lets go outside the window, which drops nothing:
+# with the zone open, the rows have moved down from where it began.
+drop_zone() {
+  local shots="$out/press" fx fy p1 p2
+  find_spot clair.tabRow 4
+  fx="$x" fy="$y"
+  find_spot clair.spaceHeader
+  p1="$((wx + x)) $((wy + y + $1))" p2="$((wx + x)) $((wy + y + $2))"
+  rm -rf "$shots"
+  probe "hover $fx $fy" "sleep 0.5" >/dev/null
+  # shellcheck disable=SC2086 # Each point is its x and its y.
+  "$bin/drag" "shots:$shots:$strip" "$((wx + fx))" "$((wy + fy))" $p1 $p1 $p2 $p2 $p2 "$outside_x" "$((wy + 200))" \
+    >/dev/null
+  set -- "$shots"/*.png
+  cp "$4" "$dir/$state.1.png"
+  cp "$5" "$dir/$state.2.png"
+  probe "sleep 0.8" >/dev/null
+  away
+  tree
+}
+# Shows the `$1`th favorite, runs the rest of the line, and closes its page
+# again.
+with_favorite() {
+  local tile="$1"
+  find_spot clair.favoriteTile "$tile"
+  probe "click $x $y" "sleep 1.5" >/dev/null
+  away
+  tree
+  "${@:2}"
+  find_spot clair.favoriteTile "$tile"
+  probe "rclick $x $y" "sleep 0.8" "menu Close Tab" "sleep 1" >/dev/null
+  tree
+  show_last_tab
+}
+# Opens a Peek from the favorite that's shown, and runs the rest of the line.
+with_favorite_peek() {
+  load colour.html
+  probe "click 496 332 shift" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 1.2" >/dev/null
+  away
+  tree
+}
+# Shows the favorited split, and runs the rest of the line.
+with_favorite_split() {
+  find_spot clair.favoriteSplitTile
+  probe "click $x $y" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+}
+# Runs the rest of the line with the profile's favorites `$1`: that many, or
+# "none", none with their box dismissed. It relaunches Clair with them unless
+# it shows them already.
+with_favorites() {
+  if [[ "$1" != "$favorites" ]]; then
+    if [[ "$1" == none ]]; then launch_state --favorites 0 --no-hint; else launch_state --favorites "$1"; fi
+    favorites="$1"
+  fi
+  "${@:2}"
+}
+# Launches the build of `capture` in sidebar-state.sh's state, with the
+# options given, and the toolbar if a state showed it already.
+launch_state() {
+  "$probe_dir/sidebar-state.sh" "${args[@]}" "$@" >"$out/$side-$mode.log" 2>&1 ||
+    { tail -3 "$out/$side-$mode.log" >&2; die "the state wasn't reached; see $out/$side-$mode.log"; }
+  place_window
+  [[ -z "${toolbar-}" ]] || probe "menu Show Toolbar" "sleep 1.5" >/dev/null
   away
   tree
 }
@@ -536,16 +736,18 @@ capture() {
   echo "$side: $mode"
   rm -rf "$dir"
   mkdir -p "$dir"
-  "$probe_dir/sidebar-state.sh" "${args[@]}" >"$out/$side-$mode.log" 2>&1 ||
-    { tail -3 "$out/$side-$mode.log" >&2; die "the state wasn't reached; see $out/$side-$mode.log"; }
-  place_window
-  away
-  tree
+  launch_state
+  # The favorites the state has: sidebar-state.sh's.
+  favorites=2
   local toolbar="" line words
   while read -r -u 3 line; do
     read -r -a words <<<"$line"
     state="${words[0]}"
     grep -qxF -- "$state" <<<"$names" || continue
+    if [[ "${words[2]}" != with_favorites && "$favorites" != 2 ]]; then
+      launch_state
+      favorites=2
+    fi
     if [[ "$state" == toolbar* && -z "$toolbar" ]]; then
       toolbar=1
       probe "menu Show Toolbar" "sleep 1.5" "hover $away_x $away_y" "sleep 0.8" >/dev/null

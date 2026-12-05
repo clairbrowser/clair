@@ -235,12 +235,19 @@ final class PillView: NSView {
   var hasShadow = false {
     didSet { if hasShadow != oldValue { updateColors() } }
   }
+  /// A shadow of its own, in place of the active row's.
+  private var customShadow: (color: NSColor, radius: CGFloat, y: CGFloat)?
+
+  /// Casts a shadow `radius` across and `y` down, as SwiftUI's `shadow`.
+  func shadow(color: NSColor, radius: CGFloat, y: CGFloat) {
+    customShadow = (color, radius, y)
+    updateColors()
+  }
 
   init() {
     super.init(frame: .zero)
     wantsLayer = true
     fillLayer.cornerCurve = .continuous
-    fillLayer.shadowRadius = 2
     layer?.addSublayer(fillLayer)
   }
 
@@ -283,10 +290,13 @@ final class PillView: NSView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       withoutActions {
         fillLayer.backgroundColor = fill?.cgColor
-        fillLayer.shadowColor = SidebarFill.activeShadowColor.withAlphaComponent(1).cgColor
-        fillLayer.shadowOpacity = hasShadow ? Float(SidebarFill.activeShadowColor.alphaComponent) : 0
+        let shadow = customShadow ?? (SidebarFill.activeShadowColor, 2, 1)
+        let color = shadow.color.usingColorSpace(.sRGB) ?? shadow.color
+        fillLayer.shadowColor = color.withAlphaComponent(1).cgColor
+        fillLayer.shadowOpacity = hasShadow || customShadow != nil ? Float(color.alphaComponent) : 0
+        fillLayer.shadowRadius = shadow.radius
         // Down, as the layer's geometry runs.
-        fillLayer.shadowOffset = CGSize(width: 0, height: 1)
+        fillLayer.shadowOffset = CGSize(width: 0, height: shadow.y)
       }
     }
   }

@@ -272,6 +272,7 @@ The Xcode project lists no source file by name, so a new file needs no project e
 *As built (tasks 8.1 to 8.4):* `ViewObservation`, `Fills`, `Metrics`, `HoverTracker`, `TextLabel`, `MenuBuilder` and `IconButtonView`, one file each. What they found:
 
 - **A view's `visibleRect` reaches beyond a view that doesn't clip,** and a tracking area with `inVisibleRect` with it, so `HoverTracker` tracks the view's bounds within it. Its handlers need the Objective-C names `mouseEntered:` and `mouseExited:`.
+- **`HoverTracker` keeps no reference to its view's window** (found in phase 5). It listens to every window's key changes and picks its view's. While a window is being freed, its views can still update (the Space header's hover ending hides its More button), and a weak reference to that window then aborts Clair.
 - **`withAlphaComponent` on a system color keeps it as it is in the appearance current at the call,** so the fills resolve it in the provider of a dynamic color. `Color.primary.opacity(x)` is the label color with its own alpha times `x`. `IconColor` only ever gave `NSColor`s and needed no new form.
 - **A label draws as SwiftUI's `Text`, with no offset:** pixel for pixel in the fonts and weights the sidebar uses, truncated or not, in Light and Dark Mode, but for an emoji, which sits a fraction of a pixel away.
 - **A symbol's `size` is rounded up to whole points,** so `IconButtonView` centers it by its alignment rectangle's width. AppKit smooths a symbol's edges a little differently from SwiftUI, however it's drawn: by at most 34 of 255 on a few pixels of some glyphs.
@@ -317,11 +318,41 @@ A drag that starts in AppKit reports its end (`draggingSession(_:endedAt:operati
 - **The header** draws the icon, the name, the chevron that slides the name aside on hover, and the More button; edits the name in place; opens its menu; and is a dragging destination that shows the band (D7), in place of `PinningDropDelegate`.
 - **The New Space form** takes the pager's place while it shows, with its name field, icon field, profile pop-up, illustration and buttons. The icon picker it opens stays SwiftUI in its popover.
 
+*As built (group 10):* `SpacePagerView`, `SpacePageView` (`SpacePager.swift`), `SpaceHeaderView` and `NewSpaceFormView`, shown in the SwiftUI sidebar by the `SpacePager` wrapper until phase 8. `TabList` is no longer a view: it works out a `TabListTable`, which the page hands to the table's coordinator. `ProfilePopupButton` is the form's pop-up, and Manage Spaces shows it through the `ProfilePopup` wrapper. What it found:
+
+- **The slide is a Core Animation spring** with SwiftUI's response and no bounce, added to each page's position, so both pages sit where they end and the pointer meets the new Space's rows at once. A timer, not the animation, ends it: a window out of sight may never run the animation to its end.
+- **The header keeps its hover in a window that isn't key,** as SwiftUI's did, and so does the icon buttons' hover. Its top 32 pt takes the press and never moves the window; the 4.5 pt below it does, as the rest of the sidebar's empty room.
+- **The chevron turns in a layer of its own,** about the middle of its 12 × 32 pt box, as SwiftUI turns an image; a turn from one matrix to the other would shrink it on the way, so it's animated frame by frame. It turns only when the collapse changes in the Space shown, which is when SwiftUI's `withAnimation` ran.
+- **SwiftUI's "Done" is a text button,** not an `NSButton`: the text's own size, the secondary grey, the label colour while pressed.
+- **A disabled SwiftUI button draws the accent colour grey:** about 49% white at 31% opacity, under the button's half opacity, in Light and Dark Mode.
+- **The dashed squares are SwiftUI's continuous rounded rectangles,** whose dashes start where SwiftUI's do; `NSBezierPath`'s start elsewhere.
+- **An emoji sits on the system font's line,** which is shorter than the emoji font's: drawn on its own line, it came out a point lower.
+- **Text fields' carets fade as they blink,** so `sidebar-state.sh` keeps the test copy's caret on, in its own preferences.
+- **Constraints anywhere in the window turn on Auto Layout for all of it.** Then a view whose frame moves twice in one layout pass asks for another pass, and AppKit throws once there are more passes than views. A pinned tab's row did that while Back to Pinned URL was hovered, and crashed Clair as soon as the header's icon field, which used constraints, was always in the window. The row now places its title once, and the icon field lays itself out by hand.
+- **Esc cancels the form from any of its controls,** as SwiftUI's exit command did: the icon button and the profile pop-up pass it on.
+
 ### D19. The favorites
 
-An `NSCollectionView` with a layout that places tiles as `FavoritesLayout` does. Tiles, split tiles, the "Drag to add Favorites" box and the drop zone are AppKit views.
+One AppKit view that places its tiles as `FavoritesLayout` does. Tiles, split tiles, the "Drag to add Favorites" box and the drop zone are AppKit views.
 
-The collection view is the drag source and destination: tiles make room for a dragged item, a row dragged in shows as the tile it would become, and the drop zone opens when a drag goes above the Space header, with D13's overshoot. `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger` and `DraggedTile`'s SwiftUI rendering go; the tile image is drawn by the tile view itself.
+That view is the drag source and destination: tiles make room for a dragged item, a row dragged in shows as the tile it would become, and the drop zone opens when a drag goes above the Space header, with D13's overshoot. `FavoritesDropArea`, `FavoritesDropView`, `FavoritesDropTrigger` and `DraggedTile`'s SwiftUI rendering go; the tile image is drawn by the tile view itself.
+
+*As built (group 11):* `FavoritesView` (the section and the drags), `FavoriteTileView` (a favorite's or a favorited split's tile) and `FavoritesBoxView` (the box and the zone). Until phase 8, `SidebarView` shows the view through the `Favorites` wrapper: in its stack for the grid and the box, and over the sidebar's top while no favorites show, since a drag anywhere above the Space header opens the zone. What it found:
+
+- **The zone and the room are the window's state.** Whether the zone is open and the slot a drag would take are `BrowserWindowModel`'s, so SwiftUI's stack and the AppKit view change in the same update.
+- **The poll is gone.** The table and the favorites post `SidebarDragItem.dragEnded` when their drags end, dropped or not, and every window's favorites close the zone. A drop on the zone keeps it open until the new favorite arrives (or a second passes), so the Space header doesn't jump up and back down.
+- **The tiles make room a frame at a time,** with `.snappy(duration: 0.15)`'s spring (`SpringProgress`, which now takes a length), since a slot opening can change every tile's width.
+- **SwiftUI rounds each view where it was laid out,** before any rounding of the views around it, to the window's nearest pixel, half a pixel going down or to the trailing side. A tile laid out at 154⅔ pt is drawn from 154.5, but its globe goes where 154⅔ puts it. `FavoritesView` gives each tile its unrounded frame for that (`FavoriteTileView.layoutFrame`).
+- **The tile a drag shows over the favorites** was an `ImageRenderer` image. Its shadow is a Core Graphics shadow with a 1 px offset and a 6.5 px blur, and its size is whole pixels, as that image's was. `ImageRenderer` draws a symbol a little differently from SwiftUI's views, so the globe in it differs slightly.
+- **The tile's Peek badge** is a row's, scaled to 0.75 as `scaleEffect` scaled it.
+- **SwiftUI reports an image's inked box as its frame,** as the box's star shows.
+- **The edges of shapes** (the shown tile's ring, the box's border and its star's circle) are smoothed a little differently by SwiftUI than by Core Graphics, on their edge pixels only.
+- **A tile takes the click that brings its window forward,** as SwiftUI's did, unlike the list's rows.
+- **In a narrow sidebar the box's message has room for two lines,** and SwiftUI cut it there with "…": `CentredText` does the same when given a height.
+- **An open menu is the tile's child** in the accessibility tree, where it was its click catcher's.
+- **Main kept the first drag's tile image** for every later drag of the same slot size, so a second row could show the first one's icon. The view draws it again for each drag.
+
+- **Alternative: an `NSCollectionView`,** as this decision first planned. The grid lays itself out again whenever a slot opens: four tiles and a dragged one become two rows of three, so every tile moves and changes width. A collection view's drop gap assumes the other items keep their size, it starts drags of its own, its items are view controllers, and it expects to sit in a scroll view. A plain view does this with less code.
 
 ### D20. The top row, the URL field and the extensions
 
