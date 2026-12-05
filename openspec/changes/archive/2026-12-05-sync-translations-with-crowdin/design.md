@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for why, `specs/translation-sync/spec.md` and `specs/localization/spec.md` for the behavior, and [ADR 0004](../../../docs/adr/0004-how-clairs-interface-gets-its-translations.md) for the choice between a workflow, Crowdin's native integration and the ways of choosing what ships.
+See proposal.md for why, `specs/translation-sync/spec.md` and `specs/localization/spec.md` for the behavior, and [ADR 0004](../../../../docs/adr/0004-how-clairs-interface-gets-its-translations.md) for the choice between a workflow, Crowdin's native integration and the ways of choosing what ships.
 
 **Today:**
 - **The catalog.** `native/ClairUI/Localizable.xcstrings`, format version 1.1, English source, about 280 entries, every one with a comment. It uses plural `variations`, `substitutions` and, on two entries, `extractionState`. It has no language but English.

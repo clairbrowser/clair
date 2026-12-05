@@ -4,7 +4,7 @@
 
 `add-localization-support` made every piece of `ClairUI`'s text a lookup in one String Catalog and left the translations, and the service that collects them, for later. Translators now have a Crowdin project, "Clair Browser" (file-based, English into 12 languages), with nothing in it, and nothing moves strings between it and the repository. Moving them by hand would mean someone uploading the catalog after every string change and copying translations back.
 
-Xcode compiles every language the catalog holds, whatever the project's `"supported"` list says. So whatever reaches the catalog ships, however little of it is translated. The sync has to let translators work in every language while a language ships only when the owner decides, after the checks `docs/native-window.md` asks for and with its own release note. [ADR 0004](../../../docs/adr/0004-how-clairs-interface-gets-its-translations.md) records the choice.
+Xcode compiles every language the catalog holds, whatever the project's `"supported"` list says. So whatever reaches the catalog ships, however little of it is translated. The sync has to let translators work in every language while a language ships only when the owner decides, after the checks `docs/native-window.md` asks for and with its own release note. [ADR 0004](../../../../docs/adr/0004-how-clairs-interface-gets-its-translations.md) records the choice.
 
 ## What Changes
 
