@@ -95,7 +95,7 @@ The application icon SHALL have its own drawing of the cabbit for each size it s
 - **THEN** the cabbit is its head, its ears and its two eyes alone
 
 ### Requirement: Cabbit inside the tile
-No part of the cabbit SHALL be drawn outside the icon's tile. Its front paws SHALL rest on the tile's bottom edge, and its body SHALL run off that edge.
+No part of the cabbit SHALL be drawn outside the icon's tile. At 64 px and larger, where the drawing shows the body, its front paws SHALL rest on the tile's bottom edge, and its body SHALL run off that edge.
 
 #### Scenario: Nothing outside the tile
 - **WHEN** any of the icon's images is examined
