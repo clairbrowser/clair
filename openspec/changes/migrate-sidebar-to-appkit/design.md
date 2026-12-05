@@ -382,6 +382,18 @@ The top row's empty space stays the window's title bar: `TitleBarAreaView` is al
 - **The update banner:** the pill, the waiting card and the complete card, with their slide of 15 pt and fade, opening upward over the list.
 - **The line** above the footer or the banner while the list scrolls.
 
+*As built (group 13):* `SidebarFooterView` holds `DownloadsButtonView`, `SpaceSwitcherView` (`SpaceSwitcher.swift`) and the plus button, an `IconMenuButtonView`; `UpdateBannerView` holds the waiting card and the complete card. Until phase 8, `SidebarView` shows them through the `SidebarFooter` and `UpdateBannerSlot` wrappers. `SidebarFooter` passes the downloads button's frame on to `AnchorFramesKey`, and `UpdateBannerSlot` keeps the slot's slide and fade, which is the root's (D22). The downloads list stays SwiftUI, in an `NSPopover` that hangs from a view at the button's place, as the Site Control Center does from the URL field. `SpaceReorderDrag`, still SwiftUI, moved to Manage Spaces, its only user. What it found:
+
+- **SwiftUI's stack puts the switcher in the middle** of the room between the two buttons, with at least 2 pt on each side. Its items are 36 pt wide and overlap by 2 pt. When they don't fit, they narrow, all by the same amount, down to 14 pt. Past that, the strip runs on and pushes the plus button out past the sidebar's edge. `SpaceSwitcherLayoutTests` holds the widths measured on `main`. With nine Spaces in a 228 pt sidebar, SwiftUI put the second item half a point to the left of where the nearest pixel would be; every other item, and every other count, lands on the nearest pixel.
+- **The cards grow above the banner's slot,** so the banner's view is taller than its slot. Only the cards take clicks; the room above them is the list's, and the slot's bottom moves the window.
+- **SwiftUI read the waiting card's title as one text the size of the whole card,** and the complete card's title at its unrounded place. Each card has an element for its title that says the same.
+- **A symbol is drawn upside down in a flipped view** unless the drawing flips it back, as the downloads glyph does.
+- **An emoji in the switcher sits on the system font's line** with no extra raise, unlike the New Space form's cards, which sit half a point higher. The dot and the emoji go to the pixel nearest where they'd be in the item's unrounded frame, not its rounded one.
+- **SwiftUI's `minimumScaleFactor` tries smaller font sizes 1% at a time,** down to 85%, and keeps the first that fits: in a 180 pt sidebar the pill's title is at 85%, though 86% nearly fits. A smaller size isn't a scaled drawing, since letters sit further apart at small sizes, so each size is measured. The shrunk title still sits about 0.2 pt left of `main`'s.
+- **SwiftUI can lay a view out before it has a width.** A label given a negative size then crashed Clair, so the cards' text skips a room that's empty.
+- **SwiftUI hides views at zero opacity from VoiceOver:** the downloads and plus buttons are hidden while the New Space form shows.
+- **The update banner's states are checked against a real update:** `sidebar-state.sh --update waiting` makes a copy of the app that trusts the test-only key, and the page server offers it a test copy of Clair with a newer version through `CLAIR_TEST_FEED_URL`.
+
 ### D22. The root
 
 `SidebarViewController`'s view replaces `NSHostingView<SidebarView>` in `BrowserWindowController`. It stacks the sections with the paddings `SidebarView` has, and takes over what `SidebarView` holds between them:

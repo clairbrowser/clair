@@ -48,6 +48,9 @@ hover-controls    LDN hover_in_sidebar clair.siteControls
 hover-topRowMenu  N   hover clair.topRowMenu
 hover-downloads   LD  hover clair.downloads
 hover-new         LD  hover clair.footerNew
+hover-space       LD  hover clair.space.2
+hover-space-current LD hover clair.space.1
+inactive-space    LD  inactive_hover clair.space.2
 hover-header      LD  hover clair.spaceHeader
 hover-more        LD  hover_more
 hover-favorite    LD  hover clair.favoriteTile
@@ -67,6 +70,7 @@ hover-clear       LDN hover_clear
 press-hide        LD  press clair.hideSidebar
 press-reload      LD  press clair.reload
 press-downloads   LD  press clair.downloads
+press-space       LD  press clair.space.2
 press-tab         LD  press_row clair.tabRow 4
 press-tabClose    LD  press_trailing clair.tabRow
 press-speaker     LD  press clair.tabSpeaker
@@ -76,6 +80,7 @@ menu-folder       L   menu clair.folderRow
 menu-split        L   menu clair.splitChip.1 2
 menu-newTab       L   menu clair.newTabRow
 menu-new          LD  click_open clair.footerNew
+downloads-list    LD  click_open clair.downloads
 menu-more         LD  menu_more
 menu-topRow       N   click_open clair.topRowMenu
 controls          LD  controls
@@ -106,6 +111,7 @@ drop-header       LD  drop clair.spaceHeader 1 0 0
 drop-split        LD  drop clair.tabRow 1 -60 0
 drop-split-after  LD  drop clair.tabRow 1 60 0
 drop-split-pin    LD  drop clair.pinRow 2 60 0
+drag-space        LD  drag_over clair.space.1 1 clair.space.2 1 0 0
 menu-favorite     L   menu clair.favoriteTile
 favorite-shown    LD  with_favorite 2 rest
 favorite-hover    LD  with_favorite 2 hover clair.favoriteTile 2
@@ -166,6 +172,33 @@ drop-box          LD  with_favorites 0 drop clair.favoritesHint 1 0 0
 favorites-none    LD  with_favorites none rest
 drop-zone         LD  with_favorites none drop_zone -22 -22
 drop-zone-above   LD  with_favorites none drop_zone -22 -33
+spaces-1          LDN relaunched --spaces,1 rest
+spaces-3          LDN relaunched --spaces,3 rest
+spaces-3-hover    LD  relaunched --spaces,3 hover clair.space.3
+spaces-9          LDN relaunched --spaces,9 rest
+spaces-9-new      LD  relaunched --spaces,9 new_space rest
+downloading       LDN relaunched --download,running rest
+downloading-hover LD  relaunched --download,running hover clair.downloads
+downloading-press LD  relaunched --download,running press clair.downloads
+downloading-inactive LD relaunched --download,running inactive
+downloaded        LDN relaunched --download,done rest
+downloaded-hover  LD  relaunched --download,done hover clair.downloads
+downloaded-inactive LD relaunched --download,done inactive
+downloaded-list   LD  relaunched --download,done click_open clair.downloads
+overflow          LDN relaunched --many-tabs rest
+banner-complete   LDN relaunched --update,complete rest
+banner-close      LD  relaunched --update,complete hover clair.updateComplete.close
+banner-whatsnew   LD  relaunched --update,complete hover clair.updateComplete.whatsNew
+press-whatsnew    LD  relaunched --update,complete press clair.updateComplete.whatsNew
+press-close       LD  relaunched --update,complete press clair.updateComplete.close
+banner-inactive   LD  relaunched --update,complete inactive
+banner-whatsnew-inactive LD relaunched --update,complete inactive_hover clair.updateComplete.whatsNew
+banner-overflow   LDN relaunched --update,complete,--many-tabs rest
+banner-waiting    LDN relaunched --update,waiting rest
+banner-open       LDN relaunched --update,waiting hover clair.updateBanner
+press-restart     LD  relaunched --update,waiting in_banner press clair.updateBanner.restart
+banner-waiting-inactive LD relaunched --update,waiting inactive
+banner-open-inactive LD relaunched --update,waiting inactive_hover clair.updateBanner
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
 toolbar-hide      LD  hover clair.hideSidebar
@@ -476,6 +509,15 @@ space_work() {
   away
 }
 
+# Runs the rest of the line with the pointer over the update banner's pill,
+# which opens its card.
+in_banner() {
+  find_spot clair.updateBanner
+  probe "hover $x $y" "sleep 1" tree >"$tree_file"
+  "$@"
+  tree
+}
+
 # Runs the rest of the line with the pointer over the Space header, which
 # shows its chevron and More button.
 in_header() {
@@ -772,11 +814,14 @@ with_favorites() {
   fi
   "${@:2}"
 }
-# Runs the rest of the line in Clair launched with sidebar-state.sh's option
-# `$1`, such as --extensions, relaunching it unless it runs that way already.
+# Runs the rest of the line in Clair launched with sidebar-state.sh's options
+# `$1`, joined by commas, such as --extensions or --spaces,3, relaunching it
+# unless it runs that way already.
 relaunched() {
+  local options
   if [[ "$favorites" != "$1" ]]; then
-    launch_state "$1"
+    IFS=, read -r -a options <<<"$1"
+    launch_state "${options[@]}"
     favorites="$1"
   fi
   "${@:2}"

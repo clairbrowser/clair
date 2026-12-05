@@ -4,7 +4,8 @@
 # be compared (tests/probe/README.md, migrate-sidebar-to-appkit D23).
 #
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
-#                    [--extensions] [--insecure-host]
+#                    [--extensions] [--insecure-host] [--spaces <n>] [--many-tabs]
+#                    [--download running|done] [--update waiting|complete]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -20,9 +21,24 @@
 # coloured badge, and the runtime suite's popup-badge, with no icon and the
 # default badge. --insecure-host makes http://insecure.test:8765/ the page
 # server too, for a page Clair marks not secure (localhost counts as secure);
-# Chromium then warns about the switch above every page. It changes Clair's preferences (the
-# toolbar, the sidebar's width, the collapsed Spaces, the caret's blinking),
-# which compare.sh puts back, and it quits the test copy that's running.
+# Chromium then warns about the switch above every page.
+#
+# --spaces gives the profile 1 to 9 Spaces in place of two: the third has no
+# icon, so its switcher item is a dot. --many-tabs adds twelve Today tabs, so
+# the list scrolls and the line above the footer shows. --download starts a
+# download in the tab that shows at the end: one held at 50% (running), or
+# one that has finished and that no one has looked at yet (done). --update
+# shows the update banner: "Update Complete!" (complete), or the pill of an
+# update that waits (waiting). For waiting, the update is real: it needs
+# --app, and launches a copy of that app that trusts the test-only key
+# (tests/runtime/update-key), with CLAIR_TEST_FEED_URL set to a feed the page
+# server serves. Quitting that copy installs the update into the copy.
+#
+# It changes Clair's preferences (the toolbar, the sidebar's width, the
+# collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
+# check), which compare.sh puts back. --update waiting also empties Sparkle's
+# download cache, which only holds updates Sparkle downloads again. It quits
+# the test copy that's running.
 
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
@@ -31,20 +47,28 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1 extensions=""
+width=228 favorites=2 hint=1 extensions="" spaces=2 many_tabs="" download="" update="" app=""
 while (($# > 0)); do
   case "$1" in
-    --app) launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
+    --app) app="${2-}"; launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
     --width) width="${2-}"; shift 2 || die "--width needs a number" ;;
     --favorites) favorites="${2-}"; shift 2 || die "--favorites needs a number" ;;
     --no-hint) hint=""; shift ;;
     --extensions) extensions=1; shift ;;
     --insecure-host) launch+=(--flag "--host-resolver-rules=MAP insecure.test 127.0.0.1"); shift ;;
+    --spaces) spaces="${2-}"; shift 2 || die "--spaces needs a number" ;;
+    --many-tabs) many_tabs=1; shift ;;
+    --download) download="${2-}"; shift 2 || die "--download needs running or done" ;;
+    --update) update="${2-}"; shift 2 || die "--update needs waiting or complete" ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
 [[ "$width" =~ ^[0-9]+$ ]] || die "--width needs a number"
 [[ "$favorites" =~ ^[0-9]$ ]] || die "--favorites needs a number from 0 to 9"
+[[ "$spaces" =~ ^[1-9]$ ]] || die "--spaces needs a number from 1 to 9"
+[[ -z "$download" || "$download" == running || "$download" == "done" ]] || die "--download needs running or done"
+[[ -z "$update" || "$update" == waiting || "$update" == complete ]] || die "--update needs waiting or complete"
+[[ "$update" != waiting || -n "$app" ]] || die "--update waiting needs --app"
 
 probe() { "$probe_dir/probe.sh" send "$@"; }
 
@@ -88,6 +112,16 @@ favorite_tiles() {
   for ((n = 0; n < favorites; n++)); do echo "${tiles[$n]}"; done
 }
 
+# The Spaces after Home, one line each: Work, with an icon, then Spaces
+# without one.
+other_spaces() {
+  local n
+  ((spaces < 2)) || echo "    \"$work_space\": {\"name\": \"Work\", \"icon\": \"💼\", \"order\": \"a1\", \"profile\": \"$profile_id\"},"
+  for ((n = 3; n <= spaces; n++)); do
+    echo "    \"00000000-0000-4000-8000-00000000001$n\": {\"name\": \"Space $n\", \"order\": \"a$n\", \"profile\": \"$profile_id\"},"
+  done
+}
+
 # The extensions, by their IDs: Chromium names an unpacked
 # extension after its folder's full path, as letters a to p for the hex digits
 # of the path's SHA-256.
@@ -107,7 +141,10 @@ fi
 profile="$work/profile"
 rm -rf "$profile"
 mkdir -p "$profile/Default"
-echo "{\"search\":{\"suggest_enabled\":false},\"extensions\":{\"pinned_extensions\":[$pinned]}}" \
+# Downloads go to the throwaway folder, not the owner's.
+mkdir -p "$work/downloads"
+rm -f "$work/downloads"/probe-download*
+echo "{\"search\":{\"suggest_enabled\":false},\"extensions\":{\"pinned_extensions\":[$pinned]},\"download\":{\"default_directory\":\"$work/downloads\",\"prompt_for_download\":false,\"directory_upgrade\":true}}" \
   >"$profile/Default/Preferences"
 cat >"$profile/Local State" <<JSON
 {"profile": {"info_cache": {"Default": {"name": "Personal"}}},
@@ -115,8 +152,8 @@ cat >"$profile/Local State" <<JSON
   "profiles": {"$profile_id": "Default"},
   "last_space": "$home",
   "spaces": {"version": 1, "spaces": {
-    "$home": {"name": "Home", "order": "a0", "profile": "$profile_id"},
-    "$work_space": {"name": "Work", "icon": "💼", "order": "a1", "profile": "$profile_id"}}},
+$(other_spaces)
+    "$home": {"name": "Home", "order": "a0", "profile": "$profile_id"}}},
   "closed_groups": ["$archive"],
   "pins": {"version": 1, "items": {
 $(favorite_tiles)
@@ -130,6 +167,50 @@ $(favorite_tiles)
     "$(pin 37)": {"kind": "pin", "split": "$split", "index": 0, "url": "$pages/counter.html?left", "title": "Counter left"},
     "$(pin 38)": {"kind": "pin", "split": "$split", "index": 1, "url": "$pages/counter.html?right", "title": "Counter right"}}}}}
 JSON
+
+# --- an update that waits ----------------------------------------------------------
+# Makes a copy of the app that trusts the test-only key and reads the test
+# feed, and a newer version of it for the feed to offer, then launches the
+# copy in place of the app.
+update_copy() {
+  local dir="$work/update" key copy new zip version=99.0.0 build=99999
+  key="$(cat "$root/tests/runtime/update-key/public-ed-key.txt")"
+  copy="$dir/app/Clair.app" new="$dir/new/Clair.app" zip="$dir/feed/Clair-$version.zip"
+  # Quitting the last copy started Sparkle's installer on it. Wait for that to
+  # finish before the copy is replaced.
+  for _ in $(seq 1 60); do pgrep -x Autoupdate >/dev/null || break; sleep 1; done
+  rm -rf "$dir/app" && mkdir -p "$dir/app" "$dir/new" "$dir/feed"
+  ditto "$app" "$copy"
+  /usr/libexec/PlistBuddy -c "Set :SUPublicEDKey $key" "$copy/Contents/Info.plist"
+  # Only a package marked non-official reads CLAIR_TEST_FEED_URL. The test
+  # copies are, but the mark is set again in case the app was packaged
+  # another way.
+  /usr/libexec/PlistBuddy -c "Delete :ClairNonOfficialPackage" "$copy/Contents/Info.plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :ClairNonOfficialPackage bool true" "$copy/Contents/Info.plist"
+  codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$copy" 2>/dev/null ||
+    die "couldn't sign the copy of the app"
+  # The update is a test copy of Clair with a newer version. It's made once,
+  # from the first app used, since zipping takes a while: only its version
+  # and its signature matter, and it's only ever installed into the copy.
+  if [[ ! -f "$zip" ]]; then
+    rm -rf "$new"
+    ditto "$copy" "$new"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $build" \
+      "$new/Contents/Info.plist"
+    codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$new" 2>/dev/null ||
+      die "couldn't sign the update"
+    ditto -c -k --keepParent "$new" "$zip.part" && mv "$zip.part" "$zip"
+    rm -rf "$new"
+  fi
+  rm -f "$dir/feed/appcast.xml"
+  "$root/scripts/make-test-appcast.sh" --appcast "$dir/feed/appcast.xml" --dmg "$zip" --version "$version" \
+    --build "$build" --base-url http://localhost:8765/feed >/dev/null || die "couldn't make the test feed"
+  # Sparkle checks soon after a launch only if it never has, and starts over
+  # without an update it had begun.
+  defaults delete "$clair_id" SULastCheckTime 2>/dev/null || true
+  rm -rf "$HOME/Library/Caches/$clair_id/org.sparkle-project.Sparkle"
+  launch+=(--app "$copy" --env CLAIR_TEST_FEED_URL=http://localhost:8765/feed/appcast.xml)
+}
 
 # --- the launch --------------------------------------------------------------------
 urls=()
@@ -152,6 +233,15 @@ shows() {
   die "the sidebar shows no$missing"
 }
 
+# Waits up to `$1` seconds for the accessibility tree to hold the text `$2`.
+waits_for() {
+  local waited
+  for ((waited = 0; waited < $1; waited += 2)); do
+    probe "sleep 2" tree | grep -qF -- "$2" && return 0
+  done
+  die "the sidebar shows no $2 after $1 s"
+}
+
 shows "'Counter one'" "'Clair favicon test page'" "'Probe audio'" "'Counter named'" "'Counter paneA'" "'Counter paneB'"
 
 # --- what only a running Clair can have --------------------------------------------
@@ -170,6 +260,12 @@ shows "'Counter paneA, Counter paneB'" "'Renamed tab'"
 # activated, so this state is restored by another launch.
 "$probe_dir/probe.sh" stop
 quit_test_clair
+if [[ "$update" == complete ]]; then
+  # The first launch of a newer version than the last one run.
+  defaults write "$clair_id" ClairLastRunVersion -string 0.0.1
+elif [[ "$update" == waiting ]]; then
+  update_copy
+fi
 "$probe_dir/launch-clair.sh" "${launch[@]}"
 "$probe_dir/probe.sh" start "$clair_id" >/dev/null
 shows "'Counter one'" "'Clair favicon test page'" "'Renamed tab'" "'Counter paneA, Counter paneB'"
@@ -178,5 +274,26 @@ click "Probe audio"
 shows clair.tabSpeaker
 click "Counter one"
 [[ -z "$extensions" ]] || shows "'Probe icon and badge'" "'3 badges for this page'"
+case "$update" in
+  complete) shows clair.updateComplete ;;
+  # Sparkle checks, downloads and unpacks the update first.
+  waiting) waits_for 180 clair.updateBanner ;;
+esac
+# More tabs only now, so that every row the steps above click shows. The
+# last one stays active, at the end of the list.
+if [[ -n "$many_tabs" ]]; then
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    probe "key t cmd" "sleep 0.8" "type localhost:8765/counter.html?more$n" "key return" "sleep 1" >/dev/null
+  done
+  shows "'Counter more12'"
+fi
+if [[ -n "$download" ]]; then
+  # The download starts from the tab that shows, which stays on its page.
+  hold=0
+  [[ "$download" == "done" ]] || hold=3600
+  probe "key l cmd" "sleep 0.8" "type localhost:8765/download?bytes=200000&hold=$hold" "key return" "sleep 2" \
+    >/dev/null
+  if [[ "$download" == "done" ]]; then shows "'clair.downloads', label: 'Downloads', value: New"; else shows "'clair.downloads', label: 'Downloads', value: 50%"; fi
+fi
 # The pointer rests on the page, over nothing that reacts to it.
 probe "hover 700 600" "sleep 1.5" >/dev/null

@@ -84,6 +84,10 @@ enum SidebarFill {
 
   /// The tile behind a Peek's favicon.
   static let badgeColor = NSColor(light: .primary(opacity: 0.07), dark: .primary(opacity: 0.12))
+
+  /// Arc's line between a list that scrolls and what's below it: about 4%
+  /// black in Light Mode and 8% white in Dark Mode, as measured.
+  static let overflowLineColor = NSColor(light: .primary(opacity: 0.04), dark: .primary(opacity: 0.08))
 }
 
 /// The pinned section's fills, as contrasts against the sidebar (design
