@@ -189,9 +189,11 @@ struct UpdateBannerViewTests {
     banner.frame.size.width = 0
     banner.show(.waiting(version: "1.2.3"))
     banner.layoutSubtreeIfNeeded()
+    #expect(banner.subviews.first?.frame.width == 0)
     banner.show(.complete(version: "1.2.3"))
     banner.layoutSubtreeIfNeeded()
     #expect(identifiers() == ["clair.updateComplete"])
+    #expect(banner.subviews.first?.frame.width == 0)
   }
 
   @Test func theCompleteCardHasWhatsNewOnlyForAReleasedVersion() throws {

@@ -140,7 +140,7 @@ final class UpdateBannerView: NSView {
     CATransaction.setDisableActions(true)
     line.frame = CGRect(x: 0, y: slotTop, width: bounds.width, height: 1)
     CATransaction.commit()
-    let width = bounds.width - 2 * Self.inset
+    let width = max(0, bounds.width - 2 * Self.inset)
     let bottom = bounds.height - Self.inset
     for case let view as BannerCard in subviews {
       let height = view.frameHeight
@@ -731,7 +731,7 @@ private final class CompleteCardView: ElementView, BannerCard {
         height: Self.closeSize))
     hairline.frame = CGRect(x: 0, y: UpdateBannerView.pillHeight, width: width, height: 1)
     whatsNew.frame = onPixels(
-      CGRect(x: 4, y: UpdateBannerView.pillHeight + 1 + 6, width: width - 8, height: WhatsNewButton.height))
+      CGRect(x: 4, y: UpdateBannerView.pillHeight + 1 + 6, width: max(0, width - 8), height: WhatsNewButton.height))
   }
 
   override func setFrameSize(_ newSize: NSSize) {

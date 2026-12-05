@@ -36,8 +36,9 @@
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
-# check), which compare.sh puts back, and it quits the test copy that's
-# running.
+# check), which compare.sh puts back. --update waiting also empties Sparkle's
+# download cache, which only holds updates Sparkle downloads again. It quits
+# the test copy that's running.
 
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
