@@ -14,8 +14,8 @@ drawings/small.svg 32x32 icon_16x16_2x.png
 drawings/small.svg 32x32 icon_32x32.png
 drawings/mid.svg 64x64 icon_32x32_2x.png
 drawings/dock.svg 128x128 icon_128x128.png
-drawings/dock.svg 256x256 icon_128x128_2x.png
-drawings/dock.svg 256x256 icon_256x256.png
+drawings/large.svg 256x256 icon_128x128_2x.png
+drawings/large.svg 256x256 icon_256x256.png
 drawings/large.svg 512x512 icon_256x256_2x.png
 drawings/large.svg 512x512 icon_512x512.png
 drawings/large.svg 1024x1024 icon_512x512_2x.png

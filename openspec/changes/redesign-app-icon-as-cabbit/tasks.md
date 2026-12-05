@@ -31,7 +31,7 @@ Tasks marked **(owner)** need the repository owner, because they are a visual ju
 
 - [ ] 5.1 Add the Changie fragment for the new icon with `changie new`. Verify that the merge gate's Changie check passes.
 - [ ] 5.2 Build the engine for the branch with `engine.yml`. Verify that the patch check applies both logo patches and compiles the icon, and that the engine for the branch's key is published.
-- [ ] 5.3 On a package of that engine, started with `tests/probe/launch-clair.sh`, look at the Dock, a Finder list view at 16 pt, the Finder sidebar, Get Info, the Cmd+Tab switcher and the About window. Verify that each shows the cabbit whole on its tile with no grey around it, and that the Dock shows the "dock" drawing and the 16 pt list the "small" one.
+- [ ] 5.3 On a package of that engine, started with `tests/probe/launch-clair.sh`, look at the Dock, a Finder list view at 16 pt, the Finder sidebar, Get Info, the Cmd+Tab switcher and the About window. Verify that each shows the cabbit whole on its tile with no grey around it, and that the Cmd+Tab switcher shows the "large" drawing, with whiskers, and the 16 pt list the "small" one.
 - [ ] 5.4 On the same package, open `chrome://settings/help`, `chrome://version`, the menu of `chrome://settings` and `chrome://extensions` in a wide window, in Light and in Dark Mode. Verify that each shows the colour logo, the wordmark or the one-colour cabbit's head as the delta spec says, and no Chromium logo.
 - [ ] 5.5 **(owner)** Install the package in a macOS 15.6 virtual machine. Verify that the Dock and Finder show the cabbit on its rounded-square tile, and that a Finder list view at 16 px shows the two ears and the two eyes distinct.
 

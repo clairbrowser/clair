@@ -9,7 +9,7 @@ The cabbit can't be one drawing at every size, because a face loses its features
 ## What Changes
 
 - **The mark is Clair the cabbit.** A pale cat with a rabbit's ears on a colourful tile, replacing the glass C on the twilight disc: a wide cat's head with cheek tufts and three forehead stripes, dark eyes with white highlights, a pink nose and a smiling mouth, and a standing cat's body whose front paws rest on the tile's bottom edge.
-- **One drawing per size.** The icon is simpler as it gets smaller: whiskers and toes only at 512 px and above, a bolder face at Dock sizes, the head alone at 32 px, and the outline and the eyes at 16 px.
+- **One drawing per size.** The icon is simpler as it gets smaller: whiskers and toes only at 256 px and above, a bolder face at Dock sizes, the head alone at 32 px, and the outline and the eyes at 16 px.
 - **Bitmaps, not Icon Composer.** The icon is a set of PNGs, one per size, compiled into the asset catalog and the `.icns`. It has no Liquid Glass layers and no dark, tinted or clear versions of its own: in those settings macOS applies its own treatment, which the owner accepted on 2026-12-03.
 - **Everything stays inside the tile.** macOS 26 and later shrink an icon that draws outside its tile onto a grey tile, so nothing does, and a plain `.icns` gets the same grey tile at 16 and 32 px, so the icon ships in an asset catalog.
 - **The in-app logos follow.** The colour logo is the cabbit on its tile, as the app icon draws it at that size. The one-colour logo is the cabbit's head as a silhouette. The wordmark is the colour logo followed by "Clair".

@@ -3,15 +3,19 @@
 ## ADDED Requirements
 
 ### Requirement: One drawing per size
-The application icon SHALL have its own drawing of the cabbit for each size it ships, each simpler than the next larger one: one for 512 px and 1024 px, one for 128 px and 256 px, one for 64 px, one for 32 px and one for 16 px. The system SHALL show each size its own drawing rather than a scaled copy of another.
+The application icon SHALL have its own drawing of the cabbit for each size it ships, each simpler than the next larger one: one for 256 px, 512 px and 1024 px, one for 128 px, one for 64 px, one for 32 px and one for 16 px. The system SHALL show each size its own drawing rather than a scaled copy of another.
 
 #### Scenario: Largest sizes
-- **WHEN** the icon is shown at 512 px or 1024 px
+- **WHEN** the icon is shown at 256 px, 512 px or 1024 px
 - **THEN** the cabbit has whiskers, toe lines on its paws and two white highlights in each eye
 
-#### Scenario: Dock sizes
-- **WHEN** the icon is shown at 128 px or 256 px
-- **THEN** the whole cabbit shows without whiskers or toe lines, with one highlight in each eye and bolder stripes, eyes and mouth than at 512 px
+#### Scenario: App switcher
+- **WHEN** Clair is in the Cmd+Tab app switcher on a Retina display, at 128 pt
+- **THEN** the cabbit has whiskers, toe lines on its paws and two white highlights in each eye
+
+#### Scenario: 128 px
+- **WHEN** the icon is shown at 128 px
+- **THEN** the whole cabbit shows without whiskers or toe lines, with one highlight in each eye and bolder stripes, eyes and mouth than at 256 px
 
 #### Scenario: 64 px
 - **WHEN** the icon is shown at 64 px

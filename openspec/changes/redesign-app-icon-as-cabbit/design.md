@@ -53,13 +53,13 @@ An icon set has seven pixel sizes. Five drawings cover them:
 
 | Drawing | Sizes | What it shows |
 |---|---|---|
-| large | 512, 1024 px | Everything |
-| dock | 128, 256 px | No whiskers or toe lines; one eye highlight; bolder stripes, eyes, nose and mouth |
+| large | 256, 512, 1024 px | Everything |
+| dock | 128 px | No whiskers or toe lines; one eye highlight; bolder stripes, eyes, nose and mouth |
 | mid | 64 px | The same, bolder again |
 | small | 32 px | Head and ears only, grown to fill the tile; one cheek tuft a side; no stripes, mouth or highlights |
 | tiny | 16 px | The same without the nose or the pink in the ears |
 
-The Dock on a Retina display draws from 128 and 256 px, so "dock" is the drawing most people see. The whole figure holds down to 64 px; below that the body and paws are a few pixels each and only crowd the face.
+The Cmd+Tab app switcher sets the line between "large" and "dock". Measured on macOS 27.2.1 on 2026-12-04, on a Retina display with eleven apps open, it shows each icon at 128 pt, the 256 px image. The owner asked on the same day for the full drawing there and at every larger size, so 256 px is "large", where it was first "dock". A Retina Dock at up to 64 pt draws from the 128 px image and keeps the "dock" drawing; a larger Dock draws from 256 px and scales the detail down. The whole figure holds down to 64 px; below that the body and paws are a few pixels each and only crowd the face.
 
 ### D3. Bitmaps in an asset catalog
 
@@ -98,7 +98,7 @@ These were read through `NSWorkspace` at one scale, not in the Dock itself, so t
 
 The owner hasn't reviewed this decision yet: the rounds were all about the app icon. It is the proposal this change's specs are written to.
 
-- **Colour logo: the cabbit on its tile.** The previous mark was drawn without the tile, in its own colours. The cabbit is white and pale lilac, which disappears on a light settings page, so the colour logo keeps the tile, cropped to its edges and without the tile's shadow. Each rendered size uses the drawing of D2 nearest to it: "tiny" at 16 px (`logo-tiny.svg`), "small" at 24 and 32 px (`logo-small.svg`), "mid" at 48 and 64 px (`logo-mid.svg`), "dock" at 128 and 256 px and for `product_logo.svg` (`logo.svg`).
+- **Colour logo: the cabbit on its tile.** The previous mark was drawn without the tile, in its own colours. The cabbit is white and pale lilac, which disappears on a light settings page, so the colour logo keeps the tile, cropped to its edges and without the tile's shadow. Each rendered size uses the drawing of D2 nearest to it: "tiny" at 16 px (`logo-tiny.svg`), "small" at 24 and 32 px (`logo-small.svg`), "mid" at 48 and 64 px (`logo-mid.svg`), "dock" at 128 px and for `product_logo.svg` (`logo.svg`), "large" at 256 px (`logo-large.svg`).
 - **One-colour logo: the head as a silhouette.** The ears and the head with one cheek tuft a side, as one shape, with the two eyes cut out, and no tile. It is the "tiny" drawing's outline, the form already made to read at 16 px. The head and the two ears are three overlapping sub-paths wound one way, and the eyes two wound the other, so the non-zero fill rule joins the first three and cuts the eyes out. The even-odd rule would cut holes where the ears overlap the head, so the vector icons set `FILL_RULE_NONZERO` and the two WebUI patches drop the `fill-rule="evenodd"` the old mark's path needed.
 - **Wordmark:** the colour logo in its "small" drawing, 28 px tall on the 32 px canvas, then "Clair" in Albert Sans Medium as today.
 - **Vector icons:** the eight one-colour ones are the silhouette. `product_refresh.icon`, which Chromium draws in colour, is the white silhouette on a flat rounded square in the tile's base pink (`#FF4A8D`), since a vector icon has no gradients.

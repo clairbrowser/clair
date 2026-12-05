@@ -5,8 +5,8 @@ The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile.
 The app icon is drawn five times, simpler as it gets smaller, and macOS shows
 each size its own drawing (design D2 of the redesign-app-icon-as-cabbit change):
 
-  large   512 and 1024 px   everything
-  dock    128 and 256 px    no whiskers or toes, a bolder face
+  large   256 to 1024 px    everything
+  dock    128 px            no whiskers or toes, a bolder face
   mid     64 px             the same, bolder again
   small   32 px             head only
   tiny    16 px             the outline and the eyes
@@ -14,8 +14,9 @@ each size its own drawing (design D2 of the redesign-app-icon-as-cabbit change):
 Writes, relative to resources/icon/:
   drawings/<size>.svg                    the five drawings, on the app icon's 1024 px canvas,
                                            with the tile's shadow that macOS 15 shows
-  logo.svg, logo-mid.svg,                in-app colour logo: the dock, mid, small and tiny
-    logo-small.svg, logo-tiny.svg          drawings, cropped to the tile (design D5)
+  logo-large.svg, logo.svg,              in-app colour logo: the large, dock, mid, small and
+    logo-mid.svg, logo-small.svg,          tiny drawings, cropped to the tile (design D5)
+    logo-tiny.svg
   logo-mono.svg, logo-mono-white.svg     one-colour logo and WebUI's dark-mode logo: the
                                            head and ears as a silhouette, the eyes cut out
   webui-product-icon.svg                 WebUI's inline chrome-product icon
@@ -385,7 +386,7 @@ DRAWINGS = {
 }
 # The colour logo is a drawing cropped to the tile; product-logos.txt gives each
 # rendered size the drawing nearest to it.
-LOGOS = {"logo.svg": "dock", "logo-mid.svg": "mid", "logo-small.svg": "small", "logo-tiny.svg": "tiny"}
+LOGOS = {"logo-large.svg": "large", "logo.svg": "dock", "logo-mid.svg": "mid", "logo-small.svg": "small", "logo-tiny.svg": "tiny"}
 
 
 def drawing(name, crop=None, placing=""):

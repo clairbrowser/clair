@@ -12,7 +12,7 @@ The artwork here (the icon, logos, wordmarks and their rendered and vector forms
 | `drawings/` | The app icon's five drawings on its 1024 px canvas: `large.svg`, `dock.svg`, `mid.svg`, `small.svg` and `tiny.svg` | `make_icon.py` |
 | `app-icon-images.txt` | The app icon's ten images, and the drawing and size of each | hand |
 | `AppIcon.appiconset/` | The app icon: `Contents.json` and the ten PNGs it names | `Contents.json` by hand, PNGs by `scripts/assets/render-icon-images.sh` |
-| `logo.svg`, `logo-mid.svg`, `logo-small.svg`, `logo-tiny.svg` | In-app colour logo: the "dock", "mid", "small" and "tiny" drawings, cropped to the tile | `make_icon.py` |
+| `logo-large.svg`, `logo.svg`, `logo-mid.svg`, `logo-small.svg`, `logo-tiny.svg` | In-app colour logo: the "large", "dock", "mid", "small" and "tiny" drawings, cropped to the tile | `make_icon.py` |
 | `logo-mono.svg` | The one-colour mark: the head and ears, with the eyes cut out | `make_icon.py` |
 | `logo-mono-white.svg` | The one-colour mark in white, for WebUI's dark-mode logo | `make_icon.py` |
 | `vector_icons/` | Chromium `.icon` vector icons, at the same paths as Chromium's | `make_icon.py` |
@@ -28,13 +28,13 @@ The compiled app icon (`Assets.car` and `app.icns`) is not committed. `./build.s
 
 | Drawing | Icon sizes | What it shows |
 |---|---|---|
-| `large` | 512 and 1024 px | Everything: whiskers, toe lines, two highlights in each eye |
-| `dock` | 128 and 256 px | No whiskers or toe lines, one highlight, a bolder face |
+| `large` | 256, 512 and 1024 px | Everything: whiskers, toe lines, two highlights in each eye |
+| `dock` | 128 px | No whiskers or toe lines, one highlight, a bolder face |
 | `mid` | 64 px | The same, bolder again |
 | `small` | 32 px | The head and ears alone, grown to fill the tile |
 | `tiny` | 16 px | The same without the nose or the pink in the ears |
 
-The Dock on a Retina display draws from 128 and 256 px, so `dock` is the drawing most people see. The in-app logos use the drawing nearest their size, as `product-logos.txt` lists.
+The Cmd+Tab app switcher shows icons at 128 pt, which is the 256 px image on a Retina display, so it and everything larger get the `large` drawing. A Retina Dock at up to 64 pt draws from the 128 px image, the `dock` drawing; a larger one draws from the 256 px image. The in-app logos use the drawing nearest their size, as `product-logos.txt` lists.
 
 ## Changing the mark
 
@@ -79,4 +79,4 @@ iconutil -c iconset -o /tmp/clair-icon/app.iconset /tmp/clair-icon/app.icns
 open /tmp/clair-icon/app.iconset
 ```
 
-The ten images should be the five drawings at their sizes: `icon_16x16.png` the outline and the eyes, `icon_128x128@2x.png` the whole cabbit without whiskers. To see the icon as macOS shows it, look at a packaged Clair in the Dock and in a Finder list view. The runtime suite's `AppTests.testAppIconFillsItsTile` fails when macOS puts the icon on a grey tile.
+The ten images should be the five drawings at their sizes: `icon_16x16.png` the outline and the eyes, `icon_128x128.png` the whole cabbit without whiskers, `icon_128x128@2x.png` with them. To see the icon as macOS shows it, look at a packaged Clair in the Dock and in a Finder list view. The runtime suite's `AppTests.testAppIconFillsItsTile` fails when macOS puts the icon on a grey tile.
