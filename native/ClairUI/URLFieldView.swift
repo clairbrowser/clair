@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// The sidebar's URL field, as in Arc (migrate-sidebar-to-appkit D20): the
 /// host or full URL, or a magnifier and the placeholder on a new tab page;
@@ -393,12 +392,9 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     let popover = NSPopover()
     popover.behavior = .transient
     popover.delegate = self
-    let controller = NSHostingController(
-      rootView: SiteControlCenter(model: model, actions: actions) { [weak model] in
-        model?.isSiteControlCenterOpen = false
-      })
-    controller.sizingOptions = .preferredContentSize
-    popover.contentViewController = controller
+    popover.contentViewController = SiteControlCenter.controller(model: model, actions: actions) { [weak model] in
+      model?.isSiteControlCenterOpen = false
+    }
     self.popover = popover
     // Once the field is laid out where it shows.
     layoutSubtreeIfNeeded()

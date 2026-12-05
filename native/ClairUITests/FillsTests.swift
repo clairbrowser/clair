@@ -8,8 +8,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The fills' `NSColor` forms against their SwiftUI ones
-/// (migrate-sidebar-to-appkit D16).
+/// The fills' `NSColor`s against the SwiftUI colours the sidebar drew
+/// before it was AppKit (migrate-sidebar-to-appkit D16).
 @MainActor
 struct FillsTests {
   struct Mode: CustomTestStringConvertible {
@@ -56,7 +56,8 @@ struct FillsTests {
         mode)
     }
     try expectSame(SidebarFill.activeShadowColor, Color.black.opacity(0.12), mode)
-    try expectSame(SidebarFill.hoverColor, SidebarFill.hover(mode.scheme), mode)
+    try expectSame(
+      SidebarFill.hoverColor, mode.scheme == .dark ? Color.white.opacity(0.09) : Color.primary.opacity(0.06), mode)
     try expectSame(
       SidebarFill.chipColor, mode.scheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.06), mode)
     try expectSame(SidebarFill.badgeColor, Color.primary.opacity(mode.scheme == .dark ? 0.12 : 0.07), mode)
@@ -67,12 +68,17 @@ struct FillsTests {
   @Test(arguments: modes) func pinFills(_ mode: Mode) throws {
     for hovered in [false, true] {
       for selected in [false, true] {
-        try expectSame(
-          PinFill.tileColor(hovered: hovered, selected: selected),
-          PinFill.tile(mode.scheme, hovered: hovered, selected: selected), mode)
+        let tile: Color =
+          if selected {
+            mode.scheme == .dark ? Color(white: 0.6) : Color.white
+          } else {
+            mode.scheme == .dark
+              ? Color.white.opacity(hovered ? 0.12 : 0.08) : Color.black.opacity(hovered ? 0.10 : 0.07)
+          }
+        try expectSame(PinFill.tileColor(hovered: hovered, selected: selected), tile, mode)
       }
     }
-    try expectSame(PinFill.dividerColor, PinFill.divider, mode)
+    try expectSame(PinFill.dividerColor, Color.primary.opacity(0.22), mode)
     try expectSame(PinFill.backButtonColor, mode.scheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08), mode)
   }
 

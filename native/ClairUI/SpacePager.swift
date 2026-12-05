@@ -4,24 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
-
-/// `SpacePagerView` for `SidebarView`, still SwiftUI until phase 8 of
-/// migrate-sidebar-to-appkit.
-struct SpacePager: NSViewRepresentable {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-  /// Whether the pointer is over the sidebar, which shows Clear.
-  var isSidebarHovered = false
-
-  func makeNSView(context: Context) -> SpacePagerView {
-    SpacePagerView(model: model, actions: actions)
-  }
-
-  func updateNSView(_ view: SpacePagerView, context: Context) {
-    view.isSidebarHovered = isSidebarHovered
-  }
-}
 
 /// The sidebar's content between the URL field and the footer: the Space's
 /// header and tab list, sliding sideways to another Space's as in Arc, or the

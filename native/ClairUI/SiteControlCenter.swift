@@ -314,3 +314,28 @@ struct SiteInfoPill: View {
 private func tileFill(_ scheme: ColorScheme, _ hovered: Bool) -> Color {
   SidebarFill.field(scheme, hovered: hovered)
 }
+
+/// An extension's icon in the Site Control Center's list.
+struct ExtensionIcon: View {
+  let action: any ClairExtensionAction
+  var size: CGFloat = 16
+
+  var body: some View {
+    if let icon = action.icon {
+      Image(nsImage: icon).resizable().interpolation(.high).frame(width: size, height: size)
+    } else {
+      Image(systemName: "puzzlepiece").frame(width: size, height: size)
+    }
+  }
+}
+
+extension SiteControlCenter {
+  /// The popover's content, sized to fit it, for the view it hangs from.
+  static func controller(
+    model: BrowserWindowModel, actions: (any SidebarActions)?, onClose: @escaping () -> Void
+  ) -> NSViewController {
+    let controller = NSHostingController(rootView: SiteControlCenter(model: model, actions: actions, dismiss: onClose))
+    controller.sizingOptions = .preferredContentSize
+    return controller
+  }
+}

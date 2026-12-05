@@ -3,7 +3,6 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
 
 /// The box where favorites go while a profile has none: a dashed accent
 /// border on a light accent tint, a star, "Drag to add Favorites" and a
@@ -245,8 +244,8 @@ private final class BoxBorderView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     // Inset by half the line, as `strokeBorder` insets it, corners included.
-    let path = RoundedRectangle(cornerRadius: FavoritesBoxView.cornerRadius - 0.5, style: .continuous)
-      .path(in: bounds.insetBy(dx: 0.5, dy: 0.5)).cgPath
+    let path = CGPath.continuousRoundedRect(
+      bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: FavoritesBoxView.cornerRadius - 0.5)
     context.addPath(path)
     context.setLineWidth(1)
     if isDashed { context.setLineDash(phase: 0, lengths: [4, 3]) }

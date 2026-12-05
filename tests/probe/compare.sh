@@ -138,6 +138,9 @@ peek              LD  with_peek rest
 peek-hover        LD  with_peek hover clair.tabRow 4
 incognito         LD  incognito rest
 incognito-hover   LD  incognito hover clair.tabRow
+guest             LDN relaunched --guest rest
+guest-hover       LD  relaunched --guest hover clair.tabRow
+guest-new         LD  relaunched --guest hover clair.footerNew
 new-window        LDN new_window rest
 new-window-hover  LD  new_window hover_in_sidebar clair.siteControls
 history-back      LDN in_new_tab counter.html?first loaded counter.html?second rest

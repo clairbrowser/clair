@@ -43,7 +43,8 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   let window: NSWindow
   let model: BrowserWindowModel
   let rootView: BrowserRootView
-  private let sidebarHost: NSHostingView<SidebarView>
+  /// The sidebar (migrate-sidebar-to-appkit D22).
+  let sidebar: SidebarViewController
   /// The toolbar above the page, and the Peek's (add-page-toolbar D2, D3);
   /// the first is the leading pane's header while split, the second the
   /// trailing pane's (add-split-view D9).
@@ -51,8 +52,8 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   private let secondToolbarHost: NSHostingView<PageToolbar>
   private let peekToolbarHost: NSHostingView<PageToolbar>
   private let preferences: SidebarPreferences
-  /// The sidebar's controls, in its hosting view's coordinates.
-  private var controlFrames: [AnchorControl: CGRect] = [:]
+  /// The sidebar's controls, in its root view's coordinates.
+  private(set) var controlFrames: [AnchorControl: CGRect] = [:]
   /// The toolbar's controls, in its hosting view's coordinates, apart from
   /// the sidebar's, whose stale frames mustn't win (add-page-toolbar D6).
   private var toolbarFrames: [AnchorControl: CGRect] = [:]
@@ -125,11 +126,11 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
       showsToolbar: toolbarPreference.isOn)
     self.model = model
-    sidebarHost = NSHostingView.edgeToEdge(rootView: SidebarView(model: model, actions: nil))
+    sidebar = SidebarViewController(model: model)
     toolbarHost = NSHostingView.edgeToEdge(rootView: PageToolbar(model: model, slot: .pane(0), actions: nil))
     secondToolbarHost = NSHostingView.edgeToEdge(rootView: PageToolbar(model: model, slot: .pane(1), actions: nil))
     peekToolbarHost = NSHostingView.edgeToEdge(rootView: PageToolbar(model: model, slot: .peek, actions: nil))
-    rootView = BrowserRootView(model: model, sidebar: sidebarHost)
+    rootView = BrowserRootView(model: model, sidebar: sidebar.view)
     super.init()
     Self.all.add(self)
     if !Self.nextOpenWaiters.isEmpty {
@@ -141,7 +142,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
         for waiter in waiters { waiter(self) }
       }
     }
-    sidebarHost.rootView = SidebarView(model: model, actions: self)
+    sidebar.start(actions: self)
     for host in [toolbarHost, secondToolbarHost, peekToolbarHost] {
       host.rootView = PageToolbar(model: model, slot: host.rootView.slot, actions: self)
       // The toolbar is laid out by the card, not sized by its content.
@@ -962,7 +963,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   var anchorResolver: AnchorResolver {
     var controls: [AnchorControl: CGRect] = [:]
     for (control, frame) in controlFrames {
-      controls[control] = sidebarHost.convert(frame, to: nil)
+      controls[control] = sidebar.view.convert(frame, to: nil)
     }
     var toolbarControls: [AnchorControl: CGRect] = [:]
     let reportingHost = toolbarFramesPane == 1 ? secondToolbarHost : toolbarHost

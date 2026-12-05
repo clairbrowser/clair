@@ -4,50 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
-
-/// `SidebarFooterView` for `SidebarView`, which keeps it until the sidebar's
-/// root is AppKit (migrate-sidebar-to-appkit phase 8). It reports the
-/// downloads button's frame for Chromium's bubbles through
-/// `AnchorFramesKey`.
-struct SidebarFooter: View {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-
-  @State private var frames: [AnchorControl: CGRect] = [:]
-  @Environment(\.anchorCoordinateSpace) private var space
-
-  var body: some View {
-    Representable(
-      model: model, actions: actions,
-      onControlFrames: { new in
-        // After SwiftUI's update, which this may be called from.
-        DispatchQueue.main.async { if frames != new { frames = new } }
-      }
-    )
-    .frame(height: Metrics.Footer.height)
-    .background(
-      GeometryReader { proxy in
-        let origin = proxy.frame(in: .named(space)).origin
-        Color.clear.preference(
-          key: AnchorFramesKey.self, value: frames.mapValues { $0.offsetBy(dx: origin.x, dy: origin.y) })
-      })
-  }
-
-  private struct Representable: NSViewRepresentable {
-    let model: BrowserWindowModel
-    weak var actions: (any SidebarActions)?
-    let onControlFrames: ([AnchorControl: CGRect]) -> Void
-
-    func makeNSView(context: Context) -> SidebarFooterView {
-      SidebarFooterView(model: model, actions: actions)
-    }
-
-    func updateNSView(_ view: SidebarFooterView, context: Context) {
-      view.onControlFrames = onControlFrames
-    }
-  }
-}
 
 /// The sidebar's footer, as in Arc (migrate-sidebar-to-appkit D21): a 50 pt
 /// band at the bottom of the sidebar, with the downloads button always where
@@ -254,9 +210,7 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
     let popover = NSPopover()
     popover.behavior = .transient
     popover.delegate = self
-    let controller = NSHostingController(rootView: DownloadsList(model: model, actions: actions))
-    controller.sizingOptions = .preferredContentSize
-    popover.contentViewController = controller
+    popover.contentViewController = DownloadsList.controller(model: model, actions: actions)
     self.popover = popover
     // Once the button is laid out where it shows.
     layoutSubtreeIfNeeded()

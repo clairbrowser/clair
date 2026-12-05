@@ -4,34 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
-
-/// `FavoritesView` for `SidebarView`, still SwiftUI until phase 8 of
-/// migrate-sidebar-to-appkit. In the sidebar's stack it's as tall as the
-/// section. While the profile has no favorites and its box is dismissed, it
-/// lies over the sidebar's top instead, `top` points down to the section,
-/// since a drag anywhere above the Space header opens the drop zone.
-struct Favorites: NSViewRepresentable {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-  /// What it shows, which SwiftUI reads, so that it sizes the view again when
-  /// it changes.
-  let section: FavoritesView.Section
-  var top: CGFloat = 0
-
-  func makeNSView(context: Context) -> FavoritesView {
-    FavoritesView(model: model, actions: actions)
-  }
-
-  func updateNSView(_ view: FavoritesView, context: Context) {
-    view.top = top
-  }
-
-  func sizeThatFits(_ proposal: ProposedViewSize, nsView: FavoritesView, context: Context) -> CGSize? {
-    let width = proposal.width ?? nsView.bounds.width
-    return CGSize(width: width, height: top + section.viewHeight(width: width))
-  }
-}
 
 /// The profile's favorites between the URL field and the Space header
 /// (favorites spec, add-pinned-tabs-and-favorites D11, migrate-sidebar-to-appkit
@@ -90,7 +62,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   /// Under the URL field down to the Space header, where a drag opens the
-  /// drop zone too: `SidebarView`'s gap there while no favorites show.
+  /// drop zone too: the room above the list while no favorites show.
   static let openerGap: CGFloat = 9
   /// How fast the tiles make room, as SwiftUI's `.snappy(duration: 0.15)`.
   static let roomDuration: CGFloat = 0.15

@@ -4,62 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
-
-/// `SidebarTopView` for `SidebarView`, which keeps it until the sidebar's
-/// root is AppKit (migrate-sidebar-to-appkit phase 8). It reports the
-/// controls' frames for Chromium's bubbles through `AnchorFramesKey`, with
-/// the footer's.
-struct SidebarTop: View {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-  /// Whether the pointer is over the sidebar, which shows the URL field's
-  /// buttons.
-  var isSidebarHovered = false
-
-  @State private var frames: [AnchorControl: CGRect] = [:]
-  @Environment(\.anchorCoordinateSpace) private var space
-
-  var body: some View {
-    Representable(
-      model: model, actions: actions, isSidebarHovered: isSidebarHovered, shape: SidebarTopView.Shape(model),
-      onControlFrames: { new in
-        // After SwiftUI's update, which this may be called from.
-        DispatchQueue.main.async { if frames != new { frames = new } }
-      }
-    )
-    .background(
-      GeometryReader { proxy in
-        let origin = proxy.frame(in: .named(space)).origin
-        Color.clear.preference(
-          key: AnchorFramesKey.self, value: frames.mapValues { $0.offsetBy(dx: origin.x, dy: origin.y) })
-      })
-  }
-
-  private struct Representable: NSViewRepresentable {
-    let model: BrowserWindowModel
-    weak var actions: (any SidebarActions)?
-    let isSidebarHovered: Bool
-    /// What its height depends on, which SwiftUI reads, so that it sizes the
-    /// view again when it changes.
-    let shape: SidebarTopView.Shape
-    let onControlFrames: ([AnchorControl: CGRect]) -> Void
-
-    func makeNSView(context: Context) -> SidebarTopView {
-      SidebarTopView(model: model, actions: actions)
-    }
-
-    func updateNSView(_ view: SidebarTopView, context: Context) {
-      view.isSidebarHovered = isSidebarHovered
-      view.onControlFrames = onControlFrames
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: SidebarTopView, context: Context) -> CGSize? {
-      let width = proposal.width ?? nsView.bounds.width
-      return CGSize(width: width, height: shape.height(width: width))
-    }
-  }
-}
 
 /// The top of the sidebar, as in Arc (migrate-sidebar-to-appkit D20): the
 /// top row, then the URL field 6 pt below it, the pinned extensions 8 pt

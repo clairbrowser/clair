@@ -76,6 +76,39 @@ enum PageHeaderSlot: Equatable {
 /// The toolbar's coordinate space, which its hosting view's is.
 let toolbarCoordinateSpace = "clair.toolbar"
 
+/// Records a control's frame for `AnchorResolver`, in the toolbar's
+/// coordinate space (add-page-toolbar D6). The sidebar's AppKit controls
+/// report their own (migrate-sidebar-to-appkit D22).
+struct AnchorFramesKey: PreferenceKey {
+  static let defaultValue: [AnchorControl: CGRect] = [:]
+  static func reduce(value: inout [AnchorControl: CGRect], nextValue: () -> [AnchorControl: CGRect]) {
+    value.merge(nextValue()) { $1 }
+  }
+}
+
+extension View {
+  func anchorFrame(_ control: AnchorControl) -> some View {
+    modifier(AnchorFrameReporter(control: control))
+  }
+}
+
+private struct AnchorFrameReporter: ViewModifier {
+  let control: AnchorControl
+
+  func body(content: Content) -> some View {
+    content.background(
+      GeometryReader { proxy in
+        Color.clear.preference(
+          key: AnchorFramesKey.self, value: [control: proxy.frame(in: .named(toolbarCoordinateSpace))])
+      })
+  }
+}
+
+/// How fast hover backgrounds and buttons fade in the SwiftUI views that
+/// remain: the toolbar and the Site Control Center (`HoverTracker`'s views
+/// fade at `IconButtonView.hoverFade`).
+let sidebarHoverFade = Animation.easeOut(duration: 0.15)
+
 /// The toolbar's fills (add-page-toolbar D4): Arc's fixed grey, and the line
 /// over the page's top row, about 5% black.
 enum ToolbarFill {
@@ -269,7 +302,6 @@ struct PageToolbar: View {
     .background { background }
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .environment(\.isWindowKey, model.isWindowKey)
-    .environment(\.anchorCoordinateSpace, toolbarCoordinateSpace)
     .coordinateSpace(name: toolbarCoordinateSpace)
     .onPreferenceChange(AnchorFramesKey.self) { frames in
       MainActor.assumeIsolated {

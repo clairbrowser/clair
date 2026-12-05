@@ -5,7 +5,7 @@
 #
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
 #                    [--extensions] [--insecure-host] [--spaces <n>] [--many-tabs]
-#                    [--download running|done] [--update waiting|complete]
+#                    [--download running|done] [--update waiting|complete] [--guest]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -33,6 +33,8 @@
 # --app, and launches a copy of that app that trusts the test-only key
 # (tests/runtime/update-key), with CLAIR_TEST_FEED_URL set to a feed the page
 # server serves. Quitting that copy installs the update into the copy.
+# --guest opens the Today tabs in a guest window instead, with nothing else:
+# a guest window has no Spaces, pinned tabs or favorites.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
@@ -47,7 +49,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1 extensions="" spaces=2 many_tabs="" download="" update="" app=""
+width=228 favorites=2 hint=1 extensions="" spaces=2 many_tabs="" download="" update="" app="" guest=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
@@ -60,6 +62,7 @@ while (($# > 0)); do
     --many-tabs) many_tabs=1; shift ;;
     --download) download="${2-}"; shift 2 || die "--download needs running or done" ;;
     --update) update="${2-}"; shift 2 || die "--update needs waiting or complete" ;;
+    --guest) guest=1; shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
@@ -217,6 +220,8 @@ urls=()
 for name in counter.html?one favicon.html?two audio.html counter.html?named counter.html?paneA counter.html?paneB; do
   urls+=("$pages/$name")
 done
+# Chromium opens a guest window for the tabs, and no other, with --guest.
+[[ -z "$guest" ]] || launch+=(--flag --guest)
 "$probe_dir/launch-clair.sh" "${launch[@]}" "${urls[@]}"
 "$probe_dir/probe.sh" start "$clair_id" >/dev/null
 
@@ -243,6 +248,11 @@ waits_for() {
 }
 
 shows "'Counter one'" "'Clair favicon test page'" "'Probe audio'" "'Counter named'" "'Counter paneA'" "'Counter paneB'"
+if [[ -n "$guest" ]]; then
+  # The pointer rests on the page, over nothing that reacts to it.
+  probe "hover 700 600" "sleep 1.5" >/dev/null
+  exit 0
+fi
 
 # --- what only a running Clair can have --------------------------------------------
 # The centre of the first element of that identifier or label, in the window.

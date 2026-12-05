@@ -5,8 +5,9 @@
 import AppKit
 import SwiftUI
 
-// Each fill has an `NSColor` form, and while SwiftUI views use it, a SwiftUI
-// form with the same value (migrate-sidebar-to-appkit D16). The `NSColor` forms resolve for the
+// Each fill is an `NSColor`, and the field's also has a SwiftUI form for the
+// Site Control Center, which is still SwiftUI (migrate-sidebar-to-appkit
+// D16). The `NSColor` forms resolve for the
 // appearance they're drawn in, so a view that keeps one's `cgColor` takes it
 // again in `viewDidChangeEffectiveAppearance`.
 
@@ -73,10 +74,6 @@ enum SidebarFill {
   static let activeShadowColor = NSColor(white: 0, alpha: 0.12)
 
   /// A hovered row or button.
-  static func hover(_ scheme: ColorScheme) -> Color {
-    scheme == .dark ? Color.white.opacity(0.09) : Color.primary.opacity(0.06)
-  }
-
   static let hoverColor = NSColor(light: .primary(opacity: 0.06), dark: NSColor(white: 1, alpha: 0.09))
 
   /// A chip of the split that shows.
@@ -93,26 +90,18 @@ enum SidebarFill {
 /// The pinned section's fills, as contrasts against the sidebar (design
 /// D11, "Arc reference"): black overlays in Light Mode, white in Dark Mode.
 enum PinFill {
-  static func tile(_ scheme: ColorScheme, hovered: Bool, selected: Bool) -> Color {
-    if selected {
-      return scheme == .dark ? Color(white: 0.6) : Color.white
-    }
-    // Arc's tiles sit 16 below the sidebar in Light Mode and 19 above it in
-    // Dark Mode, 22 and 29 under the pointer, out of 255.
-    return scheme == .dark
-      ? Color.white.opacity(hovered ? 0.12 : 0.08) : Color.black.opacity(hovered ? 0.10 : 0.07)
-  }
-
+  /// A favorite's tile.
   static func tileColor(hovered: Bool, selected: Bool) -> NSColor {
     if selected {
       return NSColor(light: .white, dark: NSColor(white: 0.6, alpha: 1))
     }
+    // Arc's tiles sit 16 below the sidebar in Light Mode and 19 above it in
+    // Dark Mode, 22 and 29 under the pointer, out of 255.
     return NSColor(
       light: NSColor(white: 0, alpha: hovered ? 0.10 : 0.07), dark: NSColor(white: 1, alpha: hovered ? 0.12 : 0.08))
   }
 
   /// The divider's hairline, a little stronger than Arc's.
-  static let divider = Color.primary.opacity(0.22)
   static let dividerColor = NSColor.primary(opacity: 0.22)
 
   /// The Back to Pinned URL button under the pointer: Arc's hovered × or −
