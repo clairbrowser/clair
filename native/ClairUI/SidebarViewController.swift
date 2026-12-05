@@ -165,6 +165,10 @@ final class SidebarRootView: NSView {
       slot.go(to: 1, animated: animated)
     } else if let banner, !banner.isLeaving {
       banner.isLeaving = true
+      // As SwiftUI drew a view it removed: under the others, so the list's
+      // rows show over the card as they take its room back. Setting the
+      // order moves no view out of the window.
+      if let pager { subviews = subviews.filter { $0 !== banner }.flatMap { $0 === pager ? [banner, pager] : [$0] } }
       slot.go(to: 0, animated: animated)
       if !slot.isMoving { slotMoved() }
     }

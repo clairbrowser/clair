@@ -406,6 +406,15 @@ The top row's empty space stays the window's title bar: `TitleBarAreaView` is al
 
 Then `SidebarView.swift`'s SwiftUI, the wrappers no SwiftUI view uses, `RowClickCatcher` if nothing uses it, and the SwiftUI forms of the colors that nothing reads are deleted.
 
+*As built (group 14):* `SidebarViewController` (`SidebarViewController.swift`) and its view, `SidebarRootView`. The window builds the controller before it can be the sections' actions, so `start(actions:)` builds the sections afterwards. `SidebarView.swift` is gone: `SidebarActions`, `TabList`, `RowClickCatcher` and `DownloadsList` each have a file of their own, `ExtensionIcon` moved to the Site Control Center, and `AnchorFramesKey` to the page toolbar, its only user. The `SidebarTop`, `Favorites`, `SpacePager`, `SidebarFooter` and `UpdateBannerSlot` wrappers are gone. What it found:
+
+- **The favorites' view is the drop zone's opener,** as in phase 5, rather than the root: while the profile has no favorites, the root lays it over the sidebar's top, down to the Space header, above the top section, so that drags reach it there. AppKit sends a drag to the view under the pointer, so the root itself would have to pass it on.
+- **The slot slides as SwiftUI's stack animated it:** the list gives the slot its 32 pt, and takes it back, along SwiftUI's ease-in curve over 0.12 s (`EasedProgress`), while the banner's view moves 15 pt and fades with the same progress, keeping its last banner as it slides out. Each time the slot comes back it holds a new banner view, as SwiftUI made one, so no card fades from the last one. As it slides out, the banner draws under the list, as SwiftUI drew a view it was removing, so the rows that take its room back show over the fading card.
+- **SwiftUI's hover lasts in a window that isn't key,** so the root's does too.
+- **A press that no section takes goes up to the root,** through the sections' own empty room, and moves the window, also on the click that brings the window forward.
+- **The controls' frames** are the top section's and the footer's, each converted to the root's coordinates whenever either section lays out or the root moves them.
+- **No file of the sidebar imports SwiftUI** but for the toolbar's wrappers (`IconButton`, `ReloadButton`, `SplitButton`, `ToolbarExtensionButton`, `TitleBarArea`) and the shared `Fills` and `Tooltip`. The downloads list and the Site Control Center make their own hosting controllers. The dashed squares, the favorites' box border, the selected tile's ring and the dragged tile drew SwiftUI's continuous rounded rectangle; `CGPath.continuousRoundedRect` draws the same path, element for element, also where the corners are too big for the box.
+
 ### D23. Proving nothing moved
 
 Phases 2 to 8 change nothing a person can see, so each is checked against `main` by machine:
