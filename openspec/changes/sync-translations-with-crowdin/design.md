@@ -70,7 +70,7 @@ See proposal.md for why, `specs/translation-sync/spec.md` and `specs/localizatio
 | Chinese Traditional | `zh-TW` | `zh-Hant` |
 | Brazilian Portuguese | `pt-BR` | `pt-BR` |
 
-Crowdin lists `pt_BR` as Brazilian Portuguese's macOS locale, with an underscore, where Xcode writes `pt-BR`. FrontRow has no Brazilian Portuguese to show which Crowdin writes. Task 2.4 settles it with an export; if Crowdin writes `pt_BR`, the file group gets `languages_mapping` with `osx_locale: { pt-BR: pt-BR }`.
+Crowdin lists `pt_BR` as Brazilian Portuguese's macOS locale, with an underscore, where Xcode writes `pt-BR`. FrontRow has no Brazilian Portuguese to show which Crowdin writes. Task 2.5 settles it with an export; if Crowdin writes `pt_BR`, the file group gets `languages_mapping` with `osx_locale: { pt-BR: pt-BR }`.
 
 *Alternative:* the languages as Crowdin project targets alone (ADR 0004's second option). Rejected there.
 
@@ -123,10 +123,18 @@ From then on, the language rides the sync. Routine translation pull requests car
 
 `brew install crowdin`, from homebrew-core. Crowdin's own tap, `crowdin/crowdin`, needs `brew trust`, and homebrew-core has the same CLI 5. `docs/building.md` lists it among the development tools, for shipping a language and checking the configuration, not for routine work.
 
+### D8. The merge gate checks the catalog's languages against `"supported"`
+
+`scripts/check-localization.sh` gets one more check: every language key in the catalog's `localizations` must be the development language (`en`) or listed in `"supported"` in `project.xcproj`. Otherwise it fails and names the language and the entries that hold it.
+
+The sync alone can't guarantee that a removed language stays out. If German is taken off while a translation pull request is open and the next sync fails, that pull request can still carry a German translation on an entry the removal didn't touch, merge without a conflict, and ship, since Xcode compiles every language in the catalog. The merge gate sees the merged result in the queue, so it catches that, a hand edit, and a mistyped language in one place. *Alternatives:* compare against `export_languages`. Rejected: it uses Crowdin's ids, so the check would need D2's mapping table and would break when Crowdin adds a mapping. `"supported"` uses Xcode's ids, the same as the catalog's keys, and D6 changes both lists in the same pull request. Checking that the two lists agree is left to that pull request's review.
+
+`project.xcproj` allows trailing commas, so the check reads `"supported"` with a parser that tolerates them, and its test covers that.
+
 ## Risks / Trade-offs
 
-- **[Crowdin writes the catalog in its own layout]** → The merge gate compares entries, so a different indentation or key order passes, but Xcode would rewrite the file on the next build, and a later code change would carry that noise. Task 2.4 compares an export with Xcode's layout. If they differ, the workflow gets a formatting step that writes Xcode's layout after the download, before the action commits, in a script with a test.
-- **[Crowdin drops or changes a field]** (`extractionState`, `substitutions`, a plural's `state`, the format `version`) → `check-localization.sh` fails the translation pull request, because the synced entry no longer equals the committed one. Task 2.4 checks it once, and the gate catches it on every later sync.
+- **[Crowdin writes the catalog in its own layout]** → The merge gate compares entries, so a different indentation or key order passes, but Xcode would rewrite the file on the next build, and a later code change would carry that noise. Task 2.5 compares an export with Xcode's layout. If they differ, the workflow gets a formatting step that writes Xcode's layout after the download, before `translation-pr.sh` commits, in a script with a test.
+- **[Crowdin drops or changes a field]** (`extractionState`, `substitutions`, a plural's `state`, the format `version`) → `check-localization.sh` fails the translation pull request, because the synced entry no longer equals the committed one. Task 2.5 checks it once, and the gate catches it on every later sync.
 - **[A Crowdin outage or an expired token]** → The workflow fails and nothing else does: translations wait, and builds, merges and releases go on. The failed run is the signal.
 - **[The pull request goes stale]** if a sync fails after a catalog change merges → the merge gate fails it in the queue. The next successful sync rebuilds it; a hand-started run does the same at once.
 - **[A translator writes a format specifier wrong]** (`%@` dropped, `%lld` turned into `%d`) → Crowdin's QA checks flag placeholders, but a translation can still be saved. The string would format wrongly at runtime. It's a gap the merge gate doesn't check today; adding a check for it is outside this change.

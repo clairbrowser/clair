@@ -35,7 +35,7 @@ Out of scope:
 ## Impact
 
 - **New files:** `crowdin.yml`, `.github/workflows/crowdin.yml`, `.github/scripts/crowdin/translation-pr.sh` with its test, and `docs/adr/0004-how-clairs-interface-gets-its-translations.md`.
-- **Workflows:** the new workflow runs on Linux (`crowdin/github-action` is a Docker action) and adds no macOS job. Its pull requests change only `native/ClairUI/Localizable.xcstrings`, so the merge gate runs its macOS jobs on them, as on any catalog change, and `scripts/check-localization.sh` checks each export.
+- **Workflows:** the new workflow runs on Linux (`crowdin/github-action` is a Docker action) and adds no macOS job. Its pull requests change only `native/ClairUI/Localizable.xcstrings`, so the merge gate runs its macOS jobs on them, as on any catalog change, and `scripts/check-localization.sh` checks each export. That script also gains a check that the catalog holds no language missing from `"supported"`, so a stale translation pull request can't bring back a language that was taken off.
 - **Repository settings (owner):** a GitHub App installed on this repository only, with read and write access to contents and pull requests; a `crowdin` environment limited to `main` holding the App's client ID, its private key and a Crowdin personal access token.
 - **Crowdin (owner):** the project's first source file, uploaded by the CLI. Its "skip untranslated strings" export setting is overridden by `crowdin.yml`.
 - **Development machine:** the Crowdin CLI, installed from homebrew-core, for shipping a language and for checking the configuration. `docs/building.md` lists it among the development tools.

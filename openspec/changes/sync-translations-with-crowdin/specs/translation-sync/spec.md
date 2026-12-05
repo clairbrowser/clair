@@ -88,6 +88,17 @@ A translation pull request SHALL start the same checks as any other pull request
 - **WHEN** Crowdin's export changes a string's English, comment or structure in the catalog
 - **THEN** the merge gate fails on the translation pull request
 
+### Requirement: The merge gate rejects languages that don't ship
+The merge gate SHALL fail any change, translation pull requests included, that leaves the catalog holding a language that isn't among the project's languages, so a language can't reach a build without being added.
+
+#### Scenario: A stale pull request brings back a removed language
+- **WHEN** German is taken off the project's languages while a translation pull request that adds a German translation is open, and that pull request is queued
+- **THEN** the merge gate fails it
+
+#### Scenario: A shipped language
+- **WHEN** French is among the project's languages and a translation pull request adds French translations
+- **THEN** this check passes
+
 ### Requirement: Translation sync credentials
 The sync's Crowdin token and the credentials that open its pull request SHALL be available only to jobs in a `crowdin` environment limited to `main`. No credential SHALL be committed. The pull request SHALL be opened by a GitHub App, not the workflow's own token.
 
