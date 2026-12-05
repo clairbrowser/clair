@@ -194,20 +194,21 @@ jobs:
       # actool run alone afterwards, as they used to run after package.test.sh:
       # Xcode's tools can start CoreSimulator, whose disk image service has
       # unmounted DMGs under dmgbuild (see package.sh). The engine update
-      # scripts' tests run in the Linux script tests job, where those scripts
-      # run.
+      # and translation sync scripts' tests run in the Linux script tests job,
+      # where those scripts run.
       - name: Run script tests
         env:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
           ./.github/scripts/merge-gate/run-tests.sh --jobs 3 --timeout 600 \
             --skip scripts/engine/engine-update.test.sh --skip .github/scripts/engine-update-status.test.sh \
+            --skip .github/scripts/crowdin/translation-pr.test.sh \
             --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
             scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
             scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
             .claude/skills/clair-review/*.test.sh engine/steps/*.test.sh
 
-  # engine-update.yml and engine-update-status.yml run their scripts on
+  # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
   # there, as do those of the scripts that Linux jobs of this workflow,
   # quality.yml and engine.yml run, the Merge gate's own among them. It runs
@@ -227,7 +228,8 @@ jobs:
           failures=0
           for test in scripts/engine/engine-update.test.sh .github/scripts/engine-update-status.test.sh \
             .github/scripts/merge-gate/docs-only.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
-            .github/scripts/quality/find-quality-pass.test.sh scripts/engine/engine-published.test.sh; do
+            .github/scripts/quality/find-quality-pass.test.sh scripts/engine/engine-published.test.sh \
+            .github/scripts/crowdin/translation-pr.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done

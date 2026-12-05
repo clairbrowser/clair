@@ -1,0 +1,117 @@
+# Syncs ClairUI's string catalog with the Crowdin project "Clair Browser"
+# (sync-translations-with-crowdin D3, D4; ADR 0004). Each run uploads the
+# catalog's English, downloads the languages listed in crowdin.yml's
+# export_languages, and keeps one pull request from l10n_crowdin in step with
+# that download, as the translation GitHub App: a pull request opened with this
+# workflow's own token would start no checks. It never pushes to main or merges.
+#
+# Started after a push to main that changes the catalog, crowdin.yml or this
+# workflow, daily, and by hand: gh workflow run crowdin.yml
+name: Crowdin
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - native/ClairUI/Localizable.xcstrings
+      - crowdin.yml
+      - .github/workflows/crowdin.yml
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+# The job's own token does nothing: the App's token pushes and writes the pull
+# request, and the Crowdin token talks to Crowdin.
+permissions: {}
+
+# Crowdin builds one export per project at a time, and a run that waits more
+# than 10 minutes for another's build fails.
+concurrency:
+  group: crowdin
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync with Crowdin
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds the App's client ID and private key and the Crowdin token; limited
+    # to main.
+    environment: crowdin
+    steps:
+      - name: Get the App's token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CROWDIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROWDIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Find the App's bot user
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          if [[ ! "$SLUG" =~ ^[a-z0-9-]+$ ]]; then
+            echo "::error::Unexpected App slug: $SLUG"
+            exit 1
+          fi
+          id="$(gh api "users/$SLUG%5Bbot%5D" --jq .id)"
+          if [[ ! "$id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not find the user ${SLUG}[bot]"
+            exit 1
+          fi
+          {
+            echo "name=${SLUG}[bot]"
+            echo "email=$id+${SLUG}[bot]@users.noreply.github.com"
+          } >> "$GITHUB_OUTPUT"
+
+      # The CLI may read an empty export_languages as no limit, so an empty
+      # list skips the download here instead (D3).
+      - name: Read the shipped languages
+        id: languages
+        run: |
+          languages="$(yq -r '.export_languages // [] | join(" ")' crowdin.yml)"
+          if [[ ! "$languages" =~ ^[A-Za-z0-9\ -]*$ ]]; then
+            echo "::error::export_languages must hold Crowdin language ids"
+            exit 1
+          fi
+          echo "Shipped languages: ${languages:-none}"
+          {
+            echo "list=$languages"
+            if [[ -n "$languages" ]]; then echo "download=true"; else echo "download=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+      # Upload and download only: translation-pr.sh does the git work, so it
+      # can decide from this download whether the pull request stays.
+      - name: Upload the English and download the shipped languages
+        uses: crowdin/github-action@v3
+        with:
+          upload_sources: true
+          upload_translations: false
+          download_sources: false
+          download_translations: ${{ steps.languages.outputs.download }}
+          push_translations: false
+          push_sources: false
+          create_pull_request: false
+          user: auto
+        env:
+          CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
+
+      - name: Open, update or close the translation pull request
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_NAME: ${{ steps.bot.outputs.name }}
+          BOT_EMAIL: ${{ steps.bot.outputs.email }}
+          DOWNLOADED: ${{ steps.languages.outputs.download }}
+          LANGUAGES: ${{ steps.languages.outputs.list }}
+        run: ./.github/scripts/crowdin/translation-pr.sh

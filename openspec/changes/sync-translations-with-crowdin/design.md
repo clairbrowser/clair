@@ -115,9 +115,9 @@ One pull request, by hand:
 2. `crowdin download` to bring its translations into the catalog.
 3. Build `ClairUI`; the catalog check passes.
 4. Run the doubled-strings pass and look at the app under `tests/probe/launch-clair.sh --language <id>`.
-5. Add a Changie fragment (`added`: Clair's interface is available in that language).
+5. Add a Changie fragment (New: Clair's interface is available in that language).
 
-From then on, the language rides the sync. Routine translation pull requests carry no fragment: a translation filling a gap in a language that already ships doesn't change what a user can do, and a fragment for every sync would bury the release notes. Taking a language off reverses the two list entries and removes its entries from the catalog, in one pull request with a `removed` fragment.
+From then on, the language rides the sync. Routine translation pull requests carry no fragment: a translation filling a gap in a language that already ships doesn't change what a user can do, and a fragment for every sync would bury the release notes. Taking a language off reverses the two list entries and removes its entries from the catalog, in one pull request with a Changed fragment.
 
 ### D7. The CLI on the development machine
 

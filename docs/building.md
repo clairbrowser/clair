@@ -21,6 +21,7 @@ Working on Clair, as opposed to building it, needs a few more tools:
 | [OpenSpec](https://openspec.dev) 2.1 or later | Planning changes in `openspec/`, and the `openspec-*` agent skills | See [OpenSpec's installation guide](https://openspec.dev/docs/installation) |
 | GitHub CLI (`gh`) | Engine builds, job logs, pull requests | `brew install gh` |
 | [Changie](https://changie.dev) | Release-note fragments (see `.changes/README.md`) | `brew install changie` |
+| [Crowdin CLI](https://crowdin.github.io/crowdin-cli/) 5 | Shipping a language and checking `crowdin.yml` (see "Localization" in `docs/native-window.md`). Run `crowdin login` once; routine translation updates need neither | `brew install crowdin` |
 | `shellcheck`, `actionlint`, `cmark-gfm` | Running the merge gate's script tests and lints locally. Optional, because CI runs them | `brew install shellcheck actionlint cmark-gfm` |
 
 Since OpenSpec 2.1, its agent skills (`openspec-propose`, `openspec-apply-change` and the others) live on each machine, not in the repository: in `~/.agents/skills/`, linked from `~/.claude/skills/`. After installing the CLI, run `openspec update` once and answer Yes to set them up. Run it again after upgrading OpenSpec to refresh them. CI runs `openspec validate --all --strict` with the version pinned in `.github/workflows/ci.yml`.
