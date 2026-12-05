@@ -16,8 +16,9 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 
 ## 3. The workflow
 
-- [ ] 3.1 Add `.github/workflows/crowdin.yml` (D3, D4): the triggers, `permissions: {}`, the `crowdin` environment, the App's token, a checkout without persisted credentials, the guard step that reads `export_languages` with `yq`, one `crowdin/github-action@v3` step with every upload and download flag set explicitly and the pull request's branch, base, title, commit message, body and bot identity, and the step that closes a stale pull request and deletes its branch. Verify that `actionlint` passes, that no secret is passed through `with:`, that no project id is passed besides `crowdin.yml`'s, and that the pull request's title follows Conventional Commits.
-- [ ] 3.2 Verify that the merge gate passes on the implementation pull request.
+- [ ] 3.1 Add `.github/scripts/crowdin/translation-pr.sh` (D3, D4) and `translation-pr.test.sh` beside it, run by `ci.yml`'s Linux script tests job and listed in `.github/scripts/README.md`. Verify that the test covers: a changed catalog with no open pull request (one commit on the run's `main`, force-pushed, pull request opened); a changed catalog with one open (branch rebuilt, body edited, no second pull request); an unchanged catalog with one open (closed with a comment, branch deleted); an unchanged catalog with none open (nothing happens); a skipped download treated as unchanged; and a working tree with a change outside the catalog failing without pushing. Verify that `shellcheck -S warning` passes.
+- [ ] 3.2 Add `.github/workflows/crowdin.yml` (D3, D4): the triggers, `permissions: {}`, the `crowdin` environment, the App's token, a checkout without persisted credentials, the guard step that reads `export_languages` with `yq`, one `crowdin/github-action@v3` step with every upload and download flag set explicitly and `push_translations: false`, and `translation-pr.sh` with the pull request's branch, base, title, commit message, body and bot identity. Verify that `actionlint` passes, that no secret is passed through `with:`, that no project id is passed besides `crowdin.yml`'s, and that the pull request's title follows Conventional Commits.
+- [ ] 3.3 Verify that the merge gate passes on the implementation pull request.
 
 ## 4. Docs
 
