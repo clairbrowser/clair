@@ -136,6 +136,9 @@ final class SidebarTopView: NSView {
       actions?.runExtension(id, pinned: true)
     }
     extensions.contextMenu = { [weak actions] id in actions?.contextMenu(forExtension: id) }
+    // AppKit lays the row out after the section, so a new tile has its frame
+    // only then.
+    extensions.onLayout = { [weak self] in self?.reportFrames() }
     for view in [topRow, field, extensions, badge] { addSubview(view) }
   }
 

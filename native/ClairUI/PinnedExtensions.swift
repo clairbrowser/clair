@@ -398,6 +398,9 @@ final class PinnedExtensionsView: NSView {
   var run: (String) -> Void = { _ in }
   /// An extension's menu.
   var contextMenu: (String) -> NSMenu? = { _ in nil }
+  /// Runs once the tiles have their frames, which the anchors for
+  /// Chromium's bubbles read.
+  var onLayout: () -> Void = {}
   /// Whether the window is key, which dims a puzzle piece.
   var isWindowKey = true {
     didSet { for tile in tiles { tile.isWindowKey = isWindowKey } }
@@ -453,6 +456,7 @@ final class PinnedExtensionsView: NSView {
       tile.frame = frame
       tile.layoutFrame = laidOut.offsetBy(dx: -frame.minX, dy: -frame.minY)
     }
+    onLayout()
   }
 
   override func setFrameSize(_ newSize: NSSize) {
