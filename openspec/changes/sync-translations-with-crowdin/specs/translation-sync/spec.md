@@ -44,19 +44,38 @@ A string a shipped language hasn't translated SHALL have no entry for that langu
 - **THEN** after the sync the catalog has a French entry for "Close Tab" and none for "Copy Link"
 
 ### Requirement: Translations arrive as one pull request
-The sync SHALL bring translations in through one pull request at a time, from the branch `l10n_crowdin` into `main`, with a Conventional Commits title. It SHALL update that pull request rather than open another, and run daily, after each push to `main` that changes the catalog, and when started by hand. It SHALL NOT push to `main` or merge.
+The sync SHALL bring translations in through one pull request at a time, from the branch `l10n_crowdin` into `main`, with a Conventional Commits title. It SHALL update that pull request rather than open another. It SHALL download daily, after each push that starts the sync, and when started by hand. It SHALL NOT push to `main` or merge.
 
 #### Scenario: A pull request is open
 - **WHEN** a translation pull request is open and translators add more French translations
 - **THEN** the next sync updates that pull request, and no second one opens
 
 #### Scenario: Nothing new
-- **WHEN** the catalog already holds every translation Crowdin has for the listed languages
-- **THEN** the sync opens and updates no pull request
+- **WHEN** no translation pull request is open and the catalog already holds every translation Crowdin has for the listed languages
+- **THEN** the sync opens no pull request
+
+#### Scenario: A language is listed
+- **WHEN** a change that lists French as shipped merges into `main`, and Crowdin has French translations the catalog lacks
+- **THEN** the sync on that push opens or updates the translation pull request with them
+
+### Requirement: An open translation pull request matches the latest sync
+After each download, an open translation pull request SHALL contain exactly what that download brought onto the current `main`: its English and the translations of the languages listed then. When a download brings nothing that `main` lacks, or no language is listed, the sync SHALL close the open pull request and delete its branch.
 
 #### Scenario: The English changes while a pull request is open
 - **WHEN** a change to the catalog's English merges while a translation pull request is open
 - **THEN** the sync rebuilds the pull request on the new `main`, so it contains the new English
+
+#### Scenario: A language is taken off while a pull request is open
+- **WHEN** a translation pull request with French and German is open, and a change that takes German off the shipped list merges
+- **THEN** the sync rebuilds the pull request without German, so merging it can't bring German into the catalog
+
+#### Scenario: The last language is taken off
+- **WHEN** a translation pull request is open, and a change that leaves no language listed merges
+- **THEN** the sync closes the pull request and deletes its branch
+
+#### Scenario: Main already has everything
+- **WHEN** a translation pull request is open, and `main` comes to hold every translation it carried
+- **THEN** the next sync closes it and deletes its branch
 
 ### Requirement: Translation pull requests pass the merge gate
 A translation pull request SHALL start the same checks as any other pull request and SHALL merge only through the merge queue, after the merge gate passes and the review approves. It SHALL change only the catalog.

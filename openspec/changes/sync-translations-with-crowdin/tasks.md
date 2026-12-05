@@ -16,7 +16,7 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 
 ## 3. The workflow
 
-- [ ] 3.1 Add `.github/workflows/crowdin.yml` (D3, D4): the triggers, `permissions: {}`, the `crowdin` environment, the App's token, a checkout without persisted credentials, the guard step that reads `export_languages` with `yq`, and one `crowdin/github-action@v3` step with every upload and download flag set explicitly and the pull request's branch, base, title, commit message, body and bot identity. Verify that `actionlint` passes, that no secret is passed through `with:`, that no project id is passed besides `crowdin.yml`'s, and that the pull request's title follows Conventional Commits.
+- [ ] 3.1 Add `.github/workflows/crowdin.yml` (D3, D4): the triggers, `permissions: {}`, the `crowdin` environment, the App's token, a checkout without persisted credentials, the guard step that reads `export_languages` with `yq`, one `crowdin/github-action@v3` step with every upload and download flag set explicitly and the pull request's branch, base, title, commit message, body and bot identity, and the step that closes a stale pull request and deletes its branch. Verify that `actionlint` passes, that no secret is passed through `with:`, that no project id is passed besides `crowdin.yml`'s, and that the pull request's title follows Conventional Commits.
 - [ ] 3.2 Verify that the merge gate passes on the implementation pull request.
 
 ## 4. Docs
@@ -31,5 +31,5 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 
 ## Workflow follow-up
 
-- The first language ships in its own pull request (D6). Its first sync after merging proves the workflow's download path: a translation made in Crowdin comes back in a pull request opened by the App, the merge gate runs on it, and it shows under `launch-clair.sh --language`.
+- The first language ships in its own pull request (D6). Its first sync after merging proves the workflow's download path: a translation made in Crowdin comes back in a pull request opened by the App, the merge gate runs on it, and it shows under `launch-clair.sh --language`. Merging that pull request then proves the stale-pull-request step: the next run finds `main` holding everything and closes nothing, since none is open; a hand-started run while one is open and `main` already has its translations closes it and deletes `l10n_crowdin`.
 - After this change's pull request merges, one docs-only pull request ticks the remaining tasks, syncs the delta specs and archives the change.

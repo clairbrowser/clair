@@ -85,6 +85,8 @@ Each run uploads the catalog, then downloads the listed languages and updates th
 
 A step before it reads the list with `yq` (installed on GitHub's Ubuntu images) and sets `download_translations` to `false` when it is empty. That guard is what makes "No language listed" hold: the CLI may treat an empty `export_languages` as no limit, and the guard doesn't depend on which.
 
+A step after it closes a stale pull request. The action rebuilds `l10n_crowdin` from the checked-out `main` only when its download changes something. When it doesn't (it logs `NOTHING TO COMMIT`), or when the guard skipped the download, it pushes nothing and leaves an open pull request as it was, carrying an older catalog and possibly a language that has since been taken off. So when the run's catalog equals `main`'s after the action, the step closes any open pull request from `l10n_crowdin` with a comment saying why, and deletes the branch, as the App. This is what makes "An open translation pull request matches the latest sync" hold in every case. When the download does change something, the action's force-push already rebuilds the pull request on the new `main` with only the listed languages.
+
 `concurrency: crowdin` with `cancel-in-progress: false` queues runs, since Crowdin builds one export per project at a time and a run that waits more than 10 minutes for another's build fails.
 
 *Alternatives:* split upload (on push) from download (on a schedule), as the action's recipes suggest. Rejected: a push that changes the catalog needs the download anyway, to rebuild an open pull request, so the split only adds a second job. A schedule more often than daily: rejected, because each force-push restarts the merge gate's macOS jobs, and translations aren't urgent.
