@@ -3,7 +3,7 @@
 # "Merge gate keeps the native layer's text translatable";
 # add-localization-support design D12). Run it after building ClairUI:
 #
-#   check-localization.sh --derived-data <dir> [--source <dir>] [--catalog <file>] [--write]
+#   check-localization.sh --derived-data <dir> [--source <dir>] [--catalog <file>] [--project <file>] [--write]
 #
 # 1. Bundle: every String(localized:, AttributedString(localized:,
 #    LocalizedStringResource( and Text(" in the source names
@@ -23,16 +23,21 @@
 #    is synced with the build's .stringsdata (xcstringstool sync) and compared
 #    entry by entry with the committed catalog.
 # 4. Comments: every entry in the catalog has a comment for translators.
+# 5. Languages: every language in the catalog is the project's development
+#    language or one of its "supported" languages, since Xcode compiles every
+#    language the catalog holds (sync-translations-with-crowdin design D8).
 #
 # A missing translation fails none of them. Checks 1 and 2 name the file and
-# line; checks 3 and 4 name the string. Exits 0 when every check passes, 1
+# line; checks 3 and 4 name the string; check 5 names the language and the
+# strings that hold it. Exits 0 when every check passes, 1
 # when one fails, 2 on bad input.
 #
 # --derived-data is the build's derived data folder, which holds ClairUI's
 # .stringsdata under .../ClairUI.build/Objects-normal/<arch>/. Use a fresh
 # one, or one only this checkout builds into: a source file deleted since its
 # last build leaves its .stringsdata behind. --source defaults to
-# native/ClairUI and --catalog to its Localizable.xcstrings. --write syncs the
+# native/ClairUI, --catalog to its Localizable.xcstrings and --project to
+# native/ClairUI.xcodeproj/project.xcproj. --write syncs the
 # catalog itself first, as an Xcode build in the IDE does, so check 3 then
 # fails only on stale strings.
 
@@ -41,6 +46,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source_dir="$root/native/ClairUI"
 catalog=""
+project="$root/native/ClairUI.xcodeproj/project.xcproj"
 derived_data=""
 write=""
 
@@ -54,6 +60,7 @@ while (($# > 0)); do
     --derived-data) derived_data="${2-}"; shift 2 || die "--derived-data needs a folder" ;;
     --source) source_dir="${2-}"; shift 2 || die "--source needs a folder" ;;
     --catalog) catalog="${2-}"; shift 2 || die "--catalog needs a file" ;;
+    --project) project="${2-}"; shift 2 || die "--project needs a file" ;;
     --write) write=1; shift ;;
     -h | --help) sed -n '/^#   check-localization.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
     *) die "unknown argument '$1'" ;;
@@ -63,6 +70,7 @@ done
 [[ -d "$source_dir" ]] || die "no source folder '$source_dir'"
 [[ -n "$catalog" ]] || catalog="$source_dir/Localizable.xcstrings"
 [[ -f "$catalog" ]] || die "no catalog '$catalog'"
+[[ -f "$project" ]] || die "no project '$project'"
 [[ -n "$derived_data" ]] || die "--derived-data is required: the build's derived data folder"
 [[ -d "$derived_data" ]] || die "no derived data folder '$derived_data'"
 command -v python3 >/dev/null || die "python3 is needed to read the catalog"
@@ -86,13 +94,13 @@ fi
 # The scanner masks comments and string contents, so a pattern never matches
 # inside them, and keeps each string's quotes and interpolations, so a call's
 # arguments can be found by balancing parentheses.
-python3 -I - "$root" "$source_dir" "$catalog" "$work/Localizable.xcstrings" <<'PY'
+python3 -I - "$root" "$source_dir" "$catalog" "$work/Localizable.xcstrings" "$project" <<'PY'
 import json
 import os
 import re
 import sys
 
-root, source_dir, catalog_path, synced_path = sys.argv[1:5]
+root, source_dir, catalog_path, synced_path, project_path = sys.argv[1:6]
 failures = 0
 
 
@@ -370,6 +378,54 @@ for key in sorted(set(committed) & set(synced)):
 for key in sorted(committed):
     if not str(committed[key].get("comment", "")).strip():
         fail(f"no comment: {json.dumps(key, ensure_ascii=False)} has no comment for translators")
+
+
+def without_trailing_commas(text):
+    """Returns text with each comma that only precedes a closing bracket or
+    brace dropped, outside strings, since project.xcproj allows them and
+    json doesn't."""
+    out = []
+    in_string = False
+    escaped = False
+    for i, ch in enumerate(text):
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == ",":
+            rest = text[i + 1:].lstrip()
+            if rest[:1] in ("]", "}"):
+                continue
+        out.append(ch)
+    return "".join(out)
+
+
+with open(project_path, encoding="utf-8") as handle:
+    try:
+        project = json.loads(without_trailing_commas(handle.read()))
+    except ValueError as error:
+        fail(f"project: {os.path.relpath(project_path, root)} can't be read: {error}")
+        project = {}
+localizations = project.get("localizations", {})
+allowed = {localizations.get("development", "en")} | set(localizations.get("supported", []))
+holders = {}
+for key in sorted(committed):
+    for language in committed[key].get("localizations", {}):
+        if language not in allowed:
+            holders.setdefault(language, []).append(key)
+for language in sorted(holders):
+    keys = holders[language]
+    shown = ", ".join(json.dumps(key, ensure_ascii=False) for key in keys[:3])
+    more = f" and {len(keys) - 3} more" if len(keys) > 3 else ""
+    fail(f"language not shipped: {language} is in the catalog ({shown}{more}) but not in \"supported\" "
+         f"in {os.path.relpath(project_path, root)}; add it there to ship it, or remove its entries")
 
 if failures:
     print(f"check-localization: {failures} problem(s); see docs/native-window.md, \"Localization\"")

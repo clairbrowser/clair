@@ -1,0 +1,26 @@
+# Crowdin CLI configuration: syncs ClairUI's String Catalog with the Crowdin
+# project "Clair Browser". .github/workflows/crowdin.yml runs it; see
+# "Translations" in docs/native-window.md and ADR 0004.
+"project_id": "951307"
+"api_token_env": "CROWDIN_PERSONAL_TOKEN"
+"base_path": "."
+"preserve_hierarchy": true
+
+# The languages Clair ships, by Crowdin's language ids (docs/native-window.md
+# has the table of Crowdin and Xcode ids). Only these come back into the
+# catalog. A language listed here must also be in "supported" in
+# native/ClairUI.xcodeproj/project.xcproj, or the merge gate fails.
+"export_languages": []
+
+"files": [
+  {
+    # A String Catalog holds every language, so translations are written back
+    # into the source file itself.
+    "source": "/native/ClairUI/Localizable.xcstrings",
+    "translation": "/native/ClairUI/Localizable.xcstrings",
+    "multilingual": true,
+    # A string a language hasn't translated gets no entry, so it shows English
+    # and stays visible as a gap.
+    "skip_untranslated_strings": true
+  }
+]
