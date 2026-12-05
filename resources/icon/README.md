@@ -1,6 +1,6 @@
 # Clair icon and logos
 
-The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile: a wide cat's head with cheek tufts and forehead stripes, two long rabbit's ears, and a cat's body whose front paws rest on the tile's bottom edge. The app icon is five drawings of it, simpler as they get smaller, and macOS shows each size its own. In one colour the mark is the head and ears as a silhouette, with the eyes cut out. The decisions behind it are in `openspec/changes/redesign-app-icon-as-cabbit/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
+The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile: a wide cat's head with cheek tufts and forehead stripes, two long rabbit's ears, and a cat's body whose front paws rest on the tile's bottom edge. The app icon is five drawings of it, simpler as they get smaller, and macOS shows each size its own. In one colour the mark is the head and ears as a silhouette, with the eyes cut out. The decisions behind it are in `openspec/changes/archive/2026-12-04-redesign-app-icon-as-cabbit/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
 
 The artwork here (the icon, logos, wordmarks and their rendered and vector forms) is not under the GPLv3: it is all rights reserved, under the terms in `LICENSE` in this directory. The scripts that generate it are GPLv3, like the rest of Clair's code.
 
