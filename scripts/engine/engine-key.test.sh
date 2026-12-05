@@ -47,7 +47,8 @@ covered=(
   engine/steps/install-native-contract.sh
   engine/steps/filter-domain-substitution.sh
   engine/steps/domain_substitution_exclude.list
-  resources/icon/AppIcon.icon/icon.json
+  resources/icon/AppIcon.appiconset/Contents.json
+  resources/icon/AppIcon.appiconset/icon_16x16.png
   resources/icon/logos/chrome/app/theme/chromium/product_logo_16.png
   resources/icon/vector_icons/chrome/app/vector_icons/product.icon
   resources/icon/logo.svg
@@ -63,7 +64,9 @@ ignored=(
   .github/workflows/ci.yml
   package.sh
   resources/icon/README.md
-  resources/icon/geometry.svg
+  resources/icon/make_icon.py
+  resources/icon/drawings/dock.svg
+  resources/icon/app-icon-images.txt
   scripts/release/render-notes.sh
   engine/steps/apply-overlay.test.sh
   engine/steps/prune-download-cache.py

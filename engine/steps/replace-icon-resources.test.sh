@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests for replace-icon-resources.sh. Run directly: ./engine/steps/replace-icon-resources.test.sh
 #
-# Requires Xcode 26 or later (actool with .icon support), like compile-icon.sh.
+# Requires Xcode (actool and iconutil), like compile-icon.sh.
 # Uses a stand-in Chromium tree that holds only the files the script replaces.
 
 set -uo pipefail
