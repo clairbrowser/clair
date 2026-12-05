@@ -7,14 +7,18 @@ Defines how the native interface's English strings reach the translation service
 ## ADDED Requirements
 
 ### Requirement: New English reaches translators
-After a push to `main` that changes the native interface's string catalog, the sync SHALL upload the catalog to the Crowdin project "Clair Browser" without anyone starting it, with each string's comment for translators. It SHALL also start by hand.
+After a push to `main` that changes the native interface's string catalog, the translation configuration or the sync itself, the sync SHALL upload the catalog to the Crowdin project "Clair Browser" without anyone starting it, with each string's comment for translators. It SHALL also start by hand.
 
 #### Scenario: A new string
 - **WHEN** a change that adds the string "Close Tab" merges into `main`
 - **THEN** within minutes the Crowdin project lists "Close Tab", with its comment, as untranslated in every one of its languages
 
-#### Scenario: A change that doesn't touch the catalog
-- **WHEN** a change that leaves the catalog unchanged merges into `main`
+#### Scenario: A change to the translation configuration
+- **WHEN** a change that lists a new language as shipped merges into `main`
+- **THEN** the sync runs on that push
+
+#### Scenario: A change that doesn't touch the sync
+- **WHEN** a change that leaves the catalog, the translation configuration and the sync unchanged merges into `main`
 - **THEN** the sync doesn't run on that push
 
 ### Requirement: Only shipped languages come back

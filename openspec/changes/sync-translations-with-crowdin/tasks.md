@@ -5,7 +5,7 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 ## 1. Setup (owner)
 
 - [ ] 1.1 Owner: create a Crowdin personal access token with the Projects, Source files & strings, Translations and Translation Status scopes (D4), and authorize the CLI on the development machine with `crowdin login` in their own terminal (D5). Verify that `crowdin config lint` passes in the repository.
-- [ ] 1.2 Owner: create the GitHub App with read and write access to contents and pull requests, install it on this repository only, and create the `crowdin` environment limited to `main`, with the variable `CROWDIN_APP_CLIENT_ID` and the secrets `CROWDIN_APP_PRIVATE_KEY` and `CROWDIN_PERSONAL_TOKEN` (D4). Verify that `gh api repos/clairbrowser/clair/environments/crowdin` lists `main` as its only deployment branch, and that the App is installed on no other repository.
+- [ ] 1.2 Owner: create the GitHub App with read and write access to contents and pull requests, install it on this repository only, and create the `crowdin` environment limited to `main`, with the variable `CROWDIN_APP_CLIENT_ID` and the secrets `CROWDIN_APP_PRIVATE_KEY` and `CROWDIN_PERSONAL_TOKEN` (D4). Verify that `gh api repos/clairbrowser/clair/environments/crowdin` reports custom branch policies (`deployment_branch_policy.custom_branch_policies` is `true`), that `gh api repos/clairbrowser/clair/environments/crowdin/deployment-branch-policies` lists exactly one policy, the branch `main`, and that the App is installed on no other repository.
 
 ## 2. Connect the catalog to Crowdin
 
