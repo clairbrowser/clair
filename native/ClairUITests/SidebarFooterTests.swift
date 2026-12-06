@@ -275,8 +275,13 @@ struct SpaceSwitcherPressTests {
     settle()
     #expect(travel.frame.minX < start.minX - 60, "The item doesn't follow the pointer")
     if escape {
-      // Esc goes no further; other keys do.
+      // Esc goes no further; other keys do, and so does the repeat of an Esc
+      // held since before the drag, which cancels nothing.
       #expect(travel.handleKey(try key(.keyDown, code: 0, "a")) != nil)
+      #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}", isARepeat: true)) != nil)
+      #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
+      settle()
+      #expect(travel.frame.minX < start.minX - 60, "A repeat cancelled the drag")
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
       settle()
       #expect(travel.frame == start, "Esc didn't put the item back")

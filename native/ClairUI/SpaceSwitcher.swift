@@ -480,7 +480,10 @@ final class SpaceSwitcherItemView: NSView {
   func handleKey(_ event: NSEvent) -> NSEvent? {
     guard event.keyCode == Self.escapeKey, event.window == nil || event.window === window else { return event }
     if event.type == .keyDown {
-      guard isInPress || takesEscapeRelease else { return event }
+      // A repeat only follows the key it repeats: one held since before the
+      // drag is the page's, and cancels nothing.
+      if event.isARepeat { return takesEscapeRelease ? nil : event }
+      guard isInPress else { return event }
       takesEscapeRelease = true
       cancelDrag()
     } else {
