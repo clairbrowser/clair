@@ -119,7 +119,20 @@ class IconButtonView: NSControl {
         isPressed = false
       }
       updateLook()
+      refreshWindowDragArea()
     }
+  }
+
+  /// Makes AppKit work out again which parts of the title bar move the
+  /// window. An enabled button blocks a window drag and a disabled one
+  /// doesn't, but AppKit keeps the area it last worked out until a view in
+  /// the window is hidden or shown, so a button enabled after its window
+  /// showed, such as back once a page loads, still let the press drag the
+  /// window. Hiding and showing the content, in the same turn, draws nothing.
+  private func refreshWindowDragArea() {
+    guard window != nil else { return }
+    content.isHidden = true
+    content.isHidden = false
   }
 
   /// The glyph's grey, dimmed while disabled or in a window that isn't key.
