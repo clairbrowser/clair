@@ -31,7 +31,7 @@ This page doesn't list each feature's files or walk through its code: read the c
 
 ## AppKit and SwiftUI
 
-The window is being moved to AppKit one part at a time, and new window code is written in AppKit. `migrate-sidebar-to-appkit` moved the whole sidebar; its `design.md` has the reasons and what each step found (D14 to D23).
+The window is being moved to AppKit one part at a time, and new window code is written in AppKit. `migrate-sidebar-to-appkit` moved the whole sidebar; its `design.md` has the reasons and what each step found (D14 to D23). The change's folder was deleted once it was done, so the "migrate-sidebar-to-appkit D<n>" that code comments cite are in git history: `git show 43e7a705:openspec/changes/migrate-sidebar-to-appkit/design.md`, from the last commit that has it.
 
 - **The sidebar is AppKit.** `SidebarViewController`'s view is its root: it stacks the top row and the URL field, the favorites, the Space's header and tab list, the update banner and the footer, and handles the pointer being over the sidebar, the window drag from its empty room, the favorites' drop zone above the Space header, and the frames of the controls that Chromium's bubbles hang from. No view in it is SwiftUI.
 - **Still SwiftUI**, until each is rewritten: the page toolbar and a split's pane headers (`PageToolbar`); the command bar, find, toasts, notices, infobars and the crashed page (`OverlayViews.swift`, `NoticePopup.swift`); Peek's controls (`PeekViews.swift`); the page's split drop zone and its dragged card (`SplitViews.swift`); and the tab switcher (`TabSwitcher.swift`). So is what opens in a window or popover of its own: the Site Control Center, the downloads list, the icon picker, dialogs, Settings and About.
