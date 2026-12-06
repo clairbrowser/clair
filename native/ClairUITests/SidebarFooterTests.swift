@@ -318,6 +318,20 @@ struct SpaceSwitcherPressTests {
     #expect(ended == 1)
   }
 
+  /// Once Esc has cancelled the drag and been released, another Esc before
+  /// the mouse's release is the page's: there's no drag left to cancel.
+  @Test func aSecondEscIsThePages() throws {
+    let travel = try #require(items.last)
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
+    #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
+    #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) == nil)
+    #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) != nil)
+    #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
+    #expect(names == ["Home", "Work", "Travel"])
+  }
+
   /// Esc during the drag goes through the window's key monitor and stops
   /// there: the view that has the keyboard, as a page would, never gets it
   /// or its release, while other keys reach it.

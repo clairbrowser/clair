@@ -474,23 +474,24 @@ final class SpaceSwitcherItemView: NSView {
       })
   }
 
-  /// The key event during the drag's press, or nil for an Esc it takes: one
-  /// pressed during the press, its repeats and its release, even once the
-  /// press is over.
+  /// The key event during the drag's press, or nil for an Esc it takes: a
+  /// fresh one in its window while the item is dragged, which cancels the
+  /// drag, then that key's repeats and its release, wherever they go and
+  /// even once the press is over. Any other Esc is the page's.
   func handleKey(_ event: NSEvent) -> NSEvent? {
-    guard event.keyCode == Self.escapeKey, event.window == nil || event.window === window else { return event }
-    if event.type == .keyDown {
-      // A repeat only follows the key it repeats: one held since before the
-      // drag is the page's, and cancels nothing.
-      if event.isARepeat { return takesEscapeRelease ? nil : event }
-      guard isInPress else { return event }
-      takesEscapeRelease = true
-      cancelDrag()
-    } else {
-      guard takesEscapeRelease else { return event }
-      takesEscapeRelease = false
-      if !isInPress { keyMonitors.removeAll() }
+    guard event.keyCode == Self.escapeKey else { return event }
+    if takesEscapeRelease {
+      if event.type == .keyUp {
+        takesEscapeRelease = false
+        if !isInPress { keyMonitors.removeAll() }
+        return nil
+      }
+      if event.isARepeat { return nil }
     }
+    guard event.type == .keyDown, !event.isARepeat, isDragging, event.window == nil || event.window === window
+    else { return event }
+    takesEscapeRelease = true
+    cancelDrag()
     return nil
   }
 
