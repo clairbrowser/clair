@@ -60,8 +60,9 @@ extension Browser {
       to: CGPoint(x: target.frame.midX, y: target.frame.minY + target.frame.height * fraction))
   }
 
-  /// Drags between two points on screen with the mouse's own events.
-  func drag(from: CGPoint, to: CGPoint) throws {
+  /// Drags between two points on screen with the mouse's own events, and
+  /// with `escapeBeforeDrop`, presses Esc before letting go.
+  func drag(from: CGPoint, to: CGPoint, escapeBeforeDrop: Bool = false) throws {
     guard CGPreflightPostEventAccess() else {
       throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
     }
@@ -80,6 +81,13 @@ extension Browser {
       usleep(16_000)
     }
     usleep(600_000)
+    if escapeBeforeDrop {
+      for down in [true, false] {
+        CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap)
+        usleep(100_000)
+      }
+      usleep(300_000)
+    }
     post(.leftMouseUp, to)
   }
 
@@ -654,9 +662,14 @@ final class FoldersTests: NativeWindowTestCase {
     let spacesBefore = try await spaceRecordsAfterRelaunch(browser)
     let items = browser.switcherItems
     try require(items.count == 2, "The switcher doesn't show two Spaces")
-    try browser.drag(
-      from: CGPoint(x: items[1].frame.midX, y: items[1].frame.midY),
-      to: CGPoint(x: items[0].frame.minX + items[0].frame.width * 0.2, y: items[0].frame.midY))
+    let from = CGPoint(x: items[1].frame.midX, y: items[1].frame.midY)
+    let to = CGPoint(x: items[0].frame.minX + items[0].frame.width * 0.2, y: items[0].frame.midY)
+    // Esc before letting go cancels the drag (spaces spec, "Reordering
+    // Spaces").
+    try browser.drag(from: from, to: to, escapeBeforeDrop: true)
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.switcherItems.map(\.label), ["Home", "Work"], "Esc didn't cancel dragging a Space")
+    try browser.drag(from: from, to: to)
     _ = await Harness.wait(for: 10) { browser.spacesMenuSpaces.first == "Work" }
     let spacesAfter = try await spaceRecordsAfterRelaunch(browser)
     XCTAssertEqual(browser.spacesMenuSpaces, ["Work", "Home"], "The Spaces' order didn't survive the relaunch")

@@ -8,8 +8,8 @@ import ClairHost
 /// The footer's Space switcher, as in Arc (migrate-sidebar-to-appkit D21):
 /// one 36×34 pt item per Space, in order, the Space's icon or a dot, the
 /// current one darker. Absent with one Space. Clicking an item shows its
-/// Space; dragging one along the strip moves it there (spaces spec,
-/// "Reordering Spaces").
+/// Space; dragging one along the strip moves it there, and Esc during the
+/// drag puts it back (spaces spec, "Reordering Spaces").
 final class SpaceSwitcherView: ElementView {
   static let itemWidth: CGFloat = 36
   static let itemHeight: CGFloat = 34
@@ -84,6 +84,7 @@ final class SpaceSwitcherView: ElementView {
       guard let id = view?.item?.spaceID else { return }
       self?.drop(id, at: translation)
     }
+    view.onCancel = { [weak self] in self?.endDrag() }
     return view
   }
 
@@ -175,7 +176,7 @@ final class SpaceSwitcherView: ElementView {
 
 /// One item of the switcher: the Space's icon or a dot, darker for the
 /// current Space, with a hover fill. A press that moves 4 pt is a drag along
-/// the strip; one that doesn't is a click.
+/// the strip, which Esc cancels; one that doesn't is a click.
 final class SpaceSwitcherItemView: NSView {
   /// How far a press moves before it's a drag, as SwiftUI's `DragGesture`.
   static let dragDistance: CGFloat = 4
@@ -201,12 +202,19 @@ final class SpaceSwitcherItemView: NSView {
   var onClick: () -> Void = {}
   var onDrag: (CGFloat) -> Void = { _ in }
   var onDrop: (CGFloat) -> Void = { _ in }
+  /// Esc during the drag: the item goes back, and nothing moves.
+  var onCancel: () -> Void = {}
+
+  static let escapeKey: UInt16 = 53
 
   private let fill = CALayer()
   private let content = CALayer()
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.updateFill() }
   private var pressStart: NSPoint?
   private var isDragging = false
+  /// Watches for Esc while the press that dragged lasts. The drag is this
+  /// view's own, not a dragging session, so nothing else would cancel it.
+  private let keyMonitors = EventMonitors()
   private var isPressed = false {
     didSet { if isPressed != oldValue { updateOpacities() } }
   }
@@ -393,12 +401,6 @@ final class SpaceSwitcherItemView: NSView {
     hover.update()
   }
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    hover.update()
-    updateContent()
-  }
-
   override func viewDidHide() {
     super.viewDidHide()
     hover.update()
@@ -424,6 +426,7 @@ final class SpaceSwitcherItemView: NSView {
     if !isDragging, (dx * dx + dy * dy).squareRoot() >= Self.dragDistance {
       isDragging = true
       isPressed = false
+      watchForEscape()
     }
     if isDragging {
       onDrag(dx)
@@ -433,6 +436,11 @@ final class SpaceSwitcherItemView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
+    // The press is over, whether Esc cancelled its drag or not. An item that
+    // Esc put back may have left the pointer during the press, and a view
+    // keeps its hover while the button is down.
+    keyMonitors.removeAll()
+    defer { hover.update() }
     guard let start = pressStart else { return }
     pressStart = nil
     isPressed = false
@@ -441,6 +449,45 @@ final class SpaceSwitcherItemView: NSView {
       onDrop(event.locationInWindow.x - start.x)
     } else if bounds.contains(convert(event.locationInWindow, from: nil)) {
       onClick()
+    }
+  }
+
+  /// Esc cancels the drag, as it cancels the sidebar's other drags, which
+  /// are dragging sessions. The key goes no further, so the page doesn't get
+  /// it, and neither does its release.
+  private func watchForEscape() {
+    guard keyMonitors.isEmpty else { return }
+    keyMonitors.add(
+      NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+        self?.handleKey(event) ?? event
+      })
+  }
+
+  /// The key event during the drag's press, or nil when it's Esc.
+  func handleKey(_ event: NSEvent) -> NSEvent? {
+    guard event.keyCode == Self.escapeKey, event.window == nil || event.window === window else { return event }
+    if event.type == .keyDown { cancelDrag() }
+    return nil
+  }
+
+  /// Puts the item back. The rest of the press, up to its release, does
+  /// nothing.
+  func cancelDrag() {
+    guard isDragging else { return }
+    isDragging = false
+    pressStart = nil
+    isPressed = false
+    onCancel()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+    updateContent()
+    // A press doesn't outlive the window it began in.
+    if window == nil {
+      keyMonitors.removeAll()
+      cancelDrag()
     }
   }
 

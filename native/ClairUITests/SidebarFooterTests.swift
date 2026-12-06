@@ -208,3 +208,138 @@ struct UpdateBannerViewTests {
     #expect(card.frame.height == 24)
   }
 }
+
+/// Dragging a Space's item along the switcher, and clicking one while the
+/// command bar shows, in a window on the fake host (spaces spec, "Reordering
+/// Spaces" and "Switching Spaces").
+@MainActor
+@Suite(.serialized)
+struct SpaceSwitcherPressTests {
+  private let host: FakeHost
+  private let browser: FakeBrowser
+  private let controller: BrowserWindowController
+
+  init() {
+    (host, browser, controller) = spacesWindow(["Work", "Travel"], suite: "SpaceSwitcherPressTests")
+    settle()
+  }
+
+  private func settle() {
+    RunLoop.main.run(until: .now + 0.05)
+    controller.rootView.layoutSubtreeIfNeeded()
+  }
+
+  /// Lets the window's tasks run too, such as the one that shows the command
+  /// bar once the model has it.
+  private func settleTasks() async throws {
+    try await Task.sleep(for: .milliseconds(200))
+    settle()
+  }
+
+  /// The switcher's items, left to right.
+  private var items: [SpaceSwitcherItemView] {
+    func find(in view: NSView) -> [SpaceSwitcherItemView] {
+      ((view as? SpaceSwitcherItemView).map { [$0] } ?? []) + view.subviews.flatMap(find)
+    }
+    return find(in: controller.rootView).filter { $0.item != nil }.sorted { $0.frame.minX < $1.frame.minX }
+  }
+
+  private var names: [String] { host.spaces.map(\.name) }
+
+  /// A mouse event at `dx` points from the middle of `item`.
+  private func mouse(_ type: NSEvent.EventType, _ item: NSView, dx: CGFloat = 0) throws -> NSEvent {
+    let point = item.convert(NSPoint(x: item.bounds.midX + dx, y: item.bounds.midY), to: nil)
+    return try #require(
+      NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: [], timestamp: 0,
+        windowNumber: controller.window.windowNumber, context: nil, eventNumber: 7, clickCount: 1, pressure: 1))
+  }
+
+  private func key(_ type: NSEvent.EventType, code: UInt16, _ characters: String) throws -> NSEvent {
+    try #require(
+      NSEvent.keyEvent(
+        with: type, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: controller.window.windowNumber, context: nil, characters: characters,
+        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+  }
+
+  /// Drags Travel's item 70 pt to the left, past Home's, and lets go there,
+  /// pressing Esc on the way when `escape` is set.
+  private func dragTravelToTheFront(escape: Bool) throws {
+    let travel = try #require(items.last)
+    let start = travel.frame
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
+    settle()
+    #expect(travel.frame.minX < start.minX - 60, "The item doesn't follow the pointer")
+    if escape {
+      // Esc and its release go no further; other keys do.
+      #expect(travel.handleKey(try key(.keyDown, code: 0, "a")) != nil)
+      #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
+      #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) == nil)
+      settle()
+      #expect(travel.frame == start, "Esc didn't put the item back")
+      // The rest of the press does nothing.
+      travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -80))
+      settle()
+      #expect(travel.frame == start)
+    }
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
+    settle()
+  }
+
+  @Test func aDropMovesTheSpace() throws {
+    try dragTravelToTheFront(escape: false)
+    #expect(names == ["Travel", "Home", "Work"])
+  }
+
+  @Test func escCancelsTheDrag() throws {
+    var ended = 0
+    let observer = NotificationCenter.default.addObserver(
+      forName: SidebarDragItem.dragEnded, object: nil, queue: nil) { _ in ended += 1 }
+    defer { NotificationCenter.default.removeObserver(observer) }
+    try dragTravelToTheFront(escape: true)
+    #expect(names == ["Home", "Work", "Travel"])
+    // Every sidebar drag says when it ends.
+    #expect(ended == 1)
+  }
+
+  /// Switching to Work, which has no tab here, opens the command bar. The
+  /// first click on Travel's item switches to Travel: the command bar's
+  /// scrim doesn't take presses in the sidebar.
+  @Test func theFirstClickOnASpaceUnderTheCommandBarSwitches() async throws {
+    // On screen, so the press finds its window.
+    controller.window.orderFront(nil)
+    defer { controller.window.orderOut(nil) }
+    controller.showSpace(host.spaces[1].spaceID)
+    try await settleTasks()
+    #expect(controller.model.commandBar != nil)
+    #expect(controller.rootView.commandBarHost != nil)
+    let travel = try #require(items.last)
+    let down = try mouse(.leftMouseDown, travel)
+    // The view AppKit gives the press to.
+    let root = controller.rootView
+    let hit = root.hitTest(try #require(root.superview).convert(down.locationInWindow, from: nil))
+    #expect(hit === travel)
+    // What the window's monitor does before the press reaches the item.
+    root.pressBegan(down)
+    #expect(controller.model.commandBar == nil)
+    travel.mouseDown(with: down)
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel))
+    #expect(browser.shownSpaceID == host.spaces[2].spaceID)
+  }
+
+  /// A press on the page beside the command bar still only closes it.
+  @Test func aPressOnThePageOnlyClosesTheCommandBar() async throws {
+    controller.newTab()
+    try await settleTasks()
+    #expect(controller.rootView.commandBarHost != nil)
+    let root = controller.rootView
+    let point = NSPoint(x: root.card.frame.maxX - 20, y: root.card.frame.maxY - 20)
+    let hit = try #require(root.hitTest(root.convert(point, to: root.superview)))
+    #expect(hit is ClickCatcherView)
+    hit.mouseDown(with: try mouse(.leftMouseDown, hit))
+    #expect(controller.model.commandBar == nil)
+    #expect(browser.shownSpaceID == FakeHost.homeID)
+  }
+}

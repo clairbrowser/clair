@@ -137,6 +137,13 @@ final class BrowserRootView: NSView {
     get { commandBarScrim.onClick }
     set { commandBarScrim.onClick = newValue }
   }
+  /// Called with a press in the sidebar while the command bar shows, before
+  /// the sidebar gets it: the scrim doesn't cover the sidebar, as in Arc,
+  /// where the first click on a tab or a Space closes the command bar and
+  /// selects it.
+  var onSidebarPressUnderCommandBar: ((NSEvent) -> Void)?
+  /// Watches for those presses while the command bar shows.
+  private let commandBarMonitors = EventMonitors()
 
   // The sidebar's motion (design D12): how far the sidebar and the card are
   // shown in place (0 hidden, 1 shown), which differ only while a revealed
@@ -214,6 +221,7 @@ final class BrowserRootView: NSView {
     addSubview(sidebar)
     addSubview(resizeHandle)
     commandBarScrim.isHidden = true
+    commandBarScrim.passesThrough = { [weak self] point in self?.sidebarTakesPress(at: point) ?? false }
     sidebar.setAccessibilityElement(true)
     sidebar.setAccessibilityRole(.group)
     sidebar.setAccessibilityLabel(
@@ -263,7 +271,40 @@ final class BrowserRootView: NSView {
       commandBarScrim.removeFromSuperview()
     }
     commandBarScrim.isHidden = commandBarHost == nil
+    updateCommandBarMonitoring()
     needsLayout = true
+  }
+
+  // MARK: Presses in the sidebar while the command bar shows
+
+  /// Whether a press at `point`, in this view's coordinates, is the
+  /// sidebar's, past the scrim.
+  private func sidebarTakesPress(at point: NSPoint) -> Bool {
+    !sidebar.isHidden && sidebar.frame.contains(point)
+  }
+
+  private func updateCommandBarMonitoring() {
+    guard commandBarHost != nil else {
+      commandBarMonitors.removeAll()
+      return
+    }
+    guard commandBarMonitors.isEmpty else { return }
+    commandBarMonitors.add(
+      NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+        [weak self] event in
+        self?.pressBegan(event)
+        return event
+      })
+  }
+
+  /// Tells the controller about a press the sidebar is about to get while
+  /// the command bar shows. The command bar itself, and anything else above
+  /// the sidebar, keep theirs.
+  func pressBegan(_ event: NSEvent) {
+    guard commandBarHost != nil, window != nil, event.window === window, let superview else { return }
+    let point = superview.convert(event.locationInWindow, from: nil)
+    guard let hit = hitTest(point), hit.isDescendant(of: sidebar) else { return }
+    onSidebarPressUnderCommandBar?(event)
   }
 
   /// Lays out again whenever what the layout reads changes, and springs the
@@ -890,6 +931,13 @@ nonisolated final class EventMonitors {
 
 final class ClickCatcherView: NSView {
   var onClick: (() -> Void)?
+  /// Where presses go past it to the views below, in its superview's
+  /// coordinates.
+  var passesThrough: (NSPoint) -> Bool = { _ in false }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    passesThrough(point) ? nil : super.hitTest(point)
+  }
 
   override func mouseDown(with event: NSEvent) {
     onClick?()
