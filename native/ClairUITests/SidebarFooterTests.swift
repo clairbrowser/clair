@@ -332,6 +332,19 @@ struct SpaceSwitcherPressTests {
     #expect(names == ["Home", "Work", "Travel"])
   }
 
+  /// The taken Esc let go in another app, unseen: the next Esc, its repeats
+  /// and its release are the page's.
+  @Test func anEscReleasedElsewhereIsLetGo() throws {
+    let travel = try #require(items.last)
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
+    #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
+    #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) != nil)
+    #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}", isARepeat: true)) != nil)
+    #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
+  }
+
   /// Esc during the drag goes through the window's key monitor and stops
   /// there: the view that has the keyboard, as a page would, never gets it
   /// or its release, while other keys reach it.

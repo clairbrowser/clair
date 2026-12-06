@@ -480,6 +480,12 @@ final class SpaceSwitcherItemView: NSView {
   /// even once the press is over. Any other Esc is the page's.
   func handleKey(_ event: NSEvent) -> NSEvent? {
     guard event.keyCode == Self.escapeKey else { return event }
+    // A fresh Esc means the one taken was let go, maybe in another app,
+    // where the monitor doesn't see it.
+    if takesEscapeRelease, event.type == .keyDown, !event.isARepeat {
+      takesEscapeRelease = false
+      if !isInPress { keyMonitors.removeAll() }
+    }
     if takesEscapeRelease {
       if event.type == .keyUp {
         takesEscapeRelease = false
