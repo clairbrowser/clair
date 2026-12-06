@@ -132,7 +132,8 @@ make_package() {
   /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${2-$current_version}" \
     -c "Add :CFBundleVersion string 42" \
     -c "Add :SUFeedURL string $feed" \
-    -c "Add :SUPublicEDKey string $real_key" "$app/Contents/Info.plist" >/dev/null
+    -c "Add :SUPublicEDKey string $real_key" \
+    -c "Add :NSObservationTrackingEnabled bool true" "$app/Contents/Info.plist" >/dev/null
   echo "$app"
 }
 
@@ -188,6 +189,18 @@ expect_flags "a missing public key fails" fail "SUPublicEDKey is ''" --skip-sign
 app="$(make_package "$workdir/package")"
 set_key "$app" SUPublicEDKey short
 expect_flags "a malformed public key fails" fail "SUPublicEDKey is 'short'" --skip-signing "$app"
+
+app="$(make_package "$workdir/package")"
+expect_flags "a package with observation tracking on passes" pass "NSObservationTrackingEnabled is true" \
+  --skip-signing "$app"
+delete_key NSObservationTrackingEnabled "$app"
+expect_flags "a package without observation tracking fails" fail "NSObservationTrackingEnabled is ''" \
+  --skip-signing "$app"
+
+app="$(make_package "$workdir/package")"
+set_key "$app" NSObservationTrackingEnabled false
+expect_flags "a package with observation tracking off fails" fail "NSObservationTrackingEnabled is 'false'" \
+  --skip-signing "$app"
 
 # --- signing ------------------------------------------------------------------------
 # No Developer ID here: stand-ins answer as Apple's tools do for a notarized

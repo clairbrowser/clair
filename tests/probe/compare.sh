@@ -1,17 +1,20 @@
 #!/bin/bash
-# Shows that two builds' sidebars look and read the same: puts each in
+# Shows that two builds' windows look and read the same: puts each in
 # sidebar-state.sh's state, captures it in a list of states, and reports the
 # pixels and the accessibility elements that differ (tests/probe/README.md,
-# migrate-sidebar-to-appkit D23).
+# migrate-sidebar-to-appkit D23, migrate-window-to-appkit D16).
 #
 #   compare.sh [--base <ref>] [--head <ref>] [--modes <mode>[,<mode>]...]
-#              [--states <state>[,<state>]...] [--keep-base] [--list]
+#              [--group <group>[,<group>]...] [--states <state>[,<state>]...]
+#              [--keep-base] [--list]
 #
 # --base is the build to compare with (default: main). --head is the other
 # (default: the checkout, with its uncommitted changes). The modes are light,
 # dark and narrow (Light Mode with a sidebar narrow enough for the compact top
-# row); all three by default. --states captures only those states, and --list
-# prints them. --keep-base reuses the base's captures of an earlier run.
+# row); all three by default. --group captures only the states of those
+# groups, and --states only those states; given both, it captures each. --list
+# prints every state with its group. --keep-base reuses the base's captures of
+# an earlier run.
 #
 # Each difference is printed and the exit status is 1 when there is any. The
 # captures are in build/probe/compare/<base|head>/<mode>/. It takes over the
@@ -30,15 +33,25 @@ tolerance=2
 
 # --- the states --------------------------------------------------------------------
 # One per line: the state's name, the modes it's captured in (L, D, N), and
-# what it does, as functions below. The pointer is away from the sidebar
-# before and after each. The states with other favorites (with_favorites) or
-# another of sidebar-state.sh's options (relaunched) relaunch Clair, and the
-# state after them relaunches it as it was. The toolbar shows from its first state on,
-# also after a relaunch. A state named top-… captures the window's top, as
-# the toolbar's do, to show the page headers and keep the tab rows' spinners
-# out. The rename is last: one leaves the sidebar without hover.
+# what it does, as functions below. A line [name] starts a group of states,
+# which --group runs; a group may have several such lines. The pointer is away
+# from the sidebar before and after each. The states with other favorites
+# (with_favorites) or another of sidebar-state.sh's options (relaunched)
+# relaunch Clair, and the state after them relaunches it as it was. The
+# toolbar shows from its first state on, also after a relaunch. The rename is
+# last: one leaves the sidebar without hover.
+#
+# What a state captures follows its name: the sidebar's strip, but for
+#   top-…      the window's top, as the toolbar's states do, to show the page
+#              headers and keep the tab rows' spinners out;
+#   page-…     the page area: every page's card, a split's panes and a Peek;
+#   panel-…    a child panel's own window, such as the tab switcher's;
+#   popover-…  a popover's own window, such as the downloads list's.
+# Those of a window of their own also record where it is from the browser
+# window's corner, so a window that moves differs even if its pixels don't.
 states() {
   cat <<'EOF'
+[sidebar]
 rest              LDN rest
 hover-hide        LD  hover clair.hideSidebar
 hover-back        LDN hover clair.back
@@ -202,6 +215,11 @@ banner-open       LDN relaunched --update,waiting hover clair.updateBanner
 press-restart     LD  relaunched --update,waiting in_banner press clair.updateBanner.restart
 banner-waiting-inactive LD relaunched --update,waiting inactive
 banner-open-inactive LD relaunched --update,waiting inactive_hover clair.updateBanner
+[foundations]
+page-toast        LD  with_split key_shot = ctrl,shift
+panel-switcher    LD  switcher
+popover-downloads LD  click_open clair.downloads
+[sidebar]
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
 toolbar-hide      LD  hover clair.hideSidebar
@@ -232,25 +250,41 @@ rename            LD  rename clair.tabRow 2
 EOF
 }
 
+# The states' lines, without the groups' lines.
+state_lines() { states | grep -v '^\['; }
+# Each state's name and group, one per line.
+state_groups() {
+  states | awk '/^\[/ { group = substr($1, 2, length($1) - 2); next } { print $1, group }'
+}
+
 # --- arguments ---------------------------------------------------------------------
 arguments=("$@")
-base_ref=main head_ref="" modes=light,dark,narrow only="" keep_base=""
+base_ref=main head_ref="" modes=light,dark,narrow only="" groups="" keep_base=""
 while (($# > 0)); do
   case "$1" in
     --base) base_ref="${2-}"; shift 2 || die "--base needs a ref" ;;
     --head) head_ref="${2-}"; shift 2 || die "--head needs a ref" ;;
     --modes) modes="${2-}"; shift 2 || die "--modes needs light, dark or narrow" ;;
+    --group) groups="${2-}"; shift 2 || die "--group needs names" ;;
     --states) only=",${2-},"; shift 2 || die "--states needs names" ;;
     --keep-base) keep_base=1; shift ;;
-    --list) states | awk '{ print $1 }'; exit 0 ;;
-    *) sed -n '/^#   compare.sh/,/^#  *\[--states/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+    --list) state_groups | awk '{ printf "%-26s %s\n", $1, $2 }'; exit 0 ;;
+    *) sed -n '/^#   compare.sh/,/^#  *\[--keep-base/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
 [[ "$modes" =~ ^(light|dark|narrow)(,(light|dark|narrow))*$ ]] || die "--modes takes light, dark and narrow"
 if [[ -n "$only" ]]; then
   IFS=, read -r -a names <<<"${only:1:${#only}-2}"
   for name in "${names[@]}"; do
-    states | awk '{ print $1 }' | grep -qxF -- "$name" || die "no state named $name; see --list"
+    state_lines | awk '{ print $1 }' | grep -qxF -- "$name" || die "no state named $name; see --list"
+  done
+fi
+if [[ -n "$groups" ]]; then
+  IFS=, read -r -a group_names <<<"$groups"
+  for group in "${group_names[@]}"; do
+    members="$(state_groups | awk -v group="$group" '$2 == group { print $1 }')"
+    [[ -n "$members" ]] || die "no group named $group; see --list"
+    only="${only:-,}$(tr '\n' , <<<"$members")"
   done
 fi
 
@@ -318,12 +352,13 @@ build() {
 # --- capturing ---------------------------------------------------------------------
 probe() { "$probe_dir/probe.sh" send "$@"; }
 
-# The window's corner on the screen, the sidebar's strip with room for what
-# reaches over the page (tooltips, menus, the Site Control Center), and the
-# window's top inside the page's card, with the toolbar. The window's edges
-# around the card stay out: what's behind the window shows through them.
+# The window's corner and size on the screen, the sidebar's strip with room
+# for what reaches over the page (tooltips, menus, the Site Control Center),
+# and the window's top inside the page's card, with the toolbar. The window's
+# edges around the card stay out: what's behind the window shows through
+# them.
 place_window() {
-  local frame ww wh
+  local frame
   frame="$(probe frame)"
   read -r wx wy ww wh <<<"$(tr -d '(),' <<<"$frame" | awk '{ printf "%d %d %d %d", $1, $2, $3, $4 }')"
   strip="$wx,$wy,520,$wh"
@@ -357,15 +392,52 @@ find_spot() {
   read -r x y tx <<<"$found"
 }
 
+# The page area on the screen, "x,y,w,h": every page's card, a split's
+# panes and a Peek.
+page_rect() {
+  probe tree | awk '
+    /identifier: .clair\.(card|pane\.[0-9]+|peek)., / && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+      frame = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", frame); split(frame, f, " ")
+      if (f[3] == 0 || f[4] == 0) next
+      if (!n++) { left = f[1]; top = f[2]; right = f[1] + f[3]; bottom = f[2] + f[4]; next }
+      if (f[1] < left) left = f[1]
+      if (f[2] < top) top = f[2]
+      if (f[1] + f[3] > right) right = f[1] + f[3]
+      if (f[2] + f[4] > bottom) bottom = f[2] + f[4]
+    }
+    END { if (n) printf "%d,%d,%d,%d\n", left, top, right - left, bottom - top }'
+}
+
+# The frontmost window of the test copy on the screen other than the browser
+# window, such as a child panel or a popover, "x,y,w,h".
+own_window_rect() {
+  local pid
+  pid="$(pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true)"
+  [[ -n "$pid" ]] || return 0
+  "$bin/windows" "$pid" | awk -v browser="$wx,$wy,$ww,$wh" '$3 == "on" && $2 != browser { print $2; exit }'
+}
+
 # Captures the window now, twice: what blinks is in the same phase in one of
-# the two. With the toolbar, it's the window's top.
+# the two. With the toolbar, it's the window's top; a state's name can ask for
+# another part (states).
 shoot() {
-  local rect="$strip"
+  local rect="$strip" x y w h
   [[ ("$state" == toolbar* && "$state" != toolbar-sidebar) || "$state" == top-* ]] && rect="$top"
+  case "$state" in
+    page-*) rect="$(page_rect)" ;;
+    panel-* | popover-*) rect="$(own_window_rect)" ;;
+  esac
+  [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
   sleep 0.6
   screencapture -x -R "$rect" "$dir/$state.2.png"
-  probe tree | elements >"$dir/$state.tree"
+  {
+    probe tree | elements
+    if [[ "$state" == page-* || "$state" == panel-* || "$state" == popover-* ]]; then
+      IFS=, read -r x y w h <<<"$rect"
+      echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner"
+    fi
+  } >"$dir/$state.tree"
 }
 
 # The tree's elements that have an identifier, a label, a title or a value,
@@ -443,6 +515,26 @@ click_open() {
   probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" >/dev/null
   shoot
   probe "key escape" "sleep 0.5" >/dev/null
+  away
+}
+# Presses the key `$1` with the modifiers `$2` and captures at once what
+# shows only for a moment, such as a toast, then waits for it to go.
+key_shot() {
+  probe "key $1 ${2-}" "sleep 0.5" >/dev/null
+  shoot
+  sleep 3
+}
+# Holds Ctrl+Tab, which shows the tab switcher's panel, captures it, and
+# cancels it with Esc, still holding Ctrl, so the tab shown stays.
+switcher() {
+  local keys
+  probe activate "sleep 0.8" >/dev/null
+  "$bin/keys" ctrldown tab sleep:6 esc ctrlup >/dev/null &
+  keys=$!
+  sleep 1.5
+  shoot
+  wait "$keys"
+  probe "sleep 0.8" >/dev/null
   away
 }
 # The menu a right-click opens.
@@ -861,7 +953,7 @@ capture() {
     narrow) letter=N; args+=(--width 180) ;;
   esac
   if [[ "$mode" == dark ]]; then set_dark true; else set_dark false; fi
-  names="$(states | awk -v letter="$letter" -v only="$only" \
+  names="$(state_lines | awk -v letter="$letter" -v only="$only" \
     'index($2, letter) && (only == "" || index(only, "," $1 ",")) { print $1 }')"
   [[ -n "$names" ]] || return 0
   echo "$side: $mode"
@@ -886,7 +978,7 @@ capture() {
       tree
     fi
     "${words[@]:2}"
-  done 3< <(states)
+  done 3< <(state_lines)
 }
 
 # --- comparing ---------------------------------------------------------------------
@@ -931,7 +1023,7 @@ for m in "${mode_list[@]}"; do
     [[ -z "$only" || "$only" == *",$name,"* ]] || continue
     [[ -f "$out/base/$m/$name.1.png" || -f "$out/head/$m/$name.1.png" ]] || continue
     compare "$m/$name"
-  done < <(states | awk '{ print $1 }')
+  done < <(state_lines | awk '{ print $1 }')
 done
 ((compared > 0)) || die "nothing was compared"
 echo "$compared captures compared, $differences differences"

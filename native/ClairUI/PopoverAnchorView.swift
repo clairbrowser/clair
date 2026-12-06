@@ -1,0 +1,128 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+
+/// Where a popover hangs (migrate-window-to-appkit D12): an invisible view
+/// laid over a button, which shows a transient `NSPopover` while `wants()`
+/// holds and it's in a window and not hidden. Its owner sets its frame.
+///
+/// `wants()` may read the model: the view follows what it reads. When the
+/// popover goes because the person closed it, because the view was hidden or
+/// because it left its window, `closed()` tells the model, once, unless
+/// `wants()` no longer holds by then. When `wants()` stops holding, the
+/// popover closes without it.
+///
+/// While the popover shows, the view is an accessibility element, so that
+/// AppKit lists the popover in it, after the controls before it, as SwiftUI's
+/// popover was (migrate-sidebar-to-appkit D20); otherwise AppKit lists it at
+/// the window's end. A button can't hold it: `IconButtonView` answers no
+/// children.
+final class PopoverAnchorView: NSView, NSPopoverDelegate {
+  private let edge: NSRectEdge
+  private let wants: () -> Bool
+  private let content: () -> NSViewController
+  private let closed: () -> Void
+  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+
+  /// The popover, while it shows.
+  private(set) var popover: NSPopover? {
+    didSet { if popover !== oldValue { NSAccessibility.post(element: self, notification: .layoutChanged) } }
+  }
+
+  /// - Parameters:
+  ///   - edge: the anchor's edge the popover shows from.
+  ///   - wants: whether the popover should show here.
+  ///   - content: the popover's content, made each time it shows.
+  ///   - closed: tells the model the popover went.
+  init(
+    edge: NSRectEdge, wants: @escaping () -> Bool, content: @escaping () -> NSViewController,
+    closed: @escaping () -> Void
+  ) {
+    self.edge = edge
+    self.wants = wants
+    self.content = content
+    self.closed = closed
+    super.init(frame: .zero)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func isAccessibilityElement() -> Bool { popover != nil }
+  override func accessibilityRole() -> NSAccessibility.Role? { .group }
+  override func accessibilityRoleDescription() -> String? { "" }
+  override func isAccessibilityEnabled() -> Bool { true }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    observation.viewDidMoveToWindow()
+    if window == nil { close(acknowledging: true) }
+  }
+
+  /// The view, or a view it's in, was hidden.
+  override func viewDidHide() {
+    super.viewDidHide()
+    close(acknowledging: true)
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    update()
+  }
+
+  /// Shows the popover while it's wanted here, or closes it.
+  private func update() {
+    let shows = wants() && window != nil && !isHiddenOrHasHiddenAncestor
+    guard shows != (popover != nil) else { return }
+    guard shows else {
+      // The model closed it, or another presenter takes it over.
+      close(acknowledging: false)
+      return
+    }
+    let popover = NSPopover()
+    popover.behavior = .transient
+    popover.delegate = self
+    popover.contentViewController = content()
+    self.popover = popover
+    // Once the owner has laid out the anchor where it shows.
+    superview?.layoutSubtreeIfNeeded()
+    popover.show(relativeTo: bounds, of: self, preferredEdge: edge)
+  }
+
+  /// Closes the popover. Unless the model closed it, the model learns it's
+  /// closed: left open, its flag would keep the button from taking clicks.
+  private func close(acknowledging: Bool) {
+    guard let popover else { return }
+    self.popover = nil
+    popover.close()
+    if acknowledging { acknowledgeClosed() }
+  }
+
+  /// After the anchor went away: tells the model on the next turn of the run
+  /// loop, outside the layout or teardown that closed the popover, unless it
+  /// no longer wants it here by then, or the anchor, shown again meanwhile,
+  /// has shown it again. A hidden anchor or one out of its window shows
+  /// nothing in between. The block holds the anchor until then, so the model
+  /// learns it also when the anchor's owner has let it go.
+  private func acknowledgeClosed() {
+    RunLoop.main.perform(inModes: [.common]) { [self] in
+      MainActor.assumeIsolated {
+        guard popover == nil, wants() else { return }
+        closed()
+      }
+    }
+  }
+
+  /// The person closed it: the model learns at once, so that no update of
+  /// the anchor shows it again from the same request.
+  func popoverDidClose(_ notification: Notification) {
+    guard let closed = notification.object as? NSPopover, closed === popover else { return }
+    popover = nil
+    if wants() { self.closed() }
+  }
+}

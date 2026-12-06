@@ -11,7 +11,7 @@ import ClairHost
 /// over the key window's sidebar, copy and site-controls buttons at its
 /// trailing end, which fade in. A click on the text opens the command bar on
 /// the current URL. Arc's flat fill darkens under the pointer (design D18).
-final class URLFieldView: NSView, NSPopoverDelegate {
+final class URLFieldView: NSView {
   static let height: CGFloat = 36
   static let cornerRadius: CGFloat = 10
   /// Arc's URL-field buttons: 28 pt, side by side.
@@ -96,12 +96,12 @@ final class URLFieldView: NSView, NSPopoverDelegate {
   private let siteControls = IconButtonView(
     glyph: .symbol("slider.horizontal.2.square", size: URLFieldView.siteControlsGlyphSize, weight: .regular),
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
-  /// Where the Site Control Center hangs; it holds the popover in the
+  /// Where the Site Control Center hangs, below the field, where the
+  /// site-controls button shows on hover; it holds the popover in the
   /// accessibility tree, after the buttons, as SwiftUI's popover was.
-  private let anchor = PopoverAnchor()
+  private let anchor: PopoverAnchorView
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
-  private var popover: NSPopover?
 
   /// What the field last showed.
   private var display: String?
@@ -120,6 +120,15 @@ final class URLFieldView: NSView, NSPopoverDelegate {
   init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
     self.model = model
     self.actions = actions
+    anchor = PopoverAnchorView(
+      edge: .maxY,
+      wants: { [weak model] in model.map { $0.isSiteControlCenterOpen && $0.bubblesInSidebar } ?? false },
+      content: { [model, weak actions] in
+        SiteControlCenter.controller(model: model, actions: actions) { [weak model] in
+          model?.isSiteControlCenterOpen = false
+        }
+      },
+      closed: { [weak model] in model?.isSiteControlCenterOpen = false })
     super.init(frame: .zero)
     wantsLayer = true
     label.setAccessibilityElement(false)
@@ -159,7 +168,6 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     super.viewDidMoveToWindow()
     hover.update()
     observation.viewDidMoveToWindow()
-    if window == nil { closePopover(handingOver: false) }
   }
 
   // MARK: The model
@@ -195,7 +203,6 @@ final class URLFieldView: NSView, NSPopoverDelegate {
     // popover takes the press, and the button must not then open it again
     // (arc-site-control-center design D2).
     siteControls.ignoresClicks = model.isSiteControlCenterOpen
-    showPopover(siteControlCenterShown)
     needsLayout = true
   }
 
@@ -318,11 +325,10 @@ final class URLFieldView: NSView, NSPopoverDelegate {
   }
 
   /// The field hides for the New Space form, and while the toolbar holds the
-  /// controls.
+  /// controls. The Site Control Center's anchor closes it then.
   override func viewDidHide() {
     super.viewDidHide()
     hover.update()
-    closePopover(handingOver: false)
   }
 
   override func viewDidUnhide() {
@@ -378,84 +384,6 @@ final class URLFieldView: NSView, NSPopoverDelegate {
           comment: "Item in the URL field's context menu. Moves the URL and buttons to a toolbar above the page.")
       ) { [weak actions] in actions?.setToolbarShown(true) })
     return MenuBuilder.menu(entries)
-  }
-
-  // MARK: The Site Control Center
-
-  /// Shows the Site Control Center from where the site-controls button shows
-  /// on hover, or closes it.
-  private func showPopover(_ shows: Bool) {
-    let shows = shows && window != nil && !isHiddenOrHasHiddenAncestor
-    guard shows != (popover != nil) else { return }
-    guard shows else {
-      // The model closed it, or the toolbar's button takes it over.
-      closePopover(handingOver: true)
-      return
-    }
-    let popover = NSPopover()
-    popover.behavior = .transient
-    popover.delegate = self
-    popover.contentViewController = SiteControlCenter.controller(model: model, actions: actions) { [weak model] in
-      model?.isSiteControlCenterOpen = false
-    }
-    self.popover = popover
-    // Once the field is laid out where it shows.
-    layoutSubtreeIfNeeded()
-    anchor.popover = popover
-    popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
-  }
-
-  /// Closes the popover. Unless another presenter takes it over, the model
-  /// learns it's closed, as SwiftUI's popover told it when its view went:
-  /// left open, the flag would keep the site-controls buttons from taking
-  /// clicks and a revealed sidebar from hiding.
-  private func closePopover(handingOver: Bool) {
-    guard let popover else { return }
-    self.popover = nil
-    anchor.popover = nil
-    popover.close()
-    if !handingOver { acknowledgeClosed() }
-  }
-
-  /// The person closed it: the window learns at once, so that no refresh of
-  /// the field shows it again from the same request.
-  func popoverDidClose(_ notification: Notification) {
-    guard let closed = notification.object as? NSPopover, closed === popover else { return }
-    popover = nil
-    anchor.popover = nil
-    if model.isSiteControlCenterOpen && model.bubblesInSidebar { model.isSiteControlCenterOpen = false }
-  }
-
-  /// After the field went away: clears the model's flag on the next turn of
-  /// the run loop, outside the layout or teardown that closed the popover,
-  /// unless the toolbar holds the Site Control Center by then, or the field,
-  /// shown again meanwhile, has shown it again too. A hidden field or one
-  /// out of its window shows nothing in between.
-  private func acknowledgeClosed() {
-    RunLoop.main.perform(inModes: [.common]) { [weak self, weak model] in
-      MainActor.assumeIsolated {
-        guard self?.popover == nil, let model, model.isSiteControlCenterOpen, model.bubblesInSidebar else { return }
-        model.isSiteControlCenterOpen = false
-      }
-    }
-  }
-
-  /// The site-controls button's place, which the popover hangs from. While
-  /// the popover shows, the view is an accessibility element, so that AppKit
-  /// lists the popover in it, after the field's buttons, where SwiftUI's
-  /// popover was; otherwise AppKit lists it at the sidebar's end.
-  private final class PopoverAnchor: NSView {
-    weak var popover: NSPopover? {
-      didSet { NSAccessibility.post(element: self, notification: .layoutChanged) }
-    }
-
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func isAccessibilityElement() -> Bool { popover != nil }
-    override func accessibilityRole() -> NSAccessibility.Role? { .group }
-    override func accessibilityRoleDescription() -> String? { "" }
-    override func isAccessibilityEnabled() -> Bool { true }
   }
 
   /// The magnifier on a new tab page, which VoiceOver reads as the symbol's

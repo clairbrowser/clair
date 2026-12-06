@@ -224,6 +224,11 @@ fi
 # apps" prompt says when the import reads another browser's data, such as
 # Chrome's. Without it, macOS blocks the read instead of asking.
 plist_set NSAppDataUsageDescription string "Clair reads data from your other browsers on this Mac only to import it."
+# migrate-window-to-appkit D4: AppKit follows the observable values a view
+# reads while it lays out or draws. macOS 26 and later do that by default; on
+# macOS 15 the key turns it on, so the window behaves there as on the systems
+# Clair is tested on.
+plist_set NSObservationTrackingEnabled bool true
 # The type ClairUI's sidebar rows and tiles carry while dragged
 # (SidebarDragItem.type), declared as an exported type must be, as text: a
 # list row dragged with a type that's only data carries a file promise, which
