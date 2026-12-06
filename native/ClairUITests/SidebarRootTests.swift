@@ -129,6 +129,23 @@ struct SidebarRootTests {
     #expect(back.maxY == footer.minY)
   }
 
+  /// Out of its window, the sidebar draws no frames, so a slot sliding out
+  /// ends at once and takes its banner with it, rather than keeping both.
+  @Test func theBannersSlotEndsWhenTheSidebarLeavesItsWindow() throws {
+    // On screen, so the slot slides a frame at a time.
+    controller.window.orderFront(nil)
+    defer { controller.window.orderOut(nil) }
+    banner.banner = .waiting(version: "9.9")
+    RunLoop.main.run(until: .now + 0.3)
+    #expect(view("clair.updateBanner") != nil)
+    banner.banner = .none
+    RunLoop.main.run(until: .now + 0.01)
+    let superview = try #require(sidebar.superview)
+    sidebar.removeFromSuperview()
+    defer { superview.addSubview(sidebar) }
+    #expect(view("clair.updateBanner") == nil)
+  }
+
   /// What's under each control's centre, as VoiceOver and XCUITest ask the
   /// window, is that control or a part of it: a tab's row rather than the
   /// table, which takes the rows' presses, and a button rather than nothing,

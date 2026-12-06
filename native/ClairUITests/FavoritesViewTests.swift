@@ -103,6 +103,24 @@ struct FavoritesViewTests {
     #expect(FavoritesView.Section.grid(count: 4, slot: 0).stackHeight(width: SidebarState.defaultWidth) == 118)
   }
 
+  /// Out of its window, the view draws no frames, so the tiles go straight
+  /// to their new places rather than stopping on the way.
+  @Test func tilesLeavingTheirWindowEndTheirMove() throws {
+    for index in 0..<2 { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
+    settle()
+    let window = try #require(view.window)
+    // On screen, so the tiles move a frame at a time.
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    w.model.favoritesDropSlot = 1
+    RunLoop.main.run(until: .now + 0.01)
+    view.removeFromSuperview()
+    defer { window.contentView?.addSubview(view) }
+    view.layoutSubtreeIfNeeded()
+    let layout = FavoritesLayout(count: 3, width: SidebarState.defaultWidth)
+    #expect(abs(view.tiles[1].frame.minX - layout.frame(of: 2).minX) < 0.5)
+  }
+
   @Test func aDragEndingClosesTheZoneAndTheRoom() {
     w.controller.dismissFavoritesHint()
     w.model.favoritesDropZoneOpen = true

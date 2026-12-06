@@ -123,6 +123,9 @@ final class SidebarRootView: NSView {
     super.viewDidMoveToWindow()
     hover.update()
     if top != nil { observation.viewDidMoveToWindow() }
+    // A view out of its window draws no frames, so its display link would
+    // never end the slide, and it and the slide would keep each other.
+    if window == nil { slot.finish() }
   }
 
   override func updateTrackingAreas() {

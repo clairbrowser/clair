@@ -296,7 +296,8 @@ struct TabListTable {
         rowsHeight: heights.reduce(0, +), visibleHeight: scroll.contentView.bounds.height)
       guard now != overflows else { return }
       overflows = now
-      // Not while the sidebar's SwiftUI lays out the page.
+      // Not while the page updates or lays out: the model change would
+      // update the sidebar again from inside that pass.
       DispatchQueue.main.async { onOverflow(now) }
     }
 

@@ -119,6 +119,8 @@ final class FavoritesView: NSView, NSDraggingSource {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     observation.viewDidMoveToWindow()
+    // As the root's slot: no frames out of a window.
+    if window == nil { roomSpring.finish() }
   }
 
   // MARK: The model
