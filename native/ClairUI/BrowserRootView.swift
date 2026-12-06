@@ -6,26 +6,6 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// A hosting view sized to its SwiftUI content.
-final class FittingHostingView<Content: View>: NSHostingView<Content> {
-  required init(rootView: Content) {
-    super.init(rootView: rootView)
-    sizingOptions = []
-    safeAreaRegions = []
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) is not used")
-  }
-
-  /// The content's size, at most `maxWidth` wide.
-  func fittingSize(maxWidth: CGFloat) -> CGSize {
-    let size = fittingSize
-    return CGSize(width: min(size.width, maxWidth), height: size.height)
-  }
-}
-
 /// A hosting view that asks its superview to lay out again whenever its
 /// content's size changes, so an overlay's frame follows its content within
 /// the same pass (design D18). Without it, content that grows is centred in
