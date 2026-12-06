@@ -119,7 +119,20 @@ class IconButtonView: NSControl {
         isPressed = false
       }
       updateLook()
+      refreshWindowDragArea()
     }
+  }
+
+  /// Makes AppKit work out again which parts of the title bar move the
+  /// window. An enabled button blocks a window drag and a disabled one
+  /// doesn't, but AppKit keeps the area it last worked out until a view in
+  /// the window is hidden or shown, so a button enabled after its window
+  /// showed, such as back once a page loads, still let the press drag the
+  /// window. Hiding and showing the content, in the same turn, draws nothing.
+  private func refreshWindowDragArea() {
+    guard window != nil else { return }
+    content.isHidden = true
+    content.isHidden = false
   }
 
   /// The glyph's grey, dimmed while disabled or in a window that isn't key.
@@ -284,6 +297,12 @@ class IconButtonView: NSControl {
   override func accessibilityLabel() -> String? { help }
   override func isAccessibilityEnabled() -> Bool { isEnabled }
   override func accessibilityChildren() -> [Any]? { [] }
+
+  /// The button itself, wherever on it. A control's default asks its cell,
+  /// and this one has none, so it answered nothing: VoiceOver and XCUITest,
+  /// which ask what's under a point, then missed the button. While the
+  /// sidebar was a SwiftUI hosting view, that view answered for it.
+  nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
 
   /// The button's own frame: a control's default is a point larger each side.
   override func accessibilityFrame() -> NSRect {

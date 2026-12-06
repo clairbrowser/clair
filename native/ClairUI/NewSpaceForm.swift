@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// The New Space form, in place of the Space header and the tab list, as in
 /// Arc (spaces spec, "Creating a Space"; migrate-sidebar-to-appkit D18):
@@ -424,7 +423,7 @@ final class DashedSquareView: NSView {
 
   init(cornerRadius: CGFloat, dash: CGFloat, gap: CGFloat) {
     // Inset by half the line, as `strokeBorder` insets it, corners included.
-    path = { RoundedRectangle(cornerRadius: cornerRadius - 0.5, style: .continuous).path(in: $0).cgPath }
+    path = { CGPath.continuousRoundedRect($0, cornerRadius: cornerRadius - 0.5) }
     self.dash = [dash, gap]
     super.init(frame: .zero)
   }
@@ -805,30 +804,5 @@ final class ProfilePopupButton: NSPopUpButton {
     self.menu = menu
     toolTip = selected
     invalidateIntrinsicContentSize()
-  }
-}
-
-/// `ProfilePopupButton` for Manage Spaces, which is SwiftUI.
-struct ProfilePopup: NSViewRepresentable {
-  let profiles: [any ClairProfile]
-  let selection: ProfileID?
-  let onSelect: (ProfileID) -> Void
-  let onNewProfile: () -> Void
-
-  func makeNSView(context: Context) -> ProfilePopupButton {
-    ProfilePopupButton()
-  }
-
-  func updateNSView(_ popup: ProfilePopupButton, context: Context) {
-    popup.onSelect = onSelect
-    popup.onNewProfile = onNewProfile
-    popup.show(profiles, selection: selection)
-    popup.isEnabled = context.environment.isEnabled
-  }
-
-  /// As wide as the name, or narrower with the name truncated.
-  func sizeThatFits(_ proposal: ProposedViewSize, nsView popup: ProfilePopupButton, context: Context) -> CGSize? {
-    let size = popup.intrinsicContentSize
-    return CGSize(width: min(size.width, proposal.width ?? size.width), height: size.height)
   }
 }

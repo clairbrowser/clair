@@ -40,3 +40,22 @@ class ElementView: NSView {
     return super.isAccessibilitySelectorAllowed(selector)
   }
 }
+
+extension NSView {
+  /// The press, or the right or middle button's release, that AppKit is
+  /// finding a view for, when it's at `point`, in the superview's
+  /// coordinates: a view that takes the clicks for all it holds says so
+  /// from `hitTest(_:)` only then. VoiceOver and XCUITest find what's under
+  /// a point with `hitTest(_:)` too, and the nearest element around the view
+  /// it gives is what they read and click. `NSApp.currentEvent` stays the
+  /// last event once it's handled, so the event has to be in this window
+  /// and at this very point. The left button's drag and release go to the
+  /// view its press found.
+  func pressBeingHandled(at point: NSPoint) -> NSEvent? {
+    guard let event = NSApp.currentEvent, event.window === window, let superview,
+      [.leftMouseDown, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp].contains(event.type)
+    else { return nil }
+    let location = superview.convert(event.locationInWindow, from: nil)
+    return abs(location.x - point.x) < 0.5 && abs(location.y - point.y) < 0.5 ? event : nil
+  }
+}

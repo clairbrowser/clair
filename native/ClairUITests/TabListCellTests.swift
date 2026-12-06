@@ -447,11 +447,21 @@ struct TabListTableMouseTests {
     let cell = try cell(2)
     let row = try #require(cell as? TabCell)
     let middle = table.convert(NSPoint(x: 100, y: cell.frame.midY), from: cell.superview)
-    #expect(table.hitTest(table.convert(middle, to: table.superview)) === table)
+    let press = try event(.leftMouseDown, row: 2)
+    #expect(table.hitView(at: table.convert(middle, to: table.superview), press: press) === table)
     row.button.isHidden = false
     cell.layoutSubtreeIfNeeded()
     let button = row.button.convert(NSPoint(x: 13, y: 13), to: table.superview)
-    #expect(table.hitTest(button) === row.button)
+    #expect(table.hitView(at: button, press: press) === row.button)
+  }
+
+  /// Without a press, as VoiceOver and XCUITest ask what's under a point, the
+  /// row's own views answer, not the table.
+  @Test func withoutAPressTheRowAnswers() throws {
+    let cell = try cell(2)
+    let middle = table.convert(NSPoint(x: 100, y: cell.frame.midY), from: cell.superview)
+    let hit = try #require(table.hitView(at: table.convert(middle, to: table.superview), press: nil))
+    #expect(hit.isDescendant(of: cell))
   }
 
   @Test func aMiddleClickClosesTheTabItWasPressedOn() throws {

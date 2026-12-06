@@ -233,7 +233,9 @@ hour and three quarters, `--keep-base` about half that.
   `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
   third on they have no icon, so their switcher items are dots.
   `--many-tabs` adds twelve Today tabs, so the list scrolls and the line
-  above the footer shows. `--download running` starts a download that the
+  above the footer shows. `--guest` opens the Today tabs in a guest window
+  instead, which has no Spaces, pinned tabs or favorites (Chromium's `--guest`
+  switch). `--download running` starts a download that the
   page server holds at 50%, and `--download done` one that has finished and
   that no one has looked at yet; downloads go to `build/probe/downloads/`.
   `--update complete` shows the "Update Complete!" card, by saying an older

@@ -1,6 +1,6 @@
 # The native window
 
-Clair's browser windows are native AppKit and SwiftUI, built by `ClairUI`, while Chromium keeps the browser behind them: tabs, navigation, sessions, profiles, extensions and its own dialogs. This page describes how the two halves meet, where things are, and how to add a hook when a Chromium surface misbehaves in the native window. [ADR 0002](adr/0002-how-clairs-interface-integrates-with-chromium.md) records why they are joined this way.
+Clair's browser windows are native, built by `ClairUI` in AppKit and, for the parts not yet rewritten, SwiftUI, while Chromium keeps the browser behind them: tabs, navigation, sessions, profiles, extensions and its own dialogs. This page describes how the two halves meet, where things are, and how to add a hook when a Chromium surface misbehaves in the native window. [ADR 0002](adr/0002-how-clairs-interface-integrates-with-chromium.md) records why they are joined this way.
 
 ## Architecture
 
@@ -28,6 +28,15 @@ Browser ── BrowserWindow ─▶ ClairBrowserWindow       BrowserWindowContro
 - **What a feature must do** is in its spec in `openspec/specs/`, and why it is built as it is in the `design.md` of the change that added it, under `openspec/changes/`.
 
 This page doesn't list each feature's files or walk through its code: read the code.
+
+## AppKit and SwiftUI
+
+The window is being moved to AppKit one part at a time, and new window code is written in AppKit. `migrate-sidebar-to-appkit` moved the whole sidebar; its `design.md` has the reasons and what each step found (D14 to D23).
+
+- **The sidebar is AppKit.** `SidebarViewController`'s view is its root: it stacks the top row and the URL field, the favorites, the Space's header and tab list, the update banner and the footer, and handles the pointer being over the sidebar, the window drag from its empty room, the favorites' drop zone above the Space header, and the frames of the controls that Chromium's bubbles hang from. No view in it is SwiftUI.
+- **Still SwiftUI**, until each is rewritten: the page toolbar and a split's pane headers (`PageToolbar`); the command bar, find, toasts, notices, infobars and the crashed page (`OverlayViews.swift`, `NoticePopup.swift`); Peek's controls (`PeekViews.swift`); the page's split drop zone and its dragged card (`SplitViews.swift`); and the tab switcher (`TabSwitcher.swift`). So is what opens in a window or popover of its own: the Site Control Center, the downloads list, the icon picker, dialogs, Settings and About.
+- **Shared pieces**, for any AppKit view in the window: `ViewObservation` (redraws a view when the model values it read change), `Fills` and `Metrics` (colors and sizes), `HoverTracker`, `TextLabel`, `SymbolView`, `ElementView` (a view VoiceOver reads), `MenuBuilder`, `IconButtonView`, `TooltipCenter`, and `SpringProgress` and `EasedProgress` (animations drawn a frame at a time). A SwiftUI view that shows an AppKit control does it through a thin `NSViewRepresentable` wrapper, such as `IconButton`, `ReloadButton` and `SplitButton` for the toolbar, which goes when that view is rewritten.
+- **Traps.** Don't add Auto Layout constraints to the window: one turns Auto Layout on for all of it, and a view whose frame is then set twice in one layout pass loops until AppKit throws. Don't keep a `weak` reference to a window in a view helper: views still update while their window is being freed, and forming the reference then aborts Clair.
 
 ## Localization
 

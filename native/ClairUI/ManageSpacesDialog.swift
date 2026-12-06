@@ -436,3 +436,28 @@ enum SpaceReorderDrag {
       }
   }
 }
+
+/// `ProfilePopupButton` for Manage Spaces, which is SwiftUI.
+struct ProfilePopup: NSViewRepresentable {
+  let profiles: [any ClairProfile]
+  let selection: ProfileID?
+  let onSelect: (ProfileID) -> Void
+  let onNewProfile: () -> Void
+
+  func makeNSView(context: Context) -> ProfilePopupButton {
+    ProfilePopupButton()
+  }
+
+  func updateNSView(_ popup: ProfilePopupButton, context: Context) {
+    popup.onSelect = onSelect
+    popup.onNewProfile = onNewProfile
+    popup.show(profiles, selection: selection)
+    popup.isEnabled = context.environment.isEnabled
+  }
+
+  /// As wide as the name, or narrower with the name truncated.
+  func sizeThatFits(_ proposal: ProposedViewSize, nsView popup: ProfilePopupButton, context: Context) -> CGSize? {
+    let size = popup.intrinsicContentSize
+    return CGSize(width: min(size.width, proposal.width ?? size.width), height: size.height)
+  }
+}

@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// One favorite's tile (favorites spec, design D11; migrate-sidebar-to-appkit
 /// D19): its icon centred on a tinted tile, white with a ring in the icon's
@@ -345,8 +344,7 @@ final class FavoriteTileView: ElementView {
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
       appearance.performAsCurrentDrawingAppearance {
         let tile = CGRect(x: padding, y: padding, width: size.width, height: size.height)
-        let path = RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius, style: .continuous)
-          .path(in: tile).cgPath
+        let path = CGPath.continuousRoundedRect(tile, cornerRadius: Metrics.FavoriteTile.cornerRadius)
         context.saveGState()
         let shadow = liftedShadow
         // Down the screen: the image is flipped, its context isn't.
@@ -409,8 +407,8 @@ private final class RingView: NSView {
     // As `strokeBorder` draws it: the shape inset by half the line, its
     // corners too.
     let inset = FavoriteTileView.ringWidth / 2
-    let path = RoundedRectangle(cornerRadius: Metrics.FavoriteTile.cornerRadius - inset, style: .continuous)
-      .path(in: bounds.insetBy(dx: inset, dy: inset)).cgPath
+    let path = CGPath.continuousRoundedRect(
+      bounds.insetBy(dx: inset, dy: inset), cornerRadius: Metrics.FavoriteTile.cornerRadius - inset)
     context.addPath(path)
     context.setLineWidth(FavoriteTileView.ringWidth)
     guard colors.count > 1 else {

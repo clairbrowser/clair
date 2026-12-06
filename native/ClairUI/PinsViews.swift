@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 import UniformTypeIdentifiers
 
 /// What the pinned rows, the favorites and the rename field ask the window
@@ -130,29 +129,6 @@ extension PinMenus {
           return .action(SpacesLogic.label(of: space)) { [weak actions] in actions?.movePin(pinID, toSpace: spaceID) }
         })
     }
-  }
-}
-
-/// A pin's icon in the SwiftUI views that still show one, the tab switcher
-/// and the page's split drop: its favicon, a spinner while it loads without
-/// one, or a globe.
-struct PinIcon: View {
-  let icon: NSImage?
-  var isLoading = false
-  let size: CGFloat
-
-  var body: some View {
-    Group {
-      if isLoading && icon == nil {
-        ProgressView().controlSize(.small)
-      } else if let icon {
-        Image(nsImage: icon).resizable().interpolation(.high).frame(width: size, height: size)
-      } else {
-        Image(systemName: "globe").font(.system(size: size * 0.8)).foregroundStyle(.secondary)
-      }
-    }
-    .accessibilityElement()
-    .accessibilityIdentifier("clair.tabFavicon")
   }
 }
 

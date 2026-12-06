@@ -637,12 +637,22 @@ final class TabListTableView: NSTableView {
   /// A row's buttons and its rename field take their own clicks. The rest of
   /// a row is the table's, which outlives the row's view; so is the whole row
   /// for the other buttons and a Control-click.
+  ///
+  /// Only for a press (`pressBeingHandled(at:)`): VoiceOver and the runtime
+  /// suite find the row's parts, as they did while the sidebar was a SwiftUI
+  /// hosting view, which answered for them.
   override func hitTest(_ point: NSPoint) -> NSView? {
+    hitView(at: point, press: pressBeingHandled(at: point))
+  }
+
+  /// The view under `point`, in the superview's coordinates, for `press`,
+  /// or for no press.
+  func hitView(at point: NSPoint, press: NSEvent?) -> NSView? {
     let hit = super.hitTest(point)
-    guard let hit, hit !== self else { return hit }
-    switch NSApp.currentEvent?.type {
+    guard let hit, hit !== self, let press else { return hit }
+    switch press.type {
     case .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp: return self
-    case .leftMouseDown where NSApp.currentEvent?.modifierFlags.contains(.control) == true: return self
+    case .leftMouseDown where press.modifierFlags.contains(.control): return self
     default: break
     }
     var view: NSView? = hit

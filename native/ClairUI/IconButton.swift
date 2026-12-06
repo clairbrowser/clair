@@ -5,6 +5,12 @@
 import AppKit
 import SwiftUI
 
+/// Whether the window is key, for the wrapped buttons, whose glyphs dim when
+/// it isn't, as in Arc. The SwiftUI views that show them set it.
+extension EnvironmentValues {
+  @Entry var isWindowKey = true
+}
+
 /// `IconButtonView` for the SwiftUI views that still use it: the page toolbar
 /// (`PageToolbar.swift`) and the Site Control Center. With `historyMenu`, it's
 /// a `HistoryButtonView`, back or forward.

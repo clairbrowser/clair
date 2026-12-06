@@ -3,51 +3,6 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
-
-/// `UpdateBannerView` for `SidebarView`, which keeps it until the sidebar's
-/// root is AppKit (migrate-sidebar-to-appkit phase 8): the slot in the
-/// sidebar's stack, with the view over it, reaching up over the list.
-struct UpdateBannerSlot: View {
-  let banner: UpdateBanner
-  /// Whether the list scrolls, which shows the line above the slot.
-  let showsLine: Bool
-  weak var actions: (any SidebarActions)?
-
-  /// The slot's own transition, as the pill shows or the complete card
-  /// closes: Arc slides it down 15 pt as it fades (D5).
-  static func transition(reduceMotion: Bool) -> AnyTransition {
-    reduceMotion ? .opacity : .offset(y: 15).combined(with: .opacity)
-  }
-
-  var body: some View {
-    Color.clear
-      .frame(maxWidth: .infinity)
-      .frame(height: UpdateBannerView.slotHeight)
-      .overlay(alignment: .bottom) {
-        Representable(banner: banner, showsLine: showsLine, actions: actions)
-          .frame(height: UpdateBannerView.height)
-      }
-  }
-
-  private struct Representable: NSViewRepresentable {
-    let banner: UpdateBanner
-    let showsLine: Bool
-    weak var actions: (any SidebarActions)?
-
-    func makeNSView(context: Context) -> UpdateBannerView {
-      let view = UpdateBannerView(actions: actions)
-      updateNSView(view, context: context)
-      return view
-    }
-
-    func updateNSView(_ view: UpdateBannerView, context: Context) {
-      view.actions = actions
-      view.showsLine = showsLine
-      view.show(banner)
-    }
-  }
-}
 
 /// The update banner at the bottom of the sidebar, above the footer
 /// (add-update-banners D4, migrate-sidebar-to-appkit D21): a pill while an
@@ -74,6 +29,9 @@ final class UpdateBannerView: NSView {
   private let line = CALayer()
   private var card: NSView?
   private(set) var banner: UpdateBanner = .none
+  /// Whether its slot is sliding out, still showing the last banner, which
+  /// takes no more clicks.
+  var isLeaving = false
 
   /// Whether the line above the slot shows.
   var showsLine = false {
@@ -171,6 +129,7 @@ final class UpdateBannerView: NSView {
   /// Only the cards take the mouse: the room above the slot is the list's,
   /// and the slot's bottom moves the window, as the sidebar's empty space.
   override func hitTest(_ point: NSPoint) -> NSView? {
+    guard !isLeaving else { return nil }
     let hit = super.hitTest(point)
     return hit === self ? nil : hit
   }
