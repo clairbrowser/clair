@@ -85,7 +85,7 @@ While a Today tab, pinned tab or favorite is dragged over the favorites grid, th
 - **THEN** it becomes the profile's only favorite, and the box goes
 
 ### Requirement: Reordering and removing favorites
-Favorites SHALL be reorderable by dragging within the grid. Dragging a favorite into the pinned section or below the divider SHALL make it a pinned or Today tab there, keeping its page. Remove Favorite in its menu SHALL remove it and close its page, and Restore Last Closed Tab SHALL bring it back at its place.
+Favorites SHALL be reorderable by dragging within the grid. Dragging a favorite into the pinned section or below the divider SHALL make it a pinned or Today tab there, keeping its page. A favorite dropped where it makes a split (`split-view`, "Dropping a tab on a tab's row") stays a favorite. Remove Favorite in its menu SHALL remove it and close its page, and Restore Last Closed Tab SHALL bring it back at its place.
 
 #### Scenario: Reordering
 - **WHEN** the user drags the third favorite before the first
@@ -176,3 +176,18 @@ While a profile has no favorites and the "Drag to add Favorites" box doesn't sho
 #### Scenario: Dropping on the zone
 - **WHEN** the zone is open and the user drops the tab on it
 - **THEN** it becomes the profile's only favorite, and the zone goes
+
+### Requirement: Overshooting the drop zone
+While the drop zone is open, a drag up to 10 pt above the zone SHALL count as over it, as in Arc: the zone shows as it does under a drag, and the drag shows its tile. The zone SHALL therefore show so as it opens, with the pointer just above the Space header, without the pointer moving back down.
+
+#### Scenario: As the zone opens
+- **WHEN** a profile has no favorites, its box was dismissed, and the user drags a Today tab up until the zone opens, and stops
+- **THEN** the zone shows its solid border and the drag its tile, and a drop there makes the tab the profile's first favorite
+
+#### Scenario: Just above the zone
+- **WHEN** the zone is open and the pointer is 8 pt above it
+- **THEN** the zone still shows as under the drag
+
+#### Scenario: Further above
+- **WHEN** the pointer is 14 pt above the zone
+- **THEN** the zone shows its dashed border, and the drag its own image
