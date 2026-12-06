@@ -514,7 +514,7 @@ While a drag that would make a split is over the middle of a tab's row, the row 
 - **THEN** the row is as it was, and the insertion line shows above it
 
 ### Requirement: Rows that take no split drop
-A drop on a row's middle SHALL make no split, and SHALL go to the nearer place between rows instead, when the row is a split's, when either tab is already in a split, when the dragged row is a split's or a folder, when a pinned tab or favorite is dropped on a pinned tab's row, and when a tab is dropped on its own row.
+A drop on the middle of a tab's or a split's row SHALL make no split, and SHALL go to the nearer place between rows instead, when the row is a split's, when either tab is already in a split, when the dragged row is a split's or a folder, when a pinned tab or favorite is dropped on a pinned tab's row, and when a tab is dropped on its own row. A closed folder's row never makes a split: a row dropped on its middle, a split's included, goes into the folder (`tab-folders`).
 
 #### Scenario: Onto a split's row
 - **WHEN** the user drags the Today tab "Docs" over the middle of a split's row

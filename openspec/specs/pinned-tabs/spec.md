@@ -51,7 +51,7 @@ Tabs › Pin Tab (Cmd+D) and Pin Tab in a Today tab's menu SHALL pin the tab at 
 - **THEN** the item reads "Unpin Tab"
 
 ### Requirement: Reordering and dragging pinned tabs
-Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
+Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. A drop that makes a split (`split-view`) pins and unpins nothing. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
 
 #### Scenario: Dragging a Today tab into the pinned section
 - **WHEN** a Space has the pinned tabs "Mail" and "Docs" and the user drags a Today tab between them

@@ -85,7 +85,7 @@ While a Today tab, pinned tab or favorite is dragged over the favorites grid, th
 - **THEN** it becomes the profile's only favorite, and the box goes
 
 ### Requirement: Reordering and removing favorites
-Favorites SHALL be reorderable by dragging within the grid. Dragging a favorite into the pinned section or below the divider SHALL make it a pinned or Today tab there, keeping its page. Remove Favorite in its menu SHALL remove it and close its page, and Restore Last Closed Tab SHALL bring it back at its place.
+Favorites SHALL be reorderable by dragging within the grid. Dragging a favorite into the pinned section or below the divider SHALL make it a pinned or Today tab there, keeping its page. A favorite dropped on the middle of a Today tab's row makes a split instead (`split-view`, "Dropping a tab on a tab's row") and stays a favorite. Remove Favorite in its menu SHALL remove it and close its page, and Restore Last Closed Tab SHALL bring it back at its place.
 
 #### Scenario: Reordering
 - **WHEN** the user drags the third favorite before the first
