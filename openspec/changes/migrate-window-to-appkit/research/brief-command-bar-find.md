@@ -122,7 +122,7 @@ None of this is SwiftUI and none of it needs to change.
 - `Show()` then searches by itself: for the page's selection (up to 250 characters) as the active match, or else for the prefilled text, highlighting only, in both cases without scrolling. The side effect above comes on top of that search.
 - `Show()` gives the page's selection to the field with `SetFindTextAndSelectedRange` after `ClairFindBar::Show`, and `ClairFindBar` only stores it (BW:431-435). Measured: Cmd+F with "Counter a" selected opened the field holding the previous term. A defect, fixed in phase 7.
 - "Closing from Chromium" above is half of it: a switch to a tab whose find is open calls `ClairFindBar::Show(animate: false, focus:)`, and Clair ignores `focus`. Measured: the field took the keyboard from a page that had it. A defect, fixed in phase 7.
-- The find text is one for the whole app: `find_bar_platform_helper_mac.mm` writes what is typed to the system's find pasteboard and clears every other tab's search. Two tabs with find open show the same text. Not a defect.
+- The find text is one for the whole app: `find_bar_platform_helper_mac.mm` writes what is typed to the system's find pasteboard and clears every other tab's search. Two tabs with find open show the same text. Not a defect. An incognito or a guest window's typing isn't written, so its tabs keep their own text.
 
 ---
 
