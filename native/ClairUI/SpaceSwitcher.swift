@@ -212,9 +212,14 @@ final class SpaceSwitcherItemView: NSView {
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.updateFill() }
   private var pressStart: NSPoint?
   private var isDragging = false
-  /// Watches for Esc while the press that dragged lasts. The drag is this
-  /// view's own, not a dragging session, so nothing else would cancel it.
+  /// Watches for Esc while the press that dragged lasts, and until the
+  /// release of an Esc it took. The drag is this view's own, not a dragging
+  /// session, so nothing else would cancel it.
   private let keyMonitors = EventMonitors()
+  /// Between the press and its release.
+  private var isInPress = false
+  /// An Esc this view took is still down: its release is this view's too.
+  private var takesEscapeRelease = false
   private var isPressed = false {
     didSet { if isPressed != oldValue { updateOpacities() } }
   }
@@ -414,6 +419,7 @@ final class SpaceSwitcherItemView: NSView {
   // MARK: The mouse
 
   override func mouseDown(with event: NSEvent) {
+    isInPress = true
     pressStart = event.locationInWindow
     isDragging = false
     isPressed = true
@@ -436,10 +442,12 @@ final class SpaceSwitcherItemView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
-    // The press is over, whether Esc cancelled its drag or not. An item that
-    // Esc put back may have left the pointer during the press, and a view
-    // keeps its hover while the button is down.
-    keyMonitors.removeAll()
+    // The press is over, whether Esc cancelled its drag or not, though an
+    // Esc still held keeps its release. An item that Esc put back may have
+    // left the pointer during the press, and a view keeps its hover while the
+    // button is down.
+    isInPress = false
+    if !takesEscapeRelease { keyMonitors.removeAll() }
     defer { hover.update() }
     guard let start = pressStart else { return }
     pressStart = nil
@@ -459,14 +467,26 @@ final class SpaceSwitcherItemView: NSView {
     guard keyMonitors.isEmpty else { return }
     keyMonitors.add(
       NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
-        self?.handleKey(event) ?? event
+        // Not `self?.handleKey(event) ?? event`, which would pass the Esc it
+        // takes on.
+        guard let self else { return event }
+        return self.handleKey(event)
       })
   }
 
-  /// The key event during the drag's press, or nil when it's Esc.
+  /// The key event during the drag's press, or nil for an Esc it takes: one
+  /// pressed during the press, and its release.
   func handleKey(_ event: NSEvent) -> NSEvent? {
     guard event.keyCode == Self.escapeKey, event.window == nil || event.window === window else { return event }
-    if event.type == .keyDown { cancelDrag() }
+    if event.type == .keyDown {
+      guard isInPress else { return event }
+      takesEscapeRelease = true
+      cancelDrag()
+    } else {
+      guard takesEscapeRelease else { return event }
+      takesEscapeRelease = false
+      if !isInPress { keyMonitors.removeAll() }
+    }
     return nil
   }
 
@@ -487,6 +507,8 @@ final class SpaceSwitcherItemView: NSView {
     // A press doesn't outlive the window it began in.
     if window == nil {
       keyMonitors.removeAll()
+      takesEscapeRelease = false
+      isInPress = false
       cancelDrag()
     }
   }

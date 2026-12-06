@@ -273,10 +273,9 @@ struct SpaceSwitcherPressTests {
     settle()
     #expect(travel.frame.minX < start.minX - 60, "The item doesn't follow the pointer")
     if escape {
-      // Esc and its release go no further; other keys do.
+      // Esc goes no further; other keys do.
       #expect(travel.handleKey(try key(.keyDown, code: 0, "a")) != nil)
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
-      #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) == nil)
       settle()
       #expect(travel.frame == start, "Esc didn't put the item back")
       // The rest of the press does nothing.
@@ -286,6 +285,13 @@ struct SpaceSwitcherPressTests {
     }
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
     settle()
+    if escape {
+      // Esc's release, after the mouse's, is the item's too; the next Esc,
+      // after the press, isn't.
+      #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) == nil)
+      #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) != nil)
+      #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
+    }
   }
 
   @Test func aDropMovesTheSpace() throws {

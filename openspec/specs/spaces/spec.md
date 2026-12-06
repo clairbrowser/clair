@@ -51,8 +51,12 @@ A window SHALL show one Space at a time. The user SHALL be able to switch with t
 - **THEN** the window shows the first Space
 
 #### Scenario: Switching while the command bar shows
-- **WHEN** a window has switched to "Work", which has no tabs, so the command bar is open, and the user clicks "Home" in the footer's switcher once
-- **THEN** the command bar closes and the window shows "Home"
+- **WHEN** a window has switched to "Work", which has no tabs, so the command bar is open, and the user clicks "Home", which has a tab to show, in the footer's switcher once
+- **THEN** the command bar closes and the window shows "Home" and its tab
+
+#### Scenario: Switching to another empty Space while the command bar shows
+- **WHEN** a window has switched to "Work", which has no tabs, so the command bar is open, and the user clicks "Travel", which has no tabs either, in the footer's switcher once
+- **THEN** the window shows a new tab page in "Travel", with its own command bar open
 
 ### Requirement: Switching animation
 Switching Spaces SHALL slide the sidebar's content between the URL field and the footer sideways, as in Arc, with the new Space coming from the side it is on in the Space order. The top row, URL field, footer and card SHALL not slide. With Reduce Motion on, the content SHALL change without sliding.
