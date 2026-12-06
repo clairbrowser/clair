@@ -20,7 +20,7 @@ Cmd+F SHALL open a floating find field at the top-trailing corner of the card. I
 ## ADDED Requirements
 
 ### Requirement: Find takes text from the page and the system
-When up to 250 characters of text are selected in the page, Cmd+F SHALL put the selection in the find field, all selected, and show its matches without scrolling the page, unless the field is open and holds text the user typed. Text that another app puts on the system's find pasteboard while the field is open SHALL replace the field's text.
+When text is selected in the page, Cmd+F SHALL put the selection, without the white space at its ends, in the find field, all selected, and show its matches without scrolling the page, when what is left is 1 to 250 characters long, unless the field is open and holds text the user typed. Text that another app puts on the system's find pasteboard while the field is open SHALL replace the field's text.
 
 #### Scenario: Cmd+F with text selected
 - **WHEN** the user selects the word "clair" in a page that contains it three times and presses Cmd+F

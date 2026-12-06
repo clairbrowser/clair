@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The keyboard after a rename
-When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's, a folder's or a Space's name, ended by Return, by Esc or by a click outside the field. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar.
+When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's or a folder's name, ended by Return, by Esc or by a click outside the field, and a Space's name, ended by Return, by "Done" or by Esc. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar. What ends each field's edit, and what it keeps, SHALL stay as it is: a click outside a Space's name field leaves it open.
 
 #### Scenario: Renaming a tab
 - **WHEN** the user double-clicks a tab's row, types a name and presses Return
