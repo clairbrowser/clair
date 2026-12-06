@@ -554,7 +554,7 @@ Unchanged if the plan above is followed: `NoticeTests` (they use only `NoticeSta
 
 ## Suggested order of work
 
-Each numbered item can be its own pull request and ship on its own; none needs a Changie fragment (no user-facing change). Update the "Still SwiftUI" list in `docs/native-window.md` in each.
+Each numbered item can be its own pull request and ship on its own; `../design.md` D3 says which need a Changie fragment. Update the "Still SwiftUI" list in `docs/native-window.md` in each.
 
 1. **`SpringCurve`** (h). Pure arithmetic, tested against SwiftUI, nothing visible.
 2. **Oklab mix, `KeyCapView`, `OverlayStyle`'s NSColor forms.** Helpers with tests; nothing uses them yet.

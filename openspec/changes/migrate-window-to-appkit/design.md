@@ -61,7 +61,7 @@ What the lead gives a sub-agent:
 - the brief or briefs the group names, in `research/`;
 - the rule below.
 
-**The rule for a sub-agent:** do the tasks of your own group and nothing else. Don't start another group's task, even a small one that's in the way. Don't rewrite or delete a file your group doesn't name. When something belongs to another phase or to no phase, write it in your pull request's description under "For later" and tell the lead. When what you find contradicts this design or a brief, correct this file in your own pull request with an "As built" note under the decision, and carry on.
+**The rule for a sub-agent:** do the tasks of your own group and nothing else. Don't start another group's task, even a small one that's in the way. Don't rewrite or delete a source file your group doesn't name. Tests are the exception: add and update the unit and runtime tests for the views you rewrite, and repair a test your change breaks, in whichever test file it is. When something belongs to another phase or to no phase, write it in your pull request's description under "For later" and tell the lead. When what you find contradicts this design or a brief, correct this file in your own pull request with an "As built" note under the decision, and carry on.
 
 Each phase:
 
@@ -100,7 +100,7 @@ A phase changes nothing a person can see or a test can read, except:
 
 Where a brief marks today's behavior **unverified**, the sub-agent measures it on `main` with the probe before rewriting it, and matches what it finds. It doesn't guess and doesn't pick the behavior it prefers.
 
-Phases 4 and 7 add a Changie fragment for their exceptions. No other phase has a user-facing change.
+A phase adds a Changie fragment for each change in this list that it ships, a removed defect included: phase 4 and phase 7 always, and phases 2, 5 and 6 when what they measured on `main` shows that a person could meet the defect or the difference. A phase whose measurements show no such change adds none and says so in its pull request.
 
 ### D4. Observation: keep `ViewObservation`, and set the plist key
 
@@ -221,17 +221,17 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 `brief-command-bar-find.md` has the keys, the metrics and the accessibility contract. The decisions:
 
 - **The field is a plain `NSTextField`** whose delegate handles `control(_:textView:doCommandBy:)`, as the four AppKit fields already in the window do. Up, Down, Tab, Shift+Tab, Return, Esc and Delete arrive there as commands, after the input method has had its turn, so a composition is never submitted or cancelled by them.
-- **Option+Cmd+Delete and Cmd+Return** are taken in a `performKeyEquivalent(with:)` override on the panel, which answers false for every other key. Checked against Chromium's `CommandDispatcher` on GitHub's `main`, which may differ from the pinned version: the window's delegate goes first, then the view hierarchy, then the main menu; and a key-down with Option goes that way too.
+- **Option+Cmd+Delete and Cmd+Return** are taken in a `performKeyEquivalent(with:)` override on the panel, which answers false for every other key, and for these two while the field has marked text, so the input method gets them first. Checked against Chromium's `CommandDispatcher` on GitHub's `main`, which may differ from the pinned version: the window's delegate goes first, then the view hierarchy, then the main menu; and a key-down with Option goes that way too.
 - **One function decides what a key does** from the selector, the modifiers and whether it's a repeat, so unit tests call it without an event.
 - **Shift+Tab is swallowed like Tab. Every Return variant submits. Plain Up and Down move the selection** and arrows with modifiers edit the text. Tab in the find field is swallowed.
 - **After Tab or Delete changes the model's text, the field is written at once,** through its editor, before the command returns. A wait for the next observation turn lets fast typing land in the old text.
 - **Never write to the field while it has marked text,** and never set `stringValue` on a field being edited: that ends the edit.
 - **Focus is taken in `updateOverlays`,** one hop after the model changes: add the view, lay the root out, make the field first responder, select all. Not in `showCommandBar`: the engine gives the page the keyboard after `activeTabChanged`, and a focus taken in the same turn loses to it. If something still steals the focus afterwards, fix the order; don't bring back a loop.
 - **A second focus request for find** calls a method on the view. Phase 7 decides what it does while the field is being edited (D14). `findFocusRequest` goes.
-- **Rows are five plain views** shown by index, each with a `HoverTracker`. No table: there are at most five, with no scrolling, reuse or drag.
+- **Rows are five plain views** shown by index, each with a `HoverTracker`. No table: there are at most five, with no scrolling, reuse or drag. A row remembers the suggestion it showed when the press began, and the release submits only if it still shows that one.
 - **The panel's height is 64, or 77 + 50 for each row it shows.** The root reads that in place of `fittingSize`.
 - **Find opens as it does on `main`,** including whether it searches the previous term at once; the sub-agent measures that first.
-- **Cmd+F with the command bar open** keeps doing what it does on `main`.
+- **Cmd+F with the command bar open** puts the keyboard in the find field, opening it first if it's closed, and leaves the command bar showing, as the brief reads `main` to do; phase 6 measures that first. From phase 7 the same holds when find is already open (`browser-window`).
 - **`commandBarHost` and `findHost` are renamed** when they stop holding hosting views, with the two tests that read the first.
 
 ### D14. Find's refocus needs the engine
@@ -293,7 +293,7 @@ Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: i
 | # | Question | Answer |
 |---|---|---|
 | 1 | Shift+Tab | Swallowed, like Tab. |
-| 2 | Cmd+F with the command bar open | As on `main`. |
+| 2 | Cmd+F with the command bar open | The keyboard goes to find and the bar stays, as on `main` (D13). |
 | 3 | Hover after the results change | The row under a resting pointer stays hovered. |
 | 4 | Find searching the previous term on opening | As on `main`; measure it first. |
 | 5 | Cmd+F with find open and the page focused | Fixed in phase 7 (D14). |
