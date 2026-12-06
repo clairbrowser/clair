@@ -1,0 +1,343 @@
+# Design
+
+## Context
+
+See `proposal.md` for why. The state at the start, from `main` at `aa6330b6`:
+
+- **`BrowserRootView` is an `NSView`** that sets its subviews' frames in `layout()`. `SidebarViewController`'s view is AppKit throughout. The page is in `PageCardView`, also AppKit.
+- **Nine SwiftUI views sit in the window through twelve hosting views:** `PageToolbar` (three), `CommandBarView`, `FindFieldView`, `CapsuleText` (the toast and the link status), `NoticePopupView`, `PeekControlsView`, `InfobarsView` and `CrashedPageView`.
+- **Four more sit in child panels and popovers:** the tab switcher's cards, the tooltip, the Site Control Center and the downloads list. `DraggedPageCard` is rendered to an image.
+- **`ClairUI` has no SwiftUI lifecycle.** Chromium owns `NSApplication` and builds the menu bar. There is no `App`, scene or `.commands`, so nothing changes in the Xcode project or the menu bar.
+- **Shared AppKit pieces exist** from the sidebar's migration: `ViewObservation`, `HoverTracker`, `TextLabel`, `SymbolView`, `ElementView`, `MenuBuilder`, `IconButtonView` and its subclasses, `TooltipCenter`, `FadingFillView`, `DynamicFillView`, `SpringProgress` and `EasedProgress`.
+
+`research/` holds four briefs, about 1,900 lines, with each surface's exact metrics, colors, animations, accessibility, the tests that pin it, a proposed structure and its traps. This design holds the decisions. Where a brief and this file differ, this file wins.
+
+The sidebar's own design is in git history: `git show 43e7a705:openspec/changes/migrate-sidebar-to-appkit/design.md`. Its D16 to D23 list what AppKit and SwiftUI were found to do differently, and are worth reading before any phase.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- No SwiftUI in the browser window, its child panels or its popovers.
+- The same look, behavior and accessibility tree as `main`, shown by machine for each phase, but for D3's list.
+- Each phase is one pull request that one sub-agent can do alone, and that leaves `main` shippable.
+- Less code between the model and the screen: no wrappers, no workarounds for SwiftUI inside AppKit.
+
+**Non-Goals:**
+
+- Dialogs, the import flow, Settings and About. They stay SwiftUI.
+- A redesign of the sidebar's AppKit code. It changes only where D11 and D12 share a piece with it.
+- New features, or matching Arc more closely than `main` does.
+- macOS 27-only APIs in the migrated code (D7).
+
+## Decisions
+
+### D1. What moves, and what stays
+
+| Moves to AppKit | Phase |
+|---|---|
+| SwiftUI's `Spring` arithmetic in `SpringValue` and `SplitRatioAnimator` | 1 |
+| The popover's lifecycle code, shared by the sidebar's two popovers | 1 |
+| The toast, the link status, the dragged page card, the crashed page, infobars, the tooltip's content, the notice popup | 2 |
+| The tab switcher's cards and Peek's round buttons | 3 |
+| The page toolbar, a split's pane headers and Peek's toolbar | 4 |
+| The downloads list and the Site Control Center | 5 |
+| The command bar and find | 6 |
+| Find's refocus on Cmd+F (engine) | 7 |
+| What's left: stale comments and names, the docs, the merge gate's check | 8 |
+
+Stays SwiftUI: `ClairDialog` and every dialog built on it, the import flow, Settings and its pages, About, and the two wrappers Manage Spaces needs (`SpaceIconField`, `ProfilePopup`).
+
+- **Alternative: also move dialogs and Settings.** The owner chose to leave them. Settings' grouped form would have to be drawn by hand and would drift from the system's look.
+
+### D2. One phase, one sub-agent, one pull request
+
+One lead agent runs the change. It does none of the implementation. For each phase, in order, it starts one sub-agent, hands it that phase only, waits for its pull request to merge, and only then starts the next.
+
+What the lead gives a sub-agent:
+
+- the phase's number and its task group in `tasks.md`;
+- this file, with the decisions the group names;
+- the brief or briefs the group names, in `research/`;
+- the rule below.
+
+**The rule for a sub-agent:** do the tasks of your own group and nothing else. Don't start another group's task, even a small one that's in the way. Don't rewrite or delete a file your group doesn't name. When something belongs to another phase or to no phase, write it in your pull request's description under "For later" and tell the lead. When what you find contradicts this design or a brief, correct this file in your own pull request with an "As built" note under the decision, and carry on.
+
+Each phase:
+
+- starts from `main` after the phase before it has merged, on a branch `refactor/window-appkit-<n>-<name>`;
+- deletes the SwiftUI it replaces in the same pull request, so nothing is kept twice;
+- lands its own unit tests and its own part of `docs/native-window.md`;
+- ticks its tasks in `tasks.md` but its closing one, which the next phase's pull request ticks once the checks have passed;
+- follows `CLAUDE.md`, "Git and PRs", for its checks, CodeRabbit and the merge queue.
+
+| Phase | Needs | Brief |
+|---|---|---|
+| 1 Foundations | nothing | `brief-overlays-animation.md` (h), `brief-popovers.md` (0) |
+| 2 Small overlays | 1 | `brief-overlays-animation.md` (a, b, d, f, g, i) |
+| 3 Tab switcher and Peek controls | 2 | `brief-overlays-animation.md` (c, e) |
+| 4 Page toolbar | 1 | `brief-toolbar.md` |
+| 5 Popovers | 4 | `brief-popovers.md` |
+| 6 Command bar and find | 2 | `brief-command-bar-find.md` |
+| 7 Find's refocus | 6 | `brief-command-bar-find.md` (1.8, 7.2) |
+| 8 Cleanup | all | all |
+
+The phases run one at a time although some don't need each other: nearly all of them edit `BrowserWindowController.swift` and `BrowserRootView.swift`, and two at once would conflict there.
+
+- **Alternative: one pull request.** About 2,250 lines of tuned views with no point at which it could be compared or reverted in part.
+- **Alternative: phases in parallel, each in a worktree.** Faster, but the shared files conflict, and a comparison against `main` means less while `main` moves under it.
+
+### D3. The same as `main`, with a short list of exceptions
+
+A phase changes nothing a person can see or a test can read, except:
+
+1. **The Site Control Center closes when its button goes away** (phase 4; `site-control-center`). Owner's decision. It removes the hand-over between presenters and the race the briefs found.
+2. **A press on a blank part of the other pane's header focuses that pane,** then drags the window as now (phase 4; `split-view`). The spec already said so.
+3. **Cmd+F refocuses an open find field** (phase 7; `browser-window`).
+4. **Defects that the rewrite removes by its construction** stay removed, and the pull request lists each: a bubble anchored to the pane focused before (toolbar brief 4.1), Return or Esc acting while an input method is composing, Shift+Tab leaving the command bar without the keyboard, and a toast or infobar rebuilt on every update losing a press.
+5. **The 30 ms before the notice springs in** goes with the SwiftUI workaround it served.
+6. **Hover fades in the popovers stop under Reduce Motion,** as the sidebar's AppKit fades do, since they use the same view.
+
+Where a brief marks today's behavior **unverified**, the sub-agent measures it on `main` with the probe before rewriting it, and matches what it finds. It doesn't guess and doesn't pick the behavior it prefers.
+
+Phases 4 and 7 add a Changie fragment for their exceptions. No other phase has a user-facing change.
+
+### D4. Observation: keep `ViewObservation`, and set the plist key
+
+A view that shows an observable object keeps using `ViewObservation`: it reads the model in one `update()`, which runs again once per run loop turn after anything it read changes. A view the controller already feeds (the toast, the link status, infobars, the crashed page) takes plain values and observes nothing.
+
+AppKit has its own tracking: it follows the `@Observable` properties a view reads in `layout()`, `updateConstraints()`, `updateLayer()` and `draw(_:)`. Measured for this design with a throwaway program on macOS 27.2:
+
+- it is on by default, with no `Info.plist` key;
+- a view's `layout()` and `updateLayer()` ran again after a property they read changed, and didn't after one they hadn't read;
+- `NSObservationTrackingEnabled` set to false in the bundle's `Info.plist` did not turn it off.
+
+So on macOS 27, where Clair is developed and tested, a view that reads the model in `layout()` updates whether or not it observes. On macOS 15 it doesn't unless the key is set, and nothing tests macOS 15. Two consequences:
+
+- **`package.sh` sets `NSObservationTrackingEnabled`** to true and `verify-app.sh` checks it, so macOS 15 behaves as the tested system does (phase 1). The symbol is in macOS 27's AppKit; its effect on macOS 15 comes from Apple's WWDC26 session 272 and is untested here.
+- **A view never relies on that tracking.** It reads the model in its `ViewObservation` update and keeps what `layout()` needs in its own properties. A unit test that passes only because `layout()` read the model proves nothing about macOS 15.
+
+- **Alternative: AppKit's tracking in place of `ViewObservation`.** Less code, but its correctness on macOS 15 would rest on an opt-in nobody can test, and it can't be switched off on macOS 27 to prove a view doesn't lean on it.
+
+### D5. Layout: frames in the window, constraints only in popovers
+
+- **In the browser window and the child panels,** a view sets its subviews' frames in `layout()`. One Auto Layout constraint anywhere in a window turns Auto Layout on for all of it, and a view whose frame is then set twice in a pass loops until AppKit throws. So no constraints, `NSStackView`, `NSGridView` or anchors there.
+- **A view states its own size** with a pure function of its content, such as `size(maxWidth:)` or `preferredHeight`, kept in an `enum` of metrics so a unit test can call it without a window. Its content's setter marks the superview for layout. That replaces `SelfSizingHostingView` and every `fittingSize` read: `fittingSize` on a view without constraints answers nonsense.
+- **A view never marks its superview for layout from `layout()` or `setFrameSize`,** only from a content setter.
+- **A frame is snapped to the window's pixels** with `onPixels(_:)` at one level, the control's. A half-point slot (57.75, 94.75) otherwise puts a glyph off the pixel grid, which is what the reload icon's half point in pane headers was.
+- **Inside a popover,** constraints are safe: its content is in its own window. The downloads list uses an `NSStackView` of real controls, because their sizes differ between macOS 15 and 27 and hard-coded frames would be wrong on one. The Site Control Center's sizes are all constants, so it sets frames. Never constrain the anchor view, which is in the browser window.
+- **`preferredContentSize` is set in `loadView`,** before the first observation update, and afterwards only when it changes.
+
+### D6. Animation: Core Animation, but for what resizes the page
+
+| The animated value | Use |
+|---|---|
+| a transform, opacity, color or bounds of one layer, with nothing laid out from it | `CABasicAnimation` or `CASpringAnimation`; `NSAnimationContext` with explicit `animator()` calls for a view's frame or alpha |
+| a window's alpha | `NSAnimationContext` and `animator()` |
+| something that moves or resizes other views every frame (the page with the sidebar, the split's ratio) | a display link stepping a value, then `layout()`, as `SpringValue` does |
+
+Everything this change rewrites is of the first two kinds. None of it uses `SpringProgress`, `EasedProgress` or a display link.
+
+SwiftUI's curves in Core Animation, measured:
+
+| SwiftUI | Core Animation |
+|---|---|
+| `.easeIn`, `.easeOut`, `.easeInOut` | `CAMediaTimingFunction` `.easeIn` (0.42, 0, 1, 1), `.easeOut` (0, 0, 0.58, 1), `.easeInEaseOut` (0.42, 0, 0.58, 1) |
+| `.spring(response: r, dampingFraction: z)` | mass 1, stiffness (2π/r)², damping 4πz/r; the same as `CASpringAnimation(perceptualDuration: r, bounce: 1 − z)` for z ≤ 1 |
+| the notice's spring (0.28, 0.72) | `CASpringAnimation(perceptualDuration: 0.28, bounce: 0.28)`: mass 1, stiffness 503.55, damping 32.31 |
+
+Rules the sidebar learned, which hold here:
+
+- AppKit owns a view-backed layer's `anchorPoint`, `position` and `transform`. To scale about a point, add an explicit animation whose transforms carry the translation, as `PeekLayout.growTransform` does.
+- End something with a timer, not an animation's completion: a window out of sight may never run the animation to its end.
+- A standalone sublayer animates by itself. Change it in `layout()` or on an appearance change inside `CATransaction.setDisableActions(true)`.
+- Reduce Motion is honored exactly where `main` honors it.
+
+### D7. Input: what fits, and nothing from macOS 27 alone
+
+- **Mouse handling stays `mouseDown` overrides where it needs the event:** `window.performDrag(with:)` takes the mouse-down itself, and press-then-release tracking is a few lines that match `IconButtonView`. A gesture recognizer is fine where it's simpler; nothing is converted for its own sake.
+- **No API that exists only on macOS 27,** not behind an availability check either: a second path means checking the behavior twice. This holds for this change's code only. Elsewhere in Clair such checks are fine, as the downloads ring's is.
+- **A right click reaches the next responder in AppKit** when a view's `menu(for:)` is nil. A container with a menu answers nil over an enabled control, so a right click on reload doesn't open the toolbar's menu.
+- **Anything over the title bar's height that takes a press** answers `mouseDownCanMoveWindow` false, or the window server drags the window from it. Check each by pressing it right after the window opens.
+
+### D8. Clair's own spring arithmetic
+
+`SpringValue` and `SplitRatioAnimator` import SwiftUI for its `Spring` type alone: `value(target:initialVelocity:time:)`, `velocity(…)` and `settlingDuration`. Phase 1 replaces it with a `SpringCurve` holding the closed forms for under-, critically and over-damped springs. The overlays brief (h) gives the formulas and golden numbers, measured to agree with SwiftUI to about 1e-14, and the settling time of an under-damped spring: `ln((ζω₀ + 1)/0.001)/(ζω₀)`.
+
+The unit tests pin the golden numbers. A test that compares with SwiftUI's `Spring` directly may stay, since the test target may import SwiftUI.
+
+- **Alternative: `CASpringAnimation` for these too.** They drive `layout()` each frame to resize the page, which Core Animation can't.
+
+### D9. Colors
+
+- **`Color.mix(with:by:)` mixes in Oklab with premultiplied alpha.** `NSColor.blended(withFraction:of:)` gives visibly different colors (black mixed with the accent by 0.4: (0, 34, 72) against (0, 54, 102)). Phase 2 adds one Oklab mix for `NSColor`, with the brief's 28 cases as its test.
+- **The accent.** In a bare process, SwiftUI's `Color.accentColor` resolved to (0, 136, 255) in Light Mode and (0, 145, 255) in Dark Mode, and `NSColor.controlAccentColor` to (0, 122, 255). Phase 2 measures both in the test copy. The rewritten views use whichever `NSColor` gives `main`'s pixels, through one named helper, and the measurement goes under this decision.
+- **A grey is an sRGB `NSColor`.** `NSColor(white:)` is in another color space and comes out about 3 levels off.
+- **A color on a layer** is resolved inside `effectiveAppearance.performAsCurrentDrawingAppearance` and again in `viewDidChangeEffectiveAppearance`. An incognito window is dark whatever the system is, so never resolve against `NSApp.effectiveAppearance`.
+- **A fill that fades between colors** fades from the same white or black at alpha 0, not from `.clear`, or Dark Mode's fade passes through grey.
+
+### D10. The accessibility tree is part of the contract
+
+The runtime suite finds every element by its `clair.*` identifier and reads its `label`, `value`, `isEnabled`, `isSelected` and frame. `compare.sh` compares identifiers, labels, values, types and frames, in tree order.
+
+- **Each view sets the identifier, label, role, value and selected state its SwiftUI form has.** Each brief lists them.
+- **A SwiftUI `Text` with an identifier is a static text whose value is its string.** In AppKit that is `ElementView(.staticText, identifier:)` with `setAccessibilityValue`.
+- **A `TextLabel` is an element of its own** unless told `setAccessibilityElement(false)`. Inside a composite element, turn it off.
+- **A control with no cell** answers `accessibilityHitTest` with itself and gives its own frame, as `IconButtonView` does.
+- **An element that mustn't exist.** The suite asserts `!exists` for the toast, `clair.peekSplit` and a collapsed pane header's controls. The code's comments disagree on whether a hidden view leaves the tree. Phase 1 measures it once in the test copy and writes the answer here; until then, a view that mustn't exist is removed from its superview, and a control inside a container that stays is hidden with `isHidden`, never with alpha 0 or a frame off screen.
+- **Order.** A phase dumps `main`'s tree for its surfaces first (`tests/probe/probe.sh send tree`) and adds its subviews in that order.
+- **The window's headers stay groups,** not toolbars: the suite uses `toolbars` to find Settings' own.
+
+### D11. The page toolbar
+
+`brief-toolbar.md` has the full structure. The decisions:
+
+- **One class, `PageHeaderView`, a `TitleBarAreaView`, in three instances** for the tab's toolbar or the leading pane's header, the trailing pane's header, and Peek's toolbar. `PageCardView` already takes plain `NSView`s for these and doesn't change. No view controller.
+- **`ToolbarArrangement` stays as it is.** It's pure, has 12 tests, and Settings' location bar picker reads its constants. Only the SwiftUI `Layout` over it goes; its switch moves into a tested method.
+- **State is one `Equatable` value, `PageHeaderState`,** built from the model and the slot in the observation update. The toolbar reads every tab, so without the comparison it would restyle on any tab's title change.
+- **Which controls show depends on the width too,** so `layout()` decides it. A resize changes it without animation.
+- **A pane header's controls fade and its host slides** over 0.15 s, ease-in-out, in one `NSAnimationContext` group, when its content changes while the same split stays shown, and not under Reduce Motion. Fading only, with the frames set at once, is the fallback if the slide misbehaves; the pull request says so if it's taken.
+- **A press on a blank part of the other pane's header focuses the pane** (D3), then drags the window as now.
+- **Control frames are pulled, not pushed.** When the engine asks for an anchor, the controller asks the focused pane's header, which brings itself up to date first. `toolbarControlFramesChanged`, `toolbarFrames` and `toolbarFramesPane` go, and with them the stale anchor.
+- **Shared with the sidebar, below its containers:** `NotSecureMark` moves out of `URLFieldView`, and the Site Control Center hangs from D12's presenter in both. `TopRowView` and `URLFieldView` stay as they are. The toolbar's and the sidebar's tooltip lookups stay separate, so no translator's comment changes.
+- **One Peek toolbar, moved between the cards,** with the old card's reference cleared when it moves.
+
+- **Alternative: one view for the sidebar's top and the toolbar.** The sidebar splits these controls over two views with full, compact and stripped rows and buttons that show on hover. One view for both would be mostly mode switches.
+
+### D12. One popover presenter
+
+`URLFieldView` and `SidebarFooterView` each hold the same 70 lines: a private anchor view, showing, closing, the delegate's `popoverDidClose`, and the deferred acknowledgement. Phase 1 moves them, unchanged in behavior, into one `PopoverAnchorView`: an invisible view laid over a button, which shows a transient `NSPopover` while its condition holds and it's in a window and not hidden.
+
+- **The popover hangs from the anchor view, not the button.** AppKit lists a popover under the view it hangs from, and `IconButtonView` answers no children, so the Site Control Center would be hidden from XCUITest.
+- **Phase 4 gives the toolbar's site-controls button the same presenter,** in place of SwiftUI's `.popover`, with the Site Control Center's content still the hosted SwiftUI view until phase 5.
+- **From phase 4 the Site Control Center closes when its anchor goes away** (D3): on `viewDidHide`, on leaving the window, and when its pane stops being the focused one. Closing clears `isSiteControlCenterOpen` at once. Nothing hands it over.
+- **The button that was clicked presents.** It records itself as the place (`.sidebar` or `.pane(n)`) with the flag, in the same turn, so the header that was focused a moment ago never shows it.
+- **A flag left true is the failure to guard against:** it makes every site-controls button ignore clicks and keeps a revealed sidebar from hiding. Phase 4's unit tests walk each way the anchor can go away.
+
+- **Alternative: keep moving it to the other button.** That needs hand-over rules between presenters and an owner for the turn in which the focus changes. The owner chose closing.
+
+### D13. The command bar and find
+
+`brief-command-bar-find.md` has the keys, the metrics and the accessibility contract. The decisions:
+
+- **The field is a plain `NSTextField`** whose delegate handles `control(_:textView:doCommandBy:)`, as the four AppKit fields already in the window do. Up, Down, Tab, Shift+Tab, Return, Esc and Delete arrive there as commands, after the input method has had its turn, so a composition is never submitted or cancelled by them.
+- **Option+Cmd+Delete and Cmd+Return** are taken in a `performKeyEquivalent(with:)` override on the panel, which answers false for every other key. Checked against Chromium's `CommandDispatcher` on GitHub's `main`, which may differ from the pinned version: the window's delegate goes first, then the view hierarchy, then the main menu; and a key-down with Option goes that way too.
+- **One function decides what a key does** from the selector, the modifiers and whether it's a repeat, so unit tests call it without an event.
+- **Shift+Tab is swallowed like Tab. Every Return variant submits. Plain Up and Down move the selection** and arrows with modifiers edit the text. Tab in the find field is swallowed.
+- **After Tab or Delete changes the model's text, the field is written at once,** through its editor, before the command returns. A wait for the next observation turn lets fast typing land in the old text.
+- **Never write to the field while it has marked text,** and never set `stringValue` on a field being edited: that ends the edit.
+- **Focus is taken in `updateOverlays`,** one hop after the model changes: add the view, lay the root out, make the field first responder, select all. Not in `showCommandBar`: the engine gives the page the keyboard after `activeTabChanged`, and a focus taken in the same turn loses to it. If something still steals the focus afterwards, fix the order; don't bring back a loop.
+- **A second focus request for find** calls a method on the view. Phase 7 decides what it does while the field is being edited (D14). `findFocusRequest` goes.
+- **Rows are five plain views** shown by index, each with a `HoverTracker`. No table: there are at most five, with no scrolling, reuse or drag.
+- **The panel's height is 64, or 77 + 50 for each row it shows.** The root reads that in place of `fittingSize`.
+- **Find opens as it does on `main`,** including whether it searches the previous term at once; the sub-agent measures that first.
+- **Cmd+F with the command bar open** keeps doing what it does on `main`.
+- **`commandBarHost` and `findHost` are renamed** when they stop holding hosting views, with the two tests that read the first.
+
+### D14. Find's refocus needs the engine
+
+Chromium's find controller calls `FindBar::SetFocusAndSelection()` when Cmd+F is pressed with find already showing. `ClairFindBar::SetFocusAndSelection()` is empty (`engine/overlay/chrome/browser/clair/window/clair_browser_window.mm`), so nothing happens. That Chromium calls only this method then, and calls it after `Show` on a first open too, is from memory: phase 7 reads `find_bar_controller.cc` in the runner's workspace first.
+
+- **`SetFocusAndSelection()` asks the window to put the keyboard in the find field and select its text.** If `-[ClairWindow showFindWithText:]`, whose contract already says "all selected, and focuses it", can serve without replacing what the user typed, the engine calls it and the contract doesn't change. Otherwise the contract gains a call for it. Either way the overlay changes, so the engine key does.
+- **In `ClairUI`, that request focuses the field and selects all of its text,** also while the field is being edited: Cmd+F in the field selects its text, as in Chrome.
+- **It is its own phase** because every push to a pull request that changes the engine key restarts the 20-minute patch check, and the merge waits for an engine build. Phase 6 must not wait on that.
+
+### D15. The overlays, the switcher and Peek's buttons
+
+`brief-overlays-animation.md` has a section for each. The decisions:
+
+- **Plain views, no view controllers.** `BrowserWindowController` keeps deciding which pane shows what and pushes values into views that update in place. A view is not replaced to update it: one out of its window for a moment loses its press and its hover. Today's toast and infobar hosts are rebuilt on every pass; the AppKit ones aren't.
+- **Shapes are layers** (`cornerRadius` with `cornerCurve = .continuous`, `borderWidth` for SwiftUI's inner stroke, `shadowPath` always). Text is `TextLabel` and symbols are `SymbolView`.
+- **New shared views:** `CapsuleLabelView` for the toast and the link status, `KeyCapView` for the tooltip's and the notice's keys.
+- **`IconButtonView` gains two options** for Peek's buttons: no tooltip of its own, and an accessibility label apart from its tooltip.
+- **`NoticeState`, `NoticePopupView` and `TabSwitcherPanelModel` keep their names,** which tests use.
+- **The notice view stays in the tree while empty,** or its observation stops and it never hears that it should show.
+- **The notice's 200 ms wait before it's cleared stays; the 30 ms before it springs goes** (D3).
+- **Clicks on the toast, the link status, the notice's margin and the strip beside Peek's buttons** go where they go on `main`; the sub-agent measures each first.
+- **`SpringProgress`, `EasedProgress` and the banner's own driver stay three.** Merging them is not this change's work.
+- **`SelfSizingHostingView` and `NSHostingView.edgeToEdge` are deleted by the phase that removes their last user.**
+
+### D16. Proving nothing moved
+
+Each phase is checked against `main` by machine, as the sidebar's were (its D23):
+
+- **`tests/probe/compare.sh`** captures `main`'s build and the branch's in a list of states and reports the pixels and the accessibility elements that differ. Today it captures the sidebar's strip and the window's top. Phase 1 teaches it to capture the page area, a child panel and a popover's own window, and to run a named group of states, so a phase runs its own in minutes, not the full 4.5 hours.
+- **Each phase adds the states for its surfaces first,** and shows that `main` against `main` reports no difference in them, before it rewrites anything.
+- **The bar:** no pixel differs by more than the capture's noise (2 of 255), and no identifier, label, value, type or frame differs. A difference that's kept is listed in the pull request with its reason. Edge pixels of symbols differ by up to 34 of 255 between SwiftUI and AppKit; the sidebar's migration accepted that.
+- **Animations** are compared by recording (`record.sh`) or, where clicks don't reach the app during a recording, in a slowed build, as the sidebar's were.
+- **Each phase runs the runtime classes that drive its surfaces locally,** then the merge queue runs the whole suite.
+- **What no runtime test covers is checked by hand with the probe,** in Light and Dark Mode and in an incognito window: find, keyword mode, Option+Cmd+Delete, a row's ×, Shift and Cmd+Return, the scrim, input methods.
+
+The owner also checks the result by eye. That doesn't replace the above.
+
+### D17. The check that keeps it so
+
+Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: it fails when a file under `native/ClairUI/` imports SwiftUI and isn't on its list, and when the list names a file that doesn't exist or doesn't import it. The list is the files of the dialogs, the import flow, Settings and About, and the wrappers they need. It is plain `grep`, so it runs in the merge gate's `Lint` job on Linux and adds no macOS job. It has a test file beside it and a line in `scripts/README.md`.
+
+### D18. Answers to the briefs' open questions
+
+**`brief-toolbar.md`, section 8**
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Does a click on the other pane header's blank area focus the pane? | Yes (D3, D11). |
+| 2 | A right click on a plain button | Does nothing, as on `main`. |
+| 3 | The host's first click in a window that isn't key | As on `main`; measure it first. |
+| 4 | Slide, or fade only | Slide; fading only is the fallback (D11). |
+| 5 | Shared control factories | No. The lookups stay separate. |
+| 6 | The stale pane's anchor | Fixed by pulling the frames (D3, D11). |
+| 7 | One Peek header or two | One, with the old reference cleared. |
+
+**`brief-command-bar-find.md`, section 7.2**
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Shift+Tab | Swallowed, like Tab. |
+| 2 | Cmd+F with the command bar open | As on `main`. |
+| 3 | Hover after the results change | The row under a resting pointer stays hovered. |
+| 4 | Find searching the previous term on opening | As on `main`; measure it first. |
+| 5 | Cmd+F with find open and the page focused | Fixed in phase 7 (D14). |
+| 6 | Arrows with modifiers, Option and Ctrl+Return | As the brief proposes (D13). |
+| 7 | Tab in the find field | Swallowed. |
+| 8 to 10 | The divider, Return during composition, the properties' names | Measure the first two; rename (D13). |
+
+**`brief-overlays-animation.md`, "Open questions"**
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Which accent | The one that gives `main`'s pixels (D9). |
+| 2 | Reduce Motion for the notice | As on `main`: it springs. |
+| 3 | Clicks on the toast and the link status | As on `main`; measure it first. |
+| 4 | A click beside Peek's buttons | As on `main`; measure it first. |
+| 5 | The notice's 30 ms | Dropped (D3). |
+| 6 | One display-link driver | Not in this change. |
+
+**`brief-popovers.md`, "Owner's calls"**
+
+| Question | Answer |
+|---|---|
+| May the Site Control Center close when its button goes away? | Yes (D3, D12). |
+| Badge text on the popover's tiles | None, as on `main`. |
+| Pin for VoiceOver and the keyboard | As on `main`: under the pointer only. |
+| Hover fades under Reduce Motion | They stop, as the sidebar's do (D3). |
+| The download row as a group | No. One element, as on `main`. |
+| Does "Show All Downloads" close the list? | No, as on `main`. |
+| Before or after the toolbar | After (phase 5), so no SwiftUI anchor wrapper is written. |
+
+## Risks / Trade-offs
+
+- **About 2,250 lines of tuned views are rewritten, and any can come out a pixel or a state wrong** → D16's comparison runs for every phase, each phase is small enough to review and revert, and the owner checks by eye.
+- **The runtime suite reads the accessibility tree** → D10's contract, the tree compared in order, and each phase runs its classes locally before the merge queue runs them all.
+- **Focus is stolen from the command bar once the 500 ms loop that kept retaking it is gone** → Phase 6 checks the five ways the bar opens by hand, and fixes the order of calls if one fails.
+- **A flag left true after a popover's anchor goes away** disables every site-controls button → D12's unit tests for each way it can go.
+- **macOS 15 is never run.** Control sizes differ there, and AppKit's observation tracking is opt-in → real controls in a stack view where sizes matter (D5), views that observe explicitly, and the plist key (D4).
+- **Much of what the briefs say about `main`'s SwiftUI was read, not run** → D3: measure on `main` before rewriting, and match.
+- **Chromium's dispatcher was read from GitHub's `main`, not the pinned tree** → Phases 6 and 7 read the runner's workspace, which was not readable when this was written.
+- **The accent may differ between SwiftUI and AppKit** → D9 measures it in phase 2, before any view that uses it.
+- **Phase 7 holds a pull request for an engine build** → It changes only find's refocus, and nothing waits on it but phase 8.
+- **A sub-agent drifts into another phase's work** → D2's rule, each group's "leaves alone" list, and one pull request per phase for the lead to read.
+- **`compare.sh` takes over the pointer and keyboard and is slow** → Named groups of states per phase, and the base's captures reused within a session.
+
+## Migration Plan
+
+Nothing is stored or migrated. Each phase is one pull request, reverted by reverting it. Phase 7 is the only one with an engine build: build the engine for its branch before queueing it, after checking that `main` hasn't changed an engine input since the branch was cut.
