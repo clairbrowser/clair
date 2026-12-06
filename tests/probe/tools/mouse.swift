@@ -5,9 +5,11 @@
 // mouse move <x> <y>
 // mouse click <x> <y>
 // mouse doubleclick <x> <y>
+// mouse middleclick <x> <y>
 //
 // Moves the real pointer to a point in screen points (as `probe.sh send tree`
-// prints frames), and clicks there with `click`, or twice with `doubleclick`. For when the probe's own
+// prints frames), and clicks there with `click`, twice with `doubleclick`, or
+// with the middle button with `middleclick`, which the probe can't send. For when the probe's own
 // `hover` and `click` can't reach: they're relative to the app's first window,
 // which is a dialog while one shows, and a SwiftUI hover in a window that isn't
 // key (a sidebar row's close button behind a page's alert) didn't appear for
@@ -20,8 +22,8 @@ import Foundation
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let numbers = arguments.dropFirst().compactMap { Double($0) }
-guard arguments.count == 3, ["move", "click", "doubleclick"].contains(arguments[0]), numbers.count == 2 else {
-  FileHandle.standardError.write("usage: mouse move|click|doubleclick <x> <y>\n".data(using: .utf8)!)
+guard arguments.count == 3, ["move", "click", "doubleclick", "middleclick"].contains(arguments[0]), numbers.count == 2 else {
+  FileHandle.standardError.write("usage: mouse move|click|doubleclick|middleclick <x> <y>\n".data(using: .utf8)!)
   exit(2)
 }
 guard CGPreflightPostEventAccess() else {
@@ -30,8 +32,8 @@ guard CGPreflightPostEventAccess() else {
 }
 let point = CGPoint(x: numbers[0], y: numbers[1])
 
-func post(_ type: CGEventType, clickCount: Int64 = 1) {
-  let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+func post(_ type: CGEventType, clickCount: Int64 = 1, button: CGMouseButton = .left) {
+  let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)
   event?.setIntegerValueField(.mouseEventClickState, value: clickCount)
   event?.post(tap: .cghidEventTap)
 }
@@ -40,7 +42,12 @@ func post(_ type: CGEventType, clickCount: Int64 = 1) {
 post(.mouseMoved)
 usleep(150_000)
 post(.mouseMoved)
-if arguments[0] != "move" {
+if arguments[0] == "middleclick" {
+  usleep(300_000)
+  post(.otherMouseDown, button: .center)
+  usleep(60_000)
+  post(.otherMouseUp, button: .center)
+} else if arguments[0] != "move" {
   usleep(300_000)
   // A double-click's second press and release carry a click count of 2.
   for count in Int64(1)...(arguments[0] == "doubleclick" ? 2 : 1) {
