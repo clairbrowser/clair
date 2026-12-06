@@ -310,6 +310,30 @@ struct SpaceSwitcherPressTests {
     #expect(ended == 1)
   }
 
+  /// Esc during the drag goes through the window's key monitor and stops
+  /// there: the view that has the keyboard, as a page would, never gets it
+  /// or its release, while other keys reach it.
+  @Test func escNeverReachesThePage() throws {
+    let recorder = KeyRecorderView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    controller.rootView.card.addSubview(recorder)
+    controller.window.makeKeyAndOrderFront(nil)
+    defer { controller.window.orderOut(nil) }
+    controller.window.makeFirstResponder(recorder)
+    let travel = try #require(items.last)
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
+    NSApp.sendEvent(try key(.keyDown, code: 0, "a"))
+    NSApp.sendEvent(try key(.keyUp, code: 0, "a"))
+    NSApp.sendEvent(try key(.keyDown, code: 53, "\u{1B}"))
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
+    NSApp.sendEvent(try key(.keyUp, code: 53, "\u{1B}"))
+    #expect(recorder.keys == ["down 0", "up 0"])
+    #expect(names == ["Home", "Work", "Travel"])
+    // After the press, Esc is the page's again.
+    NSApp.sendEvent(try key(.keyDown, code: 53, "\u{1B}"))
+    #expect(recorder.keys.last == "down 53")
+  }
+
   /// Switching to Work, which has no tab here, opens the command bar. The
   /// first click on Travel's item switches to Travel: the command bar's
   /// scrim doesn't take presses in the sidebar.
@@ -348,4 +372,12 @@ struct SpaceSwitcherPressTests {
     #expect(controller.model.commandBar == nil)
     #expect(browser.shownSpaceID == FakeHost.homeID)
   }
+}
+
+/// Records the keys that reach it, as the page would get them.
+private final class KeyRecorderView: NSView {
+  var keys: [String] = []
+  override var acceptsFirstResponder: Bool { true }
+  override func keyDown(with event: NSEvent) { keys.append("down \(event.keyCode)") }
+  override func keyUp(with event: NSEvent) { keys.append("up \(event.keyCode)") }
 }
