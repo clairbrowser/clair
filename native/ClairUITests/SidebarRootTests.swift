@@ -101,8 +101,10 @@ struct SidebarRootTests {
   /// A frame changes with the window: the downloads button follows the
   /// sidebar's bottom.
   @Test func theFramesFollowTheWindow() {
+    let height = sidebar.bounds.height
     browser.window.setContentSize(NSSize(width: 1200, height: 600))
     settle()
+    #expect(sidebar.bounds.height < height)
     #expect(controller.controlFrames[.downloads]?.minY == sidebar.bounds.height - 41)
   }
 
@@ -192,5 +194,35 @@ struct ContinuousRoundedRectTests {
     for (a, b) in zip(ours, swiftUI) {
       #expect(a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 0.0001 }, "\(a) isn't \(b)")
     }
+  }
+}
+
+/// A slide drawn a frame at a time (`EasedProgress`).
+@MainActor
+@Suite(.serialized)
+struct EasedProgressTests {
+  /// A slide turned back before its first frame ends where it began, and
+  /// still says it ended: the sidebar takes a banner away then.
+  @Test func aSlideTurnedBackStillEnds() {
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(view)
+    var changes = 0
+    let progress = EasedProgress(view, duration: 0.12, curve: .easeIn) { changes += 1 }
+    progress.go(to: 1, animated: true)
+    progress.go(to: 0, animated: true)
+    #expect(progress.isMoving)
+    progress.finish()
+    #expect(progress.value == 0)
+    #expect(!progress.isMoving)
+    #expect(changes == 1)
+  }
+
+  /// Ease-in starts slowly and ends where it's going.
+  @Test func easeIn() {
+    #expect(UnitBezier.easeIn.value(at: 0) == 0)
+    #expect(UnitBezier.easeIn.value(at: 1) == 1)
+    #expect(UnitBezier.easeIn.value(at: 0.5) < 0.5)
   }
 }

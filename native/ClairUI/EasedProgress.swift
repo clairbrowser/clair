@@ -13,6 +13,7 @@ final class EasedProgress: NSObject {
   let duration: CGFloat
   private let curve: UnitBezier
   private weak var view: NSView?
+  /// Called as the value changes, and as a slide ends.
   private let onChange: () -> Void
   private var start: CGFloat = 0
   private(set) var target: CGFloat
@@ -48,11 +49,17 @@ final class EasedProgress: NSObject {
     }
   }
 
-  /// Is where it was going.
+  /// Is where it was going. A slide that ends where it began, as one
+  /// turned back before its first frame, still says it ended.
   func finish() {
+    let wasMoving = link != nil
     link?.invalidate()
     link = nil
-    set(target)
+    if value != target {
+      set(target)
+    } else if wasMoving {
+      onChange()
+    }
   }
 
   @objc private func step(_ link: CADisplayLink) {
