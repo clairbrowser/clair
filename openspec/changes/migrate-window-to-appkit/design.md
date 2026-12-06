@@ -26,7 +26,7 @@ The sidebar's own design is in git history: `git show 43e7a705:openspec/changes/
 **Non-Goals:**
 
 - Dialogs, the import flow, Settings and About. They stay SwiftUI.
-- A redesign of the sidebar's AppKit code. It changes only where D11 and D12 share a piece with it.
+- A redesign of the sidebar's AppKit code. It changes only where D11 and D12 share a piece with it, and for D19's fix.
 - New features, or matching Arc more closely than `main` does.
 - macOS 27-only APIs in the migrated code (D7).
 
@@ -43,7 +43,7 @@ The sidebar's own design is in git history: `git show 43e7a705:openspec/changes/
 | The page toolbar, a split's pane headers and Peek's toolbar | 4 |
 | The downloads list and the Site Control Center | 5 |
 | The command bar and find | 6 |
-| Find's refocus on Cmd+F (engine) | 7 |
+| Find's text and keyboard as the engine gives them (engine), and the keyboard after a rename in the sidebar | 7 |
 | What's left: stale comments and names, the docs, the merge gate's check | 8 |
 
 Stays SwiftUI: `ClairDialog` and every dialog built on it, the import flow, Settings and its pages, About, and the two wrappers Manage Spaces needs (`SpaceIconField`, `ProfilePopup`).
@@ -79,7 +79,7 @@ Each phase:
 | 4 Page toolbar | 1 | `brief-toolbar.md` |
 | 5 Popovers | 4 | `brief-popovers.md` |
 | 6 Command bar and find | 2 | `brief-command-bar-find.md` |
-| 7 Find's refocus | 6 | `brief-command-bar-find.md` (1.8, 7.2) |
+| 7 Find and the engine, and the keyboard after a rename | 6 | `brief-command-bar-find.md` (1.8, 7.2) |
 | 8 Cleanup | all | all |
 
 The phases run one at a time although some don't need each other: nearly all of them edit `BrowserWindowController.swift` and `BrowserRootView.swift`, and two at once would conflict there.
@@ -93,10 +93,11 @@ A phase changes nothing a person can see or a test can read, except:
 
 1. **The Site Control Center closes when its button goes away** (phase 4; `site-control-center`). Owner's decision. It removes the hand-over between presenters and the race the briefs found.
 2. **A press on a blank part of the other pane's header focuses that pane,** then drags the window as now (phase 4; `split-view`). The spec already said so.
-3. **Cmd+F refocuses an open find field** (phase 7; `browser-window`).
+3. **Cmd+F puts the page's selection in the find field, and a switch to a tab whose find is open leaves the keyboard where that tab had it** (phase 7; `browser-window`). Both are defects of `main` found while checking this design against Chromium's source (D14).
 4. **Defects that the rewrite removes by its construction** stay removed, and the pull request lists each: a bubble anchored to the pane focused before (toolbar brief 4.1), Return or Esc acting while an input method is composing, Shift+Tab leaving the command bar without the keyboard, and a toast or infobar rebuilt on every update losing a press.
 5. **The 30 ms before the notice springs in** goes with the SwiftUI workaround it served.
 6. **Hover fades in the popovers stop under Reduce Motion,** as the sidebar's AppKit fades do, since they use the same view.
+7. **The keyboard returns to the page when a rename in the sidebar ends** (phase 7; `sidebar`). A defect of `main`, older than the sidebar's migration, found while checking that migration against Chromium's source (D19).
 
 Where a brief marks today's behavior **unverified**, the sub-agent measures it on `main` with the probe before rewriting it, and matches what it finds. It doesn't guess and doesn't pick the behavior it prefers.
 
@@ -221,26 +222,52 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 `brief-command-bar-find.md` has the keys, the metrics and the accessibility contract. The decisions:
 
 - **The field is a plain `NSTextField`** whose delegate handles `control(_:textView:doCommandBy:)`, as the four AppKit fields already in the window do. Up, Down, Tab, Shift+Tab, Return, Esc and Delete arrive there as commands, after the input method has had its turn, so a composition is never submitted or cancelled by them.
-- **Option+Cmd+Delete and Cmd+Return** are taken in a `performKeyEquivalent(with:)` override on the panel, which answers false for every other key, and for these two while the field has marked text, so the input method gets them first. Checked against Chromium's `CommandDispatcher` on GitHub's `main`, which may differ from the pinned version: the window's delegate goes first, then the view hierarchy, then the main menu; and a key-down with Option goes that way too.
+- **Option+Cmd+Delete and Cmd+Return** are taken in a `performKeyEquivalent(with:)` override on the panel, which answers false for every other key, and for these two while the field has marked text, so the input method gets them first. Checked against the pinned tree (Chromium 157.0.8103.78, `ui/base/cocoa/command_dispatcher.mm`): the window's delegate goes first and runs only reserved commands, then the view hierarchy, then the delegate again, which hands a menu command to the main menu; and a key-down with Option goes that way too, from `preSendEvent:`. Neither key is a menu accelerator (`accelerators_cocoa.mm`) or a hidden shortcut (`global_keyboard_shortcuts_mac.mm`), and the page's view answers a key equivalent only while it's first responder. A key with both Option and Cmd that nothing handles reaches the override twice, once from AppKit for Cmd and once from `preSendEvent:` for Option, so the override must answer the same both times.
 - **One function decides what a key does** from the selector, the modifiers and whether it's a repeat, so unit tests call it without an event.
 - **Shift+Tab is swallowed like Tab. Every Return variant submits. Plain Up and Down move the selection** and arrows with modifiers edit the text. Tab in the find field is swallowed.
 - **After Tab or Delete changes the model's text, the field is written at once,** through its editor, before the command returns. A wait for the next observation turn lets fast typing land in the old text.
 - **Never write to the field while it has marked text,** and never set `stringValue` on a field being edited: that ends the edit.
 - **Focus is taken in `updateOverlays`,** one hop after the model changes: add the view, lay the root out, make the field first responder, select all. Not in `showCommandBar`: the engine gives the page the keyboard after `activeTabChanged`, and a focus taken in the same turn loses to it. If something still steals the focus afterwards, fix the order; don't bring back a loop.
-- **A second focus request for find** calls a method on the view. Phase 7 decides what it does while the field is being edited (D14). `findFocusRequest` goes.
+- **A second focus request for find** calls a method on the view, which makes the field first responder and selects all of its text, also while it's being edited (D14). `findFocusRequest` goes.
 - **Rows are five plain views** shown by index, each with a `HoverTracker`. No table: there are at most five, with no scrolling, reuse or drag. A row remembers the suggestion it showed when the press began, and the release submits only if it still shows that one.
 - **The panel's height is 64, or 77 + 50 for each row it shows.** The root reads that in place of `fittingSize`.
-- **Find opens as it does on `main`,** including whether it searches the previous term at once; the sub-agent measures that first.
-- **Cmd+F with the command bar open** puts the keyboard in the find field, opening it first if it's closed, and leaves the command bar showing, as the brief reads `main` to do; phase 6 measures that first. From phase 7 the same holds when find is already open (`browser-window`).
+- **Find opens as it does on `main`,** including whether it searches the previous term at once; the sub-agent measures that first. Two things can start that search: Chromium's find controller searches the prefilled text itself when it shows the field, highlighting without scrolling (D14), and the SwiftUI view may search again when it appears.
+- **Cmd+F with the command bar open** puts the keyboard in the find field, opening it first if it's closed, and leaves the command bar showing, as the brief reads `main` to do; phase 6 measures that first. The same holds when find is already open (D14, `browser-window`).
 - **`commandBarHost` and `findHost` are renamed** when they stop holding hosting views, with the two tests that read the first.
 
-### D14. Find's refocus needs the engine
+### D14. Find: what the engine gives it
 
-Chromium's find controller calls `FindBar::SetFocusAndSelection()` when Cmd+F is pressed with find already showing. `ClairFindBar::SetFocusAndSelection()` is empty (`engine/overlay/chrome/browser/clair/window/clair_browser_window.mm`), so nothing happens. That Chromium calls only this method then, and calls it after `Show` on a first open too, is from memory: phase 7 reads `find_bar_controller.cc` in the runner's workspace first.
+Read in the pinned tree (Chromium 157.0.8103.78) and measured on `main` at `1e22984a` with the probe, on 2026-12-06. An earlier form of this decision said, from memory, that Cmd+F with find open did nothing and needed an engine change. That was wrong.
 
-- **`SetFocusAndSelection()` asks the window to put the keyboard in the find field and select its text.** If `-[ClairWindow showFindWithText:]`, whose contract already says "all selected, and focuses it", can serve without replacing what the user typed, the engine calls it and the contract doesn't change. Otherwise the contract gains a call for it. Either way the overlay changes, so the engine key does.
-- **In `ClairUI`, that request focuses the field and selects all of its text,** also while the field is being edited: Cmd+F in the field selects its text, as in Chrome.
+**What Chromium does** (`chrome/browser/ui/find_bar/find_bar_controller.cc`):
+
+- **Cmd+F, Cmd+G and Shift+Cmd+G all run `FindBarController::Show()`,** which calls `FindBar::Show(animate, focus: true)` and then `FindBar::SetFocusAndSelection()`, every time, whether or not find is showing.
+- **Then, unless the field holds text the user typed, `Show()` takes the page's selection** (trimmed, up to 250 UTF-16 code units), gives it to the field with `SetFindTextAndSelectedRange`, and searches for it with the selection as the active match and no scrolling. With no selection it searches the prefilled text, highlighting only. The controller's flag for this is true while the last text the user typed isn't empty, so a field the user typed in and then emptied takes the selection again.
+- **A tab switch runs `ChangeWebContents()`,** which hides the field when the new tab has no find open, and otherwise prefills the text and calls `Show(animate: false, focus:)` with the tab's `find_ui_focused`: whether the field had the keyboard when the tab was left. Chrome's own find bar keeps that flag (`find_bar_host.cc`, `SetFindBarIsFocusedOnCurrentTab`).
+- **The find text is one for the whole app on a Mac.** `FindBarPlatformHelperMac` writes what the user types to the system's find pasteboard and clears every other tab's search, and gives the controller the pasteboard's text when another app changes it (`FindBarController::SetText`). It is made whatever `HasGlobalFindPasteboard()` answers. So two tabs with find open show the same text; that is Chromium's doing and stays. What is typed in an incognito or a guest window isn't written to the pasteboard, so there each tab keeps its own text.
+
+**What Clair does with it** (`ClairFindBar`, `engine/overlay/chrome/browser/clair/window/clair_browser_window.mm`):
+
+- **`Show()` ignores `focus`** and calls `showFindWithText:`, which opens the field or, when it's open, asks it to take the keyboard. `SetFocusAndSelection()` is empty.
+- **`SetFindTextAndSelectedRange` only stores the text.** A field that's showing never hears of it.
+
+**Measured on `main`:**
+
+- **Cmd+F with find open and the keyboard in the page** puts the keyboard in the field with its text selected: typing "o" over "Count" left "o". The same with the keyboard already in the field. No code selects it: by reading, the SwiftUI field selects its text as it becomes first responder.
+- **Cmd+F with "Counter a" selected in the page** opened the field holding the previous term, "Count", not the selection. By the code, Chromium had searched for the selection and the SwiftUI view then searched for "Count"; the count read "1 of 2", which is "Count"'s.
+- **Switching back to a tab whose find was open, left with the keyboard in its page,** put the keyboard in the find field with its text selected: the next key typed replaced the text.
+
+**The decisions:**
+
+- **Cmd+F with find open keeps working, with no engine change** (phase 6). `showFind(text:)` on an open field calls the find view's focus method, which makes the field first responder and selects all of its text, also while it's being edited, as Chrome's `FocusAndSelectAll` does. The `browser-window` spec gains the sentence and a scenario for it; nothing a person meets changes, so it needs no Changie fragment.
+- **The engine says whether the field takes the keyboard** (phase 7). `showFindWithText:` gains a `focus` argument and `ClairFindBar::Show` passes its own. With it false, the field shows and the keyboard stays where it is.
+- **The engine learns whether the field has the keyboard,** so a tab left with the keyboard in find gets it back there, as in Chrome, and one left with the keyboard in its page doesn't. Phase 7 reads `find_bar_host.cc` and picks how: a call from `ClairUI` when the field gains or loses the keyboard, which sets `find_ui_focused`, or a question the engine asks as the tab is left.
+- **A text the engine sets while the field shows reaches the field** (phase 7). `SetFindTextAndSelectedRange` on a showing field tells the window, through the same call with `focus` false. `ClairUI` replaces the field's text when it differs and selects all of it. It doesn't search for it again, since the engine has started that search, and it doesn't write over marked text (D13). The same holds for a text that arrives before the view exists: when find is closed, `Show()` opens it with the previous term and sets the selection in the same turn, and the view is made a turn later. If phase 6 finds that `main` searches when the view opens and keeps that, the view searches only the text find opened with, never one the engine set afterwards; searching the selection again would move on to its next match and scroll the page. This covers the page's selection and a find pasteboard that another app changed; the second was read, not measured, and phase 7 measures it first.
+- **`CanPopulateFromSelectedText()` stays true:** Cmd+F takes the page's selection, as in Chrome.
 - **It is its own phase** because every push to a pull request that changes the engine key restarts the 20-minute patch check, and the merge waits for an engine build. Phase 6 must not wait on that.
+
+- **Alternative: leave the two defects for a later change.** They are in the code phase 6 rewrites and phase 7 was already an engine phase for find; fixing them there costs one engine build that the plan already had.
+- **Alternative: answer false from `CanPopulateFromSelectedText()`,** so Cmd+F never takes the selection. That hides one case and leaves the find pasteboard's.
 
 ### D15. The overlays, the switcher and Peek's buttons
 
@@ -296,7 +323,7 @@ Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: i
 | 2 | Cmd+F with the command bar open | The keyboard goes to find and the bar stays, as on `main` (D13). |
 | 3 | Hover after the results change | The row under a resting pointer stays hovered. |
 | 4 | Find searching the previous term on opening | As on `main`; measure it first. |
-| 5 | Cmd+F with find open and the page focused | Fixed in phase 7 (D14). |
+| 5 | Cmd+F with find open and the page focused | Works on `main` already, and is kept (D14). |
 | 6 | Arrows with modifiers, Option and Ctrl+Return | As the brief proposes (D13). |
 | 7 | Tab in the find field | Swallowed. |
 | 8 to 10 | The divider, Return during composition, the properties' names | Measure the first two; rename (D13). |
@@ -324,6 +351,26 @@ Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: i
 | Does "Show All Downloads" close the list? | No, as on `main`. |
 | Before or after the toolbar | After (phase 5), so no SwiftUI anchor wrapper is written. |
 
+### D19. The keyboard after a rename in the sidebar
+
+Measured on `main` at `1e22984a` with the probe on 2026-12-06, reading the page's `document.hasFocus()` after a click in the page and then:
+
+| Then | The page has the keyboard |
+|---|---|
+| a click on the active tab's row, on the list's empty area, on reload | yes |
+| a tab's rename ended by Return, by Esc, or by a click in the list | no |
+| a Space's rename ended by Return or by Esc | no |
+| a new folder named, Return | no |
+
+A page has the keyboard only while its view is the window's first responder (`RenderWidgetHostViewCocoa`). When a name field leaves the window, AppKit makes the window itself first responder, and nothing gives the page its turn back: Chrome's own windows do that through their focus manager, which Clair's window doesn't have. So keys go nowhere until the page is clicked. The code before the sidebar's migration (`ed911741`) asked for the page's focus in the same two places as now, the command bar's closing and page full screen, so the defect is older than that migration; the older build wasn't run.
+
+- **A name field that ends its edit gives the keyboard to the page,** through `-[ClairBrowser focusPage]`, as the command bar's closing does: `RenameField` (a tab's and a folder's name) on Return, on Esc and on a click outside it, and `SpaceNameField` on Return, on "Done" and on Esc. What ends an edit and what it keeps don't change: a click outside a Space's name field still leaves it open.
+- **Not when something else has taken the keyboard.** The call is made only while the window's first responder is the window itself or the field's own editor, so a click into another field, the command bar or the page's own click is left alone.
+- **The New Space form, the icon picker and Tab from the Space's name field** weren't measured. Phase 7 measures them first and gives them the same rule where the keyboard is left with the window.
+- **It is in phase 7** by the owner's decision: that phase already settles where the keyboard goes for find. It needs no engine change, so its commits go in after the engine is built (D14).
+
+- **Alternative: have the engine do it,** watching the window's first responder. The engine can't tell an edit that ended from a field that is about to take the keyboard; `ClairUI` can.
+
 ## Risks / Trade-offs
 
 - **About 2,250 lines of tuned views are rewritten, and any can come out a pixel or a state wrong** → D16's comparison runs for every phase, each phase is small enough to review and revert, and the owner checks by eye.
@@ -332,9 +379,9 @@ Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: i
 - **A flag left true after a popover's anchor goes away** disables every site-controls button → D12's unit tests for each way it can go.
 - **macOS 15 is never run.** Control sizes differ there, and AppKit's observation tracking is opt-in → real controls in a stack view where sizes matter (D5), views that observe explicitly, and the plist key (D4).
 - **Much of what the briefs say about `main`'s SwiftUI was read, not run** → D3: measure on `main` before rewriting, and match.
-- **Chromium's dispatcher was read from GitHub's `main`, not the pinned tree** → Phases 6 and 7 read the runner's workspace, which was not readable when this was written.
 - **The accent may differ between SwiftUI and AppKit** → D9 measures it in phase 2, before any view that uses it.
-- **Phase 7 holds a pull request for an engine build** → It changes only find's refocus, and nothing waits on it but phase 8.
+- **Phase 7 holds a pull request for an engine build** → It changes only find's text and keyboard, and nothing waits on it but phase 8.
+- **Phase 7 changes `showFindWithText:`, which phase 6's find view answers** → Phase 6 builds the view around one method for "show this text, and take the keyboard or don't", so phase 7 changes its callers and not the view.
 - **A sub-agent drifts into another phase's work** → D2's rule, each group's "leaves alone" list, and one pull request per phase for the lead to read.
 - **`compare.sh` takes over the pointer and keyboard and is slow** → Named groups of states per phase, and the base's captures reused within a session.
 

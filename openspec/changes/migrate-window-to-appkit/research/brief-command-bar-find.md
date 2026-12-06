@@ -8,6 +8,7 @@ How to read the markers:
 
 - **Verified**: read in the repository at `aa6330b6`.
 - **From memory**: Chromium or AppKit behavior I know but could not read here (the Chromium tree was not readable).
+- **Checked**: a claim about Chromium that was from memory and has since been read in the runner's tree (Chromium 157.0.8103.78), on 2026-12-06. Paths under it are relative to `build/src`.
 - **Unverified**: how the running SwiftUI code behaves, which I could not run. Check it in the app before relying on it.
 
 Paths are relative to the repository's root. `OV` = `native/ClairUI/OverlayViews.swift`, `BWC` = `native/ClairUI/BrowserWindowController.swift`, `BRV` = `native/ClairUI/BrowserRootView.swift`, `CBM` = `native/ClairUI/CommandBarModel.swift`, `NW` = `engine/overlay/chrome/browser/clair/window/clair_native_window.mm`, `BW` = `engine/overlay/chrome/browser/clair/window/clair_browser_window.mm`, `AC` = `engine/overlay/chrome/browser/clair/window/clair_autocomplete.mm`.
@@ -115,6 +116,14 @@ None of this is SwiftUI and none of it needs to change.
 - **Closing from Chromium**: `hideFind` (BWC:906) on a tab switch or navigation. `pageFullscreenDidChange` stops finding (BWC:946-948).
 - Tab in the find field has no handler; whatever SwiftUI does by default happens (**unverified**).
 
+**Checked in `chrome/browser/ui/find_bar/find_bar_controller.cc` and measured on `main`** (`design.md` D14 has the decisions):
+
+- Cmd+F, Cmd+G and Shift+Cmd+G all run `FindBarController::Show()`, which calls `ClairFindBar::Show` and then `SetFocusAndSelection()` every time. So "Focus request while open" above runs on each of them. Measured: with find holding "Count" and the keyboard in the page, Cmd+F then "o" left the field holding "o".
+- `Show()` then searches by itself: for the page's selection (trimmed, up to 250 UTF-16 code units) as the active match, or else for the prefilled text, highlighting only, in both cases without scrolling. The side effect above comes on top of that search.
+- `Show()` gives the page's selection to the field with `SetFindTextAndSelectedRange` after `ClairFindBar::Show`, and `ClairFindBar` only stores it (BW:431-435). Measured: Cmd+F with "Counter a" selected opened the field holding the previous term. A defect, fixed in phase 7.
+- "Closing from Chromium" above is half of it: a switch to a tab whose find is open calls `ClairFindBar::Show(animate: false, focus:)`, and Clair ignores `focus`. Measured: the field took the keyboard from a page that had it. A defect, fixed in phase 7.
+- The find text is one for the whole app: `find_bar_platform_helper_mac.mm` writes what is typed to the system's find pasteboard and clears every other tab's search. Two tabs with find open show the same text. Not a defect. An incognito or a guest window's typing isn't written, so its tabs keep their own text.
+
 ---
 
 ## 2. Visuals
@@ -218,12 +227,12 @@ All of these exist because the field is behind SwiftUI. An `NSTextField` the con
 
 ### 3.2 How a key event flows in this window
 
-`ClairNativeWindow` wraps Chromium's `CommandDispatcher` (NW:514-516, 668-680). The delegate's code is verified; the dispatcher's own internals are **from memory**.
+`ClairNativeWindow` wraps Chromium's `CommandDispatcher` (NW:514-516, 668-680). The delegate's code is verified; the dispatcher's own internals are **checked** in `ui/base/cocoa/command_dispatcher.mm`.
 
-1. **`NSApplication` offers a key-down with Cmd or Ctrl as a key equivalent first**, calling the window's `performKeyEquivalent:` (from memory). The window forwards to the dispatcher (NW:678-680).
-2. **Option-modified key-downs are also treated as key equivalents**: `sendEvent:` calls `preSendEvent:` (NW:668-671), which runs `performKeyEquivalent:` for them before normal delivery (from memory). So Option+Delete and Option+arrows pass through step 3 too.
+1. **`NSApplication` offers a key-down with Cmd or Ctrl as a key equivalent first**, calling the window's `performKeyEquivalent:` (checked: the comment on `EventUsesPerformKeyEquivalent` in `chrome/browser/global_keyboard_shortcuts_mac.mm` says so). The window forwards to the dispatcher (NW:678-680).
+2. **Option-modified key-downs are also treated as key equivalents**: `sendEvent:` calls `preSendEvent:` (NW:668-671), which runs `performKeyEquivalent:` for them before normal delivery (checked: it tests the Option flag alone). So Option+Delete and Option+arrows pass through step 3 too, and a key with both Option and Cmd that nothing handles passes through it twice: once from AppKit for Cmd, once from here.
 3. **Inside `performKeyEquivalent:`**, in this order:
-   1. `prePerformKeyEquivalent` (NW:279-308, verified): View › Hide Sidebar (Cmd+S) fires first. Then commands that are *reserved* run before anything else (NW:123-131). From memory the reserved set is New Tab, New Window, New Incognito Window, Close Tab, Close Window, Reopen Closed Tab, next and previous tab, and Quit. Repeats of New Tab and New Window are dropped.
+   1. `prePerformKeyEquivalent` (NW:279-308, verified): View › Hide Sidebar (Cmd+S) fires first. Then commands that are *reserved* run before anything else (NW:123-131). The reserved set (checked: `BrowserCommandController::IsReservedCommandOrKey`) is New Tab, New Window, New Incognito Window, New Isolated Window, Close Tab, Close Window, Reopen Closed Tab, next and previous tab, the two cycle-tab commands, and Quit; in full screen with the toolbar hidden only Quit and the full-screen command are reserved. Repeats of New Tab and New Window are dropped.
    2. The window's view hierarchy (`[super performKeyEquivalent:]`, NW:719-721). **Every view in the window is asked, whatever has focus.** This is where the hidden SwiftUI button catches Option+Cmd+Delete, and where an AppKit override would.
    3. `postPerformKeyEquivalent` (NW:310-328, verified): a main-menu command is passed to the main menu; a shortcut that isn't in a menu, such as Cmd+1…9, runs directly.
 4. **In page full screen only**, `sendEvent:` gives every key-down and key-up to the exclusive-access manager first (NW:672-674, BW:2928-2938). Esc then leaves full screen before any field sees it.
@@ -235,7 +244,7 @@ What this means for a field in the window:
 - Cmd+T and Cmd+W act even while typing. Cmd+T is how the bar toggles.
 - Cmd+L, Cmd+F and Cmd+G are menu commands and run after the view hierarchy declined them.
 - Cmd+A/C/V/X/Z are Edit menu items whose actions reach the field editor through the responder chain. Nothing to write.
-- Cmd+Return matches no Chromium command (from memory), so a view's `performKeyEquivalent(with:)` can take it.
+- Cmd+Return and Option+Cmd+Delete match no Chromium command (checked: neither is in `chrome/browser/ui/cocoa/accelerators_cocoa.mm` or among the hidden shortcuts of `global_keyboard_shortcuts_mac.mm`), so a view's `performKeyEquivalent(with:)` can take them. The page's view claims a key equivalent only while it is first responder (`-[RenderWidgetHostViewCocoa performKeyEquivalent:]`), so it can't take them from the command bar.
 - Plain keys, Return, Esc, Tab, arrows and Delete reach the field editor untouched.
 
 ### 3.3 How the existing AppKit fields get their keys
@@ -292,7 +301,7 @@ Put the decisions in one function that takes the selector, the modifiers and whe
 Notes:
 
 - The `performKeyEquivalent(with:)` override replaces the hidden button one for one: same place in the dispatcher's order (3.2 step 3.2), no hidden view. It is called for every key equivalent in the window, including Option+Delete and Option+arrows, so it must return false for everything but its two keys.
-- Shift+Return mapping to `insertNewline:` and Cmd+Return arriving as a key equivalent are from memory. Verify both in the running app.
+- Shift+Return mapping to `insertNewline:` is from memory; Cmd+Return arriving as a key equivalent is checked (3.2, step 1). Verify both in the running app.
 - This removes `commandBarKeyMonitor`, `startCommandBarKeyMonitor`, `stopCommandBarKeyMonitor` and `leavesKeywordMode` (BWC:86-87, 292-297, 465-498, 1077).
 
 ### 4.3 Input methods (marked text)
@@ -477,7 +486,7 @@ For the owner:
 2. **Cmd+F while the command bar is open** opens find and moves the keyboard there, with the bar still showing. Keep as is?
 3. **Hover after results change.** With indexed row views, the row under a resting pointer stays grey and shows its × at once. Today it probably waits for the pointer to move. I think the new behavior is better; say if Arc's differs.
 4. **Find re-runs the previous term on opening** (1.8). It looks like an accident of the SwiftUI code. Keep it, or open without searching as Chrome does?
-5. **Cmd+F while find is open and the page has the keyboard.** From memory, Chromium asks for focus through `SetFocusAndSelection()`, which Clair leaves empty (BW:421), so the field may not refocus today. Fixing that is an engine change and outside this rewrite; want it filed?
+5. **Cmd+F while find is open and the page has the keyboard.** From memory, Chromium asks for focus through `SetFocusAndSelection()`, which Clair leaves empty (BW:421), so the field may not refocus today. Fixing that is an engine change and outside this rewrite; want it filed? **Checked, and wrong:** Chromium calls `Show` before `SetFocusAndSelection()` every time, `Show` reaches `showFind(text:)`, and on `main` the field takes the keyboard with its text selected (1.8; `design.md` D14).
 6. **Arrows with modifiers, Option+Return, Ctrl+Return** (1.4): I propose plain Up/Down move the selection, modified arrows edit text, and every Return variant submits.
 7. **Tab in the find field**: default key-view behavior, or swallow?
 
