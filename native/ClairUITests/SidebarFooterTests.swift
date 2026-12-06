@@ -255,12 +255,14 @@ struct SpaceSwitcherPressTests {
         windowNumber: controller.window.windowNumber, context: nil, eventNumber: 7, clickCount: 1, pressure: 1))
   }
 
-  private func key(_ type: NSEvent.EventType, code: UInt16, _ characters: String) throws -> NSEvent {
+  private func key(
+    _ type: NSEvent.EventType, code: UInt16, _ characters: String, isARepeat: Bool = false
+  ) throws -> NSEvent {
     try #require(
       NSEvent.keyEvent(
         with: type, location: .zero, modifierFlags: [], timestamp: 0,
         windowNumber: controller.window.windowNumber, context: nil, characters: characters,
-        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+        charactersIgnoringModifiers: characters, isARepeat: isARepeat, keyCode: code))
   }
 
   /// Drags Travel's item 70 pt to the left, past Home's, and lets go there,
@@ -286,8 +288,9 @@ struct SpaceSwitcherPressTests {
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
     settle()
     if escape {
-      // Esc's release, after the mouse's, is the item's too; the next Esc,
-      // after the press, isn't.
+      // Esc's repeats and release, after the mouse's, are the item's too;
+      // the next Esc, after the press, isn't.
+      #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}", isARepeat: true)) == nil)
       #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) == nil)
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) != nil)
       #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
@@ -326,6 +329,7 @@ struct SpaceSwitcherPressTests {
     NSApp.sendEvent(try key(.keyUp, code: 0, "a"))
     NSApp.sendEvent(try key(.keyDown, code: 53, "\u{1B}"))
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
+    NSApp.sendEvent(try key(.keyDown, code: 53, "\u{1B}", isARepeat: true))
     NSApp.sendEvent(try key(.keyUp, code: 53, "\u{1B}"))
     #expect(recorder.keys == ["down 0", "up 0"])
     #expect(names == ["Home", "Work", "Travel"])

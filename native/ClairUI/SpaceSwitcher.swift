@@ -475,11 +475,12 @@ final class SpaceSwitcherItemView: NSView {
   }
 
   /// The key event during the drag's press, or nil for an Esc it takes: one
-  /// pressed during the press, and its release.
+  /// pressed during the press, its repeats and its release, even once the
+  /// press is over.
   func handleKey(_ event: NSEvent) -> NSEvent? {
     guard event.keyCode == Self.escapeKey, event.window == nil || event.window === window else { return event }
     if event.type == .keyDown {
-      guard isInPress else { return event }
+      guard isInPress || takesEscapeRelease else { return event }
       takesEscapeRelease = true
       cancelDrag()
     } else {
