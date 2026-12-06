@@ -116,7 +116,7 @@ Group 1 is done, and `design.md`'s "As built" notes and `arc-reference/README.md
 - [x] 14.2 Report the controls' frames from the views themselves (D22), in place of `AnchorFramesKey`. Verify with unit tests in CI for the dictionary `controlFramesChanged` gets, and by hand that the Site Control Center, the downloads list and an extension's popup open where they do on `main`, with the sidebar docked and revealed.
 - [x] 14.3 Delete `SidebarView.swift`'s SwiftUI, the wrappers no SwiftUI view uses, `RowClickCatcher` if nothing uses it, and the colors' SwiftUI forms nothing reads. Verify that `ClairUI` builds, and with `grep -l 'import SwiftUI'` that no file of the sidebar's view tree imports SwiftUI but for a wrapper D16 allows (since #343, `docs/native-window.md` lists no feature's files, so the files are the ones the sidebar's views are in).
 - [x] 14.4 Update `docs/native-window.md` and `CLAUDE.md`'s description of the interface: the sidebar is AppKit, what in the window is still SwiftUI (D14's table), and where the shared pieces are. Verify that neither says any part of the sidebar is SwiftUI, that each part of the window they call SwiftUI is in D14's table, and that every type or file they name exists (since #343, `docs/native-window.md` lists no feature's files).
-- [ ] 14.5 Close the phase, as 8.6, running the whole runtime suite locally first.
+- [x] 14.5 Close the phase, as 8.6, running the whole runtime suite locally first.
 
 ## Workflow follow-up
 
