@@ -31,6 +31,21 @@ Cmd+L, File > Open Location Bar and a click on the URL field SHALL open the comm
 - **WHEN** the user presses Cmd+L twice
 - **THEN** the second press closes the command bar and the active tab is unchanged
 
+### Requirement: Clicking outside the command bar
+A click in the sidebar while the command bar is open SHALL close the command bar and SHALL also do what it does with the command bar closed, as in Arc: one click selects a tab or shows a Space. A click on the "New Tab" row while the command bar opened for a new tab, or on the URL field while it holds the current URL, SHALL only close it, as pressing the same shortcut again does. A click on the page beside the command bar SHALL only close it.
+
+#### Scenario: Clicking a tab
+- **WHEN** the user presses Cmd+T and clicks a tab in the sidebar
+- **THEN** the command bar closes and that tab is active
+
+#### Scenario: Clicking New Tab
+- **WHEN** the user presses Cmd+T and clicks the sidebar's "New Tab" row
+- **THEN** the command bar closes, and no tab is created
+
+#### Scenario: Clicking the page
+- **WHEN** the user presses Cmd+T and clicks the page beside the command bar
+- **THEN** the command bar closes, and the page doesn't get the click
+
 ### Requirement: Command bar in a new window
 A window that opens on a single new tab page SHALL open with the command bar showing, so typing goes straight into it, as in Arc. Esc SHALL close it and leave the new tab page.
 

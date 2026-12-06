@@ -153,6 +153,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     rootView.card.peekToolbar = peekToolbarHost
     setUpSplitView()
     rootView.onScrimClick = { [weak self] in self?.model.commandBar?.cancel() }
+    rootView.onSidebarPressUnderCommandBar = { [weak self] event in self?.sidebarPressClosesCommandBar(event) }
     rootView.onCopyURL = { [weak self] in self?.copyURL() }
     rootView.canCopyURL = { [weak self] in
       guard let tab = self?.model.activeTab else { return false }
@@ -817,8 +818,32 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     holder.show(devTools: browser.devToolsView, layout: browser.devToolsLayout)
   }
 
+  /// The command bar a press in the sidebar closed: its mode, the tab it
+  /// opened on, and the press's event number, which its release shares.
+  private var commandBarClosedByPress: (mode: CommandBarMode, tabID: TabID, eventNumber: Int)?
+
+  /// A press in the sidebar closes the command bar and goes on to the
+  /// sidebar, as in Arc.
+  private func sidebarPressClosesCommandBar(_ event: NSEvent) {
+    guard let open = model.commandBar else { return }
+    commandBarClosedByPress = (open.mode, model.activeTabID, event.eventNumber)
+    open.cancel()
+  }
+
+  /// Whether this is "New Tab" or the URL field, clicked while their own
+  /// command bar showed: the press closed it, and the click only does that,
+  /// as the same shortcut again does. A click that showed another tab, such
+  /// as a Space's new tab page, opens that tab's command bar as usual.
+  private func clickClosedCommandBar(_ mode: CommandBarMode) -> Bool {
+    guard let closed = commandBarClosedByPress else { return false }
+    commandBarClosedByPress = nil
+    guard let event = NSApp.currentEvent, event.type == .leftMouseUp else { return false }
+    return event.eventNumber == closed.eventNumber && closed.mode == mode && closed.tabID == model.activeTabID
+  }
+
   func showCommandBar(mode: CommandBarMode) {
     guard let browser else { return }
+    if clickClosedCommandBar(mode) { return }
     if let open = model.commandBar {
       // The same shortcut again closes it, as in Arc.
       open.cancel()
