@@ -26,7 +26,7 @@ The sidebar's own design is in git history: `git show 43e7a705:openspec/changes/
 **Non-Goals:**
 
 - Dialogs, the import flow, Settings and About. They stay SwiftUI.
-- A redesign of the sidebar's AppKit code. It changes only where D11 and D12 share a piece with it.
+- A redesign of the sidebar's AppKit code. It changes only where D11 and D12 share a piece with it, and for D19's fix.
 - New features, or matching Arc more closely than `main` does.
 - macOS 27-only APIs in the migrated code (D7).
 
@@ -43,7 +43,7 @@ The sidebar's own design is in git history: `git show 43e7a705:openspec/changes/
 | The page toolbar, a split's pane headers and Peek's toolbar | 4 |
 | The downloads list and the Site Control Center | 5 |
 | The command bar and find | 6 |
-| Find's text and keyboard as the engine gives them (engine) | 7 |
+| Find's text and keyboard as the engine gives them (engine), and the keyboard after a rename in the sidebar | 7 |
 | What's left: stale comments and names, the docs, the merge gate's check | 8 |
 
 Stays SwiftUI: `ClairDialog` and every dialog built on it, the import flow, Settings and its pages, About, and the two wrappers Manage Spaces needs (`SpaceIconField`, `ProfilePopup`).
@@ -79,7 +79,7 @@ Each phase:
 | 4 Page toolbar | 1 | `brief-toolbar.md` |
 | 5 Popovers | 4 | `brief-popovers.md` |
 | 6 Command bar and find | 2 | `brief-command-bar-find.md` |
-| 7 Find and the engine | 6 | `brief-command-bar-find.md` (1.8, 7.2) |
+| 7 Find and the engine, and the keyboard after a rename | 6 | `brief-command-bar-find.md` (1.8, 7.2) |
 | 8 Cleanup | all | all |
 
 The phases run one at a time although some don't need each other: nearly all of them edit `BrowserWindowController.swift` and `BrowserRootView.swift`, and two at once would conflict there.
@@ -97,6 +97,7 @@ A phase changes nothing a person can see or a test can read, except:
 4. **Defects that the rewrite removes by its construction** stay removed, and the pull request lists each: a bubble anchored to the pane focused before (toolbar brief 4.1), Return or Esc acting while an input method is composing, Shift+Tab leaving the command bar without the keyboard, and a toast or infobar rebuilt on every update losing a press.
 5. **The 30 ms before the notice springs in** goes with the SwiftUI workaround it served.
 6. **Hover fades in the popovers stop under Reduce Motion,** as the sidebar's AppKit fades do, since they use the same view.
+7. **The keyboard returns to the page when a rename in the sidebar ends** (phase 7; `sidebar`). A defect of `main`, older than the sidebar's migration, found while checking that migration against Chromium's source (D19).
 
 Where a brief marks today's behavior **unverified**, the sub-agent measures it on `main` with the probe before rewriting it, and matches what it finds. It doesn't guess and doesn't pick the behavior it prefers.
 
@@ -349,6 +350,26 @@ Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: i
 | The download row as a group | No. One element, as on `main`. |
 | Does "Show All Downloads" close the list? | No, as on `main`. |
 | Before or after the toolbar | After (phase 5), so no SwiftUI anchor wrapper is written. |
+
+### D19. The keyboard after a rename in the sidebar
+
+Measured on `main` at `1e22984a` with the probe on 2026-12-06, reading the page's `document.hasFocus()` after a click in the page and then:
+
+| Then | The page has the keyboard |
+|---|---|
+| a click on the active tab's row, on the list's empty area, on reload | yes |
+| a tab's rename ended by Return, by Esc, or by a click in the list | no |
+| a Space's rename ended by Return or by Esc | no |
+| a new folder named, Return | no |
+
+A page has the keyboard only while its view is the window's first responder (`RenderWidgetHostViewCocoa`). When a name field leaves the window, AppKit makes the window itself first responder, and nothing gives the page its turn back: Chrome's own windows do that through their focus manager, which Clair's window doesn't have. So keys go nowhere until the page is clicked. The code before the sidebar's migration (`ed911741`) asked for the page's focus in the same two places as now, the command bar's closing and page full screen, so the defect is older than that migration; the older build wasn't run.
+
+- **A name field that ends its edit gives the keyboard to the page,** through `-[ClairBrowser focusPage]`, as the command bar's closing does: `RenameField` (a tab's and a folder's name) and `SpaceNameField`, on Return, on Esc and when the edit ends another way.
+- **Not when something else has taken the keyboard.** The call is made only while the window's first responder is the window itself or the field's own editor, so a click into another field, the command bar or the page's own click is left alone.
+- **The New Space form, the icon picker and Tab from the Space's name field** weren't measured. Phase 7 measures them first and gives them the same rule where the keyboard is left with the window.
+- **It is in phase 7** by the owner's decision: that phase already settles where the keyboard goes for find. It needs no engine change, so its commits go in after the engine is built (D14).
+
+- **Alternative: have the engine do it,** watching the window's first responder. The engine can't tell an edit that ended from a field that is about to take the keyboard; `ClairUI` can.
 
 ## Risks / Trade-offs
 
