@@ -265,7 +265,10 @@ while (($# > 0)); do
     --base) base_ref="${2-}"; shift 2 || die "--base needs a ref" ;;
     --head) head_ref="${2-}"; shift 2 || die "--head needs a ref" ;;
     --modes) modes="${2-}"; shift 2 || die "--modes needs light, dark or narrow" ;;
-    --group) groups="${2-}"; shift 2 || die "--group needs names" ;;
+    --group)
+      groups="${2-}"
+      [[ -n "$groups" ]] || die "--group needs names"
+      shift 2 ;;
     --states) only=",${2-},"; shift 2 || die "--states needs names" ;;
     --keep-base) keep_base=1; shift ;;
     --list) state_groups | awk '{ printf "%-26s %s\n", $1, $2 }'; exit 0 ;;
@@ -309,6 +312,9 @@ set_dark() {
 }
 muted="$(osascript -e 'output muted of (get volume settings)')"
 put_back() {
+  # The switcher's keys go to the test copy, which stays until they're done:
+  # its last are Esc and Ctrl's release.
+  [[ -z "${keys_pid-}" ]] || wait "$keys_pid" || true
   "$probe_dir/probe.sh" stop || true
   quit_test_clair
   "$probe_dir/serve.sh" stop || true
@@ -527,13 +533,13 @@ key_shot() {
 # Holds Ctrl+Tab, which shows the tab switcher's panel, captures it, and
 # cancels it with Esc, still holding Ctrl, so the tab shown stays.
 switcher() {
-  local keys
   probe activate "sleep 0.8" >/dev/null
   "$bin/keys" ctrldown tab sleep:6 esc ctrlup >/dev/null &
-  keys=$!
+  keys_pid=$!
   sleep 1.5
   shoot
-  wait "$keys"
+  wait "$keys_pid"
+  keys_pid=""
   probe "sleep 0.8" >/dev/null
   away
 }
