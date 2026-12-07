@@ -1,0 +1,16 @@
+# Saves downloads to the profile's download folder without asking, as Chromium
+# and Arc do, so a profile that never changed its download location shows its
+# Downloads folder in Settings (profiles spec, "Download location").
+
+# Reverts ungoogled-chromium prefs-always-prompt-for-download-directory-by-defaul.patch, its one hunk.
+--- a/chrome/browser/download/download_prefs.cc
++++ b/chrome/browser/download/download_prefs.cc
+@@ -353,7 +353,7 @@ void DownloadPrefs::RegisterProfilePrefs
+     user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(
+       prefs::kPromptForDownload,
+-      true,
++      false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterStringPref(prefs::kDownloadExtensionsToOpen, std::string());
+   registry->RegisterListPref(prefs::kDownloadExtensionsToOpenByPolicy, {});
