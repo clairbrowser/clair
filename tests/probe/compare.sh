@@ -215,6 +215,20 @@ banner-open       LDN relaunched --update,waiting hover clair.updateBanner
 press-restart     LD  relaunched --update,waiting in_banner press clair.updateBanner.restart
 banner-waiting-inactive LD relaunched --update,waiting inactive
 banner-open-inactive LD relaunched --update,waiting inactive_hover clair.updateBanner
+[overlays]
+page-toast-link   LD  toast_link
+page-status       LD  in_new_tab colour.html link_status
+page-copied       LD  notice_key c cmd,shift
+page-zoom         LD  zoom_notice
+page-moved        LD  moved_notice
+page-cursor       LD  in_new_tab pointer-lock.html cursor_notice
+page-fullscreen   LD  in_new_tab fullscreen.html fullscreen_notice
+page-crashed      LD  in_new_tab chrome://crash rest
+page-drag-card    LD  drag_to_page clair.favoriteTile 1
+panel-tooltip     LD  hover clair.downloads
+panel-tooltip-key LD  hover clair.hideSidebar
+panel-tooltip-two LD  hover_long clair.tabRow 4
+page-infobar      LD  relaunched --automation rest
 [foundations]
 page-toast        LD  with_split key_shot = ctrl,shift
 panel-switcher    LD  switcher
@@ -530,6 +544,115 @@ key_shot() {
   shoot
   sleep 3
 }
+# The popup in the page's corner (migrate-window-to-appkit, phase 2): presses
+# the key `$1` with the modifiers `$2`, captures the popup once its spring has
+# settled, and waits for it to go, 5 s after it came, so that the next one
+# springs in rather than replacing it.
+notice_key() {
+  probe "key $1 ${2-}" "sleep 1" >/dev/null
+  shoot
+  sleep 5
+}
+# The zoom level's popup, then the page's own size again.
+zoom_notice() {
+  probe "key = cmd" "sleep 1" >/dev/null
+  shoot
+  probe "key 0 cmd" "sleep 5.5" >/dev/null
+}
+# "Tab was moved to Work": a new tab, not the one shown, moved to the Space
+# Work. The tab shown would take the window along. Then the moved tab is
+# closed there.
+moved_notice() {
+  probe "key t cmd" "sleep 1" "type localhost:8765/counter.html?moved" "key return" "sleep 2" >/dev/null
+  away
+  tree
+  # The new tab is listed first, so the last one is fifth.
+  find_spot clair.tabRow 5
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+  find_spot clair.tabRow 1
+  probe "rclick $x $y" "sleep 0.8" "menu Move to Space" "sleep 0.8" "menu 💼 Work" "sleep 0.2" \
+    "hover $away_x $away_y" "sleep 0.8" >/dev/null
+  shoot
+  tree
+  find_spot clair.space.2
+  probe "click $x $y" "sleep 1.5" "key w cmd" "sleep 1.5" "key escape" "sleep 0.8" >/dev/null
+  tree
+  find_spot clair.space.1
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+  show_last_tab
+  sleep 3
+}
+# The hidden pointer's popup, on pointer-lock.html: a click hides the
+# pointer, and Esc shows it again.
+cursor_notice() {
+  probe "click $away_x $away_y" "sleep 1" "hover $away_x $away_y" >/dev/null
+  shoot
+  probe "key escape" "sleep 5" >/dev/null
+}
+# The full-screen popup, on fullscreen.html: a click puts the page in full
+# screen, which takes the window there, and a second click takes it back.
+fullscreen_notice() {
+  probe "click $away_x $away_y" "sleep 2.5" >/dev/null
+  shoot
+  probe "click $away_x $away_y" "sleep 3" >/dev/null
+  place_window
+  away
+  tree
+  sleep 2
+}
+# A toast: Copy Link in the menu of the tab shown.
+toast_link() {
+  find_spot clair.tabRow 4
+  probe "rclick $x $y" "sleep 0.8" "menu Copy Link" "hover $away_x $away_y" "sleep 0.5" >/dev/null
+  shoot
+  sleep 3
+}
+# The link's address in the capsule at the page's bottom-leading corner, on
+# colour.html: the pointer rests on its first link.
+link_status() {
+  probe "hover 490 330" "sleep 0.3" "hover 496 332" "sleep 1.2" >/dev/null
+  shoot
+  away
+  sleep 1
+}
+# A tooltip that waits 2 s, as a row's title's.
+hover_long() {
+  find_spot "$@"
+  probe "hover $x $y" "sleep 2.6" >/dev/null
+  shoot
+  away
+}
+# The drag of the `$2`th element with the identifier `$1` over the page's
+# trailing half, where it shows as a card and the page slides aside, captured
+# there. It lets go where it began, which drops nothing.
+drag_to_page() {
+  local shots="$out/press" rect px py
+  find_spot "$1" "$2"
+  rect="$(page_rect)"
+  IFS=, read -r px py _ _ <<<"$rect"
+  px=$((px - wx + 650)) py=$((py - wy + 450))
+  # The window at rest: the card isn't in the tree, and the tile settles
+  # back for a while after the drag.
+  {
+    probe tree | elements
+    echo "captured: $rect"
+  } >"$dir/$state.tree"
+  rm -rf "$shots"
+  probe "hover $x $y" "sleep 0.5" >/dev/null
+  # The page slides aside over 0.2 s, so the pointer waits there a few times.
+  "$bin/drag" "shots:$shots:$rect" "$((wx + x))" "$((wy + y))" "$((wx + px))" "$((wy + py))" \
+    "$((wx + px))" "$((wy + py))" "$((wx + px))" "$((wy + py))" "$((wx + x))" "$((wy + y))" >/dev/null
+  set -- "$shots"/*.png
+  cp "$2" "$dir/$state.1.png"
+  cp "$3" "$dir/$state.2.png"
+  probe "sleep 1.5" >/dev/null
+  away
+  tree
+}
 # Holds Ctrl+Tab, which shows the tab switcher's panel, captures it, and
 # cancels it with Esc, still holding Ctrl, so the tab shown stays.
 switcher() {
@@ -760,7 +883,7 @@ loading() {
 # the rest of the line, and closes the tab.
 in_new_tab() {
   local url="$1"
-  [[ "$url" == http* ]] || url="localhost:8765/$url"
+  [[ "$url" == http* || "$url" == chrome:* ]] || url="localhost:8765/$url"
   probe "key t cmd" "sleep 1" "type $url" "key return" "sleep 2" >/dev/null
   away
   tree

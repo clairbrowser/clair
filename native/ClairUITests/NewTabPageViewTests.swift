@@ -198,31 +198,28 @@ struct NewTabPageViewTests {
 /// Where the card puts the view (D2).
 @MainActor
 struct NewTabPageCardTests {
-  /// An infobar strip of a fixed height.
-  final class Strip: NSView {
-    override var fittingSize: NSSize { NSSize(width: 0, height: 40) }
-  }
-
   let card = PageCardView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
   let page = NSView()
   let newTabPage = NewTabPageView()
 
-  func index(of view: NSView) -> Int {
+  func index(of view: NSView?) -> Int {
     card.activeContainer.subviews.firstIndex { $0 === view } ?? -1
+  }
+
+  /// A tab with one infobar, 40 pt high, crashed or not.
+  func tab(isCrashed: Bool = false) -> FakeTab {
+    FakeTab(id: 1, title: "Tab", isCrashed: isCrashed, infobars: [FakeInfobar(id: 1, message: "Bar")])
   }
 
   @Test func aboveThePageBelowTheInfobarsAndTheCrashedView() {
     card.show(page: page)
     card.newTabPageView = newTabPage
-    let infobar = Strip()
-    let crashed = NSView()
-    card.infobarView = infobar
-    card.crashedView = crashed
+    card.showOverlays(of: tab(isCrashed: true), actions: nil)
     card.layoutSubtreeIfNeeded()
     #expect(index(of: page) >= 0)
     #expect(index(of: page) < index(of: newTabPage))
-    #expect(index(of: newTabPage) < index(of: infobar))
-    #expect(index(of: infobar) < index(of: crashed))
+    #expect(index(of: newTabPage) < index(of: card.infobarView))
+    #expect(index(of: card.infobarView) < index(of: card.crashedView))
   }
 
   @Test func aboveAPageThatArrivesLater() {
@@ -237,7 +234,7 @@ struct NewTabPageCardTests {
     card.layoutSubtreeIfNeeded()
     #expect(newTabPage.frame == CGRect(x: 0, y: 0, width: 800, height: 600))
     #expect(newTabPage.frame == page.frame)
-    card.infobarView = Strip()
+    card.showOverlays(of: tab(), actions: nil)
     card.layoutSubtreeIfNeeded()
     #expect(newTabPage.frame == CGRect(x: 0, y: 40, width: 800, height: 560))
     #expect(newTabPage.frame == page.frame)

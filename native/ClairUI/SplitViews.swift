@@ -277,11 +277,9 @@ final class PageDropView: NSView {
   private func cardImage() -> NSImage? {
     if let card { return card }
     guard let item, let description = describe?(item) else { return nil }
-    let renderer = ImageRenderer(
-      content: DraggedPageCard(icon: description.icon, title: description.title)
-        .environment(\.colorScheme, effectiveAppearance.isDark ? .dark : .light))
-    renderer.scale = window?.backingScaleFactor ?? 2
-    card = renderer.nsImage
+    card = DraggedPageCard.image(
+      icon: description.icon, title: description.title, scale: window?.backingScaleFactor ?? 2,
+      appearance: effectiveAppearance)
     return card
   }
 
@@ -354,28 +352,101 @@ final class DropZoneView: NSView {
 }
 
 /// A tab dragged over the page, as Arc draws it: a white portrait card with
-/// the favicon above the title in bold.
-struct DraggedPageCard: View {
-  let icon: NSImage?
-  let title: String
+/// the favicon above the title in bold, drawn into an image for the drag
+/// (migrate-window-to-appkit D15).
+enum DraggedPageCard {
+  static let cornerRadius: CGFloat = 14
+  static let padding: CGFloat = 16
+  /// The favicon's box, and the favicon in it.
+  static let iconBox: CGFloat = 18
+  static let iconSize: CGFloat = 16
+  /// Between the favicon's box and the title.
+  static let spacing: CGFloat = 14
+  static let maximumLines = 3
+  static let font = NSFont.systemFont(ofSize: 13, weight: .bold)
 
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    VStack(spacing: 14) {
-      PinIcon(icon: icon, size: 16)
-        .frame(width: 18, height: 18)
-      Text(title)
-        .font(.system(size: 13, weight: .bold))
-        .multilineTextAlignment(.center)
-        .lineLimit(3)
-        .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+  /// The card for a page with `icon` and `title`, in `appearance`, as an
+  /// image of `SplitLogic.dragCardSize` with `scale` pixels to the point.
+  static func image(icon: NSImage?, title: String, scale: CGFloat, appearance: NSAppearance) -> NSImage {
+    let size = SplitLogic.dragCardSize
+    let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
+    guard
+      let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return NSImage(size: size) }
+    // In points from the top-leading corner, as the card is laid out.
+    context.scaleBy(x: scale, y: scale)
+    context.translateBy(x: 0, y: size.height)
+    context.scaleBy(x: 1, y: -1)
+    let previous = NSGraphicsContext.current
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+    appearance.performAsCurrentDrawingAppearance {
+      draw(icon: icon, title: title, in: CGRect(origin: .zero, size: size), scale: scale, context: context)
     }
-    .padding(16)
-    .frame(width: SplitLogic.dragCardSize.width, height: SplitLogic.dragCardSize.height)
-    .background(
-      colorScheme == .dark ? Color(white: 0.2) : Color.white,
-      in: .rect(cornerRadius: 14, style: .continuous))
+    NSGraphicsContext.current = previous
+    guard let image = context.makeImage() else { return NSImage(size: size) }
+    return NSImage(cgImage: image, size: size)
+  }
+
+  private static func draw(icon: NSImage?, title: String, in card: CGRect, scale: CGFloat, context: CGContext) {
+    let isDark = NSAppearance.currentDrawing().isDark
+    context.addPath(CGPath.continuousRoundedRect(card, cornerRadius: cornerRadius))
+    context.setFillColor((isDark ? NSColor.sRGBGrey(0.2) : .white).cgColor)
+    context.fillPath()
+    // The title, centred on up to three lines, then the favicon's box and
+    // the title as one column in the middle of the card's padding.
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.alignment = .center
+    let text = NSTextStorage(
+      string: title,
+      attributes: [.font: font, .foregroundColor: isDark ? NSColor.white : .black, .paragraphStyle: paragraph])
+    let layout = NSLayoutManager()
+    text.addLayoutManager(layout)
+    let room = card.insetBy(dx: padding, dy: padding)
+    let container = NSTextContainer(size: NSSize(width: room.width, height: .greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    container.lineBreakMode = .byTruncatingTail
+    container.maximumNumberOfLines = maximumLines
+    layout.addTextContainer(container)
+    layout.ensureLayout(for: container)
+    // As wide as its widest line, in whole pixels, and centred on the card
+    // as SwiftUI placed it, with each line centred in that width.
+    let used = layout.usedRect(for: container).size
+    let textWidth = (used.width * scale).rounded(.up) / scale
+    let textHeight = (used.height * scale).rounded(.up) / scale
+    container.size = NSSize(width: textWidth, height: .greatestFiniteMagnitude)
+    layout.ensureLayout(for: container)
+    let pixel = { (value: CGFloat) in (value * scale + 0.5).rounded(.down) / scale }
+    let top = room.minY + (room.height - (iconBox + spacing + textHeight)) / 2
+    let box = CGRect(x: card.midX - iconBox / 2, y: top, width: iconBox, height: iconBox)
+    drawIcon(icon, in: box, scale: scale, context: context)
+    layout.drawGlyphs(
+      forGlyphRange: layout.glyphRange(for: container),
+      at: NSPoint(x: pixel(card.midX - textWidth / 2), y: pixel(box.maxY + spacing)))
+    // The storage owns its layout manager, not the other way round.
+    withExtendedLifetime(text) {}
+  }
+
+  /// The favicon in the middle of `box`, or the globe that stands for one.
+  private static func drawIcon(_ icon: NSImage?, in box: CGRect, scale: CGFloat, context: CGContext) {
+    let pixel = { (value: CGFloat) in (value * scale + 0.5).rounded(.down) / scale }
+    if let icon {
+      NSGraphicsContext.current?.imageInterpolation = .high
+      icon.draw(
+        in: CGRect(
+          x: pixel(box.midX - iconSize / 2), y: pixel(box.midY - iconSize / 2), width: iconSize, height: iconSize),
+        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      return
+    }
+    guard
+      let globe = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)?
+        .withSymbolConfiguration(
+          NSImage.SymbolConfiguration(pointSize: iconSize * PageIconView.pinGlobeShare, weight: .regular))
+    else { return }
+    SymbolView.draw(
+      globe, color: .secondaryLabelColor, in: SymbolView.frame(of: globe, in: box, scale: scale), scale: scale,
+      context: context)
   }
 }
 

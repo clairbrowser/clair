@@ -187,7 +187,7 @@ private final class TooltipWindow: NSPanel {
   /// Where the capsule's top-leading corner goes from the pointer, as in Arc.
   static let offset = CGSize(width: 10, height: 10)
 
-  private let host = NSHostingView(rootView: TooltipView(tooltip: Tooltip(text: "")))
+  private let content = TooltipContentView()
   private var origin: NSPoint?
 
   init() {
@@ -199,8 +199,7 @@ private final class TooltipWindow: NSPanel {
     ignoresMouseEvents = true
     isReleasedWhenClosed = false
     collectionBehavior = [.fullScreenAuxiliary, .transient, .ignoresCycle]
-    host.sizingOptions = [.intrinsicContentSize]
-    contentView = host
+    contentView = content
   }
 
   override var canBecomeKey: Bool { false }
@@ -209,16 +208,15 @@ private final class TooltipWindow: NSPanel {
   /// Shows `tooltip` below and after `pointer` (screen coordinates), or where
   /// it already is when `pointer` is nil.
   func show(_ tooltip: Tooltip, at pointer: NSPoint?) {
-    host.rootView = TooltipView(tooltip: tooltip)
-    let size = host.fittingSize
+    let size = content.show(tooltip)
     if let pointer {
       origin = pointer
     }
     guard let origin else { return }
     // The view keeps a margin around the capsule for its shadow.
     var frame = NSRect(
-      x: origin.x + Self.offset.width - TooltipView.margin,
-      y: origin.y - Self.offset.height + TooltipView.margin - size.height,
+      x: origin.x + Self.offset.width - TooltipContentView.margin,
+      y: origin.y - Self.offset.height + TooltipContentView.margin - size.height,
       width: size.width, height: size.height)
     if let screen = NSScreen.screens.first(where: { $0.frame.contains(origin) }) {
       let visible = screen.visibleFrame
@@ -258,80 +256,192 @@ private final class TooltipWindow: NSPanel {
   }
 }
 
-/// The tooltip's capsule, measured from Arc: 28 pt high with the label 14 pt
+/// The tooltip's capsule, measured from Arc: 28 pt high with the label 10 pt
 /// in, and 18 pt key caps. Arc tints it with the Space's colour; Clair, with
-/// no Spaces yet, with the accent colour.
-struct TooltipView: View {
-  let tooltip: Tooltip
-  @Environment(\.colorScheme) private var colorScheme
-
+/// no Spaces yet, with the accent colour. A tooltip with a second line, as a
+/// row's "Double-click to rename", shows it lighter under the first, which
+/// is semibold. VoiceOver doesn't read it: the control says the same.
+final class TooltipContentView: NSView {
   /// Room around the capsule for its shadow.
   static let margin: CGFloat = 14
   static let height: CGFloat = 28
-
-  var body: some View {
-    let accent = Color.accentColor
-    let lines = tooltip.text.split(separator: "\n", maxSplits: 1).map(String.init)
-    let ink = colorScheme == .dark ? Color.white.mix(with: accent, by: 0.1) : Color.primary.mix(with: accent, by: 0.3)
-    HStack(spacing: 6) {
-      if lines.count > 1 {
-        // Arc's two-line tooltip, as a row's "Double-click to rename": the
-        // title in semibold, the hint lighter.
-        VStack(alignment: .leading, spacing: 1) {
-          Text(lines[0]).font(.system(size: 12, weight: .semibold)).foregroundStyle(ink).lineLimit(1)
-          Text(lines[1]).font(.system(size: 12)).foregroundStyle(ink.opacity(0.7)).lineLimit(1)
-        }
-        .padding(.vertical, 6)
-      } else {
-        Text(tooltip.text)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundStyle(ink)
-          .lineLimit(1)
-      }
-      if !tooltip.shortcut.isEmpty {
-        HStack(spacing: 3) {
-          ForEach(Array(tooltip.shortcut.enumerated()), id: \.offset) { _, key in
-            KeyCap(key: key)
-          }
-        }
-      }
-    }
-    // The same on both sides, keys or not.
-    .padding(.horizontal, 10)
-    .frame(minHeight: Self.height)
-    // The shadow belongs to the capsule alone; on the whole view it would
-    // blur the text and shade the key caps.
-    .background {
-      RoundedRectangle(cornerRadius: lines.count > 1 ? 12 : Self.height / 2, style: .continuous)
-        // In Dark Mode, Arc's deep tinted capsule.
-        .fill(colorScheme == .dark ? Color.black.mix(with: accent, by: 0.4) : OverlayStyle.background.mix(with: accent, by: 0.07))
-        .shadow(color: .black.opacity(0.22), radius: 7, y: 3)
-    }
-    .padding(Self.margin)
-    .fixedSize()
-    .accessibilityHidden(true)
+  enum Metrics {
+    static let horizontalPadding: CGFloat = 10
+    /// Above and below two lines.
+    static let verticalPadding: CGFloat = 6
+    static let lineSpacing: CGFloat = 1
+    /// Between the text and the keys, and between keys.
+    static let keysSpacing: CGFloat = 6
+    static let keySpacing: CGFloat = 3
+    static let twoLineCornerRadius: CGFloat = 12
+    static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.22, 7, 3)
+    static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+    static let titleFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
+    static let hintFont = NSFont.systemFont(ofSize: 12)
   }
-}
 
-/// One key of a shortcut, drawn as a key cap with a deeper bottom edge. In
-/// Dark Mode the key stays light, with a deep glyph, as Arc's does.
-struct KeyCap: View {
-  let key: String
-  @Environment(\.colorScheme) private var colorScheme
+  private let capsule = CALayer()
+  private var labels: [TextLabel] = []
+  private var keys: [KeyCapView] = []
+  private var tooltip = Tooltip(text: "")
 
-  var body: some View {
-    let accent = Color.accentColor
-    let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
-    let isDark = colorScheme == .dark
-    Text(key)
-      .font(.system(size: 11, weight: .bold))
-      .foregroundStyle(accent.mix(with: .black, by: isDark ? 0.55 : 0.15))
-      .padding(.horizontal, key.count > 1 ? 4 : 0)
-      .frame(minWidth: 18, minHeight: 18)
-      .background(shape.fill(isDark ? Color.white.mix(with: accent, by: 0.14) : OverlayStyle.background.mix(with: accent, by: 0.16)))
-      .overlay(shape.strokeBorder(isDark ? accent.mix(with: .white, by: 0.35) : accent.opacity(0.45), lineWidth: 1))
-      // The key's depth: its bottom edge, below the face.
-      .background(shape.fill(accent.opacity(0.6)).offset(y: 1.5))
-      .padding(.bottom, 1.5)
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    layer?.masksToBounds = false
+    capsule.cornerCurve = .continuous
+    capsule.shadowColor = NSColor.black.cgColor
+    capsule.shadowOpacity = Metrics.shadow.opacity
+    capsule.shadowRadius = Metrics.shadow.radius
+    capsule.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
+    layer?.addSublayer(capsule)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func isAccessibilityElement() -> Bool { false }
+  override func accessibilityChildren() -> [Any]? { [] }
+
+  /// The tooltip's lines: its title, and the hint after its first newline.
+  static func lines(of tooltip: Tooltip) -> [String] {
+    tooltip.text.split(separator: "\n", maxSplits: 1).map(String.init)
+  }
+
+  /// The view's size for `tooltip`, margin included.
+  static func size(of tooltip: Tooltip, scale: CGFloat = 2) -> CGSize {
+    let content = contentSize(of: tooltip, scale: scale)
+    return CGSize(
+      width: content.width + 2 * Metrics.horizontalPadding + 2 * margin, height: content.height + 2 * margin)
+  }
+
+  /// The text's and the keys' width inside the capsule's padding, and the
+  /// capsule's height.
+  private static func contentSize(of tooltip: Tooltip, scale: CGFloat) -> CGSize {
+    let lines = lines(of: tooltip)
+    var width: CGFloat
+    var height: CGFloat
+    if lines.count > 1 {
+      let title = TextSize.of(lines[0], font: Metrics.titleFont, scale: scale)
+      let hint = TextSize.of(lines[1], font: Metrics.hintFont, scale: scale)
+      width = max(title.width, hint.width)
+      height = Metrics.verticalPadding + title.height + Metrics.lineSpacing + hint.height + Metrics.verticalPadding
+    } else {
+      let text = TextSize.of(tooltip.text, font: Metrics.font, scale: scale)
+      width = text.width
+      height = text.height
+    }
+    if !tooltip.shortcut.isEmpty {
+      let keys = tooltip.shortcut.map { KeyCapView.size(for: $0, scale: scale) }
+      width += Metrics.keysSpacing + keys.map(\.width).reduce(0, +) + Metrics.keySpacing * CGFloat(keys.count - 1)
+      height = max(height, keys.map(\.height).max() ?? 0)
+    }
+    return CGSize(width: width, height: max(height, Self.height))
+  }
+
+  /// Shows `tooltip`, and returns the view's size for it.
+  func show(_ tooltip: Tooltip) -> CGSize {
+    if tooltip != self.tooltip || labels.isEmpty {
+      self.tooltip = tooltip
+      labels.forEach { $0.removeFromSuperview() }
+      keys.forEach { $0.removeFromSuperview() }
+      let lines = Self.lines(of: tooltip)
+      if lines.count > 1 {
+        labels = [
+          TextLabel(lines[0], font: Metrics.titleFont, color: Self.ink),
+          TextLabel(lines[1], font: Metrics.hintFont, color: Self.ink.faded(by: 0.7)),
+        ]
+      } else {
+        labels = [TextLabel(tooltip.text, font: Metrics.font, color: Self.ink)]
+      }
+      keys = tooltip.shortcut.map(KeyCapView.init(key:))
+      for label in labels {
+        label.setAccessibilityElement(false)
+        addSubview(label)
+      }
+      keys.forEach(addSubview)
+      updateColors()
+      needsLayout = true
+    }
+    return Self.size(of: tooltip, scale: window?.backingScaleFactor ?? 2)
+  }
+
+  /// The text's colour: white in Dark Mode and the label colour in Light
+  /// Mode, tinted with the accent.
+  static let ink = NSColor(name: nil) { appearance in
+    var ink = NSColor.labelColor
+    appearance.performAsCurrentDrawingAppearance {
+      ink =
+        appearance.isDark
+        ? OklabMix.mix(.white, OverlayStyle.accentColor, by: 0.1)
+        : OklabMix.mix(.labelColor, OverlayStyle.accentColor, by: 0.3)
+    }
+    return ink
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateColors()
+  }
+
+  /// In Dark Mode, Arc's deep tinted capsule.
+  private func updateColors() {
+    let accent = OverlayStyle.accentColor
+    let fill =
+      effectiveAppearance.isDark
+      ? NSColor.black.mix(with: accent, by: 0.4) : OverlayStyle.backgroundColor.mix(with: accent, by: 0.07)
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      capsule.backgroundColor = fill.cgColor
+      CATransaction.commit()
+    }
+  }
+
+  override func layout() {
+    super.layout()
+    let scale = window?.backingScaleFactor ?? 2
+    let content = Self.contentSize(of: tooltip, scale: scale)
+    // In the middle of the window, which is on whole points, as SwiftUI
+    // centred it in its hosting view, on the window's pixels.
+    let size = Self.size(of: tooltip, scale: scale)
+    let capsuleRect = onPixels(
+      CGRect(
+        x: Self.margin + (bounds.width - size.width) / 2, y: Self.margin + (bounds.height - size.height) / 2,
+        width: content.width + 2 * Metrics.horizontalPadding, height: content.height))
+    let radius = labels.count > 1 ? Metrics.twoLineCornerRadius : Self.height / 2
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    capsule.frame = capsuleRect
+    capsule.cornerRadius = radius
+    capsule.shadowPath = CGPath.continuousRoundedRect(CGRect(origin: .zero, size: capsuleRect.size), cornerRadius: radius)
+    CATransaction.commit()
+    // The text, then the keys, each in the middle of the capsule's height,
+    // on the window's pixels as SwiftUI places them.
+    var x = capsuleRect.minX + Metrics.horizontalPadding
+    if labels.count > 1 {
+      let title = labels[0].intrinsicContentSize, hint = labels[1].intrinsicContentSize
+      let top = capsuleRect.minY + Metrics.verticalPadding
+      labels[0].frame = onPixels(CGRect(x: x, y: top, width: title.width, height: title.height))
+      labels[1].frame = onPixels(
+        CGRect(x: x, y: top + title.height + Metrics.lineSpacing, width: hint.width, height: hint.height))
+      x += max(title.width, hint.width)
+    } else if let label = labels.first {
+      let text = label.intrinsicContentSize
+      label.frame = onPixels(
+        CGRect(
+          x: x, y: capsuleRect.minY + (capsuleRect.height - text.height) / 2, width: text.width, height: text.height))
+      x += text.width
+    }
+    for (index, key) in keys.enumerated() {
+      x += index == 0 ? Metrics.keysSpacing : Metrics.keySpacing
+      let size = KeyCapView.size(for: key.key, scale: scale)
+      key.frame = onPixels(
+        CGRect(
+          x: x, y: capsuleRect.minY + (capsuleRect.height - size.height) / 2, width: size.width, height: size.height))
+      x += size.width
+    }
   }
 }
