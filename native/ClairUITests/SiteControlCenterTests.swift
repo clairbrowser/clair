@@ -195,9 +195,9 @@ struct SiteControlCenterLayoutTests {
     #expect(layout.gridFrame == CGRect(x: 1.5, y: 37, width: 216, height: 312))
     #expect(layout.scrollFrame == CGRect(x: -1.5, y: 34, width: 239, height: 318))
     #expect(layout.documentSize.width == 222)
-    #expect(layout.dividerFrame == CGRect(x: 1.5, y: 359, width: 233, height: 1))
+    #expect(layout.dividerFrame == CGRect(x: 1.5, y: 359, width: 216, height: 1))
     #expect(layout.pillFrame(textWidth: 51.5).minX == 1.5)
-    #expect(layout.moreFrame.minX == 202.5)
+    #expect(layout.moreFrame.minX == 185.5)
     // Without scrolling, the scroller takes nothing.
     #expect(SiteControlCenterLayout(tileCount: 4, scrollerWidth: 17).gridFrame.minX == 10)
   }

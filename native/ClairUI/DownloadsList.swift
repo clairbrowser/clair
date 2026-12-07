@@ -268,8 +268,8 @@ final class DownloadRowView: NSView {
       localized: "Delete", bundle: #bundle,
       comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so."),
     target: nil, action: nil)
-  private let symbolGlyph = VibrantGlyph()
-  private lazy var symbolButton = IconButtonView(glyph: .view(symbolGlyph), size: .zero)
+  private let symbolButton = RowButtonView(
+    glyph: .symbol("xmark.circle", size: NSFont.systemFontSize, weight: .regular), size: .zero)
   private var barWidth: NSLayoutConstraint?
 
   /// What it shows.
@@ -369,8 +369,7 @@ final class DownloadRowView: NSView {
     delete.isHidden = control != .decision
     symbolButton.isHidden = !Self.symbols.keys.contains(control)
     if let (symbol, help) = Self.symbols[control] {
-      symbolGlyph.symbol.show(symbol, size: NSFont.systemFontSize)
-      symbolGlyph.needsLayout = true
+      symbolButton.glyph = .symbol(symbol, size: NSFont.systemFontSize, weight: .regular)
       symbolButton.buttonSize = Self.size(of: symbol)
       symbolButton.help = help
     }
@@ -603,36 +602,12 @@ private final class SymbolImageView: NSView {
   }
 }
 
-/// A button's symbol, drawn with the popover's vibrancy in the button's
-/// colour, as SwiftUI drew a plain button's symbol there.
-private final class VibrantGlyph: NSView, TintedGlyph {
-  let symbol = VibrantSymbolView()
-
-  var tint: NSColor {
-    get { symbol.color }
-    set { symbol.color = newValue }
-  }
-
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    addSubview(symbol)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override var isFlipped: Bool { true }
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func layout() {
-    super.layout()
-    symbol.place(in: bounds)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
+/// A row's Cancel, Retry or Show in Finder: its symbol alone, in the label's
+/// colour. Its focus ring hugs the symbol half a point closer than a
+/// button's, as SwiftUI's did.
+private final class RowButtonView: IconButtonView {
+  override var focusRingMaskBounds: NSRect { bounds.insetBy(dx: 0.5, dy: 0.5) }
+  override func drawFocusRingMask() { bounds.insetBy(dx: 0.5, dy: 0.5).fill() }
 }
 
 /// Text that wraps to its width, placed as SwiftUI's `Text`: its frame is the

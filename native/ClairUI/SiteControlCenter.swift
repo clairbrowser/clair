@@ -56,10 +56,10 @@ enum SiteControlCenterLink {
 /// at its leading end and "…" at its trailing end. Every size is Arc's.
 ///
 /// A scroller that takes room, as the system's scrollers do while they always
-/// show, widens what's in the padding by its width, and that is centred in
-/// the 236 pt, as SwiftUI laid it out: past eight rows with a 17 pt scroller,
-/// everything starts 1.5 pt from the content's edge, and the line and the
-/// footer reach 8.5 pt further.
+/// show, widens the column inside the padding by its width, and the column
+/// is centred in the 236 pt, as SwiftUI laid it out: past eight rows with a
+/// 17 pt scroller, everything starts 1.5 pt from the content's edge, and the
+/// line and the footer keep the grid's width.
 nonisolated struct SiteControlCenterLayout: Equatable {
   static let width: CGFloat = 236
   static let padding: CGFloat = 10
@@ -86,8 +86,8 @@ nonisolated struct SiteControlCenterLayout: Equatable {
     self.scrollerWidth = scrollerWidth
   }
 
-  /// The width of the heading's, the grid's and the footer's column: the
-  /// grid's, and the scroller's while it shows and takes room.
+  /// The width of the column the heading, the grid and the footer are in:
+  /// the grid's, and the scroller's while it shows and takes room.
   var columnWidth: CGFloat { Self.width - 2 * Self.padding + (scrolls ? scrollerWidth : 0) }
   /// Where the column starts: centred in the content, past its padding when
   /// it's wider.
@@ -154,7 +154,7 @@ nonisolated struct SiteControlCenterLayout: Equatable {
   }
 
   var dividerFrame: CGRect {
-    CGRect(x: left, y: gridFrame.maxY + Self.dividerGap, width: columnWidth, height: 1)
+    CGRect(x: left, y: gridFrame.maxY + Self.dividerGap, width: gridFrame.width, height: 1)
   }
 
   private var footerY: CGFloat { dividerFrame.maxY + Self.dividerGap }
@@ -165,7 +165,7 @@ nonisolated struct SiteControlCenterLayout: Equatable {
   }
 
   var moreFrame: CGRect {
-    CGRect(x: left + columnWidth - Self.moreSize, y: footerY, width: Self.moreSize, height: Self.moreSize)
+    CGRect(x: left + gridFrame.width - Self.moreSize, y: footerY, width: Self.moreSize, height: Self.moreSize)
   }
 }
 
@@ -607,8 +607,11 @@ private final class PinBadgeGlyph: NSView {
     NSBezierPath(ovalIn: bounds).fill()
     guard let image = Self.image else { return }
     let scale = window?.backingScaleFactor ?? 2
-    // Centred as SwiftUI centres a symbol, then turned about its middle.
-    let frame = SymbolView.frame(of: image, in: bounds, scale: scale)
+    // Centred as SwiftUI centres a symbol, then turned about its middle, a
+    // quarter point right of and below it: what drew SwiftUI's pin most
+    // nearly, rendered beside it at 2× (largest difference 82 of 255, on
+    // edges, against 131 and more for any other quarter point).
+    let frame = SymbolView.frame(of: image, in: bounds, scale: scale).offsetBy(dx: 0.25, dy: -0.25)
     context.saveGState()
     context.translateBy(x: frame.midX, y: frame.midY)
     context.rotate(by: -.pi / 4)
