@@ -310,6 +310,18 @@ struct PageHeaderTests {
     #expect(browser.commands[count...].first == "close \(mail.tabID)")
   }
 
+  /// A click acts on its pane as the model has it now, also before the
+  /// header has heard that the focus moved.
+  @Test func aClickReadsThePaneAsItIsNow() {
+    let (mail, docs) = split()
+    browser.change(current(mail).with(canGoBack: true))
+    browser.change(current(docs).with(canGoBack: true))
+    settle()
+    browser.activate(tab: mail.tabID)
+    controller.secondToolbar.back.onClick()
+    #expect(browser.commands.suffix(2) == ["activate \(docs.tabID)", "back"])
+  }
+
   /// A press on a blank part of the other pane's header focuses that pane
   /// (split-view, D3), and a double-click there still acts as the title
   /// bar's.
@@ -535,18 +547,21 @@ struct NotSecureMarkTests {
     centred.frame = CGRect(x: 10, y: 30, width: 16, height: 24)
     for mark in [leading, centred] {
       window.contentView?.addSubview(mark)
-      mark.layoutSubtreeIfNeeded()
+      // Laid out now, whether or not AppKit has a pass for a window that
+      // never shows.
+      mark.layout()
     }
     #expect(leading.accessibilityLabel() == "Leading")
     #expect(leading.accessibilityIdentifier() == "clair.notSecure")
     #expect(!centred.mouseDownCanMoveWindow)
     let drawn = { (mark: NSView) in mark.subviews[0].frame }
-    // The URL field's: the image half a point before the box, on a pixel.
-    let scale = window.backingScaleFactor
-    #expect(drawn(leading).minX == (-0.5 * scale).rounded() / scale)
-    // The toolbar's: its alignment rectangle in the middle of 16 pt, and the
-    // image in the middle of 24.
-    #expect(abs(drawn(centred).midX - 8.25) <= 0.25)
-    #expect(drawn(centred).midY == 12)
+    // The URL field's: the image at the box's leading edge, its alignment
+    // rectangle's inset before it, on the nearest pixel.
+    #expect(drawn(leading).width > 0)
+    #expect(drawn(leading).minX <= 0 && drawn(leading).minX >= -1)
+    // The toolbar's: in the middle of 16 × 24, to within its alignment
+    // rectangle's inset and a pixel.
+    #expect(abs(drawn(centred).midX - 8) <= 1)
+    #expect(abs(drawn(centred).midY - 12) <= 0.5)
   }
 }

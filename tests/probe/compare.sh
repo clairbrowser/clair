@@ -1037,8 +1037,11 @@ window_width() {
   resize_window "$pid" "$width"
 }
 resize_window() {
-  osascript -e "tell application \"System Events\" to tell (first process whose unix id is $1) to set size of window 1 to {$2, $wh}" \
-    >/dev/null || die "$mode, $state: couldn't resize the window"
+  local script="tell application \"System Events\" to tell (first process whose unix id is $1) to set size of window 1 to {$2, $wh}"
+  # System Events quits when idle, and the first call after may fail while
+  # it starts again.
+  osascript -e "$script" >/dev/null 2>&1 || { sleep 2; osascript -e "$script" >/dev/null; } ||
+    die "$mode, $state: couldn't resize the window"
   sleep 1
   place_window
   away
@@ -1286,7 +1289,8 @@ capture() {
       launch_state
       favorites=2
     fi
-    if [[ "$state" == toolbar* && -z "$toolbar" ]]; then
+    # The toolbar's states, whatever they capture, such as page-toolbar-peek.
+    if [[ "$state" == *toolbar* && -z "$toolbar" ]]; then
       toolbar=1
       probe "menu Show Toolbar" "sleep 1.5" "hover $away_x $away_y" "sleep 0.8" >/dev/null
       tree

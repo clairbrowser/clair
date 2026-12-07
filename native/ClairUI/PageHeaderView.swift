@@ -134,7 +134,8 @@ final class PageHeaderView: TitleBarAreaView {
     forward.setAccessibilityIdentifier("clair.forward")
     reload.onClick = { [weak self] in
       guard let self, let actions = self.actions else { return }
-      if let state = self.state, state.isOtherPane, let paneTabID = state.paneTabID {
+      let pane = self.pane
+      if pane.isOther, let paneTabID = pane.tabID {
         actions.reloadOrStop(pane: paneTabID)
       } else {
         actions.reloadOrStop()
@@ -144,7 +145,7 @@ final class PageHeaderView: TitleBarAreaView {
     // page.
     reload.onHover = { [weak self] hovering in
       guard let self else { return }
-      if !hovering || self.state?.isOtherPane != true { self.actions?.reloadButtonHovered(hovering) }
+      if !hovering || !self.pane.isOther { self.actions?.reloadButtonHovered(hovering) }
     }
     reload.setAccessibilityIdentifier("clair.reload")
     host.onClick = { [weak self] in self?.onPane { $0.editURL() } }
@@ -176,17 +177,26 @@ final class PageHeaderView: TitleBarAreaView {
       comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab.")
     close.shortcut = ["⌘", "W"]
     close.onClick = { [weak self] in
-      guard let self, let paneTabID = self.state?.paneTabID else { return }
+      guard let self, let paneTabID = self.pane.tabID else { return }
       self.actions?.close(tab: paneTabID)
     }
     close.setAccessibilityIdentifier("clair.closePane")
+  }
+
+  /// The pane's tab while split, and whether the pane isn't the focused
+  /// one, as the model has them now: what the header shows may be a turn
+  /// behind, and a click acts on the pane as it is.
+  private var pane: (tabID: TabID?, isOther: Bool) {
+    guard case .pane(let index) = slot, let split = model.shownSplit else { return (nil, false) }
+    return (split.paneIDs[index], split.focusedIndex != index)
   }
 
   /// Runs `action` on the pane's tab: the pane is focused first, and the
   /// bubble it opens attaches to the header, not the sidebar.
   private func onPane(_ action: (any SidebarActions) -> Void) {
     guard let actions else { return }
-    if let state, state.isOtherPane, let paneTabID = state.paneTabID { actions.focusPane(paneTabID) }
+    let pane = self.pane
+    if pane.isOther, let paneTabID = pane.tabID { actions.focusPane(paneTabID) }
     model.usedSidebarControls = false
     action(actions)
   }
@@ -200,13 +210,14 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// Copies the URL of the pane's tab, or the active tab's.
   private func copyURL() {
-    if let paneTabID = state?.paneTabID { actions?.copyURL(of: paneTabID) } else { actions?.copyURL() }
+    if let paneTabID = pane.tabID { actions?.copyURL(of: paneTabID) } else { actions?.copyURL() }
   }
 
   /// The split button's menu, made as it opens: Split with Tab on a single
   /// page, the pane's moves in a split (add-split-view D9).
   private func splitMenu() -> NSMenu {
-    let paneTabID = state?.paneTabID
+    let pane = self.pane
+    let paneTabID = pane.tabID
     let tab: (any ClairTab)? =
       switch slot {
       case .peek: model.peekTab
@@ -218,7 +229,7 @@ final class PageHeaderView: TitleBarAreaView {
       ? SplitLogic.paneMenu(isLeading: slot == .pane(0))
       : SplitLogic.singlePageMenu(shown: tabID, today: model.tabs)
     let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
-    let isOtherPane = state?.isOtherPane == true
+    let isOtherPane = pane.isOther
     return SplitButtonView.menu(entries, icon: { favicons[$0]?.favicon }) { [weak self] entry in
       guard let actions = self?.actions else { return }
       if isOtherPane { actions.focusPane(tabID) }
@@ -551,7 +562,8 @@ final class PageHeaderView: TitleBarAreaView {
       if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
       return
     }
-    if let state, state.isOtherPane, let paneTabID = state.paneTabID { actions?.focusPane(paneTabID) }
+    let pane = self.pane
+    if pane.isOther, let paneTabID = pane.tabID { actions?.focusPane(paneTabID) }
     super.mouseDown(with: event)
   }
 
@@ -575,7 +587,7 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// The toolbar's menu: Copy URL and Hide Toolbar, as in Arc.
   private func toolbarMenu() -> NSMenu {
-    let paneTabID = state?.paneTabID
+    let paneTabID = pane.tabID
     let items = Self.menuItems(
       canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar,
       copy: { [weak self] in
