@@ -105,10 +105,16 @@ final class DownloadsListViewController: NSViewController {
   }
 
   /// With Full Keyboard Access, the first control has the keyboard, as in
-  /// SwiftUI's popover.
+  /// SwiftUI's popover: the window gives it as it becomes key, or the view
+  /// takes it as it appears.
+  override func viewWillAppear() {
+    super.viewWillAppear()
+    (view as? DownloadsListView)?.focusFirstControl(initially: true)
+  }
+
   override func viewDidAppear() {
     super.viewDidAppear()
-    (view as? DownloadsListView)?.focusFirstControl()
+    (view as? DownloadsListView)?.focusFirstControl(initially: false)
   }
 }
 
@@ -229,8 +235,8 @@ final class DownloadsListView: NSView {
 
   /// Gives the keyboard to the first control, as SwiftUI did, while Full
   /// Keyboard Access is on.
-  func focusFirstControl() {
-    (rows.lazy.compactMap(\.firstControl).first ?? showAll).takeFocusAsPopoverOpens()
+  func focusFirstControl(initially: Bool) {
+    (rows.lazy.compactMap(\.firstControl).first ?? showAll).takeFocusAsPopoverOpens(initially: initially)
   }
 }
 

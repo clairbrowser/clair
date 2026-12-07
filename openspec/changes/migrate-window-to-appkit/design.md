@@ -99,6 +99,8 @@ A phase changes nothing a person can see or a test can read, except:
 6. **Hover fades in the popovers stop under Reduce Motion,** as the sidebar's AppKit fades do, since they use the same view.
 7. **The keyboard returns to the page when a rename in the sidebar ends** (phase 7; `sidebar`). A defect of `main`, older than the sidebar's migration, found while checking that migration against Chromium's source (D19).
 
+  **As built (phase 5): which fades stop.** The sidebar's AppKit fades that stop under Reduce Motion are the URL field's buttons' (`URLFieldView.fade`); its hover fills (`FadingFillView`) and the icon buttons' hover background still fade, so "the same view" doesn't carry it. The popovers' fades that were SwiftUI's stop: a tile's fill and its badge, the + tile's and the Site Info pill's fills, each passing `animated: false` under Reduce Motion. The "…" button's hover background was `IconButtonView`'s on `main` already, and keeps fading as the sidebar's buttons do.
+
 Where a brief marks today's behavior **unverified**, the sub-agent measures it on `main` with the probe before rewriting it, and matches what it finds. It doesn't guess and doesn't pick the behavior it prefers.
 
 A phase adds a Changie fragment for each change in this list that it ships, a removed defect included: phase 4 and phase 7 always, and phases 2, 5 and 6 when what they measured on `main` shows that a person could meet the defect or the difference. A phase whose measurements show no such change adds none and says so in its pull request.
@@ -128,6 +130,19 @@ So on macOS 27, where Clair is developed and tested, a view that reads the model
 - **A frame is snapped to the window's pixels** with `onPixels(_:)` at one level, the control's. A half-point slot (57.75, 94.75) otherwise puts a glyph off the pixel grid, which is what the reload icon's half point in pane headers was.
 - **Inside a popover,** constraints are safe: its content is in its own window. The downloads list uses an `NSStackView` of real controls, because their sizes differ between macOS 15 and 27 and hard-coded frames would be wrong on one. The Site Control Center's sizes are all constants, so it sets frames. Never constrain the anchor view, which is in the browser window.
 - **`preferredContentSize` is set in `loadView`,** before the first observation update, and afterwards only when it changes.
+
+  **As built (phase 5): what `main`'s popovers did that the brief didn't say.** Measured on `main` at `69f6e011` on 2026-12-07 in the test copy, with `compare.sh`'s `popovers` states and the probe's tree, on a Mac with keyboard navigation on (`AppleKeyboardUIMode` 2) and scroll bars that always show:
+
+  | What | On `main` | In AppKit |
+  |---|---|---|
+  | A download's row for VoiceOver | One element: a progress indicator whose value is the fraction while it shows a bar, a button while it has a control, else a static text whose value is the name and the status. The label joins the name, the status and the controls' names: Keep and Delete, or the symbol's own name with its first letter capitalized ("Close", "Refresh", "Search"). | `DownloadRowView` answers the same role, label and value. VoiceOver's press opens a download that's done, as the row's click does; what SwiftUI's combined element did on a press wasn't measured. |
+  | The keyboard as a popover opens | With keyboard navigation on, the first control has it and shows its focus ring: a row's button, else "Show All Downloads"; the first tile in the Site Control Center. The tree reads that element as focused. | Each content view makes that control first responder as it appears, while Full Keyboard Access is on, and the row or tile says it's focused. A ring asked for before the popover's window is key may not show, so it's drawn again once the window is. A row's button's ring goes round the symbol's ink, as SwiftUI's did, not round the image's box: a magnifying glass's is 2 pt narrower. |
+  | The Site Control Center past eight rows, with scroll bars that always show | The 17 pt scroller widened the column inside the padding, which SwiftUI centred in the 236 pt: everything starts 1.5 pt from the edge, and the line and the footer keep the grid's 216 pt, so "…" sits 8.5 pt left of where it does without. | `SiteControlCenterLayout` takes the scroller's width and does the same. |
+  | Greys in the popovers | `.secondary` symbols (the + tile, "…", a download's icon, an unpinned badge) are drawn with the popover's vibrancy; the label colour isn't (a row's button). | `VibrantSymbolView` for the first, the plain symbol for the second. |
+  | The "…" menu's items | XCUITest names them by their action, `menuAction:` for `NSHostingMenu`'s. | `MenuBuilder`'s are `run:`, as every other AppKit menu's. Kept: an identifier no test reads. |
+  | The SwiftUI hosting view | A `Group` element around the content, with no label. | None: `compare.sh` doesn't list unlabelled groups, and nothing reads it. |
+
+  So `compare.sh` finds the same tree in every state but the "…" menu's item identifiers. The pixels left are text's antialiased edges, up to 31 of 255, which AppKit's text draws a level or two darker than SwiftUI's in a popover at the same places, and the pin badge's turned pin, which no placement of the AppKit symbol draws as SwiftUI did to within less than 82 of 255 on its edges (the nearest, a quarter point right of and below centre, is what the badge draws).
 
 ### D6. Animation: Core Animation, but for what resizes the page
 

@@ -204,10 +204,16 @@ final class SiteControlCenterViewController: NSViewController {
   }
 
   /// With Full Keyboard Access, the first tile has the keyboard, as in
-  /// SwiftUI's popover.
+  /// SwiftUI's popover: the window gives it as it becomes key, or the view
+  /// takes it as it appears.
+  override func viewWillAppear() {
+    super.viewWillAppear()
+    (view as? SiteControlCenterView)?.focusFirstControl(initially: true)
+  }
+
   override func viewDidAppear() {
     super.viewDidAppear()
-    (view as? SiteControlCenterView)?.focusFirstControl()
+    (view as? SiteControlCenterView)?.focusFirstControl(initially: false)
   }
 }
 
@@ -316,9 +322,9 @@ final class SiteControlCenterView: NSView {
 
   /// Gives the keyboard to the first tile, as SwiftUI did, while Full
   /// Keyboard Access is on.
-  func focusFirstControl() {
+  func focusFirstControl(initially: Bool) {
     let first: NSView = grid.tiles.first?.button ?? grid.addTile
-    first.takeFocusAsPopoverOpens()
+    first.takeFocusAsPopoverOpens(initially: initially)
   }
 
   private func moreMenu() -> NSMenu {
@@ -809,16 +815,34 @@ private final class MoreGlyph: NSView, TintedGlyph {
 }
 
 extension NSView {
-  /// Takes the keyboard in a popover that has just opened, as SwiftUI gave
-  /// it to the first control, while Full Keyboard Access is on and nothing
-  /// else has it; Tab goes on from it in the order the controls show. Its
-  /// ring is drawn again as the popover's window becomes key: a ring asked
-  /// for before that may not show.
-  func takeFocusAsPopoverOpens() {
-    guard let window, window.firstResponder === window else { return }
+  /// Takes the keyboard in a popover that opens, as SwiftUI gave it to the
+  /// first control, while Full Keyboard Access is on and nothing else has
+  /// it; Tab goes on from it in the order the controls show. `initially`,
+  /// before the popover shows, it's the window's first responder for when
+  /// it's first made key, which draws its ring as SwiftUI's showed; else, as
+  /// the popover appears, it takes the keyboard if the window didn't give it,
+  /// and its ring is drawn again as the window becomes key.
+  func takeFocusAsPopoverOpens(initially: Bool) {
+    guard let window, acceptsFirstResponder else { return }
     window.autorecalculatesKeyViewLoop = true
-    guard acceptsFirstResponder, window.makeFirstResponder(self) else { return }
+    if initially {
+      window.initialFirstResponder = self
+      return
+    }
+    if window.firstResponder !== self {
+      guard window.firstResponder === window || window.firstResponder == nil, window.makeFirstResponder(self) else {
+        return
+      }
+    }
+    // The ring, drawn again now, after the popover's layout, and once the
+    // window is key: one asked for earlier may not show.
     noteFocusRingMaskChanged()
+    RunLoop.main.perform(inModes: [.common]) { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, self.window?.firstResponder === self else { return }
+        self.noteFocusRingMaskChanged()
+      }
+    }
     guard !window.isKeyWindow else { return }
     let observer = FocusRingRedraw(self)
     observer.token = NotificationCenter.default.addObserver(
