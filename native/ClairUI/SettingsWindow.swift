@@ -377,7 +377,7 @@ struct AdvancedSettingsView: View {
       Section {
         LabeledContent(
           String(
-            localized: "Search, privacy and more", bundle: #bundle,
+            localized: "Search, privacy, and more", bundle: #bundle,
             comment: "Settings › Advanced: the label of the row whose button opens Chromium's settings page.")
         ) {
           Button(

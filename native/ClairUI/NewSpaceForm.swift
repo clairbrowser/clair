@@ -58,7 +58,7 @@ final class NewSpaceFormView: ElementView {
     super.init(.group, identifier: "clair.newSpaceForm")
     profileLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
     let infoHelp = String(
-      localized: "Profiles keep a Space's history, logins, cookies and extensions apart from other Profiles'.",
+      localized: "Profiles keep a Space's history, logins, cookies, and extensions apart from other Profiles'.",
       bundle: #bundle, comment: "Tooltip of the info button beside the profile menu in the form that makes a Space.")
     info.toolTip = infoHelp
     info.setAccessibilityHelp(infoHelp)

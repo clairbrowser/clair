@@ -37,7 +37,7 @@ Clair SHALL keep Chromium's Bookmarks Bar folder empty. Whatever is in it at lau
 - **THEN** they move to Other Bookmarks
 
 ### Requirement: Bookmarks Bar notice
-The first time Clair moves anything out of a Bookmarks Bar, in any profile, it SHALL show a dialog (`dialogs`) titled "Heads Up", with the message "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu." and one OK button, which Return and Esc choose. Clair SHALL show it only once, whichever profiles it moves bookmarks for afterwards.
+The first time Clair moves anything out of a Bookmarks Bar, in any profile, it SHALL show a dialog (`dialogs`) titled "Heads Up", with the message "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu." and one OK button, which Return and Esc choose. Clair SHALL show it only once, whichever profiles it moves bookmarks for afterwards.
 
 #### Scenario: First move
 - **WHEN** a profile's Bookmarks Bar holds bookmarks and Clair launches for the first time with this change

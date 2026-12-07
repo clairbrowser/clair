@@ -417,8 +417,11 @@
     "Clair couldn't import your data from %@. Try again." : {
       "comment" : "The import dialog's summary when nothing could be imported. The placeholder is the old browser's name."
     },
-    "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu." : {
+    "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu." : {
       "comment" : "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar."
+    },
+    "Clair doesn't sync Profiles between computers." : {
+      "comment" : "New Profile dialog: the note under the name field."
     },
     "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software." : {
       "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project and Chromium's credits page. Keep \"Clair\" and \"Chromium\" as they are.",
@@ -560,10 +563,109 @@
     "Delete your “%@” folder?" : {
       "comment" : "Title of the dialog that confirms deleting a folder with tabs. The placeholder is the folder's name."
     },
-    "Deleting this folder will remove the tabs inside it." : {
+    "Deleting it closes its %lld tabs and removes its %lld folders." : {
+      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The placeholders are the number of its tabs and the number of its folders.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting it closes its %1$#@tabs@ and removes %2$#@folders@."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "its folder"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "its %arg folders"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "tab"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tabs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleting it closes its %lld tabs." : {
+      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and no folders. The placeholder is the number of its tabs.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting it closes its tab."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting it closes its %lld tabs."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleting it removes its %lld folders." : {
+      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with folders and no tabs. The placeholder is the number of its folders.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting it removes its folder."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting it removes its %lld folders."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleting this folder removes the tabs inside it." : {
       "comment" : "Message of the dialog that confirms deleting a folder with tabs."
     },
-    "Deleting “%@” will permanently remove any cookies, history, preferences, and logins that belong to this Profile. To continue, please type the name of this Profile:" : {
+    "Deleting “%@” permanently removes any cookies, history, preferences, and logins that belong to this Profile. To continue, please type the name of this Profile:" : {
       "comment" : "Message of the dialog that deletes a profile, above a field where the user types its name. The placeholder is the profile's name."
     },
     "Discard Changes" : {
@@ -608,7 +710,7 @@
     "ESC" : {
       "comment" : "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it."
     },
-    "Each Profile has different browser data, so your “%@” Space might look a little different! For example, you might get logged out of some websites or need to re-install an extension. Its tabs will reload. This action cannot be undone." : {
+    "Each Profile has different browser data, so your “%@” Space might look a little different! For example, some websites might log you out, or you might need to reinstall an extension. Its tabs reload. You can't undo this action." : {
       "comment" : "Message of the dialog that confirms a Space's new profile. The placeholder is the Space's name."
     },
     "Each domain or URL and matching option can only appear once." : {
@@ -739,105 +841,6 @@
     },
     "It can:" : {
       "comment" : "Extension install dialog: the line above the list of what the extension may do."
-    },
-    "Its %lld folders will be removed." : {
-      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with folders and no tabs. The placeholder is the number of its folders.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Its folder will be removed."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Its %lld folders will be removed."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Its %lld tabs will close, and its %lld folders will be removed." : {
-      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The placeholders are the number of its tabs and the number of its folders.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Its %1$#@tabs@ will close, and %2$#@folders@ will be removed."
-          },
-          "substitutions" : {
-            "folders" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "its folder"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "its %arg folders"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "tab"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg tabs"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Its %lld tabs will close." : {
-      "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and no folders. The placeholder is the number of its tabs.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Its tab will close."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Its %lld tabs will close."
-                }
-              }
-            }
-          }
-        }
-      }
     },
     "Keep" : {
       "comment" : "Button on a download Clair warns about, in the sidebar's downloads popover. Keeps the file."
@@ -1079,13 +1082,10 @@
     "Profiles" : {
       "comment" : "Settings window: the toolbar button and title of the Profiles page."
     },
-    "Profiles are not synced between computers." : {
-      "comment" : "New Profile dialog: the note under the name field."
-    },
     "Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can use any Profile across one or more Spaces." : {
       "comment" : "Settings › Profiles: the text at the top of the page. Spaces are Clair's groups of tabs."
     },
-    "Profiles keep a Space's history, logins, cookies and extensions apart from other Profiles'." : {
+    "Profiles keep a Space's history, logins, cookies, and extensions apart from other Profiles'." : {
       "comment" : "Tooltip of the info button beside the profile menu in the form that makes a Space."
     },
     "Profiles make your Spaces truly separate — with their own history, logins, extensions, and other browsing data. No more flipping between work and personal accounts!" : {
@@ -1160,7 +1160,7 @@
     "Replace Pinned URL with Current" : {
       "comment" : "Edit Pinned Page submenu item. Pins the tab to the page it shows now."
     },
-    "Restart Clair to finish updating. Your windows and tabs will come back." : {
+    "Restart Clair to finish updating. Your windows and tabs come back." : {
       "comment" : "Message of the alert that offers to restart into a downloaded update."
     },
     "Restart and Update" : {
@@ -1184,7 +1184,7 @@
     "Search or Enter URL…" : {
       "comment" : "Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web address there."
     },
-    "Search, privacy and more" : {
+    "Search, privacy, and more" : {
       "comment" : "Settings › Advanced: the label of the row whose button opens Chromium's settings page."
     },
     "Search…" : {
@@ -1304,8 +1304,11 @@
     "The updater isn't running." : {
       "comment" : "Message of the alert Check for Updates… shows when the updater couldn't start, below its title."
     },
-    "These extensions contain malware and were turned off for your safety." : {
+    "These extensions contain malware, so Clair turned them off for your safety." : {
       "comment" : "Alert shown when several extensions were turned off as malware. Their names are listed under it."
+    },
+    "This doesn’t affect the names of the Spaces that use this Profile." : {
+      "comment" : "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs."
     },
     "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to." : {
       "comment" : "Error in the import dialog when the file chosen for Safari isn't Safari's export."
@@ -1315,9 +1318,6 @@
     },
     "This page crashed" : {
       "comment" : "Title shown in place of a page that crashed."
-    },
-    "This won’t affect the names of any of the Spaces associated with this Profile." : {
-      "comment" : "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs."
     },
     "Today Tabs" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's section of unpinned tabs."
@@ -1408,7 +1408,7 @@
     "in" : {
       "comment" : "Link Rules dialog: the word between a rule's field and its Space menu, in a row that reads “Open [URLs containing] [example.com] in [Space]”."
     },
-    "“%@” contains malware and was turned off for your safety." : {
+    "“%@” contains malware, so Clair turned it off for your safety." : {
       "comment" : "Alert shown when one extension was turned off as malware. The placeholder is the extension's name."
     },
     "“%@” wants to remove this extension." : {

@@ -128,7 +128,7 @@ if grep -q "A.swift:1:" "$work/out"; then fail "a lookup with the bundle isn't n
 
 fixture
 source_file A.swift 'let a = String(
-  localized: "Its \(count) tabs will close.",
+  localized: "Deleting it closes its \(count) tabs.",
   bundle: #bundle,
   comment: "Delete Space dialog.")
 let b = AttributedString(localized: """

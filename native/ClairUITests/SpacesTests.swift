@@ -174,20 +174,20 @@ struct SpacesLogicTests {
   /// One whole sentence for each pairing, worded for each count
   /// (localization spec, "Counts and names sit in whole sentences").
   @Test func theDeletionMessageIsWordedForEachCount() {
-    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Its tab will close.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Its 3 tabs will close.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Its folder will be removed.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Its 2 folders will be removed.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Deleting it closes its tab.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Deleting it closes its 3 tabs.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Deleting it removes its folder.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Deleting it removes its 2 folders.")
     #expect(
-      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 1) == "Its tab will close, and its folder will be removed.")
+      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 1) == "Deleting it closes its tab and removes its folder.")
     #expect(
-      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 2) == "Its tab will close, and its 2 folders will be removed.")
+      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 2) == "Deleting it closes its tab and removes its 2 folders.")
     #expect(
-      SpacesLogic.deletionMessage(tabCount: 3, folderCount: 1) == "Its 3 tabs will close, and its folder will be removed.")
+      SpacesLogic.deletionMessage(tabCount: 3, folderCount: 1) == "Deleting it closes its 3 tabs and removes its folder.")
     #expect(
       SpacesLogic.deletionMessage(tabCount: 3, folderCount: 2)
-        == "Its 3 tabs will close, and its 2 folders will be removed.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 1234) == "Its 1,234 tabs will close.")
+        == "Deleting it closes its 3 tabs and removes its 2 folders.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1234) == "Deleting it closes its 1,234 tabs.")
   }
 
   @Test func aManageSpacesRowReadsItsTabsWordedForTheCount() {
@@ -206,8 +206,8 @@ struct SpacesLogicTests {
   @Test func deletingAsksOnlyForASpaceWithTabs() {
     #expect(!SpacesLogic.deletionNeedsConfirmation(tabCount: 0))
     #expect(SpacesLogic.deletionNeedsConfirmation(tabCount: 1))
-    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Its tab will close.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Its 3 tabs will close.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Deleting it closes its tab.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Deleting it closes its 3 tabs.")
   }
 }
 
@@ -506,7 +506,7 @@ struct SpaceActionsTests {
     controller.deleteSpace(work)
     let dialog = try #require(controller.dialogs.showing)
     #expect(dialog.page.title == "Delete the “Work” Space?")
-    #expect(dialog.page.message == "Its 2 tabs will close.")
+    #expect(dialog.page.message == "Deleting it closes its 2 tabs.")
     #expect(host.spaces.count == 2)
     dialog.answer(.accepted)
     #expect(host.spaces.map(\.name) == ["Home"])

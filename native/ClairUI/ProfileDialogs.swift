@@ -48,7 +48,7 @@ enum ProfileDialogs {
     localized: "Personal", bundle: #bundle,
     comment: "New Profile dialog: the example name shown in the empty name field.")
   static let newFootnote = String(
-    localized: "Profiles are not synced between computers.", bundle: #bundle,
+    localized: "Clair doesn't sync Profiles between computers.", bundle: #bundle,
     comment: "New Profile dialog: the note under the name field.")
   static let newButton = String(
     localized: "Create Profile", bundle: #bundle,
@@ -57,7 +57,7 @@ enum ProfileDialogs {
   static let renameTitle = String(
     localized: "Rename your Profile", bundle: #bundle, comment: "Title of the dialog that renames a profile.")
   static let renameMessage = String(
-    localized: "This won’t affect the names of any of the Spaces associated with this Profile.", bundle: #bundle,
+    localized: "This doesn’t affect the names of the Spaces that use this Profile.", bundle: #bundle,
     comment: "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs.")
   static let renameButton = String(
     localized: "Save", bundle: #bundle, comment: "Button that saves a dialog's changes.")
@@ -67,7 +67,7 @@ enum ProfileDialogs {
   static func deleteMessage(_ name: String) -> String {
     String(
       localized: """
-        Deleting “\(name)” will permanently remove any cookies, history, preferences, and logins that belong to \
+        Deleting “\(name)” permanently removes any cookies, history, preferences, and logins that belong to \
         this Profile. To continue, please type the name of this Profile:
         """,
       bundle: #bundle,
