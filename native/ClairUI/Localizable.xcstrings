@@ -716,13 +716,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Verknüpfung"
+                  "value" : "%lld Favorit"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Verknüpfungen"
+                  "value" : "%lld Favoriten"
                 }
               }
             }
@@ -752,13 +752,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld acceso directo"
+                  "value" : "%lld favorito"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld accesos directos"
+                  "value" : "%lld favoritos"
                 }
               }
             }
@@ -5645,13 +5645,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziehen, um Verknüpfungen hinzuzufügen"
+            "value" : "Ziehen, um Favoriten hinzuzufügen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastra para añadir accesos directos"
+            "value" : "Arrastra para añadir favoritos"
           }
         },
         "fr" : {
@@ -6240,13 +6240,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verknüpfungen"
+            "value" : "Favoriten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accesos directos"
+            "value" : "Favoritos"
           }
         },
         "fr" : {
@@ -6275,13 +6275,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit Verknüpfungen hast du deine meistgenutzten Websites und Apps immer griffbereit"
+            "value" : "Mit Favoriten hast du deine meistgenutzten Websites und Apps immer griffbereit"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los accesos directos mantienen a mano tus sitios y aplicaciones más usados"
+            "value" : "Los favoritos mantienen a mano tus sitios y aplicaciones más usados"
           }
         },
         "fr" : {
@@ -8732,13 +8732,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hinweis: Das betrifft nur Verknüpfungen und angepinnte Tabs"
+            "value" : "Hinweis: Das betrifft nur Favoriten und angepinnte Tabs"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nota: Esto solo afecta a los accesos directos y a las pestañas fijas"
+            "value" : "Nota: Esto solo afecta a los favoritos y a las pestañas fijas"
           }
         },
         "fr" : {
@@ -9712,13 +9712,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An Verknüpfungen anpinnen"
+            "value" : "Als Favorit anpinnen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fijar en accesos directos"
+            "value" : "Fijar en favoritos"
           }
         },
         "fr" : {
@@ -10377,13 +10377,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verknüpfung entfernen"
+            "value" : "Favorit entfernen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar acceso directo"
+            "value" : "Quitar de favoritos"
           }
         },
         "fr" : {
