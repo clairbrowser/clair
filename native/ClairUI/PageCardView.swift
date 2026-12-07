@@ -88,7 +88,7 @@ final class PageCardView: NSView {
     didSet { if peekButtonCount != oldValue { needsLayout = true } }
   }
 
-  var peekControls: NSView? {
+  var peekControls: PeekControlsView? {
     didSet {
       oldValue?.removeFromSuperview()
       if let peekControls {

@@ -467,3 +467,118 @@ struct SwitcherCardTests {
     #expect(card?.label == "News, Docs")
   }
 }
+
+// MARK: The panel's content (migrate-window-to-appkit D15)
+
+/// The cards the panel draws from `TabSwitcherPanelModel`.
+@MainActor
+struct TabSwitcherContentTests {
+  let model = TabSwitcherPanelModel()
+  let panel: TabSwitcherPanel
+
+  init() {
+    panel = TabSwitcherPanel(model: model)
+  }
+
+  private var content: TabSwitcherContentView? { panel.contentView as? TabSwitcherContentView }
+
+  private func card(_ id: TabID, _ title: String, panes: [TabID]? = nil) -> SwitcherCard {
+    let panes = panes ?? [id]
+    return SwitcherCard(id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title)
+  }
+
+  /// Shows `cards` with `selection`, as the switcher does, and lays them
+  /// out at the panel's size.
+  private func show(_ cards: [SwitcherCard], selection: Int) async throws -> TabSwitcherContentView {
+    let content = try #require(content)
+    model.cards = cards
+    model.selection = selection
+    for _ in 0..<100 where content.cardViews.count != cards.count {
+      await Task.yield()
+    }
+    panel.setFrame(CGRect(origin: .zero, size: SwitcherLayout.panelSize(cards: cards.count)), display: false)
+    content.layoutSubtreeIfNeeded()
+    return content
+  }
+
+  @Test func eachCardIsAButtonAtItsFrameWithItsLabelAndSelection() async throws {
+    let content = try await show([card(1, "One"), card(2, "Two"), card(3, "Three")], selection: 1)
+    #expect(content.accessibilityIdentifier() == "clair.tabSwitcher")
+    #expect(content.accessibilityRole() == .group)
+    // The panel's shape, in the middle of a window on whole points.
+    let shape = content.contentFrame
+    #expect(shape.size == SwitcherLayout.panelSize(cards: 3))
+    #expect(abs(shape.midX - content.bounds.midX) <= 0.25 && shape.minY == 0)
+    for (index, card) in content.cardViews.enumerated() {
+      let laidOut = SwitcherLayout.cardFrame(index).offsetBy(dx: shape.minX, dy: 0)
+      #expect(abs(card.frame.minX - laidOut.minX) <= 0.5 && card.frame.minY == laidOut.minY)
+      #expect(card.frame.size == laidOut.size)
+    }
+    #expect(content.cardViews.map { $0.accessibilityLabel() } == ["One", "Two", "Three"])
+    #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [false, true, false])
+    for card in content.cardViews {
+      #expect(card.accessibilityIdentifier() == "clair.tabSwitcherCard")
+      #expect(card.accessibilityRole() == .button)
+      // Its favicon isn't an element: `clair.tabFavicon` is the sidebar's.
+      #expect(card.accessibilityChildren()?.isEmpty == true)
+      #expect(card.title.isAccessibilityElement() == false)
+    }
+    #expect(content.cardViews[1].title.textColor == .labelColor)
+    #expect(content.cardViews[0].title.textColor == .secondaryLabelColor)
+  }
+
+  @Test func theCardsAreKeptAsTheSelectionMoves() async throws {
+    let content = try await show([card(1, "One"), card(2, "Two")], selection: 1)
+    let views = content.cardViews
+    model.selection = 0
+    for _ in 0..<100 where content.cardViews.first?.isSelected != true {
+      await Task.yield()
+    }
+    #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [true, false])
+    #expect(zip(content.cardViews, views).allSatisfy { $0 === $1 })
+  }
+
+  @Test func aPreviewReplacesThePlaceholderInPlace() async throws {
+    let content = try await show([card(1, "One"), card(2, "Two")], selection: 1)
+    let page = try #require(content.cardViews[1].preview.pages.first)
+    #expect(page.preview == nil && !page.icon.isHidden)
+    #expect(page.icon.icon == .globe(size: 24 * PageIconView.pinGlobeShare))
+    let image = NSImage(size: NSSize(width: 157.5, height: 105))
+    model.previews[2] = image
+    for _ in 0..<100 where page.preview == nil {
+      await Task.yield()
+    }
+    #expect(content.cardViews[1].preview.pages.first === page)
+    #expect(page.preview === image && page.icon.isHidden)
+  }
+
+  @Test func aSplitsCardShowsItsTwoPagesAndFavicons() async throws {
+    let content = try await show([card(1, "One"), card(2, "", panes: [2, 3])], selection: 1)
+    let split = content.cardViews[1]
+    #expect(split.preview.pages.count == 2)
+    #expect(split.icons.count == 2)
+    #expect(split.title.isHidden)
+  }
+
+  /// The pages as SwiftUI's row laid them out, measured with SwiftUI for
+  /// these previews: each is offered an even share of what's left and takes
+  /// its preview's width at the card's height if that's more; the row, 1 pt
+  /// apart, overflows the card evenly.
+  @Test func thePagesAreLaidOutAsSwiftUIsRow() {
+    let room = CGRect(origin: .zero, size: SwitcherLayout.previewSize)
+    func frames(_ aspects: [CGFloat?]) -> [[Double]] {
+      SwitcherPreviewView.pageFrames(aspects: aspects, in: room).map {
+        [$0.minX, $0.width].map { (Double($0) * 1e4).rounded() / 1e4 }
+      }
+    }
+    #expect(frames([1.5]) == [[0, 157.5]])
+    // No previews yet: two halves.
+    #expect(frames([nil, nil]) == [[0, 78.25], [79.25, 78.25]])
+    // Previews of a page each, in the card's shape: the inner halves show.
+    #expect(frames([1.5, 1.5]) == [[-79.25, 157.5], [79.25, 157.5]])
+    // A split's pages, in half the card's shape, 158 by 210 pixels.
+    #expect(frames([158.0 / 210, 158.0 / 210]) == [[-0.75, 79], [79.25, 79]])
+    // Shorter pages, 158 by 100 and 158 by 80 pixels.
+    #expect(frames([1.58, 1.975]) == [[-108.3875, 165.9], [58.5125, 207.375]])
+  }
+}
