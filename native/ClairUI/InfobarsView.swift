@@ -302,8 +302,12 @@ final class WrappingLabel: ElementView {
     if maximumLines > 0 {
       height = min(height, NSLayoutManager().defaultLineHeight(for: font) * CGFloat(maximumLines))
     }
+    // Never wider than its room, which a word longer than the room is broken
+    // to fit, and drawing stays inside the view.
     let scale = window?.backingScaleFactor ?? 2
-    return CGSize(width: (used.width * scale).rounded(.up) / scale, height: (height * scale).rounded(.up) / scale)
+    return CGSize(
+      width: min((used.width * scale).rounded(.up) / scale, max(0, maxWidth)),
+      height: (height * scale).rounded(.up) / scale)
   }
 
   override func draw(_ dirtyRect: NSRect) {

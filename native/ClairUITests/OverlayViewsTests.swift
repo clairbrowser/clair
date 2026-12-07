@@ -94,6 +94,24 @@ struct InfobarAndCrashedPageTests {
     #expect(message.accessibilityValue() as? String == "Save password?")
   }
 
+  /// A message with a word longer than its room stays in its room, before
+  /// the bar's buttons.
+  @Test func aLongWordStaysBeforeTheButtons() throws {
+    let word = String(repeating: "W", count: 120)
+    let infobar = FakeInfobar(id: 5, message: word, linkText: "Learn more", ok: "Save", cancel: "Never")
+    let window = window(for: card, size: CGSize(width: 600, height: 400))
+    defer { window.close() }
+    card.showOverlays(of: tab(9, infobars: [infobar]), actions: log)
+    card.layoutSubtreeIfNeeded()
+    let bar = try #require(bars(card.infobarView).first)
+    let message = try #require(bar.subviews.compactMap { $0 as? WrappingLabel }.first)
+    let link = try button(bar, titled: "Learn more")
+    let cancel = try button(bar, titled: "Never")
+    #expect(message.frame.maxX <= link.frame.minX, "\(message.frame) runs under \(link.frame)")
+    #expect(link.frame.maxX <= cancel.alignmentRect(forFrame: cancel.frame).minX)
+    #expect(message.frame.width <= message.size(maxWidth: message.frame.width).width)
+  }
+
   @Test func anUpdateKeepsTheBarsItStillShows() throws {
     let window = window(for: card)
     defer { window.close() }
