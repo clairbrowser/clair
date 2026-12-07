@@ -405,16 +405,8 @@
     "Choose where links open inside Clair" : {
       "comment" : "Settings › Links: the label of the row whose button opens the Link Rules dialog."
     },
-    "Chromium Engine Version %@\n(ungoogled-chromium %@)" : {
-      "comment" : "About window, on two lines. The placeholders are the version of Chromium that websites see, such as 156.0.8078.79, and the ungoogled-chromium release, such as 156.0.8078.79-1. Keep \"Chromium\" and \"ungoogled-chromium\" as they are.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Chromium Engine Version %1$@\n(ungoogled-chromium %2$@)"
-          }
-        }
-      }
+    "Chromium Engine Version %@" : {
+      "comment" : "About window. The placeholder is the version of Chromium that websites see, such as 156.0.8078.79. Keep \"Chromium\" as it is."
     },
     "Clair %@ is ready" : {
       "comment" : "Title of the alert that offers to restart into a downloaded update. The placeholder is the update's version number, such as 0.2.0."
@@ -428,13 +420,13 @@
     "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu." : {
       "comment" : "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar."
     },
-    "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software. It's free software under the [GPLv3](%@), with no warranty." : {
-      "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project, Chromium's credits page and the GPLv3 license. Keep \"Clair\", \"Chromium\" and \"GPLv3\" as they are.",
+    "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software." : {
+      "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project and Chromium's credits page. Keep \"Clair\" and \"Chromium\" as they are.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Clair is made possible by the [Chromium](%1$@) open source project, Chromium's [open source software](%2$@), as well as other open source software. It's free software under the [GPLv3](%3$@), with no warranty."
+            "value" : "Clair is made possible by the [Chromium](%1$@) open source project, Chromium's [open source software](%2$@), as well as other open source software."
           }
         }
       }
@@ -461,7 +453,7 @@
       "comment" : "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones."
     },
     "Click" : {
-      "comment" : "A mouse click, in a key cap on the new tab page after the Option key: Option-click a link."
+      "comment" : "A mouse click, which VoiceOver reads on the new tab page after the Option key: Option-click a link."
     },
     "Click Download and save the file." : {
       "comment" : "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language."
@@ -1301,7 +1293,7 @@
       "comment" : "Title of the dialog that confirms a Space's new profile. The placeholder is the profile's name."
     },
     "Tab" : {
-      "comment" : "The Tab key's name, as keyboards label it, in a key cap on the new tab page: Control Tab."
+      "comment" : "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab."
     },
     "Tab was moved to %@" : {
       "comment" : "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name."
