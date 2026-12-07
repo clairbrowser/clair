@@ -54,6 +54,12 @@ enum SiteControlCenterLink {
 /// heading; the grid of 48 × 32 pt tiles, four to a row, 8 pt apart, which
 /// scrolls past eight rows; a line; and the footer, with the Site Info pill
 /// at its leading end and "…" at its trailing end. Every size is Arc's.
+///
+/// A scroller that takes room, as the system's scrollers do while they always
+/// show, widens what's in the padding by its width, and that is centred in
+/// the 236 pt, as SwiftUI laid it out: past eight rows with a 17 pt scroller,
+/// everything starts 1.5 pt from the content's edge, and the line and the
+/// footer reach 8.5 pt further.
 nonisolated struct SiteControlCenterLayout: Equatable {
   static let width: CGFloat = 236
   static let padding: CGFloat = 10
@@ -71,10 +77,21 @@ nonisolated struct SiteControlCenterLayout: Equatable {
 
   /// The tiles, the + tile among them.
   let tileCount: Int
+  /// The width a vertical scroller takes beside what it scrolls: none for
+  /// the overlay scrollers.
+  let scrollerWidth: CGFloat
 
-  init(tileCount: Int) {
+  init(tileCount: Int, scrollerWidth: CGFloat = 0) {
     self.tileCount = tileCount
+    self.scrollerWidth = scrollerWidth
   }
+
+  /// The width of the heading's, the grid's and the footer's column: the
+  /// grid's, and the scroller's while it shows and takes room.
+  var columnWidth: CGFloat { Self.width - 2 * Self.padding + (scrolls ? scrollerWidth : 0) }
+  /// Where the column starts: centred in the content, past its padding when
+  /// it's wider.
+  private var left: CGFloat { (Self.width - columnWidth) / 2 }
 
   var rows: Int { (tileCount + SiteControlCenterLogic.columns - 1) / SiteControlCenterLogic.columns }
   var scrolls: Bool { SiteControlCenterLogic.scrolls(tileCount: tileCount) }
@@ -100,24 +117,29 @@ nonisolated struct SiteControlCenterLayout: Equatable {
   /// The heading, its text `textSize` centred in its room.
   func headingFrame(textSize: CGSize) -> CGRect {
     CGRect(
-      x: Self.padding, y: Self.padding + (Self.headingHeight - textSize.height) / 2, width: textSize.width,
+      x: left, y: Self.padding + (Self.headingHeight - textSize.height) / 2, width: textSize.width,
       height: textSize.height)
   }
 
   /// The rows that show.
   var gridFrame: CGRect {
     CGRect(
-      x: Self.padding, y: Self.padding + Self.headingHeight + Self.headingGap, width: Self.width - 2 * Self.padding,
+      x: left, y: Self.padding + Self.headingHeight + Self.headingGap, width: Self.width - 2 * Self.padding,
       height: gridHeight)
   }
 
   /// The scroll view the tiles are in: the grid with room for the badges
-  /// each side, so that they aren't cut off.
-  var scrollFrame: CGRect { gridFrame.insetBy(dx: -Self.badgeOverhang, dy: -Self.badgeOverhang) }
+  /// each side, so that they aren't cut off, and for a scroller that takes
+  /// room.
+  var scrollFrame: CGRect {
+    var frame = gridFrame.insetBy(dx: -Self.badgeOverhang, dy: -Self.badgeOverhang)
+    if scrolls { frame.size.width += scrollerWidth }
+    return frame
+  }
 
   /// What scrolls: every row, with the badges' room each side.
   var documentSize: CGSize {
-    CGSize(width: scrollFrame.width, height: allRowsHeight + 2 * Self.badgeOverhang)
+    CGSize(width: gridFrame.width + 2 * Self.badgeOverhang, height: allRowsHeight + 2 * Self.badgeOverhang)
   }
 
   /// The `index`th tile, with its badge's overhang, in what scrolls.
@@ -132,18 +154,18 @@ nonisolated struct SiteControlCenterLayout: Equatable {
   }
 
   var dividerFrame: CGRect {
-    CGRect(x: Self.padding, y: gridFrame.maxY + Self.dividerGap, width: gridFrame.width, height: 1)
+    CGRect(x: left, y: gridFrame.maxY + Self.dividerGap, width: columnWidth, height: 1)
   }
 
   private var footerY: CGFloat { dividerFrame.maxY + Self.dividerGap }
 
   /// The Site Info pill, around its text `textWidth` wide.
   func pillFrame(textWidth: CGFloat) -> CGRect {
-    CGRect(x: Self.padding, y: footerY, width: textWidth + 2 * Self.pillPadding, height: Self.footerHeight)
+    CGRect(x: left, y: footerY, width: textWidth + 2 * Self.pillPadding, height: Self.footerHeight)
   }
 
   var moreFrame: CGRect {
-    CGRect(x: Self.width - Self.padding - Self.moreSize, y: footerY, width: Self.moreSize, height: Self.moreSize)
+    CGRect(x: left + columnWidth - Self.moreSize, y: footerY, width: Self.moreSize, height: Self.moreSize)
   }
 }
 
@@ -267,12 +289,19 @@ final class SiteControlCenterView: NSView {
 
   // MARK: The model
 
+  /// The room the grid's scroller takes: none while the system's scrollers
+  /// show only as they scroll.
+  static var scrollerWidth: CGFloat {
+    NSScroller.preferredScrollerStyle == .legacy
+      ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+  }
+
   /// Shows the model's extensions and the active tab's Site Info.
   func update() {
     let actions = SiteControlCenterLogic.ordered(model.extensionActions)
     grid.show(actions)
     siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: model.activeTab?.url)
-    let layout = SiteControlCenterLayout(tileCount: actions.count + 1)
+    let layout = SiteControlCenterLayout(tileCount: actions.count + 1, scrollerWidth: Self.scrollerWidth)
     if layout != layoutState {
       layoutState = layout
       onSizeChange(layout.size)
@@ -565,6 +594,10 @@ private final class PinBadgeGlyph: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  /// An unpinned badge's greys are the popover's vibrant ones, as SwiftUI's
+  /// primary and secondary were; the accent and white aren't.
+  override var allowsVibrancy: Bool { !isPinned }
+
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     let opacity = isPressed ? IconButtonView.pressedOpacity : 1
@@ -623,6 +656,8 @@ final class AddExtensionTileView: IconButtonView {
   override var isPressed: Bool {
     didSet { content.isPressed = isPressed }
   }
+
+  override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
 
   override var focusRingMaskBounds: NSRect { bounds }
 
@@ -693,7 +728,7 @@ final class SiteInfoPillView: IconButtonView {
 /// A tile's fill, the URL field's, with a symbol on it in its button's grey.
 private final class FieldContent: NSView, TintedGlyph {
   private let fill: FadingFillView
-  let symbol = SymbolView()
+  let symbol = VibrantSymbolView()
 
   var tint = NSColor.secondaryLabelColor {
     didSet { symbol.color = tint }
@@ -741,7 +776,7 @@ private final class FieldContent: NSView, TintedGlyph {
 /// darken: the button's own hover background shows over it.
 private final class MoreGlyph: NSView, TintedGlyph {
   private let fill = FadingFillView(cornerRadius: SiteControlCenterLayout.moreSize / 2)
-  private let symbol = SymbolView()
+  private let symbol = VibrantSymbolView()
 
   var tint = NSColor.secondaryLabelColor {
     didSet { symbol.color = tint }
@@ -793,5 +828,47 @@ final class SeparatorLine: NSView {
 
   private func updateColor() {
     effectiveAppearance.performAsCurrentDrawingAppearance { layer?.backgroundColor = NSColor.separatorColor.cgColor }
+  }
+}
+
+/// An SF Symbol in one colour, drawn with the vibrancy of the popover it's
+/// in, as SwiftUI drew a symbol in a semantic grey there: over a page that
+/// shows through the popover, it darkens what's behind it rather than
+/// covering it. A colour of its own, such as the warning's orange, isn't
+/// vibrant.
+final class VibrantSymbolView: NSView, TintedGlyph {
+  var image: NSImage? {
+    didSet { needsDisplay = true }
+  }
+  var color = NSColor.secondaryLabelColor {
+    didSet { needsDisplay = true }
+  }
+  var tint: NSColor {
+    get { color }
+    set { color = newValue }
+  }
+  /// Whether it's drawn with vibrancy.
+  var isVibrant = true {
+    didSet { if isVibrant != oldValue { needsDisplay = true } }
+  }
+
+  override var allowsVibrancy: Bool { isVibrant }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Shows the symbol `name` at a font's size and weight.
+  func show(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular) {
+    image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
+  }
+
+  /// Centres the symbol on whole pixels, as `SymbolView.place(in:)` does.
+  func place(in bounds: CGRect) {
+    guard let image else { return }
+    frame = SymbolView.frame(of: image, in: bounds, scale: window?.backingScaleFactor ?? 2)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let image, let context = NSGraphicsContext.current?.cgContext else { return }
+    SymbolView.draw(image, color: color, in: bounds, scale: window?.backingScaleFactor ?? 2, context: context)
   }
 }

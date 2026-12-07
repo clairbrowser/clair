@@ -187,6 +187,21 @@ struct SiteControlCenterLayoutTests {
     #expect(layout.tileFrame(5) == CGRect(x: 59, y: 43, width: 51, height: 35))
   }
 
+  /// As SwiftUI laid it out on `main` with scrollers that always show: the
+  /// column, 17 pt wider, centred in the content.
+  @Test func aScrollerThatTakesRoomWidensTheColumn() {
+    let layout = SiteControlCenterLayout(tileCount: 40, scrollerWidth: 17)
+    #expect(layout.headingFrame(textSize: CGSize(width: 73.5, height: 16)).minX == 1.5)
+    #expect(layout.gridFrame == CGRect(x: 1.5, y: 37, width: 216, height: 312))
+    #expect(layout.scrollFrame == CGRect(x: -1.5, y: 34, width: 239, height: 318))
+    #expect(layout.documentSize.width == 222)
+    #expect(layout.dividerFrame == CGRect(x: 1.5, y: 359, width: 233, height: 1))
+    #expect(layout.pillFrame(textWidth: 51.5).minX == 1.5)
+    #expect(layout.moreFrame.minX == 202.5)
+    // Without scrolling, the scroller takes nothing.
+    #expect(SiteControlCenterLayout(tileCount: 4, scrollerWidth: 17).gridFrame.minX == 10)
+  }
+
   @Test func pastEightRowsTheGridScrolls() {
     let layout = SiteControlCenterLayout(tileCount: 40)
     #expect(layout.gridFrame.height == 312)

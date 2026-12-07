@@ -420,6 +420,12 @@ final class ExtensionButtonView: IconButtonView {
     NSBezierPath(roundedRect: bounds, xRadius: Self.tileCornerRadius, yRadius: Self.tileCornerRadius).fill()
   }
 
+  /// Whether the Site Control Center's tile has the keyboard, which VoiceOver
+  /// and XCUITest read, as SwiftUI's tile said.
+  override func isAccessibilityFocused() -> Bool {
+    style == .grid ? window?.firstResponder === self : super.isAccessibilityFocused()
+  }
+
   /// The badge's text, which the Site Control Center's tile doesn't show.
   override func accessibilityValue() -> Any? { style == .grid ? nil : badgeText }
 }

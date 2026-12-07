@@ -122,7 +122,7 @@ final class DownloadsListView: NSView {
   private let model: BrowserWindowModel
   private weak var actions: (any SidebarActions)?
   private let stack = NSStackView()
-  private let empty = TextLabel(
+  private let empty = StackLabel(
     String(
       localized: "No recent downloads", bundle: #bundle,
       comment: "Shown in the popover of the sidebar's downloads button while there are no downloads."),
@@ -194,6 +194,11 @@ final class DownloadsListView: NSView {
         stack.insertArrangedSubview(row, at: index)
         row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
       }
+      // VoiceOver reads the stack's views in the order they were added, not
+      // in the order they show.
+      for view in [empty, divider, showAll] as [NSView] where view.superview === stack {
+        stack.addSubview(view, positioned: .above, relativeTo: nil)
+      }
     }
     rows = shown
     empty.isHidden = !shown.isEmpty
@@ -247,7 +252,7 @@ final class DownloadRowView: NSView {
   private let row = NSStackView()
   private let icon = SymbolImageView()
   private let column = NSStackView()
-  private let name = TextLabel(font: .systemFont(ofSize: NSFont.systemFontSize), color: .labelColor)
+  private let name = StackLabel(font: .systemFont(ofSize: NSFont.systemFontSize), color: .labelColor)
   /// SwiftUI's caption: 10 pt.
   private let status = StatusLabel(font: .systemFont(ofSize: 10), color: .secondaryLabelColor)
   private let bar = NSProgressIndicator()
@@ -263,7 +268,8 @@ final class DownloadRowView: NSView {
       localized: "Delete", bundle: #bundle,
       comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so."),
     target: nil, action: nil)
-  private let symbolButton = IconButtonView(glyph: .symbol("xmark.circle", size: NSFont.systemFontSize, weight: .regular), size: .zero)
+  private let symbolGlyph = VibrantGlyph()
+  private lazy var symbolButton = IconButtonView(glyph: .view(symbolGlyph), size: .zero)
   private var barWidth: NSLayoutConstraint?
 
   /// What it shows.
@@ -291,7 +297,7 @@ final class DownloadRowView: NSView {
     column.orientation = .vertical
     column.alignment = .leading
     column.spacing = Self.textSpacing
-    name.lineBreakMode = .byTruncatingMiddle
+    name.label.lineBreakMode = .byTruncatingMiddle
     bar.style = .bar
     bar.isIndeterminate = false
     bar.minValue = 0
@@ -303,7 +309,9 @@ final class DownloadRowView: NSView {
     // text leaves, but none from a bar, which fills the text's room.
     let noGap = gap.widthAnchor.constraint(equalToConstant: 0)
     noGap.priority = .init(2)
-    NSLayoutConstraint.activate([gap.widthAnchor.constraint(greaterThanOrEqualToConstant: 0), noGap])
+    NSLayoutConstraint.activate([
+      gap.widthAnchor.constraint(greaterThanOrEqualToConstant: 0), noGap, gap.heightAnchor.constraint(equalToConstant: 0),
+    ])
     for button in [keep, delete] {
       button.bezelStyle = .push
       button.target = self
@@ -352,16 +360,17 @@ final class DownloadRowView: NSView {
     status.invalidateIntrinsicContentSize()
     icon.show(
       download.needsDecision ? "exclamationmark.triangle.fill" : "doc",
-      color: download.needsDecision ? .systemOrange : .secondaryLabelColor)
+      color: download.needsDecision ? .systemOrange : .secondaryLabelColor, isVibrant: !download.needsDecision)
     bar.isHidden = !showsProgress
     bar.doubleValue = fraction
     // With a bar, the text takes all its room; without one, only its own.
-    column.setHuggingPriority(showsProgress ? .init(1) : .defaultHigh, for: .horizontal)
+    column.setHuggingPriority(showsProgress ? .init(1) : .init(249), for: .horizontal)
     keep.isHidden = control != .decision
     delete.isHidden = control != .decision
     symbolButton.isHidden = !Self.symbols.keys.contains(control)
     if let (symbol, help) = Self.symbols[control] {
-      symbolButton.glyph = .symbol(symbol, size: NSFont.systemFontSize, weight: .regular)
+      symbolGlyph.symbol.show(symbol, size: NSFont.systemFontSize)
+      symbolGlyph.needsLayout = true
       symbolButton.buttonSize = Self.size(of: symbol)
       symbolButton.help = help
     }
@@ -517,11 +526,52 @@ final class LinkButtonView: IconButtonView {
     super.viewDidChangeBackingProperties()
     buttonSize = label.intrinsicContentSize
   }
+
+  /// Whether it has the keyboard, which VoiceOver and XCUITest read.
+  override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
+}
+
+/// A `TextLabel` for a stack view, which places a view by its alignment
+/// rectangle: a text field's is 2 pt in from each side, where SwiftUI's text
+/// had none.
+private final class StackLabel: NSView {
+  let label: TextLabel
+
+  init(_ text: String = "", font: NSFont, color: NSColor) {
+    label = TextLabel(text, font: font, color: color)
+    super.init(frame: .zero)
+    addSubview(label)
+    setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    setContentHuggingPriority(.defaultHigh, for: .horizontal)
+    setContentHuggingPriority(.defaultHigh, for: .vertical)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  var stringValue: String {
+    get { label.stringValue }
+    set {
+      guard newValue != label.stringValue else { return }
+      label.stringValue = newValue
+      invalidateIntrinsicContentSize()
+    }
+  }
+
+  override var intrinsicContentSize: NSSize { label.intrinsicContentSize }
+
+  override func layout() {
+    super.layout()
+    label.frame = bounds
+  }
 }
 
 /// An SF Symbol in one colour, as large as its image, for a stack view.
 private final class SymbolImageView: NSView {
-  private let symbol = SymbolView()
+  private let symbol = VibrantSymbolView()
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -534,11 +584,13 @@ private final class SymbolImageView: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// Shows the symbol `name` at the body font's size.
-  func show(_ name: String, color: NSColor) {
+  /// Shows the symbol `name` at the body font's size, with the popover's
+  /// vibrancy unless it has a colour of its own.
+  func show(_ name: String, color: NSColor, isVibrant: Bool) {
     let old = symbol.image?.size
     symbol.show(name, size: NSFont.systemFontSize)
     symbol.color = color
+    symbol.isVibrant = isVibrant
     if symbol.image?.size != old { invalidateIntrinsicContentSize() }
     needsLayout = true
   }
@@ -548,6 +600,38 @@ private final class SymbolImageView: NSView {
   override func layout() {
     super.layout()
     symbol.place(in: bounds)
+  }
+}
+
+/// A button's symbol, drawn with the popover's vibrancy in the button's
+/// colour, as SwiftUI drew a plain button's symbol there.
+private final class VibrantGlyph: NSView, TintedGlyph {
+  let symbol = VibrantSymbolView()
+
+  var tint: NSColor {
+    get { symbol.color }
+    set { symbol.color = newValue }
+  }
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    addSubview(symbol)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func layout() {
+    super.layout()
+    symbol.place(in: bounds)
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
   }
 }
 
@@ -581,6 +665,10 @@ private final class StatusLabel: NSTextField {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  /// Its frame is its text's: a text field's alignment rectangle, which a
+  /// stack view places, is 2 pt in from each side.
+  override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
   override var stringValue: String {
     didSet { if stringValue != oldValue { invalidateIntrinsicContentSize() } }
   }
@@ -588,12 +676,18 @@ private final class StatusLabel: NSTextField {
   /// The text's size, wrapped at the width it was given, its width rounded
   /// up to a whole pixel and its height to a whole point, as SwiftUI's.
   override var intrinsicContentSize: NSSize {
-    let width = preferredMaxLayoutWidth > 0 ? preferredMaxLayoutWidth : .greatestFiniteMagnitude
-    let size = attributedStringValue.boundingRect(
-      with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]
-    ).size
     let scale = window?.backingScaleFactor ?? 2
-    return NSSize(width: (size.width * scale).rounded(.up) / scale, height: size.height.rounded(.up))
+    func measured(in width: CGFloat) -> NSSize {
+      let size = attributedStringValue.boundingRect(
+        with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]
+      ).size
+      return NSSize(width: (size.width * scale).rounded(.up) / scale, height: size.height.rounded(.up))
+    }
+    // One line, in a room as wide as the line in whole pixels: wrapped at
+    // that width, the last word may not fit to a fraction of a point.
+    let line = measured(in: .greatestFiniteMagnitude)
+    guard preferredMaxLayoutWidth > 0, line.width > preferredMaxLayoutWidth else { return line }
+    return measured(in: preferredMaxLayoutWidth)
   }
 
   override func layout() {
@@ -611,6 +705,9 @@ private final class StatusLabelCell: NSTextFieldCell {
   override func titleRect(forBounds rect: NSRect) -> NSRect { rect }
 
   override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
-    attributedStringValue.draw(with: cellFrame, options: [.usesLineFragmentOrigin], context: nil)
+    // A line that its frame was made for, to a pixel, stays one line.
+    var rect = cellFrame
+    if attributedStringValue.size().width <= cellFrame.width + 0.5 { rect.size.width = .greatestFiniteMagnitude }
+    attributedStringValue.draw(with: rect, options: [.usesLineFragmentOrigin], context: nil)
   }
 }
