@@ -63,7 +63,7 @@ The logo and the rows SHALL NOT react to the pointer or take the keyboard: a cli
 - **THEN** the trailing pane is focused
 
 #### Scenario: VoiceOver
-- **WHEN** VoiceOver moves through a new tab page
+- **WHEN** VoiceOver moves through a new tab page large enough to show the logo and the list
 - **THEN** it reads four items, the first "Open Location Bar" with its keys ⌘ L, and none for the logo
 
 ### Requirement: The command bar opens over the new tab page
