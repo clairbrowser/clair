@@ -26,14 +26,14 @@ struct LocalizationTests {
   }
 
   /// English's plural forms exist only in ClairUI's compiled catalog, so a
-  /// lookup that reached the main bundle would read "Its 1 tabs will close.".
+  /// lookup that reached the main bundle would read "Deleting it closes its 1 tabs.".
   @Test func aLookupNamingItsBundleReadsClairUIsTable() {
-    let key = "Its %lld tabs will close."
+    let key = "Deleting it closes its %lld tabs."
     #expect(Bundle.main.localizedString(forKey: key, value: nil, table: nil) == key)
     #expect(
       String.localizedStringWithFormat(clairUI.localizedString(forKey: key, value: nil, table: nil), 1)
-        == "Its tab will close.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Its tab will close.")
+        == "Deleting it closes its tab.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Deleting it closes its tab.")
   }
 
   /// The scheme's test action runs in English and the United States region,

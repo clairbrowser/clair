@@ -703,12 +703,12 @@ NSString* EngineText(ClairEngineText text, NSString* name) {
       return @"Your cursor is hidden. Press |esc| to show cursor.";
     case ClairEngineTextExtensionIsMalware:
       return [NSString
-          stringWithFormat:@"\u201C%@\u201D contains malware and was turned "
-                           @"off for your safety.",
+          stringWithFormat:@"\u201C%@\u201D contains malware, so Clair "
+                           @"turned it off for your safety.",
                            name ?: @""];
     case ClairEngineTextExtensionsAreMalware:
-      return @"These extensions contain malware and were turned off for your "
-             @"safety.";
+      return @"These extensions contain malware, so Clair turned them off "
+             @"for your safety.";
   }
   return @"";
 }

@@ -193,7 +193,7 @@ Turn "<name>" into Space SHALL add a Space named after the folder, without an ic
 - **THEN** the window shows the new Space "Ideas", with no pinned tabs
 
 ### Requirement: Deleting a folder
-Delete SHALL remove an empty folder at once. For a folder with tabs it SHALL first ask, in a dialog titled "Delete your "<name>" folder?", with the message "Deleting this folder will remove the tabs inside it.", Cancel and a destructive Delete Folder. On Delete Folder, the folder and its tabs SHALL be removed, and their open pages closed.
+Delete SHALL remove an empty folder at once. For a folder with tabs it SHALL first ask, in a dialog titled "Delete your "<name>" folder?", with the message "Deleting this folder removes the tabs inside it.", Cancel and a destructive Delete Folder. On Delete Folder, the folder and its tabs SHALL be removed, and their open pages closed.
 
 #### Scenario: An empty folder
 - **WHEN** the user chooses Delete on the empty folder "Ideas"

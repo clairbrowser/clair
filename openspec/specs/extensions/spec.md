@@ -272,7 +272,7 @@ When Clair unloads an extension for malware, it SHALL tell the user in a Clair d
 
 #### Scenario: One extension found
 - **WHEN** an installed extension is unloaded for malware while a browser window is open
-- **THEN** a dialog on that window says "“X” contains malware and was turned off for your safety.", naming the extension, and OK closes it
+- **THEN** a dialog on that window says "“X” contains malware, so Clair turned it off for your safety.", naming the extension, and OK closes it
 
 #### Scenario: Told once
 - **WHEN** the user has closed the dialog for an extension and Clair is relaunched

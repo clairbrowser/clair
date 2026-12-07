@@ -99,15 +99,15 @@ Text that includes a count SHALL be a whole sentence chosen for that count, so e
 
 #### Scenario: One tab
 - **WHEN** Clair runs in English and the user deletes a Space with 1 tab and no folders
-- **THEN** the message reads "Its tab will close."
+- **THEN** the message reads "Deleting it closes its tab."
 
 #### Scenario: Several tabs
 - **WHEN** Clair runs in English and the user deletes a Space with 3 tabs and no folders
-- **THEN** the message reads "Its 3 tabs will close."
+- **THEN** the message reads "Deleting it closes its 3 tabs."
 
 #### Scenario: Tabs and folders
 - **WHEN** Clair runs in English and the user deletes a Space with 3 tabs and 2 folders
-- **THEN** the message reads "Its 3 tabs will close, and its 2 folders will be removed."
+- **THEN** the message reads "Deleting it closes its 3 tabs and removes its 2 folders."
 
 #### Scenario: A language with more plural forms
 - **WHEN** the catalog translates the message into a language with one form for 2 to 4 and another for 5 or more, and the user deletes a Space with 5 tabs
