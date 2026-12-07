@@ -655,11 +655,21 @@ final class PageHeaderHostView: ElementView {
     setAccessibilityLabel(text)
   }
 
-  /// The text's width as SwiftUI sized it in `available`: its own, to a
-  /// whole pixel, or all of `available` where it's cut with "…", as
-  /// measured on `main`.
+  /// The text's width as SwiftUI sized it in `available`, to a whole pixel:
+  /// its own, or what's left of it cut with "…" where it doesn't fit, or all
+  /// of `available` where not even "…" does, as measured on `main`.
   private func textWidth(available: CGFloat) -> CGFloat {
-    max(0, min(label.intrinsicContentSize.width, available))
+    let full = label.intrinsicContentSize.width
+    guard full > available else { return full }
+    let text = label.attributedStringValue
+    guard available > 0, text.length > 0 else { return 0 }
+    let mark = CTLineCreateWithAttributedString(
+      NSAttributedString(string: "…", attributes: text.attributes(at: 0, effectiveRange: nil)))
+    guard let cut = CTLineCreateTruncatedLine(CTLineCreateWithAttributedString(text), available, .end, mark) else {
+      return available
+    }
+    let scale = window?.backingScaleFactor ?? 2
+    return min(available, (CTLineGetTypographicBounds(cut, nil, nil, nil) * scale).rounded(.up) / scale)
   }
 
   /// Where it goes in `slot`, the arrangement's room for it, on the
