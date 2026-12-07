@@ -73,8 +73,8 @@
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : ""
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
           },
           "substitutions" : {
             "tabs" : {
@@ -105,6 +105,24 @@
       "comment" : "How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The placeholder is that number.",
       "localizations" : {
         "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
           "variations" : {
             "plural" : {
               "one" : {
@@ -192,13 +210,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld signet"
+                  "value" : "%lld favori"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld signets"
+                  "value" : "%lld favoris"
                 }
               }
             }
@@ -210,6 +228,24 @@
       "comment" : "The import dialog's summary: how many extensions it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
         "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld extension"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld extensions"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
           "variations" : {
             "plural" : {
               "one" : {
@@ -256,13 +292,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld favori"
+                  "value" : "%lld raccourci"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld favoris"
+                  "value" : "%lld raccourcis"
                 }
               }
             }
@@ -422,7 +458,15 @@
       }
     },
     "%lld." : {
-      "comment" : "Import from Safari: the number in front of each export step. The placeholder is the step's number."
+      "comment" : "Import from Safari: the number in front of each export step. The placeholder is the step's number.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        }
+      }
     },
     "0 of 0" : {
       "comment" : "Find field, beside the text to find, when the page has no matches: none selected of none found.",
@@ -606,7 +650,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajout des signets…"
+            "value" : "Ajout des favoris…"
           }
         }
       }
@@ -639,7 +683,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avancé"
+            "value" : "Paramètres avancés"
           }
         }
       }
@@ -650,7 +694,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tous les réglages des sites…"
+            "value" : "Tous les paramètres des sites…"
           }
         }
       }
@@ -760,7 +804,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signet"
+            "value" : "Favori"
           }
         }
       }
@@ -771,7 +815,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signet ajouté"
+            "value" : "Favori ajouté"
           }
         }
       }
@@ -782,7 +826,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter cette page aux signets…"
+            "value" : "Ajouter cette page aux favoris…"
           }
         }
       }
@@ -793,7 +837,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signets"
+            "value" : "Favoris"
           }
         }
       }
@@ -881,7 +925,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechercher les mises à jour…"
+            "value" : "Rechercher des mises à jour…"
           }
         }
       }
@@ -1013,7 +1057,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clair n’a pas pu rechercher les mises à jour"
+            "value" : "Clair n’a pas pu rechercher des mises à jour"
           }
         }
       }
@@ -1035,7 +1079,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clair n’a pas de barre de signets : il déplace donc les signets qui y sont enregistrés ou importés dans le menu Favoris de la barre des menus."
+            "value" : "Clair n’a pas de barre de favoris : il déplace donc les favoris qui y sont enregistrés ou importés dans le menu Favoris."
           }
         }
       }
@@ -1404,7 +1448,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créer le profil"
+            "value" : "Créer un profil"
           }
         }
       }
@@ -1785,7 +1829,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Terminé"
+            "value" : "OK"
           }
         }
       }
@@ -1847,7 +1891,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glissez pour ajouter des favoris"
+            "value" : "Glissez pour ajouter des raccourcis"
           }
         }
       }
@@ -1864,7 +1908,15 @@
       }
     },
     "ESC" : {
-      "comment" : "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it."
+      "comment" : "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        }
+      }
     },
     "Each Profile has different browser data, so your “%@” Space might look a little different! For example, some websites might log you out, or you might need to reinstall an extension. Its tabs reload. You can't undo this action." : {
       "comment" : "Message of the dialog that confirms a Space's new profile. The placeholder is the Space's name.",
@@ -1894,7 +1946,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifier le signet"
+            "value" : "Modifier le favori"
           }
         }
       }
@@ -1905,7 +1957,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifier le signet…"
+            "value" : "Modifier le favori…"
           }
         }
       }
@@ -1999,7 +2051,15 @@
       }
     },
     "Extensions" : {
-      "comment" : "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.\nThe import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Extensions menu, before Window."
+      "comment" : "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.\nThe import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Extensions menu, before Window.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensions"
+          }
+        }
+      }
     },
     "Failed" : {
       "comment" : "Status of a failed download in the sidebar's downloads popover.",
@@ -2018,7 +2078,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Favoris"
+            "value" : "Raccourcis"
           }
         }
       }
@@ -2029,7 +2089,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les favoris gardent vos sites et apps les plus utilisés à portée de main"
+            "value" : "Les raccourcis gardent vos sites et apps les plus utilisés à portée de main"
           }
         }
       }
@@ -2095,7 +2155,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page précédente"
+            "value" : "Retour"
           }
         }
       }
@@ -2106,7 +2166,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page suivante"
+            "value" : "Avancer"
           }
         }
       }
@@ -2487,7 +2547,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gérer les signets"
+            "value" : "Gestionnaire de favoris"
           }
         }
       }
@@ -2564,7 +2624,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus de réglages…"
+            "value" : "Plus de paramètres…"
           }
         }
       }
@@ -2751,7 +2811,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space suivant"
+            "value" : "Sélectionner le Space suivant"
           }
         }
       }
@@ -2762,7 +2822,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onglet suivant"
+            "value" : "Sélectionner l’onglet suivant"
           }
         }
       }
@@ -2806,16 +2866,32 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remarque : cela ne concerne que les favoris et les onglets épinglés"
+            "value" : "Remarque : cela ne concerne que les raccourcis et les onglets épinglés"
           }
         }
       }
     },
     "Notifications" : {
-      "comment" : "Settings › Profiles: a row that opens the profile's website notification settings in a tab."
+      "comment" : "Settings › Profiles: a row that opens the profile's website notification settings in a tab.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
     },
     "OK" : {
-      "comment" : "Button that closes an alert."
+      "comment" : "Button that closes an alert.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
     },
     "Off" : {
       "comment" : "Settings › General: the choice that never closes unpinned tabs by themselves.",
@@ -2900,7 +2976,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez Safari et suivez ces étapes pour importer vos signets et votre historique."
+            "value" : "Ouvrez Safari et suivez ces étapes pour importer vos favoris et votre historique."
           }
         }
       }
@@ -2972,7 +3048,15 @@
       }
     },
     "Page" : {
-      "comment" : "VoiceOver label of the card that holds the web page."
+      "comment" : "VoiceOver label of the card that holds the web page.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
+          }
+        }
+      }
     },
     "Pane toolbar" : {
       "comment" : "VoiceOver label of the toolbar above one page of a split view.",
@@ -2997,7 +3081,15 @@
       }
     },
     "Peek" : {
-      "comment" : "VoiceOver label of a Peek, the preview of a link that opens over the page.\nWhat VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview."
+      "comment" : "VoiceOver label of a Peek, the preview of a link that opens over the page.\nWhat VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        }
+      }
     },
     "Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an email or news article." : {
       "comment" : "Settings › Links: the text above the Peek switches. Peek is Clair's name for a small window that previews a link over the current page.",
@@ -3082,7 +3174,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Épingler aux favoris"
+            "value" : "Épingler aux raccourcis"
           }
         }
       }
@@ -3104,7 +3196,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space précédent"
+            "value" : "Sélectionner le Space précédent"
           }
         }
       }
@@ -3115,7 +3207,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onglet précédent"
+            "value" : "Sélectionner l’onglet précédent"
           }
         }
       }
@@ -3291,7 +3383,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retirer des favoris"
+            "value" : "Supprimer le raccourci"
           }
         }
       }
@@ -3313,7 +3405,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désépingler"
+            "value" : "Retirer l’épingle"
           }
         }
       }
@@ -3456,7 +3548,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Redémarrez Clair pour terminer la mise à jour. Vos fenêtres et vos onglets se rouvrent."
+            "value" : "Relancez Clair pour terminer la mise à jour. Vos fenêtres et vos onglets se rouvrent."
           }
         }
       }
@@ -3467,7 +3559,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Redémarrer et mettre à jour"
+            "value" : "Relancer et mettre à jour"
           }
         }
       }
@@ -3643,7 +3735,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglages…"
+            "value" : "Paramètres…"
           }
         }
       }
@@ -3781,7 +3873,15 @@
       }
     },
     "Space" : {
-      "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs.\nThe name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name."
+      "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs.\nThe name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        }
+      }
     },
     "Space Icon" : {
       "comment" : "What VoiceOver reads for the field that takes a Space's emoji icon.",
@@ -3817,7 +3917,15 @@
       }
     },
     "Spaces" : {
-      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Spaces menu, after View."
+      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Spaces menu, after View.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        }
+      }
     },
     "Split view" : {
       "comment" : "Tooltip of the toolbar button that opens the split view menu, to show pages side by side.",
@@ -3891,7 +3999,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aller à l’onglet"
+            "value" : "Basculer vers l’onglet"
           }
         }
       }
@@ -3902,7 +4010,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aller à un onglet récent"
+            "value" : "Basculer vers un onglet récent"
           }
         }
       }
@@ -3919,7 +4027,15 @@
       }
     },
     "Tab" : {
-      "comment" : "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab."
+      "comment" : "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        }
+      }
     },
     "Tab was moved to %@" : {
       "comment" : "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name.",
@@ -4092,7 +4208,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désépingler"
+            "value" : "Retirer"
           }
         }
       }
@@ -4103,7 +4219,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désépingler l’onglet"
+            "value" : "Retirer l’épingle de l’onglet"
           }
         }
       }
@@ -4158,13 +4274,21 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilisez ce profil dans un Space pour modifier ces réglages."
+            "value" : "Utilisez ce profil dans un Space pour modifier ces paramètres."
           }
         }
       }
     },
     "Version %@" : {
-      "comment" : "About window. The placeholder is Clair's version number, such as 0.1.0."
+      "comment" : "About window. The placeholder is Clair's version number, such as 0.1.0.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        }
+      }
     },
     "Version %@ (%@)" : {
       "comment" : "About window. The placeholders are Clair's version number, such as 0.1.0, and its build number.",
@@ -4172,6 +4296,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Version %1$@ (%2$@)"
           }
         }
@@ -4183,7 +4313,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avertir avant de quitter"
+            "value" : "Afficher un avertissement avant de quitter"
           }
         }
       }
@@ -4249,7 +4379,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos données et réglages"
+            "value" : "Vos données et paramètres"
           }
         }
       }
