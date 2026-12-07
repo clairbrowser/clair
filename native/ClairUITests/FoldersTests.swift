@@ -213,7 +213,7 @@ struct FolderMenuTests {
   @Test func theDeleteConfirmationIsWordedForClair() {
     let page = PinDialogs.deleteFolderPage(name: "Inbox")
     #expect(page.title == "Delete your “Inbox” folder?")
-    #expect(page.message == "Deleting this folder will remove the tabs inside it.")
+    #expect(page.message == "Deleting this folder removes the tabs inside it.")
     #expect(page.buttons.map(\.title) == ["Cancel", "Delete Folder"])
     #expect(page.buttons.last?.role == .destructive)
   }
@@ -221,9 +221,9 @@ struct FolderMenuTests {
   @Test func aSpaceWithFoldersAsksBeforeDeleting() {
     #expect(SpacesLogic.deletionNeedsConfirmation(tabCount: 0, folderCount: 1))
     #expect(!SpacesLogic.deletionNeedsConfirmation(tabCount: 0, folderCount: 0))
-    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Its folder will be removed.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Its 2 folders will be removed.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 2, folderCount: 1) == "Its 2 tabs will close, and its folder will be removed.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Deleting it removes its folder.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Deleting it removes its 2 folders.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 2, folderCount: 1) == "Deleting it closes its 2 tabs and removes its folder.")
   }
 }
 
@@ -396,7 +396,7 @@ struct FolderWindowTests {
     _ = w.model.spaces.pinnedItems(inSpace: work)
     w.controller.deleteSpace(work)
     let dialog = try #require(w.controller.dialogs.showing)
-    #expect(dialog.page.message == "Its folder will be removed.")
+    #expect(dialog.page.message == "Deleting it removes its folder.")
     dialog.answer(.accepted)
     #expect(w.host.spaces.count == 1)
     #expect(w.host.folderRecords(inSpace: work).isEmpty)

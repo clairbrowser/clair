@@ -204,7 +204,7 @@ struct BookmarksBarNoticeTests {
     #expect(page.title == "Heads Up")
     #expect(
       page.message
-        == "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu.")
+        == "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu.")
     #expect(page.buttons.map(\.title) == ["OK"])
     #expect(page.buttons.first?.shortcut == .defaultAction)
     #expect(page.leadingButton == nil)

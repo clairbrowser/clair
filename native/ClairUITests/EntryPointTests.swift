@@ -69,10 +69,10 @@ struct EntryPointTests {
       ClairUIMain.text(for: .pointerHidden, name: nil) == "Your cursor is hidden. Press |esc| to show cursor.")
     #expect(
       ClairUIMain.text(for: .extensionIsMalware, name: "Example")
-        == "“Example” contains malware and was turned off for your safety.")
+        == "“Example” contains malware, so Clair turned it off for your safety.")
     #expect(
       ClairUIMain.text(for: .extensionsAreMalware, name: nil)
-        == "These extensions contain malware and were turned off for your safety.")
+        == "These extensions contain malware, so Clair turned them off for your safety.")
   }
 
   @Test func engineTextIgnoresANameItDoesNotTake() {

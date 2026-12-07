@@ -45,7 +45,7 @@ struct UpdateAlerts: UpdatePrompting {
           version number, such as 0.2.0.
           """),
       message: String(
-        localized: "Restart Clair to finish updating. Your windows and tabs will come back.", bundle: #bundle,
+        localized: "Restart Clair to finish updating. Your windows and tabs come back.", bundle: #bundle,
         comment: "Message of the alert that offers to restart into a downloaded update."),
       buttons: [
         String(

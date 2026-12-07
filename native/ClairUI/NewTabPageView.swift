@@ -5,42 +5,76 @@
 import AppKit
 import ClairHost
 
+/// A key in a new tab page key cap (add-new-tab-page-shortcuts D5): an SF
+/// Symbol for a modifier, Tab and the click, the mark itself for a letter.
+/// `text` is what VoiceOver reads.
+struct NewTabPageKey: Equatable {
+  let text: String
+  /// The SF Symbols to try in turn; the first macOS has is drawn. Empty for a
+  /// letter, which is drawn as text.
+  let symbols: [String]
+
+  init(_ text: String, symbols: [String] = []) {
+    self.text = text
+    self.symbols = symbols
+  }
+
+  static let command = NewTabPageKey("⌘", symbols: ["command"])
+  static let control = NewTabPageKey("⌃", symbols: ["control"])
+  static let shift = NewTabPageKey("⇧", symbols: ["shift"])
+  static let option = NewTabPageKey("⌥", symbols: ["option"])
+
+  static var tab: NewTabPageKey {
+    NewTabPageKey(
+      String(
+        localized: "Tab", bundle: #bundle,
+        comment: "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab."),
+      symbols: ["arrow.right.to.line"])
+  }
+
+  /// `pointer.arrow.rays` is new in macOS 26; macOS 15 draws
+  /// `cursorarrow.rays`.
+  static var click: NewTabPageKey {
+    NewTabPageKey(
+      String(
+        localized: "Click", bundle: #bundle,
+        comment: "A mouse click, which VoiceOver reads on the new tab page after the Option key: Option-click a link."),
+      symbols: ["pointer.arrow.rays", "cursorarrow.rays"])
+  }
+
+  static func letter(_ letter: String) -> NewTabPageKey { NewTabPageKey(letter) }
+}
+
 /// One row of the new tab page's list: what the shortcut does and its keys,
 /// each drawn as its own key cap (add-new-tab-page-shortcuts D6).
 struct NewTabPageShortcut: Equatable {
   let label: String
-  let keys: [String]
+  let keys: [NewTabPageKey]
 
   /// What VoiceOver reads as the row's value: its keys, joined by spaces
   /// (D7).
-  var keysText: String { keys.joined(separator: " ") }
+  var keysText: String { keys.map(\.text).joined(separator: " ") }
 
-  /// The four rows, top to bottom. The modifier glyphs and the letters are
+  /// The four rows, top to bottom. The modifiers' glyphs and the letters are
   /// the keys' own marks; the words are Clair's.
   static var all: [NewTabPageShortcut] {
-    let tab = String(
-      localized: "Tab", bundle: #bundle,
-      comment: "The Tab key's name, as keyboards label it, in a key cap on the new tab page: Control Tab.")
-    let click = String(
-      localized: "Click", bundle: #bundle,
-      comment: "A mouse click, in a key cap on the new tab page after the Option key: Option-click a link.")
-    return [
-      NewTabPageShortcut(label: MainMenuTitles.focusLocationTitle, keys: ["⌘", "L"]),
+    [
+      NewTabPageShortcut(label: MainMenuTitles.focusLocationTitle, keys: [.command, .letter("L")]),
       NewTabPageShortcut(
         label: String(
           localized: "Switch to a Recent Tab", bundle: #bundle,
           comment: "New tab page: what Control-Tab does, which opens the switcher of recently used tabs."),
-        keys: ["⌃", tab]),
+        keys: [.control, .tab]),
       NewTabPageShortcut(
         label: String(
           localized: "Copy Page URL", bundle: #bundle,
           comment: "New tab page: what Shift-Command-C does, which copies the page's address."),
-        keys: ["⇧", "⌘", "C"]),
+        keys: [.shift, .command, .letter("C")]),
       NewTabPageShortcut(
         label: String(
           localized: "Open Link in Split View", bundle: #bundle,
           comment: "New tab page: what Option-clicking a link does, which opens it beside the page in a split view."),
-        keys: ["⌥", click]),
+        keys: [.option, .click]),
     ]
   }
 }
@@ -114,35 +148,56 @@ struct NewTabPageLayout: Equatable {
   }
 }
 
-/// A key cap on the new tab page (D5): a filled rounded rectangle with the
-/// key's mark centred in it. Neutral, unlike the tooltip's and the dialogs'.
+/// A key cap on the new tab page (D5): a filled rounded square with the key's
+/// symbol or letter centred in it. Every cap is the same size, so the caps
+/// line up in columns from the list's trailing edge. Neutral, unlike the
+/// tooltip's and the dialogs'.
 enum NewTabKeyCap {
-  static let height: CGFloat = 22
-  static let minimumWidth: CGFloat = 22
-  /// Around a word, such as Tab.
-  static let padding: CGFloat = 6
+  static let side: CGFloat = 22
   static let cornerRadius: CGFloat = 5
   static let spacing: CGFloat = 4
   static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
 
-  static func width(of key: String) -> CGFloat {
-    let text = NSAttributedString(string: key, attributes: [.font: font]).size().width.rounded(.up)
-    return max(minimumWidth, text + 2 * padding)
+  /// The caps of `count` keys side by side.
+  static func width(ofKeys count: Int) -> CGFloat {
+    CGFloat(count) * side + CGFloat(max(0, count - 1)) * spacing
   }
 
-  /// The caps of `keys` side by side.
-  static func width(of keys: [String]) -> CGFloat {
-    keys.map(width(of:)).reduce(0, +) + CGFloat(max(0, keys.count - 1)) * spacing
+  /// The first of `key`'s symbols that macOS has, at the cap's text size, or
+  /// `nil` for a letter.
+  static func symbol(for key: NewTabPageKey) -> NSImage? {
+    let configuration = NSImage.SymbolConfiguration(pointSize: font.pointSize, weight: .medium)
+    for name in key.symbols {
+      if let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(configuration)
+      {
+        return image
+      }
+    }
+    return nil
   }
 
   /// Draws `key`'s cap in `rect`.
-  static func draw(_ key: String, in rect: CGRect) {
+  static func draw(_ key: NewTabPageKey, in rect: CGRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     context.addPath(CGPath.continuousRoundedRect(rect, cornerRadius: cornerRadius))
     context.setFillColor(NewTabPageColors.keyCapFill.cgColor)
     context.fillPath()
+    if let image = symbol(for: key) {
+      let size = image.size
+      let frame = CGRect(
+        x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height)
+      // The symbol's shape filled with the letters' colour, in a layer of its
+      // own so the cap's fill beneath is kept.
+      context.beginTransparencyLayer(in: frame, auxiliaryInfo: nil)
+      image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      NewTabPageColors.text.setFill()
+      frame.fill(using: .sourceIn)
+      context.endTransparencyLayer()
+      return
+    }
     let text = NSAttributedString(
-      string: key, attributes: [.font: font, .foregroundColor: NewTabPageColors.text])
+      string: key.text, attributes: [.font: font, .foregroundColor: NewTabPageColors.text])
     let size = text.size()
     text.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
   }
@@ -162,15 +217,28 @@ enum NewTabPageColors {
 /// painting. It takes no events: presses, right-clicks and scrolls reach the
 /// page beneath, which keeps the keyboard.
 final class NewTabPageView: NSView {
-  /// `logo-mono.svg` from ClairUI's bundle, as a template image (D8).
-  static let logoImage: NSImage? = {
+  /// `logo-mono-large.svg` from ClairUI's bundle: the cabbit's most detailed
+  /// drawing in one colour, as a template image. Dark Mode shows it (D8).
+  static let logoImage = templateImage(named: "logo-mono-large")
+  /// `logo-mono-tile.svg`: the same cabbit cut out of the icon's tile, so its
+  /// fur is the page's colour and its features the logo's. Light Mode shows
+  /// it (D8).
+  static let tiledLogoImage = templateImage(named: "logo-mono-tile")
+
+  private static func templateImage(named name: String) -> NSImage? {
     let bundle = Bundle(for: NewTabPageView.self)
-    guard let url = bundle.url(forResource: "logo-mono", withExtension: "svg"),
+    guard let url = bundle.url(forResource: name, withExtension: "svg"),
       let image = NSImage(contentsOf: url)
     else { return nil }
     image.isTemplate = true
     return image
-  }()
+  }
+
+  /// The logo for `appearance`: the cabbit alone in a dark one, in its tile in
+  /// a light one.
+  static func logoImage(for appearance: NSAppearance) -> NSImage? {
+    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? logoImage : tiledLogoImage
+  }
 
   let shortcuts: [NewTabPageShortcut]
   let logoView = NSImageView()
@@ -181,7 +249,7 @@ final class NewTabPageView: NSView {
   init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all) {
     self.shortcuts = shortcuts
     super.init(frame: .zero)
-    logoView.image = Self.logoImage
+    logoView.image = Self.logoImage(for: effectiveAppearance)
     logoView.imageScaling = .scaleProportionallyUpOrDown
     logoView.contentTintColor = NewTabPageColors.logo
     logoView.setAccessibilityElement(false)
@@ -200,6 +268,11 @@ final class NewTabPageView: NSView {
   }
 
   override var isFlipped: Bool { true }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    logoView.image = Self.logoImage(for: effectiveAppearance)
+  }
 
   /// Clicks go to the page beneath (D2).
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -263,17 +336,17 @@ final class NewTabPageRowView: NSView {
 
   /// The width the label and the caps need side by side.
   var fittingWidth: CGFloat {
-    label.size().width.rounded(.up) + Self.gap + NewTabKeyCap.width(of: shortcut.keys)
+    label.size().width.rounded(.up) + Self.gap + NewTabKeyCap.width(ofKeys: shortcut.keys.count)
   }
 
   override func draw(_ dirtyRect: NSRect) {
     let label = self.label
     label.draw(at: CGPoint(x: 0, y: ((bounds.height - label.size().height) / 2).rounded()))
-    var x = bounds.width - NewTabKeyCap.width(of: shortcut.keys)
+    let side = NewTabKeyCap.side
+    var x = bounds.width - NewTabKeyCap.width(ofKeys: shortcut.keys.count)
     for key in shortcut.keys {
-      let width = NewTabKeyCap.width(of: key)
-      NewTabKeyCap.draw(key, in: CGRect(x: x, y: (bounds.height - NewTabKeyCap.height) / 2, width: width, height: NewTabKeyCap.height))
-      x += width + NewTabKeyCap.spacing
+      NewTabKeyCap.draw(key, in: CGRect(x: x, y: (bounds.height - side) / 2, width: side, height: side))
+      x += side + NewTabKeyCap.spacing
     }
   }
 }

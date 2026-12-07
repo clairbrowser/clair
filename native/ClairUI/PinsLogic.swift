@@ -707,7 +707,7 @@ enum PinsLogic {
 
   /// Clair has no archive: the tabs go.
   static let folderDeletionMessage = String(
-    localized: "Deleting this folder will remove the tabs inside it.", bundle: #bundle,
+    localized: "Deleting this folder removes the tabs inside it.", bundle: #bundle,
     comment: "Message of the dialog that confirms deleting a folder with tabs.")
   static let folderDeletionButton = String(
     localized: "Delete Folder", bundle: #bundle,

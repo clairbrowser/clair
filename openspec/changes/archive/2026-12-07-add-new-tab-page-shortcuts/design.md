@@ -67,13 +67,13 @@ A pure function takes the page's size and returns what fits and each frame, in w
 
 | Piece | Value |
 |---|---|
-| Logo | 72 pt square, `logo-mono.svg` as a template image |
+| Logo | 72 pt square, as a template image: `logo-mono-tile.svg` in Light Mode, `logo-mono-large.svg` in Dark Mode |
 | Logo to list | 28 pt |
 | List | 280 pt wide: labels leading, key caps trailing |
 | Row | 22 pt high, 10 pt apart |
 | Label | 13 pt regular |
-| Key cap | 22 pt high, 22 pt wide at least, 6 pt of padding each side for a word, 5 pt continuous corners, 4 pt apart |
-| Key cap's text | 12 pt medium |
+| Key cap | 22 pt square, 5 pt continuous corners, 4 pt apart |
+| Key cap's text and symbol | 12 pt medium |
 | Margin | 24 pt on every side |
 
 - **The whole block** is 280 by 218 points and shows when the page is at least 328 by 266.
@@ -81,13 +81,18 @@ A pure function takes the page's size and returns what fits and each frame, in w
 - **Otherwise nothing shows.**
 - **The block is centred in the page's frame,** in both directions. The command bar's top, at 34% of the window, lands on or near the logo: the owner accepts the overlap, as they are separate views.
 
-Colours follow the window's appearance: the logo `tertiaryLabelColor`, the labels and the key caps' text `secondaryLabelColor`, the key caps' fill `quaternaryLabelColor`. These and the sizes are starting values. The hand check in Light and Dark Mode settles them, and the result is written here as "As built".
+Colours follow the window's appearance: the logo `tertiaryLabelColor`, the labels and the key caps' text and symbols `secondaryLabelColor`, the key caps' fill `quaternaryLabelColor`. These and the sizes are starting values. The hand check in Light and Dark Mode settles them, and the result is written here as "As built".
 
 **As built:** the sizes and colours above, unchanged after the hand check in Light and Dark Mode, at about 1,000 points and in split panes. The list is 280 points wide unless a row's label and key caps, with 16 points between them, need more, as a translation may: the list and the block then widen, so a row is never clipped or squeezed, and the whole block needs that much more room. A split pane is never narrower than 210 points (`SplitLogic.minimumPageWidth`), and Chromium keeps a page beside docked DevTools at least 150 points wide (measured), so both show the logo alone at their narrowest; nothing shows only in a page that is smaller some other way.
 
 ### D5. Its own key cap
 
-The key cap is a small drawing type in `NewTabPageView.swift`: a filled rounded rectangle with centred text. It isn't the tooltip's `KeyCap`, which is SwiftUI, tinted with the accent colour and raised, nor the dialogs' `DialogKeyCap`.
+The key cap is a small drawing type in `NewTabPageView.swift`: a filled rounded square with a centred SF Symbol or letter. It isn't the tooltip's `KeyCap`, which is SwiftUI, tinted with the accent colour and raised, nor the dialogs' `DialogKeyCap`.
+
+Every cap is 22 points square, so the caps of the four rows line up in columns from the list's trailing edge. The words Tab and Click don't fit a square cap, so every key but a letter is an SF Symbol, drawn at the letters' size and weight and filled with their colour: `command`, `control`, `shift` and `option` for the modifiers, `arrow.right.to.line` for Tab, and `pointer.arrow.rays` for Click. `pointer.arrow.rays` is new in macOS 26, so macOS 15 draws `cursorarrow.rays`. L and C stay letters. VoiceOver still reads each key as its mark or word (D7).
+
+- **Alternative: text glyphs for the modifiers** (⌘ ⌃ ⇧ ⌥ in the system font) beside the two symbols. The owner chose symbols for every non-letter key, so the caps read as one set.
+- **Alternative: caps as wide as their text.** "Tab" and "Click" made their caps wider than the rest, and the rows' caps didn't line up.
 
 `migrate-window-to-appkit` adds an AppKit `KeyCapView` for the tooltip in its phase 2. If that has merged when this is built, use it with a neutral style if it takes one cleanly; otherwise keep this one. Neither change waits for the other.
 
@@ -105,12 +110,19 @@ The view is an accessibility group with the identifier `new-tab-page`. Each row 
 
 ### D8. The logo is a bundled resource
 
-`resources/icon/logo-mono.svg` joins `ClairUI`'s resources in `native/ClairUI.xcodeproj`, read from where it is, and loads through `NSImage` with ClairUI's bundle as a template image. `ClairUI` has no asset catalog and this doesn't add one.
+`resources/icon/logo-mono-large.svg` and `resources/icon/logo-mono-tile.svg` join `ClairUI`'s resources in `native/ClairUI.xcodeproj`, read from where they are, and load through `NSImage` with ClairUI's bundle as template images. `ClairUI` has no asset catalog and this doesn't add one.
 
-- **Alternative: the app's icon in grey.** It is the colour cabbit on its tile, not the single-colour mark.
+The file is the app icon's most detailed drawing, `large`, in one colour and without its tile, which `resources/icon/make_icon.py` writes from the same geometry as the colour drawings. Its outline is the body, the paws, the head, the ears and the whiskers' tips past the cheeks. Its details are cut out of it with an SVG mask: the ears' insides, the forehead stripes, the eyes with their highlights left in, the nose, the mouth, the whiskers across the cheeks, the toes, a thin gap where the chin meets the body, and a gap in the body around each paw, which keeps its whole outline. The tile's bottom edge still cuts the body and the paws flat.
+
+`logo-mono-tile.svg` is the same mark the other way round: the tile in one colour, with the character cut out of it, so the fur shows the page and the details stay in the tile's colour. That reads as the colour icon does, light fur with dark features. Light Mode shows the tile and Dark Mode the cabbit alone: on a dark page, the cut-out fur would be dark, and the tile a heavy grey block. The owner chose each mode's better look over one logo for both. `NewTabPageView` picks the image from its effective appearance and again whenever that changes.
+
+- **Alternative: the tile in both modes.** In Dark Mode the fur shows the dark page, so the cabbit reads as dark on a grey block, the current look with a heavier frame.
+- **Alternative: `logo-mono.svg`,** the head and ears alone with the eyes cut out. The first build used it; the owner chose the detailed drawing.
+- **Alternative: `logo-large.svg`,** the same drawing in colour on its tile. Tried, and the owner wanted it in one colour, like the rest of the page.
+- **Alternative: a second colour for the cut-out fur,** to keep it light in Dark Mode. The logo would no longer be one colour.
 - **Alternative: the path written into Swift.** A second copy of the drawing to keep in step.
 
-**As built:** the project lists the file as `../resources/icon/logo-mono.svg` in the `ClairUI/resources` phase. `NSImage` loads the SVG on CI's runner and on macOS 27, so no PDF is bundled.
+**As built:** the project lists the files as `../resources/icon/logo-mono-large.svg` and `../resources/icon/logo-mono-tile.svg` in the `ClairUI/resources` phase. `NSImage` loads both SVGs, their masks included, on CI's runner and on macOS 27, so no PDF is bundled. Unit tests check that the cabbit's eye is cut out and its fur isn't, that in the tile it's the other way round, and that the view switches between them with its appearance.
 
 ## Risks / Trade-offs
 

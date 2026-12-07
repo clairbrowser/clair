@@ -8,13 +8,17 @@
     "development": "en",
     "supported": [
       "Base",
+      "fr",
+      "es",
+      "de",
     ],
   },
   "files": [
     { "path": "ClairHost.h" },
     { "path": "module.modulemap" },
     { "kind": "folder", "path": "ClairUI", "target-membership": [ "ClairUI" ] },
-    { "path": "../resources/icon/logo-mono.svg", "target-membership": [ "ClairUI/resources" ] },
+    { "path": "../resources/icon/logo-mono-large.svg", "target-membership": [ "ClairUI/resources" ] },
+    { "path": "../resources/icon/logo-mono-tile.svg", "target-membership": [ "ClairUI/resources" ] },
     { "kind": "folder", "path": "ClairUITests", "opaque-folders": [ "Fixtures" ], "target-membership": [ "ClairUITests" ] },
     {
       "kind": "group",

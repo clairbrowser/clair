@@ -206,8 +206,8 @@ enum SpacesLogic {
     String(
       localized: """
         Each Profile has different browser data, so your “\(spaceName)” Space might look a little different! \
-        For example, you might get logged out of some websites or need to re-install an extension. \
-        Its tabs will reload. This action cannot be undone.
+        For example, some websites might log you out, or you might need to reinstall an extension. \
+        Its tabs reload. You can't undo this action.
         """,
       bundle: #bundle,
       comment: "Message of the dialog that confirms a Space's new profile. The placeholder is the Space's name.")
@@ -275,21 +275,21 @@ enum SpacesLogic {
     switch (tabCount, folderCount) {
     case (_, 0):
       String(
-        localized: "Its \(tabCount) tabs will close.", bundle: #bundle,
+        localized: "Deleting it closes its \(tabCount) tabs.", bundle: #bundle,
         comment: """
           Message of the dialog that confirms deleting a Space, for a Space with tabs and no folders. The \
           placeholder is the number of its tabs.
           """)
     case (0, _):
       String(
-        localized: "Its \(folderCount) folders will be removed.", bundle: #bundle,
+        localized: "Deleting it removes its \(folderCount) folders.", bundle: #bundle,
         comment: """
           Message of the dialog that confirms deleting a Space, for a Space with folders and no tabs. The \
           placeholder is the number of its folders.
           """)
     default:
       String(
-        localized: "Its \(tabCount) tabs will close, and its \(folderCount) folders will be removed.",
+        localized: "Deleting it closes its \(tabCount) tabs and removes its \(folderCount) folders.",
         bundle: #bundle,
         comment: """
           Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The \

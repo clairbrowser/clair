@@ -8,14 +8,123 @@ import Testing
 
 @testable import ClairUI
 
-/// The mono logo, bundled from resources/icon/ (add-new-tab-page-shortcuts D8).
+/// The detailed one-colour logos, bundled from resources/icon/
+/// (add-new-tab-page-shortcuts D8): the cabbit alone for Dark Mode, cut out
+/// of its tile for Light Mode.
 @MainActor
 struct NewTabPageLogoTests {
-  @Test func loadsAsASquareTemplate() throws {
-    let image = try #require(NewTabPageView.logoImage)
-    #expect(image.isTemplate)
-    #expect(image.size.width > 0)
-    #expect(image.size.width == image.size.height)
+  @Test func bothLoadAsSquareTemplates() throws {
+    for image in [NewTabPageView.logoImage, NewTabPageView.tiledLogoImage] {
+      let image = try #require(image)
+      #expect(image.isTemplate)
+      #expect(image.size.width > 0)
+      #expect(image.size.width == image.size.height)
+    }
+    #expect(NewTabPageView.logoImage !== NewTabPageView.tiledLogoImage)
+  }
+
+  @Test func eachAppearanceHasItsLogo() throws {
+    let light = try #require(NSAppearance(named: .aqua))
+    let dark = try #require(NSAppearance(named: .darkAqua))
+    #expect(NewTabPageView.logoImage(for: light) === NewTabPageView.tiledLogoImage)
+    #expect(NewTabPageView.logoImage(for: dark) === NewTabPageView.logoImage)
+  }
+
+  @Test func theViewFollowsItsAppearance() {
+    let view = NewTabPageView()
+    view.appearance = NSAppearance(named: .darkAqua)
+    #expect(view.logoView.image === NewTabPageView.logoImage)
+    view.appearance = NSAppearance(named: .aqua)
+    #expect(view.logoView.image === NewTabPageView.tiledLogoImage)
+    view.appearance = NSAppearance(named: .darkAqua)
+    #expect(view.logoView.image === NewTabPageView.logoImage)
+    #expect(view.logoView.contentTintColor == NewTabPageColors.logo)
+  }
+
+  /// The details are cut out of the cabbit alone: the middle of an eye is
+  /// clear, and the fur below it is not.
+  @Test func theCabbitsEyesAreCutOut() throws {
+    let rep = try Self.render(#require(NewTabPageView.logoImage))
+    let box = (x: 113.56, y: 142.44, side: 796.88)
+    #expect(Self.alpha(rep, box, 402, 644) < 0.1)
+    #expect(Self.alpha(rep, box, 402, 720) > 0.9)
+  }
+
+  /// In the tile it's the other way round: the eye is the tile's colour, and
+  /// the fur below it is clear.
+  @Test func theTilesCabbitIsCutOut() throws {
+    let rep = try Self.render(#require(NewTabPageView.tiledLogoImage))
+    let box = (x: 100.0, y: 100.0, side: 824.0)
+    #expect(Self.alpha(rep, box, 402, 644) > 0.9)
+    #expect(Self.alpha(rep, box, 402, 720) < 0.1)
+    // A corner of the tile, clear of the cabbit's ears.
+    #expect(Self.alpha(rep, box, 140, 300) > 0.9)
+  }
+
+  static let side = 256
+
+  static func render(_ image: NSImage) throws -> NSBitmapImageRep {
+    let rep = try #require(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    NSGraphicsContext.restoreGraphicsState()
+    return rep
+  }
+
+  /// The alpha at a point on make_icon.py's 1024 px canvas, in a rendering of
+  /// an SVG whose view box is `box`.
+  static func alpha(
+    _ rep: NSBitmapImageRep, _ box: (x: Double, y: Double, side: Double), _ x: Double, _ y: Double
+  ) -> CGFloat {
+    let scale = Double(side) / box.side
+    let pixel = (x: Int(((x - box.x) * scale).rounded()), y: Int(((y - box.y) * scale).rounded()))
+    return rep.colorAt(x: pixel.x, y: pixel.y)?.alphaComponent ?? -1
+  }
+}
+
+/// The key caps (D5): one size for every key, a symbol for each modifier, Tab
+/// and the click, and the letter itself for L and C.
+@MainActor
+struct NewTabKeyCapTests {
+  @Test func everyCapIsTheSameSquare() {
+    #expect(NewTabKeyCap.side == 22)
+    #expect(NewTabKeyCap.width(ofKeys: 1) == 22)
+    #expect(NewTabKeyCap.width(ofKeys: 2) == 48)
+    #expect(NewTabKeyCap.width(ofKeys: 3) == 74)
+    #expect(NewTabKeyCap.width(ofKeys: 0) == 0)
+  }
+
+  @Test func theKeysOfEachRow() {
+    #expect(NewTabPageShortcut.all.map { $0.keys.map(\.symbols) } == [
+      [["command"], []],
+      [["control"], ["arrow.right.to.line"]],
+      [["shift"], ["command"], []],
+      [["option"], ["pointer.arrow.rays", "cursorarrow.rays"]],
+    ])
+  }
+
+  /// Every key but a letter finds a symbol on this macOS, and every symbol
+  /// fits its cap.
+  @Test func everySymbolLoadsAndFits() throws {
+    for key in NewTabPageShortcut.all.flatMap(\.keys) {
+      if key.symbols.isEmpty {
+        #expect(NewTabKeyCap.symbol(for: key) == nil)
+        continue
+      }
+      let image = try #require(NewTabKeyCap.symbol(for: key), "\(key.text)")
+      #expect(image.size.width <= NewTabKeyCap.side - 4, "\(key.text)")
+      #expect(image.size.height <= NewTabKeyCap.side - 4, "\(key.text)")
+    }
+  }
+
+  /// The caps of the rows line up from the list's trailing edge.
+  @Test func theRowsCapsLineUp() {
+    let widths = NewTabPageShortcut.all.map { NewTabKeyCap.width(ofKeys: $0.keys.count) }
+    #expect(widths == [48, 48, 74, 48])
   }
 }
 
