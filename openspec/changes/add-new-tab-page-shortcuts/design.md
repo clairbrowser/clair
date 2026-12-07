@@ -67,7 +67,7 @@ A pure function takes the page's size and returns what fits and each frame, in w
 
 | Piece | Value |
 |---|---|
-| Logo | 72 pt square, `logo-large.svg` in colour |
+| Logo | 72 pt square, `logo-mono-large.svg` as a template image |
 | Logo to list | 28 pt |
 | List | 280 pt wide: labels leading, key caps trailing |
 | Row | 22 pt high, 10 pt apart |
@@ -81,7 +81,7 @@ A pure function takes the page's size and returns what fits and each frame, in w
 - **Otherwise nothing shows.**
 - **The block is centred in the page's frame,** in both directions. The command bar's top, at 34% of the window, lands on or near the logo: the owner accepts the overlap, as they are separate views.
 
-Colours follow the window's appearance: the labels and the key caps' text and symbols `secondaryLabelColor`, the key caps' fill `quaternaryLabelColor`. The logo is in its own colours. These and the sizes are starting values. The hand check in Light and Dark Mode settles them, and the result is written here as "As built".
+Colours follow the window's appearance: the logo `tertiaryLabelColor`, the labels and the key caps' text and symbols `secondaryLabelColor`, the key caps' fill `quaternaryLabelColor`. These and the sizes are starting values. The hand check in Light and Dark Mode settles them, and the result is written here as "As built".
 
 **As built:** the sizes and colours above, unchanged after the hand check in Light and Dark Mode, at about 1,000 points and in split panes. The list is 280 points wide unless a row's label and key caps, with 16 points between them, need more, as a translation may: the list and the block then widen, so a row is never clipped or squeezed, and the whole block needs that much more room. A split pane is never narrower than 210 points (`SplitLogic.minimumPageWidth`), and Chromium keeps a page beside docked DevTools at least 150 points wide (measured), so both show the logo alone at their narrowest; nothing shows only in a page that is smaller some other way.
 
@@ -110,13 +110,15 @@ The view is an accessibility group with the identifier `new-tab-page`. Each row 
 
 ### D8. The logo is a bundled resource
 
-`resources/icon/logo-large.svg`, the cabbit in colour on its tile in its most detailed drawing (whiskers, toe lines and two highlights in each eye), joins `ClairUI`'s resources in `native/ClairUI.xcodeproj`, read from where it is, and loads through `NSImage` from ClairUI's bundle. `ClairUI` has no asset catalog and this doesn't add one.
+`resources/icon/logo-mono-large.svg` joins `ClairUI`'s resources in `native/ClairUI.xcodeproj`, read from where it is, and loads through `NSImage` with ClairUI's bundle as a template image. `ClairUI` has no asset catalog and this doesn't add one.
 
-- **Alternative: `logo-mono.svg` as a grey template image.** The first build used it; the owner chose the detailed colour logo instead.
-- **Alternative: the app's icon.** It shows the same drawing, but the unit tests' host has another icon, and the app icon is a set of PNGs where the SVG is one file at any size.
+The file is the app icon's most detailed drawing, `large`, in one colour and without its tile, which `resources/icon/make_icon.py` writes from the same geometry as the colour drawings. Its outline is the body, the paws, the head, the ears and the whiskers' tips past the cheeks. Its details are cut out of it with an SVG mask: the ears' insides, the forehead stripes, the eyes with their highlights left in, the nose, the mouth, the whiskers across the cheeks, the toes, and thin gaps where the chin and the paws meet the body. The tile's bottom edge still cuts the body and the paws flat.
+
+- **Alternative: `logo-mono.svg`,** the head and ears alone with the eyes cut out. The first build used it; the owner chose the detailed drawing.
+- **Alternative: `logo-large.svg`,** the same drawing in colour on its tile. Tried, and the owner wanted it in one colour, like the rest of the page.
 - **Alternative: the path written into Swift.** A second copy of the drawing to keep in step.
 
-**As built:** the project lists the file as `../resources/icon/logo-large.svg` in the `ClairUI/resources` phase. `NSImage` loads the SVG, with its gradients and shadows, on CI's runner and on macOS 27, so no PDF is bundled.
+**As built:** the project lists the file as `../resources/icon/logo-mono-large.svg` in the `ClairUI/resources` phase. `NSImage` loads the SVG, its mask included, on CI's runner and on macOS 27, so no PDF is bundled. A unit test checks that an eye is cut out and the fur below it isn't.
 
 ## Risks / Trade-offs
 

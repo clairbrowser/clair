@@ -6,7 +6,7 @@ A new tab page shows Chromium's grid of most-visited sites, the one part of the 
 
 ## What Changes
 
-- **A new tab page shows Clair's logo, the cabbit in colour on its tile, and four keyboard shortcuts** below it, each as a label with its keys drawn as key caps of one size:
+- **A new tab page shows Clair's logo, the cabbit's detailed drawing in grey, and four keyboard shortcuts** below it, each as a label with its keys drawn as key caps of one size:
   - Open Location Bar: ⌘ L
   - Switch to a Recent Tab: ⌃ Tab
   - Copy Page URL: ⇧ ⌘ C

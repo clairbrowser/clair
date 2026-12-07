@@ -205,23 +205,27 @@ enum NewTabKeyCap {
 
 /// The new tab page's colours (D4), which follow the window's appearance.
 enum NewTabPageColors {
+  static var logo: NSColor { .tertiaryLabelColor }
   static var text: NSColor { .secondaryLabelColor }
   static var keyCapFill: NSColor { .quaternaryLabelColor }
 }
 
 /// Clair's new tab page, over a new tab page's empty web page (D2): the
-/// logo and the shortcuts below it, centred. It draws no background: the
+/// grey logo and the shortcuts below it, centred. It draws no background: the
 /// page beneath is the card's own colour (empty-new-tab-page.patch), and
 /// covering a page's view with an opaque fill stops docked DevTools from
 /// painting. It takes no events: presses, right-clicks and scrolls reach the
 /// page beneath, which keeps the keyboard.
 final class NewTabPageView: NSView {
-  /// `logo-large.svg` from ClairUI's bundle: the cabbit in colour on its
-  /// tile, in its most detailed drawing (D8).
+  /// `logo-mono-large.svg` from ClairUI's bundle: the cabbit's most detailed
+  /// drawing in one colour, as a template image (D8).
   static let logoImage: NSImage? = {
     let bundle = Bundle(for: NewTabPageView.self)
-    guard let url = bundle.url(forResource: "logo-large", withExtension: "svg") else { return nil }
-    return NSImage(contentsOf: url)
+    guard let url = bundle.url(forResource: "logo-mono-large", withExtension: "svg"),
+      let image = NSImage(contentsOf: url)
+    else { return nil }
+    image.isTemplate = true
+    return image
   }()
 
   let shortcuts: [NewTabPageShortcut]
@@ -235,6 +239,7 @@ final class NewTabPageView: NSView {
     super.init(frame: .zero)
     logoView.image = Self.logoImage
     logoView.imageScaling = .scaleProportionallyUpOrDown
+    logoView.contentTintColor = NewTabPageColors.logo
     logoView.setAccessibilityElement(false)
     addSubview(logoView)
     rowViews = shortcuts.map { NewTabPageRowView(shortcut: $0) }

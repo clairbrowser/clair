@@ -15,6 +15,7 @@ The artwork here (the icon, logos, wordmarks and their rendered and vector forms
 | `logo-large.svg`, `logo.svg`, `logo-mid.svg`, `logo-small.svg`, `logo-tiny.svg` | In-app colour logo: the "large", "dock", "mid", "small" and "tiny" drawings, cropped to the tile | `make_icon.py` |
 | `logo-mono.svg` | The one-colour mark: the head and ears, with the eyes cut out | `make_icon.py` |
 | `logo-mono-white.svg` | The one-colour mark in white, for WebUI's dark-mode logo | `make_icon.py` |
+| `logo-mono-large.svg` | The `large` drawing in one colour, without its tile: the outline of the body, paws, head, ears and the whiskers' tips, with the details cut out. The new tab page shows it as a template image | `make_icon.py` |
 | `vector_icons/` | Chromium `.icon` vector icons, at the same paths as Chromium's | `make_icon.py` |
 | `webui-product-icon.svg` | The one-colour mark on a 24 px canvas, for WebUI's inline `chrome-product` icon | `make_icon.py` |
 | `make_wordmark.py` | Writes the wordmark: the colour logo plus "Clair" in Albert Sans, as outlines | hand |

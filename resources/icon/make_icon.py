@@ -19,6 +19,8 @@ Writes, relative to resources/icon/:
     logo-tiny.svg
   logo-mono.svg, logo-mono-white.svg     one-colour logo and WebUI's dark-mode logo: the
                                            head and ears as a silhouette, the eyes cut out
+  logo-mono-large.svg                    the large drawing in one colour, without its tile:
+                                           its details cut out, for the new tab page
   webui-product-icon.svg                 WebUI's inline chrome-product icon
   vector_icons/<chromium path>.icon      Chromium vector icons
 
@@ -302,15 +304,60 @@ def both(svg):
     return svg + '<g transform="matrix(-1 0 0 1 %d 0)">%s</g>' % (2 * CX, svg)
 
 
+# The pieces of the character, on the 1024 px canvas. The head's pieces are in head
+# coordinates, which cabbit() moves up by HEAD_DY.
+HEAD_DY = -20
+BODY_D = "M372 790C338 822 320 876 316 980H708C704 876 686 822 652 790Z"
+WHISKERS = '<path d="M690 742L856 714"/><path d="M696 762L866 764"/><path d="M688 782L846 810"/>'
+WHISKER_W = 6
+PAW = dict(cx=646, cy=886, rx=70, ry=50)
+TOES = '<path d="M626 892V916"/><path d="M666 892V916"/>'
+TOE_W = 7
+NOSE_Y = 728
+
+
+def stripe_paths(w):
+    """The three forehead stripes, `w` px wide at the top: the centre one and the right one."""
+    centre = f'<path d="M{CX - w} 420H{CX + w}Q{CX + w * 0.7:.1f} 505 {CX} 552Q{CX - w * 0.7:.1f} 505 {CX - w} 420Z"/>'
+    side = (f'<path transform="rotate(-13 580 440)" d="M{580 - w} 420H{580 + w}'
+            f'Q{580 + w * 0.7:.1f} 492 580 532Q{580 - w * 0.7:.1f} 492 {580 - w} 420Z"/>')
+    return centre, side
+
+
+def highlight_circles(eye, eye_dx, highlights):
+    """The eyes' highlights, lit from the top left: (x, y, r, opacity) each."""
+    rx, ry = eye
+    out = []
+    for x in (CX - eye_dx, CX + eye_dx) if highlights else ():
+        out.append((f"{x - rx * 0.30:.1f}", f"{EYE_Y - ry * 0.36:.1f}", f"{rx * 0.32:.1f}", None))
+        if highlights > 1:
+            out.append((f"{x + rx * 0.34:.1f}", f"{EYE_Y + ry * 0.38:.1f}", f"{rx * 0.15:.1f}", "0.85"))
+    return out
+
+
+def nose_d(s):
+    ny = NOSE_Y
+    return (f'M{CX - 20 * s:.1f} {ny - 10 * s:.1f}Q{CX} {ny - 17 * s:.1f} {CX + 20 * s:.1f} {ny - 10 * s:.1f}'
+            f'Q{CX + 17 * s:.1f} {ny + 6 * s:.1f} {CX} {ny + 13 * s:.1f}Q{CX - 17 * s:.1f} {ny + 6 * s:.1f} {CX - 20 * s:.1f} {ny - 10 * s:.1f}Z')
+
+
+def mouth_paths(s):
+    """The mouth's three strokes, under a nose of scale `s`."""
+    my = NOSE_Y + 13 * s
+    return (f'<path d="M{CX} {my:.1f}V{my + 12:.1f}"/>'
+            f'<path d="M{CX} {my + 12:.1f}C{CX + 6} {my + 34:.1f} {CX + 34} {my + 36:.1f} {CX + 42} {my + 16:.1f}"/>'
+            f'<path d="M{CX} {my + 12:.1f}C{CX - 6} {my + 34:.1f} {CX - 34} {my + 36:.1f} {CX - 42} {my + 16:.1f}"/>')
+
+
 def cabbit(*, ear_w=1.0, inner_ear=True, tufts=2, stripes=True, stripe_w=15, whiskers=False, body=True, toes=True,
            eye=(42, 50), eye_dx=110, highlights=2, mouth=True, mouth_w=8, nose_scale=1.0, grow=1.0, dy=0):
     """The character on the 1024 px canvas. `grow` and `dy` enlarge and move it about the canvas centre."""
-    head_dy = -20    # the head and ears sit this far above where their coordinates put them
+    head_dy = HEAD_DY    # the head and ears sit this far above where their coordinates put them
     back, head_parts, front = [], [], []
 
     # A cat's body, standing: it starts under the chin and runs off the bottom of the tile.
     if body:
-        back.append('<path fill="url(#bodyfur)" d="M372 790C338 822 320 876 316 980H708C704 876 686 822 652 790Z"/>')
+        back.append('<path fill="url(#bodyfur)" d="%s"/>' % BODY_D)
 
     head = svg_d(head_outline(tufts), 1)
 
@@ -327,43 +374,32 @@ def cabbit(*, ear_w=1.0, inner_ear=True, tufts=2, stripes=True, stripe_w=15, whi
 
     # Three tabby stripes on the forehead.
     if stripes:
-        w = stripe_w
-        centre = f'<path d="M{CX - w} 420H{CX + w}Q{CX + w * 0.7:.1f} 505 {CX} 552Q{CX - w * 0.7:.1f} 505 {CX - w} 420Z"/>'
-        side = (f'<path transform="rotate(-13 580 440)" d="M{580 - w} 420H{580 + w}'
-                f'Q{580 + w * 0.7:.1f} 492 580 532Q{580 - w * 0.7:.1f} 492 {580 - w} 420Z"/>')
+        centre, side = stripe_paths(stripe_w)
         head_parts.append(f'<g clip-path="url(#head)" fill="{STRIPE}">{centre}{both(side)}</g>')
 
     # Eyes. The light comes from the top left for both, so the highlights aren't mirrored.
     rx, ry = eye
     head_parts.append(both(f'<ellipse cx="{CX + eye_dx}" cy="{EYE_Y}" rx="{rx}" ry="{ry}" fill="{PLUM}"/>'))
-    for x in (CX - eye_dx, CX + eye_dx) if highlights else ():
-        head_parts.append(f'<circle cx="{x - rx * 0.30:.1f}" cy="{EYE_Y - ry * 0.36:.1f}" r="{rx * 0.32:.1f}" fill="#fff"/>')
-        if highlights > 1:
-            head_parts.append(f'<circle cx="{x + rx * 0.34:.1f}" cy="{EYE_Y + ry * 0.38:.1f}" r="{rx * 0.15:.1f}" '
-                              f'fill="#fff" opacity="0.85"/>')
+    for x, y, r, opacity in highlight_circles(eye, eye_dx, highlights):
+        head_parts.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff"' +
+                          (f' opacity="{opacity}"/>' if opacity else '/>'))
 
-    ny, s = 728, nose_scale
+    s = nose_scale
     if s:
-        head_parts.append(
-            f'<path fill="{NOSE}" d="M{CX - 20 * s:.1f} {ny - 10 * s:.1f}Q{CX} {ny - 17 * s:.1f} {CX + 20 * s:.1f} {ny - 10 * s:.1f}'
-            f'Q{CX + 17 * s:.1f} {ny + 6 * s:.1f} {CX} {ny + 13 * s:.1f}Q{CX - 17 * s:.1f} {ny + 6 * s:.1f} {CX - 20 * s:.1f} {ny - 10 * s:.1f}Z"/>')
+        head_parts.append(f'<path fill="{NOSE}" d="{nose_d(s)}"/>')
     if mouth:
-        my = ny + 13 * s
         head_parts.append(
             f'<g fill="none" stroke="{PLUM}" stroke-width="{mouth_w}" stroke-linecap="round" stroke-linejoin="round">'
-            f'<path d="M{CX} {my:.1f}V{my + 12:.1f}"/>'
-            f'<path d="M{CX} {my + 12:.1f}C{CX + 6} {my + 34:.1f} {CX + 34} {my + 36:.1f} {CX + 42} {my + 16:.1f}"/>'
-            f'<path d="M{CX} {my + 12:.1f}C{CX - 6} {my + 34:.1f} {CX - 34} {my + 36:.1f} {CX - 42} {my + 16:.1f}"/></g>')
+            f'{mouth_paths(s)}</g>')
     if whiskers:
-        w = '<path d="M690 742L856 714"/><path d="M696 762L866 764"/><path d="M688 782L846 810"/>'
-        head_parts.append(f'<g fill="none" stroke="{WHISKER}" stroke-width="6" stroke-linecap="round">{both(w)}</g>')
+        head_parts.append(f'<g fill="none" stroke="{WHISKER}" stroke-width="{WHISKER_W}" stroke-linecap="round">'
+                          f'{both(WHISKERS)}</g>')
 
     # Front paws on the tile's bottom edge, which cuts their undersides flat.
     if body:
-        paw = '<ellipse cx="646" cy="886" rx="70" ry="50" fill="url(#pawfur)" filter="url(#soft)"/>'
+        paw = '<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}"'.format(**PAW) + ' fill="url(#pawfur)" filter="url(#soft)"/>'
         if toes:
-            paw += (f'<g fill="none" stroke="{TOE}" stroke-width="7" stroke-linecap="round">'
-                    '<path d="M626 892V916"/><path d="M666 892V916"/></g>')
+            paw += (f'<g fill="none" stroke="{TOE}" stroke-width="{TOE_W}" stroke-linecap="round">{TOES}</g>')
         front.append(both(paw))
 
     inner = "".join(back) + f'<g transform="translate(0 {head_dy})">{"".join(head_parts)}</g>' + "".join(front)
@@ -439,6 +475,73 @@ def mono_svg(size, fill, colour):
     d = "".join(svg_d(shape) for shape in silhouette(size, fill))
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">\n'
             '  <path fill="%s" d="%s"/>\n</svg>\n' % (size, size, size, size, colour, d))
+
+
+# The one-colour large mark: the "large" drawing's character in one colour, without its
+# tile. Its outline is the body, the paws, the head, the ears and the whiskers that
+# reach past the cheeks; its details are cut out of it: the ears' insides, the
+# stripes, the eyes (with their highlights left in), the nose, the mouth, the
+# whiskers across the cheeks, the toes, and thin gaps where the chin and the paws
+# meet the body. The tile's bottom edge still cuts the body and the paws flat.
+MONO_GAP = 12
+
+
+def mono_large_svg(size, colour):
+    large = dict(DRAWINGS["large"])
+    eye, eye_dx, highlights = large.get("eye", (42, 50)), large.get("eye_dx", 110), large.get("highlights", 2)
+    stripe_w, mouth_w = large.get("stripe_w", 15), large.get("mouth_w", 8)
+    head = svg_d(head_outline(2), 1)
+    ear_t, ear_m = ear_placing(1.0)
+    paw = '<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}"/>'.format(**PAW)
+    centre, side = stripe_paths(stripe_w)
+    rx, ry = eye
+    head_up = f'transform="translate(0 {HEAD_DY})"'
+    round_stroke = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
+
+    # The frame: the character's outline, which ends at the tile's bottom edge, in a
+    # square with a little room around it.
+    ear = moved(EAR_OUTLINE, ear_m)
+    left, top, right, _ = bounds([cubics(head_outline(2)), ear, mirrored(ear)])
+    top += HEAD_DY
+    left = min(left, 2 * CX - 866 - WHISKER_W / 2)
+    right = max(right, 866 + WHISKER_W / 2)
+    bottom = TILE_INSET + TILE_SIDE
+    side_len = max(right - left, bottom - top) * 1.04
+    box = (CX - side_len / 2, (top + bottom) / 2 - side_len / 2, side_len, side_len)
+
+    cut = "".join([
+        '<rect x="0" y="0" width="1024" height="1024" fill="#fff"/>',
+        f'<g {head_up}>',
+        both(f'<path transform="{ear_t}" fill="#000" d="{EAR_PINK}"/>'),
+        f'<g clip-path="url(#mono-head)" fill="#000">{centre}{both(side)}</g>',
+        both(f'<ellipse cx="{CX + eye_dx}" cy="{EYE_Y}" rx="{rx}" ry="{ry}" fill="#000"/>'),
+        "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff"/>' for x, y, r, _ in highlight_circles(eye, eye_dx, highlights)),
+        f'<path fill="#000" d="{nose_d(1.0)}"/>',
+        f'<g {round_stroke} stroke="#000" stroke-width="{mouth_w}">{mouth_paths(1.0)}</g>',
+        f'<g clip-path="url(#mono-head)" {round_stroke} stroke="#000" stroke-width="{WHISKER_W}">{both(WHISKERS)}</g>',
+        '</g>',
+        f'<g clip-path="url(#mono-body)"><path {head_up} fill="none" stroke="#000" stroke-width="{MONO_GAP}" d="{head}"/></g>',
+        f'<g clip-path="url(#mono-body)" fill="none" stroke="#000" stroke-width="{MONO_GAP}">{both(paw)}</g>',
+        f'<g {round_stroke} stroke="#000" stroke-width="{TOE_W}">{both(TOES)}</g>',
+    ])
+    shape = "".join([
+        f'<path d="{BODY_D}"/>',
+        both(paw),
+        f'<g {head_up}>',
+        f'<path d="{head}"/>',
+        both(f'<path transform="{ear_t}" d="{svg_d(EAR_OUTLINE)}"/>'),
+        f'<g {round_stroke} stroke="{colour}" stroke-width="{WHISKER_W}">{both(WHISKERS)}</g>',
+        '</g>',
+    ])
+    defs = "".join([
+        f'<clipPath id="mono-tile">{TILE}</clipPath>',
+        f'<clipPath id="mono-head"><path d="{head}"/></clipPath>',
+        f'<clipPath id="mono-body"><path d="{BODY_D}"/></clipPath>',
+        f'<mask id="mono-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">{cut}</mask>',
+    ])
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%s">'
+            '<defs>%s</defs><g clip-path="url(#mono-tile)"><g mask="url(#mono-cut)" fill="%s">%s</g></g></svg>\n'
+            % (size, size, " ".join(num(v, 2) for v in box), defs, colour, shape))
 
 
 def icon_file(sizes, coloured):
@@ -526,6 +629,7 @@ def main(argv):
 
     write(os.path.join(HERE, "logo-mono.svg"), mono_svg(256, 0.94, MONO))
     write(os.path.join(HERE, "logo-mono-white.svg"), mono_svg(256, 0.94, MONO_WHITE))
+    write(os.path.join(HERE, "logo-mono-large.svg"), mono_large_svg(256, MONO))
     # WebUI's inline chrome-product icons, drawn at 20 and 24 px like the 24 px .icon files.
     write(os.path.join(HERE, "webui-product-icon.svg"), mono_svg(24, 0.92, MONO))
 

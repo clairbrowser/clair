@@ -7,11 +7,11 @@ Defines what a new tab page shows in a native browser window: Clair's logo and a
 ## ADDED Requirements
 
 ### Requirement: A new tab page shows the logo and shortcuts
-In a regular profile's native window, a new tab page SHALL show Clair's logo, the cabbit in colour on its tile in its most detailed drawing, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
+In a regular profile's native window, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, without its tile, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
 
 #### Scenario: A new window
 - **WHEN** the user opens a new window and presses Esc to close the command bar
-- **THEN** the page shows the colour logo with the shortcuts below it, centred, and nothing else
+- **THEN** the page shows the grey logo with the shortcuts below it, centred, and nothing else
 
 #### Scenario: A profile with history
 - **WHEN** the user has visited `https://example.com/` many times and opens a new window
@@ -19,7 +19,7 @@ In a regular profile's native window, a new tab page SHALL show Clair's logo, th
 
 #### Scenario: Dark Mode
 - **WHEN** the system is in Dark Mode and the window shows a new tab page
-- **THEN** the page's background is dark, the logo is in colour, and the shortcuts are grey on it
+- **THEN** the page's background is dark, and the logo and the shortcuts are grey on it
 
 ### Requirement: The shortcuts listed
 The list SHALL hold four rows in this order, each a label with its keys, every key drawn as its own key cap: "Open Location Bar" with ⌘ and L; "Switch to a Recent Tab" with ⌃ and Tab; "Copy Page URL" with ⇧, ⌘ and C; "Open Link in Split View" with ⌥ and Click. The labels, and the words Tab and Click that VoiceOver reads, SHALL be in Clair's language. The list SHALL be the same in every window and Space.

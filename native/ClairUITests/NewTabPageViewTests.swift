@@ -8,21 +8,48 @@ import Testing
 
 @testable import ClairUI
 
-/// The detailed colour logo, bundled from resources/icon/
+/// The detailed one-colour logo, bundled from resources/icon/
 /// (add-new-tab-page-shortcuts D8).
 @MainActor
 struct NewTabPageLogoTests {
-  @Test func loadsInColourAndSquare() throws {
+  @Test func loadsAsASquareTemplate() throws {
     let image = try #require(NewTabPageView.logoImage)
-    #expect(!image.isTemplate)
+    #expect(image.isTemplate)
     #expect(image.size.width > 0)
     #expect(image.size.width == image.size.height)
   }
 
-  @Test func theViewShowsItUntinted() {
+  @Test func theViewTintsItGrey() {
     let view = NewTabPageView()
     #expect(view.logoView.image === NewTabPageView.logoImage)
-    #expect(view.logoView.contentTintColor == nil)
+    #expect(view.logoView.contentTintColor == NewTabPageColors.logo)
+  }
+
+  /// The details are cut out of the mark: the middle of an eye is clear, and
+  /// the fur below it is not.
+  @Test func theEyesAreCutOut() throws {
+    let image = try #require(NewTabPageView.logoImage)
+    let side = 256
+    let rep = try #require(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    NSGraphicsContext.restoreGraphicsState()
+    func alpha(_ x: Int, _ y: Int) -> CGFloat { rep.colorAt(x: x, y: y)?.alphaComponent ?? -1 }
+    // The left eye's centre, clear of its highlights, and the fur below it.
+    #expect(alpha(Self.pixel(402, 644).x, Self.pixel(402, 644).y) < 0.1)
+    #expect(alpha(Self.pixel(402, 720).x, Self.pixel(402, 720).y) > 0.9)
+  }
+
+  /// A point on make_icon.py's 1024 px canvas, in the 256 px rendering of
+  /// logo-mono-large.svg's view box, counted from the top left.
+  static func pixel(_ x: Double, _ y: Double) -> (x: Int, y: Int) {
+    let box = (x: 113.56, y: 142.44, side: 796.88)
+    let scale = 256 / box.side
+    return (Int(((x - box.x) * scale).rounded()), Int(((y - box.y) * scale).rounded()))
   }
 }
 
