@@ -20,7 +20,9 @@ Writes, relative to resources/icon/:
   logo-mono.svg, logo-mono-white.svg     one-colour logo and WebUI's dark-mode logo: the
                                            head and ears as a silhouette, the eyes cut out
   logo-mono-large.svg                    the large drawing in one colour, without its tile:
-                                           its details cut out, for the new tab page
+                                           its details cut out, for the new tab page in Dark Mode
+  logo-mono-tile.svg                     the same the other way round: the tile in one colour
+                                           with the character cut out, for it in Light Mode
   webui-product-icon.svg                 WebUI's inline chrome-product icon
   vector_icons/<chromium path>.icon      Chromium vector icons
 
@@ -486,7 +488,9 @@ def mono_svg(size, fill, colour):
 MONO_GAP = 12
 
 
-def mono_large_svg(size, colour):
+def mono_large_parts(colour):
+    """The one-colour large mark's definitions, its shape (masked, in `colour`, on the
+    1024 px canvas) and the square view box around it."""
     large = dict(DRAWINGS["large"])
     eye, eye_dx, highlights = large.get("eye", (42, 50)), large.get("eye_dx", 110), large.get("highlights", 2)
     stripe_w, mouth_w = large.get("stripe_w", 15), large.get("mouth_w", 8)
@@ -543,9 +547,27 @@ def mono_large_svg(size, colour):
         f'<clipPath id="mono-body"><path d="{BODY_D}"/></clipPath>',
         f'<mask id="mono-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">{cut}</mask>',
     ])
+    masked = '<g clip-path="url(#mono-tile)"><g mask="url(#mono-cut)" fill="%s">%s</g></g>' % (colour, shape)
+    return defs, masked, box
+
+
+def mono_large_svg(size, colour):
+    defs, masked, box = mono_large_parts(colour)
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%s">'
-            '<defs>%s</defs><g clip-path="url(#mono-tile)"><g mask="url(#mono-cut)" fill="%s">%s</g></g></svg>\n'
-            % (size, size, " ".join(num(v, 2) for v in box), defs, colour, shape))
+            '<defs>%s</defs>%s</svg>\n' % (size, size, " ".join(num(v, 2) for v in box), defs, masked))
+
+
+def mono_tile_svg(size, colour):
+    """The one-colour large mark the other way round: the tile in `colour`, with the
+    character cut out of it, so its details stay in the tile's colour."""
+    defs, masked, _ = mono_large_parts("#000")
+    out = ('<mask id="mono-out" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">'
+           '<rect x="0" y="0" width="1024" height="1024" fill="#fff"/>%s</mask>' % masked)
+    tile = '<rect x="%d" y="%d" width="%d" height="%d" rx="%s" fill="%s"/>' % (
+        TILE_INSET, TILE_INSET, TILE_SIDE, TILE_SIDE, TILE_RADIUS, colour)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d">'
+            '<defs>%s%s</defs><g mask="url(#mono-out)">%s</g></svg>\n'
+            % (size, size, TILE_INSET, TILE_INSET, TILE_SIDE, TILE_SIDE, defs, out, tile))
 
 
 def icon_file(sizes, coloured):
@@ -634,6 +656,7 @@ def main(argv):
     write(os.path.join(HERE, "logo-mono.svg"), mono_svg(256, 0.94, MONO))
     write(os.path.join(HERE, "logo-mono-white.svg"), mono_svg(256, 0.94, MONO_WHITE))
     write(os.path.join(HERE, "logo-mono-large.svg"), mono_large_svg(256, MONO))
+    write(os.path.join(HERE, "logo-mono-tile.svg"), mono_tile_svg(256, MONO))
     # WebUI's inline chrome-product icons, drawn at 20 and 24 px like the 24 px .icon files.
     write(os.path.join(HERE, "webui-product-icon.svg"), mono_svg(24, 0.92, MONO))
 

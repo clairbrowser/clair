@@ -8,28 +8,62 @@ import Testing
 
 @testable import ClairUI
 
-/// The detailed one-colour logo, bundled from resources/icon/
-/// (add-new-tab-page-shortcuts D8).
+/// The detailed one-colour logos, bundled from resources/icon/
+/// (add-new-tab-page-shortcuts D8): the cabbit alone for Dark Mode, cut out
+/// of its tile for Light Mode.
 @MainActor
 struct NewTabPageLogoTests {
-  @Test func loadsAsASquareTemplate() throws {
-    let image = try #require(NewTabPageView.logoImage)
-    #expect(image.isTemplate)
-    #expect(image.size.width > 0)
-    #expect(image.size.width == image.size.height)
+  @Test func bothLoadAsSquareTemplates() throws {
+    for image in [NewTabPageView.logoImage, NewTabPageView.tiledLogoImage] {
+      let image = try #require(image)
+      #expect(image.isTemplate)
+      #expect(image.size.width > 0)
+      #expect(image.size.width == image.size.height)
+    }
+    #expect(NewTabPageView.logoImage !== NewTabPageView.tiledLogoImage)
   }
 
-  @Test func theViewTintsItGrey() {
+  @Test func eachAppearanceHasItsLogo() throws {
+    let light = try #require(NSAppearance(named: .aqua))
+    let dark = try #require(NSAppearance(named: .darkAqua))
+    #expect(NewTabPageView.logoImage(for: light) === NewTabPageView.tiledLogoImage)
+    #expect(NewTabPageView.logoImage(for: dark) === NewTabPageView.logoImage)
+  }
+
+  @Test func theViewFollowsItsAppearance() {
     let view = NewTabPageView()
+    view.appearance = NSAppearance(named: .darkAqua)
+    #expect(view.logoView.image === NewTabPageView.logoImage)
+    view.appearance = NSAppearance(named: .aqua)
+    #expect(view.logoView.image === NewTabPageView.tiledLogoImage)
+    view.appearance = NSAppearance(named: .darkAqua)
     #expect(view.logoView.image === NewTabPageView.logoImage)
     #expect(view.logoView.contentTintColor == NewTabPageColors.logo)
   }
 
-  /// The details are cut out of the mark: the middle of an eye is clear, and
-  /// the fur below it is not.
-  @Test func theEyesAreCutOut() throws {
-    let image = try #require(NewTabPageView.logoImage)
-    let side = 256
+  /// The details are cut out of the cabbit alone: the middle of an eye is
+  /// clear, and the fur below it is not.
+  @Test func theCabbitsEyesAreCutOut() throws {
+    let rep = try Self.render(#require(NewTabPageView.logoImage))
+    let box = (x: 113.56, y: 142.44, side: 796.88)
+    #expect(Self.alpha(rep, box, 402, 644) < 0.1)
+    #expect(Self.alpha(rep, box, 402, 720) > 0.9)
+  }
+
+  /// In the tile it's the other way round: the eye is the tile's colour, and
+  /// the fur below it is clear.
+  @Test func theTilesCabbitIsCutOut() throws {
+    let rep = try Self.render(#require(NewTabPageView.tiledLogoImage))
+    let box = (x: 100.0, y: 100.0, side: 824.0)
+    #expect(Self.alpha(rep, box, 402, 644) > 0.9)
+    #expect(Self.alpha(rep, box, 402, 720) < 0.1)
+    // A corner of the tile, clear of the cabbit's ears.
+    #expect(Self.alpha(rep, box, 140, 300) > 0.9)
+  }
+
+  static let side = 256
+
+  static func render(_ image: NSImage) throws -> NSBitmapImageRep {
     let rep = try #require(
       NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
@@ -38,18 +72,17 @@ struct NewTabPageLogoTests {
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
     NSGraphicsContext.restoreGraphicsState()
-    func alpha(_ x: Int, _ y: Int) -> CGFloat { rep.colorAt(x: x, y: y)?.alphaComponent ?? -1 }
-    // The left eye's centre, clear of its highlights, and the fur below it.
-    #expect(alpha(Self.pixel(402, 644).x, Self.pixel(402, 644).y) < 0.1)
-    #expect(alpha(Self.pixel(402, 720).x, Self.pixel(402, 720).y) > 0.9)
+    return rep
   }
 
-  /// A point on make_icon.py's 1024 px canvas, in the 256 px rendering of
-  /// logo-mono-large.svg's view box, counted from the top left.
-  static func pixel(_ x: Double, _ y: Double) -> (x: Int, y: Int) {
-    let box = (x: 113.56, y: 142.44, side: 796.88)
-    let scale = 256 / box.side
-    return (Int(((x - box.x) * scale).rounded()), Int(((y - box.y) * scale).rounded()))
+  /// The alpha at a point on make_icon.py's 1024 px canvas, in a rendering of
+  /// an SVG whose view box is `box`.
+  static func alpha(
+    _ rep: NSBitmapImageRep, _ box: (x: Double, y: Double, side: Double), _ x: Double, _ y: Double
+  ) -> CGFloat {
+    let scale = Double(side) / box.side
+    let pixel = (x: Int(((x - box.x) * scale).rounded()), y: Int(((y - box.y) * scale).rounded()))
+    return rep.colorAt(x: pixel.x, y: pixel.y)?.alphaComponent ?? -1
   }
 }
 

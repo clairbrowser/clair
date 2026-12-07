@@ -218,15 +218,27 @@ enum NewTabPageColors {
 /// page beneath, which keeps the keyboard.
 final class NewTabPageView: NSView {
   /// `logo-mono-large.svg` from ClairUI's bundle: the cabbit's most detailed
-  /// drawing in one colour, as a template image (D8).
-  static let logoImage: NSImage? = {
+  /// drawing in one colour, as a template image. Dark Mode shows it (D8).
+  static let logoImage = templateImage(named: "logo-mono-large")
+  /// `logo-mono-tile.svg`: the same cabbit cut out of the icon's tile, so its
+  /// fur is the page's colour and its features the logo's. Light Mode shows
+  /// it (D8).
+  static let tiledLogoImage = templateImage(named: "logo-mono-tile")
+
+  private static func templateImage(named name: String) -> NSImage? {
     let bundle = Bundle(for: NewTabPageView.self)
-    guard let url = bundle.url(forResource: "logo-mono-large", withExtension: "svg"),
+    guard let url = bundle.url(forResource: name, withExtension: "svg"),
       let image = NSImage(contentsOf: url)
     else { return nil }
     image.isTemplate = true
     return image
-  }()
+  }
+
+  /// The logo for `appearance`: the cabbit alone in a dark one, in its tile in
+  /// a light one.
+  static func logoImage(for appearance: NSAppearance) -> NSImage? {
+    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? logoImage : tiledLogoImage
+  }
 
   let shortcuts: [NewTabPageShortcut]
   let logoView = NSImageView()
@@ -237,7 +249,7 @@ final class NewTabPageView: NSView {
   init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all) {
     self.shortcuts = shortcuts
     super.init(frame: .zero)
-    logoView.image = Self.logoImage
+    logoView.image = Self.logoImage(for: effectiveAppearance)
     logoView.imageScaling = .scaleProportionallyUpOrDown
     logoView.contentTintColor = NewTabPageColors.logo
     logoView.setAccessibilityElement(false)
@@ -256,6 +268,11 @@ final class NewTabPageView: NSView {
   }
 
   override var isFlipped: Bool { true }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    logoView.image = Self.logoImage(for: effectiveAppearance)
+  }
 
   /// Clicks go to the page beneath (D2).
   override func hitTest(_ point: NSPoint) -> NSView? { nil }

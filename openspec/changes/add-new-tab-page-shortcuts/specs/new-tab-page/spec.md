@@ -7,7 +7,7 @@ Defines what a new tab page shows in a native browser window: Clair's logo and a
 ## ADDED Requirements
 
 ### Requirement: A new tab page shows the logo and shortcuts
-In a regular profile's native window, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, without its tile, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
+In a regular profile's native window, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
 
 #### Scenario: A new window
 - **WHEN** the user opens a new window and presses Esc to close the command bar
@@ -19,7 +19,15 @@ In a regular profile's native window, a new tab page SHALL show Clair's logo, th
 
 #### Scenario: Dark Mode
 - **WHEN** the system is in Dark Mode and the window shows a new tab page
-- **THEN** the page's background is dark, and the logo and the shortcuts are grey on it
+- **THEN** the page's background is dark, and the logo, the cabbit alone without its tile, and the shortcuts are grey on it
+
+#### Scenario: Light Mode
+- **WHEN** the system is in Light Mode and the window shows a new tab page
+- **THEN** the logo is the icon's tile in grey with the cabbit cut out of it, so its fur is the page's colour and its eyes, nose, mouth and stripes are grey
+
+#### Scenario: Switching modes
+- **WHEN** a window shows a new tab page and the system switches between Light and Dark Mode
+- **THEN** the logo changes to that mode's logo without the page being reloaded
 
 ### Requirement: The shortcuts listed
 The list SHALL hold four rows in this order, each a label with its keys, every key drawn as its own key cap: "Open Location Bar" with ⌘ and L; "Switch to a Recent Tab" with ⌃ and Tab; "Copy Page URL" with ⇧, ⌘ and C; "Open Link in Split View" with ⌥ and Click. The labels, and the words Tab and Click that VoiceOver reads, SHALL be in Clair's language. The list SHALL be the same in every window and Space.

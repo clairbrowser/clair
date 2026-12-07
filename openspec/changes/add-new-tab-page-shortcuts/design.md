@@ -67,7 +67,7 @@ A pure function takes the page's size and returns what fits and each frame, in w
 
 | Piece | Value |
 |---|---|
-| Logo | 72 pt square, `logo-mono-large.svg` as a template image |
+| Logo | 72 pt square, as a template image: `logo-mono-tile.svg` in Light Mode, `logo-mono-large.svg` in Dark Mode |
 | Logo to list | 28 pt |
 | List | 280 pt wide: labels leading, key caps trailing |
 | Row | 22 pt high, 10 pt apart |
@@ -110,15 +110,19 @@ The view is an accessibility group with the identifier `new-tab-page`. Each row 
 
 ### D8. The logo is a bundled resource
 
-`resources/icon/logo-mono-large.svg` joins `ClairUI`'s resources in `native/ClairUI.xcodeproj`, read from where it is, and loads through `NSImage` with ClairUI's bundle as a template image. `ClairUI` has no asset catalog and this doesn't add one.
+`resources/icon/logo-mono-large.svg` and `resources/icon/logo-mono-tile.svg` join `ClairUI`'s resources in `native/ClairUI.xcodeproj`, read from where they are, and load through `NSImage` with ClairUI's bundle as template images. `ClairUI` has no asset catalog and this doesn't add one.
 
 The file is the app icon's most detailed drawing, `large`, in one colour and without its tile, which `resources/icon/make_icon.py` writes from the same geometry as the colour drawings. Its outline is the body, the paws, the head, the ears and the whiskers' tips past the cheeks. Its details are cut out of it with an SVG mask: the ears' insides, the forehead stripes, the eyes with their highlights left in, the nose, the mouth, the whiskers across the cheeks, the toes, a thin gap where the chin meets the body, and a gap in the body around each paw, which keeps its whole outline. The tile's bottom edge still cuts the body and the paws flat.
 
+`logo-mono-tile.svg` is the same mark the other way round: the tile in one colour, with the character cut out of it, so the fur shows the page and the details stay in the tile's colour. That reads as the colour icon does, light fur with dark features. Light Mode shows the tile and Dark Mode the cabbit alone: on a dark page, the cut-out fur would be dark, and the tile a heavy grey block. The owner chose each mode's better look over one logo for both. `NewTabPageView` picks the image from its effective appearance and again whenever that changes.
+
+- **Alternative: the tile in both modes.** In Dark Mode the fur shows the dark page, so the cabbit reads as dark on a grey block, the current look with a heavier frame.
 - **Alternative: `logo-mono.svg`,** the head and ears alone with the eyes cut out. The first build used it; the owner chose the detailed drawing.
 - **Alternative: `logo-large.svg`,** the same drawing in colour on its tile. Tried, and the owner wanted it in one colour, like the rest of the page.
+- **Alternative: a second colour for the cut-out fur,** to keep it light in Dark Mode. The logo would no longer be one colour.
 - **Alternative: the path written into Swift.** A second copy of the drawing to keep in step.
 
-**As built:** the project lists the file as `../resources/icon/logo-mono-large.svg` in the `ClairUI/resources` phase. `NSImage` loads the SVG, its mask included, on CI's runner and on macOS 27, so no PDF is bundled. A unit test checks that an eye is cut out and the fur below it isn't.
+**As built:** the project lists the files as `../resources/icon/logo-mono-large.svg` and `../resources/icon/logo-mono-tile.svg` in the `ClairUI/resources` phase. `NSImage` loads both SVGs, their masks included, on CI's runner and on macOS 27, so no PDF is bundled. Unit tests check that the cabbit's eye is cut out and its fur isn't, that in the tile it's the other way round, and that the view switches between them with its appearance.
 
 ## Risks / Trade-offs
 
