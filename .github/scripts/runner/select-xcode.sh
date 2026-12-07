@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Selects Xcode on a GitHub-hosted xcode-27 runner and prints its path:
+# Selects Xcode on a hosted getmac-golden-gate-rc runner and prints its path:
 # /Applications/Xcode_$CLAIR_XCODE_VERSION.app when that is set, otherwise the
 # newest Xcode 27 on the image. Clair's native layer needs Xcode 27.2 or later
 # (its project is in Xcode's JSON format).

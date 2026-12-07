@@ -96,8 +96,12 @@ jobs:
     name: Runtime Tests
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
-    runs-on: xcode-27
+    runs-on: getmac-golden-gate-rc
     timeout-minutes: 120
+    env:
+      # run.sh deletes the current user's Clair data, so outside a GitHub-hosted
+      # runner it needs this. GetMac's runner is deleted when its job finishes.
+      CLAIR_RUNTIME_DELETE_MY_DATA: "1"
     strategy:
       fail-fast: false
       matrix:
