@@ -1,0 +1,169 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import Foundation
+import XCTest
+
+/// The new tab page (add-new-tab-page-shortcuts tasks 1.3 and 2.7): an empty
+/// web page with no most-visited tiles, under ClairUI's logo and shortcuts,
+/// which show only in regular windows and only while the tab is on it.
+@MainActor
+final class NewTabPageTests: NativeWindowTestCase {
+  static let labels = ["Open Location Bar", "Switch to a Recent Tab", "Copy Page URL", "Open Link in Split View"]
+  static let keys = ["⌘ L", "⌃ Tab", "⇧ ⌘ C", "⌥ Click"]
+
+  /// The windows with a sidebar.
+  func nativeWindows(_ browser: Browser) -> XCUIElementQuery {
+    browser.ui.windows.containing(.any, identifier: "clair.sidebar")
+  }
+
+  /// Opens a window with Cmd+N, or an incognito one with Shift+Cmd+N, and
+  /// returns it: the frontmost.
+  func openWindow(_ browser: Browser, incognito: Bool = false) async throws -> XCUIElement {
+    let count = nativeWindows(browser).count
+    browser.ui.typeKey("n", modifierFlags: incognito ? [.command, .shift] : .command)
+    let opened = await Harness.wait(for: 30) { self.nativeWindows(browser).count > count }
+    try require(opened, "No \(incognito ? "incognito " : "")window opened")
+    if incognito {
+      let window = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
+      try require(window.waitForExistence(timeout: 10), "The new window has no incognito badge")
+      return window
+    }
+    return nativeWindows(browser).firstMatch
+  }
+
+  func newTabPage(in root: XCUIElement) -> XCUIElement {
+    root.descendants(matching: .any).matching(identifier: "new-tab-page").firstMatch
+  }
+
+  /// The rows' labels and values, top to bottom.
+  func rows(of page: XCUIElement) -> [(label: String, value: String)] {
+    page.staticTexts.allElementsBoundByIndex.map { ($0.label, $0.value as? String ?? "") }
+  }
+
+  func waitForNewTabPage(_ shown: Bool, in root: XCUIElement, seconds: TimeInterval = 15) async -> Bool {
+    await Harness.wait(for: seconds) { self.newTabPage(in: root).exists == shown }
+  }
+
+  /// A session on the window's new tab page.
+  func newTabPageSession(_ browser: Browser) async throws -> DevToolsSession {
+    var target: Browser.Target?
+    let found = await Harness.wait(for: 30) {
+      target = try await browser.pageTargets().first {
+        $0.url.hasPrefix("chrome://newtab") || $0.url.hasPrefix("chrome://new-tab-page-third-party")
+      }
+      return target != nil
+    }
+    try require(found, "No new tab page is open")
+    return try await browser.session(onTarget: try XCTUnwrap(target).id)
+  }
+
+  /// A page visited many times gets no tile or link on the new tab page,
+  /// which keeps its title (task 1.3).
+  func testNoMostVisitedSites() async throws {
+    let (browser, tab) = try await startWithPage("index.html?visited")
+    defer { tab.close() }
+    for index in 0..<6 {
+      try await tab.navigate(to: url(index.isMultiple(of: 2) ? "index.html?visited" : "counter.html?visited"))
+    }
+    _ = try await openWindow(browser)
+    let page = try await newTabPageSession(browser)
+    defer { page.close() }
+    let loaded = await Harness.wait(for: 30) {
+      try await page.evaluate("document.readyState") as? String == "complete"
+    }
+    try require(loaded, "The new tab page didn't finish loading")
+    let host = try XCTUnwrap(URL(string: fixture.baseURL)?.host())
+    let found =
+      try await page.evaluate(
+        """
+        (() => {
+          const html = document.documentElement.outerHTML;
+          return [
+            document.querySelectorAll('cr-most-visited').length,
+            document.querySelectorAll('a').length,
+            html.includes('\(host)') || html.includes('index.html') || html.includes('counter.html'),
+          ];
+        })()
+        """) as? [Any] ?? []
+    XCTAssertEqual(found.first as? Int, 0, "The new tab page has a most-visited element")
+    XCTAssertEqual(found.dropFirst().first as? Int, 0, "The new tab page has a link")
+    XCTAssertEqual(found.last as? Bool, false, "The new tab page names the visited page")
+    let title = try await page.evaluate("document.title") as? String
+    XCTAssertEqual(title, "New Tab")
+  }
+
+  /// A new window shows the logo and the four rows, behind the command bar
+  /// and with it closed (task 2.7).
+  func testANewWindowShowsTheShortcuts() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    let window = try await openWindow(browser)
+    try require(
+      browser.element("clair.commandBarField", in: window).waitForExistence(timeout: 10),
+      "The new window opened without the command bar")
+    let shown = await waitForNewTabPage(true, in: window)
+    try require(shown, "The new window shows no new tab page view behind the command bar")
+    let page = newTabPage(in: window)
+    XCTAssertEqual(rows(of: page).map(\.label), Self.labels)
+    XCTAssertEqual(rows(of: page).map(\.value), Self.keys)
+    XCTAssertEqual(page.images.count, 0, "The logo is an accessibility element")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let closed = await Harness.wait(for: 10) { !browser.element("clair.commandBarField", in: window).exists }
+    try require(closed, "Esc didn't close the command bar")
+    XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went with the command bar")
+    XCTAssertEqual(rows(of: newTabPage(in: window)).map(\.label), Self.labels)
+  }
+
+  /// Choosing a page removes the view; going back brings it back (task 2.7).
+  func testChoosingAPageAndGoingBack() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    let window = try await openWindow(browser)
+    let field = browser.element("clair.commandBarField", in: window)
+    try require(field.waitForExistence(timeout: 10), "The new window opened without the command bar")
+    let shown = await waitForNewTabPage(true, in: window)
+    try require(shown, "The new window shows no new tab page view")
+    field.typeText(url("index.html?chosen") + "\n")
+    let gone = await waitForNewTabPage(false, in: window)
+    XCTAssertTrue(gone, "The new tab page view stayed over the chosen page")
+    let loaded = await Harness.wait(for: 15) {
+      try await browser.pageTargets().contains { $0.url.hasSuffix("?chosen") }
+    }
+    try require(loaded, "The chosen page didn't open")
+    browser.ui.typeKey("[", modifierFlags: .command)
+    let back = await waitForNewTabPage(true, in: window)
+    XCTAssertTrue(back, "Going back didn't bring the new tab page view back")
+  }
+
+  /// View › Add Split View shows the view in the trailing pane only (task
+  /// 2.7).
+  func testAddSplitViewShowsItInTheTrailingPane() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    try browser.chooseViewItem("Add Split View")
+    let split = await Harness.wait(for: 15) {
+      browser.element("clair.pane.0").exists && browser.element("clair.pane.1").exists
+    }
+    try require(split, "Add Split View made no two panes")
+    let trailing = await waitForNewTabPage(true, in: browser.element("clair.pane.1"))
+    XCTAssertTrue(trailing, "The trailing pane shows no new tab page view")
+    XCTAssertFalse(
+      newTabPage(in: browser.element("clair.pane.0")).exists, "The leading pane, on a visited page, shows the view")
+  }
+
+  /// An incognito window keeps Chromium's own new tab page (task 2.7).
+  func testAnIncognitoWindowDoesntShowIt() async throws {
+    let (browser, tab) = try await startWithPage()
+    defer { tab.close() }
+    let window = try await openWindow(browser, incognito: true)
+    let loaded = await Harness.wait(for: 30) {
+      try await browser.pageTargets().count >= 2
+    }
+    try require(loaded, "The incognito window has no page")
+    let appeared = await waitForNewTabPage(true, in: window, seconds: 3)
+    XCTAssertFalse(appeared, "The incognito window shows the new tab page view")
+  }
+}

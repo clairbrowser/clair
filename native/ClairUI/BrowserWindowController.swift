@@ -343,6 +343,14 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       } else if card.crashedView != nil {
         card.crashedView = nil
       }
+      // Clair's new tab page over the tab's empty one
+      // (add-new-tab-page-shortcuts D3).
+      let showsStill = card === rootView.card && model.isShowingStill
+      if NewTabPageVisibility.shows(tab: tab, profileKind: model.profileKind, showsStill: showsStill) {
+        if card.newTabPageView == nil { card.newTabPageView = NewTabPageView() }
+      } else if card.newTabPageView != nil {
+        card.newTabPageView = nil
+      }
     }
   }
 

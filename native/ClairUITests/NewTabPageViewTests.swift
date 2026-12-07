@@ -1,0 +1,332 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+import Testing
+
+@testable import ClairUI
+
+/// The mono logo, bundled from resources/icon/ (add-new-tab-page-shortcuts D8).
+@MainActor
+struct NewTabPageLogoTests {
+  @Test func loadsAsASquareTemplate() throws {
+    let image = try #require(NewTabPageView.logoImage)
+    #expect(image.isTemplate)
+    #expect(image.size.width > 0)
+    #expect(image.size.width == image.size.height)
+  }
+}
+
+/// What fits in a page of a given size, and where (D4).
+struct NewTabPageLayoutTests {
+  let rows = 4
+
+  @Test func theBlockIs280By218() {
+    #expect(NewTabPageLayout.blockSize(rowCount: rows) == CGSize(width: 280, height: 218))
+  }
+
+  @Test func theWholeBlockFromItsSizeWithMargins() {
+    for size in [CGSize(width: 328, height: 266), CGSize(width: 1400, height: 900), CGSize(width: 329, height: 1000)] {
+      let layout = NewTabPageLayout(size: size, rowCount: rows)
+      #expect(layout.content == .shortcuts)
+      #expect(layout.rows.count == rows)
+    }
+  }
+
+  @Test func theLogoAloneBelowThat() {
+    for size in [
+      CGSize(width: 327, height: 266), CGSize(width: 328, height: 265), CGSize(width: 250, height: 800),
+      CGSize(width: 120, height: 120),
+    ] {
+      let layout = NewTabPageLayout(size: size, rowCount: rows)
+      #expect(layout.content == .logo)
+      #expect(layout.rows.isEmpty)
+      #expect(layout.logo.size == CGSize(width: 72, height: 72))
+      // Centred, to the whole point below the middle.
+      #expect(abs(layout.logo.midX - size.width / 2) <= 0.5)
+      #expect(abs(layout.logo.midY - size.height / 2) <= 0.5)
+    }
+  }
+
+  @Test func nothingBelowTheLogosRoom() {
+    for size in [CGSize(width: 119, height: 120), CGSize(width: 120, height: 119), CGSize(width: 60, height: 800), .zero] {
+      let layout = NewTabPageLayout(size: size, rowCount: rows)
+      #expect(layout.content == .nothing)
+      #expect(layout.logo == .zero)
+      #expect(layout.rows.isEmpty)
+    }
+  }
+
+  @Test func theBlockIsCentred() {
+    let layout = NewTabPageLayout(size: CGSize(width: 1400, height: 900), rowCount: rows)
+    // 1400 - 280 = 1120, 900 - 218 = 682: the block starts at (560, 341).
+    #expect(layout.logo == CGRect(x: 664, y: 341, width: 72, height: 72))
+    #expect(layout.rows[0] == CGRect(x: 560, y: 441, width: 280, height: 22))
+    #expect(layout.rows[1] == CGRect(x: 560, y: 473, width: 280, height: 22))
+    #expect(layout.rows[3] == CGRect(x: 560, y: 537, width: 280, height: 22))
+    #expect(layout.rows[3].maxY - layout.logo.minY == 218)
+  }
+
+  @Test func aWiderListWidensTheBlock() {
+    let layout = NewTabPageLayout(size: CGSize(width: 1000, height: 600), listWidth: 320.4, rowCount: rows)
+    #expect(layout.rows[0].width == 321)
+    #expect(abs(layout.logo.midX - layout.rows[0].midX) <= 0.5)
+    #expect(NewTabPageLayout(size: CGSize(width: 360, height: 600), listWidth: 321, rowCount: rows).content == .logo)
+  }
+
+  @Test func everyFrameIsInWholePoints() {
+    for size in [
+      CGSize(width: 1001.5, height: 777.3), CGSize(width: 329, height: 267), CGSize(width: 200.7, height: 151.1),
+    ] {
+      let layout = NewTabPageLayout(size: size, rowCount: rows)
+      for frame in [layout.logo] + layout.rows {
+        #expect(frame == frame.integral, "\(frame) in \(size)")
+      }
+    }
+  }
+}
+
+/// When the view shows (D3).
+@MainActor
+struct NewTabPageVisibilityTests {
+  let newTab = FakeTab(id: 1, title: "New Tab", url: "chrome://newtab/")
+
+  @Test func aRegularWindowOnANewTabPage() {
+    #expect(NewTabPageVisibility.shows(tab: newTab, profileKind: .regular, showsStill: false))
+  }
+
+  @Test func notInIncognitoOrGuestWindows() {
+    #expect(!NewTabPageVisibility.shows(tab: newTab, profileKind: .incognito, showsStill: false))
+    #expect(!NewTabPageVisibility.shows(tab: newTab, profileKind: .guest, showsStill: false))
+  }
+
+  @Test func notOnAVisitedPage() {
+    let page = FakeTab(id: 2, title: "Example", url: "https://example.com/")
+    #expect(!NewTabPageVisibility.shows(tab: page, profileKind: .regular, showsStill: false))
+    #expect(!NewTabPageVisibility.shows(tab: nil, profileKind: .regular, showsStill: false))
+  }
+
+  @Test func notOverAStill() {
+    #expect(!NewTabPageVisibility.shows(tab: newTab, profileKind: .regular, showsStill: true))
+  }
+
+  @Test func notOnACrashedNewTabPage() {
+    #expect(!NewTabPageVisibility.shows(tab: newTab.with(isCrashed: true), profileKind: .regular, showsStill: false))
+  }
+}
+
+/// The view itself (D2, D4, D5, D7).
+@MainActor
+struct NewTabPageViewTests {
+  func makeView(width: CGFloat, height: CGFloat) -> NewTabPageView {
+    let view = NewTabPageView()
+    view.frame = CGRect(x: 0, y: 0, width: width, height: height)
+    view.layoutSubtreeIfNeeded()
+    return view
+  }
+
+  @Test func takesNoEvents() {
+    let host = NSView(frame: CGRect(x: 0, y: 0, width: 1000, height: 700))
+    let view = makeView(width: 1000, height: 700)
+    host.addSubview(view)
+    for x in stride(from: 0, through: 1000, by: 25) {
+      for y in stride(from: 0, through: 700, by: 25) {
+        #expect(view.hitTest(CGPoint(x: x, y: y)) == nil)
+      }
+    }
+    // The logo and every row too: the host finds nothing.
+    for piece in [view.logoView] + view.rowViews {
+      let centre = view.convert(CGPoint(x: piece.frame.midX, y: piece.frame.midY), to: host)
+      #expect(host.hitTest(centre) === host)
+    }
+  }
+
+  @Test func theFourRowsInOrder() throws {
+    let view = makeView(width: 1000, height: 700)
+    #expect(view.accessibilityIdentifier() == "new-tab-page")
+    #expect(view.accessibilityRole() == .group)
+    let rows = try #require(view.accessibilityChildren() as? [NSView])
+    #expect(rows.map { $0.accessibilityLabel() ?? "" } == [
+      "Open Location Bar", "Switch to a Recent Tab", "Copy Page URL", "Open Link in Split View",
+    ])
+    #expect(rows.map { $0.accessibilityValue() as? String ?? "" } == ["⌘ L", "⌃ Tab", "⇧ ⌘ C", "⌥ Click"])
+    #expect(rows.allSatisfy { $0.isAccessibilityElement() && $0.accessibilityRole() == .staticText })
+  }
+
+  @Test func theLogoIsNoElement() {
+    let view = makeView(width: 1000, height: 700)
+    #expect(!view.logoView.isAccessibilityElement())
+    #expect(view.accessibilityChildren()?.contains { ($0 as? NSView) === view.logoView } == false)
+  }
+
+  @Test func theWholeBlock() {
+    let view = makeView(width: 1000, height: 700)
+    #expect(view.content == .shortcuts)
+    #expect(!view.logoView.isHidden)
+    #expect(view.rowViews.allSatisfy { !$0.isHidden && $0.frame.width == 280 })
+  }
+
+  @Test func theLogoAlone() {
+    let view = makeView(width: 250, height: 700)
+    #expect(view.content == .logo)
+    #expect(!view.logoView.isHidden)
+    #expect(view.rowViews.allSatisfy { $0.isHidden })
+    #expect(view.accessibilityChildren()?.isEmpty == true)
+  }
+
+  @Test func nothing() {
+    let view = makeView(width: 60, height: 700)
+    #expect(view.content == .nothing)
+    #expect(view.logoView.isHidden)
+    #expect(view.rowViews.allSatisfy { $0.isHidden })
+  }
+
+  @Test func eachRowFitsItsListWidth() {
+    let view = makeView(width: 1000, height: 700)
+    #expect(view.rowViews.allSatisfy { $0.fittingWidth <= view.listWidth })
+  }
+
+  @Test func isOpaque() {
+    #expect(NewTabPageView().isOpaque)
+  }
+}
+
+/// Where the card puts the view (D2).
+@MainActor
+struct NewTabPageCardTests {
+  /// An infobar strip of a fixed height.
+  final class Strip: NSView {
+    override var fittingSize: NSSize { NSSize(width: 0, height: 40) }
+  }
+
+  let card = PageCardView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+  let page = NSView()
+  let newTabPage = NewTabPageView()
+
+  func index(of view: NSView) -> Int {
+    card.activeContainer.subviews.firstIndex { $0 === view } ?? -1
+  }
+
+  @Test func aboveThePageBelowTheInfobarsAndTheCrashedView() {
+    card.show(page: page)
+    card.newTabPageView = newTabPage
+    let infobar = Strip()
+    let crashed = NSView()
+    card.infobarView = infobar
+    card.crashedView = crashed
+    card.layoutSubtreeIfNeeded()
+    #expect(index(of: page) >= 0)
+    #expect(index(of: page) < index(of: newTabPage))
+    #expect(index(of: newTabPage) < index(of: infobar))
+    #expect(index(of: infobar) < index(of: crashed))
+  }
+
+  @Test func aboveAPageThatArrivesLater() {
+    card.newTabPageView = newTabPage
+    card.show(page: page)
+    #expect(index(of: page) < index(of: newTabPage))
+  }
+
+  @Test func thePagesFrame() {
+    card.show(page: page)
+    card.newTabPageView = newTabPage
+    card.layoutSubtreeIfNeeded()
+    #expect(newTabPage.frame == CGRect(x: 0, y: 0, width: 800, height: 600))
+    #expect(newTabPage.frame == page.frame)
+    card.infobarView = Strip()
+    card.layoutSubtreeIfNeeded()
+    #expect(newTabPage.frame == CGRect(x: 0, y: 40, width: 800, height: 560))
+    #expect(newTabPage.frame == page.frame)
+  }
+
+  @Test func thePagesPartWithDevToolsDocked() {
+    card.show(page: page)
+    card.newTabPageView = newTabPage
+    let devTools = NSView()
+    card.show(
+      devTools: devTools,
+      layout: DevToolsLayout(dockSide: .right, pageBounds: CGRect(x: 0, y: 0, width: 500, height: 600), hidesPage: false))
+    card.layoutSubtreeIfNeeded()
+    #expect(newTabPage.frame == CGRect(x: 0, y: 0, width: 500, height: 600))
+    #expect(newTabPage.frame == page.frame)
+    #expect(index(of: devTools) < index(of: page))
+    #expect(index(of: page) < index(of: newTabPage))
+    #expect(!newTabPage.isHidden)
+  }
+
+  @Test func goesAway() {
+    card.show(page: page)
+    card.newTabPageView = newTabPage
+    card.newTabPageView = nil
+    #expect(newTabPage.superview == nil)
+    #expect(page.superview === card.activeContainer)
+  }
+}
+
+/// The window sets the view for each card from its tab (D3).
+@MainActor
+struct NewTabPageWindowTests {
+  func makeWindow(profileKind: ProfileKind = .regular) -> (FakeBrowser, BrowserWindowController) {
+    let browser = FakeBrowser(profileKind: profileKind)
+    let defaults = UserDefaults(suiteName: "ClairUITests.NewTabPage.\(UUID().uuidString)")!
+    let controller = BrowserWindowController(
+      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
+      peekPreference: PeekPreference(defaults: defaults))
+    browser.clairWindow = controller
+    return (browser, controller)
+  }
+
+  /// Waits for `condition`, for up to about 2 s: the window applies the
+  /// model's changes in a task.
+  func settle(_ condition: () -> Bool) async {
+    for _ in 0..<200 where !condition() {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+  }
+
+  @Test func aNewTabShowsIt() async {
+    let (browser, controller) = makeWindow()
+    browser.addTab(title: "New Tab", url: "chrome://newtab/")
+    let card = controller.rootView.card
+    await settle { card.newTabPageView != nil }
+    #expect(card.newTabPageView is NewTabPageView)
+    #expect(card.newTabPageView?.superview === card.activeContainer)
+  }
+
+  @Test func goesWithTheAddressAndComesBack() async {
+    let (browser, controller) = makeWindow()
+    let tab = browser.addTab(title: "New Tab", url: "chrome://newtab/")
+    let card = controller.rootView.card
+    await settle { card.newTabPageView != nil }
+    #expect(card.newTabPageView != nil)
+    browser.change(tab.with(title: "Example", url: "https://example.com/"))
+    await settle { card.newTabPageView == nil }
+    #expect(card.newTabPageView == nil)
+    browser.change(tab.with(title: "New Tab", url: "chrome://newtab/"))
+    await settle { card.newTabPageView != nil }
+    #expect(card.newTabPageView != nil)
+  }
+
+  @Test func eachPaneFollowsItsOwnTab() async {
+    let (browser, controller) = makeWindow()
+    let news = browser.addTab(title: "News", url: "https://news.example/")
+    let newTab = browser.addTab(title: "New Tab", url: "chrome://newtab/")
+    browser.split(tab: news.tabID, with: newTab.tabID, side: .trailing)
+    let root = controller.rootView
+    await settle { root.secondCard.newTabPageView != nil }
+    #expect(root.card.pageView === browser.pageView(for: news.tabID))
+    #expect(root.card.newTabPageView == nil)
+    #expect(root.secondCard.newTabPageView != nil)
+  }
+
+  @Test func notInAnIncognitoWindow() async {
+    let (browser, controller) = makeWindow(profileKind: .incognito)
+    browser.addTab(title: "New Tab", url: "chrome://newtab/")
+    let card = controller.rootView.card
+    await settle { card.pageView != nil }
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(card.newTabPageView == nil)
+  }
+}
