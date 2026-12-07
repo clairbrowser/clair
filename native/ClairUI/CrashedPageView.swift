@@ -13,11 +13,10 @@ final class CrashedPageView: ElementView {
   enum Metrics {
     static let spacing: CGFloat = 12
     static let symbolSize: CGFloat = 36
-    /// The heights SwiftUI gave the symbol and the two lines, which AppKit
+    /// The heights SwiftUI gave the symbol and the title, which AppKit
     /// measures differently: its symbol is 40 pt high and its title 20.
     static let symbolHeight: CGFloat = 39.5
     static let titleHeight: CGFloat = 20.5
-    static let messageHeight: CGFloat = 16
     /// SwiftUI drew the symbol half a point above the middle of its room,
     /// as measured on `main`.
     static let symbolOffset: CGFloat = -0.5
@@ -32,11 +31,15 @@ final class CrashedPageView: ElementView {
   private let title = TextLabel(
     String(localized: "This page crashed", bundle: #bundle, comment: "Title shown in place of a page that crashed."),
     font: CrashedPageView.titleFont, color: .labelColor)
-  private let message = TextLabel(
-    String(
+  /// Wrapped in a pane too narrow for it, as SwiftUI's `Text` was.
+  private let message: WrappingLabel = {
+    let label = WrappingLabel(font: .systemFont(ofSize: 13), maximumLines: 0, alignment: .center)
+    label.color = .secondaryLabelColor
+    label.text = String(
       localized: "Something went wrong while showing this page.", bundle: #bundle,
-      comment: "Message shown in place of a page that crashed, below its title."),
-    font: .systemFont(ofSize: 13), color: .secondaryLabelColor)
+      comment: "Message shown in place of a page that crashed, below its title.")
+    return label
+  }()
   let reloadButton = OverlayPushButton(
     title: String(
       localized: "Reload", bundle: #bundle,
@@ -76,9 +79,9 @@ final class CrashedPageView: ElementView {
     super.layout()
     background.frame = bounds
     let symbolWidth = symbol.image?.size.width ?? 0
-    let title = self.title.intrinsicContentSize, message = self.message.intrinsicContentSize
+    let title = self.title.intrinsicContentSize, message = self.message.size(maxWidth: bounds.width)
     let button = reloadButton.alignmentRect(forFrame: reloadButton.frame).size
-    let heights = [Metrics.symbolHeight, Metrics.titleHeight, Metrics.messageHeight, button.height]
+    let heights = [Metrics.symbolHeight, Metrics.titleHeight, message.height, button.height]
     let total = heights.reduce(0, +) + Metrics.spacing * CGFloat(heights.count - 1)
     var y = (bounds.height - total) / 2
     func centred(_ width: CGFloat, _ height: CGFloat) -> CGRect {
@@ -89,7 +92,7 @@ final class CrashedPageView: ElementView {
     symbol.frame = onPixels(symbolRoom)
     symbol.placeSymbol(dy: Metrics.symbolOffset)
     self.title.frame = onPixels(centred(title.width, Metrics.titleHeight))
-    self.message.frame = onPixels(centred(message.width, Metrics.messageHeight))
+    self.message.frame = onPixels(centred(message.width, message.height))
     reloadButton.frame = reloadButton.frame(forAlignmentRect: onPixels(centred(button.width, button.height)))
   }
 }

@@ -96,6 +96,8 @@ final class NoticePopupView: ElementView {
   init(state: NoticeState) {
     self.state = state
     super.init(.group, identifier: "")
+    // A group for VoiceOver only while it holds the popup.
+    setAccessibilityElement(false)
   }
 
   /// The view's size: the popup's and its margin, or none without a notice.
@@ -116,6 +118,7 @@ final class NoticePopupView: ElementView {
       bubble?.removeFromSuperview()
       bubble = nil
       bubbleIsShown = false
+      setAccessibilityElement(false)
       superview?.needsLayout = true
       return
     }
@@ -128,6 +131,7 @@ final class NoticePopupView: ElementView {
       let bubble = NoticeBubbleView(notice: notice)
       bubble.onShare = { [weak self] url in self?.share?(url) }
       addSubview(bubble)
+      setAccessibilityElement(true)
       self.bubble = bubble
       bubbleIsShown = false
       superview?.needsLayout = true
@@ -290,6 +294,8 @@ final class NoticeBubbleView: ElementView {
     parts.forEach(message.addSubview)
     message.setAccessibilityIdentifier(notice.identifier)
     message.setAccessibilityValue(notice.text.replacingOccurrences(of: "|", with: ""))
+    // A press on Share for the notice before doesn't share this one's page.
+    shareButton.cancelPress()
     shareButton.isHidden = notice.shareURL == nil
     needsLayout = true
   }
@@ -558,6 +564,36 @@ final class NoticeShareButton: NSView {
 
   private func contains(_ event: NSEvent) -> Bool {
     bounds.contains(convert(event.locationInWindow, from: nil))
+  }
+
+  /// Forgets a press under way, as when the notice it would share changes:
+  /// its release then shares nothing.
+  func cancelPress() {
+    isTracking = false
+    isPressed = false
+  }
+
+  // MARK: The keyboard
+
+  /// Full keyboard access reaches the button, as it reached SwiftUI's, and a
+  /// click doesn't focus it; Space presses it.
+  override var acceptsFirstResponder: Bool {
+    NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
+  }
+
+  override var canBecomeKeyView: Bool { acceptsFirstResponder && !isHiddenOrHasHiddenAncestor }
+  override var focusRingMaskBounds: NSRect { CGRect(x: 0, y: 0, width: bounds.width, height: Self.faceHeight) }
+
+  override func drawFocusRingMask() {
+    NSBezierPath(roundedRect: focusRingMaskBounds, xRadius: Self.cornerRadius, yRadius: Self.cornerRadius).fill()
+  }
+
+  override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      onClick()
+    } else {
+      super.keyDown(with: event)
+    }
   }
 
   // MARK: Accessibility

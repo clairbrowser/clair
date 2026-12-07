@@ -127,6 +127,22 @@ struct InfobarAndCrashedPageTests {
     #expect(card.crashedView == nil)
     #expect(crashed.superview == nil)
   }
+
+  /// Its message wraps in a pane too narrow for it, inside the pane, as
+  /// SwiftUI's text did.
+  @Test func theMessageWrapsInANarrowPane() throws {
+    let crashed = CrashedPageView(tabID: 1, actions: log)
+    let window = window(for: crashed, size: CGSize(width: 200, height: 600))
+    defer { window.close() }
+    let message = try #require(crashed.subviews.compactMap { $0 as? WrappingLabel }.first)
+    #expect(message.accessibilityValue() as? String == "Something went wrong while showing this page.")
+    #expect(message.frame.minX >= 0)
+    #expect(message.frame.maxX <= 200)
+    #expect(message.frame.height > 16, "The message didn't wrap: \(message.frame)")
+    crashed.frame.size.width = 800
+    crashed.layoutSubtreeIfNeeded()
+    #expect(message.frame.height == 16)
+  }
 }
 
 /// The notice popup (browser-window spec, "Notice popup";
@@ -169,10 +185,12 @@ struct NoticePopupViewTests {
     let window = window(for: root)
     defer { window.close() }
     #expect(view.size() == .zero)
+    #expect(!view.isAccessibilityElement(), "The empty popup is a group for VoiceOver")
     state.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
     await settle { view.bubble != nil }
     let bubble = try #require(view.bubble)
+    #expect(view.isAccessibilityElement())
     #expect(view.size() == CGSize(width: bubble.size.width + 24, height: 70))
     let message = try #require(bubble.subviews.compactMap { $0 as? ElementView }.first { $0.accessibilityRole() == .staticText })
     #expect(message.accessibilityIdentifier() == "clair.copiedURL")
@@ -195,6 +213,7 @@ struct NoticePopupViewTests {
     #expect(bubble.superview == nil)
     #expect(view.superview === root, "The empty popup left the window, and stopped observing")
     #expect(view.size() == .zero)
+    #expect(!view.isAccessibilityElement())
   }
 
   /// In with SwiftUI's spring(response: 0.28, dampingFraction: 0.72), from
@@ -268,6 +287,44 @@ struct NoticePopupViewTests {
     let share = try #require(view.bubble?.subviews.compactMap { $0 as? NoticeShareButton }.first)
     _ = share.accessibilityPerformPress()
     #expect(shared == [url])
+    // Space presses it, for full keyboard access.
+    let space = try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+    share.keyDown(with: space)
+    #expect(shared == [url, url])
+  }
+
+  /// A press on Share that a new notice interrupts shares nothing when it
+  /// ends: it began on another page's notice.
+  @Test func aNewNoticeCancelsAPressOnShare() async throws {
+    let view = NoticePopupView(state: state)
+    root.addSubview(view)
+    let window = window(for: root)
+    defer { window.close() }
+    var shared: [URL] = []
+    view.share = { shared.append($0) }
+    state.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
+    state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
+    await settle { view.bubble != nil }
+    view.frame = CGRect(origin: .zero, size: view.size())
+    view.layoutSubtreeIfNeeded()
+    let share = try #require(view.bubble?.subviews.compactMap { $0 as? NoticeShareButton }.first)
+    let centre = share.convert(CGPoint(x: share.bounds.midX, y: share.bounds.midY), to: nil)
+    func mouse(_ type: NSEvent.EventType) -> NSEvent? {
+      NSEvent.mouseEvent(
+        with: type, location: centre, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+        eventNumber: 0, clickCount: 1, pressure: 1)
+    }
+    share.mouseDown(with: try #require(mouse(.leftMouseDown)))
+    state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://b.example/"), identifier: "clair.copiedURL"))
+    await settle { view.bubble?.notice.shareURL?.host() == "b.example" }
+    share.mouseUp(with: try #require(mouse(.leftMouseUp)))
+    #expect(shared.isEmpty, "The press that began on a.example's notice shared \(shared)")
+    share.mouseDown(with: try #require(mouse(.leftMouseDown)))
+    share.mouseUp(with: try #require(mouse(.leftMouseUp)))
+    #expect(shared.map(\.host) == ["b.example"])
   }
 }
 
@@ -295,6 +352,8 @@ struct ToastViewTests {
     controller.showToast("Image copied")
     await settle { root.toastView?.text == "Image copied" }
     #expect(root.toastView === toast, "A newer toast made a new capsule")
+    #expect(toast?.text == "Image copied")
+    #expect(toast?.accessibilityValue() as? String == "Image copied")
     controller.model.toast = nil
     await settle { root.toastView == nil }
     #expect(root.toastView == nil)

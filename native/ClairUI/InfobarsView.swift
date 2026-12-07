@@ -247,8 +247,9 @@ final class InkButtonView: IconButtonView {
 }
 
 /// Text that wraps onto as many lines as it's allowed and truncates the
-/// last, as SwiftUI's `Text` with a line limit. VoiceOver reads it as a
-/// static text whose value is the text.
+/// last, as SwiftUI's `Text` with a line limit, or wraps onto as many as it
+/// needs, as one without. VoiceOver reads it as a static text whose value is
+/// the text.
 final class WrappingLabel: ElementView {
   /// A width no line reaches: a text container as wide as the greatest
   /// finite number lays nothing out.
@@ -262,52 +263,52 @@ final class WrappingLabel: ElementView {
     }
   }
   private let font: NSFont
+  /// How many lines it may take, or 0 for as many as it needs.
   private let maximumLines: Int
+  private let alignment: NSTextAlignment
   var color = NSColor.labelColor {
     didSet { needsDisplay = true }
   }
 
-  init(font: NSFont, maximumLines: Int) {
+  init(font: NSFont, maximumLines: Int, alignment: NSTextAlignment = .left) {
     self.font = font
     self.maximumLines = maximumLines
+    self.alignment = alignment
     super.init(.staticText, identifier: "")
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  private var attributed: NSAttributedString {
+  /// The text, its lines aligned as asked, or from the leading edge on one
+  /// line, which is as wide as the view: as `TextLabel` draws it, whose
+  /// glyphs fall where SwiftUI's did.
+  private func attributed(aligned: Bool = true) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle()
+    paragraph.alignment = aligned ? alignment : .left
     paragraph.lineBreakMode = .byWordWrapping
     return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
   }
 
-  private func layout(in width: CGFloat) -> (NSLayoutManager, NSTextContainer, NSTextStorage) {
-    let storage = NSTextStorage(attributedString: attributed)
-    let layout = NSLayoutManager()
-    storage.addLayoutManager(layout)
-    let container = NSTextContainer(size: NSSize(width: min(width, Self.unlimited), height: Self.unlimited))
-    container.lineFragmentPadding = 0
-    container.lineBreakMode = .byTruncatingTail
-    container.maximumNumberOfLines = maximumLines
-    layout.addTextContainer(container)
-    layout.ensureLayout(for: container)
-    return (layout, container, storage)
-  }
+  private var attributed: NSAttributedString { attributed() }
 
-  /// Its size in `maxWidth` at most, in whole pixels.
+  /// Its size in `maxWidth` at most, in whole pixels: as many lines as it
+  /// needs, up to its limit. Measured and drawn as `TextLabel` draws, whose
+  /// glyphs fall where SwiftUI's did.
   func size(maxWidth: CGFloat) -> CGSize {
-    // The storage owns its layout manager, not the other way round, so it's
-    // kept until the layout is read.
-    let (layout, container, storage) = self.layout(in: maxWidth)
-    let used = withExtendedLifetime(storage) { layout.usedRect(for: container).size }
+    let used = attributed.boundingRect(
+      with: NSSize(width: min(maxWidth, Self.unlimited), height: Self.unlimited), options: [.usesLineFragmentOrigin]
+    ).size
+    var height = used.height
+    if maximumLines > 0 {
+      height = min(height, NSLayoutManager().defaultLineHeight(for: font) * CGFloat(maximumLines))
+    }
     let scale = window?.backingScaleFactor ?? 2
-    return CGSize(width: (used.width * scale).rounded(.up) / scale, height: (used.height * scale).rounded(.up) / scale)
+    return CGSize(width: (used.width * scale).rounded(.up) / scale, height: (height * scale).rounded(.up) / scale)
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    let (layout, container, storage) = self.layout(in: bounds.width)
-    withExtendedLifetime(storage) {
-      layout.drawGlyphs(forGlyphRange: layout.glyphRange(for: container), at: .zero)
-    }
+    let oneLine = bounds.height <= NSLayoutManager().defaultLineHeight(for: font) + 0.5
+    attributed(aligned: !oneLine).draw(
+      with: bounds, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
   }
 }
