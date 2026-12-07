@@ -410,15 +410,22 @@ final class SiteControlCenterGridView: NSView {
       shown.append(tile)
     }
     for tile in kept.values { tile.removeFromSuperview() }
-    // In order, which is also VoiceOver's, and only when that changed: a
-    // tile taken out of its window, even for a moment, loses its press and
-    // its hover.
+    // In order, which is also VoiceOver's, sorted in place: a tile taken out
+    // of its window, even for a moment, loses its press, its hover and the
+    // keyboard, as a pin badge pressed with Space does when its tile moves.
+    for tile in shown where tile.superview == nil { addSubview(tile, positioned: .below, relativeTo: addTile) }
     let order = shown.map(ObjectIdentifier.init) + [ObjectIdentifier(addTile)]
     if order != subviews.map(ObjectIdentifier.init) {
-      for tile in shown where tile.superview != nil { tile.removeFromSuperview() }
-      addTile.removeFromSuperview()
-      for tile in shown { addSubview(tile) }
-      addSubview(addTile)
+      var places: [ObjectIdentifier: Int] = [:]
+      for (index, id) in order.enumerated() { places[id] = index }
+      withUnsafeMutablePointer(to: &places) { places in
+        sortSubviews(
+          { first, second, context in
+            let places = context!.assumingMemoryBound(to: [ObjectIdentifier: Int].self).pointee
+            let a = places[ObjectIdentifier(first)] ?? .max, b = places[ObjectIdentifier(second)] ?? .max
+            return a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame
+          }, context: places)
+      }
     }
     tiles = shown
     needsLayout = true
@@ -825,6 +832,9 @@ extension NSView {
   func takeFocusAsPopoverOpens(initially: Bool) {
     guard let window, acceptsFirstResponder else { return }
     window.autorecalculatesKeyViewLoop = true
+    // Where it shows, before its ring is worked out: a ring drawn for a frame
+    // the popover's layout then moves stays where it was drawn.
+    window.contentView?.layoutSubtreeIfNeeded()
     if initially {
       window.initialFirstResponder = self
       return

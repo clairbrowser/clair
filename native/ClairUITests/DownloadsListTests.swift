@@ -191,6 +191,48 @@ struct DownloadsListTests {
     #expect(w.browser.commands.last == "openDownload done")
   }
 
+  private func symbolButton(_ row: DownloadRowView) throws -> IconButtonView {
+    try #require(row.subviewsOfType(IconButtonView.self).first { !$0.isHiddenOrHasHiddenAncestor })
+  }
+
+  /// A press on Cancel outlasts progress, but not a change of what the
+  /// button does: its release doesn't retry a download that failed
+  /// meanwhile.
+  @Test func aPressOnCancelEndsWhenTheButtonChanges() throws {
+    show([FakeDownload(id: "a", fileName: "a.txt", received: 1, total: 10)])
+    var button = try symbolButton(try #require(list.rows.first))
+    let middle = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
+    button.mouseDown(with: try mouse(.leftMouseDown, at: middle, in: button))
+    show([FakeDownload(id: "a", fileName: "a.txt", received: 5, total: 10)])
+    button.mouseUp(with: try mouse(.leftMouseUp, at: middle, in: button))
+    #expect(w.browser.commands.last == "cancelDownload a")
+
+    button = try symbolButton(try #require(list.rows.first))
+    button.mouseDown(with: try mouse(.leftMouseDown, at: middle, in: button))
+    show([FakeDownload(id: "a", fileName: "a.txt", state: .interrupted, canResume: true)])
+    let commands = w.browser.commands.count
+    button.mouseUp(with: try mouse(.leftMouseUp, at: middle, in: button))
+    #expect(w.browser.commands.count == commands)
+  }
+
+  /// VoiceOver doesn't see a row's controls, so the row offers what they do.
+  @Test func aRowOffersItsControlsActions() throws {
+    show([
+      FakeDownload(id: "run", fileName: "run.txt", received: 1, total: 10),
+      FakeDownload(id: "fail", fileName: "fail.txt", state: .interrupted, canResume: true),
+      FakeDownload(id: "done", fileName: "done.txt", state: .complete, total: 10),
+      FakeDownload(id: "warn", fileName: "warn.txt", needsDecision: true),
+      FakeDownload(id: "gone", fileName: "gone.txt", state: .cancelled),
+    ])
+    let actions = list.rows.map { $0.accessibilityCustomActions() ?? [] }
+    #expect(actions.map { $0.map(\.name) } == [["Cancel"], ["Retry"], ["Show in Finder"], ["Keep", "Delete"], []])
+    for action in actions.joined() { _ = action.handler?() }
+    #expect(
+      w.browser.commands.suffix(5) == [
+        "cancelDownload run", "resumeDownload fail", "showDownload done", "keepDownload warn", "discardDownload warn",
+      ])
+  }
+
   @Test func showAllOpensTheDownloadsPage() {
     list.showAll.onClick()
     #expect(w.browser.commands.last == "open chrome://downloads/ \(OpenDisposition.newForegroundTab.rawValue)")

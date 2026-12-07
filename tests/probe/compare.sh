@@ -492,14 +492,25 @@ own_window_rect() {
 
 # The popover that shows, as its window is on the screen, "x,y,w,h", or
 # else the frontmost window of the test copy that isn't a browser window.
+# With `menu`, it reaches over the menu open from the popover too, which is
+# in a window of its own: the menu's items, the only ones the tree gives a
+# size, and the menu around them.
 popover_rect() {
   local rect
-  rect="$(probe tree | awk '
-    / Popover, / && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+  rect="$(probe tree | awk -v menu="${1-}" '
+    function add(x, y, w, h) {
+      if (!n++) { left = x; top = y; right = x + w; bottom = y + h; return }
+      if (x < left) left = x
+      if (y < top) top = y
+      if (x + w > right) right = x + w
+      if (y + h > bottom) bottom = y + h
+    }
+    (/ Popover, / && !popover++) || (menu != "" && / (Menu|MenuItem), /) {
+      if (!match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/)) next
       frame = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", frame); split(frame, f, " ")
-      printf "%d,%d,%d,%d\n", f[1], f[2], f[3], f[4]
-      exit
-    }')"
+      if (f[3] > 0 && f[4] > 0) add(f[1], f[2], f[3], f[4])
+    }
+    END { if (n) printf "%d,%d,%d,%d\n", left, top, right - left, bottom - top }')"
   [[ -n "$rect" ]] || rect="$(own_window_rect)"
   echo "$rect"
 }
@@ -513,6 +524,8 @@ shoot() {
   case "$state" in
     page-*) rect="$(page_rect)" ;;
     panel-*) rect="$(own_window_rect)" ;;
+    # The popover and the menu open from it.
+    popover-*-menu) rect="$(popover_rect menu)" ;;
     # The popover's own window, not a tooltip's in front of it.
     popover-*) rect="$(popover_rect)" ;;
   esac

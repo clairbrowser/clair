@@ -352,7 +352,14 @@ final class DownloadRowView: NSView {
     fileName = download.fileName
     statusText = download.warningText ?? DownloadsLogic.status(for: download)
     isComplete = download.state == .complete
-    control = DownloadsLogic.control(for: download)
+    let control = DownloadsLogic.control(for: download)
+    if control != self.control {
+      // A press on Cancel doesn't go on to retry a download that failed
+      // meanwhile: the button ends the press it's tracking as it goes off.
+      symbolButton.isEnabled = false
+      symbolButton.isEnabled = true
+      self.control = control
+    }
     showsProgress = DownloadsLogic.showsProgress(download)
     fraction = download.totalBytes > 0 ? Double(download.receivedBytes) / Double(download.totalBytes) : 0
     name.stringValue = fileName
@@ -500,6 +507,30 @@ final class DownloadRowView: NSView {
   override func accessibilityPerformPress() -> Bool {
     open()
     return true
+  }
+
+  /// What the row's controls do, for VoiceOver, which doesn't see the
+  /// controls themselves: as SwiftUI's combined element offered its buttons'
+  /// actions.
+  override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+    func action(_ name: String, _ run: @escaping @MainActor () -> Void) -> NSAccessibilityCustomAction {
+      NSAccessibilityCustomAction(name: name) {
+        MainActor.assumeIsolated { run() }
+        return true
+      }
+    }
+    switch control {
+    case .decision:
+      return [
+        action(keep.title) { [weak self] in self?.keepDownload() },
+        action(delete.title) { [weak self] in self?.discardDownload() },
+      ]
+    case .cancel, .retry, .showInFinder:
+      guard let (_, help) = Self.symbols[control] else { return nil }
+      return [action(help) { [weak self] in self?.runSymbolButton() }]
+    case .none:
+      return nil
+    }
   }
 
   /// Its control's keyboard focus is the row's, since VoiceOver doesn't see

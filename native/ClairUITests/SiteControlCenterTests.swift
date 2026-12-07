@@ -297,6 +297,23 @@ struct SiteControlCenterViewTests {
     #expect(tiles.first === zebra)
   }
 
+  /// Pinning moves a tile to the front without taking it out of its window,
+  /// which would end its hover, its press and its keyboard focus.
+  @Test func aTileThatMovesStaysInItsWindow() throws {
+    let zebra = try #require(tiles.first { $0.extensionID == "z" })
+    try hover(zebra, true)
+    w.browser.setExtensionActions([
+      FakeExtensionAction(id: "z", name: "Zebra", pinned: true),
+      FakeExtensionAction(id: "p", name: "Pinned", pinned: true),
+      FakeExtensionAction(id: "off", name: "Off", pinned: false, enabled: false),
+    ])
+    settle()
+    #expect(tiles.map(\.extensionID) == ["z", "p", "off"])
+    #expect(content.grid.subviews.map(ObjectIdentifier.init) == (tiles + [content.grid.addTile]).map(ObjectIdentifier.init))
+    #expect(zebra.isHovered)
+    #expect(!zebra.badge.isHidden)
+  }
+
   @Test func aTileRunsItsActionFromTheSiteControlsAndCloses() throws {
     let zebra = try #require(tiles.first { $0.extensionID == "z" })
     zebra.button.onClick()
