@@ -4,6 +4,12 @@
     "%@\nBack to Pinned URL" : {
       "comment" : "Tooltip of a renamed pinned tab's icon while the tab is away from its pinned page, on two lines. The placeholder is the name the user gave the pinned tab; keep the line break.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nZurück zur angepinnten URL"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21,6 +27,12 @@
     "%@\nDouble-click to rename" : {
       "comment" : "Tooltip of a tab's row, on two lines. The placeholder is the page's title.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nZum Umbenennen doppelklicken"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38,6 +50,12 @@
     "%@ of %@" : {
       "comment" : "Status of a download in the sidebar's downloads popover. The placeholders are the amount downloaded and the file's size, such as 1.2 MB and 4.5 MB.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -61,6 +79,34 @@
     "%@, %lld tabs" : {
       "comment" : "What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the number of its tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Tab"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Tabs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -150,6 +196,24 @@
     "%lld Spaces" : {
       "comment" : "How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -209,6 +273,24 @@
     "%lld Today tabs" : {
       "comment" : "The import dialog's summary: how many unpinned tabs it brought, or Clair had already. Today is the sidebar's section of unpinned tabs. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tab von heute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tabs von heute"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -268,6 +350,24 @@
     "%lld bookmarks" : {
       "comment" : "The import dialog's summary: how many bookmarks it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Lesezeichen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Lesezeichen"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -327,6 +427,24 @@
     "%lld extensions" : {
       "comment" : "The import dialog's summary: how many extensions it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Erweiterung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Erweiterungen"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -386,6 +504,24 @@
     "%lld favorites" : {
       "comment" : "The import dialog's summary: how many favorites it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Verknüpfung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Verknüpfungen"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -445,6 +581,24 @@
     "%lld history entries" : {
       "comment" : "The import dialog's summary: how many history entries it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Verlaufseintrag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Verlaufseinträge"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -504,6 +658,24 @@
     "%lld link rules" : {
       "comment" : "The import dialog's summary: how many link rules it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Linkregel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Linkregeln"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -563,6 +735,12 @@
     "%lld of %lld" : {
       "comment" : "Find field, beside the text to find. The placeholders are the number of the selected match and the number of matches on the page, as in \"2 of 5\".",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -586,6 +764,24 @@
     "%lld pinned tabs" : {
       "comment" : "The import dialog's summary: how many pinned tabs it brought, or Clair had already. The placeholder is that number.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld angepinnter Tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld angepinnte Tabs"
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -645,6 +841,12 @@
     "%lld%%" : {
       "comment" : "Brief notice after zooming the page in or out. The placeholder is the zoom level, such as 110.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %%"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -662,6 +864,12 @@
     "%lld." : {
       "comment" : "Import from Safari: the number in front of each export step. The placeholder is the step's number.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -679,6 +887,12 @@
     "0 of 0" : {
       "comment" : "Find field, beside the text to find, when the page has no matches: none selected of none found.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 von 0"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -696,6 +910,12 @@
     "1 update" : {
       "comment" : "Badge on the application menu's Update Available… item. There's always exactly one update.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Update"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -713,6 +933,12 @@
     "12 hours" : {
       "comment" : "Settings › General: the choice that closes unpinned tabs after 12 hours unused.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 12 Stunden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -730,6 +956,12 @@
     "24 hours" : {
       "comment" : "Settings › General: the choice that closes unpinned tabs after 24 hours unused.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 24 Stunden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -747,6 +979,12 @@
     "3 days" : {
       "comment" : "Settings › General: the choice that closes unpinned tabs after 3 days unused.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 3 Tagen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -764,6 +1002,12 @@
     "7 days" : {
       "comment" : "Settings › General: the choice that closes unpinned tabs after 7 days unused.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach 7 Tagen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -781,6 +1025,12 @@
     "About Clair" : {
       "comment" : "The About window's title, which VoiceOver reads.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über Clair"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -798,6 +1048,12 @@
     "About Profiles" : {
       "comment" : "What VoiceOver reads for the info button beside the profile menu in the form that makes a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über Profile"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -815,6 +1071,12 @@
     "Add Extension" : {
       "comment" : "Extension install dialog: the button that installs the extension.\nTooltip of the + tile at the end of the Site Control Center's extensions. Opens the Chrome Web Store to find extensions.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterung hinzufügen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -832,6 +1094,12 @@
     "Add Extension…" : {
       "comment" : "Extensions menu item. Opens the Chrome Web Store to find an extension.\nSite Control Center's … menu item. Opens the Chrome Web Store to find extensions.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterung hinzufügen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -849,6 +1117,12 @@
     "Add Profile" : {
       "comment" : "Settings › Profiles: tooltip of the + button under the list of profiles.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil hinzufügen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -866,6 +1140,12 @@
     "Add Rule" : {
       "comment" : "Button in the Link Rules dialog. Adds a rule.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regel hinzufügen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -883,6 +1163,12 @@
     "Add Space" : {
       "comment" : "Tooltip of the plus button under Manage Spaces' list. Adds a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space hinzufügen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -900,6 +1186,12 @@
     "Add Split View" : {
       "comment" : "View menu item. Splits the window's tab with another.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilte Ansicht erstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -917,6 +1209,12 @@
     "Add “%@” to Clair?" : {
       "comment" : "Title of the dialog that confirms installing an extension. The placeholder is the extension's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ zu Clair hinzufügen?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -934,6 +1232,12 @@
     "Adding Spaces and tabs…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces und Tabs werden hinzugefügt…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -951,6 +1255,12 @@
     "Adding bookmarks…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen werden hinzugefügt…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -968,6 +1278,12 @@
     "Adding history…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf wird hinzugefügt…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -985,6 +1301,12 @@
     "Adding icons…" : {
       "comment" : "The import dialog's progress line, while adding websites' icons.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbole werden hinzugefügt…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1002,6 +1324,12 @@
     "Advanced" : {
       "comment" : "Settings window: the toolbar button and title of the Advanced page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1019,6 +1347,12 @@
     "All Site Settings…" : {
       "comment" : "Site Control Center's … menu item. Opens the settings for what every website may do.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Website-Einstellungen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1036,6 +1370,12 @@
     "Allow Access" : {
       "comment" : "Import: the button of the folder panel that lets Clair read another browser's data. The panel's message names this button.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff erlauben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1053,6 +1393,12 @@
     "Allow window dragging from the top of webpages" : {
       "comment" : "Settings › Advanced: a switch. When on, dragging the top strip of a page moves the window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen des Fensters am oberen Rand von Webseiten erlauben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1070,6 +1416,12 @@
     "Already in Clair: %@" : {
       "comment" : "The import dialog's summary, after what was imported. The placeholder is a list of counts of what Clair had already, such as “2 Spaces, 14 bookmarks”.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits in Clair: %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1087,6 +1439,12 @@
     "Always quit" : {
       "comment" : "Button in the quit confirmation dialog. Quits and turns the warning off for good.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer beenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1104,6 +1462,12 @@
     "Are you sure you want to quit Clair?" : {
       "comment" : "Title of the dialog Cmd+Q shows while Settings › Warn before quitting is on.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möchtest du Clair wirklich beenden?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1121,6 +1485,12 @@
     "Ask every time" : {
       "comment" : "Settings › Profiles: the Download location menu's item that asks where to save each download.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Mal fragen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1138,6 +1508,12 @@
     "Automatically close unpinned tabs" : {
       "comment" : "Settings › General: the label of the menu that picks when idle unpinned tabs close.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angepinnte Tabs automatisch schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1155,6 +1531,12 @@
     "Back" : {
       "comment" : "Import dialog: the button that returns to the previous step.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1172,6 +1554,12 @@
     "Back to Pinned URL" : {
       "comment" : "A pinned tab's icon while the tab is away from its pinned page. Returns to that page.\nEdit Pinned Page submenu item. Goes back to the address the tab is pinned to.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zur angepinnten URL"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1189,6 +1577,12 @@
     "Bookmark" : {
       "comment" : "VoiceOver, after a command bar suggestion's title and domain: the suggestion is a bookmark.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1206,6 +1600,12 @@
     "Bookmark Added" : {
       "comment" : "Title of the bookmark dialog when it opens for a bookmark just added.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen hinzugefügt"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1223,6 +1623,12 @@
     "Bookmark This Page…" : {
       "comment" : "Bookmarks menu item. Bookmarks the page of the active tab and opens the bookmark dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen für diese Seite erstellen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1240,6 +1646,12 @@
     "Bookmarks" : {
       "comment" : "Bookmark dialog: in the folder menu, the top folder that holds every bookmark and folder.\nThe import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1257,6 +1669,12 @@
     "Camera" : {
       "comment" : "Tooltip of the red camera icon in the URL field while the page uses the camera.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1274,6 +1692,12 @@
     "Cancel" : {
       "comment" : "Button that closes a dialog without acting.\nTooltip of the button that cancels a download in the sidebar's downloads list.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1291,6 +1715,12 @@
     "Cancel New Folder" : {
       "comment" : "Bookmark dialog: tooltip of the × button that closes the new folder field without adding a folder.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Ordner abbrechen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1308,6 +1738,12 @@
     "Cancelled" : {
       "comment" : "Status of a cancelled download in the sidebar's downloads popover.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgebrochen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1325,6 +1761,12 @@
     "Cannot Add New Pane" : {
       "comment" : "Brief notice when View › Add Split View is chosen while the window already shows a split view.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine weitere Ansicht möglich"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1342,6 +1784,12 @@
     "Change Profile" : {
       "comment" : "Spaces menu item, with a submenu of the profiles the window's Space can use.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil wechseln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1359,6 +1807,12 @@
     "Change Space Icon…" : {
       "comment" : "Menu item of the Space's name above the sidebar. Picks the Space's emoji icon.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-Symbol ändern…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1376,6 +1830,12 @@
     "Check for Updates…" : {
       "comment" : "Application menu item that checks for a new version of Clair.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1393,6 +1853,12 @@
     "Choose .zip file or drag it here" : {
       "comment" : "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".zip-Datei auswählen oder hierher ziehen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1410,6 +1876,12 @@
     "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain." : {
       "comment" : "Note in the import dialog when importing from Dia. “Dia Safe Storage” is the keychain item's name and Allow the button macOS shows: keep them as macOS shows them.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Erlauben“, wenn dein Mac fragt, ob Clair „Dia Safe Storage“ aus deinem Schlüsselbund verwenden darf."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1427,6 +1899,12 @@
     "Choose File › Export Browsing Data to File…" : {
       "comment" : "Import from Safari: step 2 of exporting Safari's data. Use Safari's own menu names in your language.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Ablage“ › „Browserdaten in Datei exportieren…“"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1444,6 +1922,12 @@
     "Choose File…" : {
       "comment" : "Button in the import dialog. Opens a panel to choose Safari's exported file.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei auswählen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1461,6 +1945,12 @@
     "Choose a Space" : {
       "comment" : "What a link rule's Space menu shows before a Space is chosen.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1478,6 +1968,12 @@
     "Choose a Space for each rule." : {
       "comment" : "Error under a link rule without a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle für jede Regel einen Space aus."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1495,6 +1991,12 @@
     "Choose an Icon" : {
       "comment" : "Tooltip of the button that picks a Space's emoji icon.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1512,6 +2014,12 @@
     "Choose the .zip Safari exported, or the folder it unpacks to." : {
       "comment" : "Import from Safari: the message of the file panel that picks Safari's exported browsing data.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle die von Safari exportierte .zip-Datei oder den Ordner, der beim Entpacken entsteht."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1529,6 +2037,12 @@
     "Choose where links open inside Clair" : {
       "comment" : "Settings › Links: the label of the row whose button opens the Link Rules dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festlegen, wo Links in Clair geöffnet werden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1546,6 +2060,12 @@
     "Chromium Engine Version %@" : {
       "comment" : "About window. The placeholder is the version of Chromium that websites see, such as 156.0.8078.79. Keep \"Chromium\" as it is.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version der Chromium-Engine: %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1563,6 +2083,12 @@
     "Clair %@ is ready" : {
       "comment" : "Title of the alert that offers to restart into a downloaded update. The placeholder is the update's version number, such as 0.2.0.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair %@ ist bereit"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1580,6 +2106,12 @@
     "Clair couldn't check for updates" : {
       "comment" : "Title of the alert Check for Updates… shows when the check failed, above the updater's reason.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair konnte nicht nach Updates suchen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1597,6 +2129,12 @@
     "Clair couldn't import your data from %@. Try again." : {
       "comment" : "The import dialog's summary when nothing could be imported. The placeholder is the old browser's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair konnte deine Daten nicht aus %@ importieren. Versuche es noch einmal."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1614,6 +2152,12 @@
     "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu." : {
       "comment" : "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair hat keine Lesezeichenleiste und verschiebt dort gespeicherte oder dorthin importierte Lesezeichen in das Menü „Lesezeichen“."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1631,6 +2175,12 @@
     "Clair doesn't sync Profiles between computers." : {
       "comment" : "New Profile dialog: the note under the name field.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair synchronisiert Profile nicht zwischen Computern."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1648,6 +2198,12 @@
     "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software." : {
       "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project and Chromium's credits page. Keep \"Clair\" and \"Chromium\" as they are.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair wird durch das Open-Source-Projekt [Chromium](%1$@), die [Open-Source-Software](%2$@) von Chromium und andere Open-Source-Software ermöglicht."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1671,6 +2227,12 @@
     "Clair is up to date" : {
       "comment" : "Title of the alert Check for Updates… shows when no update is available.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair ist auf dem neuesten Stand"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1688,6 +2250,12 @@
     "Clair is your default browser." : {
       "comment" : "Settings › General: under Default browser, while Clair is the default.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair ist dein Standardbrowser."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1705,6 +2273,12 @@
     "Clair isn't your default browser." : {
       "comment" : "Settings › General: under Default browser, while another browser is the default.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair ist nicht dein Standardbrowser."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1722,6 +2296,12 @@
     "Clear" : {
       "comment" : "Button at the end of the line above the sidebar's unpinned tabs. Closes those tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leeren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1739,6 +2319,12 @@
     "Clear Browsing Data" : {
       "comment" : "Settings › Profiles: a row that opens the profile's Clear Browsing Data page in a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browserdaten löschen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1756,6 +2342,12 @@
     "Clear Unpinned Tabs" : {
       "comment" : "Tabs menu item. Closes the Space's unpinned tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angepinnte Tabs schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1773,6 +2365,12 @@
     "Clear unpinned tabs" : {
       "comment" : "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angepinnte Tabs schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1790,6 +2388,12 @@
     "Click" : {
       "comment" : "A mouse click, which VoiceOver reads on the new tab page after the Option key: Option-click a link.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klick"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1807,6 +2411,12 @@
     "Click Download and save the file." : {
       "comment" : "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf „Laden“ und speichere die Datei."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1824,6 +2434,12 @@
     "Close" : {
       "comment" : "Button or menu item that closes the thing it's on.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1841,6 +2457,12 @@
     "Close Peek" : {
       "comment" : "VoiceOver label of the × beside a Peek, the preview of a link over the page. Closes the Peek.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1858,6 +2480,12 @@
     "Close Split Pane" : {
       "comment" : "View menu item. Closes the focused pane of a split view.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansicht schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1875,6 +2503,12 @@
     "Close Tab" : {
       "comment" : "Menu item of a tab in the sidebar. Closes that tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1892,6 +2526,12 @@
     "Close Tabs Below" : {
       "comment" : "Menu item of an unpinned tab in the sidebar. Closes the unpinned tabs below it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unten aufgeführte Tabs schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1909,6 +2549,12 @@
     "Close This Folder" : {
       "comment" : "Tooltip of the minus button on a folder's row. Closes the open tabs inside it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Ordner schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1926,6 +2572,12 @@
     "Close This Tab" : {
       "comment" : "Item of a split pane's menu. Closes that pane's tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Tab schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1943,6 +2595,12 @@
     "Close and Keep Pinned" : {
       "comment" : "Tooltip of the minus button on the selected pinned tab's row. Closes its page and keeps the pin.\nTooltip of the − on a pinned split view's row in the sidebar. Closes its tabs and keeps the pin.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen und angepinnt lassen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1960,6 +2618,12 @@
     "Close tab" : {
       "comment" : "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab.\nTooltip of the × on a tab's row in the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1977,6 +2641,12 @@
     "Closed" : {
       "comment" : "VoiceOver label of a sidebar folder's icon while the folder is closed.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlossen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1994,6 +2664,12 @@
     "Closed, with open tabs" : {
       "comment" : "VoiceOver label of a sidebar folder's icon while the folder is closed and one of its tabs is open.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlossen, mit geöffneten Tabs"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2011,6 +2687,12 @@
     "Collapse Pinned Tabs" : {
       "comment" : "Tooltip of the chevron beside the Space's name in the sidebar while its pinned tabs show.\nView menu item. Folds the Space's pinned tabs away.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angepinnte Tabs minimieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2028,6 +2710,12 @@
     "Confirm" : {
       "comment" : "The Peek's close button, grown red after the first Esc. Pressing Esc again or clicking closes the Peek.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2045,6 +2733,12 @@
     "Confirm close Peek" : {
       "comment" : "VoiceOver label of the Peek's close button after the first Esc. Pressing it closes the Peek.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen von Peek bestätigen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2062,6 +2756,12 @@
     "Continue" : {
       "comment" : "Button in the import dialog. Goes to the next step.\nImport dialog, first step: the button that goes on to the browser's details.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2079,6 +2779,12 @@
     "Copied Current URL" : {
       "comment" : "Notice after Copy URL copies the page's address. It also offers a button to share the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuelle URL kopiert"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2096,6 +2802,12 @@
     "Copied Link" : {
       "comment" : "Brief notice after Copy Link, in a tab's or pinned tab's menu in the sidebar, copies its address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopiert"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2113,6 +2825,12 @@
     "Copy Link" : {
       "comment" : "Menu item of a tab in the sidebar. Copies its page's address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2130,6 +2848,12 @@
     "Copy Page URL" : {
       "comment" : "New tab page: what Shift-Command-C does, which copies the page's address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL der Seite kopieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2147,6 +2871,12 @@
     "Copy URL" : {
       "comment" : "Edit menu item, after Copy. Copies the address of the page the window shows.\nToolbar button and toolbar context menu item. Copies the page's address.\nTooltip of the link button at the end of the URL field, and item in its menu. Copies the page's address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL kopieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2164,6 +2894,12 @@
     "Create" : {
       "comment" : "Button in the New Folder dialog. Makes the folder.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2181,6 +2917,12 @@
     "Create Profile" : {
       "comment" : "New Profile dialog: the button that creates the profile with the name typed.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil erstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2198,6 +2940,12 @@
     "Create Space" : {
       "comment" : "Button of the form that makes a Space. Makes it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space erstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2215,6 +2963,12 @@
     "Create a Space" : {
       "comment" : "Title of the form that makes a Space, in place of the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Space erstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2232,6 +2986,12 @@
     "Create a new Profile" : {
       "comment" : "Title of the New Profile dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Profil erstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2249,6 +3009,12 @@
     "Creating profiles…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile werden erstellt…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2266,6 +3032,12 @@
     "Default browser" : {
       "comment" : "Settings › General: the default browser row's title, which VoiceOver also reads for the row's checkmark while Clair is the default.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardbrowser"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2283,6 +3055,12 @@
     "Delete" : {
       "comment" : "Button or menu item that deletes the thing it's on, after confirming where the dialog says so.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2300,6 +3078,12 @@
     "Delete Folder" : {
       "comment" : "Button in the dialog that confirms deleting a folder with tabs. Deletes it and its tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner löschen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2317,6 +3101,12 @@
     "Delete Space" : {
       "comment" : "Button in the dialog that confirms deleting a Space. Deletes it and closes its tabs.\nMenu item of the Space's name above the sidebar, and the confirming dialog's button. Deletes the Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space löschen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2334,6 +3124,12 @@
     "Delete Suggestion" : {
       "comment" : "Command bar: deletes the selected suggestion. A hidden shortcut, the tooltip of a row's × button, and a VoiceOver action.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2351,6 +3147,12 @@
     "Delete the “%@” Space?" : {
       "comment" : "Title of the dialog that confirms deleting a Space with tabs or folders. The placeholder is the Space's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space „%@“ löschen?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2368,6 +3170,12 @@
     "Delete this Profile" : {
       "comment" : "Title of the dialog that deletes a profile.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil löschen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2385,6 +3193,12 @@
     "Delete your “%@” folder?" : {
       "comment" : "Title of the dialog that confirms deleting a folder with tabs. The placeholder is the folder's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deinen Ordner „%@“ löschen?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2402,6 +3216,54 @@
     "Deleting it closes its %lld tabs and removes its %lld folders." : {
       "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The placeholders are the number of its tabs and the number of its folders.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Löschen schließt %1$#@tabs@ und entfernt %2$#@folders@."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "seinen Ordner"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "seine %arg Ordner"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "seinen Tab"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "seine %arg Tabs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2551,6 +3413,24 @@
     "Deleting it closes its %lld tabs." : {
       "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and no folders. The placeholder is the number of its tabs.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das Löschen schließt seinen Tab."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das Löschen schließt seine %lld Tabs."
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -2610,6 +3490,24 @@
     "Deleting it removes its %lld folders." : {
       "comment" : "Message of the dialog that confirms deleting a Space, for a Space with folders and no tabs. The placeholder is the number of its folders.",
       "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das Löschen entfernt seinen Ordner."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das Löschen entfernt seine %lld Ordner."
+                }
+              }
+            }
+          }
+        },
         "en" : {
           "variations" : {
             "plural" : {
@@ -2669,6 +3567,12 @@
     "Deleting this folder removes the tabs inside it." : {
       "comment" : "Message of the dialog that confirms deleting a folder with tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Löschen dieses Ordners entfernt die Tabs darin."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2686,6 +3590,12 @@
     "Deleting “%@” permanently removes any cookies, history, preferences, and logins that belong to this Profile. To continue, please type the name of this Profile:" : {
       "comment" : "Message of the dialog that deletes a profile, above a field where the user types its name. The placeholder is the profile's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Löschen von „%@“ entfernt dauerhaft alle Cookies, den Verlauf, die Einstellungen und die Anmeldedaten dieses Profils. Gib zum Fortfahren den Namen dieses Profils ein:"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2703,6 +3613,12 @@
     "Discard Changes" : {
       "comment" : "Button in the Link Rules dialog. Closes it, dropping its changes.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen verwerfen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2720,6 +3636,12 @@
     "Dismiss" : {
       "comment" : "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar.\nTooltip of the × button on the sidebar's Drag to add Favorites box. Hides the box.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2737,6 +3659,12 @@
     "Domain or URL" : {
       "comment" : "Link Rules dialog: what VoiceOver reads for a rule's field, which holds a domain or address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domain oder URL"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2754,6 +3682,12 @@
     "Done" : {
       "comment" : "Button that closes a dialog, keeping its changes.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2771,6 +3705,12 @@
     "Download location" : {
       "comment" : "Settings › Profiles: the label of the menu that picks where the profile's downloads go.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speicherort für Downloads"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2788,6 +3728,12 @@
     "Downloading…" : {
       "comment" : "Status of a download in the sidebar's downloads popover while its size isn't known yet.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download wird ausgeführt…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2805,6 +3751,12 @@
     "Downloads" : {
       "comment" : "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2823,6 +3775,12 @@
       "comment" : "What VoiceOver reads for the sidebar's downloads button while it has unseen downloads: an adjective, the downloads being new.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2846,6 +3804,12 @@
     "Drag to add Favorites" : {
       "comment" : "Title of the box at the top of the sidebar while there are no Favorites.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen, um Verknüpfungen hinzuzufügen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2863,6 +3827,12 @@
     "Duplicate" : {
       "comment" : "Menu item of a tab or folder in the sidebar. Makes a copy of it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplizieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2880,6 +3850,12 @@
     "ESC" : {
       "comment" : "Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2897,6 +3873,12 @@
     "Each Profile has different browser data, so your “%@” Space might look a little different! For example, some websites might log you out, or you might need to reinstall an extension. Its tabs reload. You can't undo this action." : {
       "comment" : "Message of the dialog that confirms a Space's new profile. The placeholder is the Space's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Profil hat eigene Browserdaten, deshalb kann dein Space „%@“ etwas anders aussehen! Zum Beispiel melden dich manche Websites ab oder du musst eine Erweiterung neu installieren. Seine Tabs werden neu geladen. Du kannst diese Aktion nicht rückgängig machen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2914,6 +3896,12 @@
     "Each domain or URL and matching option can only appear once." : {
       "comment" : "Error under a link rule that repeats another.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Kombination aus Domain oder URL und Übereinstimmungsart darf nur einmal vorkommen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2931,6 +3919,12 @@
     "Edit Bookmark" : {
       "comment" : "Title of the bookmark dialog when it opens for a bookmark that already existed.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen bearbeiten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2948,6 +3942,12 @@
     "Edit Bookmark…" : {
       "comment" : "Bookmarks menu item, in place of Bookmark This Page… while the active tab's page is bookmarked. Opens the bookmark dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen bearbeiten…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2965,6 +3965,12 @@
     "Edit Pinned Page" : {
       "comment" : "Menu item of a pinned tab or favorite, with a submenu that changes the address it's pinned to.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angepinnte Seite bearbeiten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2982,6 +3988,12 @@
     "Edit Pinned URL" : {
       "comment" : "Title of the dialog that changes the address a pinned tab or favorite opens.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angepinnte URL bearbeiten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2999,6 +4011,12 @@
     "Edit…" : {
       "comment" : "Edit Pinned Page submenu item. Opens a dialog to type the address the tab is pinned to.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3016,6 +4034,12 @@
     "Enter a URL…" : {
       "comment" : "Placeholder of the address field in the Edit Pinned URL dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL eingeben…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3033,6 +4057,12 @@
     "Enter a valid domain or URL." : {
       "comment" : "Error under a link rule whose text isn't a domain or address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine gültige Domain oder URL ein."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3050,6 +4080,12 @@
     "Expand" : {
       "comment" : "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3067,6 +4103,12 @@
     "Expand Peek into a tab" : {
       "comment" : "VoiceOver label of the button beside a Peek, the preview of a link over the page, that opens it as a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek in einem Tab öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3084,6 +4126,12 @@
     "Expand Pinned Tabs" : {
       "comment" : "Tooltip of the chevron beside the Space's name in the sidebar while its pinned tabs are hidden.\nView menu item. Shows the Space's pinned tabs again.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angepinnte Tabs maximieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3101,6 +4149,12 @@
     "Extensions" : {
       "comment" : "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.\nThe import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Extensions menu, before Window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3118,6 +4172,12 @@
     "Failed" : {
       "comment" : "Status of a failed download in the sidebar's downloads popover.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3135,6 +4195,12 @@
     "Favorites" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verknüpfungen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3152,6 +4218,12 @@
     "Favorites keep your most used sites and apps close" : {
       "comment" : "Message of the box at the top of the sidebar while there are no Favorites, below its title.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Verknüpfungen hast du deine meistgenutzten Websites und Apps immer griffbereit"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3169,6 +4241,12 @@
     "Find" : {
       "comment" : "Placeholder of the find field over the page, where you type the text to find in it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3186,6 +4264,12 @@
     "Folder" : {
       "comment" : "Bookmark dialog: the label of the menu that picks the folder the bookmark is in.\nThe name an import gives a folder that had none in the old browser. It's kept as the folder's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3203,6 +4287,12 @@
     "Folder Title" : {
       "comment" : "Placeholder of the field that renames a folder in the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordnertitel"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3220,6 +4310,12 @@
     "Folder was moved to %@" : {
       "comment" : "Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that Space's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner wurde in %@ verschoben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3237,6 +4333,12 @@
     "General" : {
       "comment" : "Settings window: the toolbar button and title of the General page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemein"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3254,6 +4356,12 @@
     "Go back" : {
       "comment" : "Tooltip of the sidebar's back button.\nTooltip of the toolbar's back button. Goes to the previous page in the tab's history.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3271,6 +4379,12 @@
     "Go forward" : {
       "comment" : "Tooltip of the sidebar's forward button.\nTooltip of the toolbar's forward button. Goes to the next page in the tab's history.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorwärts"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3288,6 +4402,12 @@
     "Heads Up" : {
       "comment" : "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3305,6 +4425,12 @@
     "Hide Sidebar" : {
       "comment" : "Item in the … menu at the top of a narrow sidebar. Hides the sidebar.\nView menu item, while the window's sidebar shows. Hides it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste ausblenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3322,6 +4448,12 @@
     "Hide Toolbar" : {
       "comment" : "View menu and page menu item. Hides the toolbar above the page, moving its buttons to the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolleiste ausblenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3339,6 +4471,12 @@
     "Hide sidebar" : {
       "comment" : "Tooltip of the sidebar button at the top of the sidebar. Hides the sidebar.\nTooltip of the toolbar button that hides the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste ausblenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3356,6 +4494,12 @@
     "History" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3373,6 +4517,12 @@
     "Home" : {
       "comment" : "The name Clair gives the first Space of a new installation. The user can rename it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3390,6 +4540,12 @@
     "Icon" : {
       "comment" : "Manage Spaces, the label above the selected Space's icon button.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3407,6 +4563,12 @@
     "Import" : {
       "comment" : "Button in the import dialog. Starts importing.\nImport dialog: the button that starts importing from the other browser.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3424,6 +4586,12 @@
     "Import Complete" : {
       "comment" : "Title of the import dialog's last step, above what was imported.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import abgeschlossen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3441,6 +4609,12 @@
     "Import Failed" : {
       "comment" : "Title of the import dialog's last step when nothing could be imported.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import fehlgeschlagen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3458,6 +4632,12 @@
     "Import everything you need from your old browser to hit the ground running with Clair." : {
       "comment" : "Message of the import dialog's first step.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere alles, was du aus deinem alten Browser brauchst, und lege mit Clair direkt los."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3475,6 +4655,12 @@
     "Import from %@" : {
       "comment" : "Title of the import dialog's second step. The placeholder is the old browser's name, such as Arc or Safari.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus %@ importieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3492,6 +4678,12 @@
     "Import from Another Browser…" : {
       "comment" : "Application menu item that opens the dialog importing bookmarks, history and more from another browser.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus anderem Browser importieren…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3509,6 +4701,12 @@
     "Import from your old browser" : {
       "comment" : "Title of the import dialog's first step, which lists the browsers to import from.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem alten Browser importieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3526,6 +4724,12 @@
     "Import your extensions" : {
       "comment" : "Title of the import dialog's extensions step.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erweiterungen importieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3543,6 +4747,12 @@
     "Imported" : {
       "comment" : "The name an import gives a profile or Space that had none in the old browser. It's kept as its name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiert"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3560,6 +4770,12 @@
     "Importing your data from %@…" : {
       "comment" : "Title of the import dialog while importing. The placeholder is the old browser's name, such as Arc or Safari.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten werden aus %@ importiert…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3577,6 +4793,12 @@
     "Importing…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird importiert…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3594,6 +4816,12 @@
     "Incognito" : {
       "comment" : "Badge at the top of an incognito window's sidebar, where a normal window shows its Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkognito"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3611,6 +4839,12 @@
     "Installing extensions…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungen werden installiert…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3628,6 +4862,12 @@
     "It can:" : {
       "comment" : "Extension install dialog: the line above the list of what the extension may do.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berechtigungen:"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3645,6 +4885,12 @@
     "Keep" : {
       "comment" : "Button on a download Clair warns about, in the sidebar's downloads popover. Keeps the file.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3662,6 +4908,12 @@
     "Keep it short and sweet!" : {
       "comment" : "Placeholder of the name field in the dialog that names a favorite.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz und knackig!"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3679,6 +4931,12 @@
     "Later" : {
       "comment" : "Button in the alert that offers to restart into a downloaded update. Closes the alert.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3696,6 +4954,12 @@
     "Link Rules" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the Link Rules dialog, which sends links to chosen Spaces.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregeln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3713,6 +4977,12 @@
     "Link Rules…" : {
       "comment" : "Settings › Links: the button that opens the Link Rules dialog, which picks the Space links open in.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregeln…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3731,6 +5001,12 @@
       "comment" : "Link Rules dialog: the word that starts each rule's row, which reads “Open [URLs containing] [example.com] in [Space]”, the brackets being a menu, a field and a menu. A verb.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3754,6 +5030,12 @@
     "Link rules work with more than one Space. Add another Space to get started." : {
       "comment" : "What the Link Rules dialog shows when there's only one Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregeln funktionieren mit mehr als einem Space. Füge einen weiteren Space hinzu, um loszulegen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3771,6 +5053,12 @@
     "Links" : {
       "comment" : "Settings window: the toolbar button and title of the page about how links open.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3788,6 +5076,12 @@
     "Location" : {
       "comment" : "Tooltip of the red location icon in the URL field while the page uses the user's location.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standort"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3805,6 +5099,12 @@
     "Location bar" : {
       "comment" : "Settings › General: the row that chooses where the browser controls show, in a toolbar or the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adressleiste"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3822,6 +5122,12 @@
     "Lock sidebar" : {
       "comment" : "Tooltip of the sidebar button atop a hidden sidebar shown under the pointer. Keeps it shown.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste fixieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3839,6 +5145,12 @@
     "Make Default" : {
       "comment" : "Settings › General: the button that asks macOS to make Clair the default browser.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Standard festlegen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3856,6 +5168,12 @@
     "Manage Bookmarks" : {
       "comment" : "Bookmark dialog: the folder menu's item that closes the dialog and opens the bookmark manager.\nBookmarks menu item, in place of Chromium's Bookmark Manager. Opens the bookmarks page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichenmanager"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3873,6 +5191,12 @@
     "Manage Extensions…" : {
       "comment" : "Extensions menu item. Opens the page that lists the installed extensions.\nSite Control Center's … menu item. Opens the page that lists the installed extensions.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungen verwalten…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3890,6 +5214,12 @@
     "Manage Spaces" : {
       "comment" : "Title of the Manage Spaces dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces verwalten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3907,6 +5237,12 @@
     "Manage Spaces…" : {
       "comment" : "Menu item, in the Space's menu and the Spaces menu. Opens the Manage Spaces dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces verwalten…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3924,6 +5260,12 @@
     "Match" : {
       "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu that picks how its text matches links.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übereinstimmung"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3941,6 +5283,12 @@
     "Microphone" : {
       "comment" : "Tooltip of the red microphone icon in the URL field while the page uses the microphone.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3958,6 +5306,12 @@
     "More" : {
       "comment" : "Tooltip of the … button beside the Space's name in the sidebar, which opens the Space's menu.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3975,6 +5329,12 @@
     "More Settings…" : {
       "comment" : "Settings › Advanced: the button that opens Chromium's settings page in a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Einstellungen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3992,6 +5352,12 @@
     "More options" : {
       "comment" : "Tooltip of the … button at the top of a narrow sidebar, which opens a menu with Hide Sidebar.\nTooltip of the … button in the Site Control Center, which opens a menu of extension and site settings.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Optionen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4009,6 +5375,12 @@
     "Move Left" : {
       "comment" : "Item of a split pane's menu. Moves the pane one place to the left.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach links verschieben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4026,6 +5398,12 @@
     "Move Right" : {
       "comment" : "Item of a split pane's menu. Moves the pane one place to the right.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach rechts verschieben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4043,6 +5421,12 @@
     "Move to Space" : {
       "comment" : "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Space verschieben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4060,6 +5444,12 @@
     "Mute" : {
       "comment" : "Menu item of a tab. Silences its sound.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschalten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4077,6 +5467,12 @@
     "Mute this tab" : {
       "comment" : "Tooltip of the speaker on the row of a tab playing sound, in the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Tab stummschalten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4094,6 +5490,12 @@
     "Name" : {
       "comment" : "Bookmark dialog: the label and placeholder of the field holding the bookmark's name.\nManage Spaces, the label above the selected Space's name field.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4111,6 +5513,12 @@
     "New" : {
       "comment" : "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4128,6 +5536,12 @@
     "New Clair Version Available" : {
       "comment" : "Sidebar update banner: the pill shown while a downloaded update waits for a restart.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Clair-Version verfügbar"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4145,6 +5559,12 @@
     "New Folder" : {
       "comment" : "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.\nMenu item, in the Space's menu and the sidebar's plus menu. Makes a folder in the Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4162,6 +5582,12 @@
     "New Folder…" : {
       "comment" : "Bookmark dialog: the folder menu's item that turns the menu into a field for a new folder's name.\nTitle of the dialog that makes a folder, and the Tabs menu item that opens it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4179,6 +5605,12 @@
     "New Profile…" : {
       "comment" : "Last item of a menu of profiles. Makes a profile for the Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Profil…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4196,6 +5628,12 @@
     "New Space" : {
       "comment" : "The name a Space made in Manage Spaces gets, until the user renames it. It's kept as the Space's name.\nWhat VoiceOver reads for the space switcher's last button, which makes a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Space"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4213,6 +5651,12 @@
     "New Space…" : {
       "comment" : "Item in the sidebar's + menu. Starts making a new Space.\nSpaces menu item. Starts making a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Space…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4230,6 +5674,12 @@
     "New Tab" : {
       "comment" : "Item of the menu that splits a tab: opens a new tab beside it.\nThe row below the sidebar's pinned tabs, and the item in the sidebar's + menu. Opens a new tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Tab"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4247,6 +5697,12 @@
     "New folder name…" : {
       "comment" : "Bookmark dialog: the placeholder of the field for a new folder's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des neuen Ordners…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4264,6 +5720,12 @@
     "Next Space" : {
       "comment" : "Spaces menu item. Shows the next Space in the window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächsten Space auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4281,6 +5743,12 @@
     "Next Tab" : {
       "comment" : "Tabs menu item. Shows the next tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächsten Tab auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4298,6 +5766,12 @@
     "Next match" : {
       "comment" : "Find field's down-arrow button. Selects the next place the text is found on the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Ergebnis"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4315,6 +5789,12 @@
     "No link rules yet" : {
       "comment" : "What the Link Rules dialog's list shows while it's empty.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Linkregeln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4332,6 +5812,12 @@
     "No recent downloads" : {
       "comment" : "Shown in the popover of the sidebar's downloads button while there are no downloads.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine aktuellen Downloads"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4349,6 +5835,12 @@
     "Note: This only affects Favorites and Pinned tabs" : {
       "comment" : "Settings › Links: the note under the switch that opens links to other sites in Peek.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis: Das betrifft nur Verknüpfungen und angepinnte Tabs"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4366,6 +5858,12 @@
     "Notifications" : {
       "comment" : "Settings › Profiles: a row that opens the profile's website notification settings in a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4383,6 +5881,12 @@
     "OK" : {
       "comment" : "Button that closes an alert.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4400,6 +5904,12 @@
     "Off" : {
       "comment" : "Settings › General: the choice that never closes unpinned tabs by themselves.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4417,6 +5927,12 @@
     "Open" : {
       "comment" : "VoiceOver label of a sidebar folder's icon while the folder is open.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geöffnet"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4434,6 +5950,12 @@
     "Open %@ in Peek" : {
       "comment" : "Status at the page's bottom while Shift is held over a link. Peek is a window over the page that previews the link. The placeholder is the link's address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in Peek öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4451,6 +5973,12 @@
     "Open %@ in Split View" : {
       "comment" : "Status at the page's bottom while Option is held over a link. The placeholder is the link's address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in geteilter Ansicht öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4468,6 +5996,12 @@
     "Open Link in Split View" : {
       "comment" : "New tab page: what Option-clicking a link does, which opens it beside the page in a split view.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link in geteilter Ansicht öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4485,6 +6019,12 @@
     "Open Location Bar" : {
       "comment" : "File menu item, in place of Chromium's Open Location…. Opens the command bar on the page's address.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adressleiste öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4502,6 +6042,12 @@
     "Open Peek in Split View" : {
       "comment" : "VoiceOver label of the button beside a Peek, the preview of a link over the page, that shows it beside the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek in geteilter Ansicht öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4519,6 +6065,12 @@
     "Open Safari and follow these steps to import your bookmarks and history." : {
       "comment" : "Import from Safari: the text above the numbered steps for exporting Safari's data.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne Safari und folge diesen Schritten, um deine Lesezeichen und deinen Verlauf zu importieren."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4536,6 +6088,12 @@
     "Open Safari." : {
       "comment" : "Import from Safari: step 1 of exporting Safari's data.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne Safari."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4553,6 +6111,12 @@
     "Open a Peek window when clicking on links to other sites" : {
       "comment" : "Settings › Links: a switch. When on, a link from a pinned tab or Favorite to another site opens in Peek.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Klicken auf Links zu anderen Websites ein Peek-Fenster öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4570,6 +6134,12 @@
     "Open a Peek window when clicking on links with Shift held" : {
       "comment" : "Settings › Links: a switch. When on, Shift-clicking a link previews it in a Peek window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Klicken auf Links mit gedrückter Umschalttaste ein Peek-Fenster öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4587,6 +6157,12 @@
     "Open in Split View" : {
       "comment" : "Tooltip of the button beside a Peek, the preview of a link over the page, that shows it beside the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In geteilter Ansicht öffnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4604,6 +6180,12 @@
     "Open in another window" : {
       "comment" : "VoiceOver label of the still picture of a page shown while that page is open in another window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einem anderen Fenster geöffnet"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4621,6 +6203,12 @@
     "Other…" : {
       "comment" : "Settings › Profiles: the Download location menu's item that opens a folder picker.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderer…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4638,6 +6226,12 @@
     "Page" : {
       "comment" : "VoiceOver label of the card that holds the web page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4655,6 +6249,12 @@
     "Pane toolbar" : {
       "comment" : "VoiceOver label of the toolbar above one page of a split view.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolleiste der Ansicht"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4672,6 +6272,12 @@
     "Paused" : {
       "comment" : "Status of a paused download in the sidebar's downloads popover.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angehalten"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4689,6 +6295,12 @@
     "Peek" : {
       "comment" : "VoiceOver label of a Peek, the preview of a link that opens over the page.\nWhat VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4706,6 +6318,12 @@
     "Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an email or news article." : {
       "comment" : "Settings › Links: the text above the Peek switches. Peek is Clair's name for a small window that previews a link over the current page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek zeigt eine Vorschau eines Links, ohne einen neuen Tab zu öffnen. Ideal, um schnell einen Link aus einer E-Mail oder einem Nachrichtenartikel anzusehen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4723,6 +6341,12 @@
     "Peek toolbar" : {
       "comment" : "VoiceOver label of the toolbar above a Peek, the preview of a link opened over the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek-Symbolleiste"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4740,6 +6364,12 @@
     "Peek: %@" : {
       "comment" : "What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview. The placeholder is the previewed page's title.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek: %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4757,6 +6387,12 @@
     "Personal" : {
       "comment" : "New Profile dialog: the example name shown in the empty name field.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privat"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4774,6 +6410,12 @@
     "Pick the extensions to install. You can add more later from the Chrome Web Store." : {
       "comment" : "Message of the import dialog's extensions step. Keep Chrome Web Store as it is.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle die Erweiterungen aus, die installiert werden sollen. Weitere kannst du später aus dem Chrome Web Store hinzufügen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4791,6 +6433,12 @@
     "Pin" : {
       "comment" : "Tooltip of the pin badge on an extension in the Site Control Center. Keeps its button in the toolbar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anpinnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4808,6 +6456,12 @@
     "Pin Tab" : {
       "comment" : "Menu item of an unpinned tab, in the sidebar and the Tabs menu. Pins it to the Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab anpinnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4825,6 +6479,12 @@
     "Pin to Favorites" : {
       "comment" : "Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Verknüpfungen anpinnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4842,6 +6502,12 @@
     "Pinned Tabs" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angepinnte Tabs"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4859,6 +6525,12 @@
     "Previous Space" : {
       "comment" : "Spaces menu item. Shows the previous Space in the window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherigen Space auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4876,6 +6548,12 @@
     "Previous Tab" : {
       "comment" : "Tabs menu item. Shows the previous tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherigen Tab auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4893,6 +6571,12 @@
     "Previous match" : {
       "comment" : "Find field's up-arrow button. Selects the previous place the text is found on the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Ergebnis"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4910,6 +6594,12 @@
     "Privacy and Security" : {
       "comment" : "Settings › Profiles: a row that opens the profile's privacy and security settings in a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz und Sicherheit"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4927,6 +6617,12 @@
     "Profile" : {
       "comment" : "Manage Spaces, the label above the selected Space's profile menu.\nThe form that makes a Space: the label of its profile menu.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4944,6 +6640,12 @@
     "Profiles" : {
       "comment" : "Settings window: the toolbar button and title of the Profiles page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4961,6 +6663,12 @@
     "Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can use any Profile across one or more Spaces." : {
       "comment" : "Settings › Profiles: the text at the top of the page. Spaces are Clair's groups of tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile halten deine Daten zwischen Spaces getrennt, etwa Verlauf, Anmeldedaten, Cookies und Erweiterungen. Du kannst jedes Profil in einem oder mehreren Spaces verwenden."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4978,6 +6686,12 @@
     "Profiles keep a Space's history, logins, cookies, and extensions apart from other Profiles'." : {
       "comment" : "Tooltip of the info button beside the profile menu in the form that makes a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile halten Verlauf, Anmeldedaten, Cookies und Erweiterungen eines Space von denen anderer Profile getrennt."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4995,6 +6709,12 @@
     "Profiles make your Spaces truly separate — with their own history, logins, extensions, and other browsing data. No more flipping between work and personal accounts!" : {
       "comment" : "Message of the New Profile dialog, under its title. Spaces are Clair's groups of tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile trennen deine Spaces wirklich voneinander: Jeder hat seinen eigenen Verlauf, eigene Anmeldedaten, Erweiterungen und andere Browserdaten. Kein Wechseln mehr zwischen Arbeits- und Privatkonten!"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5012,6 +6732,12 @@
     "Quit" : {
       "comment" : "Button in the quit confirmation dialog. Quits Clair.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5029,6 +6755,12 @@
     "Quit %@" : {
       "comment" : "Button in the import dialog. Quits the old browser, which must be closed to import from it. The placeholder is its name, such as Arc.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5046,6 +6778,12 @@
     "Quit %@ to import from it." : {
       "comment" : "Note in the import dialog while the old browser runs. The placeholder is its name, such as Arc.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende %@, um daraus zu importieren."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5063,6 +6801,12 @@
     "Reading %@…" : {
       "comment" : "The import dialog's progress line while reading the old browser's data. The placeholder is its name, such as Arc.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten aus %@ werden gelesen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5080,6 +6824,12 @@
     "Reload" : {
       "comment" : "Button shown in place of a page that crashed. Loads the page again.\nItem in the … menu at the top of a narrow sidebar. Reloads the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu laden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5097,6 +6847,12 @@
     "Reload this page" : {
       "comment" : "Tooltip of the sidebar's reload button.\nTooltip of the toolbar's Reload button.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Seite neu laden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5114,6 +6870,12 @@
     "Remove" : {
       "comment" : "Button that removes the thing it's on.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5131,6 +6893,12 @@
     "Remove Extension" : {
       "comment" : "Extension removal dialog: the button that removes the extension.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterung entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5148,6 +6916,12 @@
     "Remove Favorite" : {
       "comment" : "Menu item of a favorite. Removes it from the favorites.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verknüpfung entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5165,6 +6939,12 @@
     "Remove Link Rule" : {
       "comment" : "Tooltip and VoiceOver label of the button that removes a link rule.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregel entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5182,6 +6962,12 @@
     "Remove Pin" : {
       "comment" : "Tooltip of the x button on a pinned tab's row. Removes the pin.\nTooltip of the × on a pinned split view's row in the sidebar. Removes the pin.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loslösen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5199,6 +6985,12 @@
     "Remove Profile" : {
       "comment" : "Settings › Profiles: tooltip of the − button under the list of profiles.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5216,6 +7008,12 @@
     "Remove Space" : {
       "comment" : "Tooltip of the minus button under Manage Spaces' list. Deletes the selected Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space löschen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5233,6 +7031,12 @@
     "Remove Space Icon" : {
       "comment" : "Menu item of the Space's name above the sidebar. Removes the Space's emoji icon.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-Symbol entfernen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5250,6 +7054,12 @@
     "Remove “%@” from Clair?" : {
       "comment" : "Title of the dialog that confirms removing an extension. The placeholder is the extension's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ aus Clair entfernen?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5267,6 +7077,12 @@
     "Rename" : {
       "comment" : "Button in the dialog that names a favorite. Keeps the name.\nSettings › Profiles: what VoiceOver reads for the rename button under the list of profiles.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenennen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5284,6 +7100,12 @@
     "Rename Profile" : {
       "comment" : "Settings › Profiles: tooltip of the rename button under the list of profiles.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil umbenennen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5301,6 +7123,12 @@
     "Rename Space" : {
       "comment" : "Spaces menu item. Starts renaming the window's Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space umbenennen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5318,6 +7146,12 @@
     "Rename Space…" : {
       "comment" : "Menu item of the Space's name above the sidebar. Starts renaming the Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space umbenennen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5335,6 +7169,12 @@
     "Rename Tab…" : {
       "comment" : "Title of the dialog that names a favorite.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab umbenennen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5352,6 +7192,12 @@
     "Rename your Profile" : {
       "comment" : "Title of the dialog that renames a profile.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil umbenennen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5369,6 +7215,12 @@
     "Rename…" : {
       "comment" : "Menu item that starts renaming the thing it's on.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenennen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5386,6 +7238,12 @@
     "Replace Pinned URL with Current" : {
       "comment" : "Edit Pinned Page submenu item. Pins the tab to the page it shows now.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angepinnte URL durch aktuelle ersetzen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5403,6 +7261,12 @@
     "Restart Clair to finish updating. Your windows and tabs come back." : {
       "comment" : "Message of the alert that offers to restart into a downloaded update.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte Clair neu, um das Update abzuschließen. Deine Fenster und Tabs werden wieder geöffnet."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5420,6 +7284,12 @@
     "Restart and Update" : {
       "comment" : "Button in the alert that offers to restart into a downloaded update. Restarts Clair now.\nSidebar update banner: the button that restarts Clair now to install the downloaded update.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu starten und aktualisieren"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5437,6 +7307,12 @@
     "Retry" : {
       "comment" : "Tooltip of the button on a failed download, in the sidebar's downloads popover. Resumes it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederholen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5454,6 +7330,12 @@
     "Save" : {
       "comment" : "Button that saves a dialog's changes.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5471,6 +7353,12 @@
     "Screen sharing" : {
       "comment" : "Tooltip of the red screen icon in the URL field while the page records or shares the screen.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmfreigabe"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5488,6 +7376,12 @@
     "Search %@" : {
       "comment" : "Command bar hint, beside a Tab key that switches the field to search with one engine. The placeholder is the search engine's name, such as Google.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ durchsuchen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5505,6 +7399,12 @@
     "Search Engine" : {
       "comment" : "Settings › Profiles: a row that opens the profile's search engine settings in a tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchmaschine"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5522,6 +7422,12 @@
     "Search or Enter URL…" : {
       "comment" : "Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web address there.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen oder URL eingeben…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5539,6 +7445,12 @@
     "Search, privacy, and more" : {
       "comment" : "Settings › Advanced: the label of the row whose button opens Chromium's settings page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche, Datenschutz und mehr"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5556,6 +7468,12 @@
     "Search…" : {
       "comment" : "Placeholder of the command bar's field while it searches with one search engine (keyword mode).",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5573,6 +7491,12 @@
     "See What's New" : {
       "comment" : "Sidebar update banner: the link that opens the release notes of the update just installed.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuigkeiten ansehen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5590,6 +7514,12 @@
     "Select" : {
       "comment" : "Settings › Profiles: the button of the folder picker that chooses where downloads go.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5607,6 +7537,12 @@
     "Select the profiles you want to import." : {
       "comment" : "The import dialog, above the list of the old browser's profiles.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle die Profile aus, die du importieren möchtest."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5624,6 +7560,12 @@
     "Select “Allow Access” to let Clair access your %@ data." : {
       "comment" : "Import: the message of the folder panel that lets Clair read another browser's data. The placeholder is the browser's name, such as Google Chrome. “Allow Access” is the panel's button: use its translation.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Zugriff erlauben“, damit Clair auf deine Daten aus %@ zugreifen kann."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5641,6 +7583,12 @@
     "Separate Tabs" : {
       "comment" : "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansichten trennen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5658,6 +7606,12 @@
     "Separate your tabs for life, work, projects, and more." : {
       "comment" : "Line under the title of the form that makes a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenne deine Tabs nach Privatleben, Arbeit, Projekten und mehr."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5675,6 +7629,12 @@
     "Set Profile" : {
       "comment" : "Menu item of the Space's name above the sidebar, with a submenu of the profiles the Space can use.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil festlegen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5692,6 +7652,12 @@
     "Settings…" : {
       "comment" : "Application menu item that opens Clair's Settings window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5709,6 +7675,12 @@
     "Share" : {
       "comment" : "The share button on the popup that says the page's address was copied: its tooltip and VoiceOver label.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5726,6 +7698,12 @@
     "Show All Downloads" : {
       "comment" : "Button at the bottom of the sidebar's downloads popover. Opens the downloads page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Downloads anzeigen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5743,6 +7721,12 @@
     "Show Sidebar" : {
       "comment" : "View menu item, while the window's sidebar is hidden. Shows it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste einblenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5760,6 +7744,12 @@
     "Show Toolbar" : {
       "comment" : "View menu and page menu item. Shows the toolbar above the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolleiste einblenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5777,6 +7767,12 @@
     "Show as Toolbar" : {
       "comment" : "Item in the URL field's context menu. Moves the URL and buttons to a toolbar above the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Symbolleiste anzeigen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5794,6 +7790,12 @@
     "Show in Finder" : {
       "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads popover.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Finder anzeigen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5811,6 +7813,12 @@
     "Show sidebar" : {
       "comment" : "Tooltip of the toolbar button that shows the hidden sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste einblenden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5828,6 +7836,12 @@
     "Sidebar" : {
       "comment" : "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5845,6 +7859,12 @@
     "Site Control Center" : {
       "comment" : "Tooltip of the button at the end of the URL field that opens the site's permissions.\nTooltip of the toolbar button that opens the Site Control Center, the page's extensions and site settings.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website-Kontrollzentrum"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5862,6 +7882,12 @@
     "Site Info" : {
       "comment" : "Button in the Site Control Center. Shows the page's connection, cookies and permissions.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website-Informationen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5879,6 +7905,12 @@
     "Site is not secure" : {
       "comment" : "Tooltip of the red crossed-out lock at the start of the URL field, on a page without HTTPS.\nTooltip of the red open-lock icon in the toolbar, shown when the page isn't served securely.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website ist nicht sicher"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5896,6 +7928,12 @@
     "Something went wrong while showing this page." : {
       "comment" : "Message shown in place of a page that crashed, below its title.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Anzeigen dieser Seite ist ein Fehler aufgetreten."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5913,6 +7951,12 @@
     "Space" : {
       "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs.\nThe name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5930,6 +7974,12 @@
     "Space Icon" : {
       "comment" : "What VoiceOver reads for the field that takes a Space's emoji icon.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-Symbol"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5947,6 +7997,12 @@
     "Space name" : {
       "comment" : "Placeholder of Manage Spaces' name field.\nPlaceholder of the field that renames a Space, at the top of the sidebar, while it's empty.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-Name"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5964,6 +8020,12 @@
     "Space name…" : {
       "comment" : "Placeholder of the name field in the form that makes a Space.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-Name…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5981,6 +8043,12 @@
     "Spaces" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Spaces menu, after View.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5998,6 +8066,12 @@
     "Split view" : {
       "comment" : "Tooltip of the toolbar button that opens the split view menu, to show pages side by side.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilte Ansicht"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6015,6 +8089,12 @@
     "Split view divider" : {
       "comment" : "VoiceOver label of the bar between the pages of a split view, which you drag to resize them.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trennlinie der geteilten Ansicht"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6032,6 +8112,12 @@
     "Split with Tab" : {
       "comment" : "Menu item of a tab, in the sidebar and the Tabs menu. Shows it side by side with another tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilte Ansicht mit Tab"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6049,6 +8135,12 @@
     "Stop" : {
       "comment" : "Item in the … menu at the top of a narrow sidebar. Stops loading the page.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6066,6 +8158,12 @@
     "Stop loading this page" : {
       "comment" : "Tooltip of the sidebar's stop button, which replaces reload while the page loads.\nTooltip of the toolbar's Stop button, shown while the page loads.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite nicht weiter laden"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6083,6 +8181,12 @@
     "Switch it up" : {
       "comment" : "Button in the dialog that confirms a Space's new profile. Switches the Space to it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil wechseln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6100,6 +8204,12 @@
     "Switch to Tab" : {
       "comment" : "Command bar: a suggestion that switches to a tab already open on that page. A tag on the row, also read by VoiceOver.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu diesem Tab wechseln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6117,6 +8227,12 @@
     "Switch to a Recent Tab" : {
       "comment" : "New tab page: what Control-Tab does, which opens the switcher of recently used tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu kürzlich verwendetem Tab wechseln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6134,6 +8250,12 @@
     "Switch to your “%@” Profile?" : {
       "comment" : "Title of the dialog that confirms a Space's new profile. The placeholder is the profile's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu deinem Profil „%@“ wechseln?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6151,6 +8273,12 @@
     "Tab" : {
       "comment" : "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabulatortaste"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6168,6 +8296,12 @@
     "Tab was moved to %@" : {
       "comment" : "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab wurde in %@ verschoben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6185,6 +8319,12 @@
     "Tabs" : {
       "comment" : "Title of the menu bar's Tabs menu, before Window.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6202,6 +8342,12 @@
     "The updater isn't running." : {
       "comment" : "Message of the alert Check for Updates… shows when the updater couldn't start, below its title.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Updateprogramm wird nicht ausgeführt."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6219,6 +8365,12 @@
     "These extensions contain malware, so Clair turned them off for your safety." : {
       "comment" : "Alert shown when several extensions were turned off as malware. Their names are listed under it.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Erweiterungen enthalten Malware, deshalb hat Clair sie zu deiner Sicherheit deaktiviert."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6236,6 +8388,12 @@
     "This doesn’t affect the names of the Spaces that use this Profile." : {
       "comment" : "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ändert nichts an den Namen der Spaces, die dieses Profil verwenden."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6253,6 +8411,12 @@
     "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to." : {
       "comment" : "Error in the import dialog when the file chosen for Safari isn't Safari's export.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist kein Safari-Export. Wähle die von Safari gespeicherte .zip-Datei oder den Ordner, der beim Entpacken entsteht."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6270,6 +8434,12 @@
     "This is what opens first when you click this tab or its favicon." : {
       "comment" : "Message of the Edit Pinned URL dialog.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das wird zuerst geöffnet, wenn du auf diesen Tab oder sein Symbol klickst."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6287,6 +8457,12 @@
     "This page crashed" : {
       "comment" : "Title shown in place of a page that crashed.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Seite ist abgestürzt"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6304,6 +8480,12 @@
     "Today Tabs" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's section of unpinned tabs.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs von heute"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6321,6 +8503,12 @@
     "Toolbar" : {
       "comment" : "The toolbar above the page: VoiceOver's name for it, and its choice in Settings › General › Location bar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolleiste"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6338,6 +8526,12 @@
     "Turn “%@” into Space" : {
       "comment" : "Menu item of a folder in the sidebar. Makes a new Space of its tabs. The placeholder is the folder's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ in Space umwandeln"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6355,6 +8549,12 @@
     "URLs containing" : {
       "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches addresses that contain its text.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URLs mit"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6372,6 +8572,12 @@
     "URLs starting with" : {
       "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches addresses that start with its text.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URLs beginnend mit"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6389,6 +8595,12 @@
     "Unmute" : {
       "comment" : "Menu item of a muted tab. Lets it play sound again.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschaltung aufheben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6406,6 +8618,12 @@
     "Unmute this tab" : {
       "comment" : "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschaltung dieses Tabs aufheben"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6423,6 +8641,12 @@
     "Unpin" : {
       "comment" : "Tooltip of the pin badge on a pinned extension in the Site Control Center. Removes it from the toolbar.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loslösen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6440,6 +8664,12 @@
     "Unpin Tab" : {
       "comment" : "Menu item of a pinned tab, in the sidebar and the Tabs menu. Turns it back into an unpinned tab.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab loslösen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6457,6 +8687,12 @@
     "Untitled" : {
       "comment" : "The name a new folder gets, until the user renames it. It's kept as the folder's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbenannt"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6474,6 +8710,12 @@
     "Update Available…" : {
       "comment" : "Application menu item, in place of Check for Updates…, while a downloaded update waits for a restart.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update verfügbar…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6491,6 +8733,12 @@
     "Update Complete!" : {
       "comment" : "Sidebar update banner: the card shown after Clair restarted into an update.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update abgeschlossen!"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6508,6 +8756,12 @@
     "Upload the .zip file to Clair." : {
       "comment" : "Import from Safari: step 4 of exporting Safari's data, using the drop area below the steps.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lade die .zip-Datei in Clair hoch."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6525,6 +8779,12 @@
     "Use this Profile in a Space to change these settings." : {
       "comment" : "Settings › Profiles: under the settings rows, which are off while no Space uses the selected profile.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende dieses Profil in einem Space, um diese Einstellungen zu ändern."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6542,6 +8802,12 @@
     "Version %@" : {
       "comment" : "About window. The placeholder is Clair's version number, such as 0.1.0.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6559,6 +8825,12 @@
     "Version %@ (%@)" : {
       "comment" : "About window. The placeholders are Clair's version number, such as 0.1.0, and its build number.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -6582,6 +8854,12 @@
     "Warn before quitting" : {
       "comment" : "Settings › Advanced: a switch. When on, Cmd+Q asks before quitting Clair.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor dem Beenden warnen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6599,6 +8877,12 @@
     "What are you organizing?" : {
       "comment" : "Placeholder of the New Folder dialog's name field.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was möchtest du ordnen?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6616,6 +8900,12 @@
     "What do you want to call this Profile?" : {
       "comment" : "New Profile dialog: the question above the field for the new profile's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie soll dieses Profil heißen?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6633,6 +8923,12 @@
     "When opening Clair, restore windows from previous session" : {
       "comment" : "Settings › Advanced: a switch. When on, Clair reopens the last session's windows at launch.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Öffnen von Clair die Fenster der letzten Sitzung wiederherstellen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6650,6 +8946,12 @@
     "You may lose unsaved work in your tabs." : {
       "comment" : "Message of the dialog Cmd+Q shows while Settings › Warn before quitting is on.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gespeicherte Arbeit in deinen Tabs kann verloren gehen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6667,6 +8969,12 @@
     "You're running Clair %@." : {
       "comment" : "Message of the alert Check for Updates… shows when no update is available. The placeholder is Clair's version number, such as 0.1.0.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du verwendest Clair %@."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6684,6 +8992,12 @@
     "Your Data and Settings" : {
       "comment" : "Settings › Profiles: the heading above the rows that open the profile's Chromium settings.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten und Einstellungen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6701,6 +9015,12 @@
     "Your Profiles" : {
       "comment" : "Settings › Profiles: the heading of the list of profiles.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Profile"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6718,6 +9038,12 @@
     "Your cursor is hidden. Press |esc| to show cursor." : {
       "comment" : "Notice shown while a web page hides the pointer. Keep |esc| exactly as it is, bars included: it is drawn as the Escape key.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Cursor ist ausgeblendet. Drücke |esc|, um ihn einzublenden."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6735,6 +9061,12 @@
     "domains matching" : {
       "comment" : "Settings › Link Rules, an item of a rule's match menu: the rule matches a website's domain.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domains passend zu"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6752,6 +9084,12 @@
     "in" : {
       "comment" : "Link Rules dialog: the word between a rule's field and its Space menu, in a row that reads “Open [URLs containing] [example.com] in [Space]”.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6769,6 +9107,12 @@
     "“%@” contains malware, so Clair turned it off for your safety." : {
       "comment" : "Alert shown when one extension was turned off as malware. The placeholder is the extension's name.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ enthält Malware, deshalb hat Clair die Erweiterung zu deiner Sicherheit deaktiviert."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6786,6 +9130,12 @@
     "“%@” wants to remove this extension." : {
       "comment" : "Extension removal dialog: the line under the title when another extension asked for the removal. The placeholder is the name of the extension that asked.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ möchte diese Erweiterung entfernen."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
