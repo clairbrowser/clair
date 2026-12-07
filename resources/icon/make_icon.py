@@ -481,8 +481,8 @@ def mono_svg(size, fill, colour):
 # tile. Its outline is the body, the paws, the head, the ears and the whiskers that
 # reach past the cheeks; its details are cut out of it: the ears' insides, the
 # stripes, the eyes (with their highlights left in), the nose, the mouth, the
-# whiskers across the cheeks, the toes, and thin gaps where the chin and the paws
-# meet the body. The tile's bottom edge still cuts the body and the paws flat.
+# whiskers across the cheeks, the toes, a thin gap where the chin meets the body, and
+# a gap in the body around each paw. The tile's bottom edge still cuts the body and the paws flat.
 MONO_GAP = 12
 
 
@@ -493,6 +493,8 @@ def mono_large_svg(size, colour):
     head = svg_d(head_outline(2), 1)
     ear_t, ear_m = ear_placing(1.0)
     paw = '<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}"/>'.format(**PAW)
+    paw_gap = '<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}"/>'.format(
+        cx=PAW["cx"], cy=PAW["cy"], rx=PAW["rx"] + MONO_GAP, ry=PAW["ry"] + MONO_GAP)
     centre, side = stripe_paths(stripe_w)
     rx, ry = eye
     head_up = f'transform="translate(0 {HEAD_DY})"'
@@ -521,7 +523,9 @@ def mono_large_svg(size, colour):
         f'<g clip-path="url(#mono-head)" {round_stroke} stroke="#000" stroke-width="{WHISKER_W}">{both(WHISKERS)}</g>',
         '</g>',
         f'<g clip-path="url(#mono-body)"><path {head_up} fill="none" stroke="#000" stroke-width="{MONO_GAP}" d="{head}"/></g>',
-        f'<g clip-path="url(#mono-body)" fill="none" stroke="#000" stroke-width="{MONO_GAP}">{both(paw)}</g>',
+        # Around each paw, a gap in the body; the paw itself keeps its whole outline.
+        f'<g fill="#000">{both(paw_gap)}</g>',
+        f'<g fill="#fff">{both(paw)}</g>',
         f'<g {round_stroke} stroke="#000" stroke-width="{TOE_W}">{both(TOES)}</g>',
     ])
     shape = "".join([
