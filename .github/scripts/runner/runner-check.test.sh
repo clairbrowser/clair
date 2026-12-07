@@ -48,7 +48,7 @@ sdk "$clt/SDKs" MacOSX27.2.sdk 27.2
 # dependency files name paths inside the workspace, an escaped space, and
 # paths outside it that exist.
 node_bin="$src/third_party/node/mac_arm64/node-darwin-arm64/bin"
-mkdir -p "$node_bin" "$src/out/Default/obj" "$src/out/Default/gen"
+mkdir -p "$node_bin" "$src/out/Default/obj" "$src/out/Default/gen" "$workspace/build/download_cache"
 touch "$src/.clair_prepared"
 cat >"$node_bin/node" <<'FAKE'
 #!/bin/bash
@@ -112,6 +112,13 @@ esac'
 fake df 'case "$1" in
   -h) printf "Filesystem      Size    Used   Avail Capacity  Mounted on\n/dev/disk3s1   460Gi   384Gi    %sGi    90%%   /System/Volumes/Data\n" "${FAKE_FREE_GB:-100}" ;;
   -g) printf "Filesystem 1G-blocks Used Available Capacity  Mounted on\n/dev/disk3s1 460 384 %s 90%%   /System/Volumes/Data\n" "${FAKE_FREE_GB:-100}" ;;
+  *) exit 9 ;;
+esac'
+# du -sg: the tree takes FAKE_SRC_GB and the downloads cache FAKE_CACHE_GB.
+fake du '[[ "$1" == -sg && $# == 2 ]] || exit 9
+case "$2" in
+  */build/src) printf "%s\t%s\n" "${FAKE_SRC_GB:-40}" "$2" ;;
+  */build/download_cache) printf "%s\t%s\n" "${FAKE_CACHE_GB:-5}" "$2" ;;
   *) exit 9 ;;
 esac'
 fake tmutil '[[ "$1" == isexcluded && $# == 2 ]] || exit 9
@@ -244,7 +251,7 @@ Dependency files naming an unreachable path outside the workspace: 0
 ::group::Disk
 Filesystem      Size    Used   Avail Capacity  Mounted on
 /dev/disk3s1   460Gi   384Gi    100Gi    90%   /System/Volumes/Data
-Free: 100 GB
+Free: 100 GB. Workspace: 45 GB. Expected growth: 5 GB. Reserve: 30 GB.
 ::endgroup::
 ::group::Time Machine and Spotlight
 Runner folder: $runner
@@ -277,6 +284,8 @@ brew list --versions ninja
 brew list --versions typescript
 df -g $runner/_work
 df -h $runner/_work
+du -sg $workspace/build/download_cache
+du -sg $src
 id -Gn
 mdfind -onlyin $runner -count kMDItemDisplayName == '*'
 python -c import platform; print(platform.python_version())
@@ -430,11 +439,25 @@ touch "$src/.clair_prepared"
 
 # --- Disk, Time Machine and Spotlight -----------------------------------------
 
-run FAKE_FREE_GB=46
-check "low free space only warns" 0
-check_line "it warns" "::warning::46 GB free; a fresh engine build needs about 80 GB (50 GB workspace + 30 GB reserve)"
-run FAKE_FREE_GB=80
-check_no_line "80 GB doesn't warn" "::warning::"
+# The workspace takes 45 GB by default, so the next build grows it by 5.
+run FAKE_FREE_GB=50
+check "50 GB free with a workspace passes" 0
+check_line "it shows the calculation" "Free: 50 GB. Workspace: 45 GB. Expected growth: 5 GB. Reserve: 30 GB."
+check_no_line "it doesn't warn" "::warning::"
+run FAKE_FREE_GB=35
+check_no_line "leaving exactly the reserve doesn't warn" "::warning::"
+run FAKE_FREE_GB=34
+check "too little space for the next build only warns" 0
+check_line "it warns" "::warning::The next engine build would leave about 29 GB free, below the 30 GB reserve; engine.yml stops a build that falls below 10 GB"
+# A fresh tree grows the workspace by the whole 50 GB.
+run FAKE_FREE_GB=79 FAKE_SRC_GB=0 FAKE_CACHE_GB=0
+check_line "a fresh tree with 79 GB free warns" "::warning::The next engine build would leave about 29 GB free, below the 30 GB reserve; engine.yml stops a build that falls below 10 GB"
+run FAKE_FREE_GB=80 FAKE_SRC_GB=0 FAKE_CACHE_GB=0
+check_no_line "a fresh tree with 80 GB free doesn't warn" "::warning::"
+# A workspace past 50 GB expects no growth.
+run FAKE_FREE_GB=30 FAKE_SRC_GB=55
+check_line "a workspace past 50 GB expects no growth" "Free: 30 GB. Workspace: 60 GB. Expected growth: 0 GB. Reserve: 30 GB."
+check_no_line "it doesn't warn" "::warning::"
 
 run FAKE_TM=included
 check "a folder Time Machine backs up fails" 1

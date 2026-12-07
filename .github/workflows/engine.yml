@@ -31,21 +31,12 @@ on:
         required: false
         default: false
         type: boolean
-      skip_free_space_check:
-        description: "Skip the free-space check before the build. The disk guard still stops a build that nears the floor."
-        required: false
-        default: false
-        type: boolean
   workflow_call:
     inputs:
       ref:
         required: true
         type: string
       clean:
-        required: false
-        default: false
-        type: boolean
-      skip_free_space_check:
         required: false
         default: false
         type: boolean
@@ -62,8 +53,10 @@ env:
   # it, as anyone can, but not write to it.
   ENGINE_REPO: clairbrowser/engine
   # A fresh tree, its build output and its downloads cache take about 38 GB
-  # (measured, docs/building.md); 50 leaves a margin. 30 GB of the internal disk
-  # must stay free (D11).
+  # (measured, docs/building.md); 50 leaves a margin. The build warns when it
+  # expects to leave less than 30 GB of the internal disk free (D11), but only
+  # FLOOR_GB stops it. .github/scripts/runner/runner-check.sh repeats these two
+  # and the warning that uses them: keep it in step.
   FRESH_TREE_GB: 50
   RESERVE_GB: 30
   # The build is stopped if free space falls below this while it runs.
@@ -211,8 +204,10 @@ jobs:
             exit 1
           fi
 
+      # Only warns: the estimate is generous, and the disk guard in the build
+      # step stops a build that nears FLOOR_GB.
       - name: Check free space
-        if: ${{ steps.workspace.outputs.stages != '' && steps.key.outputs.published != 'true' && !inputs.skip_free_space_check }}
+        if: ${{ steps.workspace.outputs.stages != '' && steps.key.outputs.published != 'true' }}
         env:
           STAGES: ${{ steps.workspace.outputs.stages }}
         run: |
@@ -231,8 +226,7 @@ jobs:
           (( growth > 0 )) || growth=0
           echo "Free: $free_gb GB. Workspace: $existing_gb GB. Expected growth: $growth GB. Reserve: $RESERVE_GB GB."
           if (( free_gb - growth < RESERVE_GB )); then
-            echo "::error::Building ($STAGES) would leave about $(( free_gb - growth )) GB free, below the $RESERVE_GB GB reserve."
-            exit 1
+            echo "::warning::Building ($STAGES) may leave about $(( free_gb - growth )) GB free, below the $RESERVE_GB GB reserve. The build still stops if free space falls below $FLOOR_GB GB."
           fi
 
       - name: Build
