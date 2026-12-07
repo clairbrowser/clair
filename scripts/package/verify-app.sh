@@ -10,7 +10,7 @@
 #   identifiers, no Chromium product name in the bundle names, the minimum macOS
 #   version, and arm64-only Mach-O files.
 # - Version and updates: the short version, an integer build number, the feed URL
-#   and a public EdDSA key.
+#   and a public EdDSA key; and AppKit's observation tracking turned on.
 # - Signing: strict signatures, Clair's team, the hardened runtime, Gatekeeper's
 #   notarized verdict, a stapled ticket, Clair's own EdDSA key, and no non-official
 #   mark.
@@ -200,6 +200,15 @@ if $packaged; then
     pass "SUPublicEDKey is present"
   else
     fail "SUPublicEDKey is '$actual_key', expected a base64 Ed25519 public key"
+  fi
+
+  # migrate-window-to-appkit D4: macOS 15 follows observable values in
+  # AppKit's layout and drawing only with this key.
+  actual_tracking="$(plist_value "$info" NSObservationTrackingEnabled)"
+  if [[ "$actual_tracking" == true ]]; then
+    pass "NSObservationTrackingEnabled is true"
+  else
+    fail "NSObservationTrackingEnabled is '$actual_tracking', expected true"
   fi
 fi
 

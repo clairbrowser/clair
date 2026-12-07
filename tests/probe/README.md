@@ -185,25 +185,44 @@ These come from the add-peek change (its design.md has the numbers):
 tests/probe/compare.sh                          # main against the checkout
 tests/probe/compare.sh --head main              # main against itself: the noise
 tests/probe/compare.sh --modes light --states rest,hover-tab --keep-base
+tests/probe/compare.sh --group foundations      # one group of states
 ```
 
-`compare.sh` proves that a change moved nothing in the sidebar
-(migrate-sidebar-to-appkit D23). It builds both sides (a ref in a worktree
-under `build/probe/compare/`, or the checkout with its uncommitted changes),
-puts each in `sidebar-state.sh`'s state, captures it at rest, hovered,
-pressed, with menus open, not key, and so on (`--list`), in Light Mode, Dark
-Mode and with a narrow sidebar, and compares the captures with
-`measure diff` and the accessibility elements with their frames. It prints
-what differs and exits 1 when anything does. The whole list takes about an
-hour and three quarters, `--keep-base` about half that.
+`compare.sh` proves that a change moved nothing in the window
+(migrate-sidebar-to-appkit D23, migrate-window-to-appkit D16). It builds
+both sides (a ref in a worktree under `build/probe/compare/`, or the checkout
+with its uncommitted changes), puts each in `sidebar-state.sh`'s state,
+captures it at rest, hovered, pressed, with menus open, not key, and so on
+(`--list`), in Light Mode, Dark Mode and with a narrow sidebar, and compares
+the captures with `measure diff` and the accessibility elements with their
+frames. It prints what differs and exits 1 when anything does. The whole list
+takes about an hour and three quarters, `--keep-base` about half that.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.
-- **A new state** is a line in `compare.sh`'s `states` and, if needed, a
-  function beside the others. Each ends as it began, with the pointer away.
-  A state named `top-…` captures the window's top, as the toolbar's states
-  do: the page headers of a split, and the top row without the tab rows,
-  whose spinners turn while a page loads. `relaunched <options>` runs a state
+- **Groups.** The states are in named groups: a line `[name]` in `states`
+  starts one, and a group may have several such lines, since the states run
+  in the list's order. `--group <name>[,<name>]…` runs only those groups'
+  states, so a change checks its own surfaces in minutes; with `--states` as
+  well, it runs both. `--list` prints each state with its group. `sidebar` is
+  the sidebar and the toolbar; `foundations` has one state of each kind of
+  capture below.
+- **What a state captures** follows its name. The sidebar's strip by default;
+  `top-…` the window's top, as the toolbar's states do: the page headers of a
+  split, and the top row without the tab rows, whose spinners turn while a
+  page loads; `page-…` the page area, the frames of every page's card, a
+  split's panes and a Peek, for what shows over the page, such as a toast; `panel-…` a child panel's own
+  window, such as the tab switcher's; and `popover-…` a popover's own window,
+  such as the downloads list's. The last two capture the frontmost window of
+  the test copy that isn't the browser window, and with the page area they
+  write where they captured, from the browser window's corner, into the
+  state's accessibility elements, so a window or a card that moves differs
+  even when its pixels don't.
+- **A new state** is a line in `compare.sh`'s `states`, in its group, and, if
+  needed, a function beside the others. Each ends as it began, with the
+  pointer away. `key_shot <key> <modifiers>` presses a key and captures at
+  once what shows only for a moment, such as a toast, and `switcher` holds
+  Ctrl+Tab, captures, and cancels with Esc. `relaunched <options>` runs a state
   in Clair launched with `sidebar-state.sh`'s options, joined by commas, such
   as `--extensions` or `--spaces,3`, and the state after it relaunches Clair
   as it was.

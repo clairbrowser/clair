@@ -689,7 +689,7 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(closed, "The window didn't close: \(try await browser.pageTargets().map(\.url))")
   }
 
-  /// Settings act for a profile: Work's download folder applies to Work only,
+  /// Settings act for a profile: Work's download location applies to Work only,
   /// Search Engine opens Chromium's page in a Space of Work, and Manage
   /// Extensions… opens in the shown Space's profile.
   func testSettingsPagesFollowTheProfile() async throws {
@@ -699,10 +699,10 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.profileRow("Work")?.click()
     let popup = browser.settingsElement("clair.downloadLocation")
     try require(popup.waitForExistence(timeout: 10), "The page has no Download location")
-    // ungoogled-chromium asks where to save by default: Work saves to its
-    // folder instead, and the default profile goes on asking.
+    // Profiles save to their download folder without asking by default: Work
+    // asks instead, and the default profile goes on saving without asking.
     popup.click()
-    try await browser.openMenuItem("Downloads").click()
+    try await browser.openMenuItem("Ask every time").click()
     try await Task.sleep(for: .seconds(1))
 
     // Search Engine opens Chromium's page in a Space of Work.
@@ -723,7 +723,7 @@ final class ProfilesTests: NativeWindowTestCase {
     defer { workSettings.close() }
     let asks = try await workSettings.evaluate(
       "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
-    XCTAssertEqual(asks as? Bool, false, "Choosing the folder didn't apply to Work")
+    XCTAssertEqual(asks as? Bool, true, "Choosing Ask every time didn't apply to Work")
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
     let homeSettings = try await browser.open("chrome://settings/downloads")
@@ -736,7 +736,7 @@ final class ProfilesTests: NativeWindowTestCase {
         as? Bool
       return homeAsks != nil
     }
-    XCTAssertEqual(homeAsks, true, "Work's folder applied to the default profile")
+    XCTAssertEqual(homeAsks, false, "Work's Ask every time applied to the default profile")
 
     // The Extensions menu acts for the shown Space's profile.
     func manageExtensions() {

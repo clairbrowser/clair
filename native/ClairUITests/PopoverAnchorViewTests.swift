@@ -1,0 +1,150 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import Observation
+import Testing
+
+@testable import ClairUI
+
+/// The one popover presenter (migrate-window-to-appkit D12): it shows while
+/// its condition holds, closes when it's hidden or leaves its window, and
+/// tells the model once.
+@MainActor
+@Suite(.serialized)
+struct PopoverAnchorViewTests {
+  @Observable
+  final class Model {
+    var isOpen = false
+    var closes = 0
+  }
+
+  private static var windows: [NSWindow] = []
+
+  private let model = Model()
+  private let window: NSWindow
+  private let owner = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+  private let anchor: PopoverAnchorView
+
+  init() {
+    let model = model
+    anchor = PopoverAnchorView(
+      edge: .maxY, wants: { model.isOpen },
+      content: {
+        let controller = NSViewController()
+        controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
+        return controller
+      },
+      closed: {
+        model.closes += 1
+        model.isOpen = false
+      })
+    anchor.frame = NSRect(x: 10, y: 10, width: 28, height: 28)
+    owner.addSubview(anchor)
+    window = NSWindow(contentRect: owner.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(owner)
+    Self.windows.append(window)
+    window.orderFront(nil)
+  }
+
+  /// Lets the run loop's pending blocks run, and a popover's animation end.
+  private func settle(_ seconds: TimeInterval = 0.05) {
+    RunLoop.main.run(until: .now + seconds)
+  }
+
+  private func open() {
+    model.isOpen = true
+    settle()
+  }
+
+  @Test func showsWhileItsConditionHolds() {
+    #expect(anchor.popover == nil)
+    #expect(!anchor.isAccessibilityElement())
+    open()
+    #expect(anchor.popover?.isShown == true)
+    #expect(anchor.popover?.behavior == .transient)
+    #expect(anchor.isAccessibilityElement())
+    window.orderOut(nil)
+  }
+
+  /// The model closed it: it goes, and the model isn't told.
+  @Test func closesWhenItsConditionStops() {
+    open()
+    model.isOpen = false
+    settle(0.8)
+    #expect(anchor.popover == nil)
+    #expect(model.closes == 0)
+    #expect(!anchor.isAccessibilityElement())
+    window.orderOut(nil)
+  }
+
+  /// Hiding the view it's in closes it, and the model learns a turn later.
+  @Test func closesOnHide() {
+    open()
+    owner.isHidden = true
+    #expect(anchor.popover == nil)
+    #expect(model.closes == 0)
+    settle()
+    #expect(model.closes == 1)
+    #expect(!model.isOpen)
+    // Shown again, it stays closed: the model no longer wants it.
+    owner.isHidden = false
+    settle(0.8)
+    #expect(anchor.popover == nil)
+    #expect(model.closes == 1)
+    window.orderOut(nil)
+  }
+
+  /// Hidden while wanted, it doesn't show, and shows once it's unhidden.
+  @Test func waitsWhileHidden() {
+    owner.isHidden = true
+    open()
+    #expect(anchor.popover == nil)
+    owner.isHidden = false
+    #expect(anchor.popover?.isShown == true)
+    #expect(model.closes == 0)
+    window.orderOut(nil)
+  }
+
+  /// Leaving its window closes it, and the model learns a turn later.
+  @Test func closesOnLeavingItsWindow() {
+    open()
+    owner.removeFromSuperview()
+    #expect(anchor.popover == nil)
+    settle()
+    #expect(model.closes == 1)
+    #expect(!model.isOpen)
+    window.orderOut(nil)
+  }
+
+  /// The person closed it: the model learns at once, and only once.
+  @Test func reportsTheCloseOnce() {
+    open()
+    anchor.popover?.performClose(nil)
+    // After the popover's closing animation.
+    settle(0.8)
+    #expect(anchor.popover == nil)
+    #expect(model.closes == 1)
+    #expect(!model.isOpen)
+    // Nothing more comes once the anchor goes.
+    owner.removeFromSuperview()
+    settle()
+    #expect(model.closes == 1)
+    window.orderOut(nil)
+  }
+
+  /// Reopened before the turn in which the model would learn of the close,
+  /// it shows again and the model isn't told.
+  @Test func backBeforeTheAcknowledgement() {
+    open()
+    owner.isHidden = true
+    owner.isHidden = false
+    settle()
+    #expect(anchor.popover?.isShown == true)
+    #expect(model.closes == 0)
+    #expect(model.isOpen)
+    window.orderOut(nil)
+  }
+}
