@@ -177,7 +177,9 @@ These come from the add-peek change (its design.md has the numbers):
   held at 50%.
 - **Clicks.** `clicks.html` counts the presses that reach the page in its
   title, which `tree` shows as the window's, so a probe can tell whether
-  something over the page took a click. Its link shows the link status. With
+  something over the page took a click. Its first link shows the link
+  status; its second, Shift+clicked, opens it in a Peek, which counts its own
+  presses, for the clicks around Peek's buttons. With
   `?tick` its title also changes every 50 ms, which makes the window update
   what it shows over the page, for a press held through those updates.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
@@ -216,7 +218,13 @@ takes about an hour and three quarters, `--keep-base` about half that.
   URL, the zoom level, a tab moved to another Space, the hidden pointer's
   and full screen's, the last in a window that goes full screen), the
   crashed page, an infobar, three tooltips and a favorite dragged over the
-  page as a card.
+  page as a card; `switcher-peek` the tab switcher's panel (two cards, five
+  with a split's, nine recent tabs, which show five, the third card selected,
+  and a crashed page's card, which has no preview; the ones in an incognito
+  window, whose tabs go with it) and Peek's buttons (at rest, each hovered,
+  Confirm, which a text field in the Peek's page arms on each Esc, and the
+  same in full screen, where Confirm has room beside the buttons, and in a
+  split's pane).
 - **What a state captures** follows its name. The sidebar's strip by default;
   `top-…` the window's top, as the toolbar's states do: the page headers of a
   split, and the top row without the tab rows, whose spinners turn while a
@@ -231,8 +239,10 @@ takes about an hour and three quarters, `--keep-base` about half that.
 - **A new state** is a line in `compare.sh`'s `states`, in its group, and, if
   needed, a function beside the others. Each ends as it began, with the
   pointer away. `key_shot <key> <modifiers>` presses a key and captures at
-  once what shows only for a moment, such as a toast, and `switcher` holds
-  Ctrl+Tab, captures, and cancels with Esc. `relaunched <options>` runs a state
+  once what shows only for a moment, such as a toast, and `switcher [n]` holds
+  Ctrl and presses Tab, once or `n` times, captures, and cancels with Esc.
+  `confirm` reads the tree while Peek's Confirm shows and captures it after a
+  second Esc, since it shows for a second. `relaunched <options>` runs a state
   in Clair launched with `sidebar-state.sh`'s options, joined by commas, such
   as `--extensions` or `--spaces,3`, and the state after it relaunches Clair
   as it was.
