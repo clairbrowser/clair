@@ -321,7 +321,10 @@ final class SiteControlCenterView: NSView {
     // Tab goes on from it in the order the controls show.
     window.autorecalculatesKeyViewLoop = true
     let first: NSView = grid.tiles.first?.button ?? grid.addTile
-    if first.acceptsFirstResponder { window.makeFirstResponder(first) }
+    guard first.acceptsFirstResponder, window.makeFirstResponder(first) else { return }
+    // Drawn once the popover's window is key, which it may not be yet.
+    first.noteFocusRingMaskChanged()
+    first.setKeyboardFocusRingNeedsDisplay(first.bounds)
   }
 
   private func moreMenu() -> NSMenu {

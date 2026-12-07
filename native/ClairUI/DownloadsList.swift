@@ -234,7 +234,10 @@ final class DownloadsListView: NSView {
     // Tab goes on from it in the order the controls show.
     window.autorecalculatesKeyViewLoop = true
     let first = rows.lazy.compactMap(\.firstControl).first ?? showAll
-    if first.acceptsFirstResponder { window.makeFirstResponder(first) }
+    guard first.acceptsFirstResponder, window.makeFirstResponder(first) else { return }
+    // Drawn once the popover's window is key, which it may not be yet.
+    first.noteFocusRingMaskChanged()
+    first.setKeyboardFocusRingNeedsDisplay(first.bounds)
   }
 }
 
@@ -370,6 +373,8 @@ final class DownloadRowView: NSView {
     symbolButton.isHidden = !Self.symbols.keys.contains(control)
     if let (symbol, help) = Self.symbols[control] {
       symbolButton.glyph = .symbol(symbol, size: NSFont.systemFontSize, weight: .regular)
+      symbolButton.symbol = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize, weight: .regular))
       symbolButton.buttonSize = Self.size(of: symbol)
       symbolButton.help = help
     }
@@ -603,11 +608,23 @@ private final class SymbolImageView: NSView {
 }
 
 /// A row's Cancel, Retry or Show in Finder: its symbol alone, in the label's
-/// colour. Its focus ring hugs the symbol half a point closer than a
-/// button's, as SwiftUI's did.
+/// colour. Its focus ring goes round the symbol's ink, not its image's box,
+/// as SwiftUI's did: a magnifying glass's is 2 pt narrower.
 private final class RowButtonView: IconButtonView {
-  override var focusRingMaskBounds: NSRect { bounds.insetBy(dx: 0.5, dy: 0.5) }
-  override func drawFocusRingMask() { bounds.insetBy(dx: 0.5, dy: 0.5).fill() }
+  /// The symbol it shows, whose ink the ring goes round.
+  var symbol: NSImage? {
+    didSet { noteFocusRingMaskChanged() }
+  }
+
+  private var inkRect: NSRect {
+    guard let symbol else { return bounds }
+    let scale = window?.backingScaleFactor ?? 2
+    let frame = SymbolView.frame(of: symbol, in: bounds, scale: scale)
+    return SymbolView.inkBox(of: symbol, scale: scale).offsetBy(dx: frame.minX, dy: frame.minY)
+  }
+
+  override var focusRingMaskBounds: NSRect { inkRect }
+  override func drawFocusRingMask() { inkRect.fill() }
 }
 
 /// Text that wraps to its width, placed as SwiftUI's `Text`: its frame is the
