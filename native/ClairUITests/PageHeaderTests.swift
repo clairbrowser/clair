@@ -541,8 +541,9 @@ struct NotSecureMarkTests {
     #expect(leading.accessibilityIdentifier() == "clair.notSecure")
     #expect(!centred.mouseDownCanMoveWindow)
     let drawn = { (mark: NSView) in mark.subviews[0].frame }
-    // The URL field's: the image half a point before the box.
-    #expect(drawn(leading).minX == -0.5)
+    // The URL field's: the image half a point before the box, on a pixel.
+    let scale = window.backingScaleFactor
+    #expect(drawn(leading).minX == (-0.5 * scale).rounded() / scale)
     // The toolbar's: its alignment rectangle in the middle of 16 pt, and the
     // image in the middle of 24.
     #expect(abs(drawn(centred).midX - 8.25) <= 0.25)
