@@ -83,7 +83,7 @@ A pure function takes the page's size and returns what fits and each frame, in w
 
 Colours follow the window's appearance: the logo `tertiaryLabelColor`, the labels and the key caps' text `secondaryLabelColor`, the key caps' fill `quaternaryLabelColor`. These and the sizes are starting values. The hand check in Light and Dark Mode settles them, and the result is written here as "As built".
 
-**As built:** the sizes and colours above, unchanged after the hand check in Light and Dark Mode, at about 1,000 points and in split panes. The list is 280 points wide unless a row's label and key caps, with 16 points between them, need more, as a translation may: the list and the block then widen, so a row is never clipped or squeezed, and the whole block needs that much more room. A split pane is never narrower than 210 points (`SplitLogic.minimumPageWidth`), so the narrowest pane shows the logo alone; nothing shows only in a page made smaller in other ways, such as by docked DevTools.
+**As built:** the sizes and colours above, unchanged after the hand check in Light and Dark Mode, at about 1,000 points and in split panes. The list is 280 points wide unless a row's label and key caps, with 16 points between them, need more, as a translation may: the list and the block then widen, so a row is never clipped or squeezed, and the whole block needs that much more room. A split pane is never narrower than 210 points (`SplitLogic.minimumPageWidth`), and Chromium keeps a page beside docked DevTools at least 150 points wide (measured), so both show the logo alone at their narrowest; nothing shows only in a page that is smaller some other way.
 
 ### D5. Its own key cap
 

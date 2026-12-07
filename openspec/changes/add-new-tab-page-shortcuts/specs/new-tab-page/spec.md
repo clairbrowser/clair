@@ -65,8 +65,8 @@ When the page is too narrow or too short for the logo and the list with a margin
 - **WHEN** a split's trailing pane shows a new tab page and the user drags the divider until the pane is about 250 points wide
 - **THEN** the pane shows the logo alone, centred
 
-#### Scenario: A page squeezed by DevTools
-- **WHEN** a window shows a new tab page with DevTools docked beside it, and the user drags DevTools' edge until the page is about 60 points wide
+#### Scenario: A page too small for the logo
+- **WHEN** a new tab page is less than 120 points wide or less than 120 points tall
 - **THEN** the page shows neither the logo nor the shortcuts
 
 #### Scenario: Room again
