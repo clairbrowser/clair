@@ -93,6 +93,12 @@ final class NewTabPageTests: NativeWindowTestCase {
     XCTAssertEqual(found.last as? Bool, false, "The new tab page names the visited page")
     let title = try await page.evaluate("document.title") as? String
     XCTAssertEqual(title, "New Tab")
+    // The card's own colour, in Light or Dark Mode, whatever the theme.
+    let background =
+      try await page.evaluate("getComputedStyle(document.documentElement).backgroundColor") as? String
+    XCTAssertTrue(
+      ["rgb(255, 255, 255)", "rgb(30, 30, 30)"].contains(background ?? ""),
+      "The new tab page's background is \(background ?? "none"), not the card's")
   }
 
   /// A new window shows the logo and the four rows, behind the command bar

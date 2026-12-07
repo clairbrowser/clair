@@ -150,16 +150,17 @@ enum NewTabKeyCap {
 
 /// The new tab page's colours (D4), which follow the window's appearance.
 enum NewTabPageColors {
-  static var background: NSColor { .textBackgroundColor }
   static var logo: NSColor { .tertiaryLabelColor }
   static var text: NSColor { .secondaryLabelColor }
   static var keyCapFill: NSColor { .quaternaryLabelColor }
 }
 
 /// Clair's new tab page, over a new tab page's empty web page (D2): the
-/// grey logo and the shortcuts below it, centred, on the card's own fill. It
-/// takes no events: presses, right-clicks and scrolls reach the page beneath,
-/// which keeps the keyboard.
+/// grey logo and the shortcuts below it, centred. It draws no background: the
+/// page beneath is the card's own colour (empty-new-tab-page.patch), and
+/// covering a page's view with an opaque fill stops docked DevTools from
+/// painting. It takes no events: presses, right-clicks and scrolls reach the
+/// page beneath, which keeps the keyboard.
 final class NewTabPageView: NSView {
   /// `logo-mono.svg` from ClairUI's bundle, as a template image (D8).
   static let logoImage: NSImage? = {
@@ -199,15 +200,9 @@ final class NewTabPageView: NSView {
   }
 
   override var isFlipped: Bool { true }
-  override var isOpaque: Bool { true }
 
   /// Clicks go to the page beneath (D2).
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func draw(_ dirtyRect: NSRect) {
-    NewTabPageColors.background.setFill()
-    dirtyRect.fill()
-  }
 
   /// The list's width: the design's, or the widest row's when a translation
   /// needs more, so a row is never clipped or squeezed.

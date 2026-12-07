@@ -188,8 +188,10 @@ struct NewTabPageViewTests {
     #expect(view.rowViews.allSatisfy { $0.fittingWidth <= view.listWidth })
   }
 
-  @Test func isOpaque() {
-    #expect(NewTabPageView().isOpaque)
+  /// The page beneath shows through: an opaque view over a page's view stops
+  /// docked DevTools from painting.
+  @Test func letsThePageShowThrough() {
+    #expect(!NewTabPageView().isOpaque)
   }
 }
 

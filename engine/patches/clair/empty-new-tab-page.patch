@@ -2,28 +2,38 @@
 # profile's (add-new-tab-page-shortcuts, design D1): Chromium's third-party New
 # Tab page loses its most-visited tiles, <cr-most-visited>, with their styles,
 # the element's import and its theme hand-off, and the assert import only they
-# used. ClairUI draws Clair's logo and keyboard shortcuts natively over the page.
-# The page keeps its title, "New Tab", and its theme background. The C++ stays
-# as it is: without the element nothing asks for the most-visited handler
-# (NewTabPageThirdPartyUI::CreatePageHandler), so it is never made and no
-# history is read for a page nobody sees.
+# used. ClairUI draws Clair's logo and keyboard shortcuts natively over the page
+# (D2). The page keeps its title, "New Tab", but its background is the card's
+# own colour in Light and Dark Mode, whatever the theme's colour or image: it
+# shows through ClairUI's view, and for a frame when that view goes before the
+# next page paints. The C++ stays as it is: without the element nothing asks
+# for the most-visited handler (NewTabPageThirdPartyUI::CreatePageHandler), so
+# it is never made and no history is read for a page nobody sees.
 
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-@@ -36,21 +36,10 @@
-         justify-content: center;
+@@ -37,20 +37,22 @@
          margin: 0;
        }
--
+ 
 -      cr-most-visited {
 -        --most-visited-focus-shadow: 0 0 0 2px var(--ntp-focus-shadow-color);
 -        --most-visited-text-color: var(--ntp-theme-text-color);
 -        --most-visited-text-shadow: none;
--      }
--
++      /* Clair: the card's own colours, AppKit's text background colour,
++         whatever the theme, under ClairUI's logo and shortcuts. */
++      html {
++        background-color: #fff !important;
++        background-image: none !important;
+       }
+ 
 -      html[has-custom-background] cr-most-visited {
 -        --most-visited-text-shadow: 0 0 16px rgba(0, 0, 0, .3);
--      }
++      @media (prefers-color-scheme: dark) {
++        html {
++          background-color: #1e1e1e !important;
++        }
+       }
      </style>
    </head>
    <body>
@@ -37,12 +47,12 @@
 @@ -2,9 +2,6 @@
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
-
+ 
 -import 'chrome://resources/cr_components/most_visited/most_visited.js';
 -
 -import {assert} from 'chrome://resources/js/assert.js';
  import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
-
+ 
  import {BrowserProxy} from './browser_proxy.js';
 @@ -24,9 +21,5 @@
    style.backgroundRepeat = theme.backgroundTiling;
