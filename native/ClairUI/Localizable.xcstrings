@@ -45,6 +45,12 @@
             "state" : "translated",
             "value" : "%@\nTerug naar vastgezette URL"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nWróć do przypiętego adresu URL"
+          }
         }
       }
     },
@@ -91,6 +97,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\nDubbelklik om de naam te wijzigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nKliknij dwukrotnie, aby zmienić nazwę"
           }
         }
       }
@@ -144,6 +156,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ van %2$@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ z %2$@"
           }
         }
       }
@@ -362,6 +380,46 @@
               }
             }
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg karty"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg kart"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg karta"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg karty"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -485,6 +543,36 @@
         "nl" : {
           "variations" : {
             "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
@@ -636,6 +724,36 @@
               }
             }
           }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dzisiejsze karty"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dzisiejszych kart"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dzisiejsza karta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dzisiejszej karty"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -769,6 +887,36 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld bookmarks"
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zakładki"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zakładek"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zakładka"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zakładki"
                 }
               }
             }
@@ -910,6 +1058,36 @@
               }
             }
           }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rozszerzenia"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rozszerzeń"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rozszerzenie"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rozszerzenia"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1043,6 +1221,36 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld favorieten"
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ulubione"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ulubionych"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ulubiona"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ulubionej"
                 }
               }
             }
@@ -1184,6 +1392,36 @@
               }
             }
           }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wpisy historii"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wpisów historii"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wpis historii"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wpisu historii"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1321,6 +1559,36 @@
               }
             }
           }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reguły linków"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reguł linków"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reguła linków"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reguły linków"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1373,6 +1641,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld van %2$lld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld z %2$lld"
           }
         }
       }
@@ -1511,6 +1785,36 @@
               }
             }
           }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld przypięte karty"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld przypiętych kart"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld przypięta karta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld przypiętej karty"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1554,6 +1858,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld%%"
@@ -1605,6 +1915,12 @@
             "state" : "translated",
             "value" : "%lld."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
         }
       }
     },
@@ -1651,6 +1967,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0 van 0"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 z 0"
           }
         }
       }
@@ -1699,6 +2021,12 @@
             "state" : "translated",
             "value" : "1 update"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 aktualizacja"
+          }
         }
       }
     },
@@ -1745,6 +2073,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Na 12 uur"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po 12 godzinach"
           }
         }
       }
@@ -1793,6 +2127,12 @@
             "state" : "translated",
             "value" : "Na 24 uur"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po 24 godzinach"
+          }
         }
       }
     },
@@ -1839,6 +2179,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Na 3 dagen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po 3 dniach"
           }
         }
       }
@@ -1887,6 +2233,12 @@
             "state" : "translated",
             "value" : "Na 7 dagen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po 7 dniach"
+          }
         }
       }
     },
@@ -1933,6 +2285,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Over Clair"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair – informacje"
           }
         }
       }
@@ -1981,6 +2339,12 @@
             "state" : "translated",
             "value" : "Over profielen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informacje o profilach"
+          }
         }
       }
     },
@@ -2027,6 +2391,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extensie toevoegen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj rozszerzenie"
           }
         }
       }
@@ -2075,6 +2445,12 @@
             "state" : "translated",
             "value" : "Extensie toevoegen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj rozszerzenie…"
+          }
         }
       }
     },
@@ -2121,6 +2497,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profiel toevoegen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj profil"
           }
         }
       }
@@ -2169,6 +2551,12 @@
             "state" : "translated",
             "value" : "Regel toevoegen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj regułę"
+          }
         }
       }
     },
@@ -2215,6 +2603,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space toevoegen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj Space"
           }
         }
       }
@@ -2263,6 +2657,12 @@
             "state" : "translated",
             "value" : "Gesplitste weergave maken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz widok dzielony"
+          }
         }
       }
     },
@@ -2309,6 +2709,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’ toevoegen aan Clair?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodać „%@” do Clair?"
           }
         }
       }
@@ -2357,6 +2763,12 @@
             "state" : "translated",
             "value" : "Spaces en tabbladen toevoegen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodawanie Spaces i kart…"
+          }
         }
       }
     },
@@ -2403,6 +2815,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmarks toevoegen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodawanie zakładek…"
           }
         }
       }
@@ -2451,6 +2869,12 @@
             "state" : "translated",
             "value" : "Geschiedenis toevoegen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodawanie historii…"
+          }
         }
       }
     },
@@ -2497,6 +2921,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iconen toevoegen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodawanie ikon…"
           }
         }
       }
@@ -2545,6 +2975,12 @@
             "state" : "translated",
             "value" : "Geavanceerd"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaawansowane"
+          }
         }
       }
     },
@@ -2591,6 +3027,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle site-instellingen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie ustawienia witryn…"
           }
         }
       }
@@ -2639,6 +3081,12 @@
             "state" : "translated",
             "value" : "Toegang toestaan"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwól na dostęp"
+          }
         }
       }
     },
@@ -2685,6 +3133,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Venster verslepen vanaf de bovenkant van webpagina’s toestaan"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwalaj na przeciąganie okna za górną część stron internetowych"
           }
         }
       }
@@ -2733,6 +3187,12 @@
             "state" : "translated",
             "value" : "Al in Clair: %@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Już w Clair: %@"
+          }
         }
       }
     },
@@ -2779,6 +3239,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altijd stoppen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze kończ"
           }
         }
       }
@@ -2827,6 +3293,12 @@
             "state" : "translated",
             "value" : "Weet je zeker dat je Clair wilt stoppen?"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czy na pewno chcesz zakończyć Clair?"
+          }
         }
       }
     },
@@ -2873,6 +3345,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altijd vragen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze pytaj"
           }
         }
       }
@@ -2921,6 +3399,12 @@
             "state" : "translated",
             "value" : "Niet-vastgezette tabbladen automatisch sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie zamykaj nieprzypięte karty"
+          }
         }
       }
     },
@@ -2967,6 +3451,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terug"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstecz"
           }
         }
       }
@@ -3015,6 +3505,12 @@
             "state" : "translated",
             "value" : "Terug naar vastgezette URL"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wróć do przypiętego adresu URL"
+          }
         }
       }
     },
@@ -3061,6 +3557,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakładka"
           }
         }
       }
@@ -3109,6 +3611,12 @@
             "state" : "translated",
             "value" : "Bookmark toegevoegd"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodano zakładkę"
+          }
         }
       }
     },
@@ -3155,6 +3663,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark toevoegen voor deze pagina…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj tę stronę do zakładek…"
           }
         }
       }
@@ -3203,6 +3717,12 @@
             "state" : "translated",
             "value" : "Bookmarks"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakładki"
+          }
         }
       }
     },
@@ -3249,6 +3769,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Camera"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera"
           }
         }
       }
@@ -3297,6 +3823,12 @@
             "state" : "translated",
             "value" : "Annuleren"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuluj"
+          }
         }
       }
     },
@@ -3343,6 +3875,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuwe map annuleren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuluj nowy folder"
           }
         }
       }
@@ -3391,6 +3929,12 @@
             "state" : "translated",
             "value" : "Geannuleerd"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anulowano"
+          }
         }
       }
     },
@@ -3437,6 +3981,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kan geen nieuw deelvenster toevoegen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można dodać nowego panelu"
           }
         }
       }
@@ -3485,6 +4035,12 @@
             "state" : "translated",
             "value" : "Profiel wijzigen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień profil"
+          }
         }
       }
     },
@@ -3531,6 +4087,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space-icoon wijzigen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień ikonę Space…"
           }
         }
       }
@@ -3579,6 +4141,12 @@
             "state" : "translated",
             "value" : "Controleren op updates…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdź dostępność aktualizacji…"
+          }
         }
       }
     },
@@ -3625,6 +4193,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kies een .zip-bestand of sleep het hierheen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz plik .zip lub przeciągnij go tutaj"
           }
         }
       }
@@ -3673,6 +4247,12 @@
             "state" : "translated",
             "value" : "Kies ‘Sta toe’ wanneer je Mac vraagt of Clair ‘Dia Safe Storage’ uit je sleutelhanger mag gebruiken."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz „Pozwól”, gdy Mac zapyta, czy Clair może użyć „Dia Safe Storage” z Twojego pęku kluczy."
+          }
         }
       }
     },
@@ -3719,6 +4299,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kies ‘Archief’ › ‘Exporteer browsergegevens naar bestand…’"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz Plik › Eksportuj dane przeglądania do pliku…"
           }
         }
       }
@@ -3767,6 +4353,12 @@
             "state" : "translated",
             "value" : "Bestand kiezen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz plik…"
+          }
         }
       }
     },
@@ -3813,6 +4405,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kies een Space"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz Space"
           }
         }
       }
@@ -3861,6 +4459,12 @@
             "state" : "translated",
             "value" : "Kies een Space voor elke regel."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz Space dla każdej reguły."
+          }
         }
       }
     },
@@ -3907,6 +4511,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Icoon kiezen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz ikonę"
           }
         }
       }
@@ -3955,6 +4565,12 @@
             "state" : "translated",
             "value" : "Kies het .zip-bestand dat Safari heeft geëxporteerd of de map waarin het is uitgepakt."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz plik .zip wyeksportowany z Safari lub folder, do którego został rozpakowany."
+          }
         }
       }
     },
@@ -4001,6 +4617,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kiezen waar links in Clair worden geopend"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz, gdzie w Clair otwierają się linki"
           }
         }
       }
@@ -4049,6 +4671,12 @@
             "state" : "translated",
             "value" : "Versie van Chromium-engine: %@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wersja silnika Chromium: %@"
+          }
         }
       }
     },
@@ -4095,6 +4723,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair %@ staat klaar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair %@ jest gotowy"
           }
         }
       }
@@ -4143,6 +4777,12 @@
             "state" : "translated",
             "value" : "Clair kan niet controleren op updates"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair nie mógł sprawdzić dostępności aktualizacji"
+          }
         }
       }
     },
@@ -4189,6 +4829,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair kan je gegevens niet importeren uit %@. Probeer het opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair nie mógł zaimportować Twoich danych z przeglądarki %@. Spróbuj ponownie."
           }
         }
       }
@@ -4237,6 +4883,12 @@
             "state" : "translated",
             "value" : "Clair heeft geen bookmarkbalk en verplaatst bookmarks die daar zijn opgeslagen of daarnaartoe zijn geïmporteerd naar het menu ‘Bladwijzers’."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair nie ma paska zakładek, więc zapisane lub zaimportowane tam zakładki przenosi do menu „Zakładki”."
+          }
         }
       }
     },
@@ -4283,6 +4935,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair synchroniseert profielen niet tussen computers."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair nie synchronizuje profili między komputerami."
           }
         }
       }
@@ -4337,6 +4995,12 @@
             "state" : "translated",
             "value" : "Clair wordt mogelijk gemaakt door het opensource-project [Chromium](%1$@), de [opensource-software](%2$@) van Chromium en andere opensource-software."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair powstał dzięki projektowi open source [Chromium](%1$@), [oprogramowaniu open source](%2$@) używanemu w Chromium oraz innemu oprogramowaniu open source."
+          }
         }
       }
     },
@@ -4383,6 +5047,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair is up-to-date"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair jest aktualny"
           }
         }
       }
@@ -4431,6 +5101,12 @@
             "state" : "translated",
             "value" : "Clair is je standaardbrowser."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair jest domyślną przeglądarką."
+          }
         }
       }
     },
@@ -4477,6 +5153,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair is niet je standaardbrowser."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair nie jest domyślną przeglądarką."
           }
         }
       }
@@ -4525,6 +5207,12 @@
             "state" : "translated",
             "value" : "Wissen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść"
+          }
         }
       }
     },
@@ -4571,6 +5259,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Browsegegevens verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń dane przeglądania"
           }
         }
       }
@@ -4619,6 +5313,12 @@
             "state" : "translated",
             "value" : "Niet-vastgezette tabbladen wissen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść nieprzypięte karty"
+          }
         }
       }
     },
@@ -4665,6 +5365,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niet-vastgezette tabbladen wissen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść nieprzypięte karty"
           }
         }
       }
@@ -4713,6 +5419,12 @@
             "state" : "translated",
             "value" : "Klik"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kliknięcie"
+          }
         }
       }
     },
@@ -4759,6 +5471,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Klik op ‘Download’ en sla het bestand op."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kliknij „Pobierz” i zapisz plik."
           }
         }
       }
@@ -4807,6 +5525,12 @@
             "state" : "translated",
             "value" : "Sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij"
+          }
         }
       }
     },
@@ -4853,6 +5577,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek sluiten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij Peek"
           }
         }
       }
@@ -4901,6 +5631,12 @@
             "state" : "translated",
             "value" : "Deelvenster sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij panel widoku dzielonego"
+          }
         }
       }
     },
@@ -4947,6 +5683,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tabblad sluiten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij kartę"
           }
         }
       }
@@ -4995,6 +5737,12 @@
             "state" : "translated",
             "value" : "Tabbladen hieronder sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij karty poniżej"
+          }
         }
       }
     },
@@ -5041,6 +5789,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deze map sluiten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij ten folder"
           }
         }
       }
@@ -5089,6 +5843,12 @@
             "state" : "translated",
             "value" : "Dit tabblad sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij tę kartę"
+          }
         }
       }
     },
@@ -5135,6 +5895,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sluiten en vastgezet houden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij i zachowaj przypięcie"
           }
         }
       }
@@ -5183,6 +5949,12 @@
             "state" : "translated",
             "value" : "Tabblad sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij kartę"
+          }
         }
       }
     },
@@ -5229,6 +6001,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gesloten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknięty"
           }
         }
       }
@@ -5277,6 +6055,12 @@
             "state" : "translated",
             "value" : "Gesloten, met geopende tabbladen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknięty, z otwartymi kartami"
+          }
         }
       }
     },
@@ -5323,6 +6107,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastgezette tabbladen samenvouwen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwiń przypięte karty"
           }
         }
       }
@@ -5371,6 +6161,12 @@
             "state" : "translated",
             "value" : "Bevestigen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potwierdź"
+          }
         }
       }
     },
@@ -5417,6 +6213,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sluiten van Peek bevestigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potwierdź zamknięcie Peek"
           }
         }
       }
@@ -5465,6 +6267,12 @@
             "state" : "translated",
             "value" : "Doorgaan"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalej"
+          }
         }
       }
     },
@@ -5511,6 +6319,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huidige URL gekopieerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skopiowano bieżący URL"
           }
         }
       }
@@ -5559,6 +6373,12 @@
             "state" : "translated",
             "value" : "Link gekopieerd"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skopiowano link"
+          }
         }
       }
     },
@@ -5605,6 +6425,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Link kopiëren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiuj link"
           }
         }
       }
@@ -5653,6 +6479,12 @@
             "state" : "translated",
             "value" : "Pagina-URL kopiëren"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiuj URL strony"
+          }
         }
       }
     },
@@ -5699,6 +6531,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL kopiëren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiuj URL"
           }
         }
       }
@@ -5747,6 +6585,12 @@
             "state" : "translated",
             "value" : "Maken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz"
+          }
         }
       }
     },
@@ -5793,6 +6637,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profiel maken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz profil"
           }
         }
       }
@@ -5841,6 +6691,12 @@
             "state" : "translated",
             "value" : "Space maken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz Space"
+          }
         }
       }
     },
@@ -5887,6 +6743,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Een Space maken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz Space"
           }
         }
       }
@@ -5935,6 +6797,12 @@
             "state" : "translated",
             "value" : "Een nieuw profiel maken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz nowy profil"
+          }
         }
       }
     },
@@ -5981,6 +6849,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profielen maken…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tworzenie profili…"
           }
         }
       }
@@ -6029,6 +6903,12 @@
             "state" : "translated",
             "value" : "Standaardbrowser"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślna przeglądarka"
+          }
         }
       }
     },
@@ -6075,6 +6955,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń"
           }
         }
       }
@@ -6123,6 +7009,12 @@
             "state" : "translated",
             "value" : "Map verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń folder"
+          }
         }
       }
     },
@@ -6169,6 +7061,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń Space"
           }
         }
       }
@@ -6217,6 +7115,12 @@
             "state" : "translated",
             "value" : "Suggestie verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń sugestię"
+          }
         }
       }
     },
@@ -6263,6 +7167,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De Space ‘%@’ verwijderen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunąć Space „%@”?"
           }
         }
       }
@@ -6311,6 +7221,12 @@
             "state" : "translated",
             "value" : "Dit profiel verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń ten profil"
+          }
         }
       }
     },
@@ -6357,6 +7273,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je map ‘%@’ verwijderen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunąć folder „%@”?"
           }
         }
       }
@@ -6723,6 +7645,78 @@
               }
             }
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunięcie tego Space spowoduje zamknięcie %1$#@tabs@ i usunięcie %2$#@folders@."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego %arg folderów"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego %arg folderów"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego folderu"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego %arg folderu"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego %arg kart"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego %arg kart"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego karty"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "jego %arg karty"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -6856,6 +7850,36 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Als je deze verwijdert, sluit je de %lld tabbladen ervan."
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje zamknięcie jego %lld kart."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje zamknięcie jego %lld kart."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje zamknięcie jego karty."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje zamknięcie jego %lld karty."
                 }
               }
             }
@@ -6997,6 +8021,36 @@
               }
             }
           }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje usunięcie jego %lld folderów."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje usunięcie jego %lld folderów."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje usunięcie jego folderu."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usunięcie tego Space spowoduje usunięcie jego %lld folderu."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -7043,6 +8097,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Als je deze map verwijdert, verwijder je ook de tabbladen erin."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunięcie tego folderu spowoduje usunięcie znajdujących się w nim kart."
           }
         }
       }
@@ -7091,6 +8151,12 @@
             "state" : "translated",
             "value" : "Als je ‘%@’ verwijdert, worden alle cookies, geschiedenis, voorkeuren en inloggegevens van dit profiel definitief verwijderd. Typ de naam van dit profiel om door te gaan:"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunięcie profilu „%@” spowoduje trwałe usunięcie wszystkich plików cookie, historii, ustawień i danych logowania należących do tego profilu. Aby kontynuować, wpisz nazwę tego profilu:"
+          }
         }
       }
     },
@@ -7137,6 +8203,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wijzigingen negeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrzuć zmiany"
           }
         }
       }
@@ -7185,6 +8257,12 @@
             "state" : "translated",
             "value" : "Sluiten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknij"
+          }
         }
       }
     },
@@ -7231,6 +8309,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Domein of URL"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domena lub URL"
           }
         }
       }
@@ -7279,6 +8363,12 @@
             "state" : "translated",
             "value" : "Klaar"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gotowe"
+          }
         }
       }
     },
@@ -7325,6 +8415,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloadlocatie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalizacja pobierania"
           }
         }
       }
@@ -7373,6 +8469,12 @@
             "state" : "translated",
             "value" : "Bezig met downloaden…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobieranie…"
+          }
         }
       }
     },
@@ -7419,6 +8521,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloads"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobrane pliki"
           }
         }
       }
@@ -7474,6 +8582,12 @@
             "state" : "translated",
             "value" : "Nieuw"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowe"
+          }
         }
       }
     },
@@ -7520,6 +8634,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep om favorieten toe te voegen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeciągnij, aby dodać ulubione"
           }
         }
       }
@@ -7568,6 +8688,12 @@
             "state" : "translated",
             "value" : "Dupliceren"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplikuj"
+          }
         }
       }
     },
@@ -7611,6 +8737,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESC"
@@ -7662,6 +8794,12 @@
             "state" : "translated",
             "value" : "Elk profiel heeft andere browsergegevens, dus je Space ‘%@’ kan er iets anders uitzien! Sommige websites loggen je bijvoorbeeld uit, of je moet een extensie opnieuw installeren. De tabbladen van de Space worden opnieuw geladen. Je kunt deze actie niet ongedaan maken."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Każdy profil ma inne dane przeglądarki, więc Twój Space „%@” może wyglądać nieco inaczej! Na przykład niektóre witryny mogą Cię wylogować albo trzeba będzie ponownie zainstalować rozszerzenie. Jego karty zostaną odświeżone. Tej czynności nie można cofnąć."
+          }
         }
       }
     },
@@ -7708,6 +8846,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elke combinatie van domein of URL en overeenkomstoptie mag maar één keer voorkomen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Każde połączenie domeny lub adresu URL z opcją dopasowania może wystąpić tylko raz."
           }
         }
       }
@@ -7756,6 +8900,12 @@
             "state" : "translated",
             "value" : "Bookmark bewerken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edytuj zakładkę"
+          }
         }
       }
     },
@@ -7802,6 +8952,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark bewerken…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edytuj zakładkę…"
           }
         }
       }
@@ -7850,6 +9006,12 @@
             "state" : "translated",
             "value" : "Vastgezette pagina bewerken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edytuj przypiętą stronę"
+          }
         }
       }
     },
@@ -7896,6 +9058,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastgezette URL bewerken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edytuj przypięty URL"
           }
         }
       }
@@ -7944,6 +9112,12 @@
             "state" : "translated",
             "value" : "Bewerken…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edytuj…"
+          }
         }
       }
     },
@@ -7990,6 +9164,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Typ een URL…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz URL…"
           }
         }
       }
@@ -8038,6 +9218,12 @@
             "state" : "translated",
             "value" : "Voer een geldig domein of een geldige URL in."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz prawidłową domenę lub prawidłowy URL."
+          }
         }
       }
     },
@@ -8084,6 +9270,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uitvouwen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozwiń"
           }
         }
       }
@@ -8132,6 +9324,12 @@
             "state" : "translated",
             "value" : "Peek uitvouwen tot tabblad"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozwiń Peek do karty"
+          }
         }
       }
     },
@@ -8178,6 +9376,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastgezette tabbladen uitvouwen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozwiń przypięte karty"
           }
         }
       }
@@ -8226,6 +9430,12 @@
             "state" : "translated",
             "value" : "Extensies"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozszerzenia"
+          }
         }
       }
     },
@@ -8272,6 +9482,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mislukt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niepowodzenie"
           }
         }
       }
@@ -8320,6 +9536,12 @@
             "state" : "translated",
             "value" : "Favorieten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ulubione"
+          }
         }
       }
     },
@@ -8366,6 +9588,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Met favorieten houd je je meestgebruikte sites en apps bij de hand"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dzięki ulubionym najczęściej używane witryny i aplikacje są zawsze pod ręką"
           }
         }
       }
@@ -8414,6 +9642,12 @@
             "state" : "translated",
             "value" : "Zoeken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znajdź"
+          }
         }
       }
     },
@@ -8460,6 +9694,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Map"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
           }
         }
       }
@@ -8508,6 +9748,12 @@
             "state" : "translated",
             "value" : "Titel van map"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tytuł folderu"
+          }
         }
       }
     },
@@ -8554,6 +9800,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Map is verplaatst naar %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeniesiono folder do Space %@"
           }
         }
       }
@@ -8602,6 +9854,12 @@
             "state" : "translated",
             "value" : "Algemeen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogólne"
+          }
         }
       }
     },
@@ -8648,6 +9906,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terug"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstecz"
           }
         }
       }
@@ -8696,6 +9960,12 @@
             "state" : "translated",
             "value" : "Vooruit"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalej"
+          }
         }
       }
     },
@@ -8742,6 +10012,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Let op"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uwaga"
           }
         }
       }
@@ -8790,6 +10066,12 @@
             "state" : "translated",
             "value" : "Zijbalk verbergen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukryj pasek boczny"
+          }
         }
       }
     },
@@ -8836,6 +10118,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Werkbalk verbergen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukryj pasek narzędzi"
           }
         }
       }
@@ -8884,6 +10172,12 @@
             "state" : "translated",
             "value" : "Zijbalk verbergen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukryj pasek boczny"
+          }
         }
       }
     },
@@ -8930,6 +10224,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geschiedenis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historia"
           }
         }
       }
@@ -8978,6 +10278,12 @@
             "state" : "translated",
             "value" : "Home"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Główny"
+          }
         }
       }
     },
@@ -9024,6 +10330,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Icoon"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikona"
           }
         }
       }
@@ -9072,6 +10384,12 @@
             "state" : "translated",
             "value" : "Importeren"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importuj"
+          }
         }
       }
     },
@@ -9118,6 +10436,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importeren voltooid"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import zakończony"
           }
         }
       }
@@ -9166,6 +10490,12 @@
             "state" : "translated",
             "value" : "Importeren mislukt"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import nie powiódł się"
+          }
         }
       }
     },
@@ -9212,6 +10542,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importeer alles wat je nodig hebt uit je oude browser en ga meteen aan de slag met Clair."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaimportuj z dotychczasowej przeglądarki wszystko, czego potrzebujesz, aby od razu zacząć korzystać z Clair."
           }
         }
       }
@@ -9260,6 +10596,12 @@
             "state" : "translated",
             "value" : "Importeren uit %@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importuj z przeglądarki %@"
+          }
         }
       }
     },
@@ -9306,6 +10648,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importeren uit andere browser…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importuj z innej przeglądarki…"
           }
         }
       }
@@ -9354,6 +10702,12 @@
             "state" : "translated",
             "value" : "Importeren uit je oude browser"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importuj z dotychczasowej przeglądarki"
+          }
         }
       }
     },
@@ -9400,6 +10754,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je extensies importeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaimportuj rozszerzenia"
           }
         }
       }
@@ -9448,6 +10808,12 @@
             "state" : "translated",
             "value" : "Geïmporteerd"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaimportowany"
+          }
         }
       }
     },
@@ -9494,6 +10860,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je gegevens uit %@ importeren…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importowanie danych z przeglądarki %@…"
           }
         }
       }
@@ -9542,6 +10914,12 @@
             "state" : "translated",
             "value" : "Bezig met importeren…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importowanie…"
+          }
         }
       }
     },
@@ -9585,6 +10963,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incognito"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incognito"
@@ -9636,6 +11020,12 @@
             "state" : "translated",
             "value" : "Extensies installeren…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalowanie rozszerzeń…"
+          }
         }
       }
     },
@@ -9682,6 +11072,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De extensie kan het volgende doen:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uprawnienia:"
           }
         }
       }
@@ -9730,6 +11126,12 @@
             "state" : "translated",
             "value" : "Behouden"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowaj"
+          }
         }
       }
     },
@@ -9776,6 +11178,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Houd het kort en krachtig!"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krótko i zwięźle!"
           }
         }
       }
@@ -9824,6 +11232,12 @@
             "state" : "translated",
             "value" : "Later"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Później"
+          }
         }
       }
     },
@@ -9871,6 +11285,12 @@
             "state" : "translated",
             "value" : "Linkregels"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reguły linków"
+          }
         }
       }
     },
@@ -9917,6 +11337,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linkregels…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reguły linków…"
           }
         }
       }
@@ -9972,6 +11398,12 @@
             "state" : "translated",
             "value" : "Open"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwieraj"
+          }
         }
       }
     },
@@ -10018,6 +11450,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linkregels werken met meer dan één Space. Voeg nog een Space toe om te beginnen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reguły linków działają, gdy masz więcej niż jeden Space. Dodaj kolejny Space, aby zacząć."
           }
         }
       }
@@ -10066,6 +11504,12 @@
             "state" : "translated",
             "value" : "Links"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linki"
+          }
         }
       }
     },
@@ -10112,6 +11556,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Locatie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalizacja"
           }
         }
       }
@@ -10160,6 +11610,12 @@
             "state" : "translated",
             "value" : "Adresbalk"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasek adresu"
+          }
         }
       }
     },
@@ -10206,6 +11662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zijbalk vastzetten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przypnij pasek boczny"
           }
         }
       }
@@ -10254,6 +11716,12 @@
             "state" : "translated",
             "value" : "Instellen als standaard"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustaw jako domyślną"
+          }
         }
       }
     },
@@ -10300,6 +11768,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmarks beheren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zarządzaj zakładkami"
           }
         }
       }
@@ -10348,6 +11822,12 @@
             "state" : "translated",
             "value" : "Extensies beheren…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zarządzaj rozszerzeniami…"
+          }
         }
       }
     },
@@ -10394,6 +11874,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces beheren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zarządzaj Spaces"
           }
         }
       }
@@ -10442,6 +11928,12 @@
             "state" : "translated",
             "value" : "Spaces beheren…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zarządzaj Spaces…"
+          }
         }
       }
     },
@@ -10488,6 +11980,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Overeenkomst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopasowanie"
           }
         }
       }
@@ -10536,6 +12034,12 @@
             "state" : "translated",
             "value" : "Microfoon"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon"
+          }
         }
       }
     },
@@ -10582,6 +12086,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej"
           }
         }
       }
@@ -10630,6 +12140,12 @@
             "state" : "translated",
             "value" : "Meer instellingen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej ustawień…"
+          }
         }
       }
     },
@@ -10676,6 +12192,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meer opties"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej opcji"
           }
         }
       }
@@ -10724,6 +12246,12 @@
             "state" : "translated",
             "value" : "Naar links verplaatsen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś w lewo"
+          }
         }
       }
     },
@@ -10770,6 +12298,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naar rechts verplaatsen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś w prawo"
           }
         }
       }
@@ -10818,6 +12352,12 @@
             "state" : "translated",
             "value" : "Verplaatsen naar Space"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś do Space"
+          }
         }
       }
     },
@@ -10864,6 +12404,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geluid uitzetten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisz"
           }
         }
       }
@@ -10912,6 +12458,12 @@
             "state" : "translated",
             "value" : "Geluid van dit tabblad uitzetten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisz tę kartę"
+          }
         }
       }
     },
@@ -10958,6 +12510,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naam"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa"
           }
         }
       }
@@ -11006,6 +12564,12 @@
             "state" : "translated",
             "value" : "Nieuw"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy"
+          }
         }
       }
     },
@@ -11052,6 +12616,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuwe versie van Clair beschikbaar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostępna nowa wersja Clair"
           }
         }
       }
@@ -11100,6 +12670,12 @@
             "state" : "translated",
             "value" : "Nieuwe map"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy folder"
+          }
         }
       }
     },
@@ -11146,6 +12722,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuwe map…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy folder…"
           }
         }
       }
@@ -11194,6 +12776,12 @@
             "state" : "translated",
             "value" : "Nieuw profiel…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy profil…"
+          }
         }
       }
     },
@@ -11240,6 +12828,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuwe Space"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy Space"
           }
         }
       }
@@ -11288,6 +12882,12 @@
             "state" : "translated",
             "value" : "Nieuwe Space…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy Space…"
+          }
         }
       }
     },
@@ -11334,6 +12934,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuw tabblad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowa karta"
           }
         }
       }
@@ -11382,6 +12988,12 @@
             "state" : "translated",
             "value" : "Naam van nieuwe map…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa nowego folderu…"
+          }
         }
       }
     },
@@ -11428,6 +13040,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volgende Space selecteren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następny Space"
           }
         }
       }
@@ -11476,6 +13094,12 @@
             "state" : "translated",
             "value" : "Volgend tabblad selecteren"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następna karta"
+          }
         }
       }
     },
@@ -11522,6 +13146,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volgend resultaat"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następny wynik"
           }
         }
       }
@@ -11570,6 +13200,12 @@
             "state" : "translated",
             "value" : "Nog geen linkregels"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie ma jeszcze reguł linków"
+          }
         }
       }
     },
@@ -11616,6 +13252,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geen recente downloads"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak ostatnio pobranych plików"
           }
         }
       }
@@ -11664,6 +13306,12 @@
             "state" : "translated",
             "value" : "Opmerking: dit geldt alleen voor favorieten en vastgezette tabbladen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uwaga: dotyczy to tylko ulubionych i przypiętych kart"
+          }
         }
       }
     },
@@ -11711,6 +13359,12 @@
             "state" : "translated",
             "value" : "Meldingen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadomienia"
+          }
         }
       }
     },
@@ -11754,6 +13408,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
@@ -11805,6 +13465,12 @@
             "state" : "translated",
             "value" : "Nooit"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nigdy"
+          }
         }
       }
     },
@@ -11851,6 +13517,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geopend"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwarty"
           }
         }
       }
@@ -11899,6 +13571,12 @@
             "state" : "translated",
             "value" : "%@ openen in Peek"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz %@ w Peek"
+          }
         }
       }
     },
@@ -11945,6 +13623,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ openen in gesplitste weergave"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz %@ w widoku dzielonym"
           }
         }
       }
@@ -11993,6 +13677,12 @@
             "state" : "translated",
             "value" : "Link openen in gesplitste weergave"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz link w widoku dzielonym"
+          }
         }
       }
     },
@@ -12039,6 +13729,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adresbalk openen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz pasek adresu"
           }
         }
       }
@@ -12087,6 +13783,12 @@
             "state" : "translated",
             "value" : "Peek openen in gesplitste weergave"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz Peek w widoku dzielonym"
+          }
         }
       }
     },
@@ -12133,6 +13835,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Safari en volg deze stappen om je bookmarks en geschiedenis te importeren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz Safari i wykonaj te czynności, aby zaimportować zakładki i historię."
           }
         }
       }
@@ -12181,6 +13889,12 @@
             "state" : "translated",
             "value" : "Open Safari."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz Safari."
+          }
         }
       }
     },
@@ -12227,6 +13941,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Een Peek-venster openen als je op links naar andere sites klikt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwieraj okno Peek po kliknięciu linku do innej witryny"
           }
         }
       }
@@ -12275,6 +13995,12 @@
             "state" : "translated",
             "value" : "Een Peek-venster openen als je met Shift ingedrukt op links klikt"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwieraj okno Peek po kliknięciu linku z wciśniętym klawiszem Shift"
+          }
         }
       }
     },
@@ -12321,6 +14047,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Openen in gesplitste weergave"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz w widoku dzielonym"
           }
         }
       }
@@ -12369,6 +14101,12 @@
             "state" : "translated",
             "value" : "Geopend in een ander venster"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwarta w innym oknie"
+          }
         }
       }
     },
@@ -12415,6 +14153,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Andere…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inna…"
           }
         }
       }
@@ -12463,6 +14207,12 @@
             "state" : "translated",
             "value" : "Pagina"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strona"
+          }
         }
       }
     },
@@ -12509,6 +14259,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Werkbalk van deelvenster"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasek narzędzi panelu"
           }
         }
       }
@@ -12557,6 +14313,12 @@
             "state" : "translated",
             "value" : "Onderbroken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymano"
+          }
         }
       }
     },
@@ -12600,6 +14362,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek"
@@ -12651,6 +14419,12 @@
             "state" : "translated",
             "value" : "Met Peek bekijk je een voorbeeld van een link zonder een nieuw tabblad te openen. Ideaal om snel een link uit een e-mail of nieuwsartikel te bekijken."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek pozwala podejrzeć link bez otwierania nowej karty. Idealnie nadaje się do szybkiego zajrzenia do linku z e-maila lub artykułu."
+          }
         }
       }
     },
@@ -12698,6 +14472,12 @@
             "state" : "translated",
             "value" : "Peek-werkbalk"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasek narzędzi Peek"
+          }
         }
       }
     },
@@ -12741,6 +14521,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek: %@"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek: %@"
@@ -12792,6 +14578,12 @@
             "state" : "translated",
             "value" : "Persoonlijk"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osobisty"
+          }
         }
       }
     },
@@ -12838,6 +14630,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kies de extensies die je wilt installeren. Je kunt er later meer toevoegen via de Chrome Web Store."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz rozszerzenia do zainstalowania. Kolejne możesz dodać później z Chrome Web Store."
           }
         }
       }
@@ -12886,6 +14684,12 @@
             "state" : "translated",
             "value" : "Vastzetten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przypnij"
+          }
         }
       }
     },
@@ -12932,6 +14736,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tabblad vastzetten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przypnij kartę"
           }
         }
       }
@@ -12980,6 +14790,12 @@
             "state" : "translated",
             "value" : "Vastzetten in favorieten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przypnij do ulubionych"
+          }
         }
       }
     },
@@ -13026,6 +14842,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastgezette tabbladen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przypięte karty"
           }
         }
       }
@@ -13074,6 +14896,12 @@
             "state" : "translated",
             "value" : "Vorige Space selecteren"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poprzedni Space"
+          }
         }
       }
     },
@@ -13120,6 +14948,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vorig tabblad selecteren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poprzednia karta"
           }
         }
       }
@@ -13168,6 +15002,12 @@
             "state" : "translated",
             "value" : "Vorig resultaat"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poprzedni wynik"
+          }
         }
       }
     },
@@ -13214,6 +15054,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacy en beveiliging"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prywatność i bezpieczeństwo"
           }
         }
       }
@@ -13262,6 +15108,12 @@
             "state" : "translated",
             "value" : "Profiel"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil"
+          }
         }
       }
     },
@@ -13308,6 +15160,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profielen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile"
           }
         }
       }
@@ -13356,6 +15214,12 @@
             "state" : "translated",
             "value" : "Met profielen houd je je gegevens per Space gescheiden, zoals geschiedenis, inloggegevens, cookies en extensies. Je kunt elk profiel in een of meer Spaces gebruiken."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile pomagają oddzielać dane w poszczególnych Spaces, takie jak historia, dane logowania, pliki cookie i rozszerzenia. Każdego profilu możesz używać w jednym lub kilku Spaces."
+          }
         }
       }
     },
@@ -13402,6 +15266,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profielen houden de geschiedenis, inloggegevens, cookies en extensies van een Space gescheiden van die van andere profielen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile oddzielają historię, dane logowania, pliki cookie i rozszerzenia danego Space od danych innych profili."
           }
         }
       }
@@ -13450,6 +15320,12 @@
             "state" : "translated",
             "value" : "Met profielen zijn je Spaces echt gescheiden, elk met eigen geschiedenis, inloggegevens, extensies en andere browsegegevens. Nooit meer wisselen tussen werk- en privéaccounts!"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dzięki profilom Twoje Spaces są naprawdę oddzielone: każdy ma własną historię, dane logowania, rozszerzenia i inne dane przeglądania. Koniec z przełączaniem się między kontami służbowymi i prywatnymi!"
+          }
         }
       }
     },
@@ -13496,6 +15372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stoppen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakończ"
           }
         }
       }
@@ -13544,6 +15426,12 @@
             "state" : "translated",
             "value" : "Stop %@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakończ %@"
+          }
         }
       }
     },
@@ -13590,6 +15478,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop %@ om eruit te importeren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakończ %@, aby zaimportować dane."
           }
         }
       }
@@ -13638,6 +15532,12 @@
             "state" : "translated",
             "value" : "Gegevens van %@ lezen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odczytywanie danych przeglądarki %@…"
+          }
         }
       }
     },
@@ -13684,6 +15584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opnieuw laden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odśwież"
           }
         }
       }
@@ -13732,6 +15638,12 @@
             "state" : "translated",
             "value" : "Deze pagina opnieuw laden"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odśwież stronę"
+          }
         }
       }
     },
@@ -13778,6 +15690,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń"
           }
         }
       }
@@ -13826,6 +15744,12 @@
             "state" : "translated",
             "value" : "Extensie verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń rozszerzenie"
+          }
         }
       }
     },
@@ -13872,6 +15796,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favoriet verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń z ulubionych"
           }
         }
       }
@@ -13920,6 +15850,12 @@
             "state" : "translated",
             "value" : "Linkregel verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń regułę linków"
+          }
         }
       }
     },
@@ -13966,6 +15902,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Losmaken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odepnij"
           }
         }
       }
@@ -14014,6 +15956,12 @@
             "state" : "translated",
             "value" : "Profiel verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń profil"
+          }
         }
       }
     },
@@ -14060,6 +16008,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń Space"
           }
         }
       }
@@ -14108,6 +16062,12 @@
             "state" : "translated",
             "value" : "Space-icoon verwijderen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń ikonę Space"
+          }
         }
       }
     },
@@ -14154,6 +16114,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’ verwijderen uit Clair?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunąć „%@” z Clair?"
           }
         }
       }
@@ -14202,6 +16168,12 @@
             "state" : "translated",
             "value" : "Naam wijzigen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę"
+          }
         }
       }
     },
@@ -14248,6 +16220,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naam van profiel wijzigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę profilu"
           }
         }
       }
@@ -14296,6 +16274,12 @@
             "state" : "translated",
             "value" : "Naam van Space wijzigen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę Space"
+          }
         }
       }
     },
@@ -14342,6 +16326,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naam van Space wijzigen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę Space…"
           }
         }
       }
@@ -14390,6 +16380,12 @@
             "state" : "translated",
             "value" : "Naam van tabblad wijzigen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę karty…"
+          }
         }
       }
     },
@@ -14436,6 +16432,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naam van je profiel wijzigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę profilu"
           }
         }
       }
@@ -14484,6 +16486,12 @@
             "state" : "translated",
             "value" : "Naam wijzigen…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę…"
+          }
         }
       }
     },
@@ -14530,6 +16538,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastgezette URL vervangen door huidige"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastąp przypięty URL bieżącym"
           }
         }
       }
@@ -14578,6 +16592,12 @@
             "state" : "translated",
             "value" : "Start Clair opnieuw om de update te voltooien. Je vensters en tabbladen komen terug."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uruchom Clair ponownie, aby dokończyć aktualizację. Okna i karty zostaną przywrócone."
+          }
         }
       }
     },
@@ -14624,6 +16644,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opnieuw starten en updaten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uruchom ponownie i zaktualizuj"
           }
         }
       }
@@ -14672,6 +16698,12 @@
             "state" : "translated",
             "value" : "Opnieuw proberen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spróbuj ponownie"
+          }
         }
       }
     },
@@ -14718,6 +16750,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opslaan"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz"
           }
         }
       }
@@ -14766,6 +16804,12 @@
             "state" : "translated",
             "value" : "Scherm delen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udostępnianie ekranu"
+          }
         }
       }
     },
@@ -14812,6 +16856,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoeken op %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szukaj w %@"
           }
         }
       }
@@ -14860,6 +16910,12 @@
             "state" : "translated",
             "value" : "Zoekmachine"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukiwarka"
+          }
         }
       }
     },
@@ -14906,6 +16962,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoek of typ een URL…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukaj lub wpisz URL…"
           }
         }
       }
@@ -14954,6 +17016,12 @@
             "state" : "translated",
             "value" : "Zoeken, privacy en meer"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukiwanie, prywatność i inne"
+          }
         }
       }
     },
@@ -15000,6 +17068,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoeken…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szukaj…"
           }
         }
       }
@@ -15048,6 +17122,12 @@
             "state" : "translated",
             "value" : "Bekijk wat er nieuw is"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobacz, co nowego"
+          }
         }
       }
     },
@@ -15094,6 +17174,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selecteren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz"
           }
         }
       }
@@ -15142,6 +17228,12 @@
             "state" : "translated",
             "value" : "Selecteer de profielen die je wilt importeren."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz profile, które chcesz zaimportować."
+          }
         }
       }
     },
@@ -15188,6 +17280,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selecteer ‘Toegang toestaan’ om Clair toegang te geven tot je gegevens van %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz „Zezwól na dostęp”, aby Clair mógł uzyskać dostęp do Twoich danych z przeglądarki %@."
           }
         }
       }
@@ -15236,6 +17334,12 @@
             "state" : "translated",
             "value" : "Tabbladen scheiden"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozdziel karty"
+          }
         }
       }
     },
@@ -15282,6 +17386,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verdeel je tabbladen over privé, werk, projecten en meer."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozdziel karty na życie prywatne, pracę, projekty i nie tylko."
           }
         }
       }
@@ -15330,6 +17440,12 @@
             "state" : "translated",
             "value" : "Profiel instellen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustaw profil"
+          }
         }
       }
     },
@@ -15376,6 +17492,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Instellingen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustawienia…"
           }
         }
       }
@@ -15424,6 +17546,12 @@
             "state" : "translated",
             "value" : "Delen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udostępnij"
+          }
         }
       }
     },
@@ -15470,6 +17598,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle downloads tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż wszystkie pobrane pliki"
           }
         }
       }
@@ -15518,6 +17652,12 @@
             "state" : "translated",
             "value" : "Zijbalk tonen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż pasek boczny"
+          }
         }
       }
     },
@@ -15564,6 +17704,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Werkbalk tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż pasek narzędzi"
           }
         }
       }
@@ -15612,6 +17758,12 @@
             "state" : "translated",
             "value" : "Tonen als werkbalk"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż jako pasek narzędzi"
+          }
         }
       }
     },
@@ -15658,6 +17810,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toon in Finder"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż w Finderze"
           }
         }
       }
@@ -15706,6 +17864,12 @@
             "state" : "translated",
             "value" : "Zijbalk tonen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż pasek boczny"
+          }
         }
       }
     },
@@ -15752,6 +17916,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zijbalk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasek boczny"
           }
         }
       }
@@ -15800,6 +17970,12 @@
             "state" : "translated",
             "value" : "Sitebedieningspaneel"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrum sterowania witryną"
+          }
         }
       }
     },
@@ -15846,6 +18022,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site-informatie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informacje o witrynie"
           }
         }
       }
@@ -15894,6 +18076,12 @@
             "state" : "translated",
             "value" : "Site is niet beveiligd"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witryna nie jest bezpieczna"
+          }
         }
       }
     },
@@ -15941,6 +18129,12 @@
             "state" : "translated",
             "value" : "Er is iets misgegaan bij het weergeven van deze pagina."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podczas wyświetlania strony wystąpił błąd."
+          }
         }
       }
     },
@@ -15984,6 +18178,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space"
@@ -16035,6 +18235,12 @@
             "state" : "translated",
             "value" : "Space-icoon"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikona Space"
+          }
         }
       }
     },
@@ -16081,6 +18287,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naam van Space"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa Space"
           }
         }
       }
@@ -16129,6 +18341,12 @@
             "state" : "translated",
             "value" : "Naam van Space…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa Space…"
+          }
         }
       }
     },
@@ -16172,6 +18390,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces"
@@ -16223,6 +18447,12 @@
             "state" : "translated",
             "value" : "Gesplitste weergave"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widok dzielony"
+          }
         }
       }
     },
@@ -16269,6 +18499,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scheidingslijn van gesplitste weergave"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separator widoku dzielonego"
           }
         }
       }
@@ -16317,6 +18553,12 @@
             "state" : "translated",
             "value" : "Splitsen met tabblad"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podziel widok z kartą"
+          }
         }
       }
     },
@@ -16363,6 +18605,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stoppen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatrzymaj"
           }
         }
       }
@@ -16411,6 +18659,12 @@
             "state" : "translated",
             "value" : "Stoppen met het laden van deze pagina"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatrzymaj ładowanie strony"
+          }
         }
       }
     },
@@ -16457,6 +18711,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Overschakelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełącz profil"
           }
         }
       }
@@ -16505,6 +18765,12 @@
             "state" : "translated",
             "value" : "Overschakelen naar tabblad"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełącz na kartę"
+          }
         }
       }
     },
@@ -16551,6 +18817,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Overschakelen naar een recent tabblad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełącz na ostatnio używaną kartę"
           }
         }
       }
@@ -16599,6 +18871,12 @@
             "state" : "translated",
             "value" : "Overschakelen naar je profiel ‘%@’?"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełączyć na profil „%@”?"
+          }
         }
       }
     },
@@ -16642,6 +18920,12 @@
           }
         },
         "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        },
+        "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
@@ -16693,6 +18977,12 @@
             "state" : "translated",
             "value" : "Tabblad is verplaatst naar %@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeniesiono kartę do Space %@"
+          }
         }
       }
     },
@@ -16739,6 +19029,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tabbladen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karty"
           }
         }
       }
@@ -16787,6 +19083,12 @@
             "state" : "translated",
             "value" : "De updater is niet actief."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narzędzie do aktualizacji nie jest uruchomione."
+          }
         }
       }
     },
@@ -16833,6 +19135,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deze extensies bevatten malware, dus heeft Clair ze voor je veiligheid uitgezet."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te rozszerzenia zawierają złośliwe oprogramowanie, więc dla Twojego bezpieczeństwa Clair je wyłączył."
           }
         }
       }
@@ -16881,6 +19189,12 @@
             "state" : "translated",
             "value" : "Dit heeft geen invloed op de namen van de Spaces die dit profiel gebruiken."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie wpływa to na nazwy Spaces, które używają tego profilu."
+          }
         }
       }
     },
@@ -16927,6 +19241,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dit bestand is geen Safari-export. Kies het .zip-bestand dat Safari heeft opgeslagen of de map waarin het is uitgepakt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten plik nie jest eksportem z Safari. Wybierz plik .zip zapisany przez Safari lub folder, do którego został rozpakowany."
           }
         }
       }
@@ -16975,6 +19295,12 @@
             "state" : "translated",
             "value" : "Dit wordt als eerste geopend wanneer je op dit tabblad of de favicon ervan klikt."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To otwiera się jako pierwsze po kliknięciu tej karty lub jej ikony."
+          }
         }
       }
     },
@@ -17021,6 +19347,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deze pagina is gecrasht"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta strona uległa awarii"
           }
         }
       }
@@ -17069,6 +19401,12 @@
             "state" : "translated",
             "value" : "Tabbladen van vandaag"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dzisiejsze karty"
+          }
         }
       }
     },
@@ -17115,6 +19453,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Werkbalk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasek narzędzi"
           }
         }
       }
@@ -17163,6 +19507,12 @@
             "state" : "translated",
             "value" : "Van ‘%@’ een Space maken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamień „%@” w Space"
+          }
         }
       }
     },
@@ -17209,6 +19559,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL’s met"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "adresy URL zawierające"
           }
         }
       }
@@ -17257,6 +19613,12 @@
             "state" : "translated",
             "value" : "URL’s die beginnen met"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "adresy URL zaczynające się od"
+          }
         }
       }
     },
@@ -17303,6 +19665,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geluid aanzetten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz wyciszenie"
           }
         }
       }
@@ -17351,6 +19719,12 @@
             "state" : "translated",
             "value" : "Geluid van dit tabblad aanzetten"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz wyciszenie tej karty"
+          }
         }
       }
     },
@@ -17397,6 +19771,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Losmaken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odepnij"
           }
         }
       }
@@ -17445,6 +19825,12 @@
             "state" : "translated",
             "value" : "Tabblad losmaken"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odepnij kartę"
+          }
         }
       }
     },
@@ -17491,6 +19877,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naamloos"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez nazwy"
           }
         }
       }
@@ -17539,6 +19931,12 @@
             "state" : "translated",
             "value" : "Update beschikbaar…"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostępna aktualizacja…"
+          }
         }
       }
     },
@@ -17585,6 +19983,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update voltooid!"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualizacja zakończona!"
           }
         }
       }
@@ -17633,6 +20037,12 @@
             "state" : "translated",
             "value" : "Upload het .zip-bestand naar Clair."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prześlij plik .zip do Clair."
+          }
         }
       }
     },
@@ -17680,6 +20090,12 @@
             "state" : "translated",
             "value" : "Gebruik dit profiel in een Space om deze instellingen te wijzigen."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aby zmienić te ustawienia, użyj tego profilu w dowolnym Space."
+          }
         }
       }
     },
@@ -17726,6 +20142,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versie %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wersja %@"
           }
         }
       }
@@ -17780,6 +20202,12 @@
             "state" : "translated",
             "value" : "Versie %1$@ (%2$@)"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wersja %1$@ (%2$@)"
+          }
         }
       }
     },
@@ -17826,6 +20254,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waarschuwen voor het stoppen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ostrzegaj przed zakończeniem"
           }
         }
       }
@@ -17874,6 +20308,12 @@
             "state" : "translated",
             "value" : "Wat ben je aan het ordenen?"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co porządkujesz?"
+          }
         }
       }
     },
@@ -17920,6 +20360,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoe wil je dit profiel noemen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak chcesz nazwać ten profil?"
           }
         }
       }
@@ -17968,6 +20414,12 @@
             "state" : "translated",
             "value" : "Vensters van de vorige sessie herstellen bij het openen van Clair"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po otwarciu Clair przywracaj okna z poprzedniej sesji"
+          }
         }
       }
     },
@@ -18014,6 +20466,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niet-opgeslagen werk in je tabbladen kan verloren gaan."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Możesz utracić niezapisane zmiany w kartach."
           }
         }
       }
@@ -18062,6 +20520,12 @@
             "state" : "translated",
             "value" : "Je gebruikt Clair %@."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Używasz wersji Clair %@."
+          }
         }
       }
     },
@@ -18108,6 +20572,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je gegevens en instellingen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoje dane i ustawienia"
           }
         }
       }
@@ -18156,6 +20626,12 @@
             "state" : "translated",
             "value" : "Je profielen"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoje profile"
+          }
         }
       }
     },
@@ -18202,6 +20678,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je cursor is verborgen. Druk op |esc| om de cursor te tonen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kursor jest ukryty. Naciśnij |esc|, aby go pokazać."
           }
         }
       }
@@ -18250,6 +20732,12 @@
             "state" : "translated",
             "value" : "domeinen die overeenkomen met"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "domeny pasujące do"
+          }
         }
       }
     },
@@ -18296,6 +20784,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "in"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w"
           }
         }
       }
@@ -18344,6 +20838,12 @@
             "state" : "translated",
             "value" : "‘%@’ bevat malware, dus heeft Clair de extensie voor je veiligheid uitgezet."
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozszerzenie „%@” zawiera złośliwe oprogramowanie, więc dla Twojego bezpieczeństwa Clair je wyłączył."
+          }
         }
       }
     },
@@ -18390,6 +20890,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’ wil deze extensie verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@” chce usunąć to rozszerzenie."
           }
         }
       }
