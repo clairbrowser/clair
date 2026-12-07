@@ -244,7 +244,8 @@ takes about an hour and three quarters, `--keep-base` about half that.
   such as the downloads list's. A child panel is the frontmost window of the
   test copy that isn't the browser window, and a popover the one the
   accessibility tree lists, so that a tooltip in front of it isn't taken for
-  it. With the page area they
+  it, and a `popover-…-menu` state the menu open from it as well. With the
+  page area they
   write where they captured, from the browser window's corner, into the
   state's accessibility elements, so a window or a card that moves differs
   even when its pixels don't.
