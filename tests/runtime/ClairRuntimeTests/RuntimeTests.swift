@@ -441,9 +441,8 @@ final class IdleInstallTests: RuntimeTestCase {
     let idleTab = try await browser.open("\(page)?idle")
     idleTab.close()
 
-    // A download in progress. ungoogled-chromium asks where to save every
-    // download, and a save panel would leave the download waiting. This setting
-    // lasts as long as the session.
+    // A download in progress, saved to the test's own folder rather than the
+    // user's Downloads. This setting lasts as long as the session.
     let folder = browser.workDirectory.appending(path: "downloads")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let session = try await browser.browserSession()
