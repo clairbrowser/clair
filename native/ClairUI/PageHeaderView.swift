@@ -445,10 +445,12 @@ final class PageHeaderView: TitleBarAreaView {
     guard let state else { return }
     let placed = placements(for: state)
     shown = Set(placed.compactMap { $0.frame == nil ? nil : ObjectIdentifier($0.view) })
+    var moved = false
     let apply = {
       for (view, frame) in placed {
         let id = ObjectIdentifier(view)
         if let frame {
+          moved = moved || (!view.isHidden && view.frame != frame)
           let comesIn = view.isHidden || view.alphaValue == 0
           self.fadingOut.remove(id)
           if comesIn {
@@ -473,6 +475,12 @@ final class PageHeaderView: TitleBarAreaView {
         }
       }
       self.siteControlsAnchor.frame = self.siteControls.frame
+    }
+    defer {
+      // A control that moved while it showed, as the host does when its
+      // text changes, takes the press where it is now, not the window
+      // server's drag of the title bar (migrate-sidebar-to-appkit D22).
+      if moved { host.refreshWindowDragArea() }
     }
     guard animated else {
       apply()
@@ -557,7 +565,11 @@ final class PageHeaderView: TitleBarAreaView {
   override func menu(for event: NSEvent) -> NSMenu? {
     let point = convert(event.locationInWindow, from: nil)
     if !notSecure.isHidden, notSecure.frame.contains(point) { return nil }
-    if let superview, super.hitTest(convert(point, to: superview)) is NSControl { return nil }
+    if let superview, let control = super.hitTest(convert(point, to: superview)) as? NSControl,
+      !(control is PageHeaderHostView)
+    {
+      return nil
+    }
     return toolbarMenu()
   }
 
@@ -617,8 +629,10 @@ final class PageHeaderView: TitleBarAreaView {
 /// with Arc's rounded background under the pointer (add-page-toolbar D4). A
 /// click opens the command bar; a press that moves or lasts doesn't, and
 /// doesn't move the window either, as SwiftUI's tap on `main` didn't
-/// (migrate-window-to-appkit D11).
-final class PageHeaderHostView: ElementView {
+/// (migrate-window-to-appkit D11). It's a control, with no cell: in the title
+/// bar, only an enabled control keeps the window server from dragging the
+/// window on a press (migrate-sidebar-to-appkit D22).
+final class PageHeaderHostView: NSControl {
   /// How far a press may move, and how long it may last, and still click,
   /// as measured on `main`: 4 pt did and 5 didn't, 0.7 s did and 0.8 didn't.
   static let clickSlop: CGFloat = 4.5
@@ -635,16 +649,41 @@ final class PageHeaderHostView: ElementView {
   private var press: (point: NSPoint, time: TimeInterval)?
 
   init() {
-    super.init(.button, identifier: "clair.urlField")
+    super.init(frame: .zero)
     wantsLayer = true
+    setAccessibilityElement(true)
+    setAccessibilityRole(.button)
+    setAccessibilityIdentifier("clair.urlField")
     label.setAccessibilityElement(false)
     addSubview(fill)
     addSubview(label)
     fill.show(ToolbarFill.hostRest, animated: false)
-    onAccessibilityPress = { [weak self] in self?.onClick() }
   }
 
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
+
+  // MARK: Accessibility
+
+  override func isAccessibilityElement() -> Bool { true }
+  override func isAccessibilityEnabled() -> Bool { true }
+  override func accessibilityChildren() -> [Any]? { [] }
+  /// Itself, wherever on it, as `IconButtonView`: a control's default asks
+  /// its cell, and this one has none.
+  nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+
+  /// Its own frame: a control's default is a point larger each side.
+  override func accessibilityFrame() -> NSRect {
+    window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
+  }
+
+  override func accessibilityPerformPress() -> Bool {
+    onClick()
+    return true
+  }
   /// A click in a window that isn't key only brings it forward, as on
   /// `main`.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
@@ -705,6 +744,17 @@ final class PageHeaderHostView: ElementView {
       fill.frame = CGRect(origin: .zero, size: frame.size)
       self.label.frame = label
     }
+  }
+
+  /// Makes AppKit work out again which parts of the title bar move the
+  /// window, which it does only when a view in the window is hidden or
+  /// shown: the host blocks the window server's drag where it was then, not
+  /// where it moved to. Hiding and showing the fill, in the same turn, draws
+  /// nothing.
+  func refreshWindowDragArea() {
+    guard window != nil else { return }
+    fill.isHidden = true
+    fill.isHidden = false
   }
 
   // MARK: Hover

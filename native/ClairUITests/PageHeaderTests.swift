@@ -333,7 +333,10 @@ struct PageHeaderTests {
     let host = controller.toolbar.host
     let middle = NSPoint(x: host.bounds.midX, y: host.bounds.midY)
     #expect(!host.acceptsFirstMouse(for: nil))
+    // An enabled control, which the window server doesn't drag the window
+    // from in the title bar, as it does from a plain view.
     #expect(!host.mouseDownCanMoveWindow)
+    #expect(host.isEnabled)
     host.mouseDown(with: try event(.leftMouseDown, at: middle, in: host, timestamp: 1))
     host.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: middle.x + 5, y: middle.y), in: host, timestamp: 1.1))
     host.mouseUp(with: try event(.leftMouseUp, at: NSPoint(x: middle.x + 5, y: middle.y), in: host, timestamp: 1.2))
