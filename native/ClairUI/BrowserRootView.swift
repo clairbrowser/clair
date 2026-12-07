@@ -11,12 +11,6 @@ import SwiftUI
 /// the same pass (design D18). Without it, content that grows is centred in
 /// the old frame until the next layout, and moves.
 class SelfSizingHostingView<Content: View>: NSHostingView<Content> {
-  /// A margin around the content, kept for its shadow, that takes no clicks.
-  var hitInset: CGFloat = 0
-  /// Whether a change in the content's width lays the window out again too,
-  /// for a view sized to its content both ways, such as the link status.
-  var tracksWidth = false
-
   required init(rootView: Content) {
     super.init(rootView: rootView)
     safeAreaRegions = []
@@ -27,24 +21,17 @@ class SelfSizingHostingView<Content: View>: NSHostingView<Content> {
     fatalError("init(coder:) is not used")
   }
 
-  override func hitTest(_ point: NSPoint) -> NSView? {
-    guard hitInset > 0 else { return super.hitTest(point) }
-    let local = convert(point, from: superview)
-    return bounds.insetBy(dx: hitInset, dy: hitInset).contains(local) ? super.hitTest(point) : nil
-  }
-
   override func invalidateIntrinsicContentSize() {
     super.invalidateIntrinsicContentSize()
     superview?.needsLayout = true
   }
 
   // SwiftUI lays the hosting view out whenever its content changes; a
-  // content size that no longer matches the frame lays the window out again
-  // in the same pass.
+  // content height that no longer matches the frame lays the window out
+  // again in the same pass.
   override func layout() {
     super.layout()
-    let size = fittingSize
-    if abs(size.height - bounds.height) > 0.5 || (tracksWidth && abs(size.width - bounds.width) > 0.5) {
+    if abs(fittingSize.height - bounds.height) > 0.5 {
       superview?.needsLayout = true
     }
   }
@@ -107,9 +94,32 @@ final class BrowserRootView: NSView {
 
   // Overlays, set by the controller.
   var findHost: NSView? { didSet { replace(oldValue, with: findHost) } }
-  var statusHost: NSView? { didSet { replace(oldValue, with: statusHost) } }
-  var toastHost: NSView? { didSet { replace(oldValue, with: toastHost) } }
-  var noticeHost: NSView? { didSet { replace(oldValue, with: noticeHost) } }
+  /// The link status, while it shows or fades.
+  var statusView: CapsuleLabelView? { didSet { replace(oldValue, with: statusView) } }
+  /// The toast's message, while one shows: one capsule, updated in place and
+  /// out of the window without a toast (migrate-window-to-appkit D15).
+  var toast: String? {
+    didSet {
+      guard toast != oldValue else { return }
+      if let toast {
+        if let toastView {
+          toastView.text = toast
+        } else {
+          let view = CapsuleLabelView(text: toast, font: CapsuleLabelView.toastFont, identifier: "clair.toast")
+          view.clickOutset = Self.toastClickOutset
+          toastView = view
+          replace(nil, with: view)
+        }
+      } else if let toastView {
+        self.toastView = nil
+        replace(toastView, with: nil)
+      }
+    }
+  }
+  private(set) var toastView: CapsuleLabelView?
+  /// The popup in the focused pane's top-trailing corner, always in the
+  /// window and above every other overlay; empty without a notice.
+  let noticeView: NoticePopupView
   var commandBarHost: NSView? { didSet { replace(oldValue, with: commandBarHost, scrim: true) } }
   private let commandBarScrim = ClickCatcherView()
   /// Called when the scrim behind the command bar is clicked.
@@ -150,6 +160,7 @@ final class BrowserRootView: NSView {
   init(model: BrowserWindowModel, sidebar: NSView) {
     self.model = model
     self.sidebar = sidebar
+    noticeView = NoticePopupView(state: model.notice)
     sidebarShown = SpringValue(model.sidebar.isHidden ? 0 : 1)
     cardShown = SpringValue(model.sidebar.isHidden ? 0 : 1)
     super.init(frame: .zero)
@@ -209,6 +220,7 @@ final class BrowserRootView: NSView {
         localized: "Sidebar", bundle: #bundle,
         comment: "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar."))
     sidebar.setAccessibilityIdentifier("clair.sidebar")
+    addSubview(noticeView)
     observeModel()
   }
 
@@ -556,6 +568,13 @@ final class BrowserRootView: NSView {
     return super.hitTest(point)
   }
 
+  /// The toast's bottom edge above the page area's: 16 pt, and the 20 pt
+  /// that the SwiftUI toast's hosting view had below it, as measured on
+  /// `main` (migrate-window-to-appkit D15, as built). That view took the
+  /// clicks 20 pt above and below the toast too.
+  static let toastBottom: CGFloat = 36
+  static let toastClickOutset: CGFloat = 20
+
   private func layoutOverlays(card: CGRect) {
     func fit(_ view: NSView?, maxWidth: CGFloat) -> CGSize {
       guard let view else { return .zero }
@@ -573,7 +592,7 @@ final class BrowserRootView: NSView {
         x: pane.maxX - size.width - 10, y: pane.minY + focused.contentTop + 10, width: size.width,
         height: size.height)
     }
-    if let statusHost {
+    if let statusView {
       // At the Peek's corner while a Peek shows (add-peek design D11), or at
       // the corner of the pane holding the link (add-split-view D13a).
       let holder = self.card(showing: model.statusTabID)
@@ -582,24 +601,24 @@ final class BrowserRootView: NSView {
         $0.tabID == model.statusTabID && $0.peekParentID != ClairTabIDNone
       }
       let page = holder.isPeeking && (split == nil || inPeek) ? convert(holder.activePageFrame, from: holder) : holderFrame
-      let size = fit(statusHost, maxWidth: page.width / 2)
-      statusHost.frame = CGRect(x: page.minX + 8, y: page.maxY - size.height - 8, width: size.width, height: size.height)
+      let size = statusView.size(maxWidth: page.width / 2)
+      statusView.frame = CGRect(x: page.minX + 8, y: page.maxY - size.height - 8, width: size.width, height: size.height)
     }
-    if let toastHost {
-      let size = fit(toastHost, maxWidth: card.width - 40)
-      toastHost.frame = CGRect(x: card.midX - size.width / 2, y: card.maxY - size.height - 16, width: size.width, height: size.height)
-    }
-    if let noticeHost {
-      // 8 pt inside the card's top-trailing corner, as in Arc; the view has a
-      // margin around the popup for its shadow.
-      let size = noticeHost.fittingSize
-      let margin = NoticePopupView.margin
-      noticeHost.frame = CGRect(
-        x: pane.maxX - 8 + margin - size.width, y: pane.minY + focused.contentTop + 8 - margin, width: size.width,
+    if let toastView {
+      let size = toastView.size(maxWidth: card.width - 40)
+      toastView.frame = CGRect(
+        x: card.midX - size.width / 2, y: card.maxY - size.height - Self.toastBottom, width: size.width,
         height: size.height)
-      if noticeHost !== subviews.last {
-        addSubview(noticeHost)
-      }
+    }
+    // 8 pt inside the card's top-trailing corner, as in Arc; the view has a
+    // margin around the popup for its shadow.
+    let noticeSize = noticeView.size()
+    let margin = NoticePopupView.margin
+    noticeView.frame = CGRect(
+      x: pane.maxX - 8 + margin - noticeSize.width, y: pane.minY + focused.contentTop + 8 - margin,
+      width: noticeSize.width, height: noticeSize.height)
+    if noticeView !== subviews.last {
+      addSubview(noticeView)
     }
     if let commandBarHost {
       commandBarScrim.frame = bounds

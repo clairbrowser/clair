@@ -173,6 +173,8 @@ The unit tests pin the golden numbers. A test that compares with SwiftUI's `Spri
 
 - **`Color.mix(with:by:)` mixes in Oklab with premultiplied alpha.** `NSColor.blended(withFraction:of:)` gives visibly different colors (black mixed with the accent by 0.4: (0, 34, 72) against (0, 54, 102)). Phase 2 adds one Oklab mix for `NSColor`, with the brief's 28 cases as its test.
 - **The accent.** In a bare process, SwiftUI's `Color.accentColor` resolved to (0, 136, 255) in Light Mode and (0, 145, 255) in Dark Mode, and `NSColor.controlAccentColor` to (0, 122, 255). Phase 2 measures both in the test copy. The rewritten views use whichever `NSColor` gives `main`'s pixels, through one named helper, and the measurement goes under this decision.
+  **As built (phase 2): the accent is `NSColor.controlAccentColor`.** Measured on `main` at `70ad2049` on 2026-12-07 in the test copy, with `compare.sh`'s `overlays` states and the Mac's accent left at its default (multicolour): the tooltip's fill in Dark Mode, black mixed with the accent by 0.4, captured as (0, 29, 72). That is `controlAccentColor`'s (0, 122, 255) mixed so, (0, 29.2, 71.6); with `systemBlue`'s (0, 145, 255), which `Color.accentColor.resolve(in:)` answers in Dark Mode, it is (0, 36.6, 71.6), and an AppKit build that used it captured (0, 37, 72). In Light Mode the notices' gradient came out 2 to 3 levels lighter with `systemBlue`. `NSColor(Color.accentColor)` is `controlAccentColor` too: SwiftUI drew its accent through AppKit's. `OverlayStyle.accentColor` names it, for the notice, the tooltip and their key caps.
+
 - **A grey is an sRGB `NSColor`.** `NSColor(white:)` is in another color space and comes out about 3 levels off.
 - **A color on a layer** is resolved inside `effectiveAppearance.performAsCurrentDrawingAppearance` and again in `viewDidChangeEffectiveAppearance`. An incognito window is dark whatever the system is, so never resolve against `NSApp.effectiveAppearance`.
 - **A fill that fades between colors** fades from the same white or black at alpha 0, not from `.clear`, or Dark Mode's fade passes through grey.
@@ -294,6 +296,21 @@ Read in the pinned tree (Chromium 157.0.8103.78) and measured on `main` at `1e22
 - **Clicks on the toast, the link status, the notice's margin and the strip beside Peek's buttons** go where they go on `main`; the sub-agent measures each first.
 - **`SpringProgress`, `EasedProgress` and the banner's own driver stay three.** Merging them is not this change's work.
 - **`SelfSizingHostingView` and `NSHostingView.edgeToEdge` are deleted by the phase that removes their last user.**
+
+  **As built (phase 2): what `main` does with clicks, Return and a press during an update.** Measured on `main` at `70ad2049` on 2026-12-07 in the test copy (`tests/probe/launch-clair.sh`, macOS 27.2) with the probe, on `tests/probe/pages/clicks.html`, which counts the presses that reach the page in its title:
+
+  | What | On `main` |
+  |---|---|
+  | A click on the toast | Taken by the toast: the page doesn't get it. The same 4 pt above and below it, in its hosting view's room; a click 1 pt beside it reaches the page. |
+  | Where the toast sits | 36 pt above the page area's bottom, not 16: its hosting view was 68 pt high, 40 pt more than the capsule, which it centred, and the view sat 16 pt above the bottom. The same in a split. |
+  | A click on the link status | Taken by it; one 16 pt above its centre, beside it, reaches the page. Its hosting view was the capsule's size. |
+  | A click on the notice | Taken by its body, on the text and on the bubble before the text; one in its 12 pt margin, beside or above it, reaches the page. |
+  | Return with the crashed page showing | Reloads the page: with the keyboard where the crash left it, after a click on the crashed page, and after a click on the tab's row in the sidebar. |
+  | Return with an infobar's OK showing | Not measured: no infobar with an OK button could be raised in the test copy. The ones it can show, such as `--enable-automation`'s, have only ×. The OK button had the same `.keyboardShortcut(.defaultAction)` as Reload. |
+  | A press on an infobar's × held 0.6 s while the overlays update | Lost: the bar stayed. The page changed its title every 50 ms (`clicks.html?tick`), and each change made a new hosting view for the bar. The same press on a page whose title stays dismissed it. |
+  | A press on the toast while it updates | Nothing to lose: the toast has no action. |
+
+  So the AppKit capsules take the clicks on them and do nothing with them, the toast's also in the 20 pt above and below it that its hosting view covered, and the toast sits 36 pt above the page area's bottom. The notice's body takes its clicks and its margin passes them on. Reload and an infobar's OK have Return as their key equivalent, which Return reaches as it did Reload on `main` (checked by hand on the crashed page). Each view updates in place, so the press on × outlasts the updates: a defect a person could meet, which D3 lists, so this phase has a Changie fragment.
 
 ### D16. Proving nothing moved
 

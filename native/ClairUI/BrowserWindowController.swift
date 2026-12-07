@@ -160,12 +160,10 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       return TabListLogic.link(of: tab) != nil && !tab.isNewTabPage
     }
     // The popup in the card's corner stays; it's empty while nothing shows.
-    let noticeHost = SelfSizingHostingView(rootView: NoticePopupView(state: model.notice))
-    noticeHost.hitInset = NoticePopupView.margin
-    rootView.noticeHost = noticeHost
-    noticeHost.rootView = NoticePopupView(state: model.notice) { [weak self, weak noticeHost] url in
-      guard self != nil, let noticeHost else { return }
-      NSSharingServicePicker(items: [url]).show(relativeTo: noticeHost.bounds, of: noticeHost, preferredEdge: .minY)
+    // The share picker hangs from all of it, its margin included.
+    rootView.noticeView.share = { [weak self] url in
+      guard let view = self?.rootView.noticeView else { return }
+      NSSharingServicePicker(items: [url]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
     }
     rootView.resizeHandle.currentWidth = { [weak model] in model?.sidebar.width ?? SidebarState.defaultWidth }
     rootView.resizeHandle.onResize = { [weak self] width, done in
@@ -310,12 +308,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     // D13a).
     reportStatus(model.commandBar == nil ? model.wordedStatus : nil, commandBarOpen: model.commandBar != nil)
     // Toasts.
-    if let toast = model.toast {
-      rootView.toastHost = NSHostingView(
-        rootView: CapsuleText(text: toast.message, font: .system(size: 13, weight: .medium), identifier: "clair.toast"))
-    } else if rootView.toastHost != nil {
-      rootView.toastHost = nil
-    }
+    rootView.toast = model.toast?.message
     // The active tab's infobars and crashed page, or each pane's while
     // split (add-split-view D3).
     let split = model.shownSplit
@@ -328,21 +321,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
         }
       } ?? [(rootView.card, model.activeTab), (rootView.secondCard, nil)]
     for (card, tab) in paneTabs {
-      if let tab, !tab.infobars.isEmpty {
-        card.infobarView = NSHostingView.edgeToEdge(rootView: InfobarsView(tab: tab, actions: self))
-      } else if card.infobarView != nil {
-        card.infobarView = nil
-      }
-      if let tab, tab.isCrashed {
-        let crashed = CrashedPageView(tabID: tab.tabID, actions: self)
-        if let host = card.crashedView as? NSHostingView<CrashedPageView> {
-          if host.rootView.tabID != tab.tabID { host.rootView = crashed }
-        } else {
-          card.crashedView = NSHostingView.edgeToEdge(rootView: crashed)
-        }
-      } else if card.crashedView != nil {
-        card.crashedView = nil
-      }
+      card.showOverlays(of: tab, actions: self)
     }
   }
 
@@ -365,24 +344,24 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     statusTimer?.cancel()
     statusTimer = nil
     if let text = statusState.shownText {
-      let capsule = CapsuleText(text: text, identifier: "clair.status")
-      if let host = rootView.statusHost as? SelfSizingHostingView<CapsuleText> {
-        host.rootView = capsule
-        // New text, such as the words Option or Shift add, takes a new width,
-        // and the pane holding the link may have changed.
+      if let capsule = rootView.statusView {
+        // New text, such as the words Option or Shift add, takes a new
+        // width, and the pane holding the link may have changed.
+        capsule.text = text
         rootView.needsLayout = true
-        fade(host, to: 1)
+        fade(capsule, to: 1)
       } else {
-        let host = SelfSizingHostingView(rootView: capsule)
-        host.tracksWidth = true
-        host.alphaValue = 0
-        rootView.statusHost = host
-        fade(host, to: 1)
+        let capsule = CapsuleLabelView(text: text, font: CapsuleLabelView.statusFont, identifier: "clair.status")
+        capsule.alphaValue = 0
+        rootView.statusView = capsule
+        fade(capsule, to: 1)
       }
-    } else if let host = rootView.statusHost {
-      fade(host, to: 0) { [weak self, weak host] in
-        guard let self, let host, self.statusState.shownText == nil, self.rootView.statusHost === host else { return }
-        self.rootView.statusHost = nil
+    } else if let capsule = rootView.statusView {
+      fade(capsule, to: 0) { [weak self, weak capsule] in
+        guard let self, let capsule, self.statusState.shownText == nil, self.rootView.statusView === capsule else {
+          return
+        }
+        self.rootView.statusView = nil
       }
     }
     if let deadline = statusState.deadline {

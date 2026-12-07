@@ -175,6 +175,11 @@ These come from the add-peek change (its design.md has the numbers):
 - **Downloads.** `/download?bytes=N&hold=S` sends a text file of N bytes to
   download: half of it, then the rest S seconds later, so a download can be
   held at 50%.
+- **Clicks.** `clicks.html` counts the presses that reach the page in its
+  title, which `tree` shows as the window's, so a probe can tell whether
+  something over the page took a click. Its link shows the link status. With
+  `?tick` its title also changes every 50 ms, which makes the window update
+  what it shows over the page, for a press held through those updates.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
@@ -206,7 +211,12 @@ takes about an hour and three quarters, `--keep-base` about half that.
   states, so a change checks its own surfaces in minutes; with `--states` as
   well, it runs both. `--list` prints each state with its group. `sidebar` is
   the sidebar and the toolbar; `foundations` has one state of each kind of
-  capture below.
+  capture below; `overlays` what shows over the page and in the tooltip: a
+  toast, the link status, each notice in the page's corner (Copied Current
+  URL, the zoom level, a tab moved to another Space, the hidden pointer's
+  and full screen's, the last in a window that goes full screen), the
+  crashed page, an infobar, three tooltips and a favorite dragged over the
+  page as a card.
 - **What a state captures** follows its name. The sidebar's strip by default;
   `top-…` the window's top, as the toolbar's states do: the page headers of a
   split, and the top row without the tab rows, whose spinners turn while a
@@ -254,7 +264,9 @@ takes about an hour and three quarters, `--keep-base` about half that.
   `--many-tabs` adds twelve Today tabs, so the list scrolls and the line
   above the footer shows. `--guest` opens the Today tabs in a guest window
   instead, which has no Spaces, pinned tabs or favorites (Chromium's `--guest`
-  switch). `--download running` starts a download that the
+  switch). `--automation` launches Clair as automated test software
+  (Chromium's `--enable-automation`), which shows an infobar saying so above
+  every page. `--download running` starts a download that the
   page server holds at 50%, and `--download done` one that has finished and
   that no one has looked at yet; downloads go to `build/probe/downloads/`.
   `--update complete` shows the "Update Complete!" card, by saying an older

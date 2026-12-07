@@ -135,9 +135,10 @@ final class PageCardView: NSView {
   /// link status shows at its bottom-leading corner (add-peek design D11).
   var activePageFrame: CGRect { isPeeking ? peekCard.frame : bounds }
 
-  /// The tab's infobars, above the page.
-  var infobarView: NSView? {
+  /// The tab's infobars, above the page, while it has any.
+  private(set) var infobarView: InfobarsView? {
     didSet {
+      guard infobarView !== oldValue else { return }
       oldValue?.removeFromSuperview()
       if let infobarView { activeContainer.addSubview(infobarView) }
       needsLayout = true
@@ -145,11 +146,34 @@ final class PageCardView: NSView {
   }
 
   /// The crashed-page view, in place of the page.
-  var crashedView: NSView? {
+  private(set) var crashedView: CrashedPageView? {
     didSet {
+      guard crashedView !== oldValue else { return }
       oldValue?.removeFromSuperview()
       if let crashedView { activeContainer.addSubview(crashedView) }
       needsLayout = true
+    }
+  }
+
+  /// Shows `tab`'s infobars and crashed page, or none without a tab, in
+  /// views that update in place (migrate-window-to-appkit D15).
+  func showOverlays(of tab: (any ClairTab)?, actions: (any OverlayActions)?) {
+    if let tab, !tab.infobars.isEmpty {
+      let view = infobarView ?? InfobarsView(actions: actions)
+      view.show(tab.infobars, of: tab.tabID)
+      infobarView = view
+      needsLayout = true
+    } else {
+      infobarView = nil
+    }
+    if let tab, tab.isCrashed {
+      if let crashedView {
+        crashedView.tabID = tab.tabID
+      } else {
+        crashedView = CrashedPageView(tabID: tab.tabID, actions: actions)
+      }
+    } else {
+      crashedView = nil
     }
   }
   private var devToolsLayout = DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false)
@@ -398,7 +422,7 @@ final class PageCardView: NSView {
     if let devToolsView, devToolsView.superview !== surface {
       surface.addSubview(devToolsView, positioned: .below, relativeTo: nil)
     }
-    for view in [infobarView, crashedView].compactMap({ $0 }) where view.superview !== surface {
+    for view in ([infobarView, crashedView] as [NSView?]).compactMap({ $0 }) where view.superview !== surface {
       surface.addSubview(view)
     }
   }
@@ -540,7 +564,7 @@ final class PageCardView: NSView {
   private func layoutSurface(in bounds: CGRect) {
     var card = bounds
     if let infobarView {
-      let height = infobarView.fittingSize.height
+      let height = infobarView.height(forWidth: card.width)
       infobarView.frame = CGRect(x: 0, y: 0, width: card.width, height: height)
       card = card.divided(atDistance: height, from: .minYEdge).remainder
     }

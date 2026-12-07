@@ -518,17 +518,20 @@ struct SplitWindowTests {
   }
 
   @Test func theLinkStatusLaysTheWindowOutWhenItsWordsChange() {
-    let superview = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
-    let host = SelfSizingHostingView(rootView: CapsuleText(text: "https://docs.example/", identifier: "clair.status"))
-    host.tracksWidth = true
-    superview.addSubview(host)
-    host.frame = CGRect(origin: .zero, size: host.fittingSize)
-    superview.layoutSubtreeIfNeeded()
-    #expect(!superview.needsLayout)
-    // Option's words make it wider, at the same height.
-    host.rootView = CapsuleText(text: "Option-click to open in split view: https://docs.example/", identifier: "clair.status")
-    host.layoutSubtreeIfNeeded()
-    #expect(superview.needsLayout)
+    let root = controller.rootView
+    let capsule = CapsuleLabelView(
+      text: "https://docs.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
+    root.statusView = capsule
+    root.frame = CGRect(x: 0, y: 0, width: 1000, height: 700)
+    root.layoutSubtreeIfNeeded()
+    #expect(!root.needsLayout)
+    let narrow = capsule.frame.width
+    // Option's words make it wider, at the same height, in the same pass.
+    capsule.text = "Option-click to open in split view: https://docs.example/"
+    #expect(root.needsLayout)
+    root.layoutSubtreeIfNeeded()
+    #expect(capsule.frame.width > narrow)
+    #expect(capsule.frame.height == 27)
   }
 
   @Test func theSplitRowStandsForBothTabs() {

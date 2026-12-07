@@ -18,15 +18,24 @@ protocol OverlayActions: AnyObject {
   func reloadCrashedPage(of tabID: TabID)
 }
 
-/// The command bar (design D11): a field and up to five rows, floating over
-/// the window.
 /// Colours for the views over the page. They're solid rather than a material:
 /// over the page's layer a material can't sample what's behind it, and shows
-/// flat grey with its vibrant secondary text gone.
+/// flat grey with its vibrant secondary text gone. The SwiftUI forms are the
+/// command bar's and find's; the `NSColor` forms the AppKit overlays'.
 enum OverlayStyle {
   static let background = Color(nsColor: .windowBackgroundColor)
   static let secondary = Color(nsColor: .secondaryLabelColor)
+
+  static let backgroundColor = NSColor.windowBackgroundColor
+  static let secondaryColor = NSColor.secondaryLabelColor
+  /// The accent that tints the notice popup, the tooltip and their key caps,
+  /// as SwiftUI's `Color.accentColor` drew them (migrate-window-to-appkit
+  /// D9).
+  static let accentColor = NSColor.controlAccentColor
 }
+
+/// The command bar (design D11): a field and up to five rows, floating over
+/// the window.
 
 struct CommandBarView: View {
   let model: CommandBarModel
@@ -480,107 +489,5 @@ struct FindFieldView: View {
     .onChange(of: model.findFocusRequest) { isFocused = true }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("clair.find")
-  }
-}
-
-/// A capsule of text: the link status, a toast or the full-screen notice.
-struct CapsuleText: View {
-  let text: String
-  var font: Font = .system(size: 12)
-  var identifier: String
-
-  var body: some View {
-    Text(text)
-      .font(font)
-      .lineLimit(1)
-      .truncationMode(.middle)
-      .padding(.horizontal, 12)
-      .padding(.vertical, 6)
-      .background(OverlayStyle.background, in: .capsule)
-      .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
-      .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-      .accessibilityIdentifier(identifier)
-  }
-}
-
-/// The tab's infobars at the top of the card (design D8).
-struct InfobarsView: View {
-  let tab: any ClairTab
-  weak var actions: (any OverlayActions)?
-
-  var body: some View {
-    VStack(spacing: 0) {
-      ForEach(tab.infobars, id: \.infobarID) { infobar in
-        HStack(spacing: 10) {
-          if let icon = infobar.icon {
-            Image(nsImage: icon).resizable().frame(width: 16, height: 16)
-          }
-          Text(infobar.message).lineLimit(2)
-          if let link = infobar.linkText {
-            Button(link) { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .link) }
-              .buttonStyle(.link)
-          }
-          Spacer(minLength: 0)
-          if let cancel = infobar.cancelButtonLabel {
-            Button(cancel) { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .cancel) }
-          }
-          if let ok = infobar.okButtonLabel {
-            Button(ok) { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .OK) }
-              .keyboardShortcut(.defaultAction)
-          }
-          Button { actions?.infobar(infobar.infobarID, of: tab.tabID, didChoose: .dismiss) } label: {
-            Image(systemName: "xmark")
-          }
-            .buttonStyle(.plain)
-            .tooltip(
-              String(
-                localized: "Dismiss", bundle: #bundle,
-                comment: "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar."))
-            .accessibilityLabel(
-              String(
-                localized: "Dismiss", bundle: #bundle,
-                comment: "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar."))
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottom) { Divider() }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("clair.infobar")
-      }
-    }
-  }
-}
-
-/// The card when the active tab's page crashed (design D5).
-struct CrashedPageView: View {
-  /// The tab whose page crashed: the card's pane's.
-  let tabID: TabID
-  weak var actions: (any OverlayActions)?
-
-  var body: some View {
-    VStack(spacing: 12) {
-      Image(systemName: "exclamationmark.triangle")
-        .font(.system(size: 36))
-        .foregroundStyle(.secondary)
-      Text("This page crashed", bundle: #bundle, comment: "Title shown in place of a page that crashed.")
-        .font(.title2.weight(.semibold))
-      Text(
-        "Something went wrong while showing this page.", bundle: #bundle,
-        comment: "Message shown in place of a page that crashed, below its title."
-      )
-      .foregroundStyle(.secondary)
-      Button(
-        String(
-          localized: "Reload", bundle: #bundle,
-          comment: "Button shown in place of a page that crashed. Loads the page again.")
-      ) { actions?.reloadCrashedPage(of: tabID) }
-        .keyboardShortcut(.defaultAction)
-        .accessibilityIdentifier("clair.crashedReload")
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color(nsColor: .windowBackgroundColor))
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("clair.crashedPage")
   }
 }

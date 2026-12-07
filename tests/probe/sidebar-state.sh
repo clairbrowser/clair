@@ -6,6 +6,7 @@
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
 #                    [--extensions] [--insecure-host] [--spaces <n>] [--many-tabs]
 #                    [--download running|done] [--update waiting|complete] [--guest]
+#                    [--automation]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -34,7 +35,9 @@
 # (tests/runtime/update-key), with CLAIR_TEST_FEED_URL set to a feed the page
 # server serves. Quitting that copy installs the update into the copy.
 # --guest opens the Today tabs in a guest window instead, with nothing else:
-# a guest window has no Spaces, pinned tabs or favorites.
+# a guest window has no Spaces, pinned tabs or favorites. --automation
+# launches Clair as automated test software, which puts an infobar saying so
+# above every page.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
@@ -63,6 +66,7 @@ while (($# > 0)); do
     --download) download="${2-}"; shift 2 || die "--download needs running or done" ;;
     --update) update="${2-}"; shift 2 || die "--update needs waiting or complete" ;;
     --guest) guest=1; shift ;;
+    --automation) launch+=(--flag --enable-automation); shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done

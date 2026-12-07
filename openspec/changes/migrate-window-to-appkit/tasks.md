@@ -15,7 +15,7 @@ Every sub-agent reads first: `CLAUDE.md`, `design.md` (D2 to D10, D16, and the d
 - [x] 1.3 Move the popover code that `URLFieldView` and `SidebarFooterView` each hold into one `PopoverAnchorView` (D12), behavior unchanged. Verify with unit tests in CI: it shows while its condition holds, closes on hide and on leaving its window, and reports the close once; `SidebarFooterTests` and the URL field's tests still pass; and `compare.sh` for the sidebar's existing states.
 - [x] 1.4 Set `NSObservationTrackingEnabled` to true in `package.sh` and check it in `scripts/package/verify-app.sh` (D4). Verify that `verify-app.test.sh` has a case that fails without the key and passes with it, and that the script tests pass.
 - [x] 1.5 Teach `tests/probe/compare.sh` to capture the page area, a child panel and a popover's own window, and to run a named group of states (D16); describe both in `tests/probe/README.md`. Verify that `compare.sh` on `main` against `main` reports no difference for one new state of each kind (the toast, the tab switcher, the downloads list), and reports one when the branch moves that view by 1 pt.
-- [ ] 1.6 Close the phase: update "AppKit and SwiftUI" in `docs/native-window.md` for `SpringCurve` and `PopoverAnchorView`, run `compare.sh` for the sidebar's states, and push. Verify that every type the docs name exists and that CI passes. This is the sub-agent's last task.
+- [x] 1.6 Close the phase: update "AppKit and SwiftUI" in `docs/native-window.md` for `SpringCurve` and `PopoverAnchorView`, run `compare.sh` for the sidebar's states, and push. Verify that every type the docs name exists and that CI passes. This is the sub-agent's last task.
 
 ## 2. Phase 2: the small overlays
 
