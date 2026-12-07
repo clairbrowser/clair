@@ -139,7 +139,7 @@ When the release DMG is opened in Finder, its window SHALL open at a fixed size,
 
 #### Scenario: Opening the DMG
 - **WHEN** a user opens the release DMG in Finder
-- **THEN** its window shows `Clair.app` on the left and `Applications` on the right at their fixed positions, both fully visible without scrolling or resizing, with no toolbar, sidebar or status bar unless the viewer's Finder settings show the path bar or status bar
+- **THEN** its window shows `Clair.app` on the left and `Applications` on the right at their fixed positions, both fully visible without scrolling or resizing, with no toolbar, sidebar or status bar unless the viewer's own Finder settings show them
 
 #### Scenario: Layout files stay hidden
 - **WHEN** a user opens the release DMG in Finder, with hidden files not shown
