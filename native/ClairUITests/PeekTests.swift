@@ -504,6 +504,15 @@ struct PeekControlsViewTests {
     center.pointerMoved(over: pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
     try await Task.sleep(for: .milliseconds(50))
     #expect(center.current == nil)
+    // Off the pill, over the pane still, the pane's tooltip comes back.
+    close.hover.mouseExited(with: try #require(NSEvent.enterExitEvent(
+      with: .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+      context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
+    for _ in 0..<200 where center.current == nil {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(center.current?.text == "Pane")
+    #expect(center.owner?.text == "Pane")
   }
 
   @Test func confirmIsAPillThatTakesClicksAcrossIt() async throws {

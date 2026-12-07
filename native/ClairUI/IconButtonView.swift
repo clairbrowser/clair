@@ -247,14 +247,29 @@ class IconButtonView: NSControl {
     updateTooltip()
   }
 
+  /// Whether the button put away the tooltip of a control under it.
+  private var holdsTooltipsBack = false
+
   private func updateTooltip() {
-    TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil)
-    // Nor does a control under it show one while the pointer is on it, as a
-    // pane header's button under Peek's Confirm.
-    if hover.isHovered, !showsTooltip {
-      TooltipCenter.shared.dismiss()
+    let center = TooltipCenter.shared
+    let tooltip = showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil
+    if hover.isHovered, tooltip == nil {
+      // A button with no tooltip shows none from a control under it either,
+      // as a pane header's button under Peek's Confirm.
+      center.pointer(isOver: false, self, tooltip: nil)
+      center.dismiss()
+      holdsTooltipsBack = true
+      return
     }
+    if holdsTooltipsBack {
+      // And gives it back as the pointer leaves, or as it shows its own:
+      // owning the tooltip for a moment, then leaving, has the control under
+      // the pointer show its own after its delay.
+      holdsTooltipsBack = false
+      center.pointer(isOver: true, self, tooltip: Tooltip(text: help), delay: .seconds(3600))
+      center.pointer(isOver: false, self, tooltip: nil)
+    }
+    center.pointer(isOver: hover.isHovered, self, tooltip: tooltip)
   }
 
   // MARK: Clicks
