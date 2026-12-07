@@ -317,14 +317,8 @@ final class SiteControlCenterView: NSView {
   /// Gives the keyboard to the first tile, as SwiftUI did, while Full
   /// Keyboard Access is on.
   func focusFirstControl() {
-    guard let window, window.firstResponder === window else { return }
-    // Tab goes on from it in the order the controls show.
-    window.autorecalculatesKeyViewLoop = true
     let first: NSView = grid.tiles.first?.button ?? grid.addTile
-    guard first.acceptsFirstResponder, window.makeFirstResponder(first) else { return }
-    // Drawn once the popover's window is key, which it may not be yet.
-    first.noteFocusRingMaskChanged()
-    first.setKeyboardFocusRingNeedsDisplay(first.bounds)
+    first.takeFocusAsPopoverOpens()
   }
 
   private func moreMenu() -> NSMenu {
@@ -811,6 +805,44 @@ private final class MoreGlyph: NSView, TintedGlyph {
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
     needsLayout = true
+  }
+}
+
+extension NSView {
+  /// Takes the keyboard in a popover that has just opened, as SwiftUI gave
+  /// it to the first control, while Full Keyboard Access is on and nothing
+  /// else has it; Tab goes on from it in the order the controls show. Its
+  /// ring is drawn again as the popover's window becomes key: a ring asked
+  /// for before that may not show.
+  func takeFocusAsPopoverOpens() {
+    guard let window, window.firstResponder === window else { return }
+    window.autorecalculatesKeyViewLoop = true
+    guard acceptsFirstResponder, window.makeFirstResponder(self) else { return }
+    noteFocusRingMaskChanged()
+    guard !window.isKeyWindow else { return }
+    let observer = FocusRingRedraw(self)
+    observer.token = NotificationCenter.default.addObserver(
+      forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
+    ) { _ in
+      MainActor.assumeIsolated { observer.redraw() }
+    }
+  }
+}
+
+/// Draws a control's ring again once, then stops listening.
+@MainActor
+private final class FocusRingRedraw {
+  private weak var view: NSView?
+  var token: NSObjectProtocol?
+
+  init(_ view: NSView) {
+    self.view = view
+  }
+
+  func redraw() {
+    if let view, view.window?.firstResponder === view { view.noteFocusRingMaskChanged() }
+    if let token { NotificationCenter.default.removeObserver(token) }
+    token = nil
   }
 }
 

@@ -230,14 +230,7 @@ final class DownloadsListView: NSView {
   /// Gives the keyboard to the first control, as SwiftUI did, while Full
   /// Keyboard Access is on.
   func focusFirstControl() {
-    guard let window, window.firstResponder === window else { return }
-    // Tab goes on from it in the order the controls show.
-    window.autorecalculatesKeyViewLoop = true
-    let first = rows.lazy.compactMap(\.firstControl).first ?? showAll
-    guard first.acceptsFirstResponder, window.makeFirstResponder(first) else { return }
-    // Drawn once the popover's window is key, which it may not be yet.
-    first.noteFocusRingMaskChanged()
-    first.setKeyboardFocusRingNeedsDisplay(first.bounds)
+    (rows.lazy.compactMap(\.firstControl).first ?? showAll).takeFocusAsPopoverOpens()
   }
 }
 
