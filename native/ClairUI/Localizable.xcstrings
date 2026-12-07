@@ -51,6 +51,12 @@
             "state" : "translated",
             "value" : "%@\nWróć do przypiętego adresu URL"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nВернуться к закрепленному URL"
+          }
         }
       }
     },
@@ -103,6 +109,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\nKliknij dwukrotnie, aby zmienić nazwę"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nНажмите дважды, чтобы переименовать"
           }
         }
       }
@@ -162,6 +174,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ z %2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ из %2$@"
           }
         }
       }
@@ -420,6 +438,46 @@
               }
             }
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg вкладки"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg вкладок"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg вкладка"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg вкладки"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -559,6 +617,36 @@
           }
         },
         "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
           "variations" : {
             "plural" : {
               "few" : {
@@ -754,6 +842,36 @@
               }
             }
           }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld сегодняшние вкладки"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld сегодняшних вкладок"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld сегодняшняя вкладка"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld сегодняшней вкладки"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -917,6 +1035,36 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld zakładki"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закладки"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закладок"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закладка"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закладки"
                 }
               }
             }
@@ -1088,6 +1236,36 @@
               }
             }
           }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld расширения"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld расширений"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld расширение"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld расширения"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1251,6 +1429,36 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld ulubionej"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld вкладки в избранном"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld вкладок в избранном"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld вкладка в избранном"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld вкладки в избранном"
                 }
               }
             }
@@ -1422,6 +1630,36 @@
               }
             }
           }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld записи истории"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld записей истории"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld запись истории"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld записи истории"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1589,6 +1827,36 @@
               }
             }
           }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld правила для ссылок"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld правил для ссылок"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld правило для ссылок"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld правила для ссылок"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1647,6 +1915,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld z %2$lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld из %2$lld"
           }
         }
       }
@@ -1815,6 +2089,36 @@
               }
             }
           }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закрепленные вкладки"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закрепленных вкладок"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закрепленная вкладка"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld закрепленной вкладки"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1868,6 +2172,12 @@
             "state" : "translated",
             "value" : "%lld%%"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %%"
+          }
         }
       }
     },
@@ -1917,6 +2227,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld."
@@ -1974,6 +2290,12 @@
             "state" : "translated",
             "value" : "0 z 0"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 из 0"
+          }
         }
       }
     },
@@ -2026,6 +2348,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 aktualizacja"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 обновление"
           }
         }
       }
@@ -2080,6 +2408,12 @@
             "state" : "translated",
             "value" : "Po 12 godzinach"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через 12 часов"
+          }
         }
       }
     },
@@ -2132,6 +2466,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Po 24 godzinach"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через 24 часа"
           }
         }
       }
@@ -2186,6 +2526,12 @@
             "state" : "translated",
             "value" : "Po 3 dniach"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через 3 дня"
+          }
         }
       }
     },
@@ -2238,6 +2584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Po 7 dniach"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через 7 дней"
           }
         }
       }
@@ -2292,6 +2644,12 @@
             "state" : "translated",
             "value" : "Clair – informacje"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О Clair"
+          }
         }
       }
     },
@@ -2344,6 +2702,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informacje o profilach"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О профилях"
           }
         }
       }
@@ -2398,6 +2762,12 @@
             "state" : "translated",
             "value" : "Dodaj rozszerzenie"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить расширение"
+          }
         }
       }
     },
@@ -2450,6 +2820,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dodaj rozszerzenie…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить расширение…"
           }
         }
       }
@@ -2504,6 +2880,12 @@
             "state" : "translated",
             "value" : "Dodaj profil"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить профиль"
+          }
         }
       }
     },
@@ -2556,6 +2938,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dodaj regułę"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить правило"
           }
         }
       }
@@ -2610,6 +2998,12 @@
             "state" : "translated",
             "value" : "Dodaj Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить Space"
+          }
         }
       }
     },
@@ -2662,6 +3056,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utwórz widok dzielony"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть параллельный просмотр"
           }
         }
       }
@@ -2716,6 +3116,12 @@
             "state" : "translated",
             "value" : "Dodać „%@” do Clair?"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить «%@» в Clair?"
+          }
         }
       }
     },
@@ -2768,6 +3174,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dodawanie Spaces i kart…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавление Spaces и вкладок…"
           }
         }
       }
@@ -2822,6 +3234,12 @@
             "state" : "translated",
             "value" : "Dodawanie zakładek…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавление закладок…"
+          }
         }
       }
     },
@@ -2874,6 +3292,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dodawanie historii…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавление истории…"
           }
         }
       }
@@ -2928,6 +3352,12 @@
             "state" : "translated",
             "value" : "Dodawanie ikon…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавление значков…"
+          }
         }
       }
     },
@@ -2980,6 +3410,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zaawansowane"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дополнительно"
           }
         }
       }
@@ -3034,6 +3470,12 @@
             "state" : "translated",
             "value" : "Wszystkie ustawienia witryn…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все настройки сайтов…"
+          }
         }
       }
     },
@@ -3086,6 +3528,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zezwól na dostęp"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить доступ"
           }
         }
       }
@@ -3140,6 +3588,12 @@
             "state" : "translated",
             "value" : "Zezwalaj na przeciąganie okna za górną część stron internetowych"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить перетаскивание окна за верхнюю часть веб-страниц"
+          }
         }
       }
     },
@@ -3192,6 +3646,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Już w Clair: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уже в Clair: %@"
           }
         }
       }
@@ -3246,6 +3706,12 @@
             "state" : "translated",
             "value" : "Zawsze kończ"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всегда выходить"
+          }
         }
       }
     },
@@ -3298,6 +3764,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Czy na pewno chcesz zakończyć Clair?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы действительно хотите выйти из Clair?"
           }
         }
       }
@@ -3352,6 +3824,12 @@
             "state" : "translated",
             "value" : "Zawsze pytaj"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спрашивать каждый раз"
+          }
         }
       }
     },
@@ -3404,6 +3882,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatycznie zamykaj nieprzypięte karty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматически закрывать незакрепленные вкладки"
           }
         }
       }
@@ -3458,6 +3942,12 @@
             "state" : "translated",
             "value" : "Wstecz"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
+          }
         }
       }
     },
@@ -3510,6 +4000,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wróć do przypiętego adresu URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернуться к закрепленному URL"
           }
         }
       }
@@ -3564,6 +4060,12 @@
             "state" : "translated",
             "value" : "Zakładka"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закладка"
+          }
         }
       }
     },
@@ -3616,6 +4118,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dodano zakładkę"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закладка добавлена"
           }
         }
       }
@@ -3670,6 +4178,12 @@
             "state" : "translated",
             "value" : "Dodaj tę stronę do zakładek…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить страницу в закладки…"
+          }
         }
       }
     },
@@ -3722,6 +4236,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zakładki"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закладки"
           }
         }
       }
@@ -3776,6 +4296,12 @@
             "state" : "translated",
             "value" : "Kamera"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера"
+          }
         }
       }
     },
@@ -3828,6 +4354,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anuluj"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмена"
           }
         }
       }
@@ -3882,6 +4414,12 @@
             "state" : "translated",
             "value" : "Anuluj nowy folder"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить создание папки"
+          }
         }
       }
     },
@@ -3934,6 +4472,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anulowano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменено"
           }
         }
       }
@@ -3988,6 +4532,12 @@
             "state" : "translated",
             "value" : "Nie można dodać nowego panelu"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нельзя добавить новую область"
+          }
         }
       }
     },
@@ -4040,6 +4590,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zmień profil"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сменить профиль"
           }
         }
       }
@@ -4094,6 +4650,12 @@
             "state" : "translated",
             "value" : "Zmień ikonę Space…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить значок Space…"
+          }
         }
       }
     },
@@ -4146,6 +4708,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprawdź dostępność aktualizacji…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить наличие обновлений…"
           }
         }
       }
@@ -4200,6 +4768,12 @@
             "state" : "translated",
             "value" : "Wybierz plik .zip lub przeciągnij go tutaj"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите файл .zip или перетащите его сюда"
+          }
         }
       }
     },
@@ -4252,6 +4826,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz „Pozwól”, gdy Mac zapyta, czy Clair może użyć „Dia Safe Storage” z Twojego pęku kluczy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда Mac попросит разрешить Clair использовать «Dia Safe Storage» из вашей связки ключей, нажмите «Разрешить»."
           }
         }
       }
@@ -4306,6 +4886,12 @@
             "state" : "translated",
             "value" : "Wybierz Plik › Eksportuj dane przeglądania do pliku…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите «Файл» › «Экспортировать данные браузера в файл…»"
+          }
         }
       }
     },
@@ -4358,6 +4944,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz plik…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать файл…"
           }
         }
       }
@@ -4412,6 +5004,12 @@
             "state" : "translated",
             "value" : "Wybierz Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите Space"
+          }
         }
       }
     },
@@ -4464,6 +5062,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz Space dla każdej reguły."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите Space для каждого правила."
           }
         }
       }
@@ -4518,6 +5122,12 @@
             "state" : "translated",
             "value" : "Wybierz ikonę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать значок"
+          }
         }
       }
     },
@@ -4570,6 +5180,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz plik .zip wyeksportowany z Safari lub folder, do którego został rozpakowany."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите файл .zip, экспортированный из Safari, или папку, в которую он распакован."
           }
         }
       }
@@ -4624,6 +5240,12 @@
             "state" : "translated",
             "value" : "Wybierz, gdzie w Clair otwierają się linki"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите, где в Clair открываются ссылки"
+          }
         }
       }
     },
@@ -4676,6 +5298,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wersja silnika Chromium: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Версия движка Chromium: %@"
           }
         }
       }
@@ -4730,6 +5358,12 @@
             "state" : "translated",
             "value" : "Clair %@ jest gotowy"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновление Clair %@ готово"
+          }
         }
       }
     },
@@ -4782,6 +5416,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair nie mógł sprawdzić dostępności aktualizacji"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair не удалось проверить наличие обновлений"
           }
         }
       }
@@ -4836,6 +5476,12 @@
             "state" : "translated",
             "value" : "Clair nie mógł zaimportować Twoich danych z przeglądarki %@. Spróbuj ponownie."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair не удалось импортировать ваши данные из браузера %@. Повторите попытку."
+          }
         }
       }
     },
@@ -4889,6 +5535,12 @@
             "state" : "translated",
             "value" : "Clair nie ma paska zakładek, więc zapisane lub zaimportowane tam zakładki przenosi do menu „Zakładki”."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Clair нет панели закладок, поэтому закладки, сохраненные или импортированные в нее, перемещаются в меню «Закладки»."
+          }
         }
       }
     },
@@ -4941,6 +5593,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair nie synchronizuje profili między komputerami."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair не синхронизирует профили между компьютерами."
           }
         }
       }
@@ -5001,6 +5659,12 @@
             "state" : "translated",
             "value" : "Clair powstał dzięki projektowi open source [Chromium](%1$@), [oprogramowaniu open source](%2$@) używanemu w Chromium oraz innemu oprogramowaniu open source."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair создан на основе проекта с открытым исходным кодом [Chromium](%1$@), используемого в Chromium [ПО с открытым исходным кодом](%2$@) и другого ПО с открытым исходным кодом."
+          }
         }
       }
     },
@@ -5053,6 +5717,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair jest aktualny"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Установлена последняя версия Clair"
           }
         }
       }
@@ -5107,6 +5777,12 @@
             "state" : "translated",
             "value" : "Clair jest domyślną przeglądarką."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair используется как браузер по умолчанию."
+          }
         }
       }
     },
@@ -5159,6 +5835,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair nie jest domyślną przeglądarką."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair не является браузером по умолчанию."
           }
         }
       }
@@ -5213,6 +5895,12 @@
             "state" : "translated",
             "value" : "Wyczyść"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить"
+          }
         }
       }
     },
@@ -5265,6 +5953,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń dane przeglądania"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить данные браузера"
           }
         }
       }
@@ -5319,6 +6013,12 @@
             "state" : "translated",
             "value" : "Wyczyść nieprzypięte karty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить незакрепленные вкладки"
+          }
         }
       }
     },
@@ -5371,6 +6071,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wyczyść nieprzypięte karty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить незакрепленные вкладки"
           }
         }
       }
@@ -5425,6 +6131,12 @@
             "state" : "translated",
             "value" : "Kliknięcie"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щелчок"
+          }
         }
       }
     },
@@ -5477,6 +6189,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kliknij „Pobierz” i zapisz plik."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите «Загрузить» и сохраните файл."
           }
         }
       }
@@ -5531,6 +6249,12 @@
             "state" : "translated",
             "value" : "Zamknij"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
+          }
         }
       }
     },
@@ -5583,6 +6307,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zamknij Peek"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть Peek"
           }
         }
       }
@@ -5637,6 +6367,12 @@
             "state" : "translated",
             "value" : "Zamknij panel widoku dzielonego"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть область параллельного просмотра"
+          }
         }
       }
     },
@@ -5689,6 +6425,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zamknij kartę"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть вкладку"
           }
         }
       }
@@ -5743,6 +6485,12 @@
             "state" : "translated",
             "value" : "Zamknij karty poniżej"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть вкладки ниже"
+          }
         }
       }
     },
@@ -5795,6 +6543,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zamknij ten folder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть эту папку"
           }
         }
       }
@@ -5849,6 +6603,12 @@
             "state" : "translated",
             "value" : "Zamknij tę kartę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть эту вкладку"
+          }
         }
       }
     },
@@ -5901,6 +6661,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zamknij i zachowaj przypięcie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть, не открепляя"
           }
         }
       }
@@ -5955,6 +6721,12 @@
             "state" : "translated",
             "value" : "Zamknij kartę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть вкладку"
+          }
         }
       }
     },
@@ -6007,6 +6779,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zamknięty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыта"
           }
         }
       }
@@ -6061,6 +6839,12 @@
             "state" : "translated",
             "value" : "Zamknięty, z otwartymi kartami"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыта, есть открытые вкладки"
+          }
         }
       }
     },
@@ -6113,6 +6897,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zwiń przypięte karty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть закрепленные вкладки"
           }
         }
       }
@@ -6167,6 +6957,12 @@
             "state" : "translated",
             "value" : "Potwierdź"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подтвердить"
+          }
         }
       }
     },
@@ -6219,6 +7015,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Potwierdź zamknięcie Peek"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подтвердить закрытие Peek"
           }
         }
       }
@@ -6273,6 +7075,12 @@
             "state" : "translated",
             "value" : "Dalej"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжить"
+          }
         }
       }
     },
@@ -6325,6 +7133,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skopiowano bieżący URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущий URL скопирован"
           }
         }
       }
@@ -6379,6 +7193,12 @@
             "state" : "translated",
             "value" : "Skopiowano link"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылка скопирована"
+          }
         }
       }
     },
@@ -6431,6 +7251,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopiuj link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать ссылку"
           }
         }
       }
@@ -6485,6 +7311,12 @@
             "state" : "translated",
             "value" : "Kopiuj URL strony"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать URL страницы"
+          }
         }
       }
     },
@@ -6537,6 +7369,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopiuj URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать URL"
           }
         }
       }
@@ -6591,6 +7429,12 @@
             "state" : "translated",
             "value" : "Utwórz"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать"
+          }
         }
       }
     },
@@ -6643,6 +7487,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utwórz profil"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать профиль"
           }
         }
       }
@@ -6697,6 +7547,12 @@
             "state" : "translated",
             "value" : "Utwórz Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать Space"
+          }
         }
       }
     },
@@ -6749,6 +7605,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utwórz Space"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создание Space"
           }
         }
       }
@@ -6803,6 +7665,12 @@
             "state" : "translated",
             "value" : "Utwórz nowy profil"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создание нового профиля"
+          }
         }
       }
     },
@@ -6855,6 +7723,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tworzenie profili…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создание профилей…"
           }
         }
       }
@@ -6909,6 +7783,12 @@
             "state" : "translated",
             "value" : "Domyślna przeglądarka"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Браузер по умолчанию"
+          }
         }
       }
     },
@@ -6961,6 +7841,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
           }
         }
       }
@@ -7015,6 +7901,12 @@
             "state" : "translated",
             "value" : "Usuń folder"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить папку"
+          }
         }
       }
     },
@@ -7067,6 +7959,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń Space"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить Space"
           }
         }
       }
@@ -7121,6 +8019,12 @@
             "state" : "translated",
             "value" : "Usuń sugestię"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить подсказку"
+          }
         }
       }
     },
@@ -7173,6 +8077,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usunąć Space „%@”?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить Space «%@»?"
           }
         }
       }
@@ -7227,6 +8137,12 @@
             "state" : "translated",
             "value" : "Usuń ten profil"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удаление этого профиля"
+          }
         }
       }
     },
@@ -7279,6 +8195,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usunąć folder „%@”?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить папку «%@»?"
           }
         }
       }
@@ -7717,6 +8639,78 @@
               }
             }
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При удалении этого Space %1$#@tabs@ и %2$#@folders@."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "удалены %arg папки"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "удалено %arg папок"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "удалена %arg папка"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "удалено %arg папки"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "будут закрыты %arg вкладки"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "будет закрыто %arg вкладок"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "будет закрыта %arg вкладка"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "будет закрыто %arg вкладки"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -7880,6 +8874,36 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Usunięcie tego Space spowoduje zamknięcie jego %lld karty."
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будут закрыты %lld вкладки."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будет закрыто %lld вкладок."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будет закрыта %lld вкладка."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будет закрыто %lld вкладки."
                 }
               }
             }
@@ -8051,6 +9075,36 @@
               }
             }
           }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будут удалены %lld папки."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будет удалено %lld папок."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будет удалена %lld папка."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При удалении этого Space будет удалено %lld папки."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -8103,6 +9157,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usunięcie tego folderu spowoduje usunięcie znajdujących się w nim kart."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вместе с этой папкой будут удалены вкладки, которые в ней находятся."
           }
         }
       }
@@ -8157,6 +9217,12 @@
             "state" : "translated",
             "value" : "Usunięcie profilu „%@” spowoduje trwałe usunięcie wszystkich plików cookie, historii, ustawień i danych logowania należących do tego profilu. Aby kontynuować, wpisz nazwę tego profilu:"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При удалении профиля «%@» будут безвозвратно удалены все файлы cookie, история, настройки и данные для входа, относящиеся к этому профилю. Чтобы продолжить, введите название этого профиля:"
+          }
         }
       }
     },
@@ -8209,6 +9275,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odrzuć zmiany"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить изменения"
           }
         }
       }
@@ -8263,6 +9335,12 @@
             "state" : "translated",
             "value" : "Zamknij"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
+          }
         }
       }
     },
@@ -8315,6 +9393,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Domena lub URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Домен или URL"
           }
         }
       }
@@ -8369,6 +9453,12 @@
             "state" : "translated",
             "value" : "Gotowe"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово"
+          }
         }
       }
     },
@@ -8421,6 +9511,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lokalizacja pobierania"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка для скачанных файлов"
           }
         }
       }
@@ -8475,6 +9571,12 @@
             "state" : "translated",
             "value" : "Pobieranie…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачивание…"
+          }
         }
       }
     },
@@ -8527,6 +9629,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pobrane pliki"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачанные файлы"
           }
         }
       }
@@ -8588,6 +9696,12 @@
             "state" : "translated",
             "value" : "Nowe"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новые"
+          }
         }
       }
     },
@@ -8640,6 +9754,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przeciągnij, aby dodać ulubione"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перетащите, чтобы добавить в избранное"
           }
         }
       }
@@ -8694,6 +9814,12 @@
             "state" : "translated",
             "value" : "Duplikuj"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дублировать"
+          }
         }
       }
     },
@@ -8743,6 +9869,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESC"
@@ -8800,6 +9932,12 @@
             "state" : "translated",
             "value" : "Każdy profil ma inne dane przeglądarki, więc Twój Space „%@” może wyglądać nieco inaczej! Na przykład niektóre witryny mogą Cię wylogować albo trzeba będzie ponownie zainstalować rozszerzenie. Jego karty zostaną odświeżone. Tej czynności nie można cofnąć."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У каждого профиля свои данные браузера, поэтому ваш Space «%@» может выглядеть немного иначе! Например, на некоторых сайтах может потребоваться войти снова или придется переустановить расширение. Его вкладки будут перезагружены. Это действие нельзя отменить."
+          }
         }
       }
     },
@@ -8852,6 +9990,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Każde połączenie domeny lub adresu URL z opcją dopasowania może wystąpić tylko raz."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каждое сочетание домена или URL и типа совпадения может встречаться только один раз."
           }
         }
       }
@@ -8906,6 +10050,12 @@
             "state" : "translated",
             "value" : "Edytuj zakładkę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить закладку"
+          }
         }
       }
     },
@@ -8958,6 +10108,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edytuj zakładkę…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить закладку…"
           }
         }
       }
@@ -9012,6 +10168,12 @@
             "state" : "translated",
             "value" : "Edytuj przypiętą stronę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить закрепленную страницу"
+          }
         }
       }
     },
@@ -9064,6 +10226,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edytuj przypięty URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить закрепленный URL"
           }
         }
       }
@@ -9118,6 +10286,12 @@
             "state" : "translated",
             "value" : "Edytuj…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить…"
+          }
         }
       }
     },
@@ -9170,6 +10344,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wpisz URL…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите URL…"
           }
         }
       }
@@ -9224,6 +10404,12 @@
             "state" : "translated",
             "value" : "Wpisz prawidłową domenę lub prawidłowy URL."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите действительный домен или URL."
+          }
         }
       }
     },
@@ -9276,6 +10462,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rozwiń"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть"
           }
         }
       }
@@ -9330,6 +10522,12 @@
             "state" : "translated",
             "value" : "Rozwiń Peek do karty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть Peek во вкладку"
+          }
         }
       }
     },
@@ -9382,6 +10580,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rozwiń przypięte karty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть закрепленные вкладки"
           }
         }
       }
@@ -9436,6 +10640,12 @@
             "state" : "translated",
             "value" : "Rozszerzenia"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расширения"
+          }
         }
       }
     },
@@ -9488,6 +10698,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niepowodzenie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибка"
           }
         }
       }
@@ -9542,6 +10758,12 @@
             "state" : "translated",
             "value" : "Ulubione"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Избранное"
+          }
         }
       }
     },
@@ -9594,6 +10816,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dzięki ulubionym najczęściej używane witryny i aplikacje są zawsze pod ręką"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В избранном самые нужные сайты и приложения всегда под рукой"
           }
         }
       }
@@ -9648,6 +10876,12 @@
             "state" : "translated",
             "value" : "Znajdź"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти"
+          }
         }
       }
     },
@@ -9700,6 +10934,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка"
           }
         }
       }
@@ -9754,6 +10994,12 @@
             "state" : "translated",
             "value" : "Tytuł folderu"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название папки"
+          }
         }
       }
     },
@@ -9806,6 +11052,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przeniesiono folder do Space %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка перемещена в Space «%@»"
           }
         }
       }
@@ -9860,6 +11112,12 @@
             "state" : "translated",
             "value" : "Ogólne"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Основные"
+          }
         }
       }
     },
@@ -9912,6 +11170,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wstecz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
           }
         }
       }
@@ -9966,6 +11230,12 @@
             "state" : "translated",
             "value" : "Dalej"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вперед"
+          }
         }
       }
     },
@@ -10018,6 +11288,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uwaga"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обратите внимание"
           }
         }
       }
@@ -10072,6 +11348,12 @@
             "state" : "translated",
             "value" : "Ukryj pasek boczny"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть боковую панель"
+          }
         }
       }
     },
@@ -10124,6 +11406,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ukryj pasek narzędzi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть панель инструментов"
           }
         }
       }
@@ -10178,6 +11466,12 @@
             "state" : "translated",
             "value" : "Ukryj pasek boczny"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть боковую панель"
+          }
         }
       }
     },
@@ -10230,6 +11524,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "История"
           }
         }
       }
@@ -10284,6 +11584,12 @@
             "state" : "translated",
             "value" : "Główny"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Главный"
+          }
         }
       }
     },
@@ -10336,6 +11642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ikona"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значок"
           }
         }
       }
@@ -10390,6 +11702,12 @@
             "state" : "translated",
             "value" : "Importuj"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировать"
+          }
         }
       }
     },
@@ -10442,6 +11760,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import zakończony"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт завершен"
           }
         }
       }
@@ -10496,6 +11820,12 @@
             "state" : "translated",
             "value" : "Import nie powiódł się"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось выполнить импорт"
+          }
         }
       }
     },
@@ -10548,6 +11878,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zaimportuj z dotychczasowej przeglądarki wszystko, czego potrzebujesz, aby od razu zacząć korzystać z Clair."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортируйте из прежнего браузера все необходимое, чтобы сразу начать работу с Clair."
           }
         }
       }
@@ -10602,6 +11938,12 @@
             "state" : "translated",
             "value" : "Importuj z przeglądarki %@"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт из %@"
+          }
         }
       }
     },
@@ -10654,6 +11996,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importuj z innej przeglądarki…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировать из другого браузера…"
           }
         }
       }
@@ -10708,6 +12056,12 @@
             "state" : "translated",
             "value" : "Importuj z dotychczasowej przeglądarki"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт из прежнего браузера"
+          }
         }
       }
     },
@@ -10760,6 +12114,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zaimportuj rozszerzenia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт расширений"
           }
         }
       }
@@ -10814,6 +12174,12 @@
             "state" : "translated",
             "value" : "Zaimportowany"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортированный"
+          }
         }
       }
     },
@@ -10866,6 +12232,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importowanie danych z przeglądarki %@…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт данных из %@…"
           }
         }
       }
@@ -10920,6 +12292,12 @@
             "state" : "translated",
             "value" : "Importowanie…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт…"
+          }
         }
       }
     },
@@ -10972,6 +12350,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incognito"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инкогнито"
           }
         }
       }
@@ -11026,6 +12410,12 @@
             "state" : "translated",
             "value" : "Instalowanie rozszerzeń…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Установка расширений…"
+          }
         }
       }
     },
@@ -11078,6 +12468,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uprawnienia:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расширение сможет:"
           }
         }
       }
@@ -11132,6 +12528,12 @@
             "state" : "translated",
             "value" : "Zachowaj"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить"
+          }
         }
       }
     },
@@ -11184,6 +12586,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Krótko i zwięźle!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чем короче, тем лучше!"
           }
         }
       }
@@ -11238,6 +12646,12 @@
             "state" : "translated",
             "value" : "Później"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Позже"
+          }
         }
       }
     },
@@ -11291,6 +12705,12 @@
             "state" : "translated",
             "value" : "Reguły linków"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правила для ссылок"
+          }
         }
       }
     },
@@ -11343,6 +12763,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reguły linków…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правила для ссылок…"
           }
         }
       }
@@ -11404,6 +12830,12 @@
             "state" : "translated",
             "value" : "Otwieraj"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать"
+          }
         }
       }
     },
@@ -11456,6 +12888,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reguły linków działają, gdy masz więcej niż jeden Space. Dodaj kolejny Space, aby zacząć."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правила для ссылок работают, когда есть несколько Spaces. Чтобы начать, добавьте ещё один Space."
           }
         }
       }
@@ -11510,6 +12948,12 @@
             "state" : "translated",
             "value" : "Linki"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки"
+          }
         }
       }
     },
@@ -11562,6 +13006,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lokalizacja"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Геоданные"
           }
         }
       }
@@ -11616,6 +13066,12 @@
             "state" : "translated",
             "value" : "Pasek adresu"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адресная строка"
+          }
         }
       }
     },
@@ -11668,6 +13124,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przypnij pasek boczny"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить боковую панель"
           }
         }
       }
@@ -11722,6 +13184,12 @@
             "state" : "translated",
             "value" : "Ustaw jako domyślną"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать по умолчанию"
+          }
         }
       }
     },
@@ -11774,6 +13242,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zarządzaj zakładkami"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление закладками"
           }
         }
       }
@@ -11828,6 +13302,12 @@
             "state" : "translated",
             "value" : "Zarządzaj rozszerzeniami…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление расширениями…"
+          }
         }
       }
     },
@@ -11880,6 +13360,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zarządzaj Spaces"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление Spaces"
           }
         }
       }
@@ -11934,6 +13420,12 @@
             "state" : "translated",
             "value" : "Zarządzaj Spaces…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление Spaces…"
+          }
         }
       }
     },
@@ -11986,6 +13478,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dopasowanie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тип совпадения"
           }
         }
       }
@@ -12040,6 +13538,12 @@
             "state" : "translated",
             "value" : "Mikrofon"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Микрофон"
+          }
         }
       }
     },
@@ -12092,6 +13596,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Więcej"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё"
           }
         }
       }
@@ -12146,6 +13656,12 @@
             "state" : "translated",
             "value" : "Więcej ustawień…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие настройки…"
+          }
         }
       }
     },
@@ -12198,6 +13714,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Więcej opcji"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё"
           }
         }
       }
@@ -12252,6 +13774,12 @@
             "state" : "translated",
             "value" : "Przenieś w lewo"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить влево"
+          }
         }
       }
     },
@@ -12304,6 +13832,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przenieś w prawo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить вправо"
           }
         }
       }
@@ -12358,6 +13892,12 @@
             "state" : "translated",
             "value" : "Przenieś do Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить в Space"
+          }
         }
       }
     },
@@ -12410,6 +13950,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wycisz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отключить звук"
           }
         }
       }
@@ -12464,6 +14010,12 @@
             "state" : "translated",
             "value" : "Wycisz tę kartę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отключить звук на этой вкладке"
+          }
         }
       }
     },
@@ -12516,6 +14068,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nazwa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название"
           }
         }
       }
@@ -12570,6 +14128,12 @@
             "state" : "translated",
             "value" : "Nowy"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать"
+          }
         }
       }
     },
@@ -12622,6 +14186,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dostępna nowa wersja Clair"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступна новая версия Clair"
           }
         }
       }
@@ -12676,6 +14246,12 @@
             "state" : "translated",
             "value" : "Nowy folder"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая папка"
+          }
         }
       }
     },
@@ -12728,6 +14304,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nowy folder…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая папка…"
           }
         }
       }
@@ -12782,6 +14364,12 @@
             "state" : "translated",
             "value" : "Nowy profil…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый профиль…"
+          }
         }
       }
     },
@@ -12834,6 +14422,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nowy Space"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый Space"
           }
         }
       }
@@ -12888,6 +14482,12 @@
             "state" : "translated",
             "value" : "Nowy Space…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый Space…"
+          }
         }
       }
     },
@@ -12940,6 +14540,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nowa karta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая вкладка"
           }
         }
       }
@@ -12994,6 +14600,12 @@
             "state" : "translated",
             "value" : "Nazwa nowego folderu…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название новой папки…"
+          }
         }
       }
     },
@@ -13046,6 +14658,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Następny Space"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий Space"
           }
         }
       }
@@ -13100,6 +14718,12 @@
             "state" : "translated",
             "value" : "Następna karta"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая вкладка"
+          }
         }
       }
     },
@@ -13152,6 +14776,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Następny wynik"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующее совпадение"
           }
         }
       }
@@ -13206,6 +14836,12 @@
             "state" : "translated",
             "value" : "Nie ma jeszcze reguł linków"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правил для ссылок пока нет"
+          }
         }
       }
     },
@@ -13258,6 +14894,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brak ostatnio pobranych plików"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет недавно скачанных файлов"
           }
         }
       }
@@ -13312,6 +14954,12 @@
             "state" : "translated",
             "value" : "Uwaga: dotyczy to tylko ulubionych i przypiętych kart"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Примечание. Это относится только к избранному и закрепленным вкладкам"
+          }
         }
       }
     },
@@ -13364,6 +15012,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Powiadomienia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомления"
           }
         }
       }
@@ -13418,6 +15072,12 @@
             "state" : "translated",
             "value" : "OK"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОК"
+          }
         }
       }
     },
@@ -13470,6 +15130,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nigdy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Никогда"
           }
         }
       }
@@ -13524,6 +15190,12 @@
             "state" : "translated",
             "value" : "Otwarty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыта"
+          }
         }
       }
     },
@@ -13576,6 +15248,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwórz %@ w Peek"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть %@ в Peek"
           }
         }
       }
@@ -13630,6 +15308,12 @@
             "state" : "translated",
             "value" : "Otwórz %@ w widoku dzielonym"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть %@ для параллельного просмотра"
+          }
         }
       }
     },
@@ -13682,6 +15366,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwórz link w widoku dzielonym"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть ссылку для параллельного просмотра"
           }
         }
       }
@@ -13736,6 +15426,12 @@
             "state" : "translated",
             "value" : "Otwórz pasek adresu"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть адресную строку"
+          }
         }
       }
     },
@@ -13788,6 +15484,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwórz Peek w widoku dzielonym"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть Peek для параллельного просмотра"
           }
         }
       }
@@ -13842,6 +15544,12 @@
             "state" : "translated",
             "value" : "Otwórz Safari i wykonaj te czynności, aby zaimportować zakładki i historię."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте Safari и выполните следующие действия, чтобы импортировать закладки и историю."
+          }
         }
       }
     },
@@ -13894,6 +15602,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwórz Safari."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте Safari."
           }
         }
       }
@@ -13948,6 +15662,12 @@
             "state" : "translated",
             "value" : "Otwieraj okno Peek po kliknięciu linku do innej witryny"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать окно Peek при нажатии на ссылку на другой сайт"
+          }
         }
       }
     },
@@ -14000,6 +15720,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwieraj okno Peek po kliknięciu linku z wciśniętym klawiszem Shift"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать окно Peek при нажатии на ссылку с зажатой клавишей Shift"
           }
         }
       }
@@ -14054,6 +15780,12 @@
             "state" : "translated",
             "value" : "Otwórz w widoku dzielonym"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть для параллельного просмотра"
+          }
         }
       }
     },
@@ -14106,6 +15838,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otwarta w innym oknie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыта в другом окне"
           }
         }
       }
@@ -14160,6 +15898,12 @@
             "state" : "translated",
             "value" : "Inna…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другая…"
+          }
         }
       }
     },
@@ -14212,6 +15956,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Strona"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страница"
           }
         }
       }
@@ -14266,6 +16016,12 @@
             "state" : "translated",
             "value" : "Pasek narzędzi panelu"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панель инструментов области"
+          }
         }
       }
     },
@@ -14319,6 +16075,12 @@
             "state" : "translated",
             "value" : "Wstrzymano"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приостановлено"
+          }
         }
       }
     },
@@ -14368,6 +16130,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek"
@@ -14425,6 +16193,12 @@
             "state" : "translated",
             "value" : "Peek pozwala podejrzeć link bez otwierania nowej karty. Idealnie nadaje się do szybkiego zajrzenia do linku z e-maila lub artykułu."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek позволяет просмотреть ссылку, не открывая новую вкладку. Это удобно, когда нужно быстро заглянуть по ссылке из письма или новостной статьи."
+          }
         }
       }
     },
@@ -14478,6 +16252,12 @@
             "state" : "translated",
             "value" : "Pasek narzędzi Peek"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панель инструментов Peek"
+          }
         }
       }
     },
@@ -14527,6 +16307,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek: %@"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek: %@"
@@ -14584,6 +16370,12 @@
             "state" : "translated",
             "value" : "Osobisty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Личный"
+          }
         }
       }
     },
@@ -14636,6 +16428,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz rozszerzenia do zainstalowania. Kolejne możesz dodać później z Chrome Web Store."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите расширения для установки. Другие можно добавить позже из Chrome Web Store."
           }
         }
       }
@@ -14690,6 +16488,12 @@
             "state" : "translated",
             "value" : "Przypnij"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить"
+          }
         }
       }
     },
@@ -14742,6 +16546,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przypnij kartę"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить вкладку"
           }
         }
       }
@@ -14796,6 +16606,12 @@
             "state" : "translated",
             "value" : "Przypnij do ulubionych"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить в избранном"
+          }
         }
       }
     },
@@ -14848,6 +16664,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przypięte karty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепленные вкладки"
           }
         }
       }
@@ -14902,6 +16724,12 @@
             "state" : "translated",
             "value" : "Poprzedni Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущий Space"
+          }
         }
       }
     },
@@ -14954,6 +16782,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poprzednia karta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущая вкладка"
           }
         }
       }
@@ -15008,6 +16842,12 @@
             "state" : "translated",
             "value" : "Poprzedni wynik"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущее совпадение"
+          }
         }
       }
     },
@@ -15060,6 +16900,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prywatność i bezpieczeństwo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Конфиденциальность и безопасность"
           }
         }
       }
@@ -15114,6 +16960,12 @@
             "state" : "translated",
             "value" : "Profil"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Профиль"
+          }
         }
       }
     },
@@ -15166,6 +17018,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Профили"
           }
         }
       }
@@ -15220,6 +17078,12 @@
             "state" : "translated",
             "value" : "Profile pomagają oddzielać dane w poszczególnych Spaces, takie jak historia, dane logowania, pliki cookie i rozszerzenia. Każdego profilu możesz używać w jednym lub kilku Spaces."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Профили помогают разделять данные между Spaces — например, историю, данные для входа, файлы cookie и расширения. Любой профиль можно использовать в одном или нескольких Spaces."
+          }
         }
       }
     },
@@ -15272,6 +17136,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile oddzielają historię, dane logowania, pliki cookie i rozszerzenia danego Space od danych innych profili."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Профили хранят историю, данные для входа, файлы cookie и расширения Space отдельно от данных других профилей."
           }
         }
       }
@@ -15326,6 +17196,12 @@
             "state" : "translated",
             "value" : "Dzięki profilom Twoje Spaces są naprawdę oddzielone: każdy ma własną historię, dane logowania, rozszerzenia i inne dane przeglądania. Koniec z przełączaniem się między kontami służbowymi i prywatnymi!"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С профилями ваши Spaces по-настоящему разделены — у каждого своя история, данные для входа, расширения и другие данные браузера. Больше не нужно переключаться между рабочими и личными аккаунтами!"
+          }
         }
       }
     },
@@ -15378,6 +17254,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zakończ"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти"
           }
         }
       }
@@ -15432,6 +17314,12 @@
             "state" : "translated",
             "value" : "Zakończ %@"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти из %@"
+          }
         }
       }
     },
@@ -15484,6 +17372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zakończ %@, aby zaimportować dane."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйдите из %@, чтобы импортировать данные."
           }
         }
       }
@@ -15538,6 +17432,12 @@
             "state" : "translated",
             "value" : "Odczytywanie danych przeglądarki %@…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтение данных %@…"
+          }
         }
       }
     },
@@ -15590,6 +17490,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odśwież"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перезагрузить"
           }
         }
       }
@@ -15644,6 +17550,12 @@
             "state" : "translated",
             "value" : "Odśwież stronę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перезагрузить эту страницу"
+          }
         }
       }
     },
@@ -15696,6 +17608,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
           }
         }
       }
@@ -15750,6 +17668,12 @@
             "state" : "translated",
             "value" : "Usuń rozszerzenie"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить расширение"
+          }
         }
       }
     },
@@ -15802,6 +17726,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń z ulubionych"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить из избранного"
           }
         }
       }
@@ -15856,6 +17786,12 @@
             "state" : "translated",
             "value" : "Usuń regułę linków"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить правило для ссылок"
+          }
         }
       }
     },
@@ -15908,6 +17844,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odepnij"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить"
           }
         }
       }
@@ -15962,6 +17904,12 @@
             "state" : "translated",
             "value" : "Usuń profil"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить профиль"
+          }
         }
       }
     },
@@ -16014,6 +17962,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuń Space"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить Space"
           }
         }
       }
@@ -16068,6 +18022,12 @@
             "state" : "translated",
             "value" : "Usuń ikonę Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить значок Space"
+          }
         }
       }
     },
@@ -16120,6 +18080,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usunąć „%@” z Clair?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить «%@» из Clair?"
           }
         }
       }
@@ -16174,6 +18140,12 @@
             "state" : "translated",
             "value" : "Zmień nazwę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать"
+          }
         }
       }
     },
@@ -16226,6 +18198,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zmień nazwę profilu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать профиль"
           }
         }
       }
@@ -16280,6 +18258,12 @@
             "state" : "translated",
             "value" : "Zmień nazwę Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать Space"
+          }
         }
       }
     },
@@ -16332,6 +18316,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zmień nazwę Space…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать Space…"
           }
         }
       }
@@ -16386,6 +18376,12 @@
             "state" : "translated",
             "value" : "Zmień nazwę karty…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать вкладку…"
+          }
         }
       }
     },
@@ -16438,6 +18434,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zmień nazwę profilu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименование профиля"
           }
         }
       }
@@ -16492,6 +18494,12 @@
             "state" : "translated",
             "value" : "Zmień nazwę…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать…"
+          }
         }
       }
     },
@@ -16544,6 +18552,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zastąp przypięty URL bieżącym"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заменить закрепленный URL текущим"
           }
         }
       }
@@ -16598,6 +18612,12 @@
             "state" : "translated",
             "value" : "Uruchom Clair ponownie, aby dokończyć aktualizację. Okna i karty zostaną przywrócone."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перезапустите Clair, чтобы завершить обновление. Окна и вкладки будут восстановлены."
+          }
         }
       }
     },
@@ -16650,6 +18670,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uruchom ponownie i zaktualizuj"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перезапустить и обновить"
           }
         }
       }
@@ -16704,6 +18730,12 @@
             "state" : "translated",
             "value" : "Spróbuj ponownie"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить"
+          }
         }
       }
     },
@@ -16756,6 +18788,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zapisz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить"
           }
         }
       }
@@ -16810,6 +18848,12 @@
             "state" : "translated",
             "value" : "Udostępnianie ekranu"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Демонстрация экрана"
+          }
         }
       }
     },
@@ -16862,6 +18906,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Szukaj w %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Искать в %@"
           }
         }
       }
@@ -16916,6 +18966,12 @@
             "state" : "translated",
             "value" : "Wyszukiwarka"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поисковая система"
+          }
         }
       }
     },
@@ -16968,6 +19024,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wyszukaj lub wpisz URL…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите запрос или URL…"
           }
         }
       }
@@ -17022,6 +19084,12 @@
             "state" : "translated",
             "value" : "Wyszukiwanie, prywatność i inne"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск, конфиденциальность и другое"
+          }
         }
       }
     },
@@ -17074,6 +19142,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Szukaj…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск…"
           }
         }
       }
@@ -17128,6 +19202,12 @@
             "state" : "translated",
             "value" : "Zobacz, co nowego"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Узнать, что нового"
+          }
         }
       }
     },
@@ -17180,6 +19260,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать"
           }
         }
       }
@@ -17234,6 +19320,12 @@
             "state" : "translated",
             "value" : "Wybierz profile, które chcesz zaimportować."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите профили, которые хотите импортировать."
+          }
         }
       }
     },
@@ -17286,6 +19378,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz „Zezwól na dostęp”, aby Clair mógł uzyskać dostęp do Twoich danych z przeglądarki %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите «Разрешить доступ», чтобы Clair получил доступ к вашим данным из %@."
           }
         }
       }
@@ -17340,6 +19438,12 @@
             "state" : "translated",
             "value" : "Rozdziel karty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разделить вкладки"
+          }
         }
       }
     },
@@ -17392,6 +19496,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rozdziel karty na życie prywatne, pracę, projekty i nie tylko."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разделяйте вкладки для личных дел, работы, проектов и не только."
           }
         }
       }
@@ -17446,6 +19556,12 @@
             "state" : "translated",
             "value" : "Ustaw profil"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать профиль"
+          }
         }
       }
     },
@@ -17498,6 +19614,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ustawienia…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки…"
           }
         }
       }
@@ -17552,6 +19674,12 @@
             "state" : "translated",
             "value" : "Udostępnij"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поделиться"
+          }
         }
       }
     },
@@ -17604,6 +19732,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pokaż wszystkie pobrane pliki"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать все скачанные файлы"
           }
         }
       }
@@ -17658,6 +19792,12 @@
             "state" : "translated",
             "value" : "Pokaż pasek boczny"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать боковую панель"
+          }
         }
       }
     },
@@ -17710,6 +19850,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pokaż pasek narzędzi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать панель инструментов"
           }
         }
       }
@@ -17764,6 +19910,12 @@
             "state" : "translated",
             "value" : "Pokaż jako pasek narzędzi"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать как панель инструментов"
+          }
         }
       }
     },
@@ -17816,6 +19968,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pokaż w Finderze"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать в Finder"
           }
         }
       }
@@ -17870,6 +20028,12 @@
             "state" : "translated",
             "value" : "Pokaż pasek boczny"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать боковую панель"
+          }
         }
       }
     },
@@ -17922,6 +20086,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pasek boczny"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Боковая панель"
           }
         }
       }
@@ -17976,6 +20146,12 @@
             "state" : "translated",
             "value" : "Centrum sterowania witryną"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Центр управления сайтом"
+          }
         }
       }
     },
@@ -18028,6 +20204,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informacje o witrynie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сведения о сайте"
           }
         }
       }
@@ -18082,6 +20264,12 @@
             "state" : "translated",
             "value" : "Witryna nie jest bezpieczna"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сайт не защищен"
+          }
         }
       }
     },
@@ -18135,6 +20323,12 @@
             "state" : "translated",
             "value" : "Podczas wyświetlania strony wystąpił błąd."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При отображении этой страницы возникли неполадки."
+          }
         }
       }
     },
@@ -18184,6 +20378,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space"
@@ -18241,6 +20441,12 @@
             "state" : "translated",
             "value" : "Ikona Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значок Space"
+          }
         }
       }
     },
@@ -18293,6 +20499,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nazwa Space"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название Space"
           }
         }
       }
@@ -18347,6 +20559,12 @@
             "state" : "translated",
             "value" : "Nazwa Space…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название Space…"
+          }
         }
       }
     },
@@ -18396,6 +20614,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces"
@@ -18453,6 +20677,12 @@
             "state" : "translated",
             "value" : "Widok dzielony"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Параллельный просмотр"
+          }
         }
       }
     },
@@ -18505,6 +20735,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Separator widoku dzielonego"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разделитель параллельного просмотра"
           }
         }
       }
@@ -18559,6 +20795,12 @@
             "state" : "translated",
             "value" : "Podziel widok z kartą"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Параллельный просмотр с вкладкой"
+          }
         }
       }
     },
@@ -18611,6 +20853,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zatrzymaj"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить"
           }
         }
       }
@@ -18665,6 +20913,12 @@
             "state" : "translated",
             "value" : "Zatrzymaj ładowanie strony"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить загрузку этой страницы"
+          }
         }
       }
     },
@@ -18717,6 +20971,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przełącz profil"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сменить профиль"
           }
         }
       }
@@ -18771,6 +21031,12 @@
             "state" : "translated",
             "value" : "Przełącz na kartę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключиться на вкладку"
+          }
         }
       }
     },
@@ -18823,6 +21089,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przełącz na ostatnio używaną kartę"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключиться на недавнюю вкладку"
           }
         }
       }
@@ -18877,6 +21149,12 @@
             "state" : "translated",
             "value" : "Przełączyć na profil „%@”?"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключиться на профиль «%@»?"
+          }
         }
       }
     },
@@ -18926,6 +21204,12 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
@@ -18983,6 +21267,12 @@
             "state" : "translated",
             "value" : "Przeniesiono kartę do Space %@"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкладка перемещена в Space «%@»"
+          }
         }
       }
     },
@@ -19035,6 +21325,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Karty"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкладки"
           }
         }
       }
@@ -19089,6 +21385,12 @@
             "state" : "translated",
             "value" : "Narzędzie do aktualizacji nie jest uruchomione."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Средство обновления не запущено."
+          }
         }
       }
     },
@@ -19141,6 +21443,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Te rozszerzenia zawierają złośliwe oprogramowanie, więc dla Twojego bezpieczeństwa Clair je wyłączył."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эти расширения содержат вредоносное ПО, поэтому Clair отключил их ради вашей безопасности."
           }
         }
       }
@@ -19195,6 +21503,12 @@
             "state" : "translated",
             "value" : "Nie wpływa to na nazwy Spaces, które używają tego profilu."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это не влияет на названия Spaces, в которых используется этот профиль."
+          }
         }
       }
     },
@@ -19247,6 +21561,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ten plik nie jest eksportem z Safari. Wybierz plik .zip zapisany przez Safari lub folder, do którego został rozpakowany."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот файл не является экспортом Safari. Выберите файл .zip, сохраненный Safari, или папку, в которую он распакован."
           }
         }
       }
@@ -19301,6 +21621,12 @@
             "state" : "translated",
             "value" : "To otwiera się jako pierwsze po kliknięciu tej karty lub jej ikony."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта страница открывается первой, когда вы нажимаете на эту вкладку или ее значок."
+          }
         }
       }
     },
@@ -19353,6 +21679,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta strona uległa awarii"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этой странице произошел сбой"
           }
         }
       }
@@ -19407,6 +21739,12 @@
             "state" : "translated",
             "value" : "Dzisiejsze karty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодняшние вкладки"
+          }
         }
       }
     },
@@ -19459,6 +21797,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pasek narzędzi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панель инструментов"
           }
         }
       }
@@ -19513,6 +21857,12 @@
             "state" : "translated",
             "value" : "Zamień „%@” w Space"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Превратить «%@» в Space"
+          }
         }
       }
     },
@@ -19565,6 +21915,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "adresy URL zawierające"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL, содержащие"
           }
         }
       }
@@ -19619,6 +21975,12 @@
             "state" : "translated",
             "value" : "adresy URL zaczynające się od"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL, начинающиеся с"
+          }
         }
       }
     },
@@ -19671,6 +22033,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wyłącz wyciszenie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить звук"
           }
         }
       }
@@ -19725,6 +22093,12 @@
             "state" : "translated",
             "value" : "Wyłącz wyciszenie tej karty"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить звук на этой вкладке"
+          }
         }
       }
     },
@@ -19777,6 +22151,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odepnij"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить"
           }
         }
       }
@@ -19831,6 +22211,12 @@
             "state" : "translated",
             "value" : "Odepnij kartę"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить вкладку"
+          }
         }
       }
     },
@@ -19883,6 +22269,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bez nazwy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без названия"
           }
         }
       }
@@ -19937,6 +22329,12 @@
             "state" : "translated",
             "value" : "Dostępna aktualizacja…"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступно обновление…"
+          }
         }
       }
     },
@@ -19989,6 +22387,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aktualizacja zakończona!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновление завершено!"
           }
         }
       }
@@ -20043,6 +22447,12 @@
             "state" : "translated",
             "value" : "Prześlij plik .zip do Clair."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузите файл .zip в Clair."
+          }
         }
       }
     },
@@ -20096,6 +22506,12 @@
             "state" : "translated",
             "value" : "Aby zmienić te ustawienia, użyj tego profilu w dowolnym Space."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы изменить эти настройки, используйте этот профиль в каком-либо Space."
+          }
         }
       }
     },
@@ -20148,6 +22564,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wersja %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Версия %@"
           }
         }
       }
@@ -20208,6 +22630,12 @@
             "state" : "translated",
             "value" : "Wersja %1$@ (%2$@)"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Версия %1$@ (%2$@)"
+          }
         }
       }
     },
@@ -20260,6 +22688,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ostrzegaj przed zakończeniem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждать перед выходом"
           }
         }
       }
@@ -20314,6 +22748,12 @@
             "state" : "translated",
             "value" : "Co porządkujesz?"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что вы упорядочиваете?"
+          }
         }
       }
     },
@@ -20366,6 +22806,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jak chcesz nazwać ten profil?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как вы хотите назвать этот профиль?"
           }
         }
       }
@@ -20420,6 +22866,12 @@
             "state" : "translated",
             "value" : "Po otwarciu Clair przywracaj okna z poprzedniej sesji"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При открытии Clair восстанавливать окна из предыдущего сеанса"
+          }
         }
       }
     },
@@ -20472,6 +22924,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Możesz utracić niezapisane zmiany w kartach."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Несохраненные данные во вкладках могут быть потеряны."
           }
         }
       }
@@ -20526,6 +22984,12 @@
             "state" : "translated",
             "value" : "Używasz wersji Clair %@."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы используете Clair %@."
+          }
         }
       }
     },
@@ -20578,6 +23042,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Twoje dane i ustawienia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваши данные и настройки"
           }
         }
       }
@@ -20632,6 +23102,12 @@
             "state" : "translated",
             "value" : "Twoje profile"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваши профили"
+          }
         }
       }
     },
@@ -20684,6 +23160,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kursor jest ukryty. Naciśnij |esc|, aby go pokazać."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Курсор скрыт. Нажмите |esc|, чтобы показать его."
           }
         }
       }
@@ -20738,6 +23220,12 @@
             "state" : "translated",
             "value" : "domeny pasujące do"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "домены, совпадающие с"
+          }
         }
       }
     },
@@ -20790,6 +23278,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "w"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "в"
           }
         }
       }
@@ -20844,6 +23338,12 @@
             "state" : "translated",
             "value" : "Rozszerzenie „%@” zawiera złośliwe oprogramowanie, więc dla Twojego bezpieczeństwa Clair je wyłączył."
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расширение «%@» содержит вредоносное ПО, поэтому Clair отключил его ради вашей безопасности."
+          }
         }
       }
     },
@@ -20896,6 +23396,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "„%@” chce usunąć to rozszerzenie."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» хочет удалить это расширение."
           }
         }
       }
