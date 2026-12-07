@@ -505,14 +505,17 @@ struct TabSwitcherContentTests {
     let content = try await show([card(1, "One"), card(2, "Two"), card(3, "Three")], selection: 1)
     #expect(content.accessibilityIdentifier() == "clair.tabSwitcher")
     #expect(content.accessibilityRole() == .group)
-    // The panel's shape, in the middle of a window on whole points.
+    // The panel's shape, in the middle of a window on whole points, and each
+    // card where the layout puts it, on the screen's pixels.
+    let pixel = 1 / (panel.backingScaleFactor > 0 ? panel.backingScaleFactor : 1)
+    func near(_ a: CGRect, _ b: CGRect) -> Bool {
+      [a.minX - b.minX, a.minY - b.minY, a.maxX - b.maxX, a.maxY - b.maxY].allSatisfy { abs($0) <= pixel }
+    }
     let shape = content.contentFrame
-    #expect(shape.size == SwitcherLayout.panelSize(cards: 3))
-    #expect(abs(shape.midX - content.bounds.midX) <= 0.25 && shape.minY == 0)
+    let laidOut = CGRect(origin: .zero, size: SwitcherLayout.panelSize(cards: 3))
+    #expect(near(shape, laidOut.offsetBy(dx: (content.bounds.width - laidOut.width) / 2, dy: 0)))
     for (index, card) in content.cardViews.enumerated() {
-      let laidOut = SwitcherLayout.cardFrame(index).offsetBy(dx: shape.minX, dy: 0)
-      #expect(abs(card.frame.minX - laidOut.minX) <= 0.5 && card.frame.minY == laidOut.minY)
-      #expect(card.frame.size == laidOut.size)
+      #expect(near(card.frame, SwitcherLayout.cardFrame(index).offsetBy(dx: shape.minX, dy: 0)))
     }
     #expect(content.cardViews.map { $0.accessibilityLabel() } == ["One", "Two", "Three"])
     #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [false, true, false])

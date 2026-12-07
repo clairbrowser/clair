@@ -486,8 +486,17 @@ struct PeekControlsViewTests {
     await settle { controls.close.isConfirming }
     let close = controls.close
     #expect(close.frame == CGRect(x: 0, y: 0, width: close.confirmWidth, height: PeekLayout.buttonSize.height))
-    // The × (16.5 pt) and "Confirm", 5 pt apart, 12 pt from each end.
-    #expect(close.confirmWidth == 96.5)
+    // The × (16.5 pt) and "Confirm" (51 pt on a 2× screen), 5 pt apart, 12
+    // pt from each end.
+    let text = try #require(close.face.confirmLabel).intrinsicContentSize.width
+    let glyph = try #require(
+      NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+    ).alignmentRect.width
+    #expect(close.confirmWidth == 2 * 12 + glyph + 5 + text)
+    if window.backingScaleFactor == 2 {
+      #expect(close.confirmWidth == 96.5)
+    }
     #expect(controls.hitTest(controls.convert(CGPoint(x: 80, y: 17), to: controls.superview)) === close)
     #expect(close.accessibilityLabel() == "Confirm close Peek")
     #expect(!close.showsTooltip)
