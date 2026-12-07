@@ -1,0 +1,3 @@
+kind: Fixed
+body: After the pointer had been over the other pane of a split view and that pane was then focused, a permission or extension bubble could open beside the pane focused before; it now opens beside the focused pane's header.
+time: 2026-12-07T09:02:38.10959-05:00

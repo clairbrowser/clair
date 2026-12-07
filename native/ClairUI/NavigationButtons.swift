@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// Back or forward: an icon button whose right click or Control-click opens
 /// the tab's history in that direction under it (arc-navigation-feedback
@@ -183,73 +182,5 @@ final class SplitButtonView: IconButtonView {
     menu.popUp(positioning: nil, at: NSPoint(x: x, y: bounds.maxY + 4), in: self)
     // The menu took the pointer's events.
     hover.update()
-  }
-}
-
-/// `ReloadButtonView` for the page toolbar (`PageToolbar.swift`), which keeps
-/// it until the toolbar is rewritten in AppKit.
-struct ReloadButton: NSViewRepresentable {
-  let isLoading: Bool
-  let help: String
-  let shortcut: [String]
-  var glyphSize: CGFloat = Metrics.IconButton.toolbarGlyph
-  var size = NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
-  let onHover: (Bool) -> Void
-  let action: () -> Void
-
-  func makeNSView(context: Context) -> ReloadButtonView {
-    let view = ReloadButtonView(glyphSize: glyphSize, size: size)
-    // The first state shows at once.
-    view.isLoading = isLoading
-    return view
-  }
-
-  func updateNSView(_ view: ReloadButtonView, context: Context) {
-    view.isLoading = isLoading
-    view.help = help
-    view.shortcut = shortcut
-    // SwiftUI sets an AppKit control's `isEnabled` from its environment, so
-    // the caller says it with `.disabled`.
-    view.isEnabled = context.environment.isEnabled
-    view.isWindowKey = context.environment.isWindowKey
-    view.onHover = onHover
-    view.onClick = action
-  }
-
-  func sizeThatFits(_ proposal: ProposedViewSize, nsView: ReloadButtonView, context: Context) -> CGSize? {
-    size
-  }
-}
-
-/// `SplitButtonView` for the page toolbar (`PageToolbar.swift`), which keeps
-/// it until the toolbar is rewritten in AppKit.
-struct SplitButton: View {
-  let entries: [SplitLogic.MenuEntry]
-  /// Each Today tab's favicon, by ID.
-  let icon: (TabID) -> NSImage?
-  let choose: (SplitLogic.MenuEntry) -> Void
-
-  var body: some View {
-    Wrapper(button: self)
-      // A tap on the button isn't one on what's around it, as `IconButton`'s.
-      .gesture(TapGesture())
-  }
-
-  private struct Wrapper: NSViewRepresentable {
-    let button: SplitButton
-
-    func makeNSView(context: Context) -> SplitButtonView {
-      SplitButtonView()
-    }
-
-    func updateNSView(_ view: SplitButtonView, context: Context) {
-      view.isWindowKey = context.environment.isWindowKey
-      let button = button
-      view.makeMenu = { SplitButtonView.menu(button.entries, icon: button.icon, choose: button.choose) }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: SplitButtonView, context: Context) -> CGSize? {
-      CGSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
-    }
   }
 }

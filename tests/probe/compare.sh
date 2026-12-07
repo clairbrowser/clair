@@ -276,7 +276,7 @@ page-toolbar-peek LD  with_link_peek rest
 toolbar-narrow    LD  window_width 640 rest
 toolbar-narrowest LD  window_width 500 rest
 toolbar-narrow-split LD window_width 720 with_split rest
-toolbar-narrow-split-hover LD window_width 720 with_split hover clair.paneToolbar.0
+toolbar-narrow-split-hover LD window_width 720 with_split hover clair.pane.0
 toolbar-extensions LD relaunched --extensions rest
 toolbar-extensions-hover LD relaunched --extensions hover clair.extensionAction 2
 toolbar-narrow-extensions LD relaunched --extensions window_width 600 rest

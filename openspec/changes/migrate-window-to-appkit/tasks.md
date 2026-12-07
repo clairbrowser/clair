@@ -42,7 +42,7 @@ Every sub-agent reads first: `CLAUDE.md`, `design.md` (D2 to D10, D16, and the d
 - [x] 3.3 Rewrite the switcher's cards and `PinIcon` as AppKit views in the panel, keeping `TabSwitcherPanelModel`'s name, each card's label, button role and selected state, and the panel's shadow. Verify with `compare.sh`, that the unit `TabSwitcherTests` pass in CI, and that the runtime `TabSwitcherTests` pass locally.
 - [x] 3.4 Give `IconButtonView` the two options, and rewrite Peek's buttons with their hover, the Confirm pill growing over 0.1 s ease-out, and the layer animations `PageCardView` adds to them. Verify with `compare.sh`, with unit tests in CI for the buttons' frames on each side, their labels while confirming and each action (replacing `theButtonsIgnoreTheTitleBarsSafeArea`), by a recording or a slowed build that the pill and the ride match `main`'s, and that the runtime `PeekTests` and `SplitViewTests` pass locally.
 - [x] 3.5 Delete the SwiftUI these replace and their hosting code, and update "AppKit and SwiftUI" in `docs/native-window.md`. Verify that `ClairUI` builds with none of it referenced and that every type the docs name exists.
-- [ ] 3.6 Close the phase, as 2.11.
+- [x] 3.6 Close the phase, as 2.11.
 
 ## 4. Phase 4: the page toolbar
 

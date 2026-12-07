@@ -308,6 +308,9 @@ final class BrowserWindowModel {
   let peekConfirm = PeekConfirmState()
   var isPageFullscreen = false
   var isSiteControlCenterOpen = false
+  /// The site-controls button that opened the Site Control Center, which
+  /// alone shows it (migrate-window-to-appkit D12).
+  var siteControlCenterPlace = SiteControlCenterPlace.sidebar
   var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
   /// header's, while both show them: a split with the toolbar off.

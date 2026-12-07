@@ -609,25 +609,47 @@ struct LocationBarPickerTests {
   }
 }
 
-/// Every toolbar button but the link is Arc's 32 × 24 (add-page-toolbar): the
-/// shared `IconButton` at the toolbar's height.
+/// Every toolbar button but the link is Arc's 32 × 24 (add-page-toolbar), and
+/// the sidebar's stay square: the buttons as the window shows them.
 @MainActor struct ToolbarButtonSizeTests {
-  private func size(of view: some View) -> CGSize {
-    NSHostingView(rootView: view).fittingSize
+  private func window(showsToolbar: Bool) -> BrowserWindowController {
+    let name = "ClairUITests.ToolbarButtonSize.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    let preference = ToolbarPreference(defaults: defaults)
+    preference.isOn = showsToolbar
+    let browser = FakeBrowser()
+    browser.addTab(title: "Tab", url: "https://example.com/", at: 0, activate: true)
+    let controller = BrowserWindowController(
+      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
+      toolbarPreference: preference)
+    browser.clairWindow = controller
+    RunLoop.main.run(until: .now + 0.05)
+    controller.rootView.layoutSubtreeIfNeeded()
+    return controller
+  }
+
+  private func find(_ identifier: String, in view: NSView) -> NSView? {
+    if view.accessibilityIdentifier() == identifier && !view.isHidden { return view }
+    for child in view.subviews { if let found = find(identifier, in: child) { return found } }
+    return nil
   }
 
   @Test func toolbarButtonsAreArcsSize() {
-    let button = IconButton(systemImage: "arrow.clockwise", help: "Reload", height: Metrics.IconButton.toolbarHeight) {}
-    #expect(size(of: button) == CGSize(width: 32, height: 24))
+    let toolbar = window(showsToolbar: true).toolbar
+    for button in [toolbar.sidebarToggle, toolbar.back, toolbar.forward, toolbar.reload, toolbar.siteControls, toolbar.split] {
+      #expect(button.frame.size == CGSize(width: 32, height: 24))
+    }
   }
 
   @Test func theLinkIsAsTallAsTheOthers() {
-    let link = IconButton(systemImage: "link", help: "Copy URL", size: 22, height: Metrics.IconButton.toolbarHeight) {}
-    #expect(size(of: link) == CGSize(width: 22, height: 24))
+    #expect(window(showsToolbar: true).toolbar.link.frame.size == CGSize(width: 22, height: 24))
   }
 
-  @Test func sidebarButtonsStaySquare() {
-    #expect(size(of: IconButton(systemImage: "arrow.clockwise", help: "Reload") {}) == CGSize(width: 32, height: 32))
-    #expect(size(of: IconButton(systemImage: "link", help: "Copy URL", size: Metrics.IconButton.small) {}) == CGSize(width: 28, height: 28))
+  @Test func sidebarButtonsStaySquare() throws {
+    let sidebar = window(showsToolbar: false).sidebar.view
+    #expect(try #require(find("clair.reload", in: sidebar)).frame.size == CGSize(width: 32, height: 32))
+    #expect(try #require(find("clair.back", in: sidebar)).frame.size == CGSize(width: 32, height: 32))
+    #expect(URLFieldView.buttonSize == 28)
   }
 }

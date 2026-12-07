@@ -218,6 +218,20 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 
 - **Alternative: one view for the sidebar's top and the toolbar.** The sidebar splits these controls over two views with full, compact and stripped rows and buttons that show on hover. One view for both would be mostly mode switches.
 
+  **As built (phase 4): what `main` does with the presses the brief marked unverified.** Measured on `main` at `1df69c8c` on 2026-12-07 in the test copy (`tests/probe/launch-clair.sh` through `sidebar-state.sh`, macOS 27.2), with the toolbar shown, the probe's right clicks and the mouse's own events (`build/probe/bin/drag`, `mouse`, and a press held for a set time and moved by a set distance):
+
+  | What | On `main` |
+  |---|---|
+  | A right click on an enabled plain button (the toggle, reload, the link, site controls, the split button) | Nothing: no menu opens. |
+  | A right click on a disabled button (back on a tab with no history) or a blank part | The toolbar's menu: Copy URL, a separator, Hide Toolbar. |
+  | A right click on the not-secure lock | Nothing, though a drag from it moves the window as from a blank part. |
+  | A drag from the host | Doesn't move the window, and doesn't open the command bar, also when it comes back and ends on the host. |
+  | A press on the host that moves, or lasts | Opens the command bar if it moved 4 pt or less and lasted 0.7 s or less; not if it moved 5 pt or lasted 0.8 s. SwiftUI's tap failed past those. |
+  | The first click on the host in a window that isn't key | Only brings the window forward: the command bar doesn't open. A second click opens it. |
+  | The not-secure lock's accessibility frame | 11.5 × 12 pt, at 399.5, 10 in the toolbar for a host 94 pt wide in a 962 pt toolbar: the image, 12 × 14, drawn with its alignment rectangle centred in its 16 × 24 box and so half a point right of the box's middle, 1 pt in at its top and bottom and half a point in at its trailing side, as in the URL field. |
+
+  So `PageHeaderView.menu(for:)` answers nil over an enabled control and over the lock, and the header takes a press on the lock as its own; `PageHeaderHostView` doesn't accept the first mouse, moves no window, and clicks only for a press that stays within 4.5 pt and ends within 0.75 s; `NotSecureMark` has a `.centred` placement for the toolbar, which reports the frame measured.
+
 ### D12. One popover presenter
 
 `URLFieldView` and `SidebarFooterView` each hold the same 70 lines: a private anchor view, showing, closing, the delegate's `popoverDidClose`, and the deferred acknowledgement. Phase 1 moves them, unchanged in behavior, into one `PopoverAnchorView`: an invisible view laid over a button, which shows a transient `NSPopover` while its condition holds and it's in a window and not hidden.
@@ -229,6 +243,8 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 - **A flag left true is the failure to guard against:** it makes every site-controls button ignore clicks and keeps a revealed sidebar from hiding. Phase 4's unit tests walk each way the anchor can go away.
 
 - **Alternative: keep moving it to the other button.** That needs hand-over rules between presenters and an owner for the turn in which the focus changes. The owner chose closing.
+
+  **As built (phase 4): where the place is kept, and when the flag clears.** The model holds the place beside the flag, `siteControlCenterPlace` (`.sidebar` or `.pane(n)`, `.sidebar` until a header's button sets it), and each presenter's condition is the flag and its own place, with a header's also needing its pane to be the focused one: nothing else, not `bubblesInSidebar`, decides which one shows. `PopoverAnchorView` is unchanged: when its header is hidden (the toolbar turned off, page full screen, the split ending) or leaves its window, it closes the popover and clears the flag on the next turn of the run loop, which the place makes safe, since no other presenter wants it meanwhile. When the pane stops being the focused one, the anchor's condition stops holding, which closes the popover without telling the model, so the header clears the flag itself in its update, a turn after the focus changed. Each way is a unit test in `PageHeaderTests`.
 
 ### D13. The command bar and find
 

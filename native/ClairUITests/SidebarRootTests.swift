@@ -61,8 +61,7 @@ struct SidebarRootTests {
   // MARK: The controls' frames
 
   /// The window gets the downloads button and the URL field's site-controls
-  /// anchor, in the sidebar's coordinates, from top-left, as SwiftUI's
-  /// `AnchorFramesKey` gave them.
+  /// anchor, in the sidebar's coordinates, from top-left.
   @Test func theWindowGetsTheControlsFrames() throws {
     let height = sidebar.bounds.height
     #expect(height > 0)
