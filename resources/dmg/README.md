@@ -18,7 +18,7 @@ What the release DMG looks like when it's opened in Finder: a plain light window
 
 The volume icon isn't here: `package.sh` uses the packaged app's own `Contents/Resources/app.icns`, so it always matches the app icon.
 
-`scripts/package/fetch-dmgbuild.sh` installs `requirements.txt` into a virtual environment in `build/dmgbuild/`, with a Python of 3.10 or later, and `package.sh` runs it unless it's given `--dmgbuild <path>`. To upgrade `dmgbuild`, change all three pins together, with each wheel's sha256 from PyPI, and check `dmgbuild`'s and `ds_store`'s dependencies haven't grown: pip installs only what's listed.
+`scripts/package/fetch-dmgbuild.sh` installs `requirements.txt` into a virtual environment in `build/dmgbuild/`, with a Python of 3.11 or later, and `package.sh` runs it unless it's given `--dmgbuild <path>`. To upgrade `dmgbuild`, change all three pins together, with each wheel's sha256 from PyPI, and check `dmgbuild`'s and `ds_store`'s dependencies haven't grown: pip installs only what's listed.
 
 ## Changing the layout or the background
 

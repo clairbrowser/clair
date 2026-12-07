@@ -66,7 +66,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/clair-deltas.XXXXXX")"
 mounted=""
 cleanup() {
   if [[ -n "$mounted" ]]; then
-    hdiutil detach -quiet -force "$mounted" || true
+    diskutil eject force "$mounted" >/dev/null || true
   fi
   rm -rf "$work"
 }
@@ -105,7 +105,7 @@ while IFS= read -r old_version; do
 
   mount="$old_dir/mount"
   mkdir "$mount"
-  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$old_dir/$old_name" >&2 ||
+  diskutil image attach --readOnly --nobrowse --mountPoint "$mount" "$old_dir/$old_name" >/dev/null ||
     die "couldn't mount $old_name"
   mounted="$mount"
   old_app="$mount/Clair.app"
@@ -127,7 +127,7 @@ while IFS= read -r old_version; do
   "$binary_delta" apply "$old_app" "$patched" "$delta" >&2 || die "$delta_name doesn't apply to build $from"
   codesign --verify --deep --strict "$patched" >&2 || die "the app $delta_name makes doesn't pass codesign"
 
-  hdiutil detach -quiet "$mount" >&2 || die "couldn't detach $old_name"
+  diskutil eject "$mount" >/dev/null || die "couldn't detach $old_name"
   mounted=""
 
   signature="$(sign "$delta")" || die "couldn't sign $delta_name"

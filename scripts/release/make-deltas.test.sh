@@ -3,8 +3,8 @@
 #
 # Runs Sparkle's real BinaryDelta and sign_update on small ad hoc signed apps,
 # with the test-only key, so it needs the pinned Sparkle tarball (downloaded once
-# into build/sparkle) and clang. Stand-ins replace gh, and hdiutil, whose "DMG" here
-# is a tar file: real hdiutil is covered by the release dry run.
+# into build/sparkle) and clang. Stand-ins replace gh, and diskutil, whose "DMG" here
+# is a tar file: real diskutil is covered by the release dry run.
 
 set -uo pipefail
 
@@ -79,22 +79,22 @@ case "\$1 \$2" in
   *) exit 64 ;;
 esac
 EOF
-cat >"$stubs/hdiutil" <<EOF
+cat >"$stubs/diskutil" <<EOF
 #!/bin/bash
-echo "\$*" >>"$workdir/hdiutil.log"
-case "\$1" in
-  attach)
+echo "\$*" >>"$workdir/diskutil.log"
+case "\$1 \${2-}" in
+  "image attach")
     while ((\$# > 1)); do
-      [[ "\$1" == -mountpoint ]] && mount="\$2"
+      [[ "\$1" == --mountPoint ]] && mount="\$2"
       shift
     done
     tar -xf "\$1" -C "\$mount"
     ;;
-  detach) ;;
+  "eject "*) ;;
   *) exit 64 ;;
 esac
 EOF
-chmod +x "$stubs/gh" "$stubs/hdiutil"
+chmod +x "$stubs/gh" "$stubs/diskutil"
 
 new="$workdir/new"
 mkdir "$new"
@@ -103,7 +103,7 @@ echo "new dmg" >"$workdir/new.dmg"
 
 run() {
   : >"$workdir/gh.log"
-  : >"$workdir/hdiutil.log"
+  : >"$workdir/diskutil.log"
   rm -rf "$workdir/out"
   output="$(SPARKLE_ED_PRIVATE_KEY="${KEY-$private_key}" PATH="$stubs:$PATH" "$script" --sparkle "$sparkle" \
     --app "$new/Clair.app" --dmg "$workdir/new.dmg" --version 0.2.0 --build 14 --out "$workdir/out" "$@" 2>"$workdir/stderr")"
@@ -188,14 +188,14 @@ else
   check "a delta applies, and its result passes codesign and matches the new app" fail
 fi
 
-attaches="$(grep -c '^attach' "$workdir/hdiutil.log")"
-detaches="$(grep -c '^detach' "$workdir/hdiutil.log")"
+attaches="$(grep -c '^image attach' "$workdir/diskutil.log")"
+detaches="$(grep -c '^eject' "$workdir/diskutil.log")"
 if [[ "$attaches" == 3 && "$detaches" == 3 ]]; then
   check "detaches every DMG it mounts" pass
 else
   check "detaches every DMG it mounts" fail
 fi
-if ! grep -qF "$private_key" <<<"$output$(cat "$workdir/stderr" "$workdir/gh.log" "$workdir/hdiutil.log")"; then
+if ! grep -qF "$private_key" <<<"$output$(cat "$workdir/stderr" "$workdir/gh.log" "$workdir/diskutil.log")"; then
   check "the private key appears in no output" pass
 else
   check "the private key appears in no output" fail
@@ -226,7 +226,7 @@ fi
 GH_FAILS=1 expect_failure "stops when it can't list releases" "couldn't list the releases"
 printf '%s\n' v0.0.1 >"$workdir/tags"
 expect_failure "stops when a release has no DMG" "couldn't download Clair-0.0.1-arm64.dmg"
-detaches="$(grep -c '^detach' "$workdir/hdiutil.log")"
+detaches="$(grep -c '^eject' "$workdir/diskutil.log")"
 if [[ "$detaches" == 0 ]]; then
   check "mounts nothing when the download fails" pass
 else
@@ -236,7 +236,7 @@ fi
 publish 0.1.5 14
 printf '%s\n' v0.1.5 >"$workdir/tags"
 expect_failure "refuses an old build that isn't lower than the new one" "isn't lower than the new build"
-if grep -q '^detach' "$workdir/hdiutil.log"; then
+if grep -q '^eject' "$workdir/diskutil.log"; then
   check "detaches when it stops mid-way" pass
 else
   check "detaches when it stops mid-way" fail

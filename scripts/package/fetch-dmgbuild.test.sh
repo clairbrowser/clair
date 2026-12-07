@@ -132,9 +132,9 @@ else
 fi
 
 # --- Python versions ----------------------------------------------------------------
-for version in 3.9.6 2.7.18; do
+for version in 3.10.12 3.9.6 2.7.18; do
   dest="$workdir/old-$version/dmgbuild"
-  if ! FAKE_PYTHON_VERSION="$version" run_fetch "$dest" && [[ "$output" == *"needs 3.10 or later"* && ! -e "$dest" ]]; then
+  if ! FAKE_PYTHON_VERSION="$version" run_fetch "$dest" && [[ "$output" == *"needs 3.11 or later"* && ! -e "$dest" ]]; then
     check "refuses Python $version, installing nothing" pass
   else
     check "refuses Python $version, installing nothing" fail
@@ -143,10 +143,10 @@ for version in 3.9.6 2.7.18; do
 done
 
 dest="$workdir/new/dmgbuild"
-if FAKE_PYTHON_VERSION=3.10.0 run_fetch "$dest"; then
-  check "accepts Python 3.10" pass
+if FAKE_PYTHON_VERSION=3.11.0 run_fetch "$dest"; then
+  check "accepts Python 3.11" pass
 else
-  check "accepts Python 3.10" fail
+  check "accepts Python 3.11" fail
   echo "         got: $output"
 fi
 
@@ -156,7 +156,7 @@ else
   check "refuses a Python that reports an odd version" fail
 fi
 
-if ! DMGBUILD_PYTHON="$workdir/no-python" run_fetch "$workdir/none/dmgbuild" && [[ "$output" == *"needs Python 3.10"* ]]; then
+if ! DMGBUILD_PYTHON="$workdir/no-python" run_fetch "$workdir/none/dmgbuild" && [[ "$output" == *"needs Python 3.11"* ]]; then
   check "refuses to run without a Python" pass
 else
   check "refuses to run without a Python" fail

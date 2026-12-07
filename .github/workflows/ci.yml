@@ -172,7 +172,7 @@ jobs:
       - name: Install tools
         run: brew install cmark-gfm librsvg
 
-      # scripts/package/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.10
+      # scripts/package/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.11
       # or later (scripts/package/fetch-dmgbuild.sh).
       - name: Set up Python
         uses: actions/setup-python@v7

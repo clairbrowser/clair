@@ -135,7 +135,7 @@ jobs:
           echo "ENGINE_ZIP=$zip" >> "$GITHUB_ENV"
 
       # package.sh builds the update's DMG with dmgbuild, which needs Python
-      # 3.10 or later (scripts/package/fetch-dmgbuild.sh). Only dmgbuild gets it: on
+      # 3.11 or later (scripts/package/fetch-dmgbuild.sh). Only dmgbuild gets it: on
       # PATH, it would also run the suite's web server, and macOS would then
       # ask whether that Python may use the local network, over Clair's alerts.
       - name: Set up Python for dmgbuild
