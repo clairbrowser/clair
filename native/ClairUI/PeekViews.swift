@@ -3,7 +3,6 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
 
 /// Where a Peek and its parent sit in the page card (add-peek design D4), as
 /// measured in Arc at a 1723×1030 pt card.
@@ -118,173 +117,468 @@ protocol PeekActions: AnyObject {
 
 /// The column of round buttons beside the Peek (add-peek design D4, D6):
 /// Close, which turns into a red Confirm pill while an Esc the page kept
-/// arms the next one, and Expand.
-struct PeekControlsView: View {
-  let confirm: PeekConfirmState
-  /// The window's, for whether the parent is in a split, where Open in
-  /// Split View doesn't show (add-split-view D11).
-  var model: BrowserWindowModel?
+/// arms the next one, Expand, and, outside a split, Open in Split View
+/// (add-split-view D11). It follows `PeekConfirmState` and the window's
+/// split; the card places it, and animates its layer as the Peek opens
+/// (migrate-window-to-appkit D15).
+final class PeekControlsView: NSView {
+  let close = PeekCloseButtonView()
+  let expand = PeekButtonView(
+    symbol: "arrow.up.left.and.arrow.down.right", size: PeekLayout.expandGlyphSize,
+    identifier: "clair.peekExpand")
+  let split = PeekButtonView(symbol: "rectangle.split.2x1", size: PeekLayout.expandGlyphSize, identifier: "clair.peekSplit")
   weak var actions: (any PeekActions)?
 
-  var body: some View {
+  private let confirm: PeekConfirmState
+  /// The window's, for whether the parent is in a split, where Open in
+  /// Split View doesn't show.
+  private weak var model: BrowserWindowModel?
+  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  /// Whether Confirm grows over the Peek, as in a window too narrow for it
+  /// beside the buttons; the column's trailing edge stays put then.
+  private(set) var growsTowardPeek = false
+
+  init(confirm: PeekConfirmState, model: BrowserWindowModel?, actions: (any PeekActions)?) {
+    self.confirm = confirm
+    self.model = model
+    self.actions = actions
+    super.init(frame: .zero)
+    wantsLayer = true
+    layer?.masksToBounds = false
+    // Arc's tooltips, read by hovering its buttons, and what VoiceOver reads.
+    expand.help = String(
+      localized: "Expand", bundle: #bundle,
+      comment: "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab.")
+    expand.shortcut = ["⌘", "O"]
+    expand.accessibilityText = String(
+      localized: "Expand Peek into a tab", bundle: #bundle,
+      comment: """
+        VoiceOver label of the button beside a Peek, the preview of a link over the page, that opens it as a \
+        tab.
+        """)
+    split.help = String(
+      localized: "Open in Split View", bundle: #bundle,
+      comment: """
+        Tooltip of the button beside a Peek, the preview of a link over the page, that shows it beside the \
+        page.
+        """)
+    split.accessibilityText = String(
+      localized: "Open Peek in Split View", bundle: #bundle,
+      comment: """
+        VoiceOver label of the button beside a Peek, the preview of a link over the page, that shows it beside \
+        the page.
+        """)
+    close.onClick = { [weak self] in self?.actions?.closePeek() }
+    expand.onClick = { [weak self] in self?.actions?.expandPeek() }
+    split.onClick = { [weak self] in self?.actions?.openPeekInSplit() }
+    for button in [close, expand, split] as [PeekButtonView] {
+      addSubview(button)
+    }
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    observation.viewDidMoveToWindow()
+  }
+
+  /// Follows Confirm, its direction and the split. Close takes its new frame
+  /// at once, and its shapes move there over 0.1 s.
+  private func update() {
+    let confirming = confirm.isShowing
     let towardPeek = confirm.growsTowardPeek
-    VStack(alignment: towardPeek ? .trailing : .leading, spacing: PeekLayout.buttonPitch - PeekLayout.buttonSize.height) {
-      // Confirm grows from the ×, to the trailing side or, without room
-      // there, over the Peek, without moving the column.
-      PeekCloseButton(isConfirming: confirm.isShowing) { actions?.closePeek() }
-        .fixedSize()
-        .frame(
-          width: PeekLayout.buttonSize.width, height: PeekLayout.buttonSize.height,
-          alignment: towardPeek ? .trailing : .leading)
-      PeekRoundButton(
-        systemImage: "arrow.up.left.and.arrow.down.right", glyphSize: PeekLayout.expandGlyphSize,
-        tooltip: String(
-          localized: "Expand", bundle: #bundle,
-          comment: "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab."),
-        shortcut: ["⌘", "O"],
-        label: String(
-          localized: "Expand Peek into a tab", bundle: #bundle,
-          comment: """
-            VoiceOver label of the button beside a Peek, the preview of a link over the page, that opens it as a \
-            tab.
-            """),
-        identifier: "clair.peekExpand"
-      ) { actions?.expandPeek() }
-      if model?.shownSplit == nil {
-        PeekRoundButton(
-          systemImage: "rectangle.split.2x1", glyphSize: PeekLayout.expandGlyphSize,
-          tooltip: String(
-            localized: "Open in Split View", bundle: #bundle,
-            comment: """
-              Tooltip of the button beside a Peek, the preview of a link over the page, that shows it beside the \
-              page.
-              """),
-          label: String(
-            localized: "Open Peek in Split View", bundle: #bundle,
-            comment: """
-              VoiceOver label of the button beside a Peek, the preview of a link over the page, that shows it beside \
-              the page.
-              """),
-          identifier: "clair.peekSplit"
-        ) { actions?.openPeekInSplit() }
-      }
+    split.isHidden = model?.shownSplit != nil
+    guard confirming != close.isConfirming || towardPeek != growsTowardPeek else { return }
+    let before = close.frame
+    let animated =
+      confirming != close.isConfirming && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    growsTowardPeek = towardPeek
+    close.show(confirming: confirming, towardPeek: towardPeek)
+    layoutButtons()
+    close.settle(animatedFrom: animated ? before : nil)
+  }
+
+  override func layout() {
+    super.layout()
+    layoutButtons()
+  }
+
+  /// Button `i` at `i` × 43.5 pt from the top, at the column's leading edge,
+  /// or its trailing one while Confirm grows toward the Peek. Confirm grows
+  /// from the × without moving the column.
+  private func layoutButtons() {
+    let size = PeekLayout.buttonSize
+    let x = growsTowardPeek ? bounds.maxX - size.width : 0
+    for (index, button) in ([close, expand, split] as [PeekButtonView]).enumerated() {
+      button.frame = CGRect(x: x, y: CGFloat(index) * PeekLayout.buttonPitch, width: size.width, height: size.height)
     }
-    .fixedSize()
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: towardPeek ? .topTrailing : .topLeading)
+    if close.isConfirming {
+      let width = close.confirmWidth
+      close.frame = CGRect(
+        x: growsTowardPeek ? bounds.maxX - width : 0, y: 0, width: width, height: size.height)
+    }
+  }
+
+  /// A button, or nothing: a click between or beside the buttons goes to
+  /// what's under them.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard !isHidden else { return nil }
+    let local = convert(point, from: superview)
+    for button in [split, expand, close] as [PeekButtonView] {
+      if let hit = button.hitTest(local) { return hit }
+    }
+    return nil
+  }
+
+  // MARK: Accessibility
+
+  /// A group, as the hosting view it replaces was.
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .group }
+}
+
+/// A round button beside the Peek, as in Arc: a white disc (dark grey in Dark
+/// Mode) with a soft shadow and a hairline, darker under the pointer at once,
+/// and its glyph in the accent colour. Only the disc takes clicks. It shows
+/// its own tooltip, and VoiceOver reads a longer label.
+class PeekButtonView: IconButtonView {
+  let face: PeekButtonFace
+
+  init(symbol: String, size: CGFloat, identifier: String, confirm: String? = nil) {
+    face = PeekButtonFace(symbol: symbol, size: size, confirm: confirm)
+    super.init(glyph: .view(face), size: PeekLayout.buttonSize)
+    hasHoverBackground = false
+    dimsWhenInactive = false
+    setAccessibilityIdentifier(identifier)
+  }
+
+  /// Only the disc's shape, or the pill's, takes a click.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard let hit = super.hitTest(point) else { return nil }
+    return face.shape.contains(convert(point, from: superview)) ? hit : nil
+  }
+
+  override func hoverChanged(_ isHovered: Bool) {
+    super.hoverChanged(isHovered)
+    face.isHovered = isHovered && isEnabled
   }
 }
 
-/// A round button beside the Peek: a translucent disc with a shadow, darker
-/// under the pointer.
-struct PeekRoundButton: View {
-  let systemImage: String
-  let glyphSize: CGFloat
-  /// Arc's tooltip, read by hovering its buttons.
-  let tooltip: String
-  var shortcut: [String] = []
+/// Close, which grows into a red pill reading "× Confirm" while another Esc
+/// closes the Peek, and has no tooltip then. The pill grows from the × over
+/// 0.1 s and shrinks back as fast, as in Arc: to the trailing side or, with
+/// too little room there, over the Peek.
+final class PeekCloseButtonView: PeekButtonView {
   /// What VoiceOver reads.
-  let label: String
-  let identifier: String
-  let action: () -> Void
-
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
-
-  var body: some View {
-    Button(action: action) {
-      Image(systemName: systemImage)
-        .font(.system(size: glyphSize, weight: .semibold))
-        .foregroundStyle(PeekButtonBackground.glyph)
-        .frame(width: PeekLayout.buttonSize.width, height: PeekLayout.buttonSize.height)
-        .background(PeekButtonBackground(isHovered: isHovered, colorScheme: colorScheme))
-        .contentShape(Capsule())
-    }
-    .buttonStyle(.plain)
-    .onHover { isHovered = $0 }
-    .tooltip(tooltip, shortcut: shortcut)
-    .accessibilityLabel(label)
-    .accessibilityIdentifier(identifier)
-  }
-}
-
-/// The Close button, which grows into "× Confirm" in red while another Esc
-/// closes the Peek.
-struct PeekCloseButton: View {
-  let isConfirming: Bool
-  let action: () -> Void
-
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
   static let help = String(
     localized: "Close Peek", bundle: #bundle,
     comment: "VoiceOver label of the × beside a Peek, the preview of a link over the page. Closes the Peek.")
+  static let confirmHelp = String(
+    localized: "Confirm close Peek", bundle: #bundle,
+    comment: "VoiceOver label of the Peek's close button after the first Esc. Pressing it closes the Peek.")
 
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: 5) {
-        Image(systemName: "xmark")
-          .font(.system(size: PeekLayout.closeGlyphSize, weight: .semibold))
-        if isConfirming {
-          Text(
-            "Confirm", bundle: #bundle,
-            comment: """
-              The Peek's close button, grown red after the first Esc. Pressing Esc again or clicking closes the \
-              Peek.
-              """)
-            .font(.system(size: 13, weight: .semibold))
-            .fixedSize()
-            .transition(.opacity)
-        }
-      }
-      .foregroundStyle(isConfirming ? Color.white : PeekButtonBackground.glyph)
-      .padding(.horizontal, isConfirming ? 12 : 0)
-      .frame(minWidth: PeekLayout.buttonSize.width, minHeight: PeekLayout.buttonSize.height)
-      .background {
-        if isConfirming {
-          Capsule().fill(Color(nsColor: .systemRed).opacity(isHovered ? 0.85 : 1))
-            .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
-        } else {
-          PeekButtonBackground(isHovered: isHovered, colorScheme: colorScheme)
-        }
-      }
-      .contentShape(Capsule())
+  /// Whether it shows Confirm.
+  var isConfirming: Bool { face.isConfirming }
+
+  init() {
+    super.init(
+      symbol: "xmark", size: PeekLayout.closeGlyphSize, identifier: "clair.peekClose",
+      confirm: String(
+        localized: "Confirm", bundle: #bundle,
+        comment: """
+          The Peek's close button, grown red after the first Esc. Pressing Esc again or clicking closes the \
+          Peek.
+          """))
+    help = String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on.")
+    shortcut = ["⌘", "W"]
+    accessibilityText = Self.help
+  }
+
+  /// The pill's width, which the button takes while it shows Confirm.
+  var confirmWidth: CGFloat { face.confirmWidth }
+
+  /// Shows Confirm, growing over the Peek or away from it, or the ×. The
+  /// owner then gives the button its frame and lets it `settle`.
+  func show(confirming: Bool, towardPeek: Bool) {
+    face.isConfirming = confirming
+    face.growsTowardPeek = towardPeek
+    showsTooltip = !confirming
+    accessibilityText = confirming ? Self.confirmHelp : Self.help
+  }
+
+  /// Puts the face's shapes where the button's frame and state want them,
+  /// moving them over 0.1 s from where they showed while the button was at
+  /// `old`, if given.
+  func settle(animatedFrom old: CGRect?) {
+    face.settle(movingFrom: old.map { CGPoint(x: $0.minX - frame.minX, y: $0.minY - frame.minY) })
+  }
+}
+
+/// What a Peek button draws, under the pointer's clicks: the disc with its
+/// shadow, hover and hairline, the glyph, and for Close the red pill with
+/// "Confirm". The shapes are layers of its own, so Close's can move and fade
+/// together as SwiftUI's did: the pill and "Confirm" fade in where they end
+/// and out where they were, the disc fades the other way where it is, and
+/// the × moves and changes colour.
+final class PeekButtonFace: NSView {
+  /// "Confirm" in the pill.
+  static let confirmFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+  /// Between the × and "Confirm".
+  static let confirmSpacing: CGFloat = 5
+  /// From the pill's ends to what it says.
+  static let confirmPadding: CGFloat = 12
+  /// How long Confirm takes to grow, and to shrink back.
+  static let confirmDuration: CFTimeInterval = 0.1
+  static let discShadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.16, 3, 1)
+  static let pillShadowOpacity: Float = 0.18
+  /// The red pill's opacity under the pointer.
+  static let pillHoverOpacity: CGFloat = 0.85
+
+  /// The disc, its hover and its hairline, which fade together.
+  private let discGroup = CALayer()
+  private let disc = CALayer()
+  /// The label colour at 8% over the disc, under the pointer, at once.
+  private let hover = CALayer()
+  private let hairline = CALayer()
+  /// The red pill, with its shadow.
+  private let pill = CALayer()
+  /// The glyph, in its colour, through a mask of its shape.
+  private let glyph = CALayer()
+  private let glyphMask = CALayer()
+  private let image: NSImage?
+  /// "Confirm", for Close.
+  let confirmLabel: TextLabel?
+
+  var isHovered = false {
+    didSet { if isHovered != oldValue { updateFills() } }
+  }
+  /// Whether the pill shows, and which way it grows. Set by Close, which
+  /// then lets the face `settle`.
+  fileprivate(set) var isConfirming = false
+  fileprivate(set) var growsTowardPeek = false
+
+  init(symbol: String, size: CGFloat, confirm: String? = nil) {
+    image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .semibold))
+    confirmLabel = confirm.map { TextLabel($0, font: Self.confirmFont, color: .white) }
+    super.init(frame: .zero)
+    wantsLayer = true
+    layer?.masksToBounds = false
+    for shape in [disc, hover, hairline, pill] {
+      shape.cornerCurve = .continuous
     }
-    .buttonStyle(.plain)
-    .onHover { isHovered = $0 }
-    // Grows from the × in about 100 ms and shrinks back as fast, as in Arc.
-    .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isConfirming)
-    // Arc's tooltip, read by hovering its button.
-    .tooltip(
-      isConfirming
-        ? nil
-        : String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."),
-      shortcut: ["⌘", "W"]
-    )
-    .accessibilityLabel(
-      isConfirming
-        ? String(
-          localized: "Confirm close Peek", bundle: #bundle,
-          comment: "VoiceOver label of the Peek's close button after the first Esc. Pressing it closes the Peek.")
-        : Self.help)
-    .accessibilityIdentifier("clair.peekClose")
+    // SwiftUI's shadow fell from each part of the disc, as nothing flattened
+    // it first: the hover's and the hairline's shade the disc under them.
+    // Theirs follow what they draw, so they have no path.
+    for shape in [disc, hover, hairline, pill] {
+      shape.shadowColor = NSColor.black.cgColor
+      shape.shadowRadius = Self.discShadow.radius
+      shape.shadowOffset = CGSize(width: 0, height: Self.discShadow.y)
+    }
+    for shape in [disc, hover, hairline] {
+      shape.shadowOpacity = Self.discShadow.opacity
+    }
+    hairline.borderWidth = 0.5
+    hover.opacity = 0
+    pill.opacity = 0
+    glyph.mask = glyphMask
+    for shape in [disc, hover, hairline] {
+      discGroup.addSublayer(shape)
+    }
+    for shape in [discGroup, pill, glyph] {
+      layer?.addSublayer(shape)
+    }
+    if let confirmLabel {
+      confirmLabel.setAccessibilityElement(false)
+      confirmLabel.wantsLayer = true
+      confirmLabel.alphaValue = 0
+      addSubview(confirmLabel)
+    }
+    updateColors()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// The shape that takes clicks: the pill while it shows, the disc
+  /// otherwise.
+  var shape: CGPath {
+    let rect = isConfirming ? bounds : discFrame
+    return CGPath.continuousRoundedRect(rect, cornerRadius: rect.height / 2)
+  }
+
+  /// The pill's width: the × and "Confirm", 5 pt apart, with 12 pt at each
+  /// end, and at least the disc's.
+  var confirmWidth: CGFloat {
+    let text = confirmLabel?.intrinsicContentSize.width ?? 0
+    let width = 2 * Self.confirmPadding + glyphWidth + Self.confirmSpacing + text
+    return max(width, PeekLayout.buttonSize.width)
+  }
+
+  /// The glyph's width in a row, as SwiftUI lays a symbol out: its alignment
+  /// rectangle's.
+  private var glyphWidth: CGFloat { image?.alignmentRect.width ?? 0 }
+
+  /// The disc: the whole button, or, while the pill shows, the end of it the
+  /// pill grew from.
+  private var discFrame: CGRect {
+    let size = PeekLayout.buttonSize
+    guard isConfirming else { return CGRect(origin: .zero, size: size) }
+    return CGRect(x: growsTowardPeek ? bounds.maxX - size.width : 0, y: 0, width: size.width, height: size.height)
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateColors()
+  }
+
+  override func viewDidChangeBackingProperties() {
+    super.viewDidChangeBackingProperties()
+    updateColors()
+    needsLayout = true
+  }
+
+  private func updateColors() {
+    let scale = window?.backingScaleFactor ?? 2
+    let appearance = effectiveAppearance
+    appearance.performAsCurrentDrawingAppearance {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      // A grey as SwiftUI's `Color(white:)`, in sRGB (migrate-window-to-appkit D9).
+      disc.backgroundColor =
+        (appearance.isDark ? NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1) : NSColor.white).cgColor
+      hover.backgroundColor = NSColor.primary(opacity: IconButtonView.hoverOpacity).cgColor
+      hairline.borderColor = NSColor.primary(opacity: appearance.isDark ? 0.12 : 0.06).cgColor
+      glyph.backgroundColor = glyphColor.cgColor
+      if let image {
+        glyphMask.contents = SymbolView.image(of: image, color: .white, scale: scale, appearance: appearance)
+        glyphMask.contentsScale = scale
+      }
+      CATransaction.commit()
+    }
+    updateFills()
+  }
+
+  /// The glyph's colour: the accent on the disc (migrate-window-to-appkit
+  /// D9), white on the pill.
+  private var glyphColor: NSColor { isConfirming ? .white : .controlAccentColor }
+
+  /// The hover's fills, which change at once.
+  private func updateFills() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    hover.opacity = isHovered ? 1 : 0
+    let pillOpacity = isHovered ? Self.pillHoverOpacity : 1
+    pill.backgroundColor = NSColor.systemRed.withAlphaComponent(pillOpacity).cgColor
+    // SwiftUI's shadow fell from the translucent fill, so it was as faint.
+    pill.shadowOpacity = Self.pillShadowOpacity * Float(pillOpacity)
+    CATransaction.commit()
+  }
+
+  override func layout() {
+    super.layout()
+    settle(movingFrom: nil)
+  }
+
+  /// Where the glyph goes to be in the middle of `rect`, as SwiftUI put a
+  /// symbol: across by its alignment rectangle's width, as `SymbolView`
+  /// does, and up and down by its alignment rectangle too, on whole pixels,
+  /// half a pixel going down. Rectangle-split's sits a pixel higher than its
+  /// image's middle would put it.
+  private func glyphRect(in rect: CGRect) -> CGRect {
+    guard let image else { return .zero }
+    let scale = window?.backingScaleFactor ?? 2
+    var frame = SymbolView.frame(of: image, in: rect, scale: scale)
+    let alignment = image.alignmentRect
+    // The alignment rectangle's top, from the image's: an image's rectangles
+    // are from its bottom.
+    let inset = image.size.height - alignment.maxY
+    frame.origin.y = ((rect.minY + (rect.height - alignment.height) / 2 - inset) * scale + 0.5).rounded(.down) / scale
+    return frame
+  }
+
+  /// Puts each shape where the state wants it. With `offset`, from where the
+  /// face was to where it is, the shapes start where they showed and move
+  /// or fade over 0.1 s.
+  func settle(movingFrom offset: CGPoint?) {
+    let scale = window?.backingScaleFactor ?? 2
+    let disc = discFrame
+    let glyphFrame: CGRect
+    var labelFrame = confirmLabel?.frame ?? .zero
+    var pillFrame = pill.frame
+    if isConfirming {
+      // The × 12 pt in from the pill's leading end, "Confirm" 5 pt after it,
+      // both in the middle of its height.
+      glyphFrame = glyphRect(in: CGRect(x: Self.confirmPadding, y: 0, width: glyphWidth, height: bounds.height))
+      let text = confirmLabel?.intrinsicContentSize ?? .zero
+      labelFrame = CGRect(
+        x: Self.confirmPadding + glyphWidth + Self.confirmSpacing,
+        y: (((bounds.height - text.height) / 2) * scale).rounded() / scale, width: text.width, height: text.height)
+      pillFrame = bounds
+    } else {
+      glyphFrame = glyphRect(in: disc)
+      if let offset {
+        // The pill and "Confirm" fade where they were.
+        pillFrame = pillFrame.offsetBy(dx: offset.x, dy: offset.y)
+        labelFrame = labelFrame.offsetBy(dx: offset.x, dy: offset.y)
+      }
+    }
+    let oldGlyph = offset.map { (glyph.presentation() ?? glyph).frame.offsetBy(dx: $0.x, dy: $0.y) }
+    let oldGlyphColor = (glyph.presentation() ?? glyph).backgroundColor
+    let oldPillOpacity = (pill.presentation() ?? pill).opacity
+    let oldDiscOpacity = (discGroup.presentation() ?? discGroup).opacity
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    discGroup.frame = disc
+    for shape in [self.disc, hover, hairline] {
+      shape.frame = discGroup.bounds
+      shape.cornerRadius = disc.height / 2
+    }
+    self.disc.shadowPath = CGPath.continuousRoundedRect(discGroup.bounds, cornerRadius: disc.height / 2)
+    discGroup.opacity = isConfirming ? 0 : 1
+    pill.frame = pillFrame
+    pill.cornerRadius = pillFrame.height / 2
+    pill.shadowPath = CGPath.continuousRoundedRect(
+      CGRect(origin: .zero, size: pillFrame.size), cornerRadius: pillFrame.height / 2)
+    pill.opacity = isConfirming ? 1 : 0
+    glyph.frame = glyphFrame
+    glyphMask.frame = glyph.bounds
+    glyph.backgroundColor = glyphColor.cgColor
+    CATransaction.commit()
+    guard let confirmLabel else { return }
+    let labelAlpha: CGFloat = isConfirming ? 1 : 0
+    confirmLabel.frame = labelFrame
+    guard let oldGlyph else {
+      if confirmLabel.alphaValue != labelAlpha { confirmLabel.alphaValue = labelAlpha }
+      return
+    }
+    let timing = CAMediaTimingFunction(name: .easeOut)
+    func animate(_ layer: CALayer, _ keyPath: String, from: Any?, to: Any?) {
+      let animation = CABasicAnimation(keyPath: keyPath)
+      animation.fromValue = from
+      animation.toValue = to
+      animation.duration = Self.confirmDuration
+      animation.timingFunction = timing
+      layer.add(animation, forKey: "confirm.\(keyPath)")
+    }
+    animate(pill, "opacity", from: oldPillOpacity, to: pill.opacity)
+    animate(discGroup, "opacity", from: oldDiscOpacity, to: discGroup.opacity)
+    animate(
+      glyph, "position", from: CGPoint(x: oldGlyph.midX, y: oldGlyph.midY),
+      to: CGPoint(x: glyphFrame.midX, y: glyphFrame.midY))
+    animate(glyph, "backgroundColor", from: oldGlyphColor, to: glyph.backgroundColor)
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = Self.confirmDuration
+      context.timingFunction = timing
+      confirmLabel.animator().alphaValue = labelAlpha
+    }
   }
 }
 
-/// The buttons' disc, as in Arc: white (dark grey in Dark Mode) with a soft
-/// shadow, and the glyph in the accent colour.
-struct PeekButtonBackground: View {
-  let isHovered: Bool
-  let colorScheme: ColorScheme
-
-  static let glyph = Color.accentColor
-
-  var body: some View {
-    Capsule()
-      .fill(colorScheme == .dark ? Color(white: 0.22) : Color.white)
-      .overlay(Capsule().fill(Color.primary.opacity(isHovered ? 0.08 : 0)))
-      .overlay(Capsule().strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.06), lineWidth: 0.5))
-      .shadow(color: .black.opacity(0.16), radius: 3, y: 1)
-  }
-}

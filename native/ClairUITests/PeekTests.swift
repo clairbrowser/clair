@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 import Testing
 
 @testable import ClairUI
@@ -167,11 +166,85 @@ struct PeekWindowTests {
     #expect(URLDisplay.text(for: controller.model.activeTab) == "peek.example")
   }
 
-  @Test func theButtonsIgnoreTheTitleBarsSafeArea() throws {
-    // Beside the top of the Peek they sit under the title bar, whose safe
-    // area pushed them about 10 pt below Arc's place.
-    let host = try #require(controller.rootView.card.peekControls as? NSHostingView<PeekControlsView>)
-    #expect(host.safeAreaRegions.isEmpty)
+  private func settle(_ condition: () -> Bool) async {
+    for _ in 0..<100 where !condition() {
+      await Task.yield()
+    }
+  }
+
+  /// The buttons sit at `PeekLayout.buttonFrames` beside the Peek, under the
+  /// title bar with no inset, in a window with room for Confirm beside them
+  /// and in one without, where the column grows toward the Peek and keeps its
+  /// place (migrate-window-to-appkit D15).
+  @Test func theButtonsSitBesideThePeeksCornerOnEitherSide() async throws {
+    _ = openPeek()
+    let root = controller.rootView
+    let card = root.card
+    let controls = try #require(card.peekControls)
+    for (width, towardPeek) in [(1920.0, false), (900.0, true)] {
+      root.frame = CGRect(x: 0, y: 0, width: width, height: 1000)
+      root.layoutSubtreeIfNeeded()
+      await settle { controls.growsTowardPeek == towardPeek }
+      controls.layoutSubtreeIfNeeded()
+      #expect(controls.growsTowardPeek == towardPeek)
+      let peek = PeekLayout.peekFrame(in: card.bounds)
+      let frames = [controls.close, controls.expand, controls.split].map { controls.convert($0.frame, to: card) }
+      #expect(frames == PeekLayout.buttonFrames(beside: peek, count: 3), "at \(width) pt")
+      #expect(controls.superview === card && card.subviews.last === controls)
+    }
+  }
+
+  @Test func closeShowsConfirmWhileThePageKeptEscAndGrowsTowardThePeekWithoutRoom() async throws {
+    _ = openPeek()
+    let root = controller.rootView
+    let controls = try #require(root.card.peekControls)
+    let close = controls.close
+    controller.model.peekConfirm.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
+    #expect(close.accessibilityLabel() == "Close Peek")
+    #expect(close.help == "Close" && close.shortcut == ["⌘", "W"] && close.showsTooltip)
+    for (width, towardPeek) in [(1920.0, false), (900.0, true)] {
+      root.frame = CGRect(x: 0, y: 0, width: width, height: 1000)
+      root.layoutSubtreeIfNeeded()
+      await settle { controls.growsTowardPeek == towardPeek }
+      let disc = close.frame
+      browser.keepEscape(for: 5)
+      await settle { close.isConfirming }
+      #expect(close.accessibilityLabel() == "Confirm close Peek")
+      #expect(!close.showsTooltip)
+      // The pill grows from the × without moving the column: from its
+      // leading edge beside the Peek, from its trailing edge over it.
+      #expect(close.frame.width == close.confirmWidth && close.confirmWidth > PeekLayout.buttonSize.width)
+      #expect(close.frame.height == disc.height && close.frame.minY == disc.minY)
+      #expect(towardPeek ? close.frame.maxX == disc.maxX : close.frame.minX == disc.minX, "at \(width) pt")
+      #expect(controls.expand.frame.minX == disc.minX)
+      controller.model.peekConfirm.hide()
+      await settle { !close.isConfirming }
+      #expect(close.accessibilityLabel() == "Close Peek")
+      #expect(close.showsTooltip)
+      #expect(close.frame == disc)
+    }
+  }
+
+  /// A hidden view leaves the accessibility tree (migrate-window-to-appkit
+  /// D10), as the runtime suite needs `clair.peekSplit` to.
+  @Test func openInSplitViewIsGoneInASplit() async throws {
+    let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
+    let mail = browser.addTab(title: "Mail", url: "https://mail.example/")
+    let single = try #require(controller.rootView.card.peekControls)
+    browser.openPeek(of: mail.tabID, title: "Peek", url: "https://peek.example/")
+    await settle { single.window != nil }
+    #expect(!single.split.isHidden)
+    controller.closePeek()
+    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
+    browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/")
+    let root = controller.rootView
+    let peeking = try #require([root.card, root.secondCard].first { $0.isPeeking })
+    let controls = try #require(peeking.peekControls)
+    #expect(controls === single)
+    await settle { controls.split.isHidden }
+    #expect(controls.split.isHidden)
+    root.layoutSubtreeIfNeeded()
+    #expect(peeking.peekButtonCount == 2)
   }
 
   @Test func theParentPageStaysPutWhenAPeekOpensAndCloses() {
@@ -308,5 +381,169 @@ struct PeekWindowTests {
     browser.keepEscape(for: 5)
     controller.activate(tab: browser.tabs[0].tabID)
     #expect(!controller.model.peekConfirm.isShowing)
+  }
+}
+
+/// Peek's buttons on their own (migrate-window-to-appkit D15).
+@MainActor
+struct PeekControlsViewTests {
+  final class Log: PeekActions {
+    var calls: [String] = []
+    func closePeek() { calls.append("close") }
+    func expandPeek() { calls.append("expand") }
+    func openPeekInSplit() { calls.append("split") }
+  }
+
+  let log = Log()
+  let confirm = PeekConfirmState()
+  let controls: PeekControlsView
+  let window: NSWindow
+
+  init() {
+    controls = PeekControlsView(confirm: confirm, model: nil, actions: log)
+    window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 300, height: 300), styleMask: .borderless, backing: .buffered,
+      defer: true)
+    window.isReleasedWhenClosed = false
+    let content = FlippedView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+    window.contentView = content
+    // As the card places it beside a Peek with room for Confirm.
+    controls.frame = CGRect(x: 20, y: 20, width: 128, height: 120.5)
+    content.addSubview(controls)
+    controls.layoutSubtreeIfNeeded()
+  }
+
+  private func settle(_ condition: () -> Bool) async {
+    for _ in 0..<100 where !condition() {
+      await Task.yield()
+    }
+  }
+
+  /// A click at `point` in the controls, as the window would deliver it.
+  private func click(_ button: PeekButtonView, at point: CGPoint) throws {
+    let location = controls.convert(point, to: nil)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+          context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+      if type == .leftMouseDown { button.mouseDown(with: event) } else { button.mouseUp(with: event) }
+    }
+  }
+
+  @Test func theButtonsAreAColumnOfDiscs() {
+    let size = PeekLayout.buttonSize
+    #expect(controls.close.frame == CGRect(origin: .zero, size: size))
+    #expect(controls.expand.frame == CGRect(x: 0, y: 43.5, width: size.width, height: size.height))
+    #expect(controls.split.frame == CGRect(x: 0, y: 87, width: size.width, height: size.height))
+  }
+
+  @Test func eachButtonHasItsIdentifierLabelAndTooltip() {
+    let close = controls.close, expand = controls.expand, split = controls.split
+    #expect(close.accessibilityIdentifier() == "clair.peekClose")
+    #expect(close.accessibilityLabel() == "Close Peek")
+    #expect(close.help == "Close" && close.shortcut == ["⌘", "W"])
+    #expect(expand.accessibilityIdentifier() == "clair.peekExpand")
+    #expect(expand.accessibilityLabel() == "Expand Peek into a tab")
+    #expect(expand.help == "Expand" && expand.shortcut == ["⌘", "O"])
+    #expect(split.accessibilityIdentifier() == "clair.peekSplit")
+    #expect(split.accessibilityLabel() == "Open Peek in Split View")
+    #expect(split.help == "Open in Split View" && split.shortcut.isEmpty)
+    for button in [close, expand, split] as [PeekButtonView] {
+      #expect(button.accessibilityRole() == .button)
+      #expect(button.showsTooltip)
+    }
+  }
+
+  @Test func eachButtonDoesItsAction() throws {
+    for button in [controls.close, controls.expand, controls.split] as [PeekButtonView] {
+      try click(button, at: CGPoint(x: button.frame.midX, y: button.frame.midY))
+    }
+    #expect(log.calls == ["close", "expand", "split"])
+    for button in [controls.close, controls.expand, controls.split] as [PeekButtonView] {
+      #expect(button.accessibilityPerformPress())
+    }
+    #expect(log.calls == ["close", "expand", "split", "close", "expand", "split"])
+  }
+
+  /// Only the discs take clicks: one between or beside them, or in a disc's
+  /// corner, goes to what's under the column, as on `main`.
+  @Test func onlyTheDiscsTakeClicks() {
+    func hit(_ x: CGFloat, _ y: CGFloat) -> NSView? {
+      controls.hitTest(controls.convert(CGPoint(x: x, y: y), to: controls.superview))
+    }
+    #expect(hit(17, 17) === controls.close)
+    #expect(hit(17, 60) === controls.expand)
+    #expect(hit(17, 104) === controls.split)
+    #expect(hit(17, 38) == nil)
+    #expect(hit(1, 1) == nil)
+    #expect(hit(80, 17) == nil)
+  }
+
+  /// Confirm has no tooltip, and while the pointer is on it no control under
+  /// it shows one either, such as a split's pane header's button.
+  @Test func noTooltipShowsOverConfirm() async throws {
+    let center = TooltipCenter.shared
+    let pane = UUID()
+    defer { center.pointerLeft(pane) }
+    confirm.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
+    confirm.show(for: 5)
+    await settle { controls.close.isConfirming }
+    center.pointerMoved(over: pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
+    for _ in 0..<200 where center.current == nil {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(center.current?.text == "Pane")
+    let close = controls.close
+    close.hover.mouseEntered(with: try #require(NSEvent.enterExitEvent(
+      with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+      context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
+    #expect(close.hover.isHovered)
+    #expect(center.current == nil)
+    // The pane keeps the pointer, and its tooltip stays away.
+    center.pointerMoved(over: pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(center.current == nil)
+    // Off the pill, over the pane still, the pane's tooltip comes back.
+    close.hover.mouseExited(with: try #require(NSEvent.enterExitEvent(
+      with: .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+      context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
+    for _ in 0..<200 where center.current == nil {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(center.current?.text == "Pane")
+    #expect(center.owner?.text == "Pane")
+  }
+
+  @Test func confirmIsAPillThatTakesClicksAcrossIt() async throws {
+    confirm.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
+    confirm.show(for: 5)
+    await settle { controls.close.isConfirming }
+    let close = controls.close
+    #expect(close.frame == CGRect(x: 0, y: 0, width: close.confirmWidth, height: PeekLayout.buttonSize.height))
+    // The × (16.5 pt) and "Confirm" (51 pt on a 2× screen), 5 pt apart, 12
+    // pt from each end.
+    let text = try #require(close.face.confirmLabel).intrinsicContentSize.width
+    let glyph = try #require(
+      NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+    ).alignmentRect.width
+    #expect(close.confirmWidth == 2 * 12 + glyph + 5 + text)
+    if window.backingScaleFactor == 2 {
+      #expect(close.confirmWidth == 96.5)
+    }
+    #expect(controls.hitTest(controls.convert(CGPoint(x: 80, y: 17), to: controls.superview)) === close)
+    #expect(close.accessibilityLabel() == "Confirm close Peek")
+    #expect(!close.showsTooltip)
+    try click(close, at: CGPoint(x: 80, y: 17))
+    #expect(log.calls == ["close"])
+    confirm.growsTowardPeek = true
+    await settle { controls.growsTowardPeek }
+    #expect(close.frame.maxX == controls.bounds.maxX && close.frame.width == close.confirmWidth)
+    #expect(controls.expand.frame.maxX == controls.bounds.maxX)
+    confirm.hide()
+    await settle { !close.isConfirming }
+    #expect(close.frame == CGRect(x: controls.bounds.maxX - 34.5, y: 0, width: 34.5, height: 33.5))
+    #expect(close.showsTooltip)
   }
 }

@@ -56,13 +56,22 @@ class IconButtonView: NSControl {
   var foreground: NSColor? {
     didSet { if foreground != oldValue { updateLook() } }
   }
-  /// The tooltip, and what VoiceOver reads.
+  /// The tooltip, and what VoiceOver reads unless `accessibilityText` says
+  /// otherwise.
   var help = "" {
     didSet { if help != oldValue { updateTooltip() } }
   }
   var shortcut: [String] = [] {
     didSet { if shortcut != oldValue { updateTooltip() } }
   }
+  /// Whether `help` shows as a tooltip under the pointer. Peek's Close shows
+  /// none while it asks to confirm (migrate-window-to-appkit D15).
+  var showsTooltip = true {
+    didSet { if showsTooltip != oldValue { updateTooltip() } }
+  }
+  /// What VoiceOver reads, where it isn't the tooltip: Peek's Expand reads
+  /// "Expand Peek into a tab" under its "Expand" (D15).
+  var accessibilityText: String?
   var onClick: () -> Void = {}
   /// Whether clicks pass through the button, as SwiftUI's
   /// `allowsHitTesting(false)`, while it looks as it does.
@@ -238,8 +247,29 @@ class IconButtonView: NSControl {
     updateTooltip()
   }
 
+  /// Whether the button put away the tooltip of a control under it.
+  private var holdsTooltipsBack = false
+
   private func updateTooltip() {
-    TooltipCenter.shared.pointer(isOver: hover.isHovered, self, tooltip: Tooltip(text: help, shortcut: shortcut))
+    let center = TooltipCenter.shared
+    let tooltip = showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil
+    if hover.isHovered, tooltip == nil {
+      // A button with no tooltip shows none from a control under it either,
+      // as a pane header's button under Peek's Confirm.
+      center.pointer(isOver: false, self, tooltip: nil)
+      center.dismiss()
+      holdsTooltipsBack = true
+      return
+    }
+    if holdsTooltipsBack {
+      // And gives it back as the pointer leaves, or as it shows its own:
+      // owning the tooltip for a moment, then leaving, has the control under
+      // the pointer show its own after its delay.
+      holdsTooltipsBack = false
+      center.pointer(isOver: true, self, tooltip: Tooltip(text: help), delay: .seconds(3600))
+      center.pointer(isOver: false, self, tooltip: nil)
+    }
+    center.pointer(isOver: hover.isHovered, self, tooltip: tooltip)
   }
 
   // MARK: Clicks
@@ -294,7 +324,7 @@ class IconButtonView: NSControl {
 
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .button }
-  override func accessibilityLabel() -> String? { help }
+  override func accessibilityLabel() -> String? { accessibilityText ?? help }
   override func isAccessibilityEnabled() -> Bool { isEnabled }
   override func accessibilityChildren() -> [Any]? { [] }
 

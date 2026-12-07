@@ -233,6 +233,22 @@ page-infobar      LD  relaunched --automation rest
 page-toast        LD  with_split key_shot = ctrl,shift
 panel-switcher    LD  switcher
 popover-downloads LD  click_open clair.downloads
+[switcher-peek]
+panel-switcher-two LD incognito with_tabs 2 switcher
+panel-switcher-five LD recent_five switcher
+panel-switcher-nine LD incognito with_tabs 9 switcher
+panel-switcher-selected LD recent_five switcher 3
+panel-switcher-nopreview LD incognito with_crashed_tab switcher
+page-peek         LD  with_peek rest
+page-peek-close   LD  with_peek hover clair.peekClose
+page-peek-expand  LD  with_peek hover clair.peekExpand
+page-peek-split   LD  with_peek hover clair.peekSplit
+page-peek-confirm LD  with_peek_on field confirm
+page-peek-beside  LD  full_screen with_peek rest
+page-peek-beside-hover LD full_screen with_peek hover clair.peekExpand
+page-peek-beside-confirm LD full_screen with_peek_on field confirm
+page-peek-in-split LD with_split with_peek_in_pane rest
+page-peek-in-split-hover LD with_split with_peek_in_pane hover clair.peekClose
 [sidebar]
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
@@ -429,12 +445,15 @@ page_rect() {
 }
 
 # The frontmost window of the test copy on the screen other than the browser
-# window, such as a child panel or a popover, "x,y,w,h".
+# windows, such as a child panel or a popover, "x,y,w,h". Another browser
+# window, as the one an incognito window opened over, has the same size, and
+# may be listed before a child panel of the one in front.
 own_window_rect() {
   local pid
   pid="$(pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true)"
   [[ -n "$pid" ]] || return 0
-  "$bin/windows" "$pid" | awk -v browser="$wx,$wy,$ww,$wh" '$3 == "on" && $2 != browser { print $2; exit }'
+  "$bin/windows" "$pid" | awk -v size="$ww,$wh" '
+    $3 == "on" { split($2, f, ","); if (f[3] "," f[4] != size) { print $2; exit } }'
 }
 
 # Captures the window now, twice: what blinks is in the same phase in one of
@@ -653,11 +672,14 @@ drag_to_page() {
   away
   tree
 }
-# Holds Ctrl+Tab, which shows the tab switcher's panel, captures it, and
-# cancels it with Esc, still holding Ctrl, so the tab shown stays.
+# Holds Ctrl and presses Tab, `$1` times or once, which shows the tab
+# switcher's panel with that card selected, captures it, and cancels it with
+# Esc, still holding Ctrl, so the tab shown stays.
 switcher() {
+  local keys=(ctrldown tab) n
+  for ((n = 1; n < ${1:-1}; n++)); do keys+=(sleep:0.2 tab); done
   probe activate "sleep 0.8" >/dev/null
-  "$bin/keys" ctrldown tab sleep:6 esc ctrlup >/dev/null &
+  "$bin/keys" "${keys[@]}" sleep:6 esc ctrlup >/dev/null &
   keys_pid=$!
   sleep 1.5
   shoot
@@ -935,6 +957,114 @@ with_peek() {
   probe "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null
   away
   tree
+}
+# Opens a Peek of esc.html?`$1` from esc-links.html in the last Today tab, and
+# runs the rest of the line. A text field (field) keeps each Esc, so Close
+# shows Confirm; the second Esc closes the Peek.
+with_peek_on() {
+  load esc-links.html
+  link_spot "$1"
+  probe "click $x $y shift" "sleep 2" >/dev/null
+  away
+  tree
+  "${@:2}"
+  probe "key escape" "sleep 0.3" "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+}
+# Opens a Peek from the focused pane of the split that shows, and runs the
+# rest of the line.
+with_peek_in_pane() {
+  load colour.html
+  link_spot "peek link A"
+  probe "click $x $y shift" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+}
+# Sets x and y to a point in the page's link labelled `$1`, near its leading
+# edge, in the window's points.
+link_spot() {
+  local found
+  found="$(probe tree | awk -v label="label: '$1'" -v ox="$wx" -v oy="$wy" '
+    /Link,/ && index($0, label) && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+      frame = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", frame); split(frame, f, " ")
+      printf "%d %d\n", f[1] + 20 - ox, f[2] + f[4] / 2 - oy
+      exit
+    }')"
+  [[ -n "$found" ]] || die "$mode, $state: the page has no link labelled $1"
+  read -r x y <<<"$found"
+}
+# Close's Confirm, which shows for a second after the page keeps an Esc: the
+# accessibility elements after one Esc, and once it has gone, the pixels after
+# another, captured once.
+confirm() {
+  local rect
+  rect="$(page_rect)"
+  [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
+  {
+    probe "key escape" "sleep 0.3" tree | elements
+    IFS=, read -r x y w h <<<"$rect"
+    echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner"
+  } >"$dir/$state.tree"
+  sleep 1.5
+  probe "key escape" "sleep 0.25" >/dev/null
+  screencapture -x -R "$rect" "$dir/$state.1.png"
+  sleep 1.5
+}
+# Runs the rest of the line in the window in full screen, where the Peek's
+# buttons have room for Confirm beside them, then leaves full screen.
+full_screen() {
+  probe "key f cmd,ctrl" "sleep 2.5" >/dev/null
+  place_window
+  away
+  tree
+  "$@"
+  probe "key f cmd,ctrl" "sleep 2.5" >/dev/null
+  place_window
+  away
+  tree
+}
+# Shows four other Today rows, the split among them, then the last Today tab
+# again, so that the window's five most recent tabs are those, and runs the
+# rest of the line.
+recent_five() {
+  local row
+  tree
+  for row in "clair.tabRow 1" "clair.tabRow 2" "clair.tabRow 3" "clair.splitChip.0 2"; do
+    # shellcheck disable=SC2086 # The identifier and which of them.
+    find_spot $row
+    probe "click $x $y" "sleep 1.2" >/dev/null
+    away
+    tree
+  done
+  show_last_tab
+  "$@"
+}
+# Loads counter.html?w1 to w`$1` in as many tabs of the window, which has
+# one, and runs the rest of the line. The command bar may be open at first.
+with_tabs() {
+  local n
+  probe "key escape" "sleep 0.5" "key l cmd" "sleep 0.8" "type localhost:8765/counter.html?w1" "key return" \
+    "sleep 1.5" >/dev/null
+  for ((n = 2; n <= $1; n++)); do
+    probe "key t cmd" "sleep 1" "type localhost:8765/counter.html?w$n" "key return" "sleep 1.5" >/dev/null
+  done
+  away
+  tree
+  "${@:2}"
+}
+# Crashes the window's one tab, then shows a page in a second one, and runs
+# the rest of the line: a crashed page has no preview.
+with_crashed_tab() {
+  probe "key escape" "sleep 0.5" "key l cmd" "sleep 0.8" "type chrome://crash" "key return" "sleep 2" \
+    "key t cmd" "sleep 1" "type localhost:8765/counter.html?w2" "key return" "sleep 1.5" >/dev/null
+  away
+  tree
+  "$@"
 }
 # Runs the rest of the line in an incognito window.
 incognito() {

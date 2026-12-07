@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 // MARK: The divider (add-split-view design D3)
 
@@ -561,28 +560,5 @@ extension NSMenuItem {
     if #available(macOS 27, *) {
       preferredImageVisibility = .visible
     }
-  }
-}
-
-/// A pin's icon in the SwiftUI views that still show one, the tab switcher
-/// and the page's split drop: its favicon, a spinner while it loads without
-/// one, or a globe.
-struct PinIcon: View {
-  let icon: NSImage?
-  var isLoading = false
-  let size: CGFloat
-
-  var body: some View {
-    Group {
-      if isLoading && icon == nil {
-        ProgressView().controlSize(.small)
-      } else if let icon {
-        Image(nsImage: icon).resizable().interpolation(.high).frame(width: size, height: size)
-      } else {
-        Image(systemName: "globe").font(.system(size: size * 0.8)).foregroundStyle(.secondary)
-      }
-    }
-    .accessibilityElement()
-    .accessibilityIdentifier("clair.tabFavicon")
   }
 }
