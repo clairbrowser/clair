@@ -583,5 +583,9 @@ struct TabSwitcherContentTests {
     #expect(frames([158.0 / 210, 158.0 / 210]) == [[-0.75, 79], [79.25, 79]])
     // Shorter pages, 158 by 100 and 158 by 80 pixels.
     #expect(frames([1.58, 1.975]) == [[-108.3875, 165.9], [58.5125, 207.375]])
+    // A page with no preview beside such a page gets no room, on either side:
+    // the page with a preview takes its room first.
+    #expect(frames([1.58, nil]) == [[-4.7, 165.9], [162.2, 0]])
+    #expect(frames([nil, 1.58]) == [[-4.7, 0], [-3.7, 165.9]])
   }
 }

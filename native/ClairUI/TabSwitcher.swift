@@ -657,22 +657,27 @@ final class SwitcherPreviewView: NSView {
     }
   }
 
-  /// The pages' frames, as SwiftUI's row laid them out: each in turn is
-  /// offered an even share of the room left, a page with a preview takes
-  /// the width its preview has at the room's height if that's more, and the
-  /// row, `gap` apart, sits in the middle of `bounds`, which it can overflow.
-  /// A split's two previews, each wider than half the card, so show their
-  /// inner halves. `aspects` are the previews' widths over their heights, nil
+  /// The pages' frames, as SwiftUI's row laid them out: the page that needs
+  /// the most room first, each in turn is offered an even share of the room
+  /// left, none if there's none; a page with a preview takes the width its
+  /// preview has at the room's height if that's more. The row, `gap` apart,
+  /// sits in the middle of `bounds`, which it can overflow. A split's two
+  /// previews, each wider than half the card, so show their inner halves, and
+  /// a page with no preview beside one that takes all the room gets none, as
+  /// on `main`. `aspects` are the previews' widths over their heights, nil
   /// for a page with none.
   static func pageFrames(aspects: [CGFloat?], in bounds: CGRect) -> [CGRect] {
     guard !aspects.isEmpty else { return [] }
+    let needs = aspects.map { aspect in aspect.map { bounds.height * $0 } ?? 0 }
+    // Measured with SwiftUI: a preview's page took its room before a blank
+    // one's, whichever came first.
+    let order = needs.indices.sorted { needs[$0] > needs[$1] || (needs[$0] == needs[$1] && $0 < $1) }
     var room = bounds.width - CGFloat(aspects.count - 1) * gap
-    var widths: [CGFloat] = []
-    for (index, aspect) in aspects.enumerated() {
-      let offered = room / CGFloat(aspects.count - index)
-      let width = aspect.map { max(offered, bounds.height * $0) } ?? offered
-      widths.append(width)
-      room -= width
+    var widths = [CGFloat](repeating: 0, count: aspects.count)
+    for (done, index) in order.enumerated() {
+      let offered = max(0, room / CGFloat(aspects.count - done))
+      widths[index] = max(offered, needs[index])
+      room -= widths[index]
     }
     var x = bounds.minX + (bounds.width - widths.reduce(0, +) - CGFloat(aspects.count - 1) * gap) / 2
     return widths.map { width in

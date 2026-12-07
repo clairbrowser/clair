@@ -250,6 +250,11 @@ class IconButtonView: NSControl {
   private func updateTooltip() {
     TooltipCenter.shared.pointer(
       isOver: hover.isHovered, self, tooltip: showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil)
+    // Nor does a control under it show one while the pointer is on it, as a
+    // pane header's button under Peek's Confirm.
+    if hover.isHovered, !showsTooltip {
+      TooltipCenter.shared.dismiss()
+    }
   }
 
   // MARK: Clicks
