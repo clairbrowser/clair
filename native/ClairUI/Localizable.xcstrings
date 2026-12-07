@@ -21,6 +21,12 @@
             "state" : "translated",
             "value" : "%@\nRevenir à l’URL épinglée"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nTorna all’URL fissato"
+          }
         }
       }
     },
@@ -43,6 +49,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\nDouble-cliquez pour renommer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nFai doppio clic per rinominare"
           }
         }
       }
@@ -72,6 +84,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ sur %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ di %2$@"
           }
         }
       }
@@ -190,6 +208,34 @@
               }
             }
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg scheda"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg schede"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -251,6 +297,24 @@
           }
         },
         "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
           "variations" : {
             "plural" : {
               "one" : {
@@ -344,6 +408,24 @@
               }
             }
           }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld scheda di oggi"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld schede di oggi"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -417,6 +499,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld favoris"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld preferito"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld preferiti"
                 }
               }
             }
@@ -498,6 +598,24 @@
               }
             }
           }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld estensione"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld estensioni"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -571,6 +689,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld raccourcis"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld scorciatoia"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld scorciatoie"
                 }
               }
             }
@@ -652,6 +788,24 @@
               }
             }
           }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld voce della cronologia"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld voci della cronologia"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -729,6 +883,24 @@
               }
             }
           }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld regola per i link"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld regole per i link"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -757,6 +929,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld sur %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld di %2$lld"
           }
         }
       }
@@ -835,6 +1013,24 @@
               }
             }
           }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld scheda fissata"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld schede fissate"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -858,6 +1054,12 @@
             "state" : "translated",
             "value" : "%lld %%"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
         }
       }
     },
@@ -877,6 +1079,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld."
@@ -904,6 +1112,12 @@
             "state" : "translated",
             "value" : "0 sur 0"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 di 0"
+          }
         }
       }
     },
@@ -926,6 +1140,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 mise à jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 aggiornamento"
           }
         }
       }
@@ -950,6 +1170,12 @@
             "state" : "translated",
             "value" : "Après 12 heures"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo 12 ore"
+          }
         }
       }
     },
@@ -972,6 +1198,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Après 24 heures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo 24 ore"
           }
         }
       }
@@ -996,6 +1228,12 @@
             "state" : "translated",
             "value" : "Après 3 jours"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo 3 giorni"
+          }
         }
       }
     },
@@ -1018,6 +1256,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Après 7 jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo 7 giorni"
           }
         }
       }
@@ -1042,6 +1286,12 @@
             "state" : "translated",
             "value" : "À propos de Clair"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informazioni su Clair"
+          }
         }
       }
     },
@@ -1064,6 +1314,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À propos des profils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informazioni sui profili"
           }
         }
       }
@@ -1088,6 +1344,12 @@
             "state" : "translated",
             "value" : "Ajouter une extension"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi estensione"
+          }
         }
       }
     },
@@ -1110,6 +1372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une extension…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi estensione…"
           }
         }
       }
@@ -1134,6 +1402,12 @@
             "state" : "translated",
             "value" : "Ajouter un profil"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi profilo"
+          }
         }
       }
     },
@@ -1156,6 +1430,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une règle"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi regola"
           }
         }
       }
@@ -1180,6 +1460,12 @@
             "state" : "translated",
             "value" : "Ajouter un Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi Space"
+          }
         }
       }
     },
@@ -1202,6 +1488,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une vue fractionnée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea visualizzazione divisa"
           }
         }
       }
@@ -1226,6 +1518,12 @@
             "state" : "translated",
             "value" : "Ajouter « %@ » à Clair ?"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungere “%@” a Clair?"
+          }
         }
       }
     },
@@ -1248,6 +1546,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajout des Spaces et des onglets…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunta di Spaces e schede…"
           }
         }
       }
@@ -1272,6 +1576,12 @@
             "state" : "translated",
             "value" : "Ajout des favoris…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunta dei preferiti…"
+          }
         }
       }
     },
@@ -1294,6 +1604,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajout de l’historique…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunta della cronologia…"
           }
         }
       }
@@ -1318,6 +1634,12 @@
             "state" : "translated",
             "value" : "Ajout des icônes…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunta delle icone…"
+          }
         }
       }
     },
@@ -1340,6 +1662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paramètres avancés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avanzate"
           }
         }
       }
@@ -1364,6 +1692,12 @@
             "state" : "translated",
             "value" : "Tous les paramètres des sites…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutte le impostazioni dei siti…"
+          }
         }
       }
     },
@@ -1386,6 +1720,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autoriser l’accès"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti accesso"
           }
         }
       }
@@ -1410,6 +1750,12 @@
             "state" : "translated",
             "value" : "Autoriser le déplacement de la fenêtre depuis le haut des pages web"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti di trascinare la finestra dalla parte superiore delle pagine web"
+          }
         }
       }
     },
@@ -1432,6 +1778,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Déjà dans Clair : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Già in Clair: %@"
           }
         }
       }
@@ -1456,6 +1808,12 @@
             "state" : "translated",
             "value" : "Toujours quitter"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esci sempre"
+          }
         }
       }
     },
@@ -1478,6 +1836,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voulez-vous vraiment quitter Clair ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuoi davvero uscire da Clair?"
           }
         }
       }
@@ -1502,6 +1866,12 @@
             "state" : "translated",
             "value" : "Toujours demander"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiedi ogni volta"
+          }
         }
       }
     },
@@ -1524,6 +1894,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer automatiquement les onglets non épinglés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi automaticamente le schede non fissate"
           }
         }
       }
@@ -1548,6 +1924,12 @@
             "state" : "translated",
             "value" : "Retour"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indietro"
+          }
         }
       }
     },
@@ -1570,6 +1952,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revenir à l’URL épinglée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torna all’URL fissato"
           }
         }
       }
@@ -1594,6 +1982,12 @@
             "state" : "translated",
             "value" : "Favori"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferito"
+          }
         }
       }
     },
@@ -1616,6 +2010,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favori ajouté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunto ai preferiti"
           }
         }
       }
@@ -1640,6 +2040,12 @@
             "state" : "translated",
             "value" : "Ajouter cette page aux favoris…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi questa pagina ai preferiti…"
+          }
         }
       }
     },
@@ -1662,6 +2068,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favoris"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferiti"
           }
         }
       }
@@ -1686,6 +2098,12 @@
             "state" : "translated",
             "value" : "Caméra"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videocamera"
+          }
         }
       }
     },
@@ -1708,6 +2126,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuler"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla"
           }
         }
       }
@@ -1732,6 +2156,12 @@
             "state" : "translated",
             "value" : "Annuler le nouveau dossier"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla nuova cartella"
+          }
         }
       }
     },
@@ -1754,6 +2184,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annulé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annullato"
           }
         }
       }
@@ -1778,6 +2214,12 @@
             "state" : "translated",
             "value" : "Impossible d’ajouter un volet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aggiungere un’altra vista"
+          }
         }
       }
     },
@@ -1800,6 +2242,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer de profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia profilo"
           }
         }
       }
@@ -1824,6 +2272,12 @@
             "state" : "translated",
             "value" : "Modifier l’icône du Space…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia icona dello Space…"
+          }
         }
       }
     },
@@ -1846,6 +2300,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher des mises à jour…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla aggiornamenti…"
           }
         }
       }
@@ -1870,6 +2330,12 @@
             "state" : "translated",
             "value" : "Choisissez un fichier .zip ou faites-le glisser ici"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un file .zip o trascinalo qui"
+          }
         }
       }
     },
@@ -1892,6 +2358,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez Autoriser lorsque votre Mac demande à laisser Clair utiliser « Dia Safe Storage » de votre trousseau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli Consenti quando il Mac chiede di lasciare che Clair usi “Dia Safe Storage” dal tuo portachiavi."
           }
         }
       }
@@ -1916,6 +2388,12 @@
             "state" : "translated",
             "value" : "Choisissez Fichier › Exporter les données de navigation vers un fichier…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli File › Esporta dati di navigazione su file…"
+          }
         }
       }
     },
@@ -1938,6 +2416,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir un fichier…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli file…"
           }
         }
       }
@@ -1962,6 +2446,12 @@
             "state" : "translated",
             "value" : "Choisir un Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli uno Space"
+          }
         }
       }
     },
@@ -1984,6 +2474,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez un Space pour chaque règle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli uno Space per ogni regola."
           }
         }
       }
@@ -2008,6 +2504,12 @@
             "state" : "translated",
             "value" : "Choisir une icône"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un’icona"
+          }
         }
       }
     },
@@ -2030,6 +2532,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez le fichier .zip exporté par Safari, ou le dossier obtenu en le décompressant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli il file .zip esportato da Safari o la cartella che ottieni decomprimendolo."
           }
         }
       }
@@ -2054,6 +2562,12 @@
             "state" : "translated",
             "value" : "Choisir où les liens s’ouvrent dans Clair"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli dove si aprono i link in Clair"
+          }
         }
       }
     },
@@ -2076,6 +2590,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteur Chromium version %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione del motore Chromium %@"
           }
         }
       }
@@ -2100,6 +2620,12 @@
             "state" : "translated",
             "value" : "Clair %@ est prêt"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair %@ è pronto"
+          }
         }
       }
     },
@@ -2122,6 +2648,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair n’a pas pu rechercher des mises à jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair non è riuscito a controllare gli aggiornamenti"
           }
         }
       }
@@ -2146,6 +2678,12 @@
             "state" : "translated",
             "value" : "Clair n’a pas pu importer vos données depuis %@. Réessayez."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair non è riuscito a importare i tuoi dati da %@. Riprova."
+          }
         }
       }
     },
@@ -2169,6 +2707,12 @@
             "state" : "translated",
             "value" : "Clair n’a pas de barre de favoris : il déplace donc les favoris qui y sont enregistrés ou importés dans le menu Favoris."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair non ha una barra dei preferiti, quindi sposta nel menu Preferiti i preferiti salvati o importati lì."
+          }
         }
       }
     },
@@ -2191,6 +2735,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair ne synchronise pas les profils entre ordinateurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair non sincronizza i profili tra computer."
           }
         }
       }
@@ -2221,6 +2771,12 @@
             "state" : "translated",
             "value" : "Clair existe grâce au projet open source [Chromium](%1$@), aux [logiciels open source](%2$@) de Chromium et à d’autres logiciels open source."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair esiste grazie al progetto open source [Chromium](%1$@), al [software open source](%2$@) di Chromium e ad altro software open source."
+          }
         }
       }
     },
@@ -2243,6 +2799,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair est à jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair è aggiornato"
           }
         }
       }
@@ -2267,6 +2829,12 @@
             "state" : "translated",
             "value" : "Clair est votre navigateur par défaut."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair è il tuo browser predefinito."
+          }
         }
       }
     },
@@ -2289,6 +2857,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair n’est pas votre navigateur par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair non è il tuo browser predefinito."
           }
         }
       }
@@ -2313,6 +2887,12 @@
             "state" : "translated",
             "value" : "Effacer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svuota"
+          }
         }
       }
     },
@@ -2335,6 +2915,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer les données de navigation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina dati di navigazione"
           }
         }
       }
@@ -2359,6 +2945,12 @@
             "state" : "translated",
             "value" : "Effacer les onglets non épinglés"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi schede non fissate"
+          }
         }
       }
     },
@@ -2382,6 +2974,12 @@
             "state" : "translated",
             "value" : "Effacer les onglets non épinglés"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi schede non fissate"
+          }
         }
       }
     },
@@ -2401,6 +2999,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clic"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clic"
@@ -2428,6 +3032,12 @@
             "state" : "translated",
             "value" : "Cliquez sur Télécharger et enregistrez le fichier."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai clic su Scarica e salva il file."
+          }
         }
       }
     },
@@ -2450,6 +3060,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi"
           }
         }
       }
@@ -2474,6 +3090,12 @@
             "state" : "translated",
             "value" : "Fermer Peek"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi Peek"
+          }
         }
       }
     },
@@ -2496,6 +3118,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer le volet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi vista"
           }
         }
       }
@@ -2520,6 +3148,12 @@
             "state" : "translated",
             "value" : "Fermer l’onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi scheda"
+          }
         }
       }
     },
@@ -2542,6 +3176,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer les onglets en dessous"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi le schede in basso"
           }
         }
       }
@@ -2566,6 +3206,12 @@
             "state" : "translated",
             "value" : "Fermer ce dossier"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi questa cartella"
+          }
         }
       }
     },
@@ -2588,6 +3234,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer cet onglet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi questa scheda"
           }
         }
       }
@@ -2612,6 +3264,12 @@
             "state" : "translated",
             "value" : "Fermer et garder épinglé"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi e mantieni fissata"
+          }
         }
       }
     },
@@ -2634,6 +3292,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer l’onglet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi scheda"
           }
         }
       }
@@ -2658,6 +3322,12 @@
             "state" : "translated",
             "value" : "Fermé"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiusa"
+          }
         }
       }
     },
@@ -2680,6 +3350,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermé, avec des onglets ouverts"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiusa, con schede aperte"
           }
         }
       }
@@ -2704,6 +3380,12 @@
             "state" : "translated",
             "value" : "Réduire les onglets épinglés"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimi schede fissate"
+          }
         }
       }
     },
@@ -2726,6 +3408,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confirmer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma"
           }
         }
       }
@@ -2750,6 +3438,12 @@
             "state" : "translated",
             "value" : "Confirmer la fermeture de Peek"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma la chiusura di Peek"
+          }
         }
       }
     },
@@ -2772,6 +3466,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua"
           }
         }
       }
@@ -2796,6 +3496,12 @@
             "state" : "translated",
             "value" : "URL actuelle copiée"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL corrente copiato"
+          }
         }
       }
     },
@@ -2818,6 +3524,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lien copié"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copiato"
           }
         }
       }
@@ -2842,6 +3554,12 @@
             "state" : "translated",
             "value" : "Copier le lien"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia link"
+          }
         }
       }
     },
@@ -2864,6 +3582,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copier l’URL de la page"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia URL della pagina"
           }
         }
       }
@@ -2888,6 +3612,12 @@
             "state" : "translated",
             "value" : "Copier l’URL"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia URL"
+          }
         }
       }
     },
@@ -2910,6 +3640,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Créer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea"
           }
         }
       }
@@ -2934,6 +3670,12 @@
             "state" : "translated",
             "value" : "Créer un profil"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea profilo"
+          }
         }
       }
     },
@@ -2956,6 +3698,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Créer le Space"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea Space"
           }
         }
       }
@@ -2980,6 +3728,12 @@
             "state" : "translated",
             "value" : "Créer un Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea uno Space"
+          }
         }
       }
     },
@@ -3002,6 +3756,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Créer un profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un nuovo profilo"
           }
         }
       }
@@ -3026,6 +3786,12 @@
             "state" : "translated",
             "value" : "Création des profils…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione dei profili…"
+          }
         }
       }
     },
@@ -3048,6 +3814,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Navigateur par défaut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser predefinito"
           }
         }
       }
@@ -3072,6 +3844,12 @@
             "state" : "translated",
             "value" : "Supprimer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina"
+          }
         }
       }
     },
@@ -3094,6 +3872,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer le dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina cartella"
           }
         }
       }
@@ -3118,6 +3902,12 @@
             "state" : "translated",
             "value" : "Supprimer le Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina Space"
+          }
         }
       }
     },
@@ -3140,6 +3930,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer la suggestion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi suggerimento"
           }
         }
       }
@@ -3164,6 +3960,12 @@
             "state" : "translated",
             "value" : "Supprimer le Space « %@ » ?"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminare lo Space “%@”?"
+          }
         }
       }
     },
@@ -3187,6 +3989,12 @@
             "state" : "translated",
             "value" : "Supprimer ce profil"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina questo profilo"
+          }
         }
       }
     },
@@ -3209,6 +4017,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer votre dossier « %@ » ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminare la tua cartella “%@”?"
           }
         }
       }
@@ -3407,6 +4221,54 @@
               }
             }
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminandolo chiudi %1$#@tabs@ e rimuovi %2$#@folders@."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "la sua cartella"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "le sue %arg cartelle"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "la sua scheda"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "le sue %arg schede"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3480,6 +4342,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "En le supprimant, vous fermez ses %lld onglets."
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Eliminandolo chiudi la sua scheda."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Eliminandolo chiudi le sue %lld schede."
                 }
               }
             }
@@ -3561,6 +4441,24 @@
               }
             }
           }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Eliminandolo rimuovi la sua cartella."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Eliminandolo rimuovi le sue %lld cartelle."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3583,6 +4481,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En supprimant ce dossier, vous supprimez les onglets qu’il contient."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando questa cartella rimuovi le schede che contiene."
           }
         }
       }
@@ -3607,6 +4511,12 @@
             "state" : "translated",
             "value" : "La suppression de « %@ » efface définitivement les cookies, l’historique, les préférences et les identifiants de ce profil. Pour continuer, saisissez le nom de ce profil :"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’eliminazione di “%@” rimuove definitivamente i cookie, la cronologia, le preferenze e i dati di accesso di questo profilo. Per continuare, digita il nome di questo profilo:"
+          }
         }
       }
     },
@@ -3629,6 +4539,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ignorer les modifications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignora modifiche"
           }
         }
       }
@@ -3653,6 +4569,12 @@
             "state" : "translated",
             "value" : "Ignorer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi"
+          }
         }
       }
     },
@@ -3675,6 +4597,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Domaine ou URL"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dominio o URL"
           }
         }
       }
@@ -3699,6 +4627,12 @@
             "state" : "translated",
             "value" : "OK"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine"
+          }
         }
       }
     },
@@ -3721,6 +4655,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emplacement des téléchargements"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posizione dei download"
           }
         }
       }
@@ -3745,6 +4685,12 @@
             "state" : "translated",
             "value" : "Téléchargement en cours…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download in corso…"
+          }
         }
       }
     },
@@ -3767,6 +4713,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargements"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
           }
         }
       }
@@ -3798,6 +4750,12 @@
             "state" : "translated",
             "value" : "Nouveaux"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovi"
+          }
         }
       }
     },
@@ -3820,6 +4778,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glissez pour ajouter des raccourcis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina per aggiungere scorciatoie"
           }
         }
       }
@@ -3844,6 +4808,12 @@
             "state" : "translated",
             "value" : "Dupliquer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplica"
+          }
         }
       }
     },
@@ -3863,6 +4833,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESC"
@@ -3890,6 +4866,12 @@
             "state" : "translated",
             "value" : "Chaque profil a ses propres données de navigation : votre Space « %@ » peut donc sembler un peu différent ! Par exemple, certains sites web peuvent vous déconnecter, ou vous devez peut-être réinstaller une extension. Ses onglets se rechargent. Cette action est irréversible."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni profilo ha i propri dati di navigazione, quindi il tuo Space “%@” potrebbe apparire un po’ diverso! Ad esempio, alcuni siti web potrebbero farti uscire dall’account, oppure potresti dover reinstallare un’estensione. Le sue schede si ricaricano. Non puoi annullare questa azione."
+          }
         }
       }
     },
@@ -3912,6 +4894,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chaque combinaison de domaine ou d’URL et d’option de correspondance ne peut apparaître qu’une fois."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni combinazione di dominio o URL e opzione di corrispondenza può comparire una sola volta."
           }
         }
       }
@@ -3936,6 +4924,12 @@
             "state" : "translated",
             "value" : "Modifier le favori"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica preferito"
+          }
         }
       }
     },
@@ -3958,6 +4952,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier le favori…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica preferito…"
           }
         }
       }
@@ -3982,6 +4982,12 @@
             "state" : "translated",
             "value" : "Modifier la page épinglée"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica pagina fissata"
+          }
         }
       }
     },
@@ -4004,6 +5010,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier l’URL épinglée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica URL fissato"
           }
         }
       }
@@ -4028,6 +5040,12 @@
             "state" : "translated",
             "value" : "Modifier…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica…"
+          }
         }
       }
     },
@@ -4050,6 +5068,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saisissez une URL…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digita un URL…"
           }
         }
       }
@@ -4074,6 +5098,12 @@
             "state" : "translated",
             "value" : "Saisissez un domaine ou une URL valide."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci un dominio o un URL valido."
+          }
         }
       }
     },
@@ -4096,6 +5126,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrandir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espandi"
           }
         }
       }
@@ -4120,6 +5156,12 @@
             "state" : "translated",
             "value" : "Ouvrir Peek dans un onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Peek in una scheda"
+          }
         }
       }
     },
@@ -4142,6 +5184,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Développer les onglets épinglés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espandi schede fissate"
           }
         }
       }
@@ -4166,6 +5214,12 @@
             "state" : "translated",
             "value" : "Extensions"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estensioni"
+          }
         }
       }
     },
@@ -4188,6 +5242,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échec"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non riuscito"
           }
         }
       }
@@ -4212,6 +5272,12 @@
             "state" : "translated",
             "value" : "Raccourcis"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorciatoie"
+          }
         }
       }
     },
@@ -4234,6 +5300,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les raccourcis gardent vos sites et apps les plus utilisés à portée de main"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le scorciatoie tengono a portata di mano i siti e le app che usi di più"
           }
         }
       }
@@ -4258,6 +5330,12 @@
             "state" : "translated",
             "value" : "Rechercher"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trova"
+          }
         }
       }
     },
@@ -4280,6 +5358,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella"
           }
         }
       }
@@ -4304,6 +5388,12 @@
             "state" : "translated",
             "value" : "Titre du dossier"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titolo della cartella"
+          }
         }
       }
     },
@@ -4326,6 +5416,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dossier déplacé vers %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella spostata in %@"
           }
         }
       }
@@ -4350,6 +5446,12 @@
             "state" : "translated",
             "value" : "Général"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generali"
+          }
         }
       }
     },
@@ -4372,6 +5474,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indietro"
           }
         }
       }
@@ -4396,6 +5504,12 @@
             "state" : "translated",
             "value" : "Avancer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avanti"
+          }
         }
       }
     },
@@ -4418,6 +5532,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À noter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota"
           }
         }
       }
@@ -4442,6 +5562,12 @@
             "state" : "translated",
             "value" : "Masquer la barre latérale"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi barra laterale"
+          }
         }
       }
     },
@@ -4464,6 +5590,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer la barre d’outils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi barra degli strumenti"
           }
         }
       }
@@ -4488,6 +5620,12 @@
             "state" : "translated",
             "value" : "Masquer la barre latérale"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi barra laterale"
+          }
         }
       }
     },
@@ -4510,6 +5648,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cronologia"
           }
         }
       }
@@ -4534,6 +5678,12 @@
             "state" : "translated",
             "value" : "Accueil"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
         }
       }
     },
@@ -4556,6 +5706,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Icône"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icona"
           }
         }
       }
@@ -4580,6 +5736,12 @@
             "state" : "translated",
             "value" : "Importer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa"
+          }
         }
       }
     },
@@ -4602,6 +5764,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importation terminée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importazione completata"
           }
         }
       }
@@ -4626,6 +5794,12 @@
             "state" : "translated",
             "value" : "Échec de l’importation"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importazione non riuscita"
+          }
         }
       }
     },
@@ -4648,6 +5822,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importez tout ce qu’il vous faut depuis votre ancien navigateur pour démarrer du bon pied avec Clair."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa tutto ciò che ti serve dal tuo vecchio browser per partire subito con Clair."
           }
         }
       }
@@ -4672,6 +5852,12 @@
             "state" : "translated",
             "value" : "Importer depuis %@"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa da %@"
+          }
         }
       }
     },
@@ -4694,6 +5880,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importer depuis un autre navigateur…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa da un altro browser…"
           }
         }
       }
@@ -4718,6 +5910,12 @@
             "state" : "translated",
             "value" : "Importer depuis votre ancien navigateur"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa dal tuo vecchio browser"
+          }
         }
       }
     },
@@ -4740,6 +5938,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importer vos extensions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa le tue estensioni"
           }
         }
       }
@@ -4764,6 +5968,12 @@
             "state" : "translated",
             "value" : "Importé"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importato"
+          }
         }
       }
     },
@@ -4786,6 +5996,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importation de vos données depuis %@…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importazione dei tuoi dati da %@…"
           }
         }
       }
@@ -4810,6 +6026,12 @@
             "state" : "translated",
             "value" : "Importation…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importazione…"
+          }
         }
       }
     },
@@ -4832,6 +6054,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Navigation privée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incognito"
           }
         }
       }
@@ -4856,6 +6084,12 @@
             "state" : "translated",
             "value" : "Installation des extensions…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installazione delle estensioni…"
+          }
         }
       }
     },
@@ -4878,6 +6112,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elle peut :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Può:"
           }
         }
       }
@@ -4902,6 +6142,12 @@
             "state" : "translated",
             "value" : "Conserver"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva"
+          }
         }
       }
     },
@@ -4924,6 +6170,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Faites court et simple !"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meglio breve e semplice!"
           }
         }
       }
@@ -4948,6 +6200,12 @@
             "state" : "translated",
             "value" : "Plus tard"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più tardi"
+          }
         }
       }
     },
@@ -4971,6 +6229,12 @@
             "state" : "translated",
             "value" : "Règles de liens"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regole per i link"
+          }
         }
       }
     },
@@ -4993,6 +6257,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Règles de liens…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regole per i link…"
           }
         }
       }
@@ -5024,6 +6294,12 @@
             "state" : "translated",
             "value" : "Ouvrir"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri"
+          }
         }
       }
     },
@@ -5046,6 +6322,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les règles de liens nécessitent plusieurs Spaces. Ajoutez un autre Space pour commencer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le regole per i link funzionano con più di uno Space. Aggiungi un altro Space per iniziare."
           }
         }
       }
@@ -5070,6 +6352,12 @@
             "state" : "translated",
             "value" : "Liens"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
+          }
         }
       }
     },
@@ -5092,6 +6380,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Position"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posizione"
           }
         }
       }
@@ -5116,6 +6410,12 @@
             "state" : "translated",
             "value" : "Barre d’adresse"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra degli indirizzi"
+          }
         }
       }
     },
@@ -5138,6 +6438,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verrouiller la barre latérale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantieni visibile la barra laterale"
           }
         }
       }
@@ -5162,6 +6468,12 @@
             "state" : "translated",
             "value" : "Utiliser par défaut"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imposta come predefinito"
+          }
         }
       }
     },
@@ -5184,6 +6496,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gestionnaire de favoris"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestione preferiti"
           }
         }
       }
@@ -5208,6 +6526,12 @@
             "state" : "translated",
             "value" : "Gérer les extensions…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestisci estensioni…"
+          }
         }
       }
     },
@@ -5230,6 +6554,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gérer les Spaces"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestisci Spaces"
           }
         }
       }
@@ -5254,6 +6584,12 @@
             "state" : "translated",
             "value" : "Gérer les Spaces…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestisci Spaces…"
+          }
         }
       }
     },
@@ -5276,6 +6612,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correspondance"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza"
           }
         }
       }
@@ -5300,6 +6642,12 @@
             "state" : "translated",
             "value" : "Micro"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfono"
+          }
         }
       }
     },
@@ -5322,6 +6670,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altro"
           }
         }
       }
@@ -5346,6 +6700,12 @@
             "state" : "translated",
             "value" : "Plus de paramètres…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altre impostazioni…"
+          }
         }
       }
     },
@@ -5368,6 +6728,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plus d’options"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altre opzioni"
           }
         }
       }
@@ -5392,6 +6758,12 @@
             "state" : "translated",
             "value" : "Déplacer vers la gauche"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta a sinistra"
+          }
         }
       }
     },
@@ -5414,6 +6786,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Déplacer vers la droite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta a destra"
           }
         }
       }
@@ -5438,6 +6816,12 @@
             "state" : "translated",
             "value" : "Déplacer vers le Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta nello Space"
+          }
         }
       }
     },
@@ -5460,6 +6844,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couper le son"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattiva audio"
           }
         }
       }
@@ -5484,6 +6874,12 @@
             "state" : "translated",
             "value" : "Couper le son de cet onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattiva l’audio di questa scheda"
+          }
         }
       }
     },
@@ -5506,6 +6902,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome"
           }
         }
       }
@@ -5530,6 +6932,12 @@
             "state" : "translated",
             "value" : "Nouveau"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo"
+          }
         }
       }
     },
@@ -5552,6 +6960,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nouvelle version de Clair disponible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova versione di Clair disponibile"
           }
         }
       }
@@ -5576,6 +6990,12 @@
             "state" : "translated",
             "value" : "Nouveau dossier"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova cartella"
+          }
         }
       }
     },
@@ -5598,6 +7018,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nouveau dossier…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova cartella…"
           }
         }
       }
@@ -5622,6 +7048,12 @@
             "state" : "translated",
             "value" : "Nouveau profil…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo profilo…"
+          }
         }
       }
     },
@@ -5644,6 +7076,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nouveau Space"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo Space"
           }
         }
       }
@@ -5668,6 +7106,12 @@
             "state" : "translated",
             "value" : "Nouveau Space…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo Space…"
+          }
         }
       }
     },
@@ -5690,6 +7134,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nouvel onglet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova scheda"
           }
         }
       }
@@ -5714,6 +7164,12 @@
             "state" : "translated",
             "value" : "Nom du nouveau dossier…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome della nuova cartella…"
+          }
         }
       }
     },
@@ -5736,6 +7192,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélectionner le Space suivant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona Space successivo"
           }
         }
       }
@@ -5760,6 +7222,12 @@
             "state" : "translated",
             "value" : "Sélectionner l’onglet suivant"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona scheda successiva"
+          }
         }
       }
     },
@@ -5782,6 +7250,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Résultat suivant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultato successivo"
           }
         }
       }
@@ -5806,6 +7280,12 @@
             "state" : "translated",
             "value" : "Aucune règle de liens pour l’instant"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessuna regola per i link"
+          }
         }
       }
     },
@@ -5828,6 +7308,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun téléchargement récent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun download recente"
           }
         }
       }
@@ -5852,6 +7338,12 @@
             "state" : "translated",
             "value" : "Remarque : cela ne concerne que les raccourcis et les onglets épinglés"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota: riguarda solo le scorciatoie e le schede fissate"
+          }
         }
       }
     },
@@ -5875,6 +7367,12 @@
             "state" : "translated",
             "value" : "Notifications"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifiche"
+          }
         }
       }
     },
@@ -5894,6 +7392,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
@@ -5921,6 +7425,12 @@
             "state" : "translated",
             "value" : "Jamais"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mai"
+          }
         }
       }
     },
@@ -5943,6 +7453,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvert"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperta"
           }
         }
       }
@@ -5967,6 +7483,12 @@
             "state" : "translated",
             "value" : "Ouvrir %@ dans Peek"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri %@ in Peek"
+          }
         }
       }
     },
@@ -5989,6 +7511,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir %@ en vue fractionnée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri %@ in visualizzazione divisa"
           }
         }
       }
@@ -6013,6 +7541,12 @@
             "state" : "translated",
             "value" : "Ouvrir le lien en vue fractionnée"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri link in visualizzazione divisa"
+          }
         }
       }
     },
@@ -6035,6 +7569,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir la barre d’adresse"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri barra degli indirizzi"
           }
         }
       }
@@ -6059,6 +7599,12 @@
             "state" : "translated",
             "value" : "Ouvrir Peek en vue fractionnée"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Peek in visualizzazione divisa"
+          }
         }
       }
     },
@@ -6081,6 +7627,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrez Safari et suivez ces étapes pour importer vos favoris et votre historique."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Safari e segui questi passaggi per importare i preferiti e la cronologia."
           }
         }
       }
@@ -6105,6 +7657,12 @@
             "state" : "translated",
             "value" : "Ouvrez Safari."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Safari."
+          }
         }
       }
     },
@@ -6127,6 +7685,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir une fenêtre Peek lors d’un clic sur un lien vers un autre site"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri una finestra Peek quando fai clic su link ad altri siti"
           }
         }
       }
@@ -6151,6 +7715,12 @@
             "state" : "translated",
             "value" : "Ouvrir une fenêtre Peek lors d’un clic sur un lien en maintenant Maj"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri una finestra Peek quando fai clic su link tenendo premuto Maiusc"
+          }
         }
       }
     },
@@ -6173,6 +7743,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir en vue fractionnée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in visualizzazione divisa"
           }
         }
       }
@@ -6197,6 +7773,12 @@
             "state" : "translated",
             "value" : "Ouverte dans une autre fenêtre"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperta in un’altra finestra"
+          }
         }
       }
     },
@@ -6219,6 +7801,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autre…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altra…"
           }
         }
       }
@@ -6243,6 +7831,12 @@
             "state" : "translated",
             "value" : "Page"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina"
+          }
         }
       }
     },
@@ -6265,6 +7859,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Barre d’outils du volet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra degli strumenti della vista"
           }
         }
       }
@@ -6289,6 +7889,12 @@
             "state" : "translated",
             "value" : "Suspendu"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In pausa"
+          }
         }
       }
     },
@@ -6308,6 +7914,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek"
@@ -6335,6 +7947,12 @@
             "state" : "translated",
             "value" : "Peek affiche l’aperçu d’un lien sans ouvrir de nouvel onglet. C’est idéal pour jeter un coup d’œil à un lien reçu par e-mail ou trouvé dans un article."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek mostra l’anteprima di un link senza aprire una nuova scheda. È perfetto per dare un’occhiata veloce a un link in un’email o in un articolo."
+          }
         }
       }
     },
@@ -6357,6 +7975,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Barre d’outils de Peek"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra degli strumenti di Peek"
           }
         }
       }
@@ -6381,6 +8005,12 @@
             "state" : "translated",
             "value" : "Peek : %@"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek: %@"
+          }
         }
       }
     },
@@ -6403,6 +8033,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personnel"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personale"
           }
         }
       }
@@ -6427,6 +8063,12 @@
             "state" : "translated",
             "value" : "Choisissez les extensions à installer. Vous pouvez en ajouter d’autres plus tard depuis le Chrome Web Store."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli le estensioni da installare. Puoi aggiungerne altre in seguito dal Chrome Web Store."
+          }
         }
       }
     },
@@ -6449,6 +8091,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Épingler"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fissa"
           }
         }
       }
@@ -6473,6 +8121,12 @@
             "state" : "translated",
             "value" : "Épingler l’onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fissa scheda"
+          }
         }
       }
     },
@@ -6495,6 +8149,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Épingler aux raccourcis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fissa nelle scorciatoie"
           }
         }
       }
@@ -6519,6 +8179,12 @@
             "state" : "translated",
             "value" : "Onglets épinglés"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schede fissate"
+          }
         }
       }
     },
@@ -6541,6 +8207,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélectionner le Space précédent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona Space precedente"
           }
         }
       }
@@ -6565,6 +8237,12 @@
             "state" : "translated",
             "value" : "Sélectionner l’onglet précédent"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona scheda precedente"
+          }
         }
       }
     },
@@ -6587,6 +8265,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Résultat précédent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultato precedente"
           }
         }
       }
@@ -6611,6 +8295,12 @@
             "state" : "translated",
             "value" : "Confidentialité et sécurité"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy e sicurezza"
+          }
         }
       }
     },
@@ -6633,6 +8323,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profilo"
           }
         }
       }
@@ -6657,6 +8353,12 @@
             "state" : "translated",
             "value" : "Profils"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili"
+          }
         }
       }
     },
@@ -6679,6 +8381,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les profils séparent vos données d’un Space à l’autre : historique, identifiants, cookies et extensions. Vous pouvez utiliser un même profil dans un ou plusieurs Spaces."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I profili tengono separati i tuoi dati tra gli Spaces: cronologia, dati di accesso, cookie ed estensioni. Puoi usare lo stesso profilo in uno o più Spaces."
           }
         }
       }
@@ -6703,6 +8411,12 @@
             "state" : "translated",
             "value" : "Les profils séparent l’historique, les identifiants, les cookies et les extensions d’un Space de ceux des autres profils."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I profili tengono la cronologia, i dati di accesso, i cookie e le estensioni di uno Space separati da quelli degli altri profili."
+          }
         }
       }
     },
@@ -6725,6 +8439,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les profils séparent vraiment vos Spaces : chacun a son historique, ses identifiants, ses extensions et ses autres données de navigation. Fini de jongler entre comptes professionnels et personnels !"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I profili separano davvero i tuoi Spaces: ognuno ha la propria cronologia, i propri dati di accesso, le proprie estensioni e altri dati di navigazione. Basta passare di continuo dagli account di lavoro a quelli personali!"
           }
         }
       }
@@ -6749,6 +8469,12 @@
             "state" : "translated",
             "value" : "Quitter"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esci"
+          }
         }
       }
     },
@@ -6771,6 +8497,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitter %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esci da %@"
           }
         }
       }
@@ -6795,6 +8527,12 @@
             "state" : "translated",
             "value" : "Quittez %@ pour importer ses données."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esci da %@ per importarne i dati."
+          }
         }
       }
     },
@@ -6817,6 +8555,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lecture des données de %@…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lettura dei dati di %@…"
           }
         }
       }
@@ -6841,6 +8585,12 @@
             "state" : "translated",
             "value" : "Actualiser"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricarica"
+          }
         }
       }
     },
@@ -6863,6 +8613,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualiser cette page"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricarica questa pagina"
           }
         }
       }
@@ -6887,6 +8643,12 @@
             "state" : "translated",
             "value" : "Supprimer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi"
+          }
         }
       }
     },
@@ -6909,6 +8671,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer l’extension"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi estensione"
           }
         }
       }
@@ -6933,6 +8701,12 @@
             "state" : "translated",
             "value" : "Supprimer le raccourci"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi scorciatoia"
+          }
         }
       }
     },
@@ -6955,6 +8729,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer la règle de liens"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi regola per i link"
           }
         }
       }
@@ -6979,6 +8759,12 @@
             "state" : "translated",
             "value" : "Retirer l’épingle"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacca"
+          }
         }
       }
     },
@@ -7001,6 +8787,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer le profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi profilo"
           }
         }
       }
@@ -7025,6 +8817,12 @@
             "state" : "translated",
             "value" : "Supprimer le Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina Space"
+          }
         }
       }
     },
@@ -7047,6 +8845,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer l’icône du Space"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi icona dello Space"
           }
         }
       }
@@ -7071,6 +8875,12 @@
             "state" : "translated",
             "value" : "Supprimer « %@ » de Clair ?"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere “%@” da Clair?"
+          }
         }
       }
     },
@@ -7093,6 +8903,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina"
           }
         }
       }
@@ -7117,6 +8933,12 @@
             "state" : "translated",
             "value" : "Renommer le profil"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina profilo"
+          }
         }
       }
     },
@@ -7139,6 +8961,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer le Space"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina Space"
           }
         }
       }
@@ -7163,6 +8991,12 @@
             "state" : "translated",
             "value" : "Renommer le Space…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina Space…"
+          }
         }
       }
     },
@@ -7185,6 +9019,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer l’onglet…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina scheda…"
           }
         }
       }
@@ -7209,6 +9049,12 @@
             "state" : "translated",
             "value" : "Renommer votre profil"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina il tuo profilo"
+          }
         }
       }
     },
@@ -7231,6 +9077,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina…"
           }
         }
       }
@@ -7255,6 +9107,12 @@
             "state" : "translated",
             "value" : "Remplacer l’URL épinglée par l’URL actuelle"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisci l’URL fissato con quello corrente"
+          }
         }
       }
     },
@@ -7277,6 +9135,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relancez Clair pour terminer la mise à jour. Vos fenêtres et vos onglets se rouvrent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riavvia Clair per terminare l’aggiornamento. Le finestre e le schede si riaprono."
           }
         }
       }
@@ -7301,6 +9165,12 @@
             "state" : "translated",
             "value" : "Relancer et mettre à jour"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riavvia e aggiorna"
+          }
         }
       }
     },
@@ -7323,6 +9193,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réessayer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprova"
           }
         }
       }
@@ -7347,6 +9223,12 @@
             "state" : "translated",
             "value" : "Enregistrer"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva"
+          }
         }
       }
     },
@@ -7369,6 +9251,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partage d’écran"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condivisione schermo"
           }
         }
       }
@@ -7393,6 +9281,12 @@
             "state" : "translated",
             "value" : "Rechercher sur %@"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca su %@"
+          }
         }
       }
     },
@@ -7415,6 +9309,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteur de recherche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motore di ricerca"
           }
         }
       }
@@ -7439,6 +9339,12 @@
             "state" : "translated",
             "value" : "Rechercher ou saisir une URL…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca o digita un URL…"
+          }
         }
       }
     },
@@ -7461,6 +9367,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recherche, confidentialité et plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca, privacy e altro"
           }
         }
       }
@@ -7485,6 +9397,12 @@
             "state" : "translated",
             "value" : "Rechercher…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca…"
+          }
         }
       }
     },
@@ -7507,6 +9425,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir les nouveautés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scopri le novità"
           }
         }
       }
@@ -7531,6 +9455,12 @@
             "state" : "translated",
             "value" : "Sélectionner"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona"
+          }
         }
       }
     },
@@ -7553,6 +9483,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélectionnez les profils à importer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona i profili da importare."
           }
         }
       }
@@ -7577,6 +9513,12 @@
             "state" : "translated",
             "value" : "Sélectionnez « Autoriser l’accès » pour permettre à Clair d’accéder à vos données %@."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona “Consenti accesso” per permettere a Clair di accedere ai tuoi dati di %@."
+          }
         }
       }
     },
@@ -7599,6 +9541,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séparer les onglets"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separa visualizzazioni"
           }
         }
       }
@@ -7623,6 +9571,12 @@
             "state" : "translated",
             "value" : "Séparez vos onglets : vie personnelle, travail, projets et plus encore."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separa le tue schede per vita privata, lavoro, progetti e altro."
+          }
         }
       }
     },
@@ -7645,6 +9599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Définir le profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imposta profilo"
           }
         }
       }
@@ -7669,6 +9629,12 @@
             "state" : "translated",
             "value" : "Paramètres…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostazioni…"
+          }
         }
       }
     },
@@ -7691,6 +9657,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partager"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condividi"
           }
         }
       }
@@ -7715,6 +9687,12 @@
             "state" : "translated",
             "value" : "Afficher tous les téléchargements"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra tutti i download"
+          }
         }
       }
     },
@@ -7737,6 +9715,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher la barre latérale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra barra laterale"
           }
         }
       }
@@ -7761,6 +9745,12 @@
             "state" : "translated",
             "value" : "Afficher la barre d’outils"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra barra degli strumenti"
+          }
         }
       }
     },
@@ -7783,6 +9773,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher en barre d’outils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra come barra degli strumenti"
           }
         }
       }
@@ -7807,6 +9803,12 @@
             "state" : "translated",
             "value" : "Afficher dans le Finder"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra nel Finder"
+          }
         }
       }
     },
@@ -7829,6 +9831,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher la barre latérale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra barra laterale"
           }
         }
       }
@@ -7853,6 +9861,12 @@
             "state" : "translated",
             "value" : "Barre latérale"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra laterale"
+          }
         }
       }
     },
@@ -7875,6 +9889,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Centre de contrôle du site"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centro di controllo del sito"
           }
         }
       }
@@ -7899,6 +9919,12 @@
             "state" : "translated",
             "value" : "Infos sur le site"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informazioni sul sito"
+          }
         }
       }
     },
@@ -7921,6 +9947,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site non sécurisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il sito non è sicuro"
           }
         }
       }
@@ -7945,6 +9977,12 @@
             "state" : "translated",
             "value" : "Une erreur s’est produite lors de l’affichage de cette page."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si è verificato un problema durante la visualizzazione di questa pagina."
+          }
         }
       }
     },
@@ -7964,6 +10002,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space"
@@ -7991,6 +10035,12 @@
             "state" : "translated",
             "value" : "Icône du Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icona dello Space"
+          }
         }
       }
     },
@@ -8013,6 +10063,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom du Space"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome dello Space"
           }
         }
       }
@@ -8037,6 +10093,12 @@
             "state" : "translated",
             "value" : "Nom du Space…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome dello Space…"
+          }
         }
       }
     },
@@ -8056,6 +10118,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces"
@@ -8083,6 +10151,12 @@
             "state" : "translated",
             "value" : "Vue fractionnée"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizzazione divisa"
+          }
         }
       }
     },
@@ -8105,6 +10179,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séparateur de la vue fractionnée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separatore della visualizzazione divisa"
           }
         }
       }
@@ -8129,6 +10209,12 @@
             "state" : "translated",
             "value" : "Fractionner avec un onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividi con una scheda"
+          }
         }
       }
     },
@@ -8151,6 +10237,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrompi"
           }
         }
       }
@@ -8175,6 +10267,12 @@
             "state" : "translated",
             "value" : "Arrêter le chargement de cette page"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrompi il caricamento della pagina"
+          }
         }
       }
     },
@@ -8197,6 +10295,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer de profil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia profilo"
           }
         }
       }
@@ -8221,6 +10325,12 @@
             "state" : "translated",
             "value" : "Basculer vers l’onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa a questa scheda"
+          }
         }
       }
     },
@@ -8243,6 +10353,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Basculer vers un onglet récent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa a una scheda recente"
           }
         }
       }
@@ -8267,6 +10383,12 @@
             "state" : "translated",
             "value" : "Passer à votre profil « %@ » ?"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passare al tuo profilo “%@”?"
+          }
         }
       }
     },
@@ -8286,6 +10408,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        },
+        "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
@@ -8313,6 +10441,12 @@
             "state" : "translated",
             "value" : "Onglet déplacé vers %@"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheda spostata in %@"
+          }
         }
       }
     },
@@ -8335,6 +10469,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Onglets"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schede"
           }
         }
       }
@@ -8359,6 +10499,12 @@
             "state" : "translated",
             "value" : "Le programme de mise à jour n’est pas en cours d’exécution."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il programma di aggiornamento non è in esecuzione."
+          }
         }
       }
     },
@@ -8381,6 +10527,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ces extensions contiennent un logiciel malveillant. Clair les a donc désactivées pour votre sécurité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queste estensioni contengono malware, quindi Clair le ha disattivate per la tua sicurezza."
           }
         }
       }
@@ -8405,6 +10557,12 @@
             "state" : "translated",
             "value" : "Cela ne change pas le nom des Spaces qui utilisent ce profil."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo non cambia i nomi degli Spaces che usano questo profilo."
+          }
         }
       }
     },
@@ -8427,6 +10585,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce fichier n’est pas une exportation Safari. Choisissez le fichier .zip enregistré par Safari, ou le dossier obtenu en le décompressant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo file non è un’esportazione di Safari. Scegli il file .zip salvato da Safari o la cartella che ottieni decomprimendolo."
           }
         }
       }
@@ -8451,6 +10615,12 @@
             "state" : "translated",
             "value" : "C’est ce qui s’ouvre en premier lorsque vous cliquez sur cet onglet ou sur son icône."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È ciò che si apre per primo quando fai clic su questa scheda o sulla sua icona."
+          }
         }
       }
     },
@@ -8473,6 +10643,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette page a planté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa pagina si è arrestata in modo anomalo"
           }
         }
       }
@@ -8497,6 +10673,12 @@
             "state" : "translated",
             "value" : "Onglets du jour"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schede di oggi"
+          }
         }
       }
     },
@@ -8519,6 +10701,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Barre d’outils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra degli strumenti"
           }
         }
       }
@@ -8543,6 +10731,12 @@
             "state" : "translated",
             "value" : "Transformer « %@ » en Space"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma “%@” in uno Space"
+          }
         }
       }
     },
@@ -8565,6 +10759,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "les URL contenant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gli URL che contengono"
           }
         }
       }
@@ -8589,6 +10789,12 @@
             "state" : "translated",
             "value" : "les URL commençant par"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gli URL che iniziano con"
+          }
         }
       }
     },
@@ -8611,6 +10817,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réactiver le son"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riattiva audio"
           }
         }
       }
@@ -8635,6 +10847,12 @@
             "state" : "translated",
             "value" : "Réactiver le son de cet onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riattiva l’audio di questa scheda"
+          }
         }
       }
     },
@@ -8657,6 +10875,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacca"
           }
         }
       }
@@ -8681,6 +10905,12 @@
             "state" : "translated",
             "value" : "Retirer l’épingle de l’onglet"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacca scheda"
+          }
         }
       }
     },
@@ -8703,6 +10933,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans titre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senza titolo"
           }
         }
       }
@@ -8727,6 +10963,12 @@
             "state" : "translated",
             "value" : "Mise à jour disponible…"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornamento disponibile…"
+          }
         }
       }
     },
@@ -8749,6 +10991,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mise à jour terminée !"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornamento completato!"
           }
         }
       }
@@ -8773,6 +11021,12 @@
             "state" : "translated",
             "value" : "Importez le fichier .zip dans Clair."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carica il file .zip in Clair."
+          }
         }
       }
     },
@@ -8796,6 +11050,12 @@
             "state" : "translated",
             "value" : "Utilisez ce profil dans un Space pour modifier ces paramètres."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa questo profilo in uno Space per modificare queste impostazioni."
+          }
         }
       }
     },
@@ -8818,6 +11078,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione %@"
           }
         }
       }
@@ -8848,6 +11114,12 @@
             "state" : "translated",
             "value" : "Version %1$@ (%2$@)"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione %1$@ (%2$@)"
+          }
         }
       }
     },
@@ -8870,6 +11142,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher un avertissement avant de quitter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvisa prima di uscire"
           }
         }
       }
@@ -8894,6 +11172,12 @@
             "state" : "translated",
             "value" : "Qu’organisez-vous ?"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cosa stai organizzando?"
+          }
         }
       }
     },
@@ -8916,6 +11200,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comment voulez-vous appeler ce profil ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come vuoi chiamare questo profilo?"
           }
         }
       }
@@ -8940,6 +11230,12 @@
             "state" : "translated",
             "value" : "À l’ouverture de Clair, restaurer les fenêtres de la session précédente"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All’apertura di Clair, ripristina le finestre della sessione precedente"
+          }
         }
       }
     },
@@ -8962,6 +11258,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous risquez de perdre le travail non enregistré dans vos onglets."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potresti perdere il lavoro non salvato nelle tue schede."
           }
         }
       }
@@ -8986,6 +11288,12 @@
             "state" : "translated",
             "value" : "Vous utilisez Clair %@."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stai usando Clair %@."
+          }
         }
       }
     },
@@ -9008,6 +11316,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos données et paramètres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi dati e le tue impostazioni"
           }
         }
       }
@@ -9032,6 +11346,12 @@
             "state" : "translated",
             "value" : "Vos profils"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi profili"
+          }
         }
       }
     },
@@ -9054,6 +11374,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre curseur est masqué. Appuyez sur |esc| pour l’afficher."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il cursore è nascosto. Premi |esc| per mostrarlo."
           }
         }
       }
@@ -9078,6 +11404,12 @@
             "state" : "translated",
             "value" : "les domaines correspondant à"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "i domini corrispondenti a"
+          }
         }
       }
     },
@@ -9100,6 +11432,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dans"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in"
           }
         }
       }
@@ -9124,6 +11462,12 @@
             "state" : "translated",
             "value" : "« %@ » contient un logiciel malveillant. Clair l’a donc désactivée pour votre sécurité."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” contiene malware, quindi Clair l’ha disattivata per la tua sicurezza."
+          }
         }
       }
     },
@@ -9146,6 +11490,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » souhaite supprimer cette extension."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” vorrebbe rimuovere questa estensione."
           }
         }
       }
