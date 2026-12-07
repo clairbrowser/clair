@@ -34,7 +34,7 @@ Building and running have different requirements: Clair runs on macOS 15.6 or la
 
 | | Engine (Chromium) | Native layer (`ClairUI`) |
 |---|---|---|
-| Mac | Apple Silicon, 32 GB of RAM or more, about 80 GB of free disk (a 40 GB workspace plus the 30 GB reserve) | Apple Silicon |
+| Mac | Apple Silicon, 32 GB of RAM or more, about 80 GB of free disk for a fresh workspace (50 GB allowed for it plus the 30 GB reserve), and less to update one already there | Apple Silicon |
 | macOS | 26.6 or later, for Xcode 27.2 | 26.6 or later, for Xcode 27.2 |
 | Xcode | 27.2 or later, with its Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`): ANGLE compiles its shaders with it | 27.2 or later: the project is in Xcode's JSON format (`project.xcproj`), which Xcode 26 can't open |
 | macOS SDK | The newest released SDK that Chromium's linker can read, passed with `-s`: for now the newest 26.x, since the linker can't read the macOS 27 SDK that Xcode 27 ships. The Command Line Tools include a 26.x SDK (`/Library/Developer/CommandLineTools/SDKs/`) | Xcode's own |
@@ -254,4 +254,4 @@ Measured with `du` in the same workspace after the full compile:
 
 `prepare` deletes the files in `build/download_cache` that neither ungoogled-chromium's `downloads.ini` nor `engine/downloads-arm64.ini` names any more (`engine/steps/prune-download-cache.py`), so the archives an engine update replaces, such as an old Rust nightly or Chromium source archive, don't pile up. Everything under `build/src/out` is deleted whenever `prepare` runs.
 
-`build/base`, the pristine clone kept by `build.sh -k`, shares its blocks with `build/src` through APFS and adds only the files Clair's layer changes, but `du` counts it in full. `engine.yml` sizes the workspace without it and allows 50 GB for a fresh tree, plus the 30 GB reserve. That estimate is generous for an incremental build: when it refuses one, `gh workflow run engine.yml -f ref=<branch> -f skip_free_space_check=true` skips the check, and the build still stops if free space falls below 10 GB.
+`build/base`, the pristine clone kept by `build.sh -k`, shares its blocks with `build/src` through APFS and adds only the files Clair's layer changes, but `du` counts it in full. `engine.yml` sizes the workspace without it and allows 50 GB for a fresh tree, plus the 30 GB reserve. That estimate is generous for an incremental build, so it only warns when a build may leave less than the reserve free; only the disk guard stops a build, once free space falls below 10 GB. [`.github/scripts/runner/runner-check.sh`](../.github/scripts/runner/runner-check.sh) gives the same warning, with the same values.

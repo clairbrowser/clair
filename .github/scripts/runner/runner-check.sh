@@ -185,11 +185,24 @@ runner_folder="$(dirname "$work_folder")"
 echo "::group::Disk"
 df -h "$work_folder"
 free_gb="$(df -g "$work_folder" | awk 'NR == 2 { print $4 }')"
-echo "Free: $free_gb GB"
-# A fresh engine workspace takes about 50 GB with a margin, and 30 GB
-# must stay free (D11).
-if (( free_gb < 80 )); then
-  echo "::warning::$free_gb GB free; a fresh engine build needs about 80 GB (50 GB workspace + 30 GB reserve)"
+# Warns when engine.yml's free-space check would warn for the next build, with
+# the same calculation and values: keep these two in step with its
+# FRESH_TREE_GB and RESERVE_GB. A fresh tree grows the workspace to about
+# fresh_tree_gb, and reserve_gb should stay free (D11). build/base is an APFS
+# clone of build/src and shares its disk space, so it isn't counted.
+fresh_tree_gb=50
+reserve_gb=30
+existing_gb=0
+for dir in "$GITHUB_WORKSPACE/build/src" "$GITHUB_WORKSPACE/build/download_cache"; do
+  if [[ -d "$dir" ]]; then
+    existing_gb=$(( existing_gb + $(du -sg "$dir" | cut -f 1) ))
+  fi
+done
+growth=$(( fresh_tree_gb - existing_gb ))
+(( growth > 0 )) || growth=0
+echo "Free: $free_gb GB. Workspace: $existing_gb GB. Expected growth: $growth GB. Reserve: $reserve_gb GB."
+if (( free_gb - growth < reserve_gb )); then
+  echo "::warning::The next engine build would leave about $(( free_gb - growth )) GB free, below the $reserve_gb GB reserve; engine.yml stops a build that falls below 10 GB"
 fi
 echo "::endgroup::"
 
