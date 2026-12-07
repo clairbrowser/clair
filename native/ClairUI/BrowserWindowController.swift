@@ -48,17 +48,12 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   /// The toolbar above the page, and the Peek's (add-page-toolbar D2, D3);
   /// the first is the leading pane's header while split, the second the
   /// trailing pane's (add-split-view D9).
-  private let toolbarHost: NSHostingView<PageToolbar>
-  private let secondToolbarHost: NSHostingView<PageToolbar>
-  private let peekToolbarHost: NSHostingView<PageToolbar>
+  let toolbar: PageHeaderView
+  let secondToolbar: PageHeaderView
+  let peekToolbar: PageHeaderView
   private let preferences: SidebarPreferences
   /// The sidebar's controls, in its root view's coordinates.
   private(set) var controlFrames: [AnchorControl: CGRect] = [:]
-  /// The toolbar's controls, in its hosting view's coordinates, apart from
-  /// the sidebar's, whose stale frames mustn't win (add-page-toolbar D6).
-  private var toolbarFrames: [AnchorControl: CGRect] = [:]
-  /// The pane whose header reported `toolbarFrames`.
-  private var toolbarFramesPane = 0
   private var extensionPopup: ExtensionPopupWindow?
   /// Centres a split's divider when it's double-clicked.
   let splitRatioAnimator = SplitRatioAnimator()
@@ -127,9 +122,9 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       showsToolbar: toolbarPreference.isOn)
     self.model = model
     sidebar = SidebarViewController(model: model)
-    toolbarHost = NSHostingView.edgeToEdge(rootView: PageToolbar(model: model, slot: .pane(0), actions: nil))
-    secondToolbarHost = NSHostingView.edgeToEdge(rootView: PageToolbar(model: model, slot: .pane(1), actions: nil))
-    peekToolbarHost = NSHostingView.edgeToEdge(rootView: PageToolbar(model: model, slot: .peek, actions: nil))
+    toolbar = PageHeaderView(model: model, slot: .pane(0))
+    secondToolbar = PageHeaderView(model: model, slot: .pane(1))
+    peekToolbar = PageHeaderView(model: model, slot: .peek)
     rootView = BrowserRootView(model: model, sidebar: sidebar.view)
     super.init()
     Self.all.add(self)
@@ -143,14 +138,10 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       }
     }
     sidebar.start(actions: self)
-    for host in [toolbarHost, secondToolbarHost, peekToolbarHost] {
-      host.rootView = PageToolbar(model: model, slot: host.rootView.slot, actions: self)
-      // The toolbar is laid out by the card, not sized by its content.
-      host.sizingOptions = []
-    }
-    rootView.card.toolbar = toolbarHost
-    rootView.secondCard.toolbar = secondToolbarHost
-    rootView.card.peekToolbar = peekToolbarHost
+    for header in [toolbar, secondToolbar, peekToolbar] { header.actions = self }
+    rootView.card.toolbar = toolbar
+    rootView.secondCard.toolbar = secondToolbar
+    rootView.card.peekToolbar = peekToolbar
     setUpSplitView()
     rootView.onScrimClick = { [weak self] in self?.model.commandBar?.cancel() }
     rootView.onSidebarPressUnderCommandBar = { [weak self] event in self?.sidebarPressClosesCommandBar(event) }
@@ -753,19 +744,26 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       for index in takes[1] && !takes[0] ? [1, 0] : [0, 1] {
         cards[index].show(page: pages[index].0, behind: pages[index].1)
       }
-      // The Peek's buttons go with its card.
+      // The Peek's buttons and toolbar go with its card, which the other
+      // card stops holding.
       let peeking = cards.first { $0.isPeeking } ?? rootView.card
       if let controls = rootView.card.peekControls ?? rootView.secondCard.peekControls, controls.superview !== peeking {
-        cards.forEach { if $0 !== peeking { $0.peekControls = nil } }
+        cards.forEach {
+          if $0 !== peeking {
+            $0.peekControls = nil
+            $0.peekToolbar = nil
+          }
+        }
         peeking.peekControls = controls
-        peeking.peekToolbar = peekToolbarHost
+        peeking.peekToolbar = peekToolbar
       }
     } else {
       rootView.secondCard.show(page: nil)
       if let controls = rootView.secondCard.peekControls {
         rootView.secondCard.peekControls = nil
+        rootView.secondCard.peekToolbar = nil
         rootView.card.peekControls = controls
-        rootView.card.peekToolbar = peekToolbarHost
+        rootView.card.peekToolbar = peekToolbar
       }
       if let shown {
         rootView.card.show(page: browser?.pageView(for: shown.peekID), behind: browser?.pageView(for: shown.parentID))
@@ -966,22 +964,24 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   }
 
   /// The controls' frames, each source's in window coordinates, and where
-  /// the window shows them now.
+  /// the window shows them now: the toolbar's from the focused pane's
+  /// header, asked now (migrate-window-to-appkit D11).
   var anchorResolver: AnchorResolver {
     var controls: [AnchorControl: CGRect] = [:]
     for (control, frame) in controlFrames {
       controls[control] = sidebar.view.convert(frame, to: nil)
     }
-    var toolbarControls: [AnchorControl: CGRect] = [:]
-    let reportingHost = toolbarFramesPane == 1 ? secondToolbarHost : toolbarHost
-    for (control, frame) in toolbarFrames {
-      toolbarControls[control] = reportingHost.convert(frame, to: nil)
-    }
+    let toolbarControls = focusedToolbar.controlFrames()
     return AnchorResolver(
       sidebarInPlace: model.sidebar.isShownInPlace && !model.isPageFullscreen && !isWindowFullscreen,
       controls: controls,
       card: rootView.convert(rootView.focusedCard.frame, to: nil),
       toolbarShown: isToolbarShown, toolbarControls: toolbarControls, prefersSidebar: model.bubblesInSidebar)
+  }
+
+  /// The focused pane's header, or the page's toolbar.
+  var focusedToolbar: PageHeaderView {
+    model.shownSplit?.focusedIndex == 1 ? secondToolbar : toolbar
   }
 
   /// Whether the toolbar shows above the page: not while a page is in full
@@ -1050,6 +1050,9 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)
     model.commandBar?.cancel()
+    // The Site Control Center closes with its button (migrate-window-to-appkit
+    // D12): its anchor stays in the window that's closing.
+    model.isSiteControlCenterOpen = false
     closeExtensionPopup()
     dialogs.cancelAll()
     rootView.card.show(page: nil)
@@ -1258,14 +1261,6 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
 
   func controlFramesChanged(_ frames: [AnchorControl: CGRect]) {
     controlFrames = frames
-  }
-
-  func toolbarControlFramesChanged(_ frames: [AnchorControl: CGRect], pane: Int) {
-    // The focused pane's header holds the bubbles' controls.
-    let focused = model.shownSplit?.focusedIndex ?? 0
-    guard pane == focused else { return }
-    toolbarFramesPane = pane
-    toolbarFrames = frames
   }
 
   func setToolbarShown(_ shown: Bool) {

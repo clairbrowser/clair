@@ -6,7 +6,7 @@
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
 #                    [--extensions] [--insecure-host] [--spaces <n>] [--many-tabs]
 #                    [--download running|done] [--update waiting|complete] [--guest]
-#                    [--automation]
+#                    [--automation] [--camera]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -37,7 +37,9 @@
 # --guest opens the Today tabs in a guest window instead, with nothing else:
 # a guest window has no Spaces, pinned tabs or favorites. --automation
 # launches Clair as automated test software, which puts an infobar saying so
-# above every page.
+# above every page. --camera gives Clair a fake camera, which macOS doesn't
+# ask about, and allows it for the page server, so pages/camera.html shows
+# the camera's indicator.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
@@ -52,7 +54,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1 extensions="" spaces=2 many_tabs="" download="" update="" app="" guest=""
+width=228 favorites=2 hint=1 extensions="" camera="" spaces=2 many_tabs="" download="" update="" app="" guest=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
@@ -67,6 +69,7 @@ while (($# > 0)); do
     --update) update="${2-}"; shift 2 || die "--update needs waiting or complete" ;;
     --guest) guest=1; shift ;;
     --automation) launch+=(--flag --enable-automation); shift ;;
+    --camera) camera=1; launch+=(--flag --use-fake-device-for-media-stream); shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
@@ -151,7 +154,11 @@ mkdir -p "$profile/Default"
 # Downloads go to the throwaway folder, not the owner's.
 mkdir -p "$work/downloads"
 rm -f "$work/downloads"/probe-download*
-echo "{\"search\":{\"suggest_enabled\":false},\"extensions\":{\"pinned_extensions\":[$pinned]},\"download\":{\"default_directory\":\"$work/downloads\",\"prompt_for_download\":false,\"directory_upgrade\":true}}" \
+# With --camera, the page server may use the camera without asking.
+content_settings=""
+[[ -z "$camera" ]] ||
+  content_settings=",\"profile\":{\"content_settings\":{\"exceptions\":{\"media_stream_camera\":{\"$pages,*\":{\"setting\":1}}}}}"
+echo "{\"search\":{\"suggest_enabled\":false},\"extensions\":{\"pinned_extensions\":[$pinned]},\"download\":{\"default_directory\":\"$work/downloads\",\"prompt_for_download\":false,\"directory_upgrade\":true}$content_settings}" \
   >"$profile/Default/Preferences"
 cat >"$profile/Local State" <<JSON
 {"profile": {"info_cache": {"Default": {"name": "Personal"}}},

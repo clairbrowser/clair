@@ -121,9 +121,9 @@ struct SplitLogicTests {
   /// would do nothing.
   @Test(arguments: [true, false])
   func theHeadersMenuOffersHideToolbarOnlyWhileItsOn(showsToolbar: Bool) {
-    let titles = PageToolbar.menuItems(canCopy: true, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
+    let titles = PageHeaderView.menuItems(canCopy: true, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
     #expect(titles == (showsToolbar ? ["Copy URL", nil, "Hide Toolbar"] : ["Copy URL"]))
-    let blank = PageToolbar.menuItems(canCopy: false, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
+    let blank = PageHeaderView.menuItems(canCopy: false, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
     #expect(blank == (showsToolbar ? ["Hide Toolbar"] : []))
   }
 

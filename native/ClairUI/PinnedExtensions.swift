@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// How pinned extensions wrap, as in Arc (arc-site-control-center design D1):
 /// as few rows as the width allows, then as few columns as those rows allow.
@@ -464,27 +463,3 @@ final class PinnedExtensionsView: NSView {
     needsLayout = true
   }
 }
-
-/// `ExtensionButtonView` for the page toolbar (`PageToolbar.swift`), which
-/// keeps it until the toolbar is rewritten in AppKit.
-struct ToolbarExtensionButton: NSViewRepresentable {
-  let action: any ClairExtensionAction
-  let contextMenu: () -> NSMenu?
-  let run: () -> Void
-
-  func makeNSView(context: Context) -> ExtensionButtonView {
-    ExtensionButtonView(extensionID: action.extensionID, style: .toolbar)
-  }
-
-  func updateNSView(_ view: ExtensionButtonView, context: Context) {
-    view.isWindowKey = context.environment.isWindowKey
-    view.contextMenu = contextMenu
-    view.run = run
-    view.show(action)
-  }
-
-  func sizeThatFits(_ proposal: ProposedViewSize, nsView: ExtensionButtonView, context: Context) -> CGSize? {
-    CGSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
-  }
-}
-

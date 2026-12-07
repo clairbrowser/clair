@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Probe camera</title>
+<style>
+  body { margin: 0; font: 48px -apple-system, sans-serif; background: #2b6fd6; color: #fff; }
+  main { padding: 60px; }
+</style>
+<!--
+  Uses the camera and keeps it, without showing it, so that the page has the
+  camera's indicator and nothing on it moves. sidebar-state.sh's --camera gives
+  the test copy a fake camera and allows it for this server.
+-->
+<main>
+  <h1>Probe camera</h1>
+  <p id="state">Asking…</p>
+</main>
+<script>
+  navigator.mediaDevices.getUserMedia({ video: true }).then(
+    (stream) => { window.stream = stream; document.getElementById("state").textContent = "On"; },
+    (error) => { document.getElementById("state").textContent = error.name; });
+</script>

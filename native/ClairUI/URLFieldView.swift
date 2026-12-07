@@ -85,7 +85,7 @@ final class URLFieldView: NSView {
   var onControlFrames: ([AnchorControl: CGRect]) -> Void = { _ in }
 
   private let fill = FadingFillView(cornerRadius: URLFieldView.cornerRadius)
-  private let notSecureMark = NotSecureMark()
+  private let notSecureMark = NotSecureMark(text: URLFieldView.notSecure)
   private let magnifier = MagnifierElement()
   private let text = ElementView(.button, identifier: "clair.urlField")
   private let label = TextLabel(font: .systemFont(ofSize: 13), color: .labelColor)
@@ -98,7 +98,10 @@ final class URLFieldView: NSView {
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
   /// Where the Site Control Center hangs, below the field, where the
   /// site-controls button shows on hover; it holds the popover in the
-  /// accessibility tree, after the buttons, as SwiftUI's popover was.
+  /// accessibility tree, after the buttons, as SwiftUI's popover was. It
+  /// shows the popover only when this button opened it, and closes it when
+  /// the field goes away: nothing hands it to the toolbar
+  /// (migrate-window-to-appkit D12).
   private let anchor: PopoverAnchorView
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
@@ -122,7 +125,7 @@ final class URLFieldView: NSView {
     self.actions = actions
     anchor = PopoverAnchorView(
       edge: .maxY,
-      wants: { [weak model] in model.map { $0.isSiteControlCenterOpen && $0.bubblesInSidebar } ?? false },
+      wants: { [weak model] in model.map { $0.isSiteControlCenterOpen && $0.siteControlCenterPlace == .sidebar } ?? false },
       content: { [model, weak actions] in
         SiteControlCenter.controller(model: model, actions: actions) { [weak model] in
           model?.isSiteControlCenterOpen = false
@@ -146,6 +149,7 @@ final class URLFieldView: NSView {
     siteControls.onClick = { [weak self] in
       guard let self else { return }
       self.model.usedSidebarControls = true
+      self.model.siteControlCenterPlace = .sidebar
       self.model.isSiteControlCenterOpen = true
     }
     siteControls.setAccessibilityIdentifier("clair.siteControls")
@@ -176,7 +180,7 @@ final class URLFieldView: NSView {
     let tab = model.activeTab
     let display = model.urlFieldText
     let isWindowKey = model.isWindowKey
-    let siteControlCenterShown = model.isSiteControlCenterOpen && model.bubblesInSidebar
+    let siteControlCenterShown = model.isSiteControlCenterOpen && model.siteControlCenterPlace == .sidebar
     let showsButtons = (isSidebarHovered && isWindowKey) || siteControlCenterShown
     self.display = display
     showsNotSecure = URLDisplay.showsNotSecure(for: tab)
@@ -402,84 +406,6 @@ final class URLFieldView: NSView {
 
     func placeSymbol(in box: CGRect) {
       symbol.place(in: box)
-    }
-  }
-
-  /// The red crossed-out lock before the text, on a page without HTTPS, with
-  /// its tooltip.
-  private final class NotSecureMark: ElementView {
-    private let symbol = SymbolView()
-    private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] isOver in
-      guard let self else { return }
-      TooltipCenter.shared.pointer(isOver: isOver, self, tooltip: Tooltip(text: URLFieldView.notSecure))
-    }
-
-    init() {
-      super.init(.image, identifier: "clair.notSecure")
-      setAccessibilityLabel(URLFieldView.notSecure)
-      symbol.show("lock.slash.fill", size: 11)
-      symbol.color = .systemRed
-      addSubview(symbol)
-    }
-
-    /// The symbol's box, as SwiftUI lays it out: its alignment rectangle's
-    /// width.
-    var size: CGSize {
-      guard let image = symbol.image else { return .zero }
-      return CGSize(width: image.alignmentRect.width, height: image.size.height)
-    }
-
-    /// Where the symbol is drawn: its alignment rectangle at the box's
-    /// leading edge, as SwiftUI draws an image, which for this symbol is half
-    /// a point in from the image's own edge.
-    private var drawnFrame: CGRect {
-      guard let image = symbol.image else { return .zero }
-      return CGRect(
-        x: pixel(bounds.minX - image.alignmentRect.minX), y: pixel((bounds.height - image.size.height) / 2),
-        width: image.size.width, height: image.size.height)
-    }
-
-    override func layout() {
-      super.layout()
-      symbol.frame = drawnFrame
-      hover.update()
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-      super.setFrameSize(newSize)
-      needsLayout = true
-    }
-
-    /// The frame SwiftUI reported for this symbol, as measured: the image's
-    /// box, 1 pt in at its top and bottom and half a point in at its trailing
-    /// side. VoiceOver outlines it, and the probe hovers its middle.
-    override func accessibilityFrame() -> NSRect {
-      guard let window else { return .zero }
-      let drawn = drawnFrame
-      let reported = CGRect(x: drawn.minX, y: drawn.minY + 1, width: drawn.width - 0.5, height: drawn.height - 2)
-      return window.convertToScreen(convert(reported, to: nil))
-    }
-
-    override func updateTrackingAreas() {
-      super.updateTrackingAreas()
-      hover.update()
-    }
-
-    override func viewDidMoveToWindow() {
-      super.viewDidMoveToWindow()
-      hover.update()
-    }
-
-    override func viewDidHide() {
-      super.viewDidHide()
-      hover.update()
-    }
-
-    /// It's hidden until a page isn't secure, and then needs its tracking
-    /// area, which it had none of while hidden.
-    override func viewDidUnhide() {
-      super.viewDidUnhide()
-      hover.update()
     }
   }
 }

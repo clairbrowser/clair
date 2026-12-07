@@ -43,6 +43,11 @@ enum SiteControlCenterLogic {
   }
 }
 
+/// How fast hover backgrounds fade in the Site Control Center, the last
+/// SwiftUI view in the window that has them (`HoverTracker`'s views fade at
+/// `IconButtonView.hoverFade`).
+let sidebarHoverFade = Animation.easeOut(duration: 0.15)
+
 /// Where the Site Control Center's links go (design D6).
 enum SiteControlCenterLink {
   static let webStore = URL(string: "https://chromewebstore.google.com/")!

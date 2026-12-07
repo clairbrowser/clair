@@ -3,7 +3,6 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
 
 /// Where the toolbar's controls go across a card of a given width
 /// (add-page-toolbar design D4), with Arc's metrics: the leading buttons at
@@ -35,6 +34,9 @@ nonisolated struct ToolbarArrangement: Equatable {
   /// The link icon's button, which ends where the host's background starts:
   /// Arc's link glyph is centred 16 pt before the host's text.
   static let linkWidth: CGFloat = 19
+  /// The link's button itself, wider than its room: it reaches 1.5 pt over
+  /// the host's background, and is above the host there.
+  static let linkButtonWidth: CGFloat = 22
   /// The not-secure icon, before the link icon.
   static let notSecureWidth: CGFloat = 16
   static let notSecureGap: CGFloat = 2
@@ -140,7 +142,7 @@ nonisolated struct ToolbarArrangement: Equatable {
   }
 }
 
-/// A toolbar control's place (add-page-toolbar D4), for `ToolbarLayout`.
+/// A toolbar control's place (add-page-toolbar D4).
 nonisolated enum ToolbarRole: Equatable, Sendable {
   /// An always-shown leading control, by its slot.
   case leading(Int)
@@ -155,53 +157,21 @@ nonisolated enum ToolbarRole: Equatable, Sendable {
   case indicator(Int)
 }
 
-private nonisolated struct ToolbarRoleKey: LayoutValueKey {
-  static let defaultValue: ToolbarRole? = nil
-}
-
-extension View {
-  func toolbarRole(_ role: ToolbarRole) -> some View {
-    layoutValue(key: ToolbarRoleKey.self, value: role)
-  }
-}
-
-/// Lays the toolbar's controls out by `ToolbarArrangement`, each centred on
-/// the toolbar's centre line. The toolbar builds only the controls its
-/// arrangement keeps; anything else goes out of sight.
-struct ToolbarLayout: Layout {
-  let content: ToolbarArrangement.Content
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    CGSize(width: proposal.replacingUnspecifiedDimensions().width, height: ToolbarArrangement.height)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let arrangement = ToolbarArrangement(width: bounds.width, content: content)
-    let midY = bounds.midY
-    for subview in subviews {
-      guard let role = subview[ToolbarRoleKey.self] else { continue }
-      var size: ProposedViewSize = .unspecified
-      let x: CGFloat?
-      switch role {
-      case .leading(let slot): x = arrangement.leading.indices.contains(slot) ? arrangement.leading[slot] : nil
-      case .reload: x = arrangement.reload
-      case .notSecure: x = arrangement.notSecure
-      case .link: x = arrangement.link
-      case .host:
-        x = arrangement.hostMinX + arrangement.hostWidth / 2
-        size = ProposedViewSize(width: arrangement.hostWidth, height: ToolbarArrangement.hostHeight)
-      case .trailingFixed(let slot):
-        x = arrangement.trailingFixed.indices.contains(slot) ? arrangement.trailingFixed[slot] : nil
-      case .pinnedExtension(let index):
-        x = arrangement.extensions.indices.contains(index) ? arrangement.extensions[index] : nil
-      case .indicator(let index):
-        x = arrangement.indicators.indices.contains(index) ? arrangement.indicators[index] : nil
-      }
-      if let x {
-        subview.place(at: CGPoint(x: bounds.minX + x, y: midY), anchor: .center, proposal: size)
-      } else {
-        subview.place(at: CGPoint(x: bounds.minX - 10_000, y: midY), anchor: .center, proposal: .zero)
-      }
+extension ToolbarArrangement {
+  /// Where the control in `role` is centred, from the toolbar's leading
+  /// edge, or nil when the arrangement leaves it out. Every control is
+  /// centred on the toolbar's centre line.
+  func centre(of role: ToolbarRole) -> CGFloat? {
+    switch role {
+    case .leading(let slot): leading.indices.contains(slot) ? leading[slot] : nil
+    case .reload: reload
+    case .notSecure: notSecure
+    case .link: link
+    case .host: hostMinX + hostWidth / 2
+    case .trailingFixed(let slot): trailingFixed.indices.contains(slot) ? trailingFixed[slot] : nil
+    case .pinnedExtension(let index): extensions.indices.contains(index) ? extensions[index] : nil
+    case .indicator(let index): indicators.indices.contains(index) ? indicators[index] : nil
     }
   }
 }
+
