@@ -167,9 +167,11 @@ top-loading-menu  N   in_new_tab counter.html?first loading click_open clair.top
 insecure          LDN relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html rest
 insecure-hover    LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover clair.notSecure
 insecure-buttons  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover_in_sidebar clair.copyURL
+[toolbar]
 top-split         LDN with_split rest
 top-split-pane    LD  with_split hover clair.paneToolbar.1
 top-split-reload  LD  with_split hover clair.reload
+[sidebar]
 extensions        LDN relaunched --extensions rest
 extensions-hover  LD  relaunched --extensions hover clair.extensionAction 2
 extensions-press  LD  relaunched --extensions press clair.extensionAction
@@ -249,7 +251,7 @@ page-peek-beside-hover LD full_screen with_peek hover clair.peekExpand
 page-peek-beside-confirm LD full_screen with_peek_on field confirm
 page-peek-in-split LD with_split with_peek_in_pane rest
 page-peek-in-split-hover LD with_split with_peek_in_pane hover clair.peekClose
-[sidebar]
+[toolbar]
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
 toolbar-hide      LD  hover clair.hideSidebar
@@ -266,8 +268,20 @@ toolbar-insecure  LD  relaunched --insecure-host in_new_tab http://insecure.test
 toolbar-split-shown LD with_split rest
 toolbar-split-reload LD with_split hover clair.reload
 toolbar-split-menu L  with_split click_open clair.splitButton
+toolbar-host      LD  hover clair.urlField
+toolbar-menu      L   menu_beside clair.reload 40
+toolbar-host-menu L   menu clair.urlField
+popover-toolbar-controls LD click_open clair.siteControls
+page-toolbar-peek LD  with_link_peek rest
+toolbar-narrow    LD  window_width 640 rest
+toolbar-narrowest LD  window_width 500 rest
+toolbar-narrow-split LD window_width 720 with_split rest
+toolbar-narrow-split-hover LD window_width 720 with_split hover clair.paneToolbar.0
 toolbar-extensions LD relaunched --extensions rest
 toolbar-extensions-hover LD relaunched --extensions hover clair.extensionAction 2
+toolbar-narrow-extensions LD relaunched --extensions window_width 600 rest
+toolbar-camera    LD  relaunched --camera in_new_tab camera.html rest
+[sidebar]
 header-rename     LDN header_edit rest
 header-typed      LD  header_edit typed Elsewhere rest
 header-empty      L   header_edit emptied rest
@@ -997,6 +1011,46 @@ link_spot() {
     }')"
   [[ -n "$found" ]] || die "$mode, $state: the page has no link labelled $1"
   read -r x y <<<"$found"
+}
+# Opens a Peek from the page that shows, by its link, which the toolbar has
+# moved down, and runs the rest of the line.
+with_link_peek() {
+  load colour.html
+  link_spot "peek link A"
+  probe "click $x $y shift" "sleep 2" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+}
+# Runs the rest of the line in a window `$1` points wide, as narrow as the
+# toolbar's leaving controls out needs, then gives the window its width back.
+window_width() {
+  local pid width="$ww"
+  pid="$(pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true)"
+  [[ -n "$pid" ]] || die "$mode, $state: the test copy doesn't run"
+  resize_window "$pid" "$1"
+  "${@:2}"
+  resize_window "$pid" "$width"
+}
+resize_window() {
+  osascript -e "tell application \"System Events\" to tell (first process whose unix id is $1) to set size of window 1 to {$2, $wh}" \
+    >/dev/null || die "$mode, $state: couldn't resize the window"
+  sleep 1
+  place_window
+  away
+  tree
+}
+# The menu a right-click `$3` points beside the `$2`th element with the
+# identifier `$1` opens, such as on a blank part of the toolbar.
+menu_beside() {
+  find_spot "$1"
+  probe "hover $((x + $2)) $y" "sleep 0.8" "rclick $((x + $2)) $y" "sleep 1" >/dev/null
+  shoot
+  probe "key escape" "sleep 0.5" >/dev/null
+  away
 }
 # Close's Confirm, which shows for a second after the page keeps an Esc: the
 # accessibility elements after one Esc, and once it has gone, the pixels after

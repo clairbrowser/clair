@@ -212,7 +212,12 @@ takes about an hour and three quarters, `--keep-base` about half that.
   in the list's order. `--group <name>[,<name>]…` runs only those groups'
   states, so a change checks its own surfaces in minutes; with `--states` as
   well, it runs both. `--list` prints each state with its group. `sidebar` is
-  the sidebar and the toolbar; `foundations` has one state of each kind of
+  the sidebar; `toolbar` the toolbar above the page, a split's pane headers
+  and the Peek's toolbar (at rest, each button hovered and pressed, the host
+  under the pointer, its menus, a page loading, one that isn't secure, one
+  using the camera, pinned extensions, the Site Control Center opened from
+  it, and windows narrow enough to leave controls out, with and without a
+  split); `foundations` has one state of each kind of
   capture below; `overlays` what shows over the page and in the tooltip: a
   toast, the link status, each notice in the page's corner (Copied Current
   URL, the zoom level, a tab moved to another Space, the hidden pointer's
@@ -242,7 +247,10 @@ takes about an hour and three quarters, `--keep-base` about half that.
   once what shows only for a moment, such as a toast, and `switcher [n]` holds
   Ctrl and presses Tab, once or `n` times, captures, and cancels with Esc.
   `confirm` reads the tree while Peek's Confirm shows and captures it after a
-  second Esc, since it shows for a second. `relaunched <options>` runs a state
+  second Esc, since it shows for a second. `window_width <points>` runs the
+  rest of the line in a window that wide, and `menu_beside <identifier>
+  <points>` right-clicks that far beside an element, such as on a blank part
+  of the toolbar. `relaunched <options>` runs a state
   in Clair launched with `sidebar-state.sh`'s options, joined by commas, such
   as `--extensions` or `--spaces,3`, and the state after it relaunches Clair
   as it was.
@@ -271,6 +279,9 @@ takes about an hour and three quarters, `--keep-base` about half that.
   switch above every page, which is why only the states that need it use it.
   `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
   third on they have no icon, so their switcher items are dots.
+  `--camera` gives Clair a fake camera, which macOS doesn't ask about, and
+  allows it for the page server, so `pages/camera.html` shows the camera's
+  indicator.
   `--many-tabs` adds twelve Today tabs, so the list scrolls and the line
   above the footer shows. `--guest` opens the Today tabs in a guest window
   instead, which has no Spaces, pinned tabs or favorites (Chromium's `--guest`
