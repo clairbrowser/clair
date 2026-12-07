@@ -20,7 +20,7 @@ Wherever a verification below needs a packaged or signed DMG, it means one built
 ## 4. Release
 
 - [x] 4.1 Update `docs/building.md`'s packaging section for `dmgbuild`, add an item to `docs/releasing.md`'s checklist for the DMG window (Light and Dark Mode, and Retina and standard displays when both are at hand), and add a Changie fragment. Verify that the pull request includes all three.
-- [ ] 4.2 Run a `release.yml` dry run, then choose the background tone by opening its DMG in Light and Dark Mode. Verify every `release-distribution` scenario from this change on that DMG, including that `verify-app.sh --dmg` passes and that dragging Clair to Applications installs an app that opens after only the standard prompt.
+- [x] 4.2 Run a `release.yml` dry run, then choose the background tone by opening its DMG in Light and Dark Mode. Verify every `release-distribution` scenario from this change on that DMG, including that `verify-app.sh --dmg` passes and that dragging Clair to Applications installs an app that opens after only the standard prompt.
 
 ## Workflow follow-up
 
