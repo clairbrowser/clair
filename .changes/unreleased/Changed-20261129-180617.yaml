@@ -1,3 +1,0 @@
-kind: Changed
-body: Link rules match "domains matching", for a domain and its subdomains, in place of "this exact URL", whose rules are removed; "URLs starting with" keeps the https:// it adds and matches only that scheme.
-time: 2026-11-29T18:06:17.979491-05:00
