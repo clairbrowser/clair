@@ -57,6 +57,12 @@
             "state" : "translated",
             "value" : "%@\nВернуться к закрепленному URL"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n返回固定的网址"
+          }
         }
       }
     },
@@ -115,6 +121,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\nНажмите дважды, чтобы переименовать"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n双击即可重命名"
           }
         }
       }
@@ -180,6 +192,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ из %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，共 %2$@"
           }
         }
       }
@@ -478,6 +496,28 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg 个标签页"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -671,6 +711,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Spaces"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个 Space"
                 }
               }
             }
@@ -872,6 +924,18 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个今日标签页"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1065,6 +1129,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld закладки"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个书签"
                 }
               }
             }
@@ -1266,6 +1342,18 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个扩展程序"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1459,6 +1547,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld вкладки в избранном"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 项个人收藏"
                 }
               }
             }
@@ -1660,6 +1760,18 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 条历史记录"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1857,6 +1969,18 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 条链接规则"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1921,6 +2045,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld из %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
           }
         }
       }
@@ -2119,6 +2249,18 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个固定的标签页"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2178,6 +2320,12 @@
             "state" : "translated",
             "value" : "%lld %%"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
         }
       }
     },
@@ -2233,6 +2381,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld."
@@ -2296,6 +2450,12 @@
             "state" : "translated",
             "value" : "0 из 0"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0/0"
+          }
         }
       }
     },
@@ -2354,6 +2514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 обновление"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个更新"
           }
         }
       }
@@ -2414,6 +2580,12 @@
             "state" : "translated",
             "value" : "Через 12 часов"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 小时后"
+          }
         }
       }
     },
@@ -2472,6 +2644,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Через 24 часа"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 小时后"
           }
         }
       }
@@ -2532,6 +2710,12 @@
             "state" : "translated",
             "value" : "Через 3 дня"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 天后"
+          }
         }
       }
     },
@@ -2590,6 +2774,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Через 7 дней"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 天后"
           }
         }
       }
@@ -2650,6 +2840,12 @@
             "state" : "translated",
             "value" : "О Clair"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于 Clair"
+          }
         }
       }
     },
@@ -2708,6 +2904,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "О профилях"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于个人资料"
           }
         }
       }
@@ -2768,6 +2970,12 @@
             "state" : "translated",
             "value" : "Добавить расширение"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加扩展程序"
+          }
         }
       }
     },
@@ -2826,6 +3034,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавить расширение…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加扩展程序…"
           }
         }
       }
@@ -2886,6 +3100,12 @@
             "state" : "translated",
             "value" : "Добавить профиль"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加个人资料"
+          }
         }
       }
     },
@@ -2944,6 +3164,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавить правило"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加规则"
           }
         }
       }
@@ -3004,6 +3230,12 @@
             "state" : "translated",
             "value" : "Добавить Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 Space"
+          }
         }
       }
     },
@@ -3062,6 +3294,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть параллельный просмотр"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加拆分视图"
           }
         }
       }
@@ -3122,6 +3360,12 @@
             "state" : "translated",
             "value" : "Добавить «%@» в Clair?"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要将“%@”添加到 Clair 吗？"
+          }
         }
       }
     },
@@ -3180,6 +3424,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавление Spaces и вкладок…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加 Space 和标签页…"
           }
         }
       }
@@ -3240,6 +3490,12 @@
             "state" : "translated",
             "value" : "Добавление закладок…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加书签…"
+          }
         }
       }
     },
@@ -3298,6 +3554,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавление истории…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加历史记录…"
           }
         }
       }
@@ -3358,6 +3620,12 @@
             "state" : "translated",
             "value" : "Добавление значков…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加图标…"
+          }
         }
       }
     },
@@ -3416,6 +3684,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дополнительно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高级"
           }
         }
       }
@@ -3476,6 +3750,12 @@
             "state" : "translated",
             "value" : "Все настройки сайтов…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有网站设置…"
+          }
         }
       }
     },
@@ -3534,6 +3814,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Разрешить доступ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许访问"
           }
         }
       }
@@ -3594,6 +3880,12 @@
             "state" : "translated",
             "value" : "Разрешить перетаскивание окна за верхнюю часть веб-страниц"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许从网页顶部拖动窗口"
+          }
         }
       }
     },
@@ -3652,6 +3944,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уже в Clair: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 中已有：%@"
           }
         }
       }
@@ -3712,6 +4010,12 @@
             "state" : "translated",
             "value" : "Всегда выходить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终退出"
+          }
         }
       }
     },
@@ -3770,6 +4074,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вы действительно хотите выйти из Clair?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确定要退出 Clair 吗？"
           }
         }
       }
@@ -3830,6 +4140,12 @@
             "state" : "translated",
             "value" : "Спрашивать каждый раз"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次都询问"
+          }
         }
       }
     },
@@ -3888,6 +4204,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Автоматически закрывать незакрепленные вкладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动关闭未固定的标签页"
           }
         }
       }
@@ -3948,6 +4270,12 @@
             "state" : "translated",
             "value" : "Назад"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
         }
       }
     },
@@ -4006,6 +4334,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернуться к закрепленному URL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回固定的网址"
           }
         }
       }
@@ -4066,6 +4400,12 @@
             "state" : "translated",
             "value" : "Закладка"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "书签"
+          }
         }
       }
     },
@@ -4124,6 +4464,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закладка добавлена"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加书签"
           }
         }
       }
@@ -4184,6 +4530,12 @@
             "state" : "translated",
             "value" : "Добавить страницу в закладки…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为此网页添加书签…"
+          }
         }
       }
     },
@@ -4242,6 +4594,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "书签"
           }
         }
       }
@@ -4302,6 +4660,12 @@
             "state" : "translated",
             "value" : "Камера"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摄像头"
+          }
         }
       }
     },
@@ -4360,6 +4724,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отмена"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
           }
         }
       }
@@ -4420,6 +4790,12 @@
             "state" : "translated",
             "value" : "Отменить создание папки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消新建文件夹"
+          }
         }
       }
     },
@@ -4478,6 +4854,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отменено"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
           }
         }
       }
@@ -4538,6 +4920,12 @@
             "state" : "translated",
             "value" : "Нельзя добавить новую область"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法添加新窗格"
+          }
         }
       }
     },
@@ -4596,6 +4984,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сменить профиль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改个人资料"
           }
         }
       }
@@ -4656,6 +5050,12 @@
             "state" : "translated",
             "value" : "Изменить значок Space…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改 Space 图标…"
+          }
         }
       }
     },
@@ -4714,6 +5114,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверить наличие обновлений…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查更新…"
           }
         }
       }
@@ -4774,6 +5180,12 @@
             "state" : "translated",
             "value" : "Выберите файл .zip или перетащите его сюда"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择 .zip 文件或将其拖到此处"
+          }
         }
       }
     },
@@ -4832,6 +5244,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Когда Mac попросит разрешить Clair использовать «Dia Safe Storage» из вашей связки ключей, нажмите «Разрешить»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当 Mac 询问是否允许 Clair 使用钥匙串中的“Dia Safe Storage”时，请选择“允许”。"
           }
         }
       }
@@ -4892,6 +5310,12 @@
             "state" : "translated",
             "value" : "Выберите «Файл» › «Экспортировать данные браузера в файл…»"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择“文件”›“将浏览数据导出到文件…”"
+          }
         }
       }
     },
@@ -4950,6 +5374,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выбрать файл…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择文件…"
           }
         }
       }
@@ -5010,6 +5440,12 @@
             "state" : "translated",
             "value" : "Выберите Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择 Space"
+          }
         }
       }
     },
@@ -5068,6 +5504,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите Space для каждого правила."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请为每条规则选择一个 Space。"
           }
         }
       }
@@ -5128,6 +5570,12 @@
             "state" : "translated",
             "value" : "Выбрать значок"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择图标"
+          }
         }
       }
     },
@@ -5186,6 +5634,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите файл .zip, экспортированный из Safari, или папку, в которую он распакован."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择 Safari 导出的 .zip 文件，或其解压缩后的文件夹。"
           }
         }
       }
@@ -5246,6 +5700,12 @@
             "state" : "translated",
             "value" : "Выберите, где в Clair открываются ссылки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择链接在 Clair 中的打开位置"
+          }
         }
       }
     },
@@ -5304,6 +5764,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Версия движка Chromium: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromium 引擎版本 %@"
           }
         }
       }
@@ -5364,6 +5830,12 @@
             "state" : "translated",
             "value" : "Обновление Clair %@ готово"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair %@ 已准备就绪"
+          }
         }
       }
     },
@@ -5422,6 +5894,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair не удалось проверить наличие обновлений"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 无法检查更新"
           }
         }
       }
@@ -5482,6 +5960,12 @@
             "state" : "translated",
             "value" : "Clair не удалось импортировать ваши данные из браузера %@. Повторите попытку."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 无法从 %@ 导入您的数据。请重试。"
+          }
         }
       }
     },
@@ -5541,6 +6025,12 @@
             "state" : "translated",
             "value" : "В Clair нет панели закладок, поэтому закладки, сохраненные или импортированные в нее, перемещаются в меню «Закладки»."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 没有书签栏，因此会将保存或导入到书签栏的书签移至“书签”菜单。"
+          }
         }
       }
     },
@@ -5599,6 +6089,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair не синхронизирует профили между компьютерами."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 不会在计算机之间同步个人资料。"
           }
         }
       }
@@ -5665,6 +6161,12 @@
             "state" : "translated",
             "value" : "Clair создан на основе проекта с открытым исходным кодом [Chromium](%1$@), используемого в Chromium [ПО с открытым исходным кодом](%2$@) и другого ПО с открытым исходным кодом."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 的诞生离不开 [Chromium](%1$@) 开源项目、Chromium 的[开源软件](%2$@)以及其他开源软件。"
+          }
         }
       }
     },
@@ -5723,6 +6225,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Установлена последняя версия Clair"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 已是最新版本"
           }
         }
       }
@@ -5783,6 +6291,12 @@
             "state" : "translated",
             "value" : "Clair используется как браузер по умолчанию."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 是您的默认浏览器。"
+          }
         }
       }
     },
@@ -5841,6 +6355,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair не является браузером по умолчанию."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 不是您的默认浏览器。"
           }
         }
       }
@@ -5901,6 +6421,12 @@
             "state" : "translated",
             "value" : "Очистить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
         }
       }
     },
@@ -5959,6 +6485,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить данные браузера"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除浏览数据"
           }
         }
       }
@@ -6019,6 +6551,12 @@
             "state" : "translated",
             "value" : "Очистить незакрепленные вкладки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除未固定的标签页"
+          }
         }
       }
     },
@@ -6077,6 +6615,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Очистить незакрепленные вкладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除未固定的标签页"
           }
         }
       }
@@ -6137,6 +6681,12 @@
             "state" : "translated",
             "value" : "Щелчок"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击"
+          }
         }
       }
     },
@@ -6195,6 +6745,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нажмите «Загрузить» и сохраните файл."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击“下载”并保存文件。"
           }
         }
       }
@@ -6255,6 +6811,12 @@
             "state" : "translated",
             "value" : "Закрыть"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
         }
       }
     },
@@ -6313,6 +6875,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть Peek"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭 Peek"
           }
         }
       }
@@ -6373,6 +6941,12 @@
             "state" : "translated",
             "value" : "Закрыть область параллельного просмотра"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭拆分窗格"
+          }
         }
       }
     },
@@ -6431,6 +7005,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть вкладку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭标签页"
           }
         }
       }
@@ -6491,6 +7071,12 @@
             "state" : "translated",
             "value" : "Закрыть вкладки ниже"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭下方标签页"
+          }
         }
       }
     },
@@ -6549,6 +7135,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть эту папку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭此文件夹"
           }
         }
       }
@@ -6609,6 +7201,12 @@
             "state" : "translated",
             "value" : "Закрыть эту вкладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭此标签页"
+          }
         }
       }
     },
@@ -6667,6 +7265,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть, не открепляя"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭并保持固定"
           }
         }
       }
@@ -6727,6 +7331,12 @@
             "state" : "translated",
             "value" : "Закрыть вкладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭标签页"
+          }
         }
       }
     },
@@ -6785,6 +7395,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыта"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关闭"
           }
         }
       }
@@ -6845,6 +7461,12 @@
             "state" : "translated",
             "value" : "Закрыта, есть открытые вкладки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关闭，含打开的标签页"
+          }
         }
       }
     },
@@ -6903,6 +7525,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Свернуть закрепленные вкладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起固定的标签页"
           }
         }
       }
@@ -6963,6 +7591,12 @@
             "state" : "translated",
             "value" : "Подтвердить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认"
+          }
         }
       }
     },
@@ -7021,6 +7655,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подтвердить закрытие Peek"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认关闭 Peek"
           }
         }
       }
@@ -7081,6 +7721,12 @@
             "state" : "translated",
             "value" : "Продолжить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
         }
       }
     },
@@ -7139,6 +7785,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Текущий URL скопирован"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制当前网址"
           }
         }
       }
@@ -7199,6 +7851,12 @@
             "state" : "translated",
             "value" : "Ссылка скопирована"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制链接"
+          }
         }
       }
     },
@@ -7257,6 +7915,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скопировать ссылку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制链接"
           }
         }
       }
@@ -7317,6 +7981,12 @@
             "state" : "translated",
             "value" : "Скопировать URL страницы"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制网页网址"
+          }
         }
       }
     },
@@ -7375,6 +8045,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скопировать URL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制网址"
           }
         }
       }
@@ -7435,6 +8111,12 @@
             "state" : "translated",
             "value" : "Создать"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建"
+          }
         }
       }
     },
@@ -7493,6 +8175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Создать профиль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建个人资料"
           }
         }
       }
@@ -7553,6 +8241,12 @@
             "state" : "translated",
             "value" : "Создать Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建 Space"
+          }
         }
       }
     },
@@ -7611,6 +8305,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Создание Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建 Space"
           }
         }
       }
@@ -7671,6 +8371,12 @@
             "state" : "translated",
             "value" : "Создание нового профиля"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建新的个人资料"
+          }
         }
       }
     },
@@ -7729,6 +8435,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Создание профилей…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在创建个人资料…"
           }
         }
       }
@@ -7789,6 +8501,12 @@
             "state" : "translated",
             "value" : "Браузер по умолчанию"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认浏览器"
+          }
         }
       }
     },
@@ -7847,6 +8565,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除"
           }
         }
       }
@@ -7907,6 +8631,12 @@
             "state" : "translated",
             "value" : "Удалить папку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除文件夹"
+          }
         }
       }
     },
@@ -7965,6 +8695,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除 Space"
           }
         }
       }
@@ -8025,6 +8761,12 @@
             "state" : "translated",
             "value" : "Удалить подсказку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除建议"
+          }
         }
       }
     },
@@ -8083,6 +8825,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить Space «%@»?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除 Space“%@”吗？"
           }
         }
       }
@@ -8143,6 +8891,12 @@
             "state" : "translated",
             "value" : "Удаление этого профиля"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除此个人资料"
+          }
         }
       }
     },
@@ -8201,6 +8955,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить папку «%@»?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除文件夹“%@”吗？"
           }
         }
       }
@@ -8711,6 +9471,42 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除后会关闭其中的 %1$#@tabs@，并移除其中的 %2$#@folders@。"
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg 个文件夹"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg 个标签页"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -8904,6 +9700,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "При удалении этого Space будет закрыто %lld вкладки."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "删除后会关闭其中的 %lld 个标签页。"
                 }
               }
             }
@@ -9105,6 +9913,18 @@
               }
             }
           }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "删除后会移除其中的 %lld 个文件夹。"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -9163,6 +9983,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вместе с этой папкой будут удалены вкладки, которые в ней находятся."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除此文件夹会移除其中的标签页。"
           }
         }
       }
@@ -9223,6 +10049,12 @@
             "state" : "translated",
             "value" : "При удалении профиля «%@» будут безвозвратно удалены все файлы cookie, история, настройки и данные для входа, относящиеся к этому профилю. Чтобы продолжить, введите название этого профиля:"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除“%@”会永久移除属于此个人资料的所有 Cookie、历史记录、偏好设置和登录信息。如要继续，请输入此个人资料的名称："
+          }
         }
       }
     },
@@ -9281,6 +10113,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отменить изменения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舍弃更改"
           }
         }
       }
@@ -9341,6 +10179,12 @@
             "state" : "translated",
             "value" : "Закрыть"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
         }
       }
     },
@@ -9399,6 +10243,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Домен или URL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网域或网址"
           }
         }
       }
@@ -9459,6 +10309,12 @@
             "state" : "translated",
             "value" : "Готово"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
         }
       }
     },
@@ -9517,6 +10373,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Папка для скачанных файлов"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载位置"
           }
         }
       }
@@ -9577,6 +10439,12 @@
             "state" : "translated",
             "value" : "Скачивание…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载…"
+          }
         }
       }
     },
@@ -9635,6 +10503,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скачанные файлы"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载内容"
           }
         }
       }
@@ -9702,6 +10576,12 @@
             "state" : "translated",
             "value" : "Новые"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新"
+          }
         }
       }
     },
@@ -9760,6 +10640,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перетащите, чтобы добавить в избранное"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动以添加个人收藏"
           }
         }
       }
@@ -9820,6 +10706,12 @@
             "state" : "translated",
             "value" : "Дублировать"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制"
+          }
         }
       }
     },
@@ -9875,6 +10767,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESC"
@@ -9938,6 +10836,12 @@
             "state" : "translated",
             "value" : "У каждого профиля свои данные браузера, поэтому ваш Space «%@» может выглядеть немного иначе! Например, на некоторых сайтах может потребоваться войти снова или придется переустановить расширение. Его вкладки будут перезагружены. Это действие нельзя отменить."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个个人资料的浏览器数据各不相同，因此您的 Space“%@”看起来可能会略有不同！例如，某些网站可能会让您退出账号，或者您可能需要重新安装扩展程序。其中的标签页会重新加载。此操作无法撤消。"
+          }
         }
       }
     },
@@ -9996,6 +10900,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Каждое сочетание домена или URL и типа совпадения может встречаться только один раз."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个网域或网址与匹配方式的组合只能出现一次。"
           }
         }
       }
@@ -10056,6 +10966,12 @@
             "state" : "translated",
             "value" : "Изменить закладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改书签"
+          }
         }
       }
     },
@@ -10114,6 +11030,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Изменить закладку…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改书签…"
           }
         }
       }
@@ -10174,6 +11096,12 @@
             "state" : "translated",
             "value" : "Изменить закрепленную страницу"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改固定的网页"
+          }
         }
       }
     },
@@ -10232,6 +11160,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Изменить закрепленный URL"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改固定的网址"
           }
         }
       }
@@ -10292,6 +11226,12 @@
             "state" : "translated",
             "value" : "Изменить…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改…"
+          }
         }
       }
     },
@@ -10350,6 +11290,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Введите URL…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入网址…"
           }
         }
       }
@@ -10410,6 +11356,12 @@
             "state" : "translated",
             "value" : "Введите действительный домен или URL."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入有效的网域或网址。"
+          }
         }
       }
     },
@@ -10468,6 +11420,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Развернуть"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开"
           }
         }
       }
@@ -10528,6 +11486,12 @@
             "state" : "translated",
             "value" : "Развернуть Peek во вкладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Peek 展开为标签页"
+          }
         }
       }
     },
@@ -10586,6 +11550,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Развернуть закрепленные вкладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开固定的标签页"
           }
         }
       }
@@ -10646,6 +11616,12 @@
             "state" : "translated",
             "value" : "Расширения"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扩展程序"
+          }
         }
       }
     },
@@ -10704,6 +11680,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ошибка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失败"
           }
         }
       }
@@ -10764,6 +11746,12 @@
             "state" : "translated",
             "value" : "Избранное"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人收藏"
+          }
         }
       }
     },
@@ -10822,6 +11810,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В избранном самые нужные сайты и приложения всегда под рукой"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人收藏让您最常用的网站和应用触手可及"
           }
         }
       }
@@ -10882,6 +11876,12 @@
             "state" : "translated",
             "value" : "Найти"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找"
+          }
         }
       }
     },
@@ -10940,6 +11940,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Папка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹"
           }
         }
       }
@@ -11000,6 +12006,12 @@
             "state" : "translated",
             "value" : "Название папки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹标题"
+          }
         }
       }
     },
@@ -11058,6 +12070,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Папка перемещена в Space «%@»"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹已移至 %@"
           }
         }
       }
@@ -11118,6 +12136,12 @@
             "state" : "translated",
             "value" : "Основные"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常规"
+          }
         }
       }
     },
@@ -11176,6 +12200,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Назад"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后退"
           }
         }
       }
@@ -11236,6 +12266,12 @@
             "state" : "translated",
             "value" : "Вперед"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前进"
+          }
         }
       }
     },
@@ -11294,6 +12330,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обратите внимание"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请注意"
           }
         }
       }
@@ -11354,6 +12396,12 @@
             "state" : "translated",
             "value" : "Скрыть боковую панель"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏侧边栏"
+          }
         }
       }
     },
@@ -11412,6 +12460,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скрыть панель инструментов"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏工具栏"
           }
         }
       }
@@ -11472,6 +12526,12 @@
             "state" : "translated",
             "value" : "Скрыть боковую панель"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏侧边栏"
+          }
         }
       }
     },
@@ -11530,6 +12590,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "История"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "历史记录"
           }
         }
       }
@@ -11590,6 +12656,12 @@
             "state" : "translated",
             "value" : "Главный"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主页"
+          }
         }
       }
     },
@@ -11648,6 +12720,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Значок"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标"
           }
         }
       }
@@ -11708,6 +12786,12 @@
             "state" : "translated",
             "value" : "Импортировать"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入"
+          }
         }
       }
     },
@@ -11766,6 +12850,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импорт завершен"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入完成"
           }
         }
       }
@@ -11826,6 +12916,12 @@
             "state" : "translated",
             "value" : "Не удалось выполнить импорт"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入失败"
+          }
         }
       }
     },
@@ -11884,6 +12980,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импортируйте из прежнего браузера все необходимое, чтобы сразу начать работу с Clair."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从旧浏览器导入您需要的一切，立即开始使用 Clair。"
           }
         }
       }
@@ -11944,6 +13046,12 @@
             "state" : "translated",
             "value" : "Импорт из %@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 %@ 导入"
+          }
         }
       }
     },
@@ -12002,6 +13110,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импортировать из другого браузера…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从其他浏览器导入…"
           }
         }
       }
@@ -12062,6 +13176,12 @@
             "state" : "translated",
             "value" : "Импорт из прежнего браузера"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从旧浏览器导入"
+          }
         }
       }
     },
@@ -12120,6 +13240,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импорт расширений"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入您的扩展程序"
           }
         }
       }
@@ -12180,6 +13306,12 @@
             "state" : "translated",
             "value" : "Импортированный"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导入"
+          }
         }
       }
     },
@@ -12238,6 +13370,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Импорт данных из %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从 %@ 导入您的数据…"
           }
         }
       }
@@ -12298,6 +13436,12 @@
             "state" : "translated",
             "value" : "Импорт…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导入…"
+          }
         }
       }
     },
@@ -12356,6 +13500,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Инкогнито"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无痕模式"
           }
         }
       }
@@ -12416,6 +13566,12 @@
             "state" : "translated",
             "value" : "Установка расширений…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安装扩展程序…"
+          }
         }
       }
     },
@@ -12474,6 +13630,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расширение сможет:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该程序可以："
           }
         }
       }
@@ -12534,6 +13696,12 @@
             "state" : "translated",
             "value" : "Сохранить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留"
+          }
         }
       }
     },
@@ -12592,6 +13760,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чем короче, тем лучше!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简短好记就行！"
           }
         }
       }
@@ -12652,6 +13826,12 @@
             "state" : "translated",
             "value" : "Позже"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后"
+          }
         }
       }
     },
@@ -12711,6 +13891,12 @@
             "state" : "translated",
             "value" : "Правила для ссылок"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "链接规则"
+          }
         }
       }
     },
@@ -12769,6 +13955,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Правила для ссылок…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "链接规则…"
           }
         }
       }
@@ -12836,6 +14028,12 @@
             "state" : "translated",
             "value" : "Открывать"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对于"
+          }
         }
       }
     },
@@ -12894,6 +14092,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Правила для ссылок работают, когда есть несколько Spaces. Чтобы начать, добавьте ещё один Space."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "链接规则需要多个 Space 才能使用。请先再添加一个 Space。"
           }
         }
       }
@@ -12954,6 +14158,12 @@
             "state" : "translated",
             "value" : "Ссылки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "链接"
+          }
         }
       }
     },
@@ -13012,6 +14222,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Геоданные"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置信息"
           }
         }
       }
@@ -13072,6 +14288,12 @@
             "state" : "translated",
             "value" : "Адресная строка"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址栏"
+          }
         }
       }
     },
@@ -13130,6 +14352,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрепить боковую панель"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定侧边栏"
           }
         }
       }
@@ -13190,6 +14418,12 @@
             "state" : "translated",
             "value" : "Использовать по умолчанию"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设为默认选项"
+          }
         }
       }
     },
@@ -13248,6 +14482,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Управление закладками"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理书签"
           }
         }
       }
@@ -13308,6 +14548,12 @@
             "state" : "translated",
             "value" : "Управление расширениями…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理扩展程序…"
+          }
         }
       }
     },
@@ -13366,6 +14612,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Управление Spaces"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理 Space"
           }
         }
       }
@@ -13426,6 +14678,12 @@
             "state" : "translated",
             "value" : "Управление Spaces…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理 Space…"
+          }
         }
       }
     },
@@ -13484,6 +14742,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тип совпадения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配方式"
           }
         }
       }
@@ -13544,6 +14808,12 @@
             "state" : "translated",
             "value" : "Микрофон"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风"
+          }
         }
       }
     },
@@ -13602,6 +14872,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ещё"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
           }
         }
       }
@@ -13662,6 +14938,12 @@
             "state" : "translated",
             "value" : "Другие настройки…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多设置…"
+          }
         }
       }
     },
@@ -13720,6 +15002,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ещё"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多选项"
           }
         }
       }
@@ -13780,6 +15068,12 @@
             "state" : "translated",
             "value" : "Переместить влево"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向左移动"
+          }
         }
       }
     },
@@ -13838,6 +15132,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переместить вправо"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向右移动"
           }
         }
       }
@@ -13898,6 +15198,12 @@
             "state" : "translated",
             "value" : "Переместить в Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移至 Space"
+          }
         }
       }
     },
@@ -13956,6 +15262,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отключить звук"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "静音"
           }
         }
       }
@@ -14016,6 +15328,12 @@
             "state" : "translated",
             "value" : "Отключить звук на этой вкладке"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此标签页静音"
+          }
         }
       }
     },
@@ -14074,6 +15392,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Название"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称"
           }
         }
       }
@@ -14134,6 +15458,12 @@
             "state" : "translated",
             "value" : "Создать"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建"
+          }
         }
       }
     },
@@ -14192,6 +15522,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Доступна новая версия Clair"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 有新版本可用"
           }
         }
       }
@@ -14252,6 +15588,12 @@
             "state" : "translated",
             "value" : "Новая папка"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建文件夹"
+          }
         }
       }
     },
@@ -14310,6 +15652,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новая папка…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建文件夹…"
           }
         }
       }
@@ -14370,6 +15718,12 @@
             "state" : "translated",
             "value" : "Новый профиль…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建个人资料…"
+          }
         }
       }
     },
@@ -14428,6 +15782,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новый Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新 Space"
           }
         }
       }
@@ -14488,6 +15848,12 @@
             "state" : "translated",
             "value" : "Новый Space…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建 Space…"
+          }
         }
       }
     },
@@ -14546,6 +15912,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новая вкладка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新标签页"
           }
         }
       }
@@ -14606,6 +15978,12 @@
             "state" : "translated",
             "value" : "Название новой папки…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新文件夹名称…"
+          }
         }
       }
     },
@@ -14664,6 +16042,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Следующий Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个 Space"
           }
         }
       }
@@ -14724,6 +16108,12 @@
             "state" : "translated",
             "value" : "Следующая вкладка"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个标签页"
+          }
         }
       }
     },
@@ -14782,6 +16172,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Следующее совпадение"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个匹配项"
           }
         }
       }
@@ -14842,6 +16238,12 @@
             "state" : "translated",
             "value" : "Правил для ссылок пока нет"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚无链接规则"
+          }
         }
       }
     },
@@ -14900,6 +16302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет недавно скачанных файлов"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近期没有下载内容"
           }
         }
       }
@@ -14960,6 +16368,12 @@
             "state" : "translated",
             "value" : "Примечание. Это относится только к избранному и закрепленным вкладкам"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注意：这仅影响个人收藏和固定的标签页"
+          }
         }
       }
     },
@@ -15018,6 +16432,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уведомления"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
           }
         }
       }
@@ -15078,6 +16498,12 @@
             "state" : "translated",
             "value" : "ОК"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确定"
+          }
         }
       }
     },
@@ -15136,6 +16562,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Никогда"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永不"
           }
         }
       }
@@ -15196,6 +16628,12 @@
             "state" : "translated",
             "value" : "Открыта"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开"
+          }
         }
       }
     },
@@ -15254,6 +16692,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть %@ в Peek"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Peek 中打开 %@"
           }
         }
       }
@@ -15314,6 +16758,12 @@
             "state" : "translated",
             "value" : "Открыть %@ для параллельного просмотра"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在拆分视图中打开 %@"
+          }
         }
       }
     },
@@ -15372,6 +16822,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть ссылку для параллельного просмотра"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在拆分视图中打开链接"
           }
         }
       }
@@ -15432,6 +16888,12 @@
             "state" : "translated",
             "value" : "Открыть адресную строку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开地址栏"
+          }
         }
       }
     },
@@ -15490,6 +16952,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть Peek для параллельного просмотра"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在拆分视图中打开 Peek"
           }
         }
       }
@@ -15550,6 +17018,12 @@
             "state" : "translated",
             "value" : "Откройте Safari и выполните следующие действия, чтобы импортировать закладки и историю."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Safari 并按以下步骤操作，即可导入您的书签和历史记录。"
+          }
         }
       }
     },
@@ -15608,6 +17082,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Откройте Safari."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Safari。"
           }
         }
       }
@@ -15668,6 +17148,12 @@
             "state" : "translated",
             "value" : "Открывать окно Peek при нажатии на ссылку на другой сайт"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击指向其他网站的链接时打开 Peek 窗口"
+          }
         }
       }
     },
@@ -15726,6 +17212,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открывать окно Peek при нажатии на ссылку с зажатой клавишей Shift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Shift 键点击链接时打开 Peek 窗口"
           }
         }
       }
@@ -15786,6 +17278,12 @@
             "state" : "translated",
             "value" : "Открыть для параллельного просмотра"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在拆分视图中打开"
+          }
         }
       }
     },
@@ -15844,6 +17342,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыта в другом окне"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在其他窗口中打开"
           }
         }
       }
@@ -15904,6 +17408,12 @@
             "state" : "translated",
             "value" : "Другая…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他…"
+          }
         }
       }
     },
@@ -15962,6 +17472,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Страница"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网页"
           }
         }
       }
@@ -16022,6 +17538,12 @@
             "state" : "translated",
             "value" : "Панель инструментов области"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗格工具栏"
+          }
         }
       }
     },
@@ -16081,6 +17603,12 @@
             "state" : "translated",
             "value" : "Приостановлено"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
+          }
         }
       }
     },
@@ -16136,6 +17664,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek"
@@ -16199,6 +17733,12 @@
             "state" : "translated",
             "value" : "Peek позволяет просмотреть ссылку, не открывая новую вкладку. Это удобно, когда нужно быстро заглянуть по ссылке из письма или новостной статьи."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek 让您无需打开新标签页即可预览链接，非常适合快速查看电子邮件或新闻报道中的链接。"
+          }
         }
       }
     },
@@ -16257,6 +17797,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Панель инструментов Peek"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek 工具栏"
           }
         }
       }
@@ -16317,6 +17863,12 @@
             "state" : "translated",
             "value" : "Peek: %@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek：%@"
+          }
         }
       }
     },
@@ -16375,6 +17927,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Личный"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人"
           }
         }
       }
@@ -16435,6 +17993,12 @@
             "state" : "translated",
             "value" : "Выберите расширения для установки. Другие можно добавить позже из Chrome Web Store."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择要安装的扩展程序。您之后可以从 Chrome Web Store 添加更多扩展程序。"
+          }
         }
       }
     },
@@ -16493,6 +18057,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрепить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定"
           }
         }
       }
@@ -16553,6 +18123,12 @@
             "state" : "translated",
             "value" : "Закрепить вкладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定标签页"
+          }
         }
       }
     },
@@ -16611,6 +18187,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрепить в избранном"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定到个人收藏"
           }
         }
       }
@@ -16671,6 +18253,12 @@
             "state" : "translated",
             "value" : "Закрепленные вкладки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定的标签页"
+          }
         }
       }
     },
@@ -16729,6 +18317,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Предыдущий Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个 Space"
           }
         }
       }
@@ -16789,6 +18383,12 @@
             "state" : "translated",
             "value" : "Предыдущая вкладка"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个标签页"
+          }
         }
       }
     },
@@ -16847,6 +18447,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Предыдущее совпадение"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个匹配项"
           }
         }
       }
@@ -16907,6 +18513,12 @@
             "state" : "translated",
             "value" : "Конфиденциальность и безопасность"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私与安全"
+          }
         }
       }
     },
@@ -16965,6 +18577,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Профиль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人资料"
           }
         }
       }
@@ -17025,6 +18643,12 @@
             "state" : "translated",
             "value" : "Профили"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人资料"
+          }
         }
       }
     },
@@ -17083,6 +18707,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Профили помогают разделять данные между Spaces — например, историю, данные для входа, файлы cookie и расширения. Любой профиль можно использовать в одном или нескольких Spaces."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人资料可将不同 Space 的数据（例如历史记录、登录信息、Cookie 和扩展程序）彼此分开。任何个人资料都可以用于一个或多个 Space。"
           }
         }
       }
@@ -17143,6 +18773,12 @@
             "state" : "translated",
             "value" : "Профили хранят историю, данные для входа, файлы cookie и расширения Space отдельно от данных других профилей."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人资料会将 Space 的历史记录、登录信息、Cookie 和扩展程序与其他个人资料的数据分开保存。"
+          }
         }
       }
     },
@@ -17201,6 +18837,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "С профилями ваши Spaces по-настоящему разделены — у каждого своя история, данные для входа, расширения и другие данные браузера. Больше не нужно переключаться между рабочими и личными аккаунтами!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人资料让您的各个 Space 真正彼此独立：各有各的历史记录、登录信息、扩展程序和其他浏览数据。再也不用在工作账号和个人账号之间来回切换了！"
           }
         }
       }
@@ -17261,6 +18903,12 @@
             "state" : "translated",
             "value" : "Выйти"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
+          }
         }
       }
     },
@@ -17319,6 +18967,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выйти из %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 %@"
           }
         }
       }
@@ -17379,6 +19033,12 @@
             "state" : "translated",
             "value" : "Выйдите из %@, чтобы импортировать данные."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先退出 %@，然后才能从中导入数据。"
+          }
         }
       }
     },
@@ -17437,6 +19097,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чтение данных %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取 %@…"
           }
         }
       }
@@ -17497,6 +19163,12 @@
             "state" : "translated",
             "value" : "Перезагрузить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新加载"
+          }
         }
       }
     },
@@ -17555,6 +19227,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перезагрузить эту страницу"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新加载此页"
           }
         }
       }
@@ -17615,6 +19293,12 @@
             "state" : "translated",
             "value" : "Удалить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
         }
       }
     },
@@ -17673,6 +19357,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить расширение"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除扩展程序"
           }
         }
       }
@@ -17733,6 +19423,12 @@
             "state" : "translated",
             "value" : "Удалить из избранного"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从个人收藏中移除"
+          }
         }
       }
     },
@@ -17791,6 +19487,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить правило для ссылок"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除链接规则"
           }
         }
       }
@@ -17851,6 +19553,12 @@
             "state" : "translated",
             "value" : "Открепить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消固定"
+          }
         }
       }
     },
@@ -17909,6 +19617,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить профиль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除个人资料"
           }
         }
       }
@@ -17969,6 +19683,12 @@
             "state" : "translated",
             "value" : "Удалить Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 Space"
+          }
         }
       }
     },
@@ -18027,6 +19747,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить значок Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 Space 图标"
           }
         }
       }
@@ -18087,6 +19813,12 @@
             "state" : "translated",
             "value" : "Удалить «%@» из Clair?"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要从 Clair 中移除“%@”吗？"
+          }
         }
       }
     },
@@ -18145,6 +19877,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переименовать"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名"
           }
         }
       }
@@ -18205,6 +19943,12 @@
             "state" : "translated",
             "value" : "Переименовать профиль"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名个人资料"
+          }
         }
       }
     },
@@ -18263,6 +20007,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переименовать Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名 Space"
           }
         }
       }
@@ -18323,6 +20073,12 @@
             "state" : "translated",
             "value" : "Переименовать Space…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名 Space…"
+          }
         }
       }
     },
@@ -18381,6 +20137,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переименовать вкладку…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名标签页…"
           }
         }
       }
@@ -18441,6 +20203,12 @@
             "state" : "translated",
             "value" : "Переименование профиля"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名您的个人资料"
+          }
         }
       }
     },
@@ -18499,6 +20267,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переименовать…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名…"
           }
         }
       }
@@ -18559,6 +20333,12 @@
             "state" : "translated",
             "value" : "Заменить закрепленный URL текущим"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将固定的网址替换为当前网址"
+          }
         }
       }
     },
@@ -18617,6 +20397,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перезапустите Clair, чтобы завершить обновление. Окна и вкладки будут восстановлены."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动 Clair 即可完成更新。您的窗口和标签页会恢复。"
           }
         }
       }
@@ -18677,6 +20463,12 @@
             "state" : "translated",
             "value" : "Перезапустить и обновить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动并更新"
+          }
         }
       }
     },
@@ -18735,6 +20527,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Повторить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
           }
         }
       }
@@ -18795,6 +20593,12 @@
             "state" : "translated",
             "value" : "Сохранить"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
         }
       }
     },
@@ -18853,6 +20657,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Демонстрация экрана"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕共享"
           }
         }
       }
@@ -18913,6 +20723,12 @@
             "state" : "translated",
             "value" : "Искать в %@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 %@ 搜索"
+          }
         }
       }
     },
@@ -18971,6 +20787,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поисковая система"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索引擎"
           }
         }
       }
@@ -19031,6 +20853,12 @@
             "state" : "translated",
             "value" : "Введите запрос или URL…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索或输入网址…"
+          }
         }
       }
     },
@@ -19089,6 +20917,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поиск, конфиденциальность и другое"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索、隐私等"
           }
         }
       }
@@ -19149,6 +20983,12 @@
             "state" : "translated",
             "value" : "Поиск…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索…"
+          }
         }
       }
     },
@@ -19207,6 +21047,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Узнать, что нового"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "了解一下新变化"
           }
         }
       }
@@ -19267,6 +21113,12 @@
             "state" : "translated",
             "value" : "Выбрать"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择"
+          }
         }
       }
     },
@@ -19325,6 +21177,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите профили, которые хотите импортировать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择要导入的个人资料。"
           }
         }
       }
@@ -19385,6 +21243,12 @@
             "state" : "translated",
             "value" : "Нажмите «Разрешить доступ», чтобы Clair получил доступ к вашим данным из %@."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择“允许访问”，即可让 Clair 访问您的 %@ 数据。"
+          }
         }
       }
     },
@@ -19443,6 +21307,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Разделить вкладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分开标签页"
           }
         }
       }
@@ -19503,6 +21373,12 @@
             "state" : "translated",
             "value" : "Разделяйте вкладки для личных дел, работы, проектов и не только."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按生活、工作、项目等分开整理您的标签页。"
+          }
         }
       }
     },
@@ -19561,6 +21437,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выбрать профиль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置个人资料"
           }
         }
       }
@@ -19621,6 +21503,12 @@
             "state" : "translated",
             "value" : "Настройки…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置…"
+          }
         }
       }
     },
@@ -19679,6 +21567,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поделиться"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
           }
         }
       }
@@ -19739,6 +21633,12 @@
             "state" : "translated",
             "value" : "Показать все скачанные файлы"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示所有下载内容"
+          }
         }
       }
     },
@@ -19797,6 +21697,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показать боковую панель"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示侧边栏"
           }
         }
       }
@@ -19857,6 +21763,12 @@
             "state" : "translated",
             "value" : "Показать панель инструментов"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示工具栏"
+          }
         }
       }
     },
@@ -19915,6 +21827,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывать как панель инструментов"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示为工具栏"
           }
         }
       }
@@ -19975,6 +21893,12 @@
             "state" : "translated",
             "value" : "Показать в Finder"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Finder 中显示"
+          }
         }
       }
     },
@@ -20033,6 +21957,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показать боковую панель"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示侧边栏"
           }
         }
       }
@@ -20093,6 +22023,12 @@
             "state" : "translated",
             "value" : "Боковая панель"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "侧边栏"
+          }
         }
       }
     },
@@ -20151,6 +22087,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Центр управления сайтом"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网站控制中心"
           }
         }
       }
@@ -20211,6 +22153,12 @@
             "state" : "translated",
             "value" : "Сведения о сайте"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网站信息"
+          }
         }
       }
     },
@@ -20269,6 +22217,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сайт не защищен"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网站不安全"
           }
         }
       }
@@ -20329,6 +22283,12 @@
             "state" : "translated",
             "value" : "При отображении этой страницы возникли неполадки."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示此网页时出了点问题。"
+          }
         }
       }
     },
@@ -20384,6 +22344,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space"
@@ -20447,6 +22413,12 @@
             "state" : "translated",
             "value" : "Значок Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 图标"
+          }
         }
       }
     },
@@ -20505,6 +22477,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Название Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 名称"
           }
         }
       }
@@ -20565,6 +22543,12 @@
             "state" : "translated",
             "value" : "Название Space…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 名称…"
+          }
         }
       }
     },
@@ -20620,6 +22604,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces"
@@ -20683,6 +22673,12 @@
             "state" : "translated",
             "value" : "Параллельный просмотр"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拆分视图"
+          }
         }
       }
     },
@@ -20741,6 +22737,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Разделитель параллельного просмотра"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拆分视图分隔条"
           }
         }
       }
@@ -20801,6 +22803,12 @@
             "state" : "translated",
             "value" : "Параллельный просмотр с вкладкой"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与标签页拆分显示"
+          }
         }
       }
     },
@@ -20859,6 +22867,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Остановить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
           }
         }
       }
@@ -20919,6 +22933,12 @@
             "state" : "translated",
             "value" : "Остановить загрузку этой страницы"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止加载此页"
+          }
         }
       }
     },
@@ -20977,6 +22997,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сменить профиль"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换"
           }
         }
       }
@@ -21037,6 +23063,12 @@
             "state" : "translated",
             "value" : "Переключиться на вкладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到这个标签页"
+          }
         }
       }
     },
@@ -21095,6 +23127,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переключиться на недавнюю вкладку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到最近使用的标签页"
           }
         }
       }
@@ -21155,6 +23193,12 @@
             "state" : "translated",
             "value" : "Переключиться на профиль «%@»?"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要切换到您的个人资料“%@”吗？"
+          }
         }
       }
     },
@@ -21210,6 +23254,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
@@ -21273,6 +23323,12 @@
             "state" : "translated",
             "value" : "Вкладка перемещена в Space «%@»"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签页已移至 %@"
+          }
         }
       }
     },
@@ -21331,6 +23387,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вкладки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签页"
           }
         }
       }
@@ -21391,6 +23453,12 @@
             "state" : "translated",
             "value" : "Средство обновления не запущено."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新程序未在运行。"
+          }
         }
       }
     },
@@ -21449,6 +23517,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Эти расширения содержат вредоносное ПО, поэтому Clair отключил их ради вашей безопасности."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些扩展程序包含恶意软件，因此为了您的安全，Clair 已将其停用。"
           }
         }
       }
@@ -21509,6 +23583,12 @@
             "state" : "translated",
             "value" : "Это не влияет на названия Spaces, в которых используется этот профиль."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不会影响使用此个人资料的 Space 的名称。"
+          }
         }
       }
     },
@@ -21567,6 +23647,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Этот файл не является экспортом Safari. Выберите файл .zip, сохраненный Safari, или папку, в которую он распакован."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件不是 Safari 导出的数据。请选择 Safari 保存的 .zip 文件，或其解压缩后的文件夹。"
           }
         }
       }
@@ -21627,6 +23713,12 @@
             "state" : "translated",
             "value" : "Эта страница открывается первой, когда вы нажимаете на эту вкладку или ее значок."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击此标签页或其网站图标时，会首先打开此网址。"
+          }
         }
       }
     },
@@ -21685,6 +23777,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На этой странице произошел сбой"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此网页已崩溃"
           }
         }
       }
@@ -21745,6 +23843,12 @@
             "state" : "translated",
             "value" : "Сегодняшние вкладки"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日标签页"
+          }
         }
       }
     },
@@ -21803,6 +23907,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Панель инструментов"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具栏"
           }
         }
       }
@@ -21863,6 +23973,12 @@
             "state" : "translated",
             "value" : "Превратить «%@» в Space"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将“%@”转为 Space"
+          }
         }
       }
     },
@@ -21921,6 +24037,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL, содержащие"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网址包含"
           }
         }
       }
@@ -21981,6 +24103,12 @@
             "state" : "translated",
             "value" : "URL, начинающиеся с"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网址开头为"
+          }
         }
       }
     },
@@ -22039,6 +24167,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Включить звук"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消静音"
           }
         }
       }
@@ -22099,6 +24233,12 @@
             "state" : "translated",
             "value" : "Включить звук на этой вкладке"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消此标签页静音"
+          }
         }
       }
     },
@@ -22157,6 +24297,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открепить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消固定"
           }
         }
       }
@@ -22217,6 +24363,12 @@
             "state" : "translated",
             "value" : "Открепить вкладку"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消固定标签页"
+          }
         }
       }
     },
@@ -22275,6 +24427,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без названия"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名"
           }
         }
       }
@@ -22335,6 +24493,12 @@
             "state" : "translated",
             "value" : "Доступно обновление…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用的更新…"
+          }
         }
       }
     },
@@ -22393,6 +24557,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обновление завершено!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新完成！"
           }
         }
       }
@@ -22453,6 +24623,12 @@
             "state" : "translated",
             "value" : "Загрузите файл .zip в Clair."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 .zip 文件上传到 Clair。"
+          }
         }
       }
     },
@@ -22512,6 +24688,12 @@
             "state" : "translated",
             "value" : "Чтобы изменить эти настройки, используйте этот профиль в каком-либо Space."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在某个 Space 中使用此个人资料，即可更改这些设置。"
+          }
         }
       }
     },
@@ -22570,6 +24752,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Версия %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本 %@"
           }
         }
       }
@@ -22636,6 +24824,12 @@
             "state" : "translated",
             "value" : "Версия %1$@ (%2$@)"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本 %1$@（%2$@）"
+          }
         }
       }
     },
@@ -22694,6 +24888,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Предупреждать перед выходом"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出前先显示警告"
           }
         }
       }
@@ -22754,6 +24954,12 @@
             "state" : "translated",
             "value" : "Что вы упорядочиваете?"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您要整理什么？"
+          }
         }
       }
     },
@@ -22812,6 +25018,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Как вы хотите назвать этот профиль?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您想给此个人资料起什么名称？"
           }
         }
       }
@@ -22872,6 +25084,12 @@
             "state" : "translated",
             "value" : "При открытии Clair восстанавливать окна из предыдущего сеанса"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Clair 时，恢复上次会话的窗口"
+          }
         }
       }
     },
@@ -22930,6 +25148,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Несохраненные данные во вкладках могут быть потеряны."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您可能会丢失标签页中未保存的内容。"
           }
         }
       }
@@ -22990,6 +25214,12 @@
             "state" : "translated",
             "value" : "Вы используете Clair %@."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您当前使用的是 Clair %@。"
+          }
         }
       }
     },
@@ -23048,6 +25278,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваши данные и настройки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的数据和设置"
           }
         }
       }
@@ -23108,6 +25344,12 @@
             "state" : "translated",
             "value" : "Ваши профили"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的个人资料"
+          }
         }
       }
     },
@@ -23166,6 +25408,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Курсор скрыт. Нажмите |esc|, чтобы показать его."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的光标已隐藏。按 |esc| 即可显示光标。"
           }
         }
       }
@@ -23226,6 +25474,12 @@
             "state" : "translated",
             "value" : "домены, совпадающие с"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网域匹配"
+          }
         }
       }
     },
@@ -23284,6 +25538,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "в"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开于"
           }
         }
       }
@@ -23344,6 +25604,12 @@
             "state" : "translated",
             "value" : "Расширение «%@» содержит вредоносное ПО, поэтому Clair отключил его ради вашей безопасности."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”包含恶意软件，因此为了您的安全，Clair 已将其停用。"
+          }
         }
       }
     },
@@ -23402,6 +25668,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«%@» хочет удалить это расширение."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”想要移除此扩展程序。"
           }
         }
       }
