@@ -8,14 +8,63 @@ import Testing
 
 @testable import ClairUI
 
-/// The mono logo, bundled from resources/icon/ (add-new-tab-page-shortcuts D8).
+/// The detailed colour logo, bundled from resources/icon/
+/// (add-new-tab-page-shortcuts D8).
 @MainActor
 struct NewTabPageLogoTests {
-  @Test func loadsAsASquareTemplate() throws {
+  @Test func loadsInColourAndSquare() throws {
     let image = try #require(NewTabPageView.logoImage)
-    #expect(image.isTemplate)
+    #expect(!image.isTemplate)
     #expect(image.size.width > 0)
     #expect(image.size.width == image.size.height)
+  }
+
+  @Test func theViewShowsItUntinted() {
+    let view = NewTabPageView()
+    #expect(view.logoView.image === NewTabPageView.logoImage)
+    #expect(view.logoView.contentTintColor == nil)
+  }
+}
+
+/// The key caps (D5): one size for every key, a symbol for each modifier, Tab
+/// and the click, and the letter itself for L and C.
+@MainActor
+struct NewTabKeyCapTests {
+  @Test func everyCapIsTheSameSquare() {
+    #expect(NewTabKeyCap.side == 22)
+    #expect(NewTabKeyCap.width(ofKeys: 1) == 22)
+    #expect(NewTabKeyCap.width(ofKeys: 2) == 48)
+    #expect(NewTabKeyCap.width(ofKeys: 3) == 74)
+    #expect(NewTabKeyCap.width(ofKeys: 0) == 0)
+  }
+
+  @Test func theKeysOfEachRow() {
+    #expect(NewTabPageShortcut.all.map { $0.keys.map(\.symbols) } == [
+      [["command"], []],
+      [["control"], ["arrow.right.to.line"]],
+      [["shift"], ["command"], []],
+      [["option"], ["pointer.arrow.rays", "cursorarrow.rays"]],
+    ])
+  }
+
+  /// Every key but a letter finds a symbol on this macOS, and every symbol
+  /// fits its cap.
+  @Test func everySymbolLoadsAndFits() throws {
+    for key in NewTabPageShortcut.all.flatMap(\.keys) {
+      if key.symbols.isEmpty {
+        #expect(NewTabKeyCap.symbol(for: key) == nil)
+        continue
+      }
+      let image = try #require(NewTabKeyCap.symbol(for: key), "\(key.text)")
+      #expect(image.size.width <= NewTabKeyCap.side - 4, "\(key.text)")
+      #expect(image.size.height <= NewTabKeyCap.side - 4, "\(key.text)")
+    }
+  }
+
+  /// The caps of the rows line up from the list's trailing edge.
+  @Test func theRowsCapsLineUp() {
+    let widths = NewTabPageShortcut.all.map { NewTabKeyCap.width(ofKeys: $0.keys.count) }
+    #expect(widths == [48, 48, 74, 48])
   }
 }
 
