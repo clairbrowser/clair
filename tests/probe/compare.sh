@@ -251,6 +251,21 @@ page-peek-beside-hover LD full_screen with_peek hover clair.peekExpand
 page-peek-beside-confirm LD full_screen with_peek_on field confirm
 page-peek-in-split LD with_split with_peek_in_pane rest
 page-peek-in-split-hover LD with_split with_peek_in_pane hover clair.peekClose
+[popovers]
+popover-downloads-none LD click_open clair.downloads
+popover-downloads-running LD relaunched --download,running click_open clair.downloads
+popover-downloads-done LD relaunched --download,done click_open clair.downloads
+popover-downloads-failed LD relaunched --download,failed click_open clair.downloads
+popover-controls-none LD in_controls rest
+popover-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
+popover-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
+popover-controls-pinned LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 1
+popover-controls-badge LD relaunched --extensions,--more-extensions,1 in_controls hover pin.fill 1
+popover-controls-menu L relaunched --extensions,--more-extensions,1 in_controls click_open clair.siteControlsMore
+popover-controls-nine LD relaunched --extensions,--more-extensions,7 in_controls rest
+popover-controls-many LD relaunched --extensions,--more-extensions,31 in_controls rest
+popover-controls-scrolled LD relaunched --extensions,--more-extensions,31 in_controls scrolled clair.siteControlsExtension -2000
+popover-controls-internal LD in_new_tab chrome://version in_controls rest
 [toolbar]
 toolbar           LD  rest
 toolbar-sidebar   LD  rest
@@ -282,6 +297,10 @@ toolbar-extensions LD relaunched --extensions rest
 toolbar-extensions-hover LD relaunched --extensions hover clair.extensionAction 2
 toolbar-narrow-extensions LD relaunched --extensions window_width 600 rest
 toolbar-camera    LD  relaunched --camera in_new_tab camera.html rest
+[popovers]
+popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
+popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
+popover-toolbar-controls-menu L relaunched --extensions,--more-extensions,1 in_controls click_open clair.siteControlsMore
 [sidebar]
 header-rename     LDN header_edit rest
 header-typed      LD  header_edit typed Elsewhere rest
@@ -471,6 +490,20 @@ own_window_rect() {
     $3 == "on" { split($2, f, ","); if (f[3] "," f[4] != size) { print $2; exit } }'
 }
 
+# The popover that shows, as its window is on the screen, "x,y,w,h", or
+# else the frontmost window of the test copy that isn't a browser window.
+popover_rect() {
+  local rect
+  rect="$(probe tree | awk '
+    / Popover, / && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+      frame = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", frame); split(frame, f, " ")
+      printf "%d,%d,%d,%d\n", f[1], f[2], f[3], f[4]
+      exit
+    }')"
+  [[ -n "$rect" ]] || rect="$(own_window_rect)"
+  echo "$rect"
+}
+
 # Captures the window now, twice: what blinks is in the same phase in one of
 # the two. With the toolbar, it's the window's top; a state's name can ask for
 # another part (states).
@@ -479,7 +512,9 @@ shoot() {
   [[ ("$state" == toolbar* && "$state" != toolbar-sidebar) || "$state" == top-* ]] && rect="$top"
   case "$state" in
     page-*) rect="$(page_rect)" ;;
-    panel-* | popover-*) rect="$(own_window_rect)" ;;
+    panel-*) rect="$(own_window_rect)" ;;
+    # The popover's own window, not a tooltip's in front of it.
+    popover-*) rect="$(popover_rect)" ;;
   esac
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
@@ -722,6 +757,30 @@ controls() {
   probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
   click_open clair.siteControls
   tree
+}
+# Opens the Site Control Center from the toolbar's button, or from the URL
+# field's, which shows while the pointer is over the sidebar, runs the rest of
+# the line, and closes it with Esc.
+in_controls() {
+  tree
+  if [[ -z "$(spot clair.siteControls)" ]]; then
+    find_spot clair.urlField
+    probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
+  fi
+  find_spot clair.siteControls
+  probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" tree >"$tree_file"
+  "$@"
+  probe "key escape" "sleep 0.8" >/dev/null
+  away
+  tree
+}
+# Scrolls by `$3` over the `$2`th element with the identifier `$1`, and
+# captures what shows once it has settled.
+scrolled() {
+  find_spot "$1" "${3:+$2}"
+  probe "hover $x $y" "sleep 0.5" "scroll $x $y ${3:-$2}" "sleep 1.5" >/dev/null
+  shoot
+  away
 }
 inactive() {
   osascript -e 'tell application "Finder" to activate'

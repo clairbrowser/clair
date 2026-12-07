@@ -48,7 +48,11 @@ struct FillsTests {
 
   @Test(arguments: modes) func sidebarFills(_ mode: Mode) throws {
     for flag in [false, true] {
-      try expectSame(SidebarFill.fieldColor(hovered: flag), SidebarFill.field(mode.scheme, hovered: flag), mode)
+      // What SwiftUI's form of the field's fill was, before the Site Control
+      // Center, its last user, was AppKit.
+      try expectSame(
+        SidebarFill.fieldColor(hovered: flag),
+        mode.scheme == .dark ? Color.white.opacity(flag ? 0.2 : 0.15) : Color.black.opacity(flag ? 0.09 : 0.045), mode)
       try expectSame(
         SidebarFill.activePillColor(isWindowKey: flag),
         mode.scheme == .dark

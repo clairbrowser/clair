@@ -61,7 +61,7 @@ final class PageHeaderView: TitleBarAreaView {
     },
     content: { [weak self] in
       guard let self else { return NSViewController() }
-      return SiteControlCenter.controller(model: self.model, actions: self.actions) { [weak model = self.model] in
+      return SiteControlCenterViewController(model: self.model, actions: self.actions) { [weak model = self.model] in
         model?.isSiteControlCenterOpen = false
       }
     },

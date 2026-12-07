@@ -174,7 +174,8 @@ These come from the add-peek change (its design.md has the numbers):
   each frame between a reload frame and a stop frame to time the button.
 - **Downloads.** `/download?bytes=N&hold=S` sends a text file of N bytes to
   download: half of it, then the rest S seconds later, so a download can be
-  held at 50%.
+  held at 50%. With `&fail=1` it closes the connection after the first
+  half, so the download fails, and `&name=F` names the file F.
 - **Clicks.** `clicks.html` counts the presses that reach the page in its
   title, which `tree` shows as the window's, so a probe can tell whether
   something over the page took a click. Its first link shows the link
@@ -229,15 +230,21 @@ takes about an hour and three quarters, `--keep-base` about half that.
   window, whose tabs go with it) and Peek's buttons (at rest, each hovered,
   Confirm, which a text field in the Peek's page arms on each Esc, and the
   same in full screen, where Confirm has room beside the buttons, and in a
-  split's pane).
+  split's pane); `popovers` the downloads list (empty, with a download
+  running, done and failed) and the Site Control Center, opened from the
+  sidebar and from the toolbar (with no extensions, three, nine and 33, which
+  scroll, also scrolled to the end; a tile hovered, a pinned one, a pin badge,
+  the "…" menu open, and on an internal page, which has no Site Info).
 - **What a state captures** follows its name. The sidebar's strip by default;
   `top-…` the window's top, as the toolbar's states do: the page headers of a
   split, and the top row without the tab rows, whose spinners turn while a
   page loads; `page-…` the page area, the frames of every page's card, a
   split's panes and a Peek, for what shows over the page, such as a toast; `panel-…` a child panel's own
   window, such as the tab switcher's; and `popover-…` a popover's own window,
-  such as the downloads list's. The last two capture the frontmost window of
-  the test copy that isn't the browser window, and with the page area they
+  such as the downloads list's. A child panel is the frontmost window of the
+  test copy that isn't the browser window, and a popover the one the
+  accessibility tree lists, so that a tooltip in front of it isn't taken for
+  it. With the page area they
   write where they captured, from the browser window's corner, into the
   state's accessibility elements, so a window or a card that moves differs
   even when its pixels don't.
@@ -273,7 +280,9 @@ takes about an hour and three quarters, `--keep-base` about half that.
   box. The `favorites-…` states relaunch Clair that way, and the state after
   them relaunches it as it was. `--extensions` loads and pins two
   extensions: `extensions/icon-badge`, which draws its own icon and has a
-  coloured badge, and the runtime suite's `popup-badge`. `--insecure-host`
+  coloured badge, and the runtime suite's `popup-badge`. `--more-extensions
+  <n>` loads 1 to 40 more, unpinned, made on the fly with no icon and named
+  "Probe extension 01" and on. `--insecure-host`
   makes `http://insecure.test:8765/` the page server, a page Clair marks not
   secure (localhost counts as secure); Chromium then shows a bar about the
   switch above every page, which is why only the states that need it use it.
@@ -288,8 +297,10 @@ takes about an hour and three quarters, `--keep-base` about half that.
   switch). `--automation` launches Clair as automated test software
   (Chromium's `--enable-automation`), which shows an infobar saying so above
   every page. `--download running` starts a download that the
-  page server holds at 50%, and `--download done` one that has finished and
-  that no one has looked at yet; downloads go to `build/probe/downloads/`.
+  page server holds at 50%, `--download done` one that has finished and
+  that no one has looked at yet, and `--download failed` one whose
+  connection the server closes halfway; downloads go to
+  `build/probe/downloads/`.
   `--update complete` shows the "Update Complete!" card, by saying an older
   version ran last. `--update waiting` shows the pill of an update that
   waits to install. That update is real: it needs `--app`, and launches a

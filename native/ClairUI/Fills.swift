@@ -3,13 +3,10 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
 
-// Each fill is an `NSColor`, and the field's also has a SwiftUI form for the
-// Site Control Center, which is still SwiftUI (migrate-sidebar-to-appkit
-// D16). The `NSColor` forms resolve for the
-// appearance they're drawn in, so a view that keeps one's `cgColor` takes it
-// again in `viewDidChangeEffectiveAppearance`.
+// Each fill is an `NSColor` (migrate-sidebar-to-appkit D16), which resolves
+// for the appearance it's drawn in, so a view that keeps one's `cgColor`
+// takes it again in `viewDidChangeEffectiveAppearance`.
 
 extension NSColor {
   /// `Color.primary.opacity(_:)`: the label colour with its own alpha scaled.
@@ -53,11 +50,8 @@ extension NSColor {
 
 /// The sidebar's fills, from Arc in Light and Dark Mode (design D18).
 enum SidebarFill {
-  /// The URL field: a flat fill, no border.
-  static func field(_ scheme: ColorScheme, hovered: Bool) -> Color {
-    scheme == .dark ? Color.white.opacity(hovered ? 0.2 : 0.15) : Color.black.opacity(hovered ? 0.09 : 0.045)
-  }
-
+  /// The URL field, and the Site Control Center's tiles: a flat fill, no
+  /// border.
   static func fieldColor(hovered: Bool) -> NSColor {
     NSColor(
       light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: NSColor(white: 1, alpha: hovered ? 0.2 : 0.15))

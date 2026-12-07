@@ -6,10 +6,14 @@ responses delayed on purpose, for timing a browser's loading UI.
 
     GET /slow?ms=N     a small page, sent after N ms
     GET /slow-links    a coloured page of links to /slow, from 200 ms to 3 s
-    GET /download?bytes=N&hold=S
+    GET /download?bytes=N&hold=S[&fail=1][&name=F]
                        a text file to download, N bytes: half of it, then
                        after S seconds the rest, so a download can be held
-                       at 50% (at most 10 MB and an hour)
+                       at 50% (at most 10 MB and an hour); with fail=1 the
+                       connection closes after the first half, so the
+                       download fails; name=F names the file F (letters,
+                       digits, dots and dashes) in place of
+                       probe-download.txt
     GET /feed/<file>   a file of the feed dir, such as a test appcast and its
                        update (sidebar-state.sh --update waiting)
 
@@ -19,6 +23,7 @@ It listens on 127.0.0.1 only. Pages served from localhost that link to
 
 import http.server
 import os
+import re
 import shutil
 import sys
 import time
@@ -59,15 +64,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 hold = max(0, min(3600, int(query.get("hold", ["0"])[0])))
             except ValueError:
                 size, hold = 1000, 0
+            fail = query.get("fail", ["0"])[0] == "1"
+            name = query.get("name", ["probe-download.txt"])[0]
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,63}", name):
+                name = "probe-download.txt"
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
-            self.send_header("Content-Disposition", 'attachment; filename="probe-download.txt"')
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(size))
             self.end_headers()
             try:
                 self.wfile.write(b"x" * (size // 2))
                 self.wfile.flush()
+                if fail:
+                    # Fewer bytes than the length said: the download fails.
+                    self.close_connection = True
+                    return
                 time.sleep(hold)
                 self.wfile.write(b"x" * (size - size // 2))
             except (BrokenPipeError, ConnectionResetError):

@@ -4,9 +4,9 @@
 # be compared (tests/probe/README.md, migrate-sidebar-to-appkit D23).
 #
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
-#                    [--extensions] [--insecure-host] [--spaces <n>] [--many-tabs]
-#                    [--download running|done] [--update waiting|complete] [--guest]
-#                    [--automation] [--camera]
+#                    [--extensions] [--more-extensions <n>] [--insecure-host]
+#                    [--spaces <n>] [--many-tabs] [--download running|done|failed]
+#                    [--update waiting|complete] [--guest] [--automation] [--camera]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -20,7 +20,9 @@
 # Favorites" box shows, unless --no-hint dismissed it. --extensions loads two
 # test extensions, pinned: extensions/icon-badge, with a drawn icon and a
 # coloured badge, and the runtime suite's popup-badge, with no icon and the
-# default badge. --insecure-host makes http://insecure.test:8765/ the page
+# default badge. --more-extensions loads that many more, from 1 to 40,
+# unpinned and without an icon, named "Probe extension 01" and on.
+# --insecure-host makes http://insecure.test:8765/ the page
 # server too, for a page Clair marks not secure (localhost counts as secure);
 # Chromium then warns about the switch above every page.
 #
@@ -28,7 +30,8 @@
 # icon, so its switcher item is a dot. --many-tabs adds twelve Today tabs, so
 # the list scrolls and the line above the footer shows. --download starts a
 # download in the tab that shows at the end: one held at 50% (running), or
-# one that has finished and that no one has looked at yet (done). --update
+# one that has finished and that no one has looked at yet (done), or one that
+# failed halfway (failed). --update
 # shows the update banner: "Update Complete!" (complete), or the pill of an
 # update that waits (waiting). For waiting, the update is real: it needs
 # --app, and launches a copy of that app that trusts the test-only key
@@ -54,7 +57,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1 extensions="" camera="" spaces=2 many_tabs="" download="" update="" app="" guest=""
+width=228 favorites=2 hint=1 extensions="" more_extensions=0 camera="" spaces=2 many_tabs="" download="" update="" app="" guest=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
@@ -62,10 +65,11 @@ while (($# > 0)); do
     --favorites) favorites="${2-}"; shift 2 || die "--favorites needs a number" ;;
     --no-hint) hint=""; shift ;;
     --extensions) extensions=1; shift ;;
+    --more-extensions) more_extensions="${2-}"; shift 2 || die "--more-extensions needs a number" ;;
     --insecure-host) launch+=(--flag "--host-resolver-rules=MAP insecure.test 127.0.0.1"); shift ;;
     --spaces) spaces="${2-}"; shift 2 || die "--spaces needs a number" ;;
     --many-tabs) many_tabs=1; shift ;;
-    --download) download="${2-}"; shift 2 || die "--download needs running or done" ;;
+    --download) download="${2-}"; shift 2 || die "--download needs running, done or failed" ;;
     --update) update="${2-}"; shift 2 || die "--update needs waiting or complete" ;;
     --guest) guest=1; shift ;;
     --automation) launch+=(--flag --enable-automation); shift ;;
@@ -76,7 +80,8 @@ done
 [[ "$width" =~ ^[0-9]+$ ]] || die "--width needs a number"
 [[ "$favorites" =~ ^[0-9]$ ]] || die "--favorites needs a number from 0 to 9"
 [[ "$spaces" =~ ^[1-9]$ ]] || die "--spaces needs a number from 1 to 9"
-[[ -z "$download" || "$download" == running || "$download" == "done" ]] || die "--download needs running or done"
+[[ "$more_extensions" =~ ^[0-9]+$ ]] && ((more_extensions <= 40)) || die "--more-extensions needs a number from 0 to 40"
+[[ -z "$download" || "$download" =~ ^(running|done|failed)$ ]] || die "--download needs running, done or failed"
 [[ -z "$update" || "$update" == waiting || "$update" == complete ]] || die "--update needs waiting or complete"
 [[ "$update" != waiting || -n "$app" ]] || die "--update waiting needs --app"
 
@@ -139,14 +144,23 @@ extension_id() {
   printf '%s' "$1" | shasum -a 256 | cut -c1-32 | tr 0-9a-f a-p
 }
 pinned=""
+paths=()
 if [[ -n "$extensions" ]]; then
-  paths=()
   for folder in "$probe_dir/extensions/icon-badge" "$root/tests/runtime/extensions/popup-badge"; do
     paths+=("$(cd "$folder" && pwd -P)")
     pinned="$pinned${pinned:+,}\"$(extension_id "${paths[${#paths[@]} - 1]}")\""
   done
-  launch+=(--flag "--load-extension=$(IFS=,; echo "${paths[*]}")")
 fi
+# The unpinned ones: each an action with a title, and nothing else.
+rm -rf "$work/more-extensions"
+for ((n = 1; n <= more_extensions; n++)); do
+  folder="$work/more-extensions/$(printf '%02d' "$n")"
+  mkdir -p "$folder"
+  printf '{"manifest_version": 3, "name": "Probe extension %02d", "version": "1.0", "action": {"default_title": "Probe extension %02d"}}\n' \
+    "$n" "$n" >"$folder/manifest.json"
+  paths+=("$(cd "$folder" && pwd -P)")
+done
+((${#paths[@]} == 0)) || launch+=(--flag "--load-extension=$(IFS=,; echo "${paths[*]}")")
 
 profile="$work/profile"
 rm -rf "$profile"
@@ -310,11 +324,19 @@ if [[ -n "$many_tabs" ]]; then
 fi
 if [[ -n "$download" ]]; then
   # The download starts from the tab that shows, which stays on its page.
-  hold=0
-  [[ "$download" == "done" ]] || hold=3600
-  probe "key l cmd" "sleep 0.8" "type localhost:8765/download?bytes=200000&hold=$hold" "key return" "sleep 2" \
-    >/dev/null
-  if [[ "$download" == "done" ]]; then shows "'clair.downloads', label: 'Downloads', value: New"; else shows "'clair.downloads', label: 'Downloads', value: 50%"; fi
+  query="bytes=200000&hold=3600"
+  case "$download" in
+    done) query="bytes=200000&hold=0" ;;
+    failed) query="bytes=200000&fail=1" ;;
+  esac
+  probe "key l cmd" "sleep 0.8" "type localhost:8765/download?$query" "key return" "sleep 2" >/dev/null
+  case "$download" in
+    done) shows "'clair.downloads', label: 'Downloads', value: New" ;;
+    running) shows "'clair.downloads', label: 'Downloads', value: 50%" ;;
+    # Chromium tries a download that failed again a few times before it
+    # gives up.
+    failed) probe "sleep 5" >/dev/null ;;
+  esac
 fi
 # The pointer rests on the page, over nothing that reacts to it.
 probe "hover 700 600" "sleep 1.5" >/dev/null

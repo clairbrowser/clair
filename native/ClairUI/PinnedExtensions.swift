@@ -77,15 +77,16 @@ enum ExtensionBadgeColors {
 
 /// An extension action's icon in a square box, its badge at the box's
 /// bottom-trailing corner, and dimmed while its action is off for the tab
-/// (migrate-sidebar-to-appkit D20). The sidebar's tile and the toolbar's
-/// button both draw it. Without an icon it shows a puzzle piece in the
-/// button's grey.
+/// (migrate-sidebar-to-appkit D20). The sidebar's tile, the toolbar's button
+/// and the Site Control Center's tile draw it, the last without the badge.
+/// Without an icon it shows a puzzle piece in the button's grey.
 final class ExtensionGlyphView: NSView, TintedGlyph {
   private let iconSize: CGFloat
   private let boxSize: CGFloat
   private let icon = ImageView()
   private let puzzle = SymbolView()
   private let badge = BadgeView()
+  private let showsBadge: Bool
 
   var tint = NSColor.secondaryLabelColor {
     didSet { puzzle.color = tint }
@@ -105,9 +106,10 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     didSet { if layoutFrame != oldValue { needsLayout = true } }
   }
 
-  init(iconSize: CGFloat, boxSize: CGFloat) {
+  init(iconSize: CGFloat, boxSize: CGFloat, showsBadge: Bool = true) {
     self.iconSize = iconSize
     self.boxSize = boxSize
+    self.showsBadge = showsBadge
     super.init(frame: .zero)
     wantsLayer = true
     // SwiftUI's `Image(systemName:)` takes the body font: 13 pt.
@@ -126,7 +128,7 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     icon.isHidden = action.icon == nil
     puzzle.isHidden = action.icon != nil
     badge.show(
-      text: action.badgeText,
+      text: showsBadge ? action.badgeText : "",
       background: ExtensionBadgeColors.background(action.badgeBackgroundColor),
       foreground: ExtensionBadgeColors.text(action.badgeTextColor, background: action.badgeBackgroundColor))
     isActionEnabled = action.isEnabled
@@ -255,15 +257,20 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 /// A pinned extension's button (migrate-sidebar-to-appkit D20): in the
 /// sidebar, a tile with the URL field's fill, darker under the pointer, which
 /// shares the row with the others; in the page toolbar, an icon button with
-/// Arc's 16 pt icon (add-page-toolbar D4). A left click does nothing while
-/// the action is off for the tab, but its highlight and menu still work. A
-/// right click or a Control-click opens the extension's menu.
+/// Arc's 16 pt icon (add-page-toolbar D4). In the Site Control Center, any
+/// extension's 48 × 32 pt tile, without its badge's text, whose fill darkens
+/// with the pointer over the tile's view, badge included
+/// (migrate-window-to-appkit D5). A left click does nothing while the action
+/// is off for the tab, but its highlight and menu still work. A right click
+/// or a Control-click opens the extension's menu.
 final class ExtensionButtonView: IconButtonView {
   enum Style {
     /// The sidebar's tile.
     case tile
     /// The page toolbar's button.
     case toolbar
+    /// The Site Control Center's tile.
+    case grid
   }
 
   /// The tile's corners.
@@ -279,23 +286,31 @@ final class ExtensionButtonView: IconButtonView {
   var run: () -> Void = {}
   private var isActionEnabled = true
   private var badgeText = ""
+  /// Whether the pointer is over the grid's tile's view, which darkens its
+  /// fill.
+  private var isFieldHovered = false
 
   init(extensionID: String, style: Style) {
     self.extensionID = extensionID
     self.style = style
+    let size: NSSize
     switch style {
     case .tile:
       glyphView = ExtensionGlyphView(iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.tileHeight)
+      size = NSSize(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight)
     case .toolbar:
       glyphView = ExtensionGlyphView(
         iconSize: Metrics.IconButton.toolbarExtensionGlyph, boxSize: Metrics.IconButton.toolbarHeight)
+      size = NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
+    case .grid:
+      // The icon alone, in the middle of the tile, as SwiftUI's 18 pt frame.
+      glyphView = ExtensionGlyphView(
+        iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
+      size = NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight)
     }
-    let size =
-      style == .tile
-      ? NSSize(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight)
-      : NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
-    super.init(glyph: .view(style == .tile ? TileContent(fill: tileFill, glyph: glyphView) : glyphView), size: size)
-    if style == .tile {
+    let hasFill = style != .toolbar
+    super.init(glyph: .view(hasFill ? TileContent(fill: tileFill, glyph: glyphView) : glyphView), size: size)
+    if hasFill {
       // While pressed, the fill and the icon each dim on their own, as
       // SwiftUI's plain button dimmed its label, not as one layer.
       hasHoverBackground = false
@@ -306,7 +321,14 @@ final class ExtensionButtonView: IconButtonView {
       guard let self, self.isActionEnabled else { return }
       self.run()
     }
-    setAccessibilityIdentifier("clair.extensionAction")
+    if style == .grid {
+      // A puzzle piece in the label's colour, whether or not the window is
+      // key, which nothing tells the popover.
+      foreground = .labelColor
+      setAccessibilityIdentifier("clair.siteControlsExtension")
+    } else {
+      setAccessibilityIdentifier("clair.extensionAction")
+    }
   }
 
   /// Shows the action as it is for the tab.
@@ -329,16 +351,24 @@ final class ExtensionButtonView: IconButtonView {
     if style == .tile { updateTileFill(animated: true) }
   }
 
+  /// Darkens the grid's tile's fill, or lightens it again, for the pointer
+  /// over the tile's view.
+  func setFieldHovered(_ hovered: Bool, animated: Bool) {
+    guard hovered != isFieldHovered else { return }
+    isFieldHovered = hovered
+    updateTileFill(animated: animated)
+  }
+
   override var isPressed: Bool {
     didSet {
-      guard style == .tile else { return }
+      guard style != .toolbar else { return }
       tileFill.alphaValue = isPressed ? IconButtonView.pressedOpacity : 1
       glyphView.isPressed = isPressed
     }
   }
 
   private func updateTileFill(animated: Bool) {
-    tileFill.show(SidebarFill.fieldColor(hovered: hover.isHovered), animated: animated)
+    tileFill.show(SidebarFill.fieldColor(hovered: style == .grid ? isFieldHovered : hover.isHovered), animated: animated)
   }
 
   /// The tile: its fill, under the glyph.
@@ -384,7 +414,14 @@ final class ExtensionButtonView: IconButtonView {
 
   // MARK: Accessibility
 
-  override func accessibilityValue() -> Any? { badgeText }
+  /// The Site Control Center's tile's ring follows its corners, as SwiftUI's.
+  override func drawFocusRingMask() {
+    guard style == .grid else { return super.drawFocusRingMask() }
+    NSBezierPath(roundedRect: bounds, xRadius: Self.tileCornerRadius, yRadius: Self.tileCornerRadius).fill()
+  }
+
+  /// The badge's text, which the Site Control Center's tile doesn't show.
+  override func accessibilityValue() -> Any? { style == .grid ? nil : badgeText }
 }
 
 /// The sidebar's pinned extensions, shown while any is pinned
