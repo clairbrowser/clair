@@ -39,6 +39,12 @@
             "state" : "translated",
             "value" : "%@\n고정된 URL로 돌아가기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nTerug naar vastgezette URL"
+          }
         }
       }
     },
@@ -79,6 +85,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\n더블클릭하여 이름 바꾸기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nDubbelklik om de naam te wijzigen"
           }
         }
       }
@@ -126,6 +138,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%2$@ 중 %1$@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ van %2$@"
           }
         }
       }
@@ -316,6 +334,34 @@
               }
             }
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tabblad"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tabbladen"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -431,6 +477,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Space %lld개"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Space"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spaces"
                 }
               }
             }
@@ -554,6 +618,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tabblad van vandaag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tabbladen van vandaag"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -669,6 +751,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "북마크 %lld개"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bookmark"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bookmarks"
                 }
               }
             }
@@ -792,6 +892,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld extensie"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld extensies"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -907,6 +1025,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "즐겨찾기 %lld개"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld favoriet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld favorieten"
                 }
               }
             }
@@ -1030,6 +1166,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld geschiedenisitem"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld geschiedenisitems"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1149,6 +1303,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld linkregel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld linkregels"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1195,6 +1367,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld/%2$lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld van %2$lld"
           }
         }
       }
@@ -1315,6 +1493,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vastgezet tabblad"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vastgezette tabbladen"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1352,6 +1548,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld%%"
@@ -1397,6 +1599,12 @@
             "state" : "translated",
             "value" : "%lld."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
         }
       }
     },
@@ -1437,6 +1645,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0/0"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 van 0"
           }
         }
       }
@@ -1479,6 +1693,12 @@
             "state" : "translated",
             "value" : "업데이트 1개"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 update"
+          }
         }
       }
     },
@@ -1519,6 +1739,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "12시간 후"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na 12 uur"
           }
         }
       }
@@ -1561,6 +1787,12 @@
             "state" : "translated",
             "value" : "24시간 후"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na 24 uur"
+          }
         }
       }
     },
@@ -1601,6 +1833,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3일 후"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na 3 dagen"
           }
         }
       }
@@ -1643,6 +1881,12 @@
             "state" : "translated",
             "value" : "7일 후"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na 7 dagen"
+          }
         }
       }
     },
@@ -1683,6 +1927,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair 정보"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over Clair"
           }
         }
       }
@@ -1725,6 +1975,12 @@
             "state" : "translated",
             "value" : "프로필 정보"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over profielen"
+          }
         }
       }
     },
@@ -1765,6 +2021,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "확장 프로그램 추가"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensie toevoegen"
           }
         }
       }
@@ -1807,6 +2069,12 @@
             "state" : "translated",
             "value" : "확장 프로그램 추가…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensie toevoegen…"
+          }
         }
       }
     },
@@ -1847,6 +2115,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필 추가"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiel toevoegen"
           }
         }
       }
@@ -1889,6 +2163,12 @@
             "state" : "translated",
             "value" : "규칙 추가"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regel toevoegen"
+          }
         }
       }
     },
@@ -1929,6 +2209,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 추가"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space toevoegen"
           }
         }
       }
@@ -1971,6 +2257,12 @@
             "state" : "translated",
             "value" : "분할 뷰 만들기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesplitste weergave maken"
+          }
         }
       }
     },
@@ -2011,6 +2303,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’을(를) Clair에 추가하시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ toevoegen aan Clair?"
           }
         }
       }
@@ -2053,6 +2351,12 @@
             "state" : "translated",
             "value" : "Space 및 탭 추가 중…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces en tabbladen toevoegen…"
+          }
         }
       }
     },
@@ -2093,6 +2397,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "북마크 추가 중…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmarks toevoegen…"
           }
         }
       }
@@ -2135,6 +2445,12 @@
             "state" : "translated",
             "value" : "방문 기록 추가 중…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschiedenis toevoegen…"
+          }
         }
       }
     },
@@ -2175,6 +2491,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아이콘 추가 중…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iconen toevoegen…"
           }
         }
       }
@@ -2217,6 +2539,12 @@
             "state" : "translated",
             "value" : "고급"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geavanceerd"
+          }
         }
       }
     },
@@ -2257,6 +2585,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "모든 사이트 설정…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle site-instellingen…"
           }
         }
       }
@@ -2299,6 +2633,12 @@
             "state" : "translated",
             "value" : "액세스 허용"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toegang toestaan"
+          }
         }
       }
     },
@@ -2339,6 +2679,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "웹페이지 상단을 드래그하여 창 이동 허용"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venster verslepen vanaf de bovenkant van webpagina’s toestaan"
           }
         }
       }
@@ -2381,6 +2727,12 @@
             "state" : "translated",
             "value" : "이미 Clair에 있음: %@"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al in Clair: %@"
+          }
         }
       }
     },
@@ -2421,6 +2773,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "항상 종료"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altijd stoppen"
           }
         }
       }
@@ -2463,6 +2821,12 @@
             "state" : "translated",
             "value" : "Clair를 종료하시겠습니까?"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weet je zeker dat je Clair wilt stoppen?"
+          }
         }
       }
     },
@@ -2503,6 +2867,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "매번 묻기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altijd vragen"
           }
         }
       }
@@ -2545,6 +2915,12 @@
             "state" : "translated",
             "value" : "고정되지 않은 탭 자동으로 닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet-vastgezette tabbladen automatisch sluiten"
+          }
         }
       }
     },
@@ -2585,6 +2961,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "뒤로"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug"
           }
         }
       }
@@ -2627,6 +3009,12 @@
             "state" : "translated",
             "value" : "고정된 URL로 돌아가기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug naar vastgezette URL"
+          }
         }
       }
     },
@@ -2667,6 +3055,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "북마크"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark"
           }
         }
       }
@@ -2709,6 +3103,12 @@
             "state" : "translated",
             "value" : "북마크 추가됨"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark toegevoegd"
+          }
         }
       }
     },
@@ -2749,6 +3149,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 페이지를 북마크에 추가…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark toevoegen voor deze pagina…"
           }
         }
       }
@@ -2791,6 +3197,12 @@
             "state" : "translated",
             "value" : "북마크"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmarks"
+          }
         }
       }
     },
@@ -2831,6 +3243,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "카메라"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera"
           }
         }
       }
@@ -2873,6 +3291,12 @@
             "state" : "translated",
             "value" : "취소"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuleren"
+          }
         }
       }
     },
@@ -2913,6 +3337,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 폴더 취소"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe map annuleren"
           }
         }
       }
@@ -2955,6 +3385,12 @@
             "state" : "translated",
             "value" : "취소됨"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geannuleerd"
+          }
         }
       }
     },
@@ -2995,6 +3431,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 패널을 추가할 수 없음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan geen nieuw deelvenster toevoegen"
           }
         }
       }
@@ -3037,6 +3479,12 @@
             "state" : "translated",
             "value" : "프로필 변경"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiel wijzigen"
+          }
         }
       }
     },
@@ -3077,6 +3525,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 아이콘 변경…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-icoon wijzigen…"
           }
         }
       }
@@ -3119,6 +3573,12 @@
             "state" : "translated",
             "value" : "업데이트 확인…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleren op updates…"
+          }
         }
       }
     },
@@ -3159,6 +3619,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ".zip 파일을 선택하거나 여기로 드래그하세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een .zip-bestand of sleep het hierheen"
           }
         }
       }
@@ -3201,6 +3667,12 @@
             "state" : "translated",
             "value" : "Mac에서 Clair가 키체인의 ‘Dia Safe Storage’를 사용하도록 허용할지 물으면 ‘허용’을 선택하세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies ‘Sta toe’ wanneer je Mac vraagt of Clair ‘Dia Safe Storage’ uit je sleutelhanger mag gebruiken."
+          }
         }
       }
     },
@@ -3241,6 +3713,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘파일’ › ‘브라우징 데이터를 파일로 내보내기…’를 선택합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies ‘Archief’ › ‘Exporteer browsergegevens naar bestand…’"
           }
         }
       }
@@ -3283,6 +3761,12 @@
             "state" : "translated",
             "value" : "파일 선택…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestand kiezen…"
+          }
         }
       }
     },
@@ -3323,6 +3807,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een Space"
           }
         }
       }
@@ -3365,6 +3855,12 @@
             "state" : "translated",
             "value" : "각 규칙에 사용할 Space를 선택하세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een Space voor elke regel."
+          }
         }
       }
     },
@@ -3405,6 +3901,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아이콘 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icoon kiezen"
           }
         }
       }
@@ -3447,6 +3949,12 @@
             "state" : "translated",
             "value" : "Safari에서 내보낸 .zip 파일 또는 그 압축을 푼 폴더를 선택하세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies het .zip-bestand dat Safari heeft geëxporteerd of de map waarin het is uitgepakt."
+          }
         }
       }
     },
@@ -3487,6 +3995,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair에서 링크를 열 위치 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiezen waar links in Clair worden geopend"
           }
         }
       }
@@ -3529,6 +4043,12 @@
             "state" : "translated",
             "value" : "Chromium 엔진 버전 %@"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versie van Chromium-engine: %@"
+          }
         }
       }
     },
@@ -3569,6 +4089,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair %@ 준비 완료"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair %@ staat klaar"
           }
         }
       }
@@ -3611,6 +4137,12 @@
             "state" : "translated",
             "value" : "Clair에서 업데이트를 확인하지 못했습니다"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair kan niet controleren op updates"
+          }
         }
       }
     },
@@ -3651,6 +4183,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair에서 %@의 데이터를 가져오지 못했습니다. 다시 시도해 주세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair kan je gegevens niet importeren uit %@. Probeer het opnieuw."
           }
         }
       }
@@ -3693,6 +4231,12 @@
             "state" : "translated",
             "value" : "Clair에는 북마크바가 없으므로 북마크바에 저장했거나 가져온 북마크는 북마크 메뉴로 이동합니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair heeft geen bookmarkbalk en verplaatst bookmarks die daar zijn opgeslagen of daarnaartoe zijn geïmporteerd naar het menu ‘Bladwijzers’."
+          }
         }
       }
     },
@@ -3733,6 +4277,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair는 컴퓨터 간에 프로필을 동기화하지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair synchroniseert profielen niet tussen computers."
           }
         }
       }
@@ -3781,6 +4331,12 @@
             "state" : "translated",
             "value" : "Clair는 [Chromium](%1$@) 오픈소스 프로젝트, Chromium의 [오픈소스 소프트웨어](%2$@) 및 기타 오픈소스 소프트웨어를 사용하여 개발되었습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair wordt mogelijk gemaakt door het opensource-project [Chromium](%1$@), de [opensource-software](%2$@) van Chromium en andere opensource-software."
+          }
         }
       }
     },
@@ -3821,6 +4377,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair가 최신 버전입니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair is up-to-date"
           }
         }
       }
@@ -3863,6 +4425,12 @@
             "state" : "translated",
             "value" : "Clair가 기본 브라우저입니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair is je standaardbrowser."
+          }
         }
       }
     },
@@ -3903,6 +4471,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair가 기본 브라우저가 아닙니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair is niet je standaardbrowser."
           }
         }
       }
@@ -3945,6 +4519,12 @@
             "state" : "translated",
             "value" : "지우기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wissen"
+          }
         }
       }
     },
@@ -3985,6 +4565,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "인터넷 사용 기록 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browsegegevens verwijderen"
           }
         }
       }
@@ -4027,6 +4613,12 @@
             "state" : "translated",
             "value" : "고정되지 않은 탭 지우기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet-vastgezette tabbladen wissen"
+          }
         }
       }
     },
@@ -4067,6 +4659,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정되지 않은 탭 지우기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet-vastgezette tabbladen wissen"
           }
         }
       }
@@ -4109,6 +4707,12 @@
             "state" : "translated",
             "value" : "클릭"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik"
+          }
         }
       }
     },
@@ -4149,6 +4753,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘다운로드’를 클릭하고 파일을 저장합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik op ‘Download’ en sla het bestand op."
           }
         }
       }
@@ -4191,6 +4801,12 @@
             "state" : "translated",
             "value" : "닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluiten"
+          }
         }
       }
     },
@@ -4231,6 +4847,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek 닫기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek sluiten"
           }
         }
       }
@@ -4273,6 +4895,12 @@
             "state" : "translated",
             "value" : "분할 패널 닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deelvenster sluiten"
+          }
         }
       }
     },
@@ -4313,6 +4941,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "탭 닫기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabblad sluiten"
           }
         }
       }
@@ -4355,6 +4989,12 @@
             "state" : "translated",
             "value" : "아래 탭 닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabbladen hieronder sluiten"
+          }
         }
       }
     },
@@ -4395,6 +5035,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 폴더 닫기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze map sluiten"
           }
         }
       }
@@ -4437,6 +5083,12 @@
             "state" : "translated",
             "value" : "이 탭 닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit tabblad sluiten"
+          }
         }
       }
     },
@@ -4477,6 +5129,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "닫고 고정 유지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluiten en vastgezet houden"
           }
         }
       }
@@ -4519,6 +5177,12 @@
             "state" : "translated",
             "value" : "탭 닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabblad sluiten"
+          }
         }
       }
     },
@@ -4559,6 +5223,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "닫힘"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesloten"
           }
         }
       }
@@ -4601,6 +5271,12 @@
             "state" : "translated",
             "value" : "닫힘, 열린 탭 있음"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesloten, met geopende tabbladen"
+          }
         }
       }
     },
@@ -4641,6 +5317,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정 탭 접기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgezette tabbladen samenvouwen"
           }
         }
       }
@@ -4683,6 +5365,12 @@
             "state" : "translated",
             "value" : "확인"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevestigen"
+          }
         }
       }
     },
@@ -4723,6 +5411,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek 닫기 확인"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluiten van Peek bevestigen"
           }
         }
       }
@@ -4765,6 +5459,12 @@
             "state" : "translated",
             "value" : "계속"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doorgaan"
+          }
         }
       }
     },
@@ -4805,6 +5505,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 URL 복사됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huidige URL gekopieerd"
           }
         }
       }
@@ -4847,6 +5553,12 @@
             "state" : "translated",
             "value" : "링크 복사됨"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link gekopieerd"
+          }
         }
       }
     },
@@ -4887,6 +5599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "링크 복사"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopiëren"
           }
         }
       }
@@ -4929,6 +5647,12 @@
             "state" : "translated",
             "value" : "페이지 URL 복사"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina-URL kopiëren"
+          }
         }
       }
     },
@@ -4969,6 +5693,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL 복사"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL kopiëren"
           }
         }
       }
@@ -5011,6 +5741,12 @@
             "state" : "translated",
             "value" : "만들기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maken"
+          }
         }
       }
     },
@@ -5051,6 +5787,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필 만들기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiel maken"
           }
         }
       }
@@ -5093,6 +5835,12 @@
             "state" : "translated",
             "value" : "Space 만들기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space maken"
+          }
         }
       }
     },
@@ -5133,6 +5881,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 만들기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een Space maken"
           }
         }
       }
@@ -5175,6 +5929,12 @@
             "state" : "translated",
             "value" : "새 프로필 만들기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een nieuw profiel maken"
+          }
         }
       }
     },
@@ -5215,6 +5975,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필 만드는 중…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profielen maken…"
           }
         }
       }
@@ -5257,6 +6023,12 @@
             "state" : "translated",
             "value" : "기본 브라우저"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standaardbrowser"
+          }
         }
       }
     },
@@ -5297,6 +6069,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijderen"
           }
         }
       }
@@ -5339,6 +6117,12 @@
             "state" : "translated",
             "value" : "폴더 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map verwijderen"
+          }
         }
       }
     },
@@ -5379,6 +6163,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space verwijderen"
           }
         }
       }
@@ -5421,6 +6211,12 @@
             "state" : "translated",
             "value" : "추천 항목 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestie verwijderen"
+          }
         }
       }
     },
@@ -5461,6 +6257,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’ Space를 삭제하시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Space ‘%@’ verwijderen?"
           }
         }
       }
@@ -5503,6 +6305,12 @@
             "state" : "translated",
             "value" : "이 프로필 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit profiel verwijderen"
+          }
         }
       }
     },
@@ -5543,6 +6351,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’ 폴더를 삭제하시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je map ‘%@’ verwijderen?"
           }
         }
       }
@@ -5861,6 +6675,54 @@
               }
             }
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je deze verwijdert, sluit je %1$#@tabs@ en verwijder je %2$#@folders@."
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "de map ervan"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "de %arg mappen ervan"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "het tabblad ervan"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "de %arg tabbladen ervan"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5976,6 +6838,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "삭제하면 탭 %lld개가 닫힙니다."
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Als je deze verwijdert, sluit je het tabblad ervan."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Als je deze verwijdert, sluit je de %lld tabbladen ervan."
                 }
               }
             }
@@ -6099,6 +6979,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Als je deze verwijdert, verwijder je de map ervan."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Als je deze verwijdert, verwijder je de %lld mappen ervan."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -6139,6 +7037,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 폴더를 삭제하면 폴더 안의 탭도 삭제됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je deze map verwijdert, verwijder je ook de tabbladen erin."
           }
         }
       }
@@ -6181,6 +7085,12 @@
             "state" : "translated",
             "value" : "‘%@’ 프로필을 삭제하면 이 프로필에 속한 쿠키, 방문 기록, 환경설정, 로그인 정보가 모두 영구적으로 삭제됩니다. 계속하려면 이 프로필의 이름을 입력하세요:"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je ‘%@’ verwijdert, worden alle cookies, geschiedenis, voorkeuren en inloggegevens van dit profiel definitief verwijderd. Typ de naam van dit profiel om door te gaan:"
+          }
         }
       }
     },
@@ -6221,6 +7131,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변경사항 취소"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijzigingen negeren"
           }
         }
       }
@@ -6263,6 +7179,12 @@
             "state" : "translated",
             "value" : "닫기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluiten"
+          }
         }
       }
     },
@@ -6303,6 +7225,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "도메인 또는 URL"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domein of URL"
           }
         }
       }
@@ -6345,6 +7273,12 @@
             "state" : "translated",
             "value" : "완료"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klaar"
+          }
         }
       }
     },
@@ -6385,6 +7319,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다운로드 위치"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloadlocatie"
           }
         }
       }
@@ -6427,6 +7367,12 @@
             "state" : "translated",
             "value" : "다운로드 중…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezig met downloaden…"
+          }
         }
       }
     },
@@ -6467,6 +7413,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다운로드"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads"
           }
         }
       }
@@ -6516,6 +7468,12 @@
             "state" : "translated",
             "value" : "새 항목 있음"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw"
+          }
         }
       }
     },
@@ -6556,6 +7514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "드래그하여 즐겨찾기 추가"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep om favorieten toe te voegen"
           }
         }
       }
@@ -6598,6 +7562,12 @@
             "state" : "translated",
             "value" : "복제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dupliceren"
+          }
         }
       }
     },
@@ -6635,6 +7605,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESC"
@@ -6680,6 +7656,12 @@
             "state" : "translated",
             "value" : "프로필마다 브라우저 데이터가 다르므로 ‘%@’ Space가 조금 다르게 보일 수 있습니다. 예를 들어 일부 웹사이트에서 로그아웃되거나 확장 프로그램을 다시 설치해야 할 수 있습니다. Space의 탭은 새로고침됩니다. 이 작업은 실행취소할 수 없습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elk profiel heeft andere browsergegevens, dus je Space ‘%@’ kan er iets anders uitzien! Sommige websites loggen je bijvoorbeeld uit, of je moet een extensie opnieuw installeren. De tabbladen van de Space worden opnieuw geladen. Je kunt deze actie niet ongedaan maken."
+          }
         }
       }
     },
@@ -6720,6 +7702,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "도메인 또는 URL과 일치 조건의 같은 조합은 한 번만 사용할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke combinatie van domein of URL en overeenkomstoptie mag maar één keer voorkomen."
           }
         }
       }
@@ -6762,6 +7750,12 @@
             "state" : "translated",
             "value" : "북마크 수정"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark bewerken"
+          }
         }
       }
     },
@@ -6802,6 +7796,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "북마크 수정…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark bewerken…"
           }
         }
       }
@@ -6844,6 +7844,12 @@
             "state" : "translated",
             "value" : "고정된 페이지 수정"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgezette pagina bewerken"
+          }
         }
       }
     },
@@ -6884,6 +7890,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정된 URL 수정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgezette URL bewerken"
           }
         }
       }
@@ -6926,6 +7938,12 @@
             "state" : "translated",
             "value" : "수정…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerken…"
+          }
         }
       }
     },
@@ -6966,6 +7984,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL 입력…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ een URL…"
           }
         }
       }
@@ -7008,6 +8032,12 @@
             "state" : "translated",
             "value" : "유효한 도메인 또는 URL을 입력하세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer een geldig domein of een geldige URL in."
+          }
         }
       }
     },
@@ -7048,6 +8078,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "펼치기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitvouwen"
           }
         }
       }
@@ -7090,6 +8126,12 @@
             "state" : "translated",
             "value" : "Peek을 탭으로 펼치기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek uitvouwen tot tabblad"
+          }
         }
       }
     },
@@ -7130,6 +8172,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정 탭 펼치기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgezette tabbladen uitvouwen"
           }
         }
       }
@@ -7172,6 +8220,12 @@
             "state" : "translated",
             "value" : "확장 프로그램"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensies"
+          }
         }
       }
     },
@@ -7212,6 +8266,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "실패"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mislukt"
           }
         }
       }
@@ -7254,6 +8314,12 @@
             "state" : "translated",
             "value" : "즐겨찾기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorieten"
+          }
         }
       }
     },
@@ -7294,6 +8360,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "자주 사용하는 사이트와 앱을 즐겨찾기에 두고 바로 여세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met favorieten houd je je meestgebruikte sites en apps bij de hand"
           }
         }
       }
@@ -7336,6 +8408,12 @@
             "state" : "translated",
             "value" : "찾기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken"
+          }
         }
       }
     },
@@ -7376,6 +8454,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "폴더"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map"
           }
         }
       }
@@ -7418,6 +8502,12 @@
             "state" : "translated",
             "value" : "폴더 제목"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel van map"
+          }
         }
       }
     },
@@ -7458,6 +8548,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "폴더가 %@(으)로 이동됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map is verplaatst naar %@"
           }
         }
       }
@@ -7500,6 +8596,12 @@
             "state" : "translated",
             "value" : "일반"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algemeen"
+          }
         }
       }
     },
@@ -7540,6 +8642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "뒤로 이동"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug"
           }
         }
       }
@@ -7582,6 +8690,12 @@
             "state" : "translated",
             "value" : "앞으로 이동"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vooruit"
+          }
         }
       }
     },
@@ -7622,6 +8736,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "알려드립니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let op"
           }
         }
       }
@@ -7664,6 +8784,12 @@
             "state" : "translated",
             "value" : "사이드바 숨기기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalk verbergen"
+          }
         }
       }
     },
@@ -7704,6 +8830,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "툴바 숨기기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkbalk verbergen"
           }
         }
       }
@@ -7746,6 +8878,12 @@
             "state" : "translated",
             "value" : "사이드바 숨기기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalk verbergen"
+          }
         }
       }
     },
@@ -7786,6 +8924,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "방문 기록"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschiedenis"
           }
         }
       }
@@ -7828,6 +8972,12 @@
             "state" : "translated",
             "value" : "홈"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
         }
       }
     },
@@ -7868,6 +9018,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아이콘"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icoon"
           }
         }
       }
@@ -7910,6 +9066,12 @@
             "state" : "translated",
             "value" : "가져오기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren"
+          }
         }
       }
     },
@@ -7950,6 +9112,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "가져오기 완료"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren voltooid"
           }
         }
       }
@@ -7992,6 +9160,12 @@
             "state" : "translated",
             "value" : "가져오기 실패"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren mislukt"
+          }
         }
       }
     },
@@ -8032,6 +9206,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "기존 브라우저에서 필요한 모든 것을 가져와 Clair를 바로 시작하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeer alles wat je nodig hebt uit je oude browser en ga meteen aan de slag met Clair."
           }
         }
       }
@@ -8074,6 +9254,12 @@
             "state" : "translated",
             "value" : "%@에서 가져오기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren uit %@"
+          }
         }
       }
     },
@@ -8114,6 +9300,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다른 브라우저에서 가져오기…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren uit andere browser…"
           }
         }
       }
@@ -8156,6 +9348,12 @@
             "state" : "translated",
             "value" : "기존 브라우저에서 가져오기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren uit je oude browser"
+          }
         }
       }
     },
@@ -8196,6 +9394,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "확장 프로그램 가져오기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je extensies importeren"
           }
         }
       }
@@ -8238,6 +9442,12 @@
             "state" : "translated",
             "value" : "가져온 항목"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geïmporteerd"
+          }
         }
       }
     },
@@ -8278,6 +9488,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@에서 데이터를 가져오는 중…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je gegevens uit %@ importeren…"
           }
         }
       }
@@ -8320,6 +9536,12 @@
             "state" : "translated",
             "value" : "가져오는 중…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezig met importeren…"
+          }
         }
       }
     },
@@ -8360,6 +9582,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시크릿 모드"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incognito"
           }
         }
       }
@@ -8402,6 +9630,12 @@
             "state" : "translated",
             "value" : "확장 프로그램 설치 중…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensies installeren…"
+          }
         }
       }
     },
@@ -8442,6 +9676,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다음 작업을 할 수 있습니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De extensie kan het volgende doen:"
           }
         }
       }
@@ -8484,6 +9724,12 @@
             "state" : "translated",
             "value" : "유지"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behouden"
+          }
         }
       }
     },
@@ -8524,6 +9770,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "짧고 간단하게!"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd het kort en krachtig!"
           }
         }
       }
@@ -8566,6 +9818,12 @@
             "state" : "translated",
             "value" : "나중에"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
         }
       }
     },
@@ -8607,6 +9865,12 @@
             "state" : "translated",
             "value" : "링크 규칙"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregels"
+          }
         }
       }
     },
@@ -8647,6 +9911,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "링크 규칙…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregels…"
           }
         }
       }
@@ -8696,6 +9966,12 @@
             "state" : "translated",
             "value" : "대상"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
         }
       }
     },
@@ -8736,6 +10012,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "링크 규칙을 사용하려면 Space가 두 개 이상 필요합니다. 시작하려면 Space를 하나 더 추가하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregels werken met meer dan één Space. Voeg nog een Space toe om te beginnen."
           }
         }
       }
@@ -8778,6 +10060,12 @@
             "state" : "translated",
             "value" : "링크"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
+          }
         }
       }
     },
@@ -8818,6 +10106,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locatie"
           }
         }
       }
@@ -8860,6 +10154,12 @@
             "state" : "translated",
             "value" : "주소 표시줄"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresbalk"
+          }
         }
       }
     },
@@ -8900,6 +10200,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사이드바 고정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalk vastzetten"
           }
         }
       }
@@ -8942,6 +10248,12 @@
             "state" : "translated",
             "value" : "기본으로 설정"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellen als standaard"
+          }
         }
       }
     },
@@ -8982,6 +10294,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "북마크 관리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmarks beheren"
           }
         }
       }
@@ -9024,6 +10342,12 @@
             "state" : "translated",
             "value" : "확장 프로그램 관리…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensies beheren…"
+          }
         }
       }
     },
@@ -9064,6 +10388,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 관리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces beheren"
           }
         }
       }
@@ -9106,6 +10436,12 @@
             "state" : "translated",
             "value" : "Space 관리…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces beheren…"
+          }
         }
       }
     },
@@ -9146,6 +10482,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일치 조건"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overeenkomst"
           }
         }
       }
@@ -9188,6 +10530,12 @@
             "state" : "translated",
             "value" : "마이크"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfoon"
+          }
         }
       }
     },
@@ -9228,6 +10576,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "더보기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer"
           }
         }
       }
@@ -9270,6 +10624,12 @@
             "state" : "translated",
             "value" : "설정 더보기…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer instellingen…"
+          }
         }
       }
     },
@@ -9310,6 +10670,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "옵션 더보기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer opties"
           }
         }
       }
@@ -9352,6 +10718,12 @@
             "state" : "translated",
             "value" : "왼쪽으로 이동"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naar links verplaatsen"
+          }
         }
       }
     },
@@ -9392,6 +10764,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오른쪽으로 이동"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naar rechts verplaatsen"
           }
         }
       }
@@ -9434,6 +10812,12 @@
             "state" : "translated",
             "value" : "Space로 이동"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaatsen naar Space"
+          }
         }
       }
     },
@@ -9474,6 +10858,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "음소거"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geluid uitzetten"
           }
         }
       }
@@ -9516,6 +10906,12 @@
             "state" : "translated",
             "value" : "이 탭 음소거"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geluid van dit tabblad uitzetten"
+          }
         }
       }
     },
@@ -9556,6 +10952,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam"
           }
         }
       }
@@ -9598,6 +11000,12 @@
             "state" : "translated",
             "value" : "새로 만들기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw"
+          }
         }
       }
     },
@@ -9638,6 +11046,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 Clair 버전 사용 가능"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe versie van Clair beschikbaar"
           }
         }
       }
@@ -9680,6 +11094,12 @@
             "state" : "translated",
             "value" : "새 폴더"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe map"
+          }
         }
       }
     },
@@ -9720,6 +11140,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 폴더…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe map…"
           }
         }
       }
@@ -9762,6 +11188,12 @@
             "state" : "translated",
             "value" : "새 프로필…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw profiel…"
+          }
         }
       }
     },
@@ -9802,6 +11234,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 Space"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe Space"
           }
         }
       }
@@ -9844,6 +11282,12 @@
             "state" : "translated",
             "value" : "새 Space…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe Space…"
+          }
         }
       }
     },
@@ -9884,6 +11328,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 탭"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw tabblad"
           }
         }
       }
@@ -9926,6 +11376,12 @@
             "state" : "translated",
             "value" : "새 폴더 이름…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van nieuwe map…"
+          }
         }
       }
     },
@@ -9966,6 +11422,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다음 Space 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgende Space selecteren"
           }
         }
       }
@@ -10008,6 +11470,12 @@
             "state" : "translated",
             "value" : "다음 탭 선택"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgend tabblad selecteren"
+          }
         }
       }
     },
@@ -10048,6 +11516,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgend resultaat"
           }
         }
       }
@@ -10090,6 +11564,12 @@
             "state" : "translated",
             "value" : "아직 링크 규칙이 없습니다"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen linkregels"
+          }
         }
       }
     },
@@ -10130,6 +11610,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "최근 다운로드가 없습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen recente downloads"
           }
         }
       }
@@ -10172,6 +11658,12 @@
             "state" : "translated",
             "value" : "참고: 즐겨찾기와 고정 탭에만 적용됩니다"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opmerking: dit geldt alleen voor favorieten en vastgezette tabbladen"
+          }
         }
       }
     },
@@ -10212,6 +11704,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "알림"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldingen"
           }
         }
       }
@@ -10254,6 +11752,12 @@
             "state" : "translated",
             "value" : "확인"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
         }
       }
     },
@@ -10294,6 +11798,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용 안함"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nooit"
           }
         }
       }
@@ -10336,6 +11846,12 @@
             "state" : "translated",
             "value" : "열림"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geopend"
+          }
         }
       }
     },
@@ -10376,6 +11892,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek에서 %@ 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ openen in Peek"
           }
         }
       }
@@ -10418,6 +11940,12 @@
             "state" : "translated",
             "value" : "분할 뷰에서 %@ 열기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ openen in gesplitste weergave"
+          }
         }
       }
     },
@@ -10458,6 +11986,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "분할 뷰에서 링크 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link openen in gesplitste weergave"
           }
         }
       }
@@ -10500,6 +12034,12 @@
             "state" : "translated",
             "value" : "주소 표시줄 열기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresbalk openen"
+          }
         }
       }
     },
@@ -10540,6 +12080,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "분할 뷰에서 Peek 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek openen in gesplitste weergave"
           }
         }
       }
@@ -10582,6 +12128,12 @@
             "state" : "translated",
             "value" : "Safari를 열고 다음 단계에 따라 북마크와 방문 기록을 가져오세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Safari en volg deze stappen om je bookmarks en geschiedenis te importeren."
+          }
         }
       }
     },
@@ -10622,6 +12174,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Safari를 엽니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Safari."
           }
         }
       }
@@ -10664,6 +12222,12 @@
             "state" : "translated",
             "value" : "다른 사이트로 연결되는 링크를 클릭하면 Peek 창에서 열기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een Peek-venster openen als je op links naar andere sites klikt"
+          }
         }
       }
     },
@@ -10704,6 +12268,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shift 키를 누른 채 링크를 클릭하면 Peek 창에서 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een Peek-venster openen als je met Shift ingedrukt op links klikt"
           }
         }
       }
@@ -10746,6 +12316,12 @@
             "state" : "translated",
             "value" : "분할 뷰에서 열기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Openen in gesplitste weergave"
+          }
         }
       }
     },
@@ -10786,6 +12362,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다른 창에서 열려 있음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geopend in een ander venster"
           }
         }
       }
@@ -10828,6 +12410,12 @@
             "state" : "translated",
             "value" : "기타…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere…"
+          }
         }
       }
     },
@@ -10868,6 +12456,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "페이지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina"
           }
         }
       }
@@ -10910,6 +12504,12 @@
             "state" : "translated",
             "value" : "패널 툴바"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkbalk van deelvenster"
+          }
         }
       }
     },
@@ -10951,6 +12551,12 @@
             "state" : "translated",
             "value" : "일시중지됨"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onderbroken"
+          }
         }
       }
     },
@@ -10988,6 +12594,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek"
@@ -11033,6 +12645,12 @@
             "state" : "translated",
             "value" : "Peek은 새 탭을 열지 않고 링크를 미리 보는 방법입니다. 이메일이나 뉴스 기사의 링크를 빠르게 확인하기에 좋습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met Peek bekijk je een voorbeeld van een link zonder een nieuw tabblad te openen. Ideaal om snel een link uit een e-mail of nieuwsartikel te bekijken."
+          }
         }
       }
     },
@@ -11074,6 +12692,12 @@
             "state" : "translated",
             "value" : "Peek 툴바"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek-werkbalk"
+          }
         }
       }
     },
@@ -11111,6 +12735,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek: %@"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek: %@"
@@ -11156,6 +12786,12 @@
             "state" : "translated",
             "value" : "개인"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persoonlijk"
+          }
         }
       }
     },
@@ -11196,6 +12832,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "설치할 확장 프로그램을 선택하세요. 나중에 Chrome Web Store에서 더 추가할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies de extensies die je wilt installeren. Je kunt er later meer toevoegen via de Chrome Web Store."
           }
         }
       }
@@ -11238,6 +12880,12 @@
             "state" : "translated",
             "value" : "고정"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastzetten"
+          }
         }
       }
     },
@@ -11278,6 +12926,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "탭 고정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabblad vastzetten"
           }
         }
       }
@@ -11320,6 +12974,12 @@
             "state" : "translated",
             "value" : "즐겨찾기에 고정"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastzetten in favorieten"
+          }
         }
       }
     },
@@ -11360,6 +13020,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정 탭"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgezette tabbladen"
           }
         }
       }
@@ -11402,6 +13068,12 @@
             "state" : "translated",
             "value" : "이전 Space 선택"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorige Space selecteren"
+          }
         }
       }
     },
@@ -11442,6 +13114,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이전 탭 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorig tabblad selecteren"
           }
         }
       }
@@ -11484,6 +13162,12 @@
             "state" : "translated",
             "value" : "이전"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorig resultaat"
+          }
         }
       }
     },
@@ -11524,6 +13208,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "개인 정보 보호 및 보안"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy en beveiliging"
           }
         }
       }
@@ -11566,6 +13256,12 @@
             "state" : "translated",
             "value" : "프로필"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiel"
+          }
         }
       }
     },
@@ -11606,6 +13302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profielen"
           }
         }
       }
@@ -11648,6 +13350,12 @@
             "state" : "translated",
             "value" : "프로필을 사용하면 방문 기록, 로그인 정보, 쿠키, 확장 프로그램 같은 데이터를 Space별로 분리할 수 있습니다. 하나의 프로필을 하나 이상의 Space에서 사용할 수 있습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met profielen houd je je gegevens per Space gescheiden, zoals geschiedenis, inloggegevens, cookies en extensies. Je kunt elk profiel in een of meer Spaces gebruiken."
+          }
         }
       }
     },
@@ -11688,6 +13396,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필은 Space의 방문 기록, 로그인 정보, 쿠키, 확장 프로그램을 다른 프로필의 데이터와 분리하여 보관합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profielen houden de geschiedenis, inloggegevens, cookies en extensies van een Space gescheiden van die van andere profielen."
           }
         }
       }
@@ -11730,6 +13444,12 @@
             "state" : "translated",
             "value" : "프로필을 사용하면 Space마다 방문 기록, 로그인 정보, 확장 프로그램, 기타 인터넷 사용 기록을 따로 두어 완전히 분리할 수 있습니다. 더 이상 업무용 계정과 개인 계정을 오갈 필요가 없습니다!"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met profielen zijn je Spaces echt gescheiden, elk met eigen geschiedenis, inloggegevens, extensies en andere browsegegevens. Nooit meer wisselen tussen werk- en privéaccounts!"
+          }
         }
       }
     },
@@ -11770,6 +13490,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "종료"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen"
           }
         }
       }
@@ -11812,6 +13538,12 @@
             "state" : "translated",
             "value" : "%@ 종료"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %@"
+          }
         }
       }
     },
@@ -11852,6 +13584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "가져오려면 %@을(를) 종료하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %@ om eruit te importeren."
           }
         }
       }
@@ -11894,6 +13632,12 @@
             "state" : "translated",
             "value" : "%@ 읽는 중…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gegevens van %@ lezen…"
+          }
         }
       }
     },
@@ -11934,6 +13678,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로고침"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw laden"
           }
         }
       }
@@ -11976,6 +13726,12 @@
             "state" : "translated",
             "value" : "페이지 새로고침"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina opnieuw laden"
+          }
         }
       }
     },
@@ -12016,6 +13772,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijderen"
           }
         }
       }
@@ -12058,6 +13820,12 @@
             "state" : "translated",
             "value" : "확장 프로그램 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensie verwijderen"
+          }
         }
       }
     },
@@ -12098,6 +13866,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "즐겨찾기에서 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoriet verwijderen"
           }
         }
       }
@@ -12140,6 +13914,12 @@
             "state" : "translated",
             "value" : "링크 규칙 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkregel verwijderen"
+          }
         }
       }
     },
@@ -12180,6 +13960,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정 해제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Losmaken"
           }
         }
       }
@@ -12222,6 +14008,12 @@
             "state" : "translated",
             "value" : "프로필 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiel verwijderen"
+          }
         }
       }
     },
@@ -12262,6 +14054,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space verwijderen"
           }
         }
       }
@@ -12304,6 +14102,12 @@
             "state" : "translated",
             "value" : "Space 아이콘 삭제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-icoon verwijderen"
+          }
         }
       }
     },
@@ -12344,6 +14148,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’을(를) Clair에서 삭제하시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ verwijderen uit Clair?"
           }
         }
       }
@@ -12386,6 +14196,12 @@
             "state" : "translated",
             "value" : "이름 바꾸기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam wijzigen"
+          }
         }
       }
     },
@@ -12426,6 +14242,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필 이름 바꾸기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van profiel wijzigen"
           }
         }
       }
@@ -12468,6 +14290,12 @@
             "state" : "translated",
             "value" : "Space 이름 바꾸기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van Space wijzigen"
+          }
         }
       }
     },
@@ -12508,6 +14336,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 이름 바꾸기…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van Space wijzigen…"
           }
         }
       }
@@ -12550,6 +14384,12 @@
             "state" : "translated",
             "value" : "탭 이름 바꾸기…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van tabblad wijzigen…"
+          }
         }
       }
     },
@@ -12590,6 +14430,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프로필 이름 바꾸기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van je profiel wijzigen"
           }
         }
       }
@@ -12632,6 +14478,12 @@
             "state" : "translated",
             "value" : "이름 바꾸기…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam wijzigen…"
+          }
         }
       }
     },
@@ -12672,6 +14524,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정된 URL을 현재 URL로 바꾸기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgezette URL vervangen door huidige"
           }
         }
       }
@@ -12714,6 +14572,12 @@
             "state" : "translated",
             "value" : "업데이트를 완료하려면 Clair를 다시 시작하세요. 창과 탭은 복원됩니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Clair opnieuw om de update te voltooien. Je vensters en tabbladen komen terug."
+          }
         }
       }
     },
@@ -12754,6 +14618,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 시작 및 업데이트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw starten en updaten"
           }
         }
       }
@@ -12796,6 +14666,12 @@
             "state" : "translated",
             "value" : "다시 시도"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw proberen"
+          }
         }
       }
     },
@@ -12836,6 +14712,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "저장"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opslaan"
           }
         }
       }
@@ -12878,6 +14760,12 @@
             "state" : "translated",
             "value" : "화면 공유"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scherm delen"
+          }
         }
       }
     },
@@ -12918,6 +14806,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 검색"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken op %@"
           }
         }
       }
@@ -12960,6 +14854,12 @@
             "state" : "translated",
             "value" : "검색엔진"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoekmachine"
+          }
         }
       }
     },
@@ -13000,6 +14900,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "검색 또는 URL 입력…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek of typ een URL…"
           }
         }
       }
@@ -13042,6 +14948,12 @@
             "state" : "translated",
             "value" : "검색, 개인 정보 보호 등"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken, privacy en meer"
+          }
         }
       }
     },
@@ -13082,6 +14994,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "검색…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken…"
           }
         }
       }
@@ -13124,6 +15042,12 @@
             "state" : "translated",
             "value" : "새로운 기능 알아보기"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekijk wat er nieuw is"
+          }
         }
       }
     },
@@ -13164,6 +15088,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteren"
           }
         }
       }
@@ -13206,6 +15136,12 @@
             "state" : "translated",
             "value" : "가져올 프로필을 선택하세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteer de profielen die je wilt importeren."
+          }
         }
       }
     },
@@ -13246,6 +15182,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair가 %@ 데이터에 액세스할 수 있도록 ‘액세스 허용’을 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteer ‘Toegang toestaan’ om Clair toegang te geven tot je gegevens van %@."
           }
         }
       }
@@ -13288,6 +15230,12 @@
             "state" : "translated",
             "value" : "탭 분리"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabbladen scheiden"
+          }
         }
       }
     },
@@ -13328,6 +15276,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일상, 업무, 프로젝트 등에 따라 탭을 나누어 보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verdeel je tabbladen over privé, werk, projecten en meer."
           }
         }
       }
@@ -13370,6 +15324,12 @@
             "state" : "translated",
             "value" : "프로필 설정"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiel instellen"
+          }
         }
       }
     },
@@ -13410,6 +15370,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "설정…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellingen…"
           }
         }
       }
@@ -13452,6 +15418,12 @@
             "state" : "translated",
             "value" : "공유"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delen"
+          }
         }
       }
     },
@@ -13492,6 +15464,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "모든 다운로드 보기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle downloads tonen"
           }
         }
       }
@@ -13534,6 +15512,12 @@
             "state" : "translated",
             "value" : "사이드바 표시"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalk tonen"
+          }
         }
       }
     },
@@ -13574,6 +15558,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "툴바 표시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkbalk tonen"
           }
         }
       }
@@ -13616,6 +15606,12 @@
             "state" : "translated",
             "value" : "툴바로 표시"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonen als werkbalk"
+          }
         }
       }
     },
@@ -13656,6 +15652,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finder에서 보기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon in Finder"
           }
         }
       }
@@ -13698,6 +15700,12 @@
             "state" : "translated",
             "value" : "사이드바 표시"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalk tonen"
+          }
         }
       }
     },
@@ -13738,6 +15746,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사이드바"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zijbalk"
           }
         }
       }
@@ -13780,6 +15794,12 @@
             "state" : "translated",
             "value" : "사이트 제어 센터"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitebedieningspaneel"
+          }
         }
       }
     },
@@ -13820,6 +15840,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사이트 정보"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site-informatie"
           }
         }
       }
@@ -13862,6 +15888,12 @@
             "state" : "translated",
             "value" : "안전하지 않은 사이트"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site is niet beveiligd"
+          }
         }
       }
     },
@@ -13903,6 +15935,12 @@
             "state" : "translated",
             "value" : "이 페이지를 표시하는 도중 문제가 발생했습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is iets misgegaan bij het weergeven van deze pagina."
+          }
         }
       }
     },
@@ -13940,6 +15978,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space"
@@ -13985,6 +16029,12 @@
             "state" : "translated",
             "value" : "Space 아이콘"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space-icoon"
+          }
         }
       }
     },
@@ -14025,6 +16075,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 이름"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van Space"
           }
         }
       }
@@ -14067,6 +16123,12 @@
             "state" : "translated",
             "value" : "Space 이름…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam van Space…"
+          }
         }
       }
     },
@@ -14104,6 +16166,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces"
@@ -14149,6 +16217,12 @@
             "state" : "translated",
             "value" : "분할 뷰"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesplitste weergave"
+          }
         }
       }
     },
@@ -14189,6 +16263,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "분할 뷰 구분선"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheidingslijn van gesplitste weergave"
           }
         }
       }
@@ -14231,6 +16311,12 @@
             "state" : "translated",
             "value" : "다른 탭과 분할"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splitsen met tabblad"
+          }
         }
       }
     },
@@ -14271,6 +16357,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "중지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen"
           }
         }
       }
@@ -14313,6 +16405,12 @@
             "state" : "translated",
             "value" : "페이지 로드 중지"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen met het laden van deze pagina"
+          }
         }
       }
     },
@@ -14353,6 +16451,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "전환하기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overschakelen"
           }
         }
       }
@@ -14395,6 +16499,12 @@
             "state" : "translated",
             "value" : "탭으로 전환"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overschakelen naar tabblad"
+          }
         }
       }
     },
@@ -14435,6 +16545,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "최근 탭으로 전환"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overschakelen naar een recent tabblad"
           }
         }
       }
@@ -14477,6 +16593,12 @@
             "state" : "translated",
             "value" : "‘%@’ 프로필로 전환하시겠습니까?"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overschakelen naar je profiel ‘%@’?"
+          }
         }
       }
     },
@@ -14514,6 +16636,12 @@
           }
         },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        },
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
@@ -14559,6 +16687,12 @@
             "state" : "translated",
             "value" : "탭이 %@(으)로 이동됨"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabblad is verplaatst naar %@"
+          }
         }
       }
     },
@@ -14599,6 +16733,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "탭"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabbladen"
           }
         }
       }
@@ -14641,6 +16781,12 @@
             "state" : "translated",
             "value" : "업데이트 프로그램이 실행되고 있지 않습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De updater is niet actief."
+          }
         }
       }
     },
@@ -14681,6 +16827,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 확장 프로그램들에 멀웨어가 포함되어 있어 안전을 위해 Clair에서 사용 중지했습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze extensies bevatten malware, dus heeft Clair ze voor je veiligheid uitgezet."
           }
         }
       }
@@ -14723,6 +16875,12 @@
             "state" : "translated",
             "value" : "이 프로필을 사용하는 Space의 이름에는 영향을 주지 않습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit heeft geen invloed op de namen van de Spaces die dit profiel gebruiken."
+          }
         }
       }
     },
@@ -14763,6 +16921,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 파일은 Safari에서 내보낸 파일이 아닙니다. Safari에서 저장한 .zip 파일 또는 그 압축을 푼 폴더를 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit bestand is geen Safari-export. Kies het .zip-bestand dat Safari heeft opgeslagen of de map waarin het is uitgepakt."
           }
         }
       }
@@ -14805,6 +16969,12 @@
             "state" : "translated",
             "value" : "이 탭이나 탭의 파비콘을 클릭하면 이 주소가 먼저 열립니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit wordt als eerste geopend wanneer je op dit tabblad of de favicon ervan klikt."
+          }
         }
       }
     },
@@ -14845,6 +17015,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "페이지가 비정상 종료됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina is gecrasht"
           }
         }
       }
@@ -14887,6 +17063,12 @@
             "state" : "translated",
             "value" : "오늘의 탭"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabbladen van vandaag"
+          }
         }
       }
     },
@@ -14927,6 +17109,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "툴바"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkbalk"
           }
         }
       }
@@ -14969,6 +17157,12 @@
             "state" : "translated",
             "value" : "‘%@’ 폴더를 Space로 변환"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van ‘%@’ een Space maken"
+          }
         }
       }
     },
@@ -15009,6 +17203,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함하는 URL"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL’s met"
           }
         }
       }
@@ -15051,6 +17251,12 @@
             "state" : "translated",
             "value" : "시작하는 URL"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL’s die beginnen met"
+          }
         }
       }
     },
@@ -15091,6 +17297,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "음소거 해제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geluid aanzetten"
           }
         }
       }
@@ -15133,6 +17345,12 @@
             "state" : "translated",
             "value" : "이 탭 음소거 해제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geluid van dit tabblad aanzetten"
+          }
         }
       }
     },
@@ -15173,6 +17391,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정 해제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Losmaken"
           }
         }
       }
@@ -15215,6 +17439,12 @@
             "state" : "translated",
             "value" : "탭 고정 해제"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabblad losmaken"
+          }
         }
       }
     },
@@ -15255,6 +17485,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "제목 없음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naamloos"
           }
         }
       }
@@ -15297,6 +17533,12 @@
             "state" : "translated",
             "value" : "업데이트 가능…"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update beschikbaar…"
+          }
         }
       }
     },
@@ -15337,6 +17579,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "업데이트 완료!"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update voltooid!"
           }
         }
       }
@@ -15379,6 +17627,12 @@
             "state" : "translated",
             "value" : ".zip 파일을 Clair에 업로드합니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload het .zip-bestand naar Clair."
+          }
         }
       }
     },
@@ -15420,6 +17674,12 @@
             "state" : "translated",
             "value" : "이 설정을 변경하려면 이 프로필을 Space에서 사용하세요."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik dit profiel in een Space om deze instellingen te wijzigen."
+          }
         }
       }
     },
@@ -15460,6 +17720,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "버전 %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versie %@"
           }
         }
       }
@@ -15508,6 +17774,12 @@
             "state" : "translated",
             "value" : "버전 %1$@(%2$@)"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versie %1$@ (%2$@)"
+          }
         }
       }
     },
@@ -15548,6 +17820,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "종료하기 전 경고 표시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waarschuwen voor het stoppen"
           }
         }
       }
@@ -15590,6 +17868,12 @@
             "state" : "translated",
             "value" : "무엇을 정리하시나요?"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat ben je aan het ordenen?"
+          }
         }
       }
     },
@@ -15630,6 +17914,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 프로필의 이름을 무엇으로 할까요?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe wil je dit profiel noemen?"
           }
         }
       }
@@ -15672,6 +17962,12 @@
             "state" : "translated",
             "value" : "Clair를 열 때 이전 세션의 창 복원"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vensters van de vorige sessie herstellen bij het openen van Clair"
+          }
         }
       }
     },
@@ -15712,6 +18008,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "탭에서 저장하지 않은 작업을 잃을 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet-opgeslagen werk in je tabbladen kan verloren gaan."
           }
         }
       }
@@ -15754,6 +18056,12 @@
             "state" : "translated",
             "value" : "현재 사용 중인 버전은 Clair %@입니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je gebruikt Clair %@."
+          }
         }
       }
     },
@@ -15794,6 +18102,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "데이터 및 설정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je gegevens en instellingen"
           }
         }
       }
@@ -15836,6 +18150,12 @@
             "state" : "translated",
             "value" : "내 프로필"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je profielen"
+          }
         }
       }
     },
@@ -15876,6 +18196,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "커서가 숨겨져 있습니다. 커서를 표시하려면 |esc| 키를 누르세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je cursor is verborgen. Druk op |esc| om de cursor te tonen."
           }
         }
       }
@@ -15918,6 +18244,12 @@
             "state" : "translated",
             "value" : "일치하는 도메인"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "domeinen die overeenkomen met"
+          }
         }
       }
     },
@@ -15958,6 +18290,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "열 위치"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in"
           }
         }
       }
@@ -16000,6 +18338,12 @@
             "state" : "translated",
             "value" : "‘%@’에 멀웨어가 포함되어 있어 안전을 위해 Clair에서 사용 중지했습니다."
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ bevat malware, dus heeft Clair de extensie voor je veiligheid uitgezet."
+          }
         }
       }
     },
@@ -16040,6 +18384,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘%@’에서 이 확장 프로그램을 삭제하려고 합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ wil deze extensie verwijderen."
           }
         }
       }
