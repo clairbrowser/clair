@@ -38,7 +38,7 @@ from fontTools.ttLib import TTFont  # noqa: E402
 from fontTools.varLib import instancer  # noqa: E402
 import uharfbuzz as hb  # noqa: E402
 
-FIELD = "#FAF8F4"
+FIELD = "#F8EEFD"
 LABEL_CONTRAST = 4.5
 
 FONT_COMMIT = "fffdadf0f0c9cc1ec8b407063424a8bfbee05611"

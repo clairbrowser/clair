@@ -21,7 +21,7 @@ workdir="$(mktemp -d)"
 cleanup() {
   local point
   for point in "$workdir/mount" "$workdir/mount-notary"; do
-    [[ ! -d "$point" ]] || hdiutil detach -quiet -force "$point" 2>/dev/null || true
+    [[ ! -d "$point" ]] || diskutil eject force "$point" >/dev/null 2>&1 || true
   done
   rm -rf "$workdir"
 }
@@ -277,7 +277,7 @@ for pair in \
 done
 check "signs each bundle as its own identifier" "$identifiers"
 
-if ! codesign -dv "$app" 2>&1 | grep -q 'flags=.*runtime'; then
+if ! grep -q 'flags=.*runtime' <<<"$(codesign -dv "$app" 2>&1)"; then
   check "an ad hoc package runs without the hardened runtime" pass
 else
   check "an ad hoc package runs without the hardened runtime" fail
@@ -368,7 +368,7 @@ read -r window_width window_height < <("$dmg_python" -I -c 'import json, sys; w 
 
 mount="$workdir/mount"
 mkdir "$mount"
-if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/Clair-0.1.0-arm64.dmg" 2>/dev/null; then
+if diskutil image attach --readOnly --nobrowse --mountPoint "$mount" "$out/Clair-0.1.0-arm64.dmg" >/dev/null 2>&1; then
   if [[ -d "$mount/Clair.app" && "$(readlink "$mount/Applications")" == /Applications ]] \
       && codesign --verify --strict "$mount/Clair.app" 2>/dev/null; then
     check "the DMG holds the signed Clair.app and an /Applications link" pass
@@ -415,10 +415,10 @@ if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/Clair-0.
       echo "         got: ${actual:-$actual_facts}"
     fi
   done
-  hdiutil detach -quiet "$mount" || true
+  diskutil eject "$mount" >/dev/null || true
 else
   check "the DMG holds the signed Clair.app and an /Applications link" fail
-  echo "         hdiutil couldn't mount it"
+  echo "         diskutil couldn't mount it"
 fi
 
 # --- dmgbuild failures ----------------------------------------------------------------
@@ -613,16 +613,16 @@ if [[ "$(cat "$out/Clair.app/Contents/CodeResources" 2>/dev/null)" == stapled \
 else
   check "staples the app and the DMG" fail
 fi
-if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/Clair-0.1.0-arm64.dmg" 2>/dev/null; then
+if diskutil image attach --readOnly --nobrowse --mountPoint "$mount" "$out/Clair-0.1.0-arm64.dmg" >/dev/null 2>&1; then
   if [[ "$(cat "$mount/Clair.app/Contents/CodeResources" 2>/dev/null)" == stapled ]]; then
     check "builds the DMG from the stapled app" pass
   else
     check "builds the DMG from the stapled app" fail
   fi
-  hdiutil detach -quiet "$mount" || true
+  diskutil eject "$mount" >/dev/null || true
 else
   check "builds the DMG from the stapled app" fail
-  echo "         hdiutil couldn't mount it"
+  echo "         diskutil couldn't mount it"
 fi
 
 out="$workdir/out-notary-no-dmg"

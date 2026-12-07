@@ -1,6 +1,6 @@
 # Clair's DMG window
 
-What the release DMG looks like when it's opened in Finder: a plain light window with "To install, drag **Clair** to **Applications**" along the top, Clair and Applications side by side, three chevrons between them, and Clair's icon on the mounted volume. The decisions behind it are in `openspec/changes/style-release-dmg/` (or its archived copy).
+What the release DMG looks like when it's opened in Finder: a plain light window with "To install, drag **Clair** to **Applications**" along the top, Clair and Applications side by side, three chevrons between them, and Clair's icon on the mounted volume. The decisions behind it are in [`openspec/changes/archive/2026-12-06-style-release-dmg/`](../../openspec/changes/archive/2026-12-06-style-release-dmg/).
 
 `package.sh` builds the DMG with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which writes the window's `.DS_Store` itself, so packaging needs no Finder scripting and runs headless.
 
@@ -18,7 +18,7 @@ What the release DMG looks like when it's opened in Finder: a plain light window
 
 The volume icon isn't here: `package.sh` uses the packaged app's own `Contents/Resources/app.icns`, so it always matches the app icon.
 
-`scripts/package/fetch-dmgbuild.sh` installs `requirements.txt` into a virtual environment in `build/dmgbuild/`, with a Python of 3.10 or later, and `package.sh` runs it unless it's given `--dmgbuild <path>`. To upgrade `dmgbuild`, change all three pins together, with each wheel's sha256 from PyPI, and check `dmgbuild`'s and `ds_store`'s dependencies haven't grown: pip installs only what's listed.
+`scripts/package/fetch-dmgbuild.sh` installs `requirements.txt` into a virtual environment in `build/dmgbuild/`, with a Python of 3.11 or later, and `package.sh` runs it unless it's given `--dmgbuild <path>`. To upgrade `dmgbuild`, change all three pins together, with each wheel's sha256 from PyPI, and check `dmgbuild`'s and `ds_store`'s dependencies haven't grown: pip installs only what's listed.
 
 ## Changing the layout or the background
 

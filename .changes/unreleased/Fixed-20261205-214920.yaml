@@ -1,3 +1,0 @@
-kind: Fixed
-body: Pressing Esc while dragging a Space in the sidebar's switcher puts it back. With the command bar open, the first click on a tab or a Space in the sidebar selects it, instead of only closing the command bar.
-time: 2026-12-05T21:49:20.0072-05:00
