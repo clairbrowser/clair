@@ -186,6 +186,17 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 - **A `TextLabel` is an element of its own** unless told `setAccessibilityElement(false)`. Inside a composite element, turn it off.
 - **A control with no cell** answers `accessibilityHitTest` with itself and gives its own frame, as `IconButtonView` does.
 - **An element that mustn't exist.** The suite asserts `!exists` for the toast, `clair.peekSplit` and a collapsed pane header's controls. The code's comments disagree on whether a hidden view leaves the tree. Phase 1 measures it once in the test copy and writes the answer here; until then, a view that mustn't exist is removed from its superview, and a control inside a container that stays is hidden with `isHidden`, never with alpha 0 or a frame off screen.
+
+  **As built (phase 1): a hidden view leaves the tree.** Measured on 2026-12-06 in the test copy (`tests/probe/launch-clair.sh`, macOS 27.2), with `tests/probe/probe.sh send tree` before and after each view was hidden, using views `main` already hides with `isHidden`:
+
+  | The view | How it's hidden | In the tree |
+  |---|---|---|
+  | `clair.copyURL`, `clair.siteControls` (`IconButtonView`s in the URL field) | `isHidden` at rest | no; yes once the pointer over the sidebar unhides them |
+  | `clair.downloads`, `clair.footerNew` (the footer's buttons) | `isHidden` while the New Space form shows | no; yes again once the form closes |
+  | `clair.urlField` (an `ElementView` in `URLFieldView`) | its superview, the field, `isHidden` while the New Space form shows | no; yes again once the form closes |
+
+  So `isHidden`, on the view or on an ancestor, takes a view and everything in it out of the tree, and a view that mustn't exist may be hidden rather than removed from its superview. Alpha 0 and a frame off screen weren't measured, and stay ruled out.
+
 - **Order.** A phase dumps `main`'s tree for its surfaces first (`tests/probe/probe.sh send tree`) and adds its subviews in that order.
 - **The window's headers stay groups,** not toolbars: the suite uses `toolbars` to find Settings' own.
 

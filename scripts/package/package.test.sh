@@ -218,6 +218,12 @@ else
   check "says why the import reads other browsers' data" fail
 fi
 
+if [[ "$(plist_value "$info" NSObservationTrackingEnabled)" == true ]]; then
+  check "turns on AppKit's observation tracking" pass
+else
+  check "turns on AppKit's observation tracking" fail
+fi
+
 declared="$(plutil -extract UTExportedTypeDeclarations json -o - "$info" 2>/dev/null)"
 if [[ "$declared" == *'"UTTypeIdentifier":"com.clairbrowser.clair.sidebar-item"'* \
     && "$declared" == *'"UTTypeConformsTo":["public.utf8-plain-text"]'* \

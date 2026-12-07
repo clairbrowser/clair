@@ -11,7 +11,7 @@ import ClairHost
 /// in from the side and 9 pt from the bottom, and the Space switcher between
 /// them. The line above it shows while the list scrolls, unless the update
 /// banner, which has its own, shows.
-final class SidebarFooterView: NSView, NSPopoverDelegate {
+final class SidebarFooterView: NSView {
   static let inset: CGFloat = 8
   /// Arc's strip runs from 2 pt after the downloads button to 2 pt before the
   /// plus.
@@ -24,13 +24,14 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
   private let plus = IconMenuButtonView(
     glyph: .symbol("plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight),
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
-  /// Where the downloads list hangs. While it shows, it's an accessibility
-  /// element, so that AppKit lists the popover in it.
-  private let anchor = PopoverAnchor()
+  /// Where the downloads list hangs, to the trailing side of the button.
+  /// While it shows, it's an accessibility element, so that AppKit lists the
+  /// popover in it.
+  private let anchor: PopoverAnchorView
   private let line = CALayer()
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
   /// The downloads list, while it shows.
-  private(set) var popover: NSPopover?
+  var popover: NSPopover? { anchor.popover }
   /// Whether the switcher shows.
   private var showsSwitcher = false
 
@@ -41,6 +42,10 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
     self.model = model
     self.actions = actions
     switcher = SpaceSwitcherView(actions: actions)
+    anchor = PopoverAnchorView(
+      edge: .maxX, wants: { [weak model] in model?.isDownloadsListOpen ?? false },
+      content: { [weak actions] in DownloadsList.controller(model: model, actions: actions) },
+      closed: { [weak model] in model?.isDownloadsListOpen = false })
     super.init(frame: .zero)
     wantsLayer = true
     layer?.addSublayer(line)
@@ -70,7 +75,6 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     observation.viewDidMoveToWindow()
-    if window == nil { closePopover(handingOver: false) }
   }
 
   // MARK: The model
@@ -111,7 +115,6 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
       line.isHidden = !showsLine
       CATransaction.commit()
     }
-    showPopover(model.isDownloadsListOpen)
   }
 
   private func plusMenu() -> NSMenu {
@@ -194,68 +197,6 @@ final class SidebarFooterView: NSView, NSPopoverDelegate {
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
     return hit === self ? nil : hit
-  }
-
-  // MARK: The downloads list
-
-  /// Shows the downloads list to the trailing side of the button, or closes
-  /// it.
-  private func showPopover(_ shows: Bool) {
-    let shows = shows && window != nil && !isHiddenOrHasHiddenAncestor
-    guard shows != (popover != nil) else { return }
-    guard shows else {
-      closePopover(handingOver: true)
-      return
-    }
-    let popover = NSPopover()
-    popover.behavior = .transient
-    popover.delegate = self
-    popover.contentViewController = DownloadsList.controller(model: model, actions: actions)
-    self.popover = popover
-    // Once the button is laid out where it shows.
-    layoutSubtreeIfNeeded()
-    anchor.popover = popover
-    popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxX)
-  }
-
-  /// Closes the popover. Unless the model closed it, the model learns it's
-  /// closed, a turn later, once the teardown that closed it is over.
-  private func closePopover(handingOver: Bool) {
-    guard let popover else { return }
-    self.popover = nil
-    anchor.popover = nil
-    popover.close()
-    guard !handingOver else { return }
-    RunLoop.main.perform(inModes: [.common]) { [weak self, weak model] in
-      MainActor.assumeIsolated {
-        guard self?.popover == nil, let model, model.isDownloadsListOpen else { return }
-        model.isDownloadsListOpen = false
-      }
-    }
-  }
-
-  /// The person closed it: the window learns at once, so that no update of
-  /// the footer shows it again.
-  func popoverDidClose(_ notification: Notification) {
-    guard let closed = notification.object as? NSPopover, closed === popover else { return }
-    popover = nil
-    anchor.popover = nil
-    if model.isDownloadsListOpen { model.isDownloadsListOpen = false }
-  }
-
-  /// The downloads button's place, which the list hangs from.
-  private final class PopoverAnchor: NSView {
-    weak var popover: NSPopover? {
-      didSet { NSAccessibility.post(element: self, notification: .layoutChanged) }
-    }
-
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func isAccessibilityElement() -> Bool { popover != nil }
-    override func accessibilityRole() -> NSAccessibility.Role? { .group }
-    override func accessibilityRoleDescription() -> String? { "" }
-    override func isAccessibilityEnabled() -> Bool { true }
   }
 }
 
