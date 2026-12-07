@@ -20,7 +20,10 @@ final class NewTabPageTests: NativeWindowTestCase {
   }
 
   /// Opens a window with Cmd+N, or an incognito one with Shift+Cmd+N, and
-  /// returns it: the frontmost.
+  /// returns where to look in it: the incognito window, found by its badge,
+  /// or for a regular window the whole app. XCUITest doesn't list windows
+  /// front to back, and the tests start from a window on a visited page, so
+  /// only the new one shows a new tab page and the command bar.
   func openWindow(_ browser: Browser, incognito: Bool = false) async throws -> XCUIElement {
     let count = nativeWindows(browser).count
     browser.ui.typeKey("n", modifierFlags: incognito ? [.command, .shift] : .command)
@@ -31,7 +34,15 @@ final class NewTabPageTests: NativeWindowTestCase {
       try require(window.waitForExistence(timeout: 10), "The new window has no incognito badge")
       return window
     }
-    return nativeWindows(browser).firstMatch
+    return browser.ui
+  }
+
+  /// Opens the command bar on the active tab with Cmd+L and returns its field.
+  func openCommandBar(_ browser: Browser, in root: XCUIElement) throws -> XCUIElement {
+    browser.ui.typeKey("l", modifierFlags: .command)
+    let field = browser.element("clair.commandBarField", in: root)
+    try require(field.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    return field
   }
 
   func newTabPage(in root: XCUIElement) -> XCUIElement {
@@ -107,15 +118,17 @@ final class NewTabPageTests: NativeWindowTestCase {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     let window = try await openWindow(browser)
-    try require(
-      browser.element("clair.commandBarField", in: window).waitForExistence(timeout: 10),
-      "The new window opened without the command bar")
     let shown = await waitForNewTabPage(true, in: window)
-    try require(shown, "The new window shows no new tab page view behind the command bar")
+    try require(shown, "The new window shows no new tab page view")
     let page = newTabPage(in: window)
     XCTAssertEqual(rows(of: page).map(\.label), Self.labels)
     XCTAssertEqual(rows(of: page).map(\.value), Self.keys)
     XCTAssertEqual(page.images.count, 0, "The logo is an accessibility element")
+    // A window opened beside another tab of its Space doesn't open the
+    // command bar by itself (command-bar spec): Cmd+L opens it.
+    _ = try openCommandBar(browser, in: window)
+    XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went behind the command bar")
+    XCTAssertEqual(rows(of: newTabPage(in: window)).map(\.label), Self.labels)
     browser.ui.typeKey(.escape, modifierFlags: [])
     let closed = await Harness.wait(for: 10) { !browser.element("clair.commandBarField", in: window).exists }
     try require(closed, "Esc didn't close the command bar")
@@ -128,10 +141,10 @@ final class NewTabPageTests: NativeWindowTestCase {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     let window = try await openWindow(browser)
-    let field = browser.element("clair.commandBarField", in: window)
-    try require(field.waitForExistence(timeout: 10), "The new window opened without the command bar")
     let shown = await waitForNewTabPage(true, in: window)
     try require(shown, "The new window shows no new tab page view")
+    let field = try openCommandBar(browser, in: window)
+    field.typeKey("a", modifierFlags: .command)
     field.typeText(url("index.html?chosen") + "\n")
     let gone = await waitForNewTabPage(false, in: window)
     XCTAssertTrue(gone, "The new tab page view stayed over the chosen page")
