@@ -24,7 +24,7 @@
 
 ### D1. `dmgbuild` builds the DMG
 
-`dmgbuild` (MIT, Python 3.10 or later, version 1.6.7 at the time of writing) writes the `.DS_Store` itself with its `ds_store` and `mac_alias` libraries, then runs `hdiutil` to create and convert the image. A settings file sets the volume name, format, filesystem, window size, icon size, icon positions, background, volume icon and hidden UI. Its optional badge-icon support needs PyObjC, which isn't used.
+`dmgbuild` (MIT, Python 3.11 or later, pinned at 2.0.0) writes the `.DS_Store` itself with its `ds_store` and `mac_alias` libraries, then runs `diskutil image` to create and convert the image (1.6.7, the first pin, ran `hdiutil`, whose `create`, `attach` and `convert` macOS 27 deprecates). A settings file sets the volume name, format, filesystem, window size, icon size, icon positions, background, volume icon and hidden UI. Its optional badge-icon support needs PyObjC, which isn't used.
 
 **Alternatives considered:**
 - sindresorhus `create-dmg` (Node): it also writes `.DS_Store` directly, through `appdmg`, and looks good without configuration. But its layout is fixed, it names the file itself, it signs by default (we'd pass `--no-code-sign`), and it adds Node to the owner's Mac and the hosted jobs.
@@ -34,7 +34,7 @@
 
 ### D2. `scripts/package/fetch-dmgbuild.sh` installs it, as `fetch-sparkle.sh` installs Sparkle
 
-The script creates a virtual environment in `build/dmgbuild/` from `resources/dmg/requirements.txt`, which pins `dmgbuild`, `ds_store` and `mac_alias` with their hashes (`pip install --require-hashes --no-deps --only-binary :all:`). It reuses an environment whose recorded requirements match, and prints the path to the `dmgbuild` executable. `package.sh` runs it unless `--dmgbuild <path>` names one. The script needs a Python of 3.10 or later: the owner's Mac has Homebrew's 3.13, and the hosted `xcode-27` image has its own. The script gets a `*.test.sh` with a stand-in `pip`.
+The script creates a virtual environment in `build/dmgbuild/` from `resources/dmg/requirements.txt`, which pins `dmgbuild`, `ds_store` and `mac_alias` with their hashes (`pip install --require-hashes --no-deps --only-binary :all:`). It reuses an environment whose recorded requirements match, and prints the path to the `dmgbuild` executable. `package.sh` runs it unless `--dmgbuild <path>` names one. The script needs a Python of 3.11 or later: the owner's Mac has Homebrew's 3.13, and the hosted `xcode-27` image has its own. The script gets a `*.test.sh` with a stand-in `pip`.
 
 Hash-pinning matters because `package.sh` runs in the `release` environment, next to the signing keychain.
 

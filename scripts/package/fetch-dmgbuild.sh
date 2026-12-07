@@ -11,7 +11,7 @@
 # leaves none. Prints the path to <dest-dir>/bin/dmgbuild.
 #
 # The environment is made with python3 from PATH, or DMGBUILD_PYTHON when it is
-# set, which must be Python 3.10 or later.
+# set, which must be Python 3.11 or later.
 #
 # For tests only: DMGBUILD_REQUIREMENTS names another requirements file.
 
@@ -30,13 +30,13 @@ requirements="${DMGBUILD_REQUIREMENTS-$root/resources/dmg/requirements.txt}"
 python="${DMGBUILD_PYTHON-python3}"
 
 [[ -f "$requirements" ]] || die "no requirements file at $requirements"
-command -v "$python" >/dev/null || die "no $python; dmgbuild needs Python 3.10 or later"
+command -v "$python" >/dev/null || die "no $python; dmgbuild needs Python 3.11 or later"
 python_version="$("$python" -I -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null)" ||
   die "$python doesn't run"
 [[ "$python_version" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]] || die "$python reports an unexpected version: $python_version"
 major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}"
-if (( major < 3 || (major == 3 && minor < 10) )); then
-  die "$python is Python $python_version; dmgbuild needs 3.10 or later (set DMGBUILD_PYTHON)"
+if (( major < 3 || (major == 3 && minor < 11) )); then
+  die "$python is Python $python_version; dmgbuild needs 3.11 or later (set DMGBUILD_PYTHON)"
 fi
 
 stamp_file="$dest/.dmgbuild-requirements"

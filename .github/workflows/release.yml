@@ -220,7 +220,7 @@ jobs:
         run: ./scripts/engine/download-engine.sh --repo "$ENGINE_REPO" "$KEY" "$ENGINE_DIR"
 
       # package.sh would install it too; as its own step, a PyPI or Python
-      # failure shows here. Homebrew's python3, from PATH, is 3.10 or later.
+      # failure shows here. Homebrew's python3, from PATH, is 3.11 or later.
       - name: Install dmgbuild
         run: ./scripts/package/fetch-dmgbuild.sh build/dmgbuild
 
