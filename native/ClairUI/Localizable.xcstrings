@@ -460,6 +460,9 @@
     "Clear unpinned tabs" : {
       "comment" : "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones."
     },
+    "Click" : {
+      "comment" : "A mouse click, in a key cap on the new tab page after the Option key: Option-click a link."
+    },
     "Click Download and save the file." : {
       "comment" : "Import from Safari: step 3 of exporting Safari's data. Use the name of Safari's button in your language."
     },
@@ -516,6 +519,9 @@
     },
     "Copy Link" : {
       "comment" : "Menu item of a tab in the sidebar. Copies its page's address."
+    },
+    "Copy Page URL" : {
+      "comment" : "New tab page: what Shift-Command-C does, which copies the page's address."
     },
     "Copy URL" : {
       "comment" : "Edit menu item, after Copy. Copies the address of the page the window shows.\nToolbar button and toolbar context menu item. Copies the page's address.\nTooltip of the link button at the end of the URL field, and item in its menu. Copies the page's address."
@@ -994,6 +1000,9 @@
     "Open %@ in Split View" : {
       "comment" : "Status at the page's bottom while Option is held over a link. The placeholder is the link's address."
     },
+    "Open Link in Split View" : {
+      "comment" : "New tab page: what Option-clicking a link does, which opens it beside the page in a split view."
+    },
     "Open Location Bar" : {
       "comment" : "File menu item, in place of Chromium's Open Location…. Opens the command bar on the page's address."
     },
@@ -1285,8 +1294,14 @@
     "Switch to Tab" : {
       "comment" : "Command bar: a suggestion that switches to a tab already open on that page. A tag on the row, also read by VoiceOver."
     },
+    "Switch to a Recent Tab" : {
+      "comment" : "New tab page: what Control-Tab does, which opens the switcher of recently used tabs."
+    },
     "Switch to your “%@” Profile?" : {
       "comment" : "Title of the dialog that confirms a Space's new profile. The placeholder is the profile's name."
+    },
+    "Tab" : {
+      "comment" : "The Tab key's name, as keyboards label it, in a key cap on the new tab page: Control Tab."
     },
     "Tab was moved to %@" : {
       "comment" : "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name."

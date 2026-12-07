@@ -33,6 +33,8 @@ See `proposal.md` for why. The state at the start, from `main` at `1e22984a` and
 
 A new patch, `engine/patches/clair/empty-new-tab-page.patch`, listed after `restore-google-search.patch`, takes `<cr-most-visited>` and its styles out of `new_tab_page_third_party.html`, and the element's import, lookup and theme hand-off out of `new_tab_page_third_party.ts`, with the `assert` import that only they used. The page keeps its title, "New Tab", and its theme background. The C++ stays as it is: without the element, nothing asks for the most-visited handler, so it is never made.
 
+**As built:** the page's background is the card's own colour, `#fff` in Light Mode and `#1e1e1e` in Dark Mode (AppKit's text background colour), set with `!important` over the theme's colour and image, which the page's script still hands it. The hand check (task 2.8) found the theme's colour, `#393d3e` in Dark Mode, flashing for one frame when the view went before the next page painted (the risk below), and the view now draws no background of its own (D2).
+
 - **Alternative: a Clair WebUI page.** A controller, a config, a registration patch and a resource bundle, for a page that shows nothing.
 - **Alternative: `about:blank` as the New Tab address.** Chromium recognises a New Tab page by comparing a page's address with this one (`search::IsNTPOrRelatedURL`), so every blank page and popup would count as one. That is from reading the code, not from running it.
 - **Alternative: no address, as incognito does.** `chrome://newtab/` would then serve its own page, which exists only for incognito and guest: `NTPResourceCache` reaches `NOTREACHED()` for a regular profile.
@@ -45,6 +47,8 @@ A new patch, `engine/patches/clair/empty-new-tab-page.patch`, listed after `rest
 - **It is opaque,** filled with `NSColor.textBackgroundColor`, the card's own fill. A new tab then looks the same before and after the page beneath paints, and the ink doesn't depend on a Chromium theme colour.
 - **It takes no events:** `hitTest(_:)` returns `nil`. Presses, right-clicks and scrolls reach the page's view below, so the page keeps the keyboard, a click still focuses a split's pane, and the page's context menu is Chromium's, all as today.
 - **The page's view stays visible** beneath it, unlike under the crashed-page view. Hiding it would take the keyboard from the page.
+
+**As built:** the view is transparent and draws only the logo and the rows; the empty page beneath it is the card's colour (D1). With an opaque fill, docked DevTools on a new tab page painted nothing: the hand check found DevTools blank while the view showed, and painting again when it was hidden, when it drew nothing, or when it drew the logo and rows without the fill. Insetting the fill by a point or moving the view out of the page's container didn't help. The look is the same, since the page and the card are the same colour.
 
 - **Alternative: draw it in the WebUI page.** Its text would come from Chromium's string files, outside the catalog and Crowdin, and its look would follow Chromium's theme.
 - **Alternative: a transparent view over the page's own background.** The background is Chromium's New Tab colour, which Clair doesn't choose, and it shows only once the page paints.
@@ -79,6 +83,8 @@ A pure function takes the page's size and returns what fits and each frame, in w
 
 Colours follow the window's appearance: the logo `tertiaryLabelColor`, the labels and the key caps' text `secondaryLabelColor`, the key caps' fill `quaternaryLabelColor`. These and the sizes are starting values. The hand check in Light and Dark Mode settles them, and the result is written here as "As built".
 
+**As built:** the sizes and colours above, unchanged after the hand check in Light and Dark Mode, at about 1,000 points and in split panes. The list is 280 points wide unless a row's label and key caps, with 16 points between them, need more, as a translation may: the list and the block then widen, so a row is never clipped or squeezed, and the whole block needs that much more room. A split pane is never narrower than 210 points (`SplitLogic.minimumPageWidth`), and Chromium keeps a page beside docked DevTools at least 150 points wide (measured), so both show the logo alone at their narrowest; nothing shows only in a page that is smaller some other way.
+
 ### D5. Its own key cap
 
 The key cap is a small drawing type in `NewTabPageView.swift`: a filled rounded rectangle with centred text. It isn't the tooltip's `KeyCap`, which is SwiftUI, tinted with the accent colour and raised, nor the dialogs' `DialogKeyCap`.
@@ -103,6 +109,8 @@ The view is an accessibility group with the identifier `new-tab-page`. Each row 
 
 - **Alternative: the app's icon in grey.** It is the colour cabbit on its tile, not the single-colour mark.
 - **Alternative: the path written into Swift.** A second copy of the drawing to keep in step.
+
+**As built:** the project lists the file as `../resources/icon/logo-mono.svg` in the `ClairUI/resources` phase. `NSImage` loads the SVG on CI's runner and on macOS 27, so no PDF is bundled.
 
 ## Risks / Trade-offs
 
