@@ -366,8 +366,8 @@ struct PageHeaderTests {
     #expect(try titles(at: NSPoint(x: header.back.frame.midX, y: 16)) == ["Copy URL", "", "Hide Toolbar"])
     #expect(try titles(at: NSPoint(x: header.reload.frame.midX, y: 16)) == nil)
     #expect(try titles(at: NSPoint(x: header.notSecure.frame.midX, y: 16)) == nil)
-    // The host's own menu is the header's.
-    #expect(header.host.menu(for: try event(.rightMouseDown, at: .zero, in: header.host))?.items.map(\.title) == ["Copy URL", "", "Hide Toolbar"])
+    // The host has none of its own: the click goes on to the header.
+    #expect(header.host.menu(for: try event(.rightMouseDown, at: .zero, in: header.host)) == nil)
   }
 
   // MARK: Control frames

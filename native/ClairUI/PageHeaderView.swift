@@ -683,6 +683,9 @@ final class PageHeaderHostView: ElementView {
   /// with `animated`.
   func place(_ frame: CGRect, animated: Bool) {
     let label = textFrame.offsetBy(dx: -frame.minX, dy: -frame.minY)
+    // No room, no text, as SwiftUI drew none: a text field draws its whole
+    // text in no width.
+    self.label.isHidden = label.width <= 0
     if animated {
       animator().frame = frame
       fill.animator().frame = CGRect(origin: .zero, size: frame.size)
@@ -725,7 +728,7 @@ final class PageHeaderHostView: ElementView {
   override func mouseDown(with event: NSEvent) {
     if event.modifierFlags.contains(.control) {
       press = nil
-      if let menu = contextMenu() { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+      if let menu = contextMenu() { NSMenu.popUpContextMenu(menu, with: event, for: superview ?? self) }
       return
     }
     press = (event.locationInWindow, event.timestamp)
@@ -745,6 +748,7 @@ final class PageHeaderHostView: ElementView {
     if inside, event.timestamp - press.time < Self.clickDuration { onClick() }
   }
 
-  /// The header's menu: the header answers for the host.
-  override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
+  /// None of its own: a right click goes on to the header, whose menu it
+  /// is, and which VoiceOver lists it in, as on `main`.
+  override func menu(for event: NSEvent) -> NSMenu? { nil }
 }
