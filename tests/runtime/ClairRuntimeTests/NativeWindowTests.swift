@@ -153,9 +153,9 @@ extension Browser {
     return window["bounds"] as? [String: Any] ?? [:]
   }
 
-  /// Lets downloads save to a folder without asking, as ungoogled-chromium
-  /// otherwise does for every download. The setting lasts as long as the
-  /// returned session, which the caller closes.
+  /// Saves downloads to the test's own folder rather than the user's
+  /// Downloads, without asking. The setting lasts as long as the returned
+  /// session, which the caller closes.
   func allowDownloads(to folder: URL) async throws -> DevToolsSession {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let session = try await browserSession()

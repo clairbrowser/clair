@@ -322,6 +322,14 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       } ?? [(rootView.card, model.activeTab), (rootView.secondCard, nil)]
     for (card, tab) in paneTabs {
       card.showOverlays(of: tab, actions: self)
+      // Clair's new tab page over the tab's empty one
+      // (add-new-tab-page-shortcuts D3).
+      let showsStill = card === rootView.card && model.isShowingStill
+      if NewTabPageVisibility.shows(tab: tab, profileKind: model.profileKind, showsStill: showsStill) {
+        if card.newTabPageView == nil { card.newTabPageView = NewTabPageView() }
+      } else if card.newTabPageView != nil {
+        card.newTabPageView = nil
+      }
     }
   }
 

@@ -145,6 +145,19 @@ final class PageCardView: NSView {
     }
   }
 
+  /// Clair's new tab page, over a new tab page's empty web page
+  /// (add-new-tab-page-shortcuts D2): directly above the page, below the
+  /// infobars and the crashed view, with the page's frame. The page stays
+  /// visible beneath it, so it keeps the keyboard.
+  var newTabPageView: NSView? {
+    didSet {
+      guard newTabPageView !== oldValue else { return }
+      oldValue?.removeFromSuperview()
+      placeNewTabPage()
+      needsLayout = true
+    }
+  }
+
   /// The crashed-page view, in place of the page.
   private(set) var crashedView: CrashedPageView? {
     didSet {
@@ -422,8 +435,23 @@ final class PageCardView: NSView {
     if let devToolsView, devToolsView.superview !== surface {
       surface.addSubview(devToolsView, positioned: .below, relativeTo: nil)
     }
+    if newTabPageView?.superview !== surface { placeNewTabPage() }
     for view in ([infobarView, crashedView] as [NSView?]).compactMap({ $0 }) where view.superview !== surface {
       surface.addSubview(view)
+    }
+  }
+
+  /// Puts the new tab page view directly above the active page, or, before
+  /// the page arrives, above DevTools or under everything else.
+  private func placeNewTabPage() {
+    guard let view = newTabPageView else { return }
+    let surface = activeContainer
+    if let pageView, pageView.superview === surface {
+      surface.addSubview(view, positioned: .above, relativeTo: pageView)
+    } else if let devToolsView, devToolsView.superview === surface {
+      surface.addSubview(view, positioned: .above, relativeTo: devToolsView)
+    } else {
+      surface.addSubview(view, positioned: .below, relativeTo: nil)
     }
   }
 
@@ -576,9 +604,13 @@ final class PageCardView: NSView {
       let page = DevToolsPlacement.pageFrame(in: card.size, layout: devToolsLayout)
       pageView?.frame = page?.offsetBy(dx: card.minX, dy: card.minY) ?? .zero
       pageView?.isHidden = page == nil || crashedView != nil
+      newTabPageView?.frame = page?.offsetBy(dx: card.minX, dy: card.minY) ?? .zero
+      newTabPageView?.isHidden = page == nil
     } else {
       pageView?.frame = card
       pageView?.isHidden = crashedView != nil
+      newTabPageView?.frame = card
+      newTabPageView?.isHidden = false
     }
   }
 

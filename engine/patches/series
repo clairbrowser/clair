@@ -40,6 +40,7 @@ clair/space-shortcuts.patch
 clair/dock-incognito.patch
 clair/restore-web-store.patch
 clair/restore-google-search.patch
+clair/empty-new-tab-page.patch
 clair/restore-certificate-revocation.patch
 clair/keep-certificate-data-current.patch
 helium/store-fixups-component.patch
@@ -53,3 +54,4 @@ clair/split-on-option-click.patch
 clair/esc-double-tap.patch
 clair/hide-import-menu-item.patch
 clair/close-skipping-unload.patch
+clair/restore-download-without-asking.patch
