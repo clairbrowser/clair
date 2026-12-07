@@ -232,6 +232,13 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 
   So `PageHeaderView.menu(for:)` answers nil over an enabled control and over the lock, and the header takes a press on the lock as its own; `PageHeaderHostView` doesn't accept the first mouse, moves no window, and clicks only for a press that stays within 4.5 pt and ends within 0.75 s; `NotSecureMark` has a `.centred` placement for the toolbar, which reports the frame measured.
 
+  **As built (phase 4): what `compare.sh` and the hand checks found SwiftUI did.**
+
+  - **The host is its padded text, not its room.** SwiftUI offered the padded text the arrangement's width and centred what it took: the text's own width, to a whole pixel, plus 6.5 pt each side, so "localhost" is 69.5 pt in a 70 pt room. Cut with "…", the text took the cut line's width, not all it was offered, and so sat up to a few points right of where an AppKit field drawn across the room would; with too little room for "…" it took all of it, and with none it drew nothing. `PageHeaderHostView.frame(in:header:)` does the same, and hides its text when it has no room: a text field draws its whole text in no width.
+  - **The host is a control.** In the title bar the window server drags the window from a press on a plain view, whatever its `mouseDownCanMoveWindow`, and only an enabled control stops it (sidebar D22): as an `ElementView`, the host let a drag from it move the window. It's a cell-less `NSControl`, with `IconButtonView`'s accessibility, and when a control moves while it shows, as the host does when its text changes, the header has AppKit work the draggable area out again.
+  - **A right click on the host is the header's.** AppKit lists a menu under the view it opened for: `main`'s menu came from the toolbar's background and was listed after the toolbar's controls, so the host has no menu of its own and the click goes on to the header.
+  - **The pane header's fade, recorded in builds slowed 10×,** matches `main`'s at 1200 pt: the same frames at the start and the end, and at most 10 levels apart in between, from the captures' timing. In a pane narrow enough to cut the host, the host's slide differs while it runs: SwiftUI kept the text cut as it was until the end, while the AppKit text is cut again as the host widens. Both end the same.
+
 ### D12. One popover presenter
 
 `URLFieldView` and `SidebarFooterView` each hold the same 70 lines: a private anchor view, showing, closing, the delegate's `popoverDidClose`, and the deferred acknowledgement. Phase 1 moves them, unchanged in behavior, into one `PopoverAnchorView`: an invisible view laid over a button, which shows a transient `NSPopover` while its condition holds and it's in a window and not hidden.
