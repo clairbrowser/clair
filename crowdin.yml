@@ -10,7 +10,7 @@
 # has the table of Crowdin and Xcode ids). Only these come back into the
 # catalog. A language listed here must also be in "supported" in
 # native/ClairUI.xcodeproj/project.xcproj, or the merge gate fails.
-"export_languages": ["fr", "es-ES", "de", "it", "ja", "ko", "nl", "pl", "ru"]
+"export_languages": ["fr", "es-ES", "de", "it", "ja", "ko", "nl", "pl", "ru", "zh-CN"]
 
 "files": [
   {
