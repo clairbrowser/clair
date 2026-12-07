@@ -1,0 +1,56 @@
+# Empties the New Tab page that restore-google-search.patch makes every regular
+# profile's (add-new-tab-page-shortcuts, design D1): Chromium's third-party New
+# Tab page loses its most-visited tiles, <cr-most-visited>, with their styles,
+# the element's import and its theme hand-off, and the assert import only they
+# used. ClairUI draws Clair's logo and keyboard shortcuts natively over the page.
+# The page keeps its title, "New Tab", and its theme background. The C++ stays
+# as it is: without the element nothing asks for the most-visited handler
+# (NewTabPageThirdPartyUI::CreatePageHandler), so it is never made and no
+# history is read for a page nobody sees.
+
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
+@@ -36,21 +36,10 @@
+         justify-content: center;
+         margin: 0;
+       }
+-
+-      cr-most-visited {
+-        --most-visited-focus-shadow: 0 0 0 2px var(--ntp-focus-shadow-color);
+-        --most-visited-text-color: var(--ntp-theme-text-color);
+-        --most-visited-text-shadow: none;
+-      }
+-
+-      html[has-custom-background] cr-most-visited {
+-        --most-visited-text-shadow: 0 0 16px rgba(0, 0, 0, .3);
+-      }
+     </style>
+   </head>
+   <body>
+     <script type="module" src="strings.m.js"></script>
+-    <cr-most-visited></cr-most-visited>
+     <script type="module" src="new_tab_page_third_party.js"></script>
+     <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+   </body>
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
+@@ -2,9 +2,6 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+
+-import 'chrome://resources/cr_components/most_visited/most_visited.js';
+-
+-import {assert} from 'chrome://resources/js/assert.js';
+ import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
+
+ import {BrowserProxy} from './browser_proxy.js';
+@@ -24,9 +21,5 @@
+   style.backgroundRepeat = theme.backgroundTiling;
+   style.backgroundPosition = theme.backgroundPosition;
+   style.setProperty('--ntp-theme-text-color', skColorToRgba(theme.textColor));
+-
+-  const mostVisitedElement = document.querySelector('cr-most-visited');
+-  assert(mostVisitedElement);
+-  mostVisitedElement.theme = theme.mostVisited;
+ });
+ handler.updateTheme();
