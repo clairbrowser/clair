@@ -1,5 +1,7 @@
 # Clair
 
+[![Builds Powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io)
+
 ## Repository layout
 
 | Directory          | Purpose                                                                                |
