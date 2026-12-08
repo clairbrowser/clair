@@ -15,8 +15,8 @@
 
 set -euo pipefail
 
-SPARKLE_VERSION="2.10.0"
-PINNED_SHA512="ea01242340f178b6be155df45de90da3738110d54d7e618bd0bded60580c843bf8754731767d7009aeaeb1c4f01f79c13eb279c153b6c398fae29c46344a867f"
+SPARKLE_VERSION="2.10.1"
+PINNED_SHA512="7a4cc3966a976b851e14900e71424d79d179cec5653cb81f8c0d437586cb53617cbead50a7a48a30848f2a8ea7041e13ec1ac8a42fe0dec0eda228312593d424"
 URL="https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
 TOOLS=(sign_update BinaryDelta generate_keys)
 

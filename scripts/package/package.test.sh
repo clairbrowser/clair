@@ -144,7 +144,7 @@ make_sparkle() {
   ln -s Versions/Current/Sparkle "$fw/Sparkle"
   ln -s Versions/Current/Resources "$fw/Resources"
   ln -s Versions/Current/XPCServices "$fw/XPCServices"
-  echo "Sparkle 2.10.0 stand-in" >"$dir/.sparkle-release"
+  echo "Sparkle 2.10.1 stand-in" >"$dir/.sparkle-release"
 }
 
 engine="$workdir/engine"
