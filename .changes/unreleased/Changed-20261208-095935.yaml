@@ -1,0 +1,3 @@
+kind: Changed
+body: A first run no longer opens ungoogled-chromium's first run page, and chrome://ungoogled-first-run no longer loads
+time: 2026-12-08T09:59:35.695042-05:00

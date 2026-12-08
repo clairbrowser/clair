@@ -26,7 +26,7 @@ helium/change-keychain-name.patch
 helium/webui-logo-icons.patch
 clair/branding.patch
 clair/data-paths.patch
-clair/first-run-page.patch
+clair/no-first-run-page.patch
 clair/native-layer-hook.patch
 clair/versioning.patch
 clair/update-relaunch-hook.patch

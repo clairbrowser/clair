@@ -140,8 +140,9 @@ elif (( bad_machos == 0 )); then
 fi
 
 # --- other browsers' folders ------------------------------------------------------
-# Clair keeps to its own data and configuration (engine/patches/clair/data-paths.patch and
-# first-run-page.patch). A Chromium update could add these back.
+# Clair keeps to its own data and configuration (engine/patches/clair/data-paths.patch), and
+# no-first-run-page.patch keeps ungoogled-chromium's first run page, which names Chromium's
+# folder, out of the build. A Chromium update could add these back.
 foreign_strings=(
   "Application Support/Chromium"
   "Chromium Initial Preferences"
