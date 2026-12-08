@@ -41,11 +41,11 @@ Each engine build SHALL be published as a GitHub prerelease named `chromium-engi
 - **THEN** the engine counts as not published
 
 ### Requirement: Engine builds run on the owner's Mac when started by the owner
-Chromium SHALL be compiled only on the repository owner's self-hosted Mac runner (label `clair-release`), in a run that the owner starts by hand on one of the repository's branches, or in a release. No pull request event MAY start a job on that runner. A build whose engine key is already published SHALL stop without rebuilding. The packaged engine SHALL pass the smoke test on a GitHub-hosted Mac, which has a login session, before it is published.
+Chromium SHALL be compiled only on the repository owner's self-hosted Mac runner (label `clair-release`), in a run that the owner starts by hand on one of the repository's branches, or in a release. No pull request event MAY start a job on that runner. A build whose engine key is already published SHALL stop without rebuilding. The packaged engine SHALL pass the smoke test on a hosted Mac, which has a login session, before it is published.
 
 #### Scenario: Owner builds an engine for a branch
 - **WHEN** the owner starts the engine build for a branch whose key has no published engine
-- **THEN** the self-hosted Mac builds and packages it with the release build settings, a GitHub-hosted Mac runs the smoke test on that package, and `chromium-engine-<key>` is published
+- **THEN** the self-hosted Mac builds and packages it with the release build settings, a hosted Mac runs the smoke test on that package, and `chromium-engine-<key>` is published
 
 #### Scenario: Smoke test fails
 - **WHEN** the packaged engine fails the smoke test
@@ -117,7 +117,7 @@ When the ungoogled-chromium pin is unchanged and only Clair's patches or overlay
 - **THEN** the build starts from a fresh source tree, and the published engine still matches its key
 
 ### Requirement: Fast merge gate
-Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on GitHub-hosted runners that compiles no Chromium source. The gate covers the script tests, shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, and the native layer's build and unit tests against the contract header. For a pull request that doesn't change the engine key, the gate SHALL finish within 10 minutes.
+Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source. The gate covers the script tests, shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, and the native layer's build and unit tests against the contract header. For a pull request that doesn't change the engine key, the gate SHALL finish within 10 minutes.
 
 #### Scenario: Native-only pull request
 - **WHEN** a pull request changes only the native layer's Swift sources

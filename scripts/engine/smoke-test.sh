@@ -5,7 +5,7 @@
 # Usage: smoke-test.sh APP
 #
 # APP is the engine's Clair.app. It needs a login session with a window
-# server, which a GitHub-hosted Mac has: without one, as under the self-hosted
+# server, which a hosted Mac has: without one, as under the self-hosted
 # runner's LaunchDaemon, every window gets the ID 0 and Chromium crashes when
 # it closes them (remote_cocoa::ScopedCGWindowID), so engine.yml runs this on a
 # hosted Mac.

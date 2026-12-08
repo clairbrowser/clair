@@ -92,6 +92,20 @@ final class ClairDialogTests {
     #expect(window.frame.width == 640)
   }
 
+  @Test func theCardWidensForButtonsThatDontFit() {
+    // Short titles keep the card at its width…
+    #expect(ClairDialogWindow(dialog: ClairDialog(QuitConfirmation.page(icon: nil))).frame.width == ClairDialogView.width)
+    // …and titles too long for one row widen it, rather than wrapping
+    // inside the buttons, keeping them all on one row.
+    let long = String(repeating: "Lange Beschriftung ", count: 2)
+    let page = ClairDialogPage(
+      title: "A",
+      buttons: [.init(title: long, role: .cancel), .init(title: long, role: .destructive)],
+      leadingButton: .init(title: long, role: .cancel, action: { _ in }))
+    let width = ClairDialogWindow(dialog: ClairDialog(page)).frame.width
+    #expect(width > ClairDialogView.width)
+  }
+
   @Test func leadingButtonAnswersOnlyThroughItsAction() {
     var pressed = 0
     let page = ClairDialogPage(
