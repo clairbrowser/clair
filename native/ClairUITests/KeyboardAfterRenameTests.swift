@@ -1,0 +1,196 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+import Testing
+
+@testable import ClairUI
+
+/// Where the keyboard goes when a name field in the sidebar ends its edit
+/// (migrate-window-to-appkit D19, sidebar spec, "The keyboard after a
+/// rename"): to the page, unless something else has taken it.
+@MainActor
+@Suite(.serialized)
+struct KeyboardAfterRenameTests {
+  /// The tests' windows, kept: a field focuses itself in a task that may run
+  /// after its test ends.
+  private static var windows: [PinWindow] = []
+
+  private let w = PinWindow(suite: "KeyboardAfterRenameTests")
+  private let tab: FakeTab
+
+  init() {
+    tab = w.browser.addTab(title: "News")
+    Self.windows.append(w)
+  }
+
+  private var window: NSWindow { w.browser.window }
+
+  /// Lets the views follow the model and the fields take the keyboard, in
+  /// tasks on the main actor.
+  private func settle(for seconds: TimeInterval = 0.1) async throws {
+    window.contentView?.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .seconds(seconds))
+    window.contentView?.layoutSubtreeIfNeeded()
+  }
+
+  private func find<View: NSView>(_ type: View.Type, _ identifier: String) -> View? {
+    func find(in view: NSView) -> View? {
+      if let match = view as? View, view.accessibilityIdentifier() == identifier { return match }
+      return view.subviews.lazy.compactMap(find).first
+    }
+    return window.contentView.flatMap(find)
+  }
+
+  /// How many times the page was asked to take the keyboard.
+  private var pageFocuses: Int { w.browser.commands.filter { $0 == "focusPage" }.count }
+
+  /// The field `identifier` once it has the keyboard, which it takes in a
+  /// task of its own, and its editor.
+  private func editing<Field: NSTextField>(_ type: Field.Type, _ identifier: String) async throws -> (Field, NSTextView) {
+    for _ in 0..<100 {
+      if let field = find(type, identifier), let editor = field.currentEditor() as? NSTextView {
+        #expect(window.firstResponder === editor)
+        return (field, editor)
+      }
+      try await settle(for: 0.02)
+    }
+    Issue.record("\(identifier) didn't take the keyboard")
+    throw CancellationError()
+  }
+
+  /// Starts renaming the tab, and returns its field, with the keyboard.
+  private func renameTab() async throws -> (RenameField, NSTextView) {
+    w.controller.beginRenaming(RowRename(row: .tab(tab.tabID), selectsAll: true, caret: nil))
+    return try await editing(RenameField.self, "clair.renameField")
+  }
+
+  private func renameSpace() async throws -> (NSTextField, NSTextView) {
+    w.controller.beginRenamingSpace()
+    return try await editing(NSTextField.self, "clair.spaceNameField")
+  }
+
+  private func command(_ selector: Selector, in field: NSTextField, _ editor: NSTextView) -> Bool {
+    field.delegate?.control?(field, textView: editor, doCommandBy: selector) == true
+  }
+
+  @Test(arguments: [#selector(NSResponder.insertNewline(_:)), #selector(NSResponder.cancelOperation(_:))])
+  func aTabsRenameEndedFromTheKeyboard(_ key: Selector) async throws {
+    let (field, editor) = try await renameTab()
+    let before = pageFocuses
+    editor.insertText("Fruit", replacementRange: editor.selectedRange)
+    #expect(command(key, in: field, editor))
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.renaming == nil)
+  }
+
+  /// A click outside, which leaves the keyboard with the window.
+  @Test func aTabsRenameEndedByAClickOutside() async throws {
+    _ = try await renameTab()
+    let before = pageFocuses
+    window.makeFirstResponder(nil)
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.renaming == nil)
+  }
+
+  /// Another field takes the keyboard, as the command bar's does.
+  @Test func aTabsRenameEndedByAnotherField() async throws {
+    _ = try await renameTab()
+    let other = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))
+    window.contentView?.addSubview(other)
+    defer { other.removeFromSuperview() }
+    let before = pageFocuses
+    window.makeFirstResponder(other)
+    try await settle()
+    #expect(pageFocuses == before)
+    #expect(w.model.renaming == nil)
+    #expect((window.firstResponder as? NSTextView)?.delegate === other)
+  }
+
+  /// A folder's name, as New Folder gives it, is the same field.
+  @Test func aFoldersName() async throws {
+    w.controller.newFolder()
+    let (field, editor) = try await editing(RenameField.self, "clair.renameField")
+    let before = pageFocuses
+    #expect(command(#selector(NSResponder.insertNewline(_:)), in: field, editor))
+    try await settle()
+    #expect(pageFocuses == before + 1)
+  }
+
+  @Test(arguments: [#selector(NSResponder.insertNewline(_:)), #selector(NSResponder.cancelOperation(_:))])
+  func aSpacesRenameEndedFromTheKeyboard(_ key: Selector) async throws {
+    let (field, editor) = try await renameSpace()
+    let before = pageFocuses
+    #expect(command(key, in: field, editor))
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.spaceHeaderEdit == nil)
+  }
+
+  @Test func aSpacesRenameEndedByDone() async throws {
+    _ = try await renameSpace()
+    let done = try #require(find(TextButton.self, "clair.spaceRenameDone"))
+    let before = pageFocuses
+    done.performClick(nil)
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.spaceHeaderEdit == nil)
+  }
+
+  /// Tab leaves the field open and, with no control to go on to, gives the
+  /// page the keyboard.
+  @Test func tabFromASpacesName() async throws {
+    let (field, editor) = try await renameSpace()
+    let before = pageFocuses
+    #expect(command(#selector(NSResponder.insertTab(_:)), in: field, editor))
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.spaceHeaderEdit == .renaming)
+  }
+
+  /// A click outside a Space's name leaves it open, and the keyboard where
+  /// the click put it.
+  @Test func aClickOutsideASpacesName() async throws {
+    _ = try await renameSpace()
+    let before = pageFocuses
+    window.makeFirstResponder(nil)
+    try await settle()
+    #expect(pageFocuses == before)
+    #expect(w.model.spaceHeaderEdit == .renaming)
+  }
+
+  /// The icon picker closing, and the New Space form cancelled, leave the
+  /// keyboard with the window; a Space made opens the command bar instead.
+  @Test func theIconPickerAndTheNewSpaceForm() async throws {
+    var before = pageFocuses
+    w.controller.beginChangingSpaceIcon()
+    for _ in 0..<100 where !(window.firstResponder is NSTextView) {
+      try await settle(for: 0.02)
+    }
+    // Esc in the picker's invisible field.
+    let picker = try #require(find(IconPickerView.self, "clair.spaceIconField"))
+    let editor = try #require(window.firstResponder as? NSTextView)
+    let input = try #require(editor.delegate as? NSTextField)
+    #expect(picker.control(input, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.spaceHeaderEdit == nil)
+    window.makeFirstResponder(nil)
+    before = pageFocuses
+    w.controller.beginNewSpace()
+    try await settle()
+    w.controller.cancelNewSpace()
+    try await settle()
+    #expect(pageFocuses == before + 1)
+    before = pageFocuses
+    w.controller.beginNewSpace()
+    try await settle()
+    w.controller.createSpace(named: "Work", icon: nil, profile: nil)
+    try await settle()
+    #expect(pageFocuses == before)
+  }
+}

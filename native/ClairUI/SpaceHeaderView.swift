@@ -26,6 +26,9 @@ protocol SpaceActions: AnyObject {
   func beginRenamingSpace()
   func beginChangingSpaceIcon()
   func endEditingSpaceHeader()
+  /// The page takes the keyboard if nothing else has, as after Tab in the
+  /// Space's name field (migrate-window-to-appkit D19).
+  func returnKeyboardToPage()
   func renameSpace(_ spaceID: SpaceID, to name: String)
   func setIcon(_ icon: String?, forSpace spaceID: SpaceID)
   /// Asks first when the Space has tabs.
@@ -186,6 +189,7 @@ final class SpaceHeaderView: ElementView {
       let field = SpaceNameField(text: space?.name ?? "")
       field.onSubmit = { [weak self] name in self?.commit(name) }
       field.onCancel = { [weak actions] in actions?.endEditingSpaceHeader() }
+      field.onTab = { [weak actions] in actions?.returnKeyboardToPage() }
       let done = TextButton(
         String(localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes."),
         font: .systemFont(ofSize: 12, weight: .medium), identifier: "clair.spaceRenameDone")
@@ -665,6 +669,8 @@ private final class RotatingGlyphView: NSView {
 private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
   var onSubmit: (String) -> Void = { _ in }
   var onCancel: () -> Void = {}
+  /// Tab has moved the keyboard on, with the field still open.
+  var onTab: () -> Void = {}
 
   init(text: String) {
     super.init(frame: .zero)
@@ -699,10 +705,12 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
       return true
     case #selector(NSResponder.insertTab(_:)):
       // The keyboard goes on to the window's first control, as from
-      // SwiftUI's field, and the field stays open.
+      // SwiftUI's field, and the field stays open. With none, which is how
+      // the window is, it goes to the page (migrate-window-to-appkit D19).
       guard let window else { return false }
       window.makeFirstResponder(nil)
       window.selectNextKeyView(nil)
+      onTab()
       return true
     default:
       return false

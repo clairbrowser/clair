@@ -1302,6 +1302,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
 
   func cancelNewSpace() {
     model.newSpaceForm = nil
+    returnKeyboardToPage()
   }
 
   func createSpace(named name: String, icon: String?, profile: ProfileID?) {
@@ -1327,8 +1328,29 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     model.spaceHeaderEdit = .icon
   }
 
+  /// The Space's name field ended by Return, "Done" or Esc, and the icon
+  /// picker closed.
   func endEditingSpaceHeader() {
     model.spaceHeaderEdit = nil
+    returnKeyboardToPage()
+  }
+
+  /// Gives the page the keyboard once a field in the sidebar has ended its
+  /// edit, or Tab has left the Space's name field, unless something else has
+  /// taken it (migrate-window-to-appkit D19): otherwise AppKit leaves it with
+  /// the window, and keys go nowhere. It waits a turn, for the field to leave
+  /// the window and for a click that ended the edit to put the keyboard where
+  /// it goes, and then acts only while the window, or the field that was
+  /// being edited, still has it.
+  func returnKeyboardToPage() {
+    let edited = (window.firstResponder as? NSTextView)?.delegate
+    Task { @MainActor [weak self, weak edited] in
+      guard let self else { return }
+      let responder = self.window.firstResponder
+      let isTheEditedField = edited != nil && (responder as? NSTextView)?.delegate === edited
+      guard responder === self.window || isTheEditedField else { return }
+      self.browser?.focusPage()
+    }
   }
 
   func renameSpace(_ spaceID: SpaceID, to name: String) {
