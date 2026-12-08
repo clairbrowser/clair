@@ -137,8 +137,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
   with real mouse events, in screen points), `mouse` (a real pointer move, click, double-click or
   middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
-  across steps, as for holding Esc to leave full screen, and screenshots
-  between them), `cdp` (DevTools
+  across steps, as for holding Esc to leave full screen, letters and Return
+  that an input method sees, and screenshots between them), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:
@@ -183,6 +183,13 @@ These come from the add-peek change (its design.md has the numbers):
   presses, for the clicks around Peek's buttons. With
   `?tick` its title also changes every 50 ms, which makes the window update
   what it shows over the page, for a press held through those updates.
+- **Find.** `find.html` has "needle" three times, twice far down the page,
+  and titles itself with how far it's scrolled (`find y=<points>`), so a
+  probe can tell whether a search moved to a match.
+- **Input methods.** The probe's `type` inserts text past an input method.
+  To compose, select the input source and type with `build/probe/bin/keys
+  letters:kana`, then `keys return` or `keys esc`, which the input method
+  sees as typing.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
@@ -234,18 +241,26 @@ takes about an hour and three quarters, `--keep-base` about half that.
   running, done and failed) and the Site Control Center, opened from the
   sidebar and from the toolbar (with no extensions, three, nine and 33, which
   scroll, also scrolled to the end; a tile hovered, a pinned one, a pin badge,
-  the "…" menu open, and on an internal page, which has no Site Info).
+  the "…" menu open, and on an internal page, which has no Site Info);
+  `command-bar-find` the command bar (with no rows, one and five, which are
+  an incognito window's other tabs, as an empty query lists them in the
+  order they were shown, the second row selected, a page's history row
+  under the pointer with its ×, a search engine's hint, and keyword mode
+  with its chip) and find (empty, with a count, with none, and in a split's
+  pane). A query that lists several pages from history orders those it
+  scores the same differently from one launch to the next.
 - **What a state captures** follows its name. The sidebar's strip by default;
   `top-…` the window's top, as the toolbar's states do: the page headers of a
   split, and the top row without the tab rows, whose spinners turn while a
   page loads; `page-…` the page area, the frames of every page's card, a
   split's panes and a Peek, for what shows over the page, such as a toast; `panel-…` a child panel's own
-  window, such as the tab switcher's; and `popover-…` a popover's own window,
-  such as the downloads list's. A child panel is the frontmost window of the
+  window, such as the tab switcher's; `popover-…` a popover's own window,
+  such as the downloads list's; and `bar-…` the command bar, with room for
+  its shadow. A child panel is the frontmost window of the
   test copy that isn't the browser window, and a popover the one the
   accessibility tree lists, so that a tooltip in front of it isn't taken for
   it, and a `popover-…-menu` state the menu open from it as well. With the
-  page area they
+  page area and the command bar they
   write where they captured, from the browser window's corner, into the
   state's accessibility elements, so a window or a card that moves differs
   even when its pixels don't.

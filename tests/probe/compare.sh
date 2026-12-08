@@ -46,9 +46,11 @@ tolerance=2
 #              headers and keep the tab rows' spinners out;
 #   page-…     the page area: every page's card, a split's panes and a Peek;
 #   panel-…    a child panel's own window, such as the tab switcher's;
-#   popover-…  a popover's own window, such as the downloads list's.
-# Those of a window of their own also record where it is from the browser
-# window's corner, so a window that moves differs even if its pixels don't.
+#   popover-…  a popover's own window, such as the downloads list's;
+#   bar-…      the command bar, with room for its shadow.
+# Those of a window of their own, and the command bar, also record where they
+# are from the browser window's corner, so a window that moves differs even if
+# its pixels don't.
 states() {
   cat <<'EOF'
 [sidebar]
@@ -301,6 +303,18 @@ toolbar-camera    LD  relaunched --camera in_new_tab camera.html rest
 popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
 popover-toolbar-controls-menu L relaunched --extensions,--more-extensions,1 in_controls click_open clair.siteControlsMore
+[command-bar-find]
+bar-none          LD  incognito rest
+bar-one           LD  incognito with_tabs 2 bar_typed -
+bar-five          LD  incognito with_tabs 6 bar_typed -
+bar-selected      LD  incognito with_tabs 6 bar_typed - down
+bar-hover         LD  bar_typed one hover_row 2
+bar-hint          LD  bar_typed duckduckgo.com
+bar-keyword       LD  bar_typed duckduckgo.com keyword clair
+page-find-empty   LD  in_new_tab find.html find_typed -
+page-find-count   LD  in_new_tab find.html find_typed needle
+page-find-none    LD  in_new_tab find.html find_typed zzzz
+page-find-split   LD  with_split find_typed Counter
 [sidebar]
 header-rename     LDN header_edit rest
 header-typed      LD  header_edit typed Elsewhere rest
@@ -515,6 +529,17 @@ popover_rect() {
   echo "$rect"
 }
 
+# The command bar on the screen, "x,y,w,h", with room for its shadow, which
+# reaches 30 pt and falls 12 pt down.
+bar_rect() {
+  probe tree | awk '
+    /identifier: .clair\.commandBar., / && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+      frame = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", frame); split(frame, f, " ")
+      printf "%d,%d,%d,%d\n", f[1] - 40, f[2] - 32, f[3] + 80, f[4] + 84
+      exit
+    }'
+}
+
 # Captures the window now, twice: what blinks is in the same phase in one of
 # the two. With the toolbar, it's the window's top; a state's name can ask for
 # another part (states).
@@ -528,6 +553,7 @@ shoot() {
     popover-*-menu) rect="$(popover_rect menu)" ;;
     # The popover's own window, not a tooltip's in front of it.
     popover-*) rect="$(popover_rect)" ;;
+    bar-*) rect="$(bar_rect)" ;;
   esac
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
@@ -535,7 +561,7 @@ shoot() {
   screencapture -x -R "$rect" "$dir/$state.2.png"
   {
     probe tree | elements
-    if [[ "$state" == page-* || "$state" == panel-* || "$state" == popover-* ]]; then
+    if [[ "$state" == page-* || "$state" == panel-* || "$state" == popover-* || "$state" == bar-* ]]; then
       IFS=, read -r x y w h <<<"$rect"
       echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner"
     fi
@@ -999,6 +1025,41 @@ in_new_tab() {
   "${@:2}"
   probe "key w cmd" "sleep 1" >/dev/null
   show_last_tab
+}
+# Opens the command bar with Cmd+T, types `$1` (- for nothing), and captures
+# it with the pointer below it, then closes it. After the text, `down` selects
+# the second row, `hover_row <n>` rests the pointer on the nth row, coming
+# from the row before it (on `main` a row took the hover only of a pointer
+# that came from another row: migrate-window-to-appkit D13, as built), and
+# `keyword <text>` presses Tab, which enters keyword mode, and types the text.
+bar_typed() {
+  probe "key t cmd" "sleep 1" >/dev/null
+  [[ "$1" == - ]] || probe "type $1" "sleep 1.5" >/dev/null
+  case "${2-}" in
+    down) probe "key down" >/dev/null ;;
+    keyword) probe "key tab" "sleep 0.5" "type $3" "sleep 1.5" >/dev/null ;;
+  esac
+  if [[ "${2-}" == hover_row ]]; then
+    tree
+    find_spot clair.suggestion "$(($3 - 1))"
+    probe "hover $x $y" "sleep 0.3" "hover $x $((y + 25))" "sleep 0.3" "hover $x $((y + 45))" "sleep 0.3" \
+      "hover $x $((y + 50))" "sleep 1.2" >/dev/null
+  else
+    probe "hover $away_x $((wh - 40))" "sleep 1.2" >/dev/null
+  fi
+  shoot
+  probe "key escape" "sleep 0.8" >/dev/null
+  away
+}
+# Opens find with Cmd+F on the focused pane's page, types `$1` over the text
+# it opened with, or empties it for -, captures it, and closes it. Each state
+# types its own text: find opens with the text typed last.
+find_typed() {
+  probe "key f cmd" "sleep 1" >/dev/null
+  if [[ "$1" == - ]]; then probe "key delete" "sleep 1" >/dev/null; else probe "type $1" "sleep 1.5" >/dev/null; fi
+  shoot
+  probe "key escape" "sleep 0.8" >/dev/null
+  away
 }
 # Runs the rest of the line in a new window, on its new tab with the command
 # bar closed, then closes the window.

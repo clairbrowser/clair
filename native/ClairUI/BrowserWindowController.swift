@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 import os
 
 /// One native browser window (`ClairWindow`, design D3 and D4). Chromium
@@ -78,8 +77,6 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   /// Watches the rest of a press once the window server has its window drag.
   private var safetyNetMonitor: Any?
   private var safetyNet = WindowDragSafetyNet()
-  /// Watches for Delete while the command bar is open.
-  private var commandBarKeyMonitor: Any?
   /// When the link status capsule shows and hides.
   private var statusState = StatusCapsuleState()
   // Split view (add-split-view design D8, D13a, D13b).
@@ -261,33 +258,29 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
 
   private func updateOverlays() {
     let model = self.model
-    // The command bar.
+    // The command bar, which takes the keyboard here, a turn after the model
+    // changed: the engine gives the page the keyboard after it reports a new
+    // active tab, which can open the bar (migrate-window-to-appkit D13).
     if let commandBar = model.commandBar {
-      if (rootView.commandBarHost as? NSHostingView<CommandBarView>)?.rootView.model !== commandBar {
-        // Lays the window out again as results come and go, so the panel
-        // keeps its top and grows downwards (design D18).
-        let host = SelfSizingHostingView(rootView: CommandBarView(model: commandBar))
-        rootView.commandBarHost = host
-        window.makeFirstResponder(host)
+      if rootView.commandBarView?.model !== commandBar {
+        let panel = CommandBarPanelView(model: commandBar)
+        rootView.commandBarView = panel
+        rootView.layoutSubtreeIfNeeded()
+        panel.takeKeyboard()
       }
-    } else if rootView.commandBarHost != nil {
-      rootView.commandBarHost = nil
-    }
-    // Only keyword mode needs Delete watched (see leavesKeywordMode).
-    if model.commandBar?.keywordName != nil {
-      startCommandBarKeyMonitor()
-    } else {
-      stopCommandBarKeyMonitor()
+    } else if rootView.commandBarView != nil {
+      rootView.commandBarView = nil
     }
     // Find.
-    if model.find != nil {
-      if rootView.findHost == nil {
-        let host = NSHostingView.edgeToEdge(rootView: FindFieldView(model: model, actions: self))
-        rootView.findHost = host
-        window.makeFirstResponder(host)
+    if let find = model.find {
+      if rootView.findView == nil {
+        let view = FindBarView(text: find.text, model: model, actions: self)
+        rootView.findView = view
+        rootView.layoutSubtreeIfNeeded()
+        view.show(nil, takesKeyboard: true)
       }
-    } else if rootView.findHost != nil {
-      rootView.findHost = nil
+    } else if rootView.findView != nil {
+      rootView.findView = nil
     }
     settleSplitRatio()
     // The link status, worded with the modifier keys held (add-split-view
@@ -433,41 +426,6 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
       removeSafetyNet()
       return false
     }
-  }
-
-  /// Delete in the command bar's empty field leaves keyword mode, as in the
-  /// omnibox. The field editor takes Delete before SwiftUI's key handlers
-  /// and shortcuts see it, so it's caught here, before the window sends it.
-  private func startCommandBarKeyMonitor() {
-    guard commandBarKeyMonitor == nil else { return }
-    commandBarKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-      let handled = MainActor.assumeIsolated { self?.leavesKeywordMode(event) ?? false }
-      return handled ? nil : event
-    }
-  }
-
-  private func stopCommandBarKeyMonitor() {
-    if let commandBarKeyMonitor {
-      NSEvent.removeMonitor(commandBarKeyMonitor)
-    }
-    commandBarKeyMonitor = nil
-  }
-
-  private func leavesKeywordMode(_ event: NSEvent) -> Bool {
-    // A fresh press of Delete (kVK_Delete, 51) without modifiers: holding
-    // Delete to clear the query stops at the empty field.
-    guard event.window === window, event.keyCode == 51, !event.isARepeat,
-      event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]),
-      let commandBar = model.commandBar, let host = rootView.commandBarHost,
-      // In the command bar's own field, not another one such as Find, and
-      // not while an input method is composing text there.
-      let editor = window.firstResponder as? NSTextView,
-      (editor.delegate as? NSView)?.isDescendant(of: host) == true,
-      !editor.hasMarkedText(), editor.string.isEmpty
-    else {
-      return false
-    }
-    return commandBar.deleteBackwardInEmptyField()
   }
 
   private func removeSafetyNet() {
@@ -876,10 +834,9 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     if model.find == nil {
       model.find = FindState(text: text)
     } else {
-      model.findFocusRequest += 1
-      if let host = rootView.findHost {
-        window.makeFirstResponder(host)
-      }
+      // Cmd+F again, wherever the keyboard is: the field takes it with its
+      // text selected, and keeps what the user typed (D14).
+      rootView.findView?.show(nil, takesKeyboard: true)
     }
   }
 
@@ -1059,7 +1016,6 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     rootView.secondCard.show(page: nil)
     rootView.card.showStill(false, image: nil)
     removeSafetyNet()
-    stopCommandBarKeyMonitor()
     tabSwitcher.stop()
     rootView.card.show(devTools: nil, layout: DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false))
     browser = nil

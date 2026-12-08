@@ -4,38 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
-
-/// A hosting view that asks its superview to lay out again whenever its
-/// content's size changes, so an overlay's frame follows its content within
-/// the same pass (design D18). Without it, content that grows is centred in
-/// the old frame until the next layout, and moves.
-class SelfSizingHostingView<Content: View>: NSHostingView<Content> {
-  required init(rootView: Content) {
-    super.init(rootView: rootView)
-    safeAreaRegions = []
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) is not used")
-  }
-
-  override func invalidateIntrinsicContentSize() {
-    super.invalidateIntrinsicContentSize()
-    superview?.needsLayout = true
-  }
-
-  // SwiftUI lays the hosting view out whenever its content changes; a
-  // content height that no longer matches the frame lays the window out
-  // again in the same pass.
-  override func layout() {
-    super.layout()
-    if abs(fittingSize.height - bounds.height) > 0.5 {
-      superview?.needsLayout = true
-    }
-  }
-}
 
 /// The native window's content view (design D4): one translucent material
 /// behind everything, the sidebar at the leading edge, the card with the page,
@@ -93,7 +61,7 @@ final class BrowserRootView: NSView {
   private let model: BrowserWindowModel
 
   // Overlays, set by the controller.
-  var findHost: NSView? { didSet { replace(oldValue, with: findHost) } }
+  var findView: FindBarView? { didSet { replace(oldValue, with: findView) } }
   /// The link status, while it shows or fades.
   var statusView: CapsuleLabelView? { didSet { replace(oldValue, with: statusView) } }
   /// The toast's message, while one shows: one capsule, updated in place and
@@ -120,7 +88,7 @@ final class BrowserRootView: NSView {
   /// The popup in the focused pane's top-trailing corner, always in the
   /// window and above every other overlay; empty without a notice.
   let noticeView: NoticePopupView
-  var commandBarHost: NSView? { didSet { replace(oldValue, with: commandBarHost, scrim: true) } }
+  var commandBarView: CommandBarPanelView? { didSet { replace(oldValue, with: commandBarView, scrim: true) } }
   private let commandBarScrim = ClickCatcherView()
   /// Called when the scrim behind the command bar is clicked.
   var onScrimClick: (() -> Void)? {
@@ -262,7 +230,7 @@ final class BrowserRootView: NSView {
     } else if scrim {
       commandBarScrim.removeFromSuperview()
     }
-    commandBarScrim.isHidden = commandBarHost == nil
+    commandBarScrim.isHidden = commandBarView == nil
     updateCommandBarMonitoring()
     needsLayout = true
   }
@@ -276,7 +244,7 @@ final class BrowserRootView: NSView {
   }
 
   private func updateCommandBarMonitoring() {
-    guard commandBarHost != nil else {
+    guard commandBarView != nil else {
       commandBarMonitors.removeAll()
       return
     }
@@ -293,7 +261,7 @@ final class BrowserRootView: NSView {
   /// the command bar shows. The command bar itself, and anything else above
   /// the sidebar, keep theirs.
   func pressBegan(_ event: NSEvent) {
-    guard commandBarHost != nil, window != nil, event.window === window, let superview else { return }
+    guard commandBarView != nil, window != nil, event.window === window, let superview else { return }
     let point = superview.convert(event.locationInWindow, from: nil)
     guard let hit = hitTest(point), hit.isDescendant(of: sidebar) else { return }
     onSidebarPressUnderCommandBar?(event)
@@ -558,7 +526,7 @@ final class BrowserRootView: NSView {
   /// A Peek of either pane takes clicks over the page area, above the other
   /// pane (D11).
   override func hitTest(_ point: NSPoint) -> NSView? {
-    if split != nil, commandBarHost == nil {
+    if split != nil, commandBarView == nil {
       for pane in [card, secondCard] where pane.isPeeking {
         if let hit = pane.hitTest(point), hit !== pane {
           return hit
@@ -576,19 +544,14 @@ final class BrowserRootView: NSView {
   static let toastClickOutset: CGFloat = 20
 
   private func layoutOverlays(card: CGRect) {
-    func fit(_ view: NSView?, maxWidth: CGFloat) -> CGSize {
-      guard let view else { return .zero }
-      let size = view.fittingSize
-      return CGSize(width: min(size.width, maxWidth), height: size.height)
-    }
     // add-split-view D3: find, the notice and the command bar follow the
     // focused pane; the toasts the page area.
     let focused = focusedCard
     let pane = split == nil ? card : focused.frame
-    if let findHost {
-      let size = fit(findHost, maxWidth: pane.width - 20)
+    if let findView {
+      let size = findView.size(maxWidth: pane.width - 20)
       // Below the toolbar while it shows (add-page-toolbar D7).
-      findHost.frame = CGRect(
+      findView.frame = CGRect(
         x: pane.maxX - size.width - 10, y: pane.minY + focused.contentTop + 10, width: size.width,
         height: size.height)
     }
@@ -620,16 +583,16 @@ final class BrowserRootView: NSView {
     if noticeView !== subviews.last {
       addSubview(noticeView)
     }
-    if let commandBarHost {
+    if let commandBarView {
       commandBarScrim.frame = bounds
-      let width = min(CommandBarView.width, bounds.width - 40)
-      commandBarHost.frame.size.width = width
-      let height = commandBarHost.fittingSize.height
+      let width = min(CommandBarPanelView.Metrics.width, bounds.width - 40)
+      // Its rows' height, which grows downwards from its top (design D18).
+      let height = commandBarView.preferredHeight
       // Whole points, so its hairline border stays one crisp pixel.
       // Centred on the focused pane while split, inside the window (D13b).
       let minX = SplitLogic.commandBarMinX(width: width, pane: split == nil ? nil : pane, bounds: bounds)
-      commandBarHost.frame = CGRect(
-        x: minX.rounded(), y: CommandBarView.top(inWindowHeight: bounds.height),
+      commandBarView.frame = CGRect(
+        x: minX.rounded(), y: CommandBarPanelView.top(inWindowHeight: bounds.height),
         width: width.rounded(), height: height)
     }
   }
@@ -995,17 +958,6 @@ struct WindowControlsPlacement: Equatable {
     if controls.windowControlsHidden != isHidden {
       controls.windowControlsHidden = isHidden
     }
-  }
-}
-
-extension NSHostingView {
-  /// A hosting view without the title bar's safe area. The window's content
-  /// view is full size and Clair lays its views out over all of it (design
-  /// D4), so the sidebar's top row shares the traffic lights' line.
-  static func edgeToEdge(rootView: Content) -> NSHostingView<Content> {
-    let host = NSHostingView(rootView: rootView)
-    host.safeAreaRegions = []
-    return host
   }
 }
 

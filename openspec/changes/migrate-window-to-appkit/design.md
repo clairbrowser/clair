@@ -286,6 +286,31 @@ The runtime suite finds every element by its `clair.*` identifier and reads its 
 - **Cmd+F with the command bar open** puts the keyboard in the find field, opening it first if it's closed, and leaves the command bar showing, as the brief reads `main` to do; phase 6 measures that first. The same holds when find is already open (D14, `browser-window`).
 - **`commandBarHost` and `findHost` are renamed** when they stop holding hosting views, with the two tests that read the first.
 
+  **As built (phase 6): what `main` does with the keys and the opening the brief marked unverified.** Measured on `main` at `4b8a57d3` on 2026-12-07 in the test copy (`tests/probe/launch-clair.sh`, macOS 27.2, keyboard navigation on), with the probe's keys, and with real key events (`build/probe/bin/keys`) where an input method had to see them, through the Japanese Romaji input method:
+
+  | What | On `main` |
+  |---|---|
+  | The divider and the panel's height | 1 pt: the panel is 127 pt with one row and 327 with five, 77 + 50 for each, and 64 with none. |
+  | Shift+Tab in the command bar | Keeps the keyboard in the field and selects all its text: SwiftUI's focus loop had the field alone. Tab in the find field, and Shift+Tab there, do the same. |
+  | Up and Down with Shift, Option or Command | Move the selection, as plain Up and Down do. Ctrl+N and Ctrl+P don't. |
+  | Option+Return, Ctrl+Return | Option+Return submits as Return does. Ctrl+Return does nothing: the bar stays, and the field's text doesn't change. |
+  | The text an input method composes | The field shows it, but the command bar's rows stay those of the text before it, and find doesn't search it, until it's committed: SwiftUI's binding didn't pass marked text on. |
+  | Return while an input method composes | Commits the composition and submits the selected row of the text before it: "かな" composed over an empty field opened the empty query's first row. In find it only commits. |
+  | Esc while an input method composes | Closes the command bar, or find. |
+  | Find opened with its previous term | Searches the term again as a step to the next match: "needle", three times in `tests/probe/pages/find.html`, read "1 of 3" when typed and "2 of 3" when find opened again after Esc, and the page scrolled to the second match. Chromium's own search as find shows (D14) highlights without moving; the step was the SwiftUI view's, which searched the text it opened with as it appeared. |
+  | Cmd+F with the command bar open and find closed | Opens find with its previous term, gives it the keyboard with the text selected, and leaves the command bar showing. Esc then closes find, and the command bar stays, without the keyboard. |
+  | Cmd+F with the command bar open over an open find | Leaves the keyboard nowhere: the find view's hosting view became first responder, but SwiftUI's focus state was already true, so its field never took it, and typing changed neither field. |
+  | A row under the pointer | Tinted, with its × when it can be deleted, only once the pointer has moved onto it from another row. A pointer that came onto a row from the field above it, or from outside the panel, left it plain and showed no ×, with the probe's moves and the mouse's own alike, however long it moved about on the row. |
+
+  So the AppKit views do as `main` does, rather than as this decision and D18 first said: Shift+Tab, Tab in find and Shift+Tab in find select the field's text, every arrow moves the selection whatever its modifiers (a key bound to two commands, as Option+Down is, moves it once), Ctrl+Return does nothing, marked text reaches neither the model nor a search, and find searches the text it opened with once, as its view joins the window. Three differences a person can meet are defects removed by construction (D3), with a Changie fragment each: Return and Esc during a composition only end the composition; Cmd+F over the command bar puts the keyboard in an open find field, as the `browser-window` spec says, wherever it was; and a row takes the hover of a pointer however it came, from its own tracking area, as the sidebar's rows do (and, as D18 says, keeps it while the pointer rests there and the results change). Shift+Tab never left the command bar without the keyboard, so that item of D3 didn't happen on `main`.
+
+  **As built (phase 6): what `compare.sh` found SwiftUI did.** The `command-bar-find` states, against `main`:
+
+  - **SwiftUI's field was an `NSTextField` 2 pt wider than its room each side and 2 pt shorter than VoiceOver read it,** which reads a text field a point larger each way: 22 pt high in the command bar, 16 in find. The AppKit fields take those frames, so their text, caret and accessibility frames are `main`'s.
+  - **The divider is white at 10% in Dark Mode,** as SwiftUI's `Divider` was there: AppKit's separator colour came out 5 levels lighter on the panel's fill. In Light Mode the two agree.
+  - **A symbol at the body font's size reads, for VoiceOver, as all of its ink,** the faintest edge pixels too, half a point more than `SymbolView.inkBox` gives: find's magnifier and buttons say so (`FindSymbolView.inkFrame`).
+  - **What's left:** the command bar's 16 pt magnifier differs on its antialiased edges by up to 40 of 255, in the same box, and find's text by up to 7 in Light Mode; and the row under the pointer, which `main` didn't hover in `compare.sh`'s runs, shows its tint and its ×, measured as `main`'s by hand (246 on the white panel in Light Mode).
+
 ### D14. Find: what the engine gives it
 
 Read in the pinned tree (Chromium 157.0.8103.78) and measured on `main` at `1e22984a` with the probe, on 2026-12-06. An earlier form of this decision said, from memory, that Cmd+F with find open did nothing and needed an engine change. That was wrong.

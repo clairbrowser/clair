@@ -1,0 +1,3 @@
+kind: Fixed
+body: Cmd+F while the command bar shows over an open find field now puts the keyboard in the find field, with its text selected. Before, what you typed next went nowhere.
+time: 2026-12-07T21:31:00.000000-05:00

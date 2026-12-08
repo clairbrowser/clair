@@ -380,7 +380,7 @@ struct SpaceSwitcherPressTests {
     controller.showSpace(host.spaces[1].spaceID)
     try await settleTasks()
     #expect(controller.model.commandBar != nil)
-    #expect(controller.rootView.commandBarHost != nil)
+    #expect(controller.rootView.commandBarView != nil)
     let travel = try #require(items.last)
     let down = try mouse(.leftMouseDown, travel)
     // The view AppKit gives the press to.
@@ -399,7 +399,7 @@ struct SpaceSwitcherPressTests {
   @Test func aPressOnThePageOnlyClosesTheCommandBar() async throws {
     controller.newTab()
     try await settleTasks()
-    #expect(controller.rootView.commandBarHost != nil)
+    #expect(controller.rootView.commandBarView != nil)
     let root = controller.rootView
     let point = NSPoint(x: root.card.frame.maxX - 20, y: root.card.frame.maxY - 20)
     let hit = try #require(root.hitTest(root.convert(point, to: root.superview)))

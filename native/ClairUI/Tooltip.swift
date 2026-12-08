@@ -3,7 +3,6 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
 
 /// A tooltip in Arc's style (design D18): the label and the shortcut's keys in
 /// a capsule below and after the pointer. AppKit's tooltips never show in
@@ -26,10 +25,9 @@ final class TooltipCenter {
   nonisolated static let delay: Duration = .milliseconds(470)
 
   private struct Entry {
-    let id: AnyHashable
+    let id: ObjectIdentifier
     var tooltip: Tooltip
     let delay: Duration
-    /// The control, when it's an AppKit view.
     weak var view: NSView?
   }
 
@@ -41,7 +39,7 @@ final class TooltipCenter {
   /// Controls clicked since the pointer entered them: a click, including the
   /// right click that opens a context menu, puts their tooltips away until
   /// the pointer leaves and comes back.
-  private var clicked: Set<AnyHashable> = []
+  private var clicked: Set<ObjectIdentifier> = []
   private var clickMonitor: Any?
   private var pending: Task<Void, Never>?
   /// Made on first show, and touched only while it shows: ordering even a
@@ -49,11 +47,9 @@ final class TooltipCenter {
   /// material behind the browser window for about a second (design D18).
   private var window: TooltipWindow?
 
-  /// The pointer is over control `id`, which is `view` when it's an AppKit
-  /// view (`pointer(isOver:_:tooltip:delay:)`).
-  func pointerMoved(
-    over id: AnyHashable, tooltip: Tooltip, delay: Duration = TooltipCenter.delay, view: NSView? = nil
-  ) {
+  /// The pointer is over `view`.
+  private func pointerMoved(over view: NSView, tooltip: Tooltip, delay: Duration) {
+    let id = ObjectIdentifier(view)
     if let index = hovered.firstIndex(where: { $0.id == id }) {
       hovered[index].tooltip = tooltip
       // Follow a changing label on the owner, as reload's turning into stop.
@@ -71,30 +67,27 @@ final class TooltipCenter {
   }
 
   /// Whether `entry` is known to be outside `other`, so the order the pointer
-  /// entered them in doesn't matter: an AppKit view that holds the other, or
-  /// a SwiftUI control, which an AppKit one is inside of.
+  /// entered them in doesn't matter: a view that holds the other.
   private static func isOutside(_ entry: Entry, _ other: Entry) -> Bool {
-    guard let otherView = other.view else { return false }
-    guard let view = entry.view else { return true }
+    guard let otherView = other.view, let view = entry.view else { return false }
     return otherView !== view && otherView.isDescendant(of: view)
   }
 
-  /// The pointer is over an AppKit view, or isn't: the view calls this as its
+  /// The pointer is over a control, or isn't: the view calls this as its
   /// hover changes and, while hovered, as its tooltip does. A nil tooltip is
   /// none (migrate-sidebar-to-appkit D16).
   func pointer(
     isOver: Bool, _ view: NSView, tooltip: Tooltip?, delay: Duration = TooltipCenter.delay
   ) {
-    let id = ObjectIdentifier(view)
     if isOver, let tooltip {
-      pointerMoved(over: id, tooltip: tooltip, delay: delay, view: view)
+      pointerMoved(over: view, tooltip: tooltip, delay: delay)
     } else {
-      pointerLeft(id)
+      pointerLeft(ObjectIdentifier(view))
     }
   }
 
-  /// The pointer left control `id`.
-  func pointerLeft(_ id: AnyHashable) {
+  /// The pointer left the control `id` names.
+  private func pointerLeft(_ id: ObjectIdentifier) {
     guard let index = hovered.firstIndex(where: { $0.id == id }) else { return }
     let wasOwner = index == hovered.count - 1
     hovered.remove(at: index)
@@ -144,39 +137,6 @@ final class TooltipCenter {
     pending = nil
     current = nil
     window?.hide()
-  }
-}
-
-extension View {
-  /// Shows `text`, and the shortcut's keys, in Clair's tooltip once the pointer
-  /// has rested on the view for `delay`.
-  func tooltip(_ text: String?, shortcut: [String] = [], delay: Duration = TooltipCenter.delay) -> some View {
-    modifier(TooltipModifier(tooltip: text.map { Tooltip(text: $0, shortcut: shortcut) }, delay: delay))
-  }
-}
-
-private struct TooltipModifier: ViewModifier {
-  /// Nil while the view has no tooltip.
-  let tooltip: Tooltip?
-  let delay: Duration
-
-  @State private var id = UUID()
-
-  func body(content: Content) -> some View {
-    content
-      .onContinuousHover { phase in
-        switch phase {
-        case .active:
-          if let tooltip {
-            TooltipCenter.shared.pointerMoved(over: id, tooltip: tooltip, delay: delay)
-          } else {
-            TooltipCenter.shared.pointerLeft(id)
-          }
-        case .ended:
-          TooltipCenter.shared.pointerLeft(id)
-        }
-      }
-      .onDisappear { TooltipCenter.shared.pointerLeft(id) }
   }
 }
 

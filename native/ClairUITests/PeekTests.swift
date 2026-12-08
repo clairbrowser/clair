@@ -484,12 +484,14 @@ struct PeekControlsViewTests {
   /// it shows one either, such as a split's pane header's button.
   @Test func noTooltipShowsOverConfirm() async throws {
     let center = TooltipCenter.shared
-    let pane = UUID()
-    defer { center.pointerLeft(pane) }
+    // A control under Close, such as a split's pane header's button.
+    let pane = NSView()
+    window.contentView?.addSubview(pane)
+    defer { center.pointer(isOver: false, pane, tooltip: nil) }
     confirm.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     confirm.show(for: 5)
     await settle { controls.close.isConfirming }
-    center.pointerMoved(over: pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
+    center.pointer(isOver: true, pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
     for _ in 0..<200 where center.current == nil {
       try await Task.sleep(for: .milliseconds(5))
     }
@@ -501,7 +503,7 @@ struct PeekControlsViewTests {
     #expect(close.hover.isHovered)
     #expect(center.current == nil)
     // The pane keeps the pointer, and its tooltip stays away.
-    center.pointerMoved(over: pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
+    center.pointer(isOver: true, pane, tooltip: Tooltip(text: "Pane"), delay: .milliseconds(1))
     try await Task.sleep(for: .milliseconds(50))
     #expect(center.current == nil)
     // Off the pill, over the pane still, the pane's tooltip comes back.
