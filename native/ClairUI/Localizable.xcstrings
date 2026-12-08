@@ -63,6 +63,12 @@
             "state" : "translated",
             "value" : "%@\n返回固定的网址"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n返回固定網址"
+          }
         }
       }
     },
@@ -127,6 +133,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\n双击即可重命名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n按兩下即可重新命名"
           }
         }
       }
@@ -198,6 +210,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@，共 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，總共 %2$@"
           }
         }
       }
@@ -518,6 +536,28 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$#@tabs@"
+          },
+          "substitutions" : {
+            "tabs" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg 個分頁"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -723,6 +763,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 个 Space"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個 Space"
                 }
               }
             }
@@ -936,6 +988,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個今日分頁"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1141,6 +1205,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 个书签"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個書籤"
                 }
               }
             }
@@ -1354,6 +1430,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個擴充功能"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1559,6 +1647,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 项个人收藏"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個喜好項目"
                 }
               }
             }
@@ -1772,6 +1872,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 筆歷史記錄"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1981,6 +2093,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 條連結規則"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2048,6 +2172,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld/%2$lld"
@@ -2261,6 +2391,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個固定分頁"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2322,6 +2464,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld%%"
@@ -2391,6 +2539,12 @@
             "state" : "translated",
             "value" : "%lld."
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
         }
       }
     },
@@ -2452,6 +2606,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0/0"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "0/0"
@@ -2521,6 +2681,12 @@
             "state" : "translated",
             "value" : "1 个更新"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 項更新"
+          }
         }
       }
     },
@@ -2585,6 +2751,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "12 小时后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 小時後"
           }
         }
       }
@@ -2651,6 +2823,12 @@
             "state" : "translated",
             "value" : "24 小时后"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 小時後"
+          }
         }
       }
     },
@@ -2715,6 +2893,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3 天后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 天後"
           }
         }
       }
@@ -2781,6 +2965,12 @@
             "state" : "translated",
             "value" : "7 天后"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 天後"
+          }
         }
       }
     },
@@ -2845,6 +3035,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关于 Clair"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 Clair"
           }
         }
       }
@@ -2911,6 +3107,12 @@
             "state" : "translated",
             "value" : "关于个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於設定檔"
+          }
         }
       }
     },
@@ -2975,6 +3177,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加扩展程序"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增擴充功能"
           }
         }
       }
@@ -3041,6 +3249,12 @@
             "state" : "translated",
             "value" : "添加扩展程序…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增擴充功能…"
+          }
         }
       }
     },
@@ -3105,6 +3319,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加个人资料"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增設定檔"
           }
         }
       }
@@ -3171,6 +3391,12 @@
             "state" : "translated",
             "value" : "添加规则"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增規則"
+          }
         }
       }
     },
@@ -3235,6 +3461,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加 Space"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Space"
           }
         }
       }
@@ -3301,6 +3533,12 @@
             "state" : "translated",
             "value" : "添加拆分视图"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增分割畫面"
+          }
         }
       }
     },
@@ -3365,6 +3603,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要将“%@”添加到 Clair 吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要將「%@」新增至 Clair 嗎？"
           }
         }
       }
@@ -3431,6 +3675,12 @@
             "state" : "translated",
             "value" : "正在添加 Space 和标签页…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在新增 Space 和分頁…"
+          }
         }
       }
     },
@@ -3495,6 +3745,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在添加书签…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在新增書籤…"
           }
         }
       }
@@ -3561,6 +3817,12 @@
             "state" : "translated",
             "value" : "正在添加历史记录…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在新增歷史記錄…"
+          }
         }
       }
     },
@@ -3625,6 +3887,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在添加图标…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在新增圖示…"
           }
         }
       }
@@ -3691,6 +3959,12 @@
             "state" : "translated",
             "value" : "高级"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階"
+          }
         }
       }
     },
@@ -3755,6 +4029,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有网站设置…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有網站設定…"
           }
         }
       }
@@ -3821,6 +4101,12 @@
             "state" : "translated",
             "value" : "允许访问"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許存取"
+          }
         }
       }
     },
@@ -3886,6 +4172,12 @@
             "state" : "translated",
             "value" : "允许从网页顶部拖动窗口"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許從網頁頂端拖曳視窗"
+          }
         }
       }
     },
@@ -3947,6 +4239,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 中已有：%@"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair 中已有：%@"
@@ -4016,6 +4314,12 @@
             "state" : "translated",
             "value" : "始终退出"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一律結束"
+          }
         }
       }
     },
@@ -4080,6 +4384,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "确定要退出 Clair 吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定要結束 Clair 嗎？"
           }
         }
       }
@@ -4146,6 +4456,12 @@
             "state" : "translated",
             "value" : "每次都询问"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次都詢問"
+          }
         }
       }
     },
@@ -4211,6 +4527,12 @@
             "state" : "translated",
             "value" : "自动关闭未固定的标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動關閉未固定的分頁"
+          }
         }
       }
     },
@@ -4272,6 +4594,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
@@ -4341,6 +4669,12 @@
             "state" : "translated",
             "value" : "返回固定的网址"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回固定網址"
+          }
         }
       }
     },
@@ -4405,6 +4739,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "书签"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書籤"
           }
         }
       }
@@ -4471,6 +4811,12 @@
             "state" : "translated",
             "value" : "已添加书签"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新增書籤"
+          }
         }
       }
     },
@@ -4535,6 +4881,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "为此网页添加书签…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此分頁加入書籤…"
           }
         }
       }
@@ -4601,6 +4953,12 @@
             "state" : "translated",
             "value" : "书签"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書籤"
+          }
         }
       }
     },
@@ -4666,6 +5024,12 @@
             "state" : "translated",
             "value" : "摄像头"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攝影機"
+          }
         }
       }
     },
@@ -4727,6 +5091,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
@@ -4796,6 +5166,12 @@
             "state" : "translated",
             "value" : "取消新建文件夹"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消新增資料夾"
+          }
         }
       }
     },
@@ -4857,6 +5233,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已取消"
@@ -4926,6 +5308,12 @@
             "state" : "translated",
             "value" : "无法添加新窗格"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法新增窗格"
+          }
         }
       }
     },
@@ -4990,6 +5378,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更改个人资料"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "變更設定檔"
           }
         }
       }
@@ -5056,6 +5450,12 @@
             "state" : "translated",
             "value" : "更改 Space 图标…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "變更 Space 圖示…"
+          }
         }
       }
     },
@@ -5120,6 +5520,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查更新…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢查更新…"
           }
         }
       }
@@ -5186,6 +5592,12 @@
             "state" : "translated",
             "value" : "选择 .zip 文件或将其拖到此处"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇 .zip 檔案或將檔案拖曳到這裡"
+          }
         }
       }
     },
@@ -5250,6 +5662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当 Mac 询问是否允许 Clair 使用钥匙串中的“Dia Safe Storage”时，请选择“允许”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當 Mac 詢問是否讓 Clair 使用鑰匙圈中的「Dia Safe Storage」時，請選擇「允許」。"
           }
         }
       }
@@ -5316,6 +5734,12 @@
             "state" : "translated",
             "value" : "选择“文件”›“将浏览数据导出到文件…”"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇「檔案」›「輸出瀏覽資料至檔案…」"
+          }
         }
       }
     },
@@ -5380,6 +5804,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择文件…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇檔案…"
           }
         }
       }
@@ -5446,6 +5876,12 @@
             "state" : "translated",
             "value" : "选择 Space"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇 Space"
+          }
         }
       }
     },
@@ -5510,6 +5946,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请为每条规则选择一个 Space。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請為每條規則選擇 Space。"
           }
         }
       }
@@ -5576,6 +6018,12 @@
             "state" : "translated",
             "value" : "选择图标"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇圖示"
+          }
         }
       }
     },
@@ -5640,6 +6088,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请选择 Safari 导出的 .zip 文件，或其解压缩后的文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇 Safari 匯出的 .zip 檔案，或該檔案解壓縮後的資料夾。"
           }
         }
       }
@@ -5706,6 +6160,12 @@
             "state" : "translated",
             "value" : "选择链接在 Clair 中的打开位置"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇連結在 Clair 中的開啟位置"
+          }
         }
       }
     },
@@ -5767,6 +6227,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromium 引擎版本 %@"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chromium 引擎版本 %@"
@@ -5836,6 +6302,12 @@
             "state" : "translated",
             "value" : "Clair %@ 已准备就绪"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair %@ 已準備就緒"
+          }
         }
       }
     },
@@ -5900,6 +6372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair 无法检查更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 無法檢查更新"
           }
         }
       }
@@ -5966,6 +6444,12 @@
             "state" : "translated",
             "value" : "Clair 无法从 %@ 导入您的数据。请重试。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 無法從 %@ 匯入你的資料，請再試一次。"
+          }
         }
       }
     },
@@ -6031,6 +6515,12 @@
             "state" : "translated",
             "value" : "Clair 没有书签栏，因此会将保存或导入到书签栏的书签移至“书签”菜单。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 沒有書籤列，因此會將儲存或匯入到書籤列的書籤移至「書籤」選單。"
+          }
         }
       }
     },
@@ -6095,6 +6585,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair 不会在计算机之间同步个人资料。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 不會在不同電腦之間同步設定檔。"
           }
         }
       }
@@ -6167,6 +6663,12 @@
             "state" : "translated",
             "value" : "Clair 的诞生离不开 [Chromium](%1$@) 开源项目、Chromium 的[开源软件](%2$@)以及其他开源软件。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 的開發受惠於 [Chromium](%1$@) 開放原始碼計畫、Chromium 的[開放原始碼軟體](%2$@)，以及其他開放原始碼軟體。"
+          }
         }
       }
     },
@@ -6231,6 +6733,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair 已是最新版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 目前是最新版本"
           }
         }
       }
@@ -6297,6 +6805,12 @@
             "state" : "translated",
             "value" : "Clair 是您的默认浏览器。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 是你的預設瀏覽器。"
+          }
         }
       }
     },
@@ -6362,6 +6876,12 @@
             "state" : "translated",
             "value" : "Clair 不是您的默认浏览器。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair 不是你的預設瀏覽器。"
+          }
         }
       }
     },
@@ -6423,6 +6943,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除"
@@ -6492,6 +7018,12 @@
             "state" : "translated",
             "value" : "删除浏览数据"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除瀏覽資料"
+          }
         }
       }
     },
@@ -6556,6 +7088,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除未固定的标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除未固定的分頁"
           }
         }
       }
@@ -6622,6 +7160,12 @@
             "state" : "translated",
             "value" : "清除未固定的标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除未固定的分頁"
+          }
         }
       }
     },
@@ -6686,6 +7230,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "点击"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下"
           }
         }
       }
@@ -6752,6 +7302,12 @@
             "state" : "translated",
             "value" : "点击“下载”并保存文件。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下「下載」並儲存檔案。"
+          }
         }
       }
     },
@@ -6816,6 +7372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -6882,6 +7444,12 @@
             "state" : "translated",
             "value" : "关闭 Peek"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉 Peek"
+          }
         }
       }
     },
@@ -6946,6 +7514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭拆分窗格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉分割窗格"
           }
         }
       }
@@ -7012,6 +7586,12 @@
             "state" : "translated",
             "value" : "关闭标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉分頁"
+          }
         }
       }
     },
@@ -7076,6 +7656,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭下方标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉下方分頁"
           }
         }
       }
@@ -7142,6 +7728,12 @@
             "state" : "translated",
             "value" : "关闭此文件夹"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉這個資料夾"
+          }
         }
       }
     },
@@ -7206,6 +7798,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭此标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉這個分頁"
           }
         }
       }
@@ -7272,6 +7870,12 @@
             "state" : "translated",
             "value" : "关闭并保持固定"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉並保持固定"
+          }
         }
       }
     },
@@ -7336,6 +7940,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉分頁"
           }
         }
       }
@@ -7402,6 +8012,12 @@
             "state" : "translated",
             "value" : "已关闭"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉"
+          }
         }
       }
     },
@@ -7466,6 +8082,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已关闭，含打开的标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉，但有開啟的分頁"
           }
         }
       }
@@ -7532,6 +8154,12 @@
             "state" : "translated",
             "value" : "收起固定的标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收合固定分頁"
+          }
         }
       }
     },
@@ -7596,6 +8224,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "确认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認"
           }
         }
       }
@@ -7662,6 +8296,12 @@
             "state" : "translated",
             "value" : "确认关闭 Peek"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認關閉 Peek"
+          }
         }
       }
     },
@@ -7726,6 +8366,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續"
           }
         }
       }
@@ -7792,6 +8438,12 @@
             "state" : "translated",
             "value" : "已复制当前网址"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已複製目前網址"
+          }
         }
       }
     },
@@ -7856,6 +8508,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已复制链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已複製連結"
           }
         }
       }
@@ -7922,6 +8580,12 @@
             "state" : "translated",
             "value" : "复制链接"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製連結"
+          }
         }
       }
     },
@@ -7986,6 +8650,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制网页网址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製網頁網址"
           }
         }
       }
@@ -8052,6 +8722,12 @@
             "state" : "translated",
             "value" : "复制网址"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製網址"
+          }
         }
       }
     },
@@ -8116,6 +8792,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立"
           }
         }
       }
@@ -8182,6 +8864,12 @@
             "state" : "translated",
             "value" : "创建个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立設定檔"
+          }
         }
       }
     },
@@ -8246,6 +8934,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建 Space"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立 Space"
           }
         }
       }
@@ -8312,6 +9006,12 @@
             "state" : "translated",
             "value" : "创建 Space"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立 Space"
+          }
         }
       }
     },
@@ -8376,6 +9076,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建新的个人资料"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立新的設定檔"
           }
         }
       }
@@ -8442,6 +9148,12 @@
             "state" : "translated",
             "value" : "正在创建个人资料…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在建立設定檔…"
+          }
         }
       }
     },
@@ -8506,6 +9218,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认浏览器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設瀏覽器"
           }
         }
       }
@@ -8572,6 +9290,12 @@
             "state" : "translated",
             "value" : "删除"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除"
+          }
         }
       }
     },
@@ -8636,6 +9360,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除資料夾"
           }
         }
       }
@@ -8702,6 +9432,12 @@
             "state" : "translated",
             "value" : "删除 Space"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除 Space"
+          }
         }
       }
     },
@@ -8766,6 +9502,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除建議"
           }
         }
       }
@@ -8832,6 +9574,12 @@
             "state" : "translated",
             "value" : "要删除 Space“%@”吗？"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要刪除「%@」Space 嗎？"
+          }
         }
       }
     },
@@ -8897,6 +9645,12 @@
             "state" : "translated",
             "value" : "删除此个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除這個設定檔"
+          }
         }
       }
     },
@@ -8961,6 +9715,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要删除文件夹“%@”吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要刪除「%@」資料夾嗎？"
           }
         }
       }
@@ -9507,6 +10267,42 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除後會關閉其中的 %1$#@tabs@，並移除其中的 %2$#@folders@。"
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg 個資料夾"
+                    }
+                  }
+                }
+              }
+            },
+            "tabs" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg 個分頁"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -9712,6 +10508,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "删除后会关闭其中的 %lld 个标签页。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "刪除後會關閉其中的 %lld 個分頁。"
                 }
               }
             }
@@ -9925,6 +10733,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "刪除後會移除其中的 %lld 個資料夾。"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -9989,6 +10809,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除此文件夹会移除其中的标签页。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除這個資料夾會一併移除其中的分頁。"
           }
         }
       }
@@ -10055,6 +10881,12 @@
             "state" : "translated",
             "value" : "删除“%@”会永久移除属于此个人资料的所有 Cookie、历史记录、偏好设置和登录信息。如要继续，请输入此个人资料的名称："
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除「%@」會永久移除這個設定檔的所有 Cookie、歷史記錄、偏好設定和登入資料。如要繼續，請輸入這個設定檔的名稱："
+          }
         }
       }
     },
@@ -10119,6 +10951,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "舍弃更改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捨棄變更"
           }
         }
       }
@@ -10185,6 +11023,12 @@
             "state" : "translated",
             "value" : "关闭"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
+          }
         }
       }
     },
@@ -10250,6 +11094,12 @@
             "state" : "translated",
             "value" : "网域或网址"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網域或網址"
+          }
         }
       }
     },
@@ -10311,6 +11161,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
@@ -10380,6 +11236,12 @@
             "state" : "translated",
             "value" : "下载位置"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載位置"
+          }
         }
       }
     },
@@ -10445,6 +11307,12 @@
             "state" : "translated",
             "value" : "正在下载…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載中…"
+          }
         }
       }
     },
@@ -10509,6 +11377,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載內容"
           }
         }
       }
@@ -10582,6 +11456,12 @@
             "state" : "translated",
             "value" : "新"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新的下載內容"
+          }
         }
       }
     },
@@ -10646,6 +11526,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖动以添加个人收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖曳即可加入喜好項目"
           }
         }
       }
@@ -10712,6 +11598,12 @@
             "state" : "translated",
             "value" : "复制"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製"
+          }
         }
       }
     },
@@ -10773,6 +11665,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESC"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESC"
@@ -10842,6 +11740,12 @@
             "state" : "translated",
             "value" : "每个个人资料的浏览器数据各不相同，因此您的 Space“%@”看起来可能会略有不同！例如，某些网站可能会让您退出账号，或者您可能需要重新安装扩展程序。其中的标签页会重新加载。此操作无法撤消。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個設定檔的瀏覽器資料各不相同，因此你的「%@」Space 看起來可能會有些不同！舉例來說，部分網站可能會將你登出，你也可能需要重新安裝擴充功能。這個 Space 的分頁會重新載入。這項操作無法復原。"
+          }
         }
       }
     },
@@ -10906,6 +11810,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每个网域或网址与匹配方式的组合只能出现一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每組網域或網址與比對選項只能出現一次。"
           }
         }
       }
@@ -10972,6 +11882,12 @@
             "state" : "translated",
             "value" : "修改书签"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯書籤"
+          }
         }
       }
     },
@@ -11036,6 +11952,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修改书签…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯書籤…"
           }
         }
       }
@@ -11102,6 +12024,12 @@
             "state" : "translated",
             "value" : "修改固定的网页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯固定網頁"
+          }
         }
       }
     },
@@ -11166,6 +12094,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修改固定的网址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯固定網址"
           }
         }
       }
@@ -11232,6 +12166,12 @@
             "state" : "translated",
             "value" : "修改…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯…"
+          }
         }
       }
     },
@@ -11296,6 +12236,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入网址…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入網址…"
           }
         }
       }
@@ -11362,6 +12308,12 @@
             "state" : "translated",
             "value" : "请输入有效的网域或网址。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入有效的網域或網址。"
+          }
         }
       }
     },
@@ -11426,6 +12378,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "展开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開"
           }
         }
       }
@@ -11492,6 +12450,12 @@
             "state" : "translated",
             "value" : "将 Peek 展开为标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Peek 展開為分頁"
+          }
         }
       }
     },
@@ -11556,6 +12520,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "展开固定的标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開固定分頁"
           }
         }
       }
@@ -11622,6 +12592,12 @@
             "state" : "translated",
             "value" : "扩展程序"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擴充功能"
+          }
         }
       }
     },
@@ -11686,6 +12662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失败"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗"
           }
         }
       }
@@ -11752,6 +12734,12 @@
             "state" : "translated",
             "value" : "个人收藏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喜好項目"
+          }
         }
       }
     },
@@ -11816,6 +12804,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人收藏让您最常用的网站和应用触手可及"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喜好項目讓你最常用的網站和應用程式隨手可得"
           }
         }
       }
@@ -11882,6 +12876,12 @@
             "state" : "translated",
             "value" : "查找"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尋找"
+          }
         }
       }
     },
@@ -11946,6 +12946,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料夾"
           }
         }
       }
@@ -12012,6 +13018,12 @@
             "state" : "translated",
             "value" : "文件夹标题"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料夾名稱"
+          }
         }
       }
     },
@@ -12076,6 +13088,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件夹已移至 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料夾已移至 %@"
           }
         }
       }
@@ -12142,6 +13160,12 @@
             "state" : "translated",
             "value" : "常规"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一般"
+          }
         }
       }
     },
@@ -12206,6 +13230,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后退"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
           }
         }
       }
@@ -12272,6 +13302,12 @@
             "state" : "translated",
             "value" : "前进"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "往前"
+          }
         }
       }
     },
@@ -12336,6 +13372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请注意"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請注意"
           }
         }
       }
@@ -12402,6 +13444,12 @@
             "state" : "translated",
             "value" : "隐藏侧边栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏側邊欄"
+          }
         }
       }
     },
@@ -12466,6 +13514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐藏工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏工具列"
           }
         }
       }
@@ -12532,6 +13586,12 @@
             "state" : "translated",
             "value" : "隐藏侧边栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏側邊欄"
+          }
         }
       }
     },
@@ -12596,6 +13656,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "历史记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歷史記錄"
           }
         }
       }
@@ -12662,6 +13728,12 @@
             "state" : "translated",
             "value" : "主页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首頁"
+          }
         }
       }
     },
@@ -12726,6 +13798,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖示"
           }
         }
       }
@@ -12792,6 +13870,12 @@
             "state" : "translated",
             "value" : "导入"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入"
+          }
         }
       }
     },
@@ -12856,6 +13940,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入完成"
           }
         }
       }
@@ -12922,6 +14012,12 @@
             "state" : "translated",
             "value" : "导入失败"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入失敗"
+          }
         }
       }
     },
@@ -12986,6 +14082,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从旧浏览器导入您需要的一切，立即开始使用 Clair。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從舊瀏覽器匯入你需要的一切，立即上手 Clair。"
           }
         }
       }
@@ -13052,6 +14154,12 @@
             "state" : "translated",
             "value" : "从 %@ 导入"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 %@ 匯入"
+          }
         }
       }
     },
@@ -13116,6 +14224,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从其他浏览器导入…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從其他瀏覽器匯入…"
           }
         }
       }
@@ -13182,6 +14296,12 @@
             "state" : "translated",
             "value" : "从旧浏览器导入"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從舊瀏覽器匯入"
+          }
         }
       }
     },
@@ -13246,6 +14366,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入您的扩展程序"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入擴充功能"
           }
         }
       }
@@ -13312,6 +14438,12 @@
             "state" : "translated",
             "value" : "已导入"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匯入"
+          }
         }
       }
     },
@@ -13376,6 +14508,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在从 %@ 导入您的数据…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在從 %@ 匯入你的資料…"
           }
         }
       }
@@ -13442,6 +14580,12 @@
             "state" : "translated",
             "value" : "正在导入…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在匯入…"
+          }
         }
       }
     },
@@ -13506,6 +14650,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无痕模式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無痕模式"
           }
         }
       }
@@ -13572,6 +14722,12 @@
             "state" : "translated",
             "value" : "正在安装扩展程序…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安裝擴充功能…"
+          }
         }
       }
     },
@@ -13637,6 +14793,12 @@
             "state" : "translated",
             "value" : "该程序可以："
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個擴充功能可以："
+          }
         }
       }
     },
@@ -13698,6 +14860,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留"
@@ -13767,6 +14935,12 @@
             "state" : "translated",
             "value" : "简短好记就行！"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取個簡短好記的名稱！"
+          }
         }
       }
     },
@@ -13831,6 +15005,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後"
           }
         }
       }
@@ -13897,6 +15077,12 @@
             "state" : "translated",
             "value" : "链接规则"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連結規則"
+          }
         }
       }
     },
@@ -13961,6 +15147,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "链接规则…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連結規則…"
           }
         }
       }
@@ -14034,6 +15226,12 @@
             "state" : "translated",
             "value" : "对于"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若"
+          }
         }
       }
     },
@@ -14098,6 +15296,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "链接规则需要多个 Space 才能使用。请先再添加一个 Space。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連結規則需要多個 Space 才能運作。請再新增一個 Space 來開始使用。"
           }
         }
       }
@@ -14164,6 +15368,12 @@
             "state" : "translated",
             "value" : "链接"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連結"
+          }
         }
       }
     },
@@ -14228,6 +15438,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位置信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置"
           }
         }
       }
@@ -14294,6 +15510,12 @@
             "state" : "translated",
             "value" : "地址栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網址列"
+          }
         }
       }
     },
@@ -14358,6 +15580,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "锁定侧边栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖定側邊欄"
           }
         }
       }
@@ -14424,6 +15652,12 @@
             "state" : "translated",
             "value" : "设为默认选项"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設為預設"
+          }
         }
       }
     },
@@ -14488,6 +15722,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "管理书签"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理書籤"
           }
         }
       }
@@ -14554,6 +15794,12 @@
             "state" : "translated",
             "value" : "管理扩展程序…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理擴充功能…"
+          }
         }
       }
     },
@@ -14615,6 +15861,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理 Space"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "管理 Space"
@@ -14684,6 +15936,12 @@
             "state" : "translated",
             "value" : "管理 Space…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理 Space…"
+          }
         }
       }
     },
@@ -14748,6 +16006,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匹配方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比對方式"
           }
         }
       }
@@ -14814,6 +16078,12 @@
             "state" : "translated",
             "value" : "麦克风"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麥克風"
+          }
         }
       }
     },
@@ -14875,6 +16145,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多"
@@ -14944,6 +16220,12 @@
             "state" : "translated",
             "value" : "更多设置…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多設定…"
+          }
         }
       }
     },
@@ -15008,6 +16290,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多选项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多選項"
           }
         }
       }
@@ -15074,6 +16362,12 @@
             "state" : "translated",
             "value" : "向左移动"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向左移動"
+          }
         }
       }
     },
@@ -15139,6 +16433,12 @@
             "state" : "translated",
             "value" : "向右移动"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向右移動"
+          }
         }
       }
     },
@@ -15200,6 +16500,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移至 Space"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "移至 Space"
@@ -15269,6 +16575,12 @@
             "state" : "translated",
             "value" : "静音"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靜音"
+          }
         }
       }
     },
@@ -15333,6 +16645,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将此标签页静音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這個分頁設為靜音"
           }
         }
       }
@@ -15399,6 +16717,12 @@
             "state" : "translated",
             "value" : "名称"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名稱"
+          }
         }
       }
     },
@@ -15463,6 +16787,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增"
           }
         }
       }
@@ -15529,6 +16859,12 @@
             "state" : "translated",
             "value" : "Clair 有新版本可用"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版 Clair 可用"
+          }
         }
       }
     },
@@ -15593,6 +16929,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新資料夾"
           }
         }
       }
@@ -15659,6 +17001,12 @@
             "state" : "translated",
             "value" : "新建文件夹…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新資料夾…"
+          }
         }
       }
     },
@@ -15724,6 +17072,12 @@
             "state" : "translated",
             "value" : "新建个人资料…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增設定檔…"
+          }
         }
       }
     },
@@ -15785,6 +17139,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新 Space"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "新 Space"
@@ -15854,6 +17214,12 @@
             "state" : "translated",
             "value" : "新建 Space…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Space…"
+          }
         }
       }
     },
@@ -15918,6 +17284,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新分頁"
           }
         }
       }
@@ -15984,6 +17356,12 @@
             "state" : "translated",
             "value" : "新文件夹名称…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新資料夾名稱…"
+          }
         }
       }
     },
@@ -16048,6 +17426,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个 Space"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個 Space"
           }
         }
       }
@@ -16114,6 +17498,12 @@
             "state" : "translated",
             "value" : "下一个标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個分頁"
+          }
         }
       }
     },
@@ -16178,6 +17568,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个匹配项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個相符項目"
           }
         }
       }
@@ -16244,6 +17640,12 @@
             "state" : "translated",
             "value" : "尚无链接规则"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚無連結規則"
+          }
         }
       }
     },
@@ -16308,6 +17710,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "近期没有下载内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有近期下載內容"
           }
         }
       }
@@ -16374,6 +17782,12 @@
             "state" : "translated",
             "value" : "注意：这仅影响个人收藏和固定的标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注意：這只會影響喜好項目和固定分頁"
+          }
         }
       }
     },
@@ -16435,6 +17849,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知"
@@ -16504,6 +17924,12 @@
             "state" : "translated",
             "value" : "确定"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定"
+          }
         }
       }
     },
@@ -16568,6 +17994,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "永不"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -16634,6 +18066,12 @@
             "state" : "translated",
             "value" : "已打开"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟"
+          }
         }
       }
     },
@@ -16698,6 +18136,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Peek 中打开 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Peek 中開啟 %@"
           }
         }
       }
@@ -16764,6 +18208,12 @@
             "state" : "translated",
             "value" : "在拆分视图中打开 %@"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在分割畫面中開啟 %@"
+          }
         }
       }
     },
@@ -16828,6 +18278,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在拆分视图中打开链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在分割畫面中開啟連結"
           }
         }
       }
@@ -16894,6 +18350,12 @@
             "state" : "translated",
             "value" : "打开地址栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟網址列"
+          }
         }
       }
     },
@@ -16958,6 +18420,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在拆分视图中打开 Peek"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在分割畫面中開啟 Peek"
           }
         }
       }
@@ -17024,6 +18492,12 @@
             "state" : "translated",
             "value" : "打开 Safari 并按以下步骤操作，即可导入您的书签和历史记录。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Safari 並按照下列步驟操作，即可匯入書籤和歷史記錄。"
+          }
         }
       }
     },
@@ -17088,6 +18562,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开 Safari。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Safari。"
           }
         }
       }
@@ -17154,6 +18634,12 @@
             "state" : "translated",
             "value" : "点击指向其他网站的链接时打开 Peek 窗口"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點選前往其他網站的連結時開啟 Peek 視窗"
+          }
         }
       }
     },
@@ -17218,6 +18704,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按住 Shift 键点击链接时打开 Peek 窗口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Shift 鍵並點選連結時開啟 Peek 視窗"
           }
         }
       }
@@ -17284,6 +18776,12 @@
             "state" : "translated",
             "value" : "在拆分视图中打开"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在分割畫面中開啟"
+          }
         }
       }
     },
@@ -17349,6 +18847,12 @@
             "state" : "translated",
             "value" : "已在其他窗口中打开"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在其他視窗中開啟"
+          }
         }
       }
     },
@@ -17410,6 +18914,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他…"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他…"
@@ -17479,6 +18989,12 @@
             "state" : "translated",
             "value" : "网页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網頁"
+          }
         }
       }
     },
@@ -17543,6 +19059,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "窗格工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗格工具列"
           }
         }
       }
@@ -17609,6 +19131,12 @@
             "state" : "translated",
             "value" : "已暂停"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暫停"
+          }
         }
       }
     },
@@ -17670,6 +19198,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek"
@@ -17739,6 +19273,12 @@
             "state" : "translated",
             "value" : "Peek 让您无需打开新标签页即可预览链接，非常适合快速查看电子邮件或新闻报道中的链接。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek 可讓你預覽連結，不必開啟新分頁，最適合用來快速查看電子郵件或新聞報導中的連結。"
+          }
         }
       }
     },
@@ -17804,6 +19344,12 @@
             "state" : "translated",
             "value" : "Peek 工具栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek 工具列"
+          }
         }
       }
     },
@@ -17865,6 +19411,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peek：%@"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peek：%@"
@@ -17934,6 +19486,12 @@
             "state" : "translated",
             "value" : "个人"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "個人"
+          }
         }
       }
     },
@@ -17999,6 +19557,12 @@
             "state" : "translated",
             "value" : "请选择要安装的扩展程序。您之后可以从 Chrome Web Store 添加更多扩展程序。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇要安裝的擴充功能。之後你還可以從 Chrome Web Store 新增更多擴充功能。"
+          }
         }
       }
     },
@@ -18060,6 +19624,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定"
@@ -18129,6 +19699,12 @@
             "state" : "translated",
             "value" : "固定标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定分頁"
+          }
         }
       }
     },
@@ -18193,6 +19769,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定到个人收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定至喜好項目"
           }
         }
       }
@@ -18259,6 +19841,12 @@
             "state" : "translated",
             "value" : "固定的标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定分頁"
+          }
         }
       }
     },
@@ -18323,6 +19911,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上一个 Space"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一個 Space"
           }
         }
       }
@@ -18389,6 +19983,12 @@
             "state" : "translated",
             "value" : "上一个标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一個分頁"
+          }
         }
       }
     },
@@ -18453,6 +20053,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上一个匹配项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一個相符項目"
           }
         }
       }
@@ -18519,6 +20125,12 @@
             "state" : "translated",
             "value" : "隐私与安全"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱私權和安全性"
+          }
         }
       }
     },
@@ -18583,6 +20195,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人资料"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔"
           }
         }
       }
@@ -18649,6 +20267,12 @@
             "state" : "translated",
             "value" : "个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔"
+          }
         }
       }
     },
@@ -18713,6 +20337,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人资料可将不同 Space 的数据（例如历史记录、登录信息、Cookie 和扩展程序）彼此分开。任何个人资料都可以用于一个或多个 Space。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔可讓各個 Space 的資料 (例如歷史記錄、登入資料、Cookie 和擴充功能) 彼此分開。任何設定檔都能用於一或多個 Space。"
           }
         }
       }
@@ -18779,6 +20409,12 @@
             "state" : "translated",
             "value" : "个人资料会将 Space 的历史记录、登录信息、Cookie 和扩展程序与其他个人资料的数据分开保存。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔可將 Space 的歷史記錄、登入資料、Cookie 和擴充功能與其他設定檔的資料分開。"
+          }
         }
       }
     },
@@ -18843,6 +20479,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人资料让您的各个 Space 真正彼此独立：各有各的历史记录、登录信息、扩展程序和其他浏览数据。再也不用在工作账号和个人账号之间来回切换了！"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔可讓你的 Space 真正各自獨立，擁有專屬的歷史記錄、登入資料、擴充功能和其他瀏覽資料。再也不必在工作和個人帳戶之間來回切換！"
           }
         }
       }
@@ -18909,6 +20551,12 @@
             "state" : "translated",
             "value" : "退出"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束"
+          }
         }
       }
     },
@@ -18973,6 +20621,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 %@"
           }
         }
       }
@@ -19039,6 +20693,12 @@
             "state" : "translated",
             "value" : "请先退出 %@，然后才能从中导入数据。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先結束 %@，才能從中匯入資料。"
+          }
         }
       }
     },
@@ -19103,6 +20763,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在读取 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在讀取 %@…"
           }
         }
       }
@@ -19169,6 +20835,12 @@
             "state" : "translated",
             "value" : "重新加载"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新載入"
+          }
         }
       }
     },
@@ -19234,6 +20906,12 @@
             "state" : "translated",
             "value" : "重新加载此页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新載入網頁"
+          }
         }
       }
     },
@@ -19295,6 +20973,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除"
@@ -19364,6 +21048,12 @@
             "state" : "translated",
             "value" : "移除扩展程序"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除擴充功能"
+          }
         }
       }
     },
@@ -19428,6 +21118,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从个人收藏中移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除喜好項目"
           }
         }
       }
@@ -19494,6 +21190,12 @@
             "state" : "translated",
             "value" : "移除链接规则"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除連結規則"
+          }
         }
       }
     },
@@ -19555,6 +21257,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消固定"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消固定"
@@ -19624,6 +21332,12 @@
             "state" : "translated",
             "value" : "移除个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除設定檔"
+          }
         }
       }
     },
@@ -19685,6 +21399,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 Space"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除 Space"
@@ -19754,6 +21474,12 @@
             "state" : "translated",
             "value" : "移除 Space 图标"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 Space 圖示"
+          }
         }
       }
     },
@@ -19818,6 +21544,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要从 Clair 中移除“%@”吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從 Clair 移除「%@」嗎？"
           }
         }
       }
@@ -19884,6 +21616,12 @@
             "state" : "translated",
             "value" : "重命名"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名"
+          }
         }
       }
     },
@@ -19948,6 +21686,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名个人资料"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名設定檔"
           }
         }
       }
@@ -20014,6 +21758,12 @@
             "state" : "translated",
             "value" : "重命名 Space"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名 Space"
+          }
         }
       }
     },
@@ -20078,6 +21828,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名 Space…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名 Space…"
           }
         }
       }
@@ -20144,6 +21900,12 @@
             "state" : "translated",
             "value" : "重命名标签页…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名分頁…"
+          }
         }
       }
     },
@@ -20208,6 +21970,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名您的个人资料"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名設定檔"
           }
         }
       }
@@ -20274,6 +22042,12 @@
             "state" : "translated",
             "value" : "重命名…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名…"
+          }
         }
       }
     },
@@ -20338,6 +22112,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将固定的网址替换为当前网址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將固定網址換成目前網址"
           }
         }
       }
@@ -20404,6 +22184,12 @@
             "state" : "translated",
             "value" : "重新启动 Clair 即可完成更新。您的窗口和标签页会恢复。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新啟動 Clair 即可完成更新。你的視窗和分頁都會重新開啟。"
+          }
         }
       }
     },
@@ -20468,6 +22254,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新启动并更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新啟動並更新"
           }
         }
       }
@@ -20534,6 +22326,12 @@
             "state" : "translated",
             "value" : "重试"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重試"
+          }
         }
       }
     },
@@ -20598,6 +22396,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存"
           }
         }
       }
@@ -20664,6 +22468,12 @@
             "state" : "translated",
             "value" : "屏幕共享"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "螢幕畫面分享"
+          }
         }
       }
     },
@@ -20728,6 +22538,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 %@ 搜索"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋 %@"
           }
         }
       }
@@ -20794,6 +22610,12 @@
             "state" : "translated",
             "value" : "搜索引擎"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋引擎"
+          }
         }
       }
     },
@@ -20858,6 +22680,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索或输入网址…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋或輸入網址…"
           }
         }
       }
@@ -20924,6 +22752,12 @@
             "state" : "translated",
             "value" : "搜索、隐私等"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋、隱私權和其他設定"
+          }
         }
       }
     },
@@ -20988,6 +22822,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋…"
           }
         }
       }
@@ -21054,6 +22894,12 @@
             "state" : "translated",
             "value" : "了解一下新变化"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看新功能"
+          }
         }
       }
     },
@@ -21118,6 +22964,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取"
           }
         }
       }
@@ -21184,6 +23036,12 @@
             "state" : "translated",
             "value" : "请选择要导入的个人资料。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取要匯入的設定檔。"
+          }
         }
       }
     },
@@ -21248,6 +23106,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择“允许访问”，即可让 Clair 访问您的 %@ 数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取「允許存取」，讓 Clair 存取你的 %@ 資料。"
           }
         }
       }
@@ -21314,6 +23178,12 @@
             "state" : "translated",
             "value" : "分开标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分開分頁"
+          }
         }
       }
     },
@@ -21378,6 +23248,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按生活、工作、项目等分开整理您的标签页。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依生活、工作、專案等用途分開管理分頁。"
           }
         }
       }
@@ -21444,6 +23320,12 @@
             "state" : "translated",
             "value" : "设置个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指定設定檔"
+          }
         }
       }
     },
@@ -21509,6 +23391,12 @@
             "state" : "translated",
             "value" : "设置…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定…"
+          }
         }
       }
     },
@@ -21570,6 +23458,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享"
@@ -21639,6 +23533,12 @@
             "state" : "translated",
             "value" : "显示所有下载内容"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示所有下載內容"
+          }
         }
       }
     },
@@ -21703,6 +23603,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示侧边栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示側邊欄"
           }
         }
       }
@@ -21769,6 +23675,12 @@
             "state" : "translated",
             "value" : "显示工具栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示工具列"
+          }
         }
       }
     },
@@ -21833,6 +23745,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示为工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示為工具列"
           }
         }
       }
@@ -21899,6 +23817,12 @@
             "state" : "translated",
             "value" : "在 Finder 中显示"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Finder 中顯示"
+          }
         }
       }
     },
@@ -21963,6 +23887,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示侧边栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示側邊欄"
           }
         }
       }
@@ -22029,6 +23959,12 @@
             "state" : "translated",
             "value" : "侧边栏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "側邊欄"
+          }
         }
       }
     },
@@ -22093,6 +24029,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网站控制中心"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網站控制中心"
           }
         }
       }
@@ -22159,6 +24101,12 @@
             "state" : "translated",
             "value" : "网站信息"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網站資訊"
+          }
         }
       }
     },
@@ -22223,6 +24171,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网站不安全"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是不安全的網站"
           }
         }
       }
@@ -22289,6 +24243,12 @@
             "state" : "translated",
             "value" : "显示此网页时出了点问题。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示這個網頁時發生錯誤。"
+          }
         }
       }
     },
@@ -22350,6 +24310,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space"
@@ -22419,6 +24385,12 @@
             "state" : "translated",
             "value" : "Space 图标"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 圖示"
+          }
         }
       }
     },
@@ -22483,6 +24455,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space 名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 名稱"
           }
         }
       }
@@ -22549,6 +24527,12 @@
             "state" : "translated",
             "value" : "Space 名称…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 名稱…"
+          }
         }
       }
     },
@@ -22610,6 +24594,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaces"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spaces"
@@ -22679,6 +24669,12 @@
             "state" : "translated",
             "value" : "拆分视图"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分割畫面"
+          }
         }
       }
     },
@@ -22743,6 +24739,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拆分视图分隔条"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分割畫面分隔線"
           }
         }
       }
@@ -22809,6 +24811,12 @@
             "state" : "translated",
             "value" : "与标签页拆分显示"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與分頁分割畫面"
+          }
         }
       }
     },
@@ -22870,6 +24878,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止"
@@ -22939,6 +24953,12 @@
             "state" : "translated",
             "value" : "停止加载此页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止載入此網頁"
+          }
         }
       }
     },
@@ -23003,6 +25023,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換"
           }
         }
       }
@@ -23069,6 +25095,12 @@
             "state" : "translated",
             "value" : "切换到这个标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換至分頁"
+          }
         }
       }
     },
@@ -23133,6 +25165,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切换到最近使用的标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換至最近使用的分頁"
           }
         }
       }
@@ -23199,6 +25237,12 @@
             "state" : "translated",
             "value" : "要切换到您的个人资料“%@”吗？"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要切換至「%@」設定檔嗎？"
+          }
         }
       }
     },
@@ -23260,6 +25304,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
@@ -23329,6 +25379,12 @@
             "state" : "translated",
             "value" : "标签页已移至 %@"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分頁已移至 %@"
+          }
         }
       }
     },
@@ -23393,6 +25449,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分頁"
           }
         }
       }
@@ -23459,6 +25521,12 @@
             "state" : "translated",
             "value" : "更新程序未在运行。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新程式並未執行。"
+          }
         }
       }
     },
@@ -23523,6 +25591,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这些扩展程序包含恶意软件，因此为了您的安全，Clair 已将其停用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些擴充功能含有惡意軟體，為了保護你的安全，Clair 已將其關閉。"
           }
         }
       }
@@ -23589,6 +25663,12 @@
             "state" : "translated",
             "value" : "这不会影响使用此个人资料的 Space 的名称。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這不會影響使用這個設定檔的 Space 名稱。"
+          }
         }
       }
     },
@@ -23653,6 +25733,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此文件不是 Safari 导出的数据。请选择 Safari 保存的 .zip 文件，或其解压缩后的文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案不是 Safari 匯出的資料。請選擇 Safari 儲存的 .zip 檔案，或該檔案解壓縮後的資料夾。"
           }
         }
       }
@@ -23719,6 +25805,12 @@
             "state" : "translated",
             "value" : "点击此标签页或其网站图标时，会首先打开此网址。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點選這個分頁或其網站小圖示時，會先開啟這個網址。"
+          }
         }
       }
     },
@@ -23783,6 +25875,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此网页已崩溃"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個網頁已當機"
           }
         }
       }
@@ -23849,6 +25947,12 @@
             "state" : "translated",
             "value" : "今日标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日分頁"
+          }
         }
       }
     },
@@ -23913,6 +26017,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具列"
           }
         }
       }
@@ -23979,6 +26089,12 @@
             "state" : "translated",
             "value" : "将“%@”转为 Space"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將「%@」轉為 Space"
+          }
         }
       }
     },
@@ -24043,6 +26159,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网址包含"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網址包含"
           }
         }
       }
@@ -24109,6 +26231,12 @@
             "state" : "translated",
             "value" : "网址开头为"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網址開頭為"
+          }
         }
       }
     },
@@ -24173,6 +26301,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消静音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消靜音"
           }
         }
       }
@@ -24239,6 +26373,12 @@
             "state" : "translated",
             "value" : "取消此标签页静音"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這個分頁取消靜音"
+          }
         }
       }
     },
@@ -24300,6 +26440,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消固定"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消固定"
@@ -24369,6 +26515,12 @@
             "state" : "translated",
             "value" : "取消固定标签页"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消固定分頁"
+          }
         }
       }
     },
@@ -24430,6 +26582,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "未命名"
@@ -24499,6 +26657,12 @@
             "state" : "translated",
             "value" : "有可用的更新…"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用的更新…"
+          }
         }
       }
     },
@@ -24560,6 +26724,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新完成！"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新完成！"
@@ -24629,6 +26799,12 @@
             "state" : "translated",
             "value" : "将 .zip 文件上传到 Clair。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 .zip 檔案上傳至 Clair。"
+          }
         }
       }
     },
@@ -24694,6 +26870,12 @@
             "state" : "translated",
             "value" : "在某个 Space 中使用此个人资料，即可更改这些设置。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Space 中使用這個設定檔，即可變更這些設定。"
+          }
         }
       }
     },
@@ -24755,6 +26937,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本 %@"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "版本 %@"
@@ -24830,6 +27018,12 @@
             "state" : "translated",
             "value" : "版本 %1$@（%2$@）"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本 %1$@ (%2$@)"
+          }
         }
       }
     },
@@ -24894,6 +27088,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出前先显示警告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束前顯示警告訊息"
           }
         }
       }
@@ -24960,6 +27160,12 @@
             "state" : "translated",
             "value" : "您要整理什么？"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你想整理什麼？"
+          }
         }
       }
     },
@@ -25024,6 +27230,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您想给此个人资料起什么名称？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你想為這個設定檔取什麼名稱？"
           }
         }
       }
@@ -25090,6 +27302,12 @@
             "state" : "translated",
             "value" : "打开 Clair 时，恢复上次会话的窗口"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Clair 時還原上次工作階段的視窗"
+          }
         }
       }
     },
@@ -25154,6 +27372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您可能会丢失标签页中未保存的内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分頁中尚未儲存的內容可能會遺失。"
           }
         }
       }
@@ -25220,6 +27444,12 @@
             "state" : "translated",
             "value" : "您当前使用的是 Clair %@。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你目前使用的是 Clair %@。"
+          }
         }
       }
     },
@@ -25284,6 +27514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您的数据和设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的資料和設定"
           }
         }
       }
@@ -25350,6 +27586,12 @@
             "state" : "translated",
             "value" : "您的个人资料"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的設定檔"
+          }
         }
       }
     },
@@ -25414,6 +27656,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您的光标已隐藏。按 |esc| 即可显示光标。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游標已隱藏。按下 |esc| 即可顯示游標。"
           }
         }
       }
@@ -25480,6 +27728,12 @@
             "state" : "translated",
             "value" : "网域匹配"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網域符合"
+          }
         }
       }
     },
@@ -25544,6 +27798,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开于"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "則開啟於"
           }
         }
       }
@@ -25610,6 +27870,12 @@
             "state" : "translated",
             "value" : "“%@”包含恶意软件，因此为了您的安全，Clair 已将其停用。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」含有惡意軟體，為了保護你的安全，Clair 已將其關閉。"
+          }
         }
       }
     },
@@ -25674,6 +27940,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”想要移除此扩展程序。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」想要移除這個擴充功能。"
           }
         }
       }
