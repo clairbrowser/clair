@@ -261,6 +261,9 @@ struct CommandBarPanelTests {
     #expect(panel.field.hasMarkedText)
     #expect(!panel.performKeyEquivalent(with: try key(51, "\u{7F}", [.option, .command])))
     #expect(!panel.performKeyEquivalent(with: try key(36, "\r", .command)))
+    // A command the input method sends while it composes is its own.
+    #expect(!panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+    #expect(!panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
     #expect(session?.deleted == [])
     #expect(model != nil)
     #expect(model?.text == "https://a.example/")

@@ -360,6 +360,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   func controlTextDidEndEditing(_ notification: Notification) {}
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    // An input method that sends a command while it composes has it.
+    guard !textView.hasMarkedText() else { return false }
     let event = NSApp.currentEvent
     let keyDown = event?.type == .keyDown ? event : nil
     let arrow = keyDown.flatMap { CommandBarKey.arrow(keyCode: $0.keyCode) }

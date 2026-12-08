@@ -231,6 +231,8 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    // An input method that sends a command while it composes has it.
+    guard !textView.hasMarkedText() else { return false }
     let event = NSApp.currentEvent
     let keyDown = event?.type == .keyDown ? event : nil
     switch FindKey.action(
