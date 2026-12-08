@@ -198,6 +198,8 @@ extension BrowserWindowController {
     if model.renaming?.row == row {
       model.renaming = nil
     }
+    // migrate-window-to-appkit D19: Return, Esc or a click outside.
+    returnKeyboardToPage()
     let name: String?
     switch change {
     case .unchanged: return

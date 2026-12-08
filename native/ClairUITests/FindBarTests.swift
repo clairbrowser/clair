@@ -202,28 +202,180 @@ struct FindBarTests {
     #expect(window.firstResponder === page)
   }
 
-  /// The window's Cmd+F: the controller's showFind on an open field.
-  @Test func showFindOnAnOpenFieldTakesTheKeyboard() async throws {
-    let browser = FakeBrowser()
+  /// A text the engine gives an open field replaces its text, all selected,
+  /// and isn't searched (D14): from the page, and while the field is edited.
+  @Test func aTextFromTheEngineReplacesTheFieldsText() throws {
+    let bar = try open("clair")
+    log.calls.removeAll()
+    window.makeFirstResponder(page)
+    #expect(bar.show("Counter", takesKeyboard: false))
+    #expect(window.firstResponder === page)
+    #expect(bar.field.stringValue == "Counter")
+    bar.show(nil, takesKeyboard: true)
+    var editor = try editor(bar)
+    #expect(editor.selectedRange == NSRange(location: 0, length: 7))
+    editor.selectedRange = NSRange(location: 1, length: 0)
+    #expect(bar.show("needle", takesKeyboard: false))
+    editor = try self.editor(bar)
+    #expect(window.firstResponder === editor)
+    #expect(editor.string == "needle")
+    #expect(editor.selectedRange == NSRange(location: 0, length: 6))
+    #expect(log.calls.isEmpty)
+    // The buttons search it.
+    bar.nextButton.onClick()
+    #expect(log.calls == ["find needle true"])
+  }
+
+  /// The same text changes nothing, not even the selection.
+  @Test func theSameTextChangesNothing() throws {
+    let bar = try open("clair")
+    log.calls.removeAll()
+    bar.show(nil, takesKeyboard: true)
+    let editor = try editor(bar)
+    editor.selectedRange = NSRange(location: 2, length: 0)
+    #expect(bar.show("clair", takesKeyboard: false))
+    #expect(editor.selectedRange == NSRange(location: 2, length: 0))
+    #expect(log.calls.isEmpty)
+  }
+
+  /// What an input method is composing is left alone.
+  @Test func aTextFromTheEngineLeavesMarkedTextAlone() throws {
+    let bar = try open()
+    bar.show(nil, takesKeyboard: true)
+    let editor = try editor(bar)
+    editor.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: editor.selectedRange)
+    #expect(!bar.show("clair", takesKeyboard: false))
+    #expect(editor.string == "か")
+    #expect(editor.hasMarkedText())
+    #expect(log.calls.isEmpty)
+  }
+
+  /// Whether the field has the keyboard, which the engine asks as the tab is
+  /// left (D14).
+  @Test func itSaysWhetherTheFieldHasTheKeyboard() throws {
+    let bar = try open("clair")
+    window.makeFirstResponder(page)
+    #expect(!bar.hasKeyboard)
+    bar.show(nil, takesKeyboard: true)
+    #expect(bar.hasKeyboard)
+    window.makeFirstResponder(page)
+    #expect(!bar.hasKeyboard)
+  }
+}
+
+/// What the engine tells the window about find, through the controller
+/// (migrate-window-to-appkit D14, browser-window spec).
+@MainActor
+@Suite(.serialized)
+struct FindFromTheEngineTests {
+  private let browser = FakeBrowser()
+  private let controller: BrowserWindowController
+  /// Stands in for the page, which had the keyboard.
+  private let page = PageStandIn(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+
+  init() {
     browser.addTab(title: "Tab", url: "https://a.example/", at: 0, activate: true)
-    let controller = BrowserWindowController(
+    controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces,
-      preferences: SidebarPreferences(defaults: UserDefaults(suiteName: "FindBarTests")!))
+      preferences: SidebarPreferences(defaults: UserDefaults(suiteName: "FindFromTheEngineTests")!))
     browser.clairWindow = controller
-    controller.showFind(text: "clair")
-    try await Task.sleep(for: .milliseconds(100))
-    let bar = try #require(controller.rootView.findView)
+    browser.window.contentView?.addSubview(page)
+    browser.window.makeFirstResponder(page)
+  }
+
+  private func editor(_ bar: FindBarView) throws -> NSTextView {
+    try #require(bar.field.currentEditor() as? NSTextView)
+  }
+
+  /// Waits for updateOverlays to make the view.
+  private func view() async throws -> FindBarView {
+    for _ in 0..<50 where controller.rootView.findView == nil {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    return try #require(controller.rootView.findView)
+  }
+
+  /// The finds sent since `start`, an index into the browser's commands.
+  private func finds(since start: Int = 0) -> [String] {
+    browser.commands[start...].filter { $0.hasPrefix("find ") }
+  }
+
+  /// Cmd+F, and Cmd+F again: the field takes the keyboard with its text
+  /// selected, and keeps what the user typed, which the engine's text is too.
+  @Test func cmdFTakesTheKeyboard() async throws {
+    controller.showFind(text: "clair", focus: true)
+    let bar = try await view()
     var editor = try self.editor(bar)
     #expect(browser.window.firstResponder === editor)
     #expect(editor.selectedRange == NSRange(location: 0, length: 5))
-    #expect(browser.commands.contains("find clair forward"))
+    #expect(finds() == ["find clair forward"])
     editor.insertText("arc", replacementRange: editor.selectedRange)
-    browser.window.makeFirstResponder(nil)
-    controller.showFind(text: "clair")
+    browser.window.makeFirstResponder(page)
+    controller.showFind(text: "arc", focus: true)
     editor = try self.editor(bar)
     #expect(browser.window.firstResponder === editor)
     #expect(editor.string == "arc")
     #expect(editor.selectedRange == NSRange(location: 0, length: 3))
+    #expect(controller.findHasKeyboard)
+  }
+
+  /// A tab shown again with the keyboard left in its page: find opens and
+  /// the keyboard stays in the page.
+  @Test func withoutFocusTheKeyboardStays() async throws {
+    controller.showFind(text: "clair", focus: false)
+    let bar = try await view()
+    #expect(browser.window.firstResponder === page)
+    #expect(bar.field.stringValue == "clair")
+    #expect(!controller.findHasKeyboard)
+    // And on an open field.
+    controller.showFind(text: "clair", focus: false)
+    #expect(browser.window.firstResponder === page)
+    controller.showFind(text: "clair", focus: true)
+    #expect(controller.findHasKeyboard)
+    #expect(browser.window.firstResponder === (try editor(bar)))
+  }
+
+  /// The page's selection on Cmd+F with find open: the field shows it, all
+  /// selected, and nothing searches it again; the model's text follows.
+  @Test func theEnginesTextReachesAnOpenField() async throws {
+    controller.showFind(text: "clair", focus: true)
+    let bar = try await view()
+    let start = browser.commands.count
+    controller.showFind(text: "clair", focus: true)
+    controller.showFind(text: "Counter", focus: false)
+    let editor = try self.editor(bar)
+    #expect(editor.string == "Counter")
+    #expect(editor.selectedRange == NSRange(location: 0, length: 7))
+    #expect(controller.model.find?.text == "Counter")
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(finds(since: start).isEmpty)
+  }
+
+  /// Cmd+F with find closed and text selected in the page: the engine opens
+  /// find with the previous text, then gives it the selection before the
+  /// view is made. The view opens with the selection, takes the keyboard,
+  /// and searches nothing: the engine has searched it.
+  @Test func aTextBeforeTheViewIsMadeIsntSearched() async throws {
+    controller.showFind(text: "clair", focus: true)
+    controller.showFind(text: "Counter", focus: false)
+    #expect(controller.rootView.findView == nil)
+    let bar = try await view()
+    let editor = try self.editor(bar)
+    #expect(browser.window.firstResponder === editor)
+    #expect(editor.string == "Counter")
+    #expect(editor.selectedRange == NSRange(location: 0, length: 7))
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(finds().isEmpty)
+    // A selection the same as the previous text isn't searched either.
+    controller.closeFind()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(controller.rootView.findView == nil)
+    let start = browser.commands.count
+    controller.showFind(text: "Counter", focus: true)
+    controller.showFind(text: "Counter", focus: false)
+    _ = try await view()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(finds(since: start).isEmpty)
   }
 }
 

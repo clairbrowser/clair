@@ -345,6 +345,23 @@ Read in the pinned tree (Chromium 157.0.8103.78) and measured on `main` at `1e22
 - **Alternative: leave the two defects for a later change.** They are in the code phase 6 rewrites and phase 7 was already an engine phase for find; fixing them there costs one engine build that the plan already had.
 - **Alternative: answer false from `CanPopulateFromSelectedText()`,** so Cmd+F never takes the selection. That hides one case and leaves the find pasteboard's.
 
+  **As built (phase 7): what `main` did with the engine's text and the keyboard.** Measured on `main` at `16ad4707` on 2026-12-08 in the test copy (`tests/probe/launch-clair.sh`, macOS 27.2), with the probe's keys and clicks, a real double-click (`build/probe/bin/mouse`), the page's `document.hasFocus()` and `scrollY` over the DevTools protocol, and the app's focused accessibility element, on `tests/probe/pages/find.html` ("needle" three times, "Count" once at the top):
+
+  | What | On `main` |
+  |---|---|
+  | Cmd+F with "Count" double-clicked in the page, find closed, nothing searched before | The field opened empty, with no count: Chromium searched "Count", and the field never heard of it. |
+  | The same after a search for "needle" | The field opened holding "needle", reading "1 of 3": Chromium searched "Count", then the view searched "needle" on from it. The page's selection was gone. |
+  | Cmd+F with "Count" double-clicked, find open holding "needle", untouched since it opened | The field kept "needle" and read "1 of 1", "Count"'s count. The page didn't scroll. |
+  | Another app setting the find pasteboard to "Count" while find showed "needle", Clair then brought forward | The field kept "needle" and read "0 of 1": Chromium searched "Count", highlighting without selecting a match. |
+  | A switch back to a tab whose find was open, by a click on its row or Cmd+Option+Up and Down, left with the keyboard in its page or in its field | The field had the keyboard either way, and the page didn't. |
+  | A selection a script made (`getSelection().addRange`) | Cmd+F didn't search it in the one run tried, where a double-click's was: the runtime tests select by double-clicking. |
+
+  So each row but the last is a defect D3 lists. The runtime find class tests Cmd+F with a selection, with find closed after a search and with it open and emptied, and the switch both ways; on `main`'s build the first and the switch back to a page fail.
+
+  **How the engine learns that the field has the keyboard: it asks, as the tab is left.** Chrome's `FindBarHost` keeps `find_ui_focused` from its focus manager's changes (`OnWillChangeFocus`), from `SetFocusAndSelection` and from `RestoreSavedFocus`, and `FindBarController::ChangeWebContents` reads it only when it shows a tab again. Clair's window has no focus manager, and a report from `ClairUI` as the field loses the keyboard would be counted against the wrong tab: `ClairBrowserWindow::OnActiveTabChanged` gives the new tab's page the keyboard before `FindBarController::HandleActiveTabChanged` moves the controller to the new tab, so the field's loss would land on the tab being left, as "not focused", every time. So `OnActiveTabChanged` first calls `ClairFindBar::ActiveTabWillChange()`, which, while find shows, sets the leaving tab's `find_ui_focused` from `-[ClairWindow findHasKeyboard]`: whether the find field is being edited. `EndFindSession` clears it, as in Chrome. A click on a row in the sidebar doesn't take the keyboard (the list refuses first responder), so a switch by click is asked before anything moves it.
+
+  **The text.** `ClairFindBar::Show` passes its text with `focus`; `SetFindTextAndSelectedRange` passes its text with `focus` false while find shows. On an open field, `showFind(text:focus:)` gives the text to the view's one method, which replaces the field's text when it differs and isn't being composed, all selected, and the model's text follows. Before the view is made, a text with `focus` false is the engine's (the page's selection on Cmd+F with find closed, as `Show()` sets it right after opening): the view opens with it and doesn't search it, and a second `Show()` only adds the keyboard. `Show()` passes the controller's text, which `FindFromField` keeps equal to what the user typed, so Cmd+F with the field open still keeps it. Since `HasGlobalFindPasteboard()` answers false, a switch between two tabs with find open now shows each tab's own text, where `main`'s field kept the one it had; typing in one tab clears the others' searches (`FindBarPlatformHelperMac`), so they open with the same text.
+
 ### D15. The overlays, the switcher and Peek's buttons
 
 `brief-overlays-animation.md` has a section for each. The decisions:
@@ -483,6 +500,22 @@ A page has the keyboard only while its view is the window's first responder (`Re
 - **It is in phase 7** by the owner's decision: that phase already settles where the keyboard goes for find. It needs no engine change, so its commits go in after the engine is built (D14).
 
 - **Alternative: have the engine do it,** watching the window's first responder. The engine can't tell an edit that ended from a field that is about to take the keyboard; `ClairUI` can.
+
+  **As built (phase 7): the fields D19 hadn't measured, and how the rule is kept.** Measured on `main` at `16ad4707` on 2026-12-08 in the test copy, with the probe, reading the page's `document.hasFocus()` and the app's focused accessibility element after a click in the page, on a Mac with keyboard navigation on:
+
+  | Then | The keyboard is with |
+  |---|---|
+  | a tab's rename ended by Return or by Esc | the window |
+  | a Space's rename ended by Return, by Esc, or by "Done" | the window |
+  | Tab in the Space's name field | the window, with the field still open: no control in the window takes it |
+  | a new folder's name ended by Return or by Esc | the window |
+  | a click in the list's empty area while a tab's or a folder's name is edited | the field still: the list takes no keyboard, so the click doesn't end the edit (on the branch too) |
+  | the Space's icon picker closed by Esc, or by a click in the list | the window |
+  | the same picker closed by a click in the page | the page, by the click |
+  | the New Space form cancelled by Esc, or by Cancel | the window |
+  | the New Space form submitted | the command bar's field, which the new Space's new tab page opens |
+
+  So the rule covers Tab from the Space's name field, which stays open, the icon picker's closing and the New Space form's cancelling too, and not the form's submitting. The controller keeps it in one place, `returnKeyboardToPage()`, which `endRenaming` (a tab's, a pinned tab's, a split's page's and a folder's `RenameField`), `endEditingSpaceHeader` (the Space's name by Return, "Done" and Esc, and the icon picker), `cancelNewSpace` and the Space's name field's Tab call. It notes which field in the sidebar the window's field editor is editing, if any (a field elsewhere, such as find's when Cancel is clicked in the New Space form, keeps the keyboard), waits a turn, for the field to leave the window and for a click that ended the edit to put the keyboard where it goes, and then calls `focusPage` only while the window itself, or the field editor still editing that same field, has the keyboard. The field editor is the window's one shared text view, so another field that took the keyboard, the command bar's included, is told apart by the editor's delegate.
 
 ## Risks / Trade-offs
 

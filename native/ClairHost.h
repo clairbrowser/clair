@@ -1522,8 +1522,16 @@ NS_SWIFT_NAME(ClairWindow)
 - (void)showCommandBarWithMode:(ClairCommandBarMode)mode NS_SWIFT_NAME(showCommandBar(mode:));
 
 // --- Find ---
-// Opens the find field holding `text`, all selected, and focuses it.
-- (void)showFindWithText:(NSString *)text NS_SWIFT_NAME(showFind(text:));
+// Shows the find field holding `text` (migrate-window-to-appkit design D14).
+// With `focus`, the field takes the keyboard with all its text selected;
+// without, the keyboard stays where it is. An open field takes `text` when it
+// differs, all selected, but not over what an input method is composing, and
+// doesn't search it: Chromium searches what it gives.
+- (void)showFindWithText:(NSString *)text focus:(BOOL)focus NS_SWIFT_NAME(showFind(text:focus:));
+// Whether the find field has the keyboard. Chromium asks as the active tab
+// changes while find shows, and gives that tab's field the keyboard back when
+// the tab is shown again (D14).
+@property(nonatomic, readonly) BOOL findHasKeyboard;
 // Closes the find field.
 - (void)hideFind;
 // The match count or the selected match changed.
