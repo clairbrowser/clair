@@ -239,8 +239,6 @@ jobs:
     name: Native layer build and tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    # It opens windows, so it runs on GitHub's runner
-    # (docs/adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md).
     runs-on: xcode-27
     timeout-minutes: 20
     steps:

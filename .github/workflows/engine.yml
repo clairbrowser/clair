@@ -370,8 +370,6 @@ jobs:
     name: Smoke test
     needs: [engine, upload]
     if: ${{ needs.engine.outputs.published == 'false' }}
-    # It opens windows, so it runs on GitHub's runner
-    # (docs/adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md).
     runs-on: xcode-27
     timeout-minutes: 5
     env:

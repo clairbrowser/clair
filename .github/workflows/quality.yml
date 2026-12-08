@@ -96,8 +96,6 @@ jobs:
     name: Runtime Tests
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
-    # It opens windows, so it runs on GitHub's runner
-    # (docs/adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md).
     runs-on: xcode-27
     timeout-minutes: 60
     # run.sh deletes Clair's data and keychain item for the current user, so it
