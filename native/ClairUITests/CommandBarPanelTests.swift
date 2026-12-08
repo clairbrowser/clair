@@ -228,7 +228,8 @@ struct CommandBarPanelTests {
     #expect(session?.opened.first?.disposition == .currentTab)
     #expect(model == nil)
     let again = try await open()
-    #expect(again.control(again.field, textView: try self.editor(again), doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+    let esc = #selector(NSResponder.cancelOperation(_:))
+    #expect(again.control(again.field, textView: try self.editor(again), doCommandBy: esc))
     #expect(model == nil)
     #expect(browser.commands.last == "focusPage")
   }
@@ -294,9 +295,19 @@ struct CommandBarPanelTests {
     #expect(rows[1].isAccessibilitySelected())
     #expect(!rows[0].isAccessibilitySelected())
     // VoiceOver's action deletes without opening.
-    _ = rows[1].accessibilityCustomActions()?.first?.handler?()
+    let action = rows[1].accessibilityCustomActions()?.first
+    #expect(action?.handler?() == true)
     #expect(session?.deleted == [2])
     #expect(model != nil)
+    // An action got before the row showed another suggestion deletes nothing.
+    session?.post(suggestions.map {
+      FakeSuggestion(
+        id: $0.suggestionID + 10, kind: $0.kind, contents: $0.contents, destination: $0.destination?.absoluteString,
+        canDelete: $0.canDelete)
+    })
+    try await settle()
+    #expect(action?.handler?() == false)
+    #expect(session?.deleted == [2])
   }
 
   @Test func aClickOpensItsRow() async throws {
@@ -350,7 +361,8 @@ struct CommandBarPanelTests {
     #expect(deletable.deleteButton.frame == CGRect(x: 744 - 15 - 24, y: 13, width: 24, height: 24))
     #expect(!deletable.deleteButton.isAccessibilityElement())
     let button = deletable.deleteButton
-    #expect(deletable.hitTest(deletable.convert(NSPoint(x: button.frame.midX, y: button.frame.midY), to: panel)) === button)
+    let centre = deletable.convert(NSPoint(x: button.frame.midX, y: button.frame.midY), to: panel)
+    #expect(deletable.hitTest(centre) === button)
     button.mouseDown(with: try mouse(.leftMouseDown, in: button))
     button.mouseUp(with: try mouse(.leftMouseUp, in: button))
     #expect(session?.deleted == [2])
@@ -383,7 +395,8 @@ struct CommandBarPanelTests {
     let withIcon = FakeSuggestion(
       id: 12, kind: .history, contents: "Example Domain", destination: "https://example.org/", canDelete: true)
     withIcon.icon = NSImage(size: NSSize(width: 16, height: 16))
-    session?.post([session?.suggestions[0], withIcon].compactMap { $0 } + Array(session?.suggestions.dropFirst(2) ?? []))
+    let others = session?.suggestions ?? []
+    session?.post([others[0], withIcon] + Array(others.dropFirst(2)))
     try await settle()
     button.mouseUp(with: try mouse(.leftMouseUp, in: button))
     #expect(session?.deleted == [12])

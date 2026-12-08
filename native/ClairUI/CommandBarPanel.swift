@@ -801,9 +801,12 @@ final class SuggestionRowView: ElementView {
       setAccessibilityCustomActions(
         suggestion.canDelete
           ? [
-            NSAccessibilityCustomAction(name: SuggestionDisplay.deleteSuggestion) { [weak self] in
+            NSAccessibilityCustomAction(name: SuggestionDisplay.deleteSuggestion) {
+              [weak self, id = suggestion.suggestionID] in
+              // The suggestion the action was made for, and nothing if the row
+              // shows another by the time VoiceOver runs it.
               MainActor.assumeIsolated {
-                guard let self, let id = self.suggestion?.suggestionID else { return false }
+                guard let self, self.suggestion?.suggestionID == id else { return false }
                 self.onDelete(id)
                 return true
               }
@@ -897,7 +900,8 @@ final class SuggestionRowView: ElementView {
     }
     if !tabTag.isHidden {
       let size = tabTag.size
-      tabTag.frame = onPixels(CGRect(x: end - size.width, y: room.midY - size.height / 2, width: size.width, height: size.height))
+      tabTag.frame = onPixels(
+        CGRect(x: end - size.width, y: room.midY - size.height / 2, width: size.width, height: size.height))
       end -= size.width + Metrics.spacing
     }
     end -= Metrics.spacing
@@ -1107,7 +1111,8 @@ final class SuggestionDeleteButton: NSControl {
   private func hoverChanged() {
     updateLook()
     TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: Tooltip(text: SuggestionDisplay.deleteSuggestion, shortcut: ["⌥", "⌘", "⌫"]))
+      isOver: hover.isHovered, self,
+      tooltip: Tooltip(text: SuggestionDisplay.deleteSuggestion, shortcut: ["⌥", "⌘", "⌫"]))
   }
 
   override func viewDidChangeEffectiveAppearance() {

@@ -326,7 +326,8 @@ final class FindResultView: NSView {
     super.layout()
     let size = label.intrinsicContentSize
     label.frame = onPixels(
-      CGRect(x: bounds.width - size.width, y: (bounds.height - size.height) / 2, width: size.width, height: size.height))
+      CGRect(
+        x: bounds.width - size.width, y: (bounds.height - size.height) / 2, width: size.width, height: size.height))
   }
 
   override func isAccessibilityElement() -> Bool { !text.isEmpty }
@@ -437,7 +438,9 @@ final class FindSymbolView: NSView {
         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
     else { return CGRect(origin: .zero, size: image.size) }
     bitmap.size = image.size
-    guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return CGRect(origin: .zero, size: image.size) }
+    guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else {
+      return CGRect(origin: .zero, size: image.size)
+    }
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = context
     image.draw(in: NSRect(origin: .zero, size: image.size))
