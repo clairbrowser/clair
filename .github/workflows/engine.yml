@@ -199,7 +199,7 @@ jobs:
         if: ${{ steps.workspace.outputs.stages != '' && steps.key.outputs.published != 'true' }}
         run: |
           # ANGLE compiles its internal shaders with Xcode's metal tool.
-          if ! grep -q "Status: installed" <<<"$(xcodebuild -showComponent MetalToolchain)"; then
+          if ! component="$(xcodebuild -showComponent MetalToolchain)" || ! grep -q "Status: installed" <<<"$component"; then
             echo "::error::The Metal toolchain is not installed. Install it in Xcode > Settings > Components, or with xcodebuild -downloadComponent MetalToolchain."
             exit 1
           fi

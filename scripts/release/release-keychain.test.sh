@@ -46,6 +46,7 @@ case "\$1" in
   set-keychain-settings) ;;
   find-identity)
     [[ -n "\${NO_IDENTITY-}" ]] || echo '  1) ABC "Developer ID Application: Joshua Park (TCQ6328PP6)"'
+    [[ -z "\${LOOKUP_FAILS-}" ]] || exit 1
     ;;
   delete-keychain) rm -f "\$2" ;;
   *) exit 64 ;;
@@ -147,6 +148,17 @@ if [[ "$(cat "$workdir/list")" == "$(cat "$workdir/list-before")" && ! -e "$keyc
 else
   check "delete cleans up after a failed create" fail
 fi
+
+start_list
+if LOOKUP_FAILS=1 run create "$keychain" "$saved"; then
+  check "fails when security lists the identity but the lookup fails" fail
+elif [[ "$output" == *"no Developer ID Application identity"* ]]; then
+  check "fails when security lists the identity but the lookup fails" pass
+else
+  check "fails when security lists the identity but the lookup fails" fail
+  echo "$output" | sed 's/^/         /'
+fi
+run delete "$keychain" "$saved"
 
 start_list
 if INTERACTIVE_FAILS=1 run create "$keychain" "$saved"; then

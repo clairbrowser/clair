@@ -495,6 +495,7 @@ mkdir "$identity_bin"
 cat >"$identity_bin/security" <<'EOF'
 #!/bin/bash
 echo '  1) 0000000000000000000000000000000000000000 "Test Identity"'
+[[ -z "${LOOKUP_FAILS-}" ]] || exit 1
 EOF
 cat >"$identity_bin/codesign" <<'EOF'
 #!/bin/bash
@@ -534,6 +535,8 @@ else
   echo "$output" | tail -5 | sed 's/^/         /'
 fi
 unset KEYCHAIN_LOG
+LOOKUP_FAILS=1 PATH="$identity_bin:$PATH" expect_refusal "refuses an identity when the keychain lookup fails" "no valid signing identity" \
+  --version 0.1.0 --build 7 --identity "Test Identity" "$engine/Clair.app" "$workdir/out3"
 expect_refusal "refuses a keychain without an identity" "needs --identity" \
   --version 0.1.0 --build 7 --keychain "$signing_keychain" "$engine/Clair.app" "$workdir/out3"
 PATH="$identity_bin:$PATH" expect_refusal "refuses a missing keychain" "no keychain at" \
