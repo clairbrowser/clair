@@ -908,28 +908,34 @@ bool OpenedFrom(const tabs::TabInterface* tab,
   return false;
 }
 
+// The tab whose row `tab` is in: a Peek's parent stands for its Peek, which
+// opens links for it.
+tabs::TabInterface* RowTabOf(tabs::TabInterface* tab) {
+  tabs::TabInterface* parent = PeekParentOf(tab);
+  return parent ? parent : tab;
+}
+
 // Whether the row holding `tab`, with its Peek and its split partner, is
-// `opener`'s own or that of a tab opened from it.
+// the row of `opener`, a row tab, or that of a tab opened from either pane
+// of it.
 bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
-  tabs::TabInterface* pane = PeekParentOf(tab);
-  pane = pane ? pane : tab;
+  tabs::TabInterface* pane = RowTabOf(tab);
   for (tabs::TabInterface* member : {pane, ClairSplits::PartnerOf(pane)}) {
-    if (member && (member == opener || OpenedFrom(member, opener))) {
-      return true;
+    for (tabs::TabInterface* root : {opener, ClairSplits::PartnerOf(opener)}) {
+      if (member && root && (member == root || OpenedFrom(member, root))) {
+        return true;
+      }
     }
   }
   return false;
 }
 
-// Where a link opened in the background from `opener` joins `list`: after
-// the opener's row and every row after it that was opened from it, or from
-// the top of the list when the opener isn't in it, as a pinned tab or a
-// favorite isn't. A Peek's parent stands for its Peek.
+// Where a link opened in the background from `opener`, a row tab, joins
+// `list`: after the opener's row and every row after it that was opened from
+// it, or from the top of the list when the opener isn't in it, as a pinned
+// tab or a favorite isn't.
 size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
                         tabs::TabInterface* opener) {
-  if (tabs::TabInterface* parent = PeekParentOf(opener)) {
-    opener = parent;
-  }
   if (!opener) {
     return 0;
   }
@@ -1299,8 +1305,11 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   } else if (in_background) {
     // A link opened in the background follows the tab it was opened from
     // and the tabs opened from that one before it, as in Arc.
-    tag->opener = opener;
-    at = PlaceAfterFamily(list, opener.Get());
+    // From a Peek, its parent's: a Peek opens with a forced index, so it has
+    // no opener of its own to follow.
+    tabs::TabInterface* row_opener = RowTabOf(opener.Get());
+    tag->opener = row_opener ? row_opener->GetHandle() : tabs::TabHandle();
+    at = PlaceAfterFamily(list, row_opener);
   } else if (index > 0) {
     // Directly after the nearest tab before it in the strip that belongs to
     // the same Space, which keeps a Peek being expanded below its parent.
