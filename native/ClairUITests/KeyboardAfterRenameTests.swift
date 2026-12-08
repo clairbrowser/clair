@@ -167,7 +167,8 @@ struct KeyboardAfterRenameTests {
   /// is cancelled, as find's may, keeps it.
   @Test func aFieldOutsideTheSidebarKeepsTheKeyboard() async throws {
     w.controller.beginNewSpace()
-    try await settle()
+    // The form's name field takes the keyboard first, in a task of its own.
+    _ = try await editing(NSTextField.self, "clair.newSpaceName")
     let other = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))
     window.contentView?.addSubview(other)
     defer { other.removeFromSuperview() }
