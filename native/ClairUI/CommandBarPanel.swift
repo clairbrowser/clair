@@ -760,8 +760,9 @@ final class SuggestionRowView: ElementView {
   private let tabTag = TabTagView()
   let deleteButton = SuggestionDeleteButton()
   private(set) lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateLook() }
-  /// The suggestion the press began on.
+  /// The suggestion the press began on, on the row or on its ×.
   private var pressedSuggestionID: Int?
+  private var pressedDeleteID: Int?
 
   init(index: Int) {
     self.index = index
@@ -773,8 +774,13 @@ final class SuggestionRowView: ElementView {
     title.setAccessibilityElement(false)
     title.lineBreakMode = .byTruncatingMiddle
     for view in [icon, title, tabTag, deleteButton] as [NSView] { addSubview(view) }
+    deleteButton.onPress = { [weak self] in self?.pressedDeleteID = self?.suggestion?.suggestionID }
+    // The release deletes the suggestion the press began on, and nothing if
+    // the row shows another by then, as a row's click opens.
     deleteButton.onClick = { [weak self] in
-      guard let self, let id = self.suggestion?.suggestionID else { return }
+      guard let self, let id = self.pressedDeleteID else { return }
+      self.pressedDeleteID = nil
+      guard self.suggestion?.suggestionID == id else { return }
       self.onDelete(id)
     }
     onAccessibilityPress = { [weak self] in
@@ -1051,6 +1057,8 @@ private final class TabTagView: NSView {
 /// dims while pressed. VoiceOver finds the row's action instead.
 final class SuggestionDeleteButton: NSControl {
   static let pressedOpacity: CGFloat = 0.75
+  /// The press that may click, as it begins.
+  var onPress: () -> Void = {}
   var onClick: () -> Void = {}
   var isOnSelectedRow = false {
     didSet { if isOnSelectedRow != oldValue { updateLook() } }
@@ -1143,6 +1151,7 @@ final class SuggestionDeleteButton: NSControl {
   override func mouseDown(with event: NSEvent) {
     isTracking = true
     isPressed = true
+    onPress()
   }
 
   override func mouseDragged(with event: NSEvent) {

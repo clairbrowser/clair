@@ -358,6 +358,37 @@ struct CommandBarPanelTests {
     #expect(model != nil)
   }
 
+  /// A press on the × whose row shows another deletable suggestion by its
+  /// release deletes nothing, as a row's click opens nothing then.
+  @Test func aPressOnAnXWhoseRowChangedDeletesNothing() async throws {
+    let panel = try await open()
+    session?.post(suggestions)
+    try await settle()
+    let row = panel.rows[1]
+    row.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    row.layoutSubtreeIfNeeded()
+    let button = row.deleteButton
+    #expect(!button.isHidden)
+    button.mouseDown(with: try mouse(.leftMouseDown, in: button))
+    session?.post(suggestions.map {
+      FakeSuggestion(
+        id: $0.suggestionID + 10, kind: $0.kind, contents: $0.contents, destination: $0.destination?.absoluteString,
+        canDelete: $0.canDelete)
+    })
+    try await settle()
+    button.mouseUp(with: try mouse(.leftMouseUp, in: button))
+    #expect(session?.deleted == [])
+    // The same suggestion, its icon come since, still goes.
+    button.mouseDown(with: try mouse(.leftMouseDown, in: button))
+    let withIcon = FakeSuggestion(
+      id: 12, kind: .history, contents: "Example Domain", destination: "https://example.org/", canDelete: true)
+    withIcon.icon = NSImage(size: NSSize(width: 16, height: 16))
+    session?.post([session?.suggestions[0], withIcon].compactMap { $0 } + Array(session?.suggestions.dropFirst(2) ?? []))
+    try await settle()
+    button.mouseUp(with: try mouse(.leftMouseUp, in: button))
+    #expect(session?.deleted == [12])
+  }
+
   private func enterExit(_ type: NSEvent.EventType) throws -> NSEvent {
     try #require(
       NSEvent.enterExitEvent(
