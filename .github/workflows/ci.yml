@@ -239,10 +239,8 @@ jobs:
     name: Native layer build and tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    # On GitHub's runner, not the third-party provider's: it needs a GUI
-    # session that brings apps to the foreground and finishes AppKit's
-    # animations, which some of the provider's Macs don't have
-    # (docs/runner.md, "Third-party hosted runners").
+    # It opens windows, so it runs on GitHub's runner
+    # (docs/adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md).
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
