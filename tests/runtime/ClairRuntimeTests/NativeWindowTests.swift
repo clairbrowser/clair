@@ -220,6 +220,31 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     XCTAssertEqual(native, 1, "The pop-up opened in a native window")
   }
 
+  /// tabs-menu, "Its place in the menu bar": Tabs right after Spaces. And
+  /// help-menu: Clair's three links, in order, without Chromium's Clair Help,
+  /// and Send Feedback opens the issue chooser in a new tab. The links' hosts
+  /// resolve nowhere, so the tab keeps its URL without the network.
+  func testMenuBarOrderAndTheHelpMenu() async throws {
+    let (browser, tab) = try await startWithPage(arguments: [
+      "--host-resolver-rules=MAP clairbrowser.com ~NOTFOUND, MAP crowdin.com ~NOTFOUND, MAP github.com ~NOTFOUND"
+    ])
+    defer { tab.close() }
+    let menus = browser.ui.menuBars.menuBarItems.allElementsBoundByIndex.map(\.title)
+    let spaces = try XCTUnwrap(menus.firstIndex(of: "Spaces"), "The menu bar has no Spaces menu: \(menus)")
+    XCTAssertEqual(
+      Array(menus[spaces...].prefix(3)), ["Spaces", "Tabs", "History"], "Tabs isn't right after Spaces: \(menus)")
+
+    let help = browser.ui.menuBars.menuBarItems["Help"]
+    help.click()
+    let items = help.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
+    XCTAssertEqual(
+      items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback"],
+      "The Help menu doesn't offer Clair's links alone")
+    help.menus.firstMatch.menuItems["Send Feedback"].click()
+    let opened = await browser.waitForTarget("github.com/clairbrowser/clair/issues/new/choose")
+    XCTAssertTrue(opened, "Help › Send Feedback didn't open the issue chooser")
+  }
+
   /// The window's anatomy: the window controls at Arc's place, and the
   /// toolbar across the card's top with its controls at Arc's places
   /// (add-page-toolbar), before and after a title change

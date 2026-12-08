@@ -15811,6 +15811,9 @@
         }
       }
     },
+    "Improve Translation" : {
+      "comment" : "Help menu item. Opens Clair's project on Crowdin, where people translate Clair."
+    },
     "Incognito" : {
       "comment" : "Badge at the top of an incognito window's sidebar, where a normal window shows its Space.",
       "localizations" : {
@@ -25058,6 +25061,9 @@
         }
       }
     },
+    "Send Feedback" : {
+      "comment" : "Help menu item. Opens the page on GitHub for reporting a problem or suggesting an idea."
+    },
     "Separate Tabs" : {
       "comment" : "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs.",
       "localizations" : {
@@ -27523,7 +27529,7 @@
       }
     },
     "Tabs" : {
-      "comment" : "Title of the menu bar's Tabs menu, before Window.",
+      "comment" : "Title of the menu bar's Tabs menu, after Spaces.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29298,6 +29304,9 @@
           }
         }
       }
+    },
+    "Visit Website" : {
+      "comment" : "Help menu item. Opens Clair's website."
     },
     "Warn before quitting" : {
       "comment" : "Settings › Advanced: a switch. When on, Cmd+Q asks before quitting Clair.",
