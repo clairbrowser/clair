@@ -16,6 +16,7 @@
 # The tests delete Clair's data directory, its preferences and its keychain item
 # for the current user, so this refuses to run anywhere but a hosted runner
 # unless CLAIR_RUNTIME_DELETE_MY_DATA=1 says that losing them is fine.
+# quality.yml sets it, since each of its jobs gets a fresh hosted runner.
 
 set -euo pipefail
 
