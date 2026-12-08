@@ -7,12 +7,15 @@
 #
 # A documentation-only change (.github/scripts/merge-gate/docs-only.sh) runs no macOS job: the
 # lint job, on Linux, still validates its OpenSpec files and Changie fragments.
-#
-# A push to main runs no gate: every commit reaches main through the merge
-# queue, whose merge group already ran the gate on the files that land.
 # The Merge gate job passes only when every other job passed or was skipped for
 # that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
 # needs to require.
+#
+# A push to main runs no gate. A commit that came through the merge queue
+# already passed it as its merge group. One pushed past main's ruleset never
+# did: the release commit, pushed with the release deploy key (marked
+# [skip ci], so no push run checked it before either), or an admin's merge
+# that bypasses the queue.
 name: CI
 
 on:
