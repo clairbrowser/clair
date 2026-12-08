@@ -122,9 +122,11 @@ struct PopoverAnchorViewTests {
   /// The person closed it: the model learns at once, and only once.
   @Test func reportsTheCloseOnce() {
     open()
+    // Closed without its animation, which never ends on a CI runner whose screen
+    // doesn't draw, so `popoverDidClose` comes at once.
+    anchor.popover?.animates = false
     anchor.popover?.performClose(nil)
-    // After the popover's closing animation.
-    settle(0.8)
+    settle()
     #expect(anchor.popover == nil)
     #expect(model.closes == 1)
     #expect(!model.isOpen)
