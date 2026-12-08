@@ -409,8 +409,8 @@ enum DraggedPageCard {
     container.maximumNumberOfLines = maximumLines
     layout.addTextContainer(container)
     layout.ensureLayout(for: container)
-    // As wide as its widest line, in whole pixels, and centred on the card
-    // as SwiftUI placed it, with each line centred in that width.
+    // As wide as its widest line, in whole pixels, and centred on the card,
+    // with each line centred in that width.
     let used = layout.usedRect(for: container).size
     let textWidth = (used.width * scale).rounded(.up) / scale
     let textHeight = (used.height * scale).rounded(.up) / scale
@@ -458,7 +458,7 @@ enum SplitRows {
   /// tab's or favorite's page has that pin's menu.
   static func today(
     _ tab: any ClairTab, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
-    actions: (any SidebarActions)?
+    actions: (any WindowActions)?
   ) -> SplitCell.Content {
     let panes = TabListLogic.panes(of: tab, in: model.allTabs).map { [$0.leading, $0.trailing] } ?? [tab]
     let pages = panes.map { pane in
@@ -499,7 +499,7 @@ enum SplitRows {
   /// row").
   static func pinned(
     _ split: any ClairPinnedSplit, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
-    actions: (any SidebarActions)?
+    actions: (any WindowActions)?
   ) -> SplitCell.Content {
     let pins = split.pins
     let pages = pins.map { pin in
@@ -531,13 +531,13 @@ enum SplitRows {
 
   /// Shows an open pinned split with the pane focused last, or opens its
   /// pages: a click on its row or tile.
-  static func open(_ split: any ClairPinnedSplit, actions: (any SidebarActions)?) {
+  static func open(_ split: any ClairPinnedSplit, actions: (any WindowActions)?) {
     open(
       openTab: split.pins.first { $0.tabID != ClairTabIDNone }?.tabID, firstPin: split.pins.first?.pinID,
       actions: actions)
   }
 
-  private static func open(openTab: TabID?, firstPin: PinID?, actions: (any SidebarActions)?) {
+  private static func open(openTab: TabID?, firstPin: PinID?, actions: (any WindowActions)?) {
     if let openTab {
       actions?.showSplit(of: openTab)
     } else if let firstPin {

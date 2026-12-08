@@ -364,8 +364,8 @@ final class TooltipContentView: NSView {
     super.layout()
     let scale = window?.backingScaleFactor ?? 2
     let content = Self.contentSize(of: tooltip, scale: scale)
-    // In the middle of the window, which is on whole points, as SwiftUI
-    // centred it in its hosting view, on the window's pixels.
+    // In the middle of the window, which is on whole points, on the window's
+    // pixels, so the text and the key caps stay sharp.
     let size = Self.size(of: tooltip, scale: scale)
     let capsuleRect = onPixels(
       CGRect(
@@ -379,7 +379,7 @@ final class TooltipContentView: NSView {
     capsule.shadowPath = CGPath.continuousRoundedRect(CGRect(origin: .zero, size: capsuleRect.size), cornerRadius: radius)
     CATransaction.commit()
     // The text, then the keys, each in the middle of the capsule's height,
-    // on the window's pixels as SwiftUI places them.
+    // on the window's pixels, so they stay sharp.
     var x = capsuleRect.minX + Metrics.horizontalPadding
     if labels.count > 1 {
       let title = labels[0].intrinsicContentSize, hint = labels[1].intrinsicContentSize

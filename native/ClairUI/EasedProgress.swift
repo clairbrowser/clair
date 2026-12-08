@@ -5,8 +5,8 @@
 import AppKit
 
 /// A value that goes from where it is to another along a timing curve, over a
-/// fixed time, a frame at a time, for a view that lays itself out by it, as a
-/// SwiftUI animation with a curve such as `.easeIn(duration:)` moves views.
+/// fixed time, a frame at a time, for a view that lays itself out by it,
+/// which a Core Animation curve can't move (migrate-window-to-appkit D6).
 @MainActor
 final class EasedProgress: NSObject {
   private(set) var value: CGFloat
@@ -81,11 +81,11 @@ final class EasedProgress: NSObject {
 }
 
 /// A timing curve from (0, 0) to (1, 1) through two control points, as Core
-/// Animation's and SwiftUI's are.
+/// Animation's are.
 struct UnitBezier {
   let x1: CGFloat, y1: CGFloat, x2: CGFloat, y2: CGFloat
 
-  /// SwiftUI's and Core Animation's ease-in.
+  /// Core Animation's ease-in.
   static let easeIn = UnitBezier(x1: 0.42, y1: 0, x2: 1, y2: 1)
 
   /// How far along the curve is `time` of the way through, both from 0 to 1.

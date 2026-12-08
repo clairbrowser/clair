@@ -22,7 +22,7 @@ struct TabList {
   var items: [any ClairPinnedItem] = []
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false
-  weak var actions: (any SidebarActions)?
+  weak var actions: (any WindowActions)?
 
   /// One of the list's items.
   enum Item: Identifiable {

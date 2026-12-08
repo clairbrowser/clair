@@ -22,7 +22,7 @@ final class SymbolView: NSView {
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
   }
 
-  /// Centres the symbol on whole pixels, as SwiftUI does: by its alignment
+  /// Centres the symbol on whole pixels, so it stays sharp: by its alignment
   /// rectangle's width, since a symbol's size is rounded up to whole points,
   /// and half a pixel goes up, also for a symbol wider than `bounds`.
   func place(in bounds: CGRect) {

@@ -73,7 +73,7 @@ final class URLFieldView: NSView {
     comment: "Tooltip of the red crossed-out lock at the start of the URL field, on a page without HTTPS.")
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
 
   /// Whether the pointer is over the sidebar, which shows the buttons while
   /// the window is key.
@@ -98,7 +98,7 @@ final class URLFieldView: NSView {
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
   /// Where the Site Control Center hangs, below the field, where the
   /// site-controls button shows on hover; it holds the popover in the
-  /// accessibility tree, after the buttons, as SwiftUI's popover was. It
+  /// accessibility tree, after the buttons, where XCUITest finds it. It
   /// shows the popover only when this button opened it, and closes it when
   /// the field goes away: nothing hands it to the toolbar
   /// (migrate-window-to-appkit D12).
@@ -120,7 +120,7 @@ final class URLFieldView: NSView {
   /// Whether a press that began on the text may still open the command bar.
   private var isTracking = false
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     anchor = PopoverAnchorView(
@@ -231,8 +231,8 @@ final class URLFieldView: NSView {
     }
   }
 
-  /// Fades a trailing button in or out with the sidebar's hover, as
-  /// SwiftUI's opacity transition did. Once it's out, it's hidden, which also
+  /// Fades a trailing button in or out with the sidebar's hover, over
+  /// `IconButtonView.hoverFade`. Once it's out, it's hidden, which also
   /// takes it out of VoiceOver's way, unless it came back meanwhile.
   private func fade(_ button: IconButtonView, in shows: Bool) {
     if shows { button.isHidden = false }
@@ -272,8 +272,8 @@ final class URLFieldView: NSView {
       x += size.width
     }
     if display == nil {
-      // The element is the magnifier's room, as SwiftUI's was, and the
-      // symbol is in the middle of its box.
+      // The element is the magnifier's room, which VoiceOver outlines, and
+      // the symbol is in the middle of its box.
       let room = CGRect(
         x: x, y: 0, width: Self.magnifierLeading + Self.magnifierSize + Self.magnifierTrailing, height: height)
       magnifier.frame = onPixels(room)
@@ -391,7 +391,7 @@ final class URLFieldView: NSView {
   }
 
   /// The magnifier on a new tab page, which VoiceOver reads as the symbol's
-  /// image, as SwiftUI's: its room, with the system's name for it.
+  /// image: its room, with the system's name for it.
   private final class MagnifierElement: ElementView {
     private let symbol = SymbolView()
 

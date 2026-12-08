@@ -467,7 +467,7 @@ struct PeekControlsViewTests {
   }
 
   /// Only the discs take clicks: one between or beside them, or in a disc's
-  /// corner, goes to what's under the column, as on `main`.
+  /// corner, goes to what's under the column (migrate-window-to-appkit D15).
   @Test func onlyTheDiscsTakeClicks() {
     func hit(_ x: CGFloat, _ y: CGFloat) -> NSView? {
       controls.hitTest(controls.convert(CGPoint(x: x, y: y), to: controls.superview))

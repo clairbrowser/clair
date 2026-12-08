@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// What each key does in the find field (migrate-window-to-appkit D13, as
-/// measured on `main`).
+/// What each key does in the find field (migrate-window-to-appkit D13).
 @MainActor
 struct FindKeyTests {
   @Test func returnFindsAndEscCloses() {
@@ -59,11 +58,10 @@ struct FindBarTests {
     try #require(bar.field.currentEditor() as? NSTextView)
   }
 
-  /// SwiftUI's bar on `main`: its padding, its symbols' rooms, the 180 pt
-  /// field and the result's 44 pt, 6 pt apart: 10 + 15.5 + 6 + 180 + 6 + 44 +
-  /// 6 + 14.5 + 6 + 14.5 + 6 + 13.5 + 10 = 332 on macOS 27.2, as measured
-  /// from its accessibility frames. The symbols' rooms vary between macOS
-  /// versions, as the hosted runners' show.
+  /// The bar's width: its padding, its symbols' rooms, the 180 pt field and
+  /// the result's 44 pt, 6 pt apart: 10 + 15.5 + 6 + 180 + 6 + 44 + 6 + 14.5
+  /// + 6 + 14.5 + 6 + 13.5 + 10 = 332 on macOS 27.2. The symbols' rooms vary
+  /// between macOS versions, as the hosted runners' show.
   @Test func itsWidthGrowsWithALongResult() {
     let symbols = ["magnifyingglass", "chevron.up", "chevron.down", "xmark"].map(FindBarView.symbolWidth)
     let fixed: CGFloat = 10 + 6 + 180 + 6 + 44 + 6 * 3 + 10
@@ -86,8 +84,8 @@ struct FindBarTests {
     #expect(bar.closeButton.frame.maxX == full - 32 - 10)
   }
 
-  /// Opening with a text searches it once, as `main`'s did as it appeared;
-  /// opening empty searches nothing.
+  /// Opening with a text searches it once, as the view appears; opening
+  /// empty searches nothing.
   @Test func openingWithATextSearchesItOnce() throws {
     _ = try open("clair")
     #expect(log.calls == ["find clair true"])

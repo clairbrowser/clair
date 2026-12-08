@@ -639,9 +639,8 @@ final class TabListTableView: NSTableView {
   /// a row is the table's, which outlives the row's view; so is the whole row
   /// for the other buttons and a Control-click.
   ///
-  /// Only for a press (`pressBeingHandled(at:)`): VoiceOver and the runtime
-  /// suite find the row's parts, as they did while the sidebar was a SwiftUI
-  /// hosting view, which answered for them.
+  /// Only for a press (`pressBeingHandled(at:)`): otherwise VoiceOver and the
+  /// runtime suite, which ask what's under a point, find the row's parts.
   override func hitTest(_ point: NSPoint) -> NSView? {
     hitView(at: point, press: pressBeingHandled(at: point))
   }

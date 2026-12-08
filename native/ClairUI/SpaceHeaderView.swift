@@ -69,7 +69,7 @@ final class SpaceHeaderView: ElementView {
   /// How many pinned items the Space has, pinned tabs and folders.
   private var itemCount = 0
   /// Nil while the header slides out, when it takes no clicks or drops.
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
 
   private let pill = PillView()
   private let band = PillView()
@@ -100,7 +100,7 @@ final class SpaceHeaderView: ElementView {
   private var isTracking = false
 
   /// The window's header, or with `fixed`, that of the Space sliding out.
-  init(model: BrowserWindowModel, fixed: (space: (any ClairSpace)?, itemCount: Int)?, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, fixed: (space: (any ClairSpace)?, itemCount: Int)?, actions: (any WindowActions)?) {
     self.model = model
     self.fixed = fixed
     self.actions = actions
@@ -335,7 +335,8 @@ final class SpaceHeaderView: ElementView {
       field.setFrameSize(frame.size)
       slides.append((field, frame.origin))
     } else {
-      // The name and the room after it, as SwiftUI's stack shares it out.
+      // The name at its own width, cut where it meets the gap before the
+      // trailing controls.
       let size = nameLabel.intrinsicContentSize
       nameLabel.setFrameSize(NSSize(width: max(0, min(size.width, end - gap - x)), height: size.height))
       slides.append((nameLabel, NSPoint(x: pixel(x), y: pixel((height - size.height) / 2))))
@@ -397,7 +398,7 @@ final class SpaceHeaderView: ElementView {
   override func otherMouseDown(with event: NSEvent) {}
   override func otherMouseUp(with event: NSEvent) {}
 
-  /// While the name's field has the keyboard, as SwiftUI's header said.
+  /// Focused, for VoiceOver, while the name's field has the keyboard.
   override func isAccessibilityFocused() -> Bool { field?.holdsKeyboard ?? false }
 
   // MARK: Drops (D7)
@@ -549,9 +550,9 @@ private final class ChevronButton: IconButtonView {
   }
 }
 
-/// An SF Symbol in the secondary grey that turns about its middle, as
-/// SwiftUI's `rotationEffect` turns an image: its shape is turned, then
-/// drawn. The turn itself is animated in a layer of its own.
+/// An SF Symbol in the secondary grey that turns about its middle: its shape
+/// is turned, then drawn, so it stays as sharp at every angle. The turn
+/// itself is animated in a layer of its own.
 private final class RotatingGlyphView: NSView {
   private let image: NSImage?
   private let glyph = CALayer()
@@ -572,7 +573,7 @@ private final class RotatingGlyphView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// Turns the glyph to `angle`, anticlockwise as it's seen when negative,
-  /// as SwiftUI's angles, over `duration` or at once.
+  /// over `duration` or at once.
   func setAngle(_ angle: CGFloat, duration: CFTimeInterval?) {
     let from = self.angle
     self.angle = angle
@@ -599,8 +600,7 @@ private final class RotatingGlyphView: NSView {
   }
 
   /// The layer's turn by `angle` about its middle. In the view's flipped
-  /// layers, Core Animation's angles run as SwiftUI's: clockwise as they're
-  /// seen.
+  /// layers, Core Animation's angles run clockwise as they're seen.
   private func turn(_ angle: CGFloat) -> CATransform3D {
     CATransform3DMakeRotation(angle, 0, 0, 1)
   }
@@ -704,9 +704,9 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
       onCancel()
       return true
     case #selector(NSResponder.insertTab(_:)):
-      // The keyboard goes on to the window's first control, as from
-      // SwiftUI's field, and the field stays open. With none, which is how
-      // the window is, it goes to the page (migrate-window-to-appkit D19).
+      // The keyboard goes on to the window's first control, and the field
+      // stays open. With none, which is how the window is, it goes to the
+      // page (migrate-window-to-appkit D19).
       guard let window else { return false }
       window.makeFirstResponder(nil)
       window.selectNextKeyView(nil)
@@ -718,9 +718,9 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
   }
 }
 
-/// A borderless text button, as SwiftUI's on macOS, which is AppKit's: the
-/// text in the secondary grey, darker while pressed, at the text's own size,
-/// acting on the click that brings its window forward.
+/// A borderless text button, AppKit's own: the text in the secondary grey,
+/// darker while pressed, at the text's own size, acting on the click that
+/// brings its window forward.
 final class TextButton: NSButton {
   var onClick: () -> Void = {}
 
@@ -737,7 +737,7 @@ final class TextButton: NSButton {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  /// The text's own size, in whole pixels, as SwiftUI sizes the button.
+  /// The text's own size, in whole pixels, without a bezel's room.
   override var intrinsicContentSize: NSSize {
     let size = attributedTitle.size()
     let scale = window?.backingScaleFactor ?? 2

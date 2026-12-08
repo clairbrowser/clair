@@ -112,7 +112,7 @@ extension PinMenus {
   /// A pinned tab's menu, with Move to Space's submenu; a pinned split's
   /// chip's with `inSplit`.
   static func pinnedItems(
-    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
+    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
     inSplit: Bool = false
   ) -> [MenuBuilder.Entry] {
     let menu = PinsLogic.pinnedMenu(
@@ -135,7 +135,7 @@ extension PinMenus {
 /// The context menus of pinned tabs and favorites, as `MenuBuilder` entries.
 @MainActor
 enum PinMenus {
-  static func items(_ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any SidebarActions)?)
+  static func items(_ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?)
     -> [MenuBuilder.Entry]
   {
     let pinID = pin.pinID
@@ -177,7 +177,7 @@ enum PinMenus {
     }
   }
 
-  private static func run(_ command: PinsLogic.MenuCommand, pin: any ClairPin, actions: (any SidebarActions)?) {
+  private static func run(_ command: PinsLogic.MenuCommand, pin: any ClairPin, actions: (any WindowActions)?) {
     let pinID = pin.pinID
     switch command {
     case .copyLink: actions?.copyLink(ofPin: pinID)

@@ -15,10 +15,10 @@ import AppKit
 /// popover closes without it.
 ///
 /// While the popover shows, the view is an accessibility element, so that
-/// AppKit lists the popover in it, after the controls before it, as SwiftUI's
-/// popover was (migrate-sidebar-to-appkit D20); otherwise AppKit lists it at
-/// the window's end. A button can't hold it: `IconButtonView` answers no
-/// children.
+/// AppKit lists the popover in it, after the controls before it, where the
+/// runtime tests and `compare.sh` read it (migrate-sidebar-to-appkit D20);
+/// otherwise AppKit lists it at the window's end. A button can't hold it:
+/// `IconButtonView` answers no children.
 final class PopoverAnchorView: NSView, NSPopoverDelegate {
   private let edge: NSRectEdge
   private let wants: () -> Bool

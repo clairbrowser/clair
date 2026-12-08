@@ -8,13 +8,11 @@ import Testing
 
 @testable import ClairUI
 
-/// Where the Space switcher's strip goes between the footer's buttons, as
-/// SwiftUI's stack put it on `main` (migrate-sidebar-to-appkit D21). The room
-/// is between the downloads button and the plus button: 40 pt in from each
-/// side of the sidebar.
+/// Where the Space switcher's strip goes between the footer's buttons
+/// (migrate-sidebar-to-appkit D21). The room is between the downloads button
+/// and the plus button: 40 pt in from each side of the sidebar.
 struct SpaceSwitcherLayoutTests {
-  /// The strip's x and width, as measured on `main` for that many Spaces in a
-  /// sidebar that wide.
+  /// The strip's x and width for that many Spaces in a sidebar that wide.
   @Test(arguments: [
     // In the middle, with its items at 36 pt.
     (2, 228.0, 79.0, 70.0), (3, 228.0, 62.0, 104.0), (2, 180.0, 55.0, 70.0),
@@ -184,8 +182,8 @@ struct UpdateBannerViewTests {
     #expect(banner.hitTest(CGPoint(x: 4, y: UpdateBannerView.height - 8 - 12)) == nil)
   }
 
-  /// A banner laid out before it has a width, as SwiftUI may, lays its cards
-  /// out without room for their text.
+  /// A banner laid out before it has a width lays its cards out without room
+  /// for their text.
   @Test func aBannerWithoutAWidthLaysOut() {
     banner.frame.size.width = 0
     banner.show(.waiting(version: "1.2.3"))

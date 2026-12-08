@@ -5,8 +5,7 @@
 import AppKit
 
 /// The sizes, gaps and fonts that views share, as measured in Arc, in points
-/// (migrate-sidebar-to-appkit D16). SwiftUI and AppKit views read the same
-/// ones.
+/// (migrate-sidebar-to-appkit D16).
 enum Metrics {
   /// A row of tabs: 40 pt rows on a 41 pt pitch, an 18 pt favicon frame 9 pt
   /// into the pill with the favicon drawn at 16 pt, the title 8 pt after it,

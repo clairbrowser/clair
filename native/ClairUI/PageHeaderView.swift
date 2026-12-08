@@ -20,7 +20,7 @@ final class PageHeaderView: TitleBarAreaView {
   private let model: BrowserWindowModel
   /// What the controls ask the window to do: the controller, which is
   /// made after its headers.
-  weak var actions: (any SidebarActions)?
+  weak var actions: (any WindowActions)?
 
   let sidebarToggle = IconButtonView(
     glyph: .symbol("sidebar.left", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
@@ -193,7 +193,7 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// Runs `action` on the pane's tab: the pane is focused first, and the
   /// bubble it opens attaches to the header, not the sidebar.
-  private func onPane(_ action: (any SidebarActions) -> Void) {
+  private func onPane(_ action: (any WindowActions) -> Void) {
     guard let actions else { return }
     let pane = self.pane
     if pane.isOther, let paneTabID = pane.tabID { actions.focusPane(paneTabID) }
@@ -573,7 +573,7 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// Copy URL and Hide Toolbar, over a blank part, a disabled button or the
   /// host. A right click on an enabled button, which passes it on, and on
-  /// the not-secure lock does nothing, as on `main` (D7, D11).
+  /// the not-secure lock does nothing (migrate-window-to-appkit D7, D11).
   override func menu(for event: NSEvent) -> NSMenu? {
     let point = convert(event.locationInWindow, from: nil)
     if !notSecure.isHidden, notSecure.frame.contains(point) { return nil }
@@ -640,13 +640,14 @@ final class PageHeaderView: TitleBarAreaView {
 /// The toolbar's host: the page's host as the URL field shows it, centred,
 /// with Arc's rounded background under the pointer (add-page-toolbar D4). A
 /// click opens the command bar; a press that moves or lasts doesn't, and
-/// doesn't move the window either, as SwiftUI's tap on `main` didn't
-/// (migrate-window-to-appkit D11). It's a control, with no cell: in the title
-/// bar, only an enabled control keeps the window server from dragging the
-/// window on a press (migrate-sidebar-to-appkit D22).
+/// doesn't move the window either (migrate-window-to-appkit D11). It's a
+/// control, with no cell: in the title bar, only an enabled control keeps
+/// the window server from dragging the window on a press
+/// (migrate-sidebar-to-appkit D22).
 final class PageHeaderHostView: NSControl {
-  /// How far a press may move, and how long it may last, and still click,
-  /// as measured on `main`: 4 pt did and 5 didn't, 0.7 s did and 0.8 didn't.
+  /// How far a press may move, and how long it may last, and still click:
+  /// a press that moves 4 pt or lasts 0.7 s clicks, one that moves 5 pt or
+  /// lasts 0.8 s doesn't (migrate-window-to-appkit D11).
   static let clickSlop: CGFloat = 4.5
   static let clickDuration: TimeInterval = 0.75
   static let cornerRadius: CGFloat = 6
@@ -696,8 +697,8 @@ final class PageHeaderHostView: NSControl {
     onClick()
     return true
   }
-  /// A click in a window that isn't key only brings it forward, as on
-  /// `main`.
+  /// A click in a window that isn't key only brings it forward; the next
+  /// one opens the command bar.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
 
   func show(text: String, isPlaceholder: Bool) {
@@ -706,9 +707,9 @@ final class PageHeaderHostView: NSControl {
     setAccessibilityLabel(text)
   }
 
-  /// The text's width as SwiftUI sized it in `available`, to a whole pixel:
-  /// its own, or what's left of it cut with "…" where it doesn't fit, or all
-  /// of `available` where not even "…" does, as measured on `main`.
+  /// The text's width in `available`, to a whole pixel: its own, or what's
+  /// left of it cut with "…" where it doesn't fit, or all of `available`
+  /// where not even "…" does.
   private func textWidth(available: CGFloat) -> CGFloat {
     let full = label.intrinsicContentSize.width
     guard full > available else { return full }
@@ -724,8 +725,9 @@ final class PageHeaderHostView: NSControl {
   }
 
   /// Where it goes in `slot`, the arrangement's room for it, on the
-  /// header's pixels: the text and its padding, centred, as SwiftUI sized
-  /// the padded text in the room it was offered. Also where its text goes.
+  /// header's pixels: the text and its padding, centred in the room, so the
+  /// rounded background hugs the text (migrate-window-to-appkit D11). Also
+  /// where its text goes.
   func frame(in slot: CGRect, header: NSView) -> CGRect {
     let padding = ToolbarArrangement.hostPadding
     let width = textWidth(available: slot.width - 2 * padding)
@@ -744,8 +746,7 @@ final class PageHeaderHostView: NSControl {
   /// with `animated`.
   func place(_ frame: CGRect, animated: Bool) {
     let label = textFrame.offsetBy(dx: -frame.minX, dy: -frame.minY)
-    // No room, no text, as SwiftUI drew none: a text field draws its whole
-    // text in no width.
+    // No room, no text: a text field draws its whole text in no width.
     self.label.isHidden = label.width <= 0
     if animated {
       animator().frame = frame
@@ -821,6 +822,6 @@ final class PageHeaderHostView: NSControl {
   }
 
   /// None of its own: a right click goes on to the header, whose menu it
-  /// is, and which VoiceOver lists it in, as on `main`.
+  /// is, and which VoiceOver lists it in (migrate-window-to-appkit D11).
   override func menu(for event: NSEvent) -> NSMenu? { nil }
 }

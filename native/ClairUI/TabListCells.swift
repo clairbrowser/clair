@@ -125,7 +125,7 @@ final class TabCell: TabListTitleCell {
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any (tab-names spec).
     var rename: RowRename?
-    weak var actions: (any SidebarActions)?
+    weak var actions: (any WindowActions)?
 
     /// What the row reads: the tab's custom name, or its title.
     var shownTitle: String { tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title }
@@ -283,7 +283,8 @@ final class SpeakerButtonView: IconButtonView {
   override func layout() {
     super.layout()
     // The crossed-out speaker is half a point shorter than its size, which is
-    // in whole points, and SwiftUI centres it so.
+    // in whole points, so it's moved half a point to sit as the plain
+    // speaker does.
     image.frame = bounds.offsetBy(dx: 0, dy: isMuted == true ? 0.5 : 0)
   }
 
@@ -368,7 +369,7 @@ final class PinCell: TabListTitleCell {
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any.
     var rename: RowRename?
-    weak var actions: (any SidebarActions)?
+    weak var actions: (any WindowActions)?
   }
 
   private var content: Content?
@@ -599,7 +600,7 @@ final class BoundaryCell: TabListCell {
     let isHighlighted: Bool
     /// The Space header's menu, as in Arc (add-tab-folders D10), or nil.
     let menuItems: [MenuBuilder.Entry]?
-    weak var actions: (any SidebarActions)?
+    weak var actions: (any WindowActions)?
   }
 
   private var content: Content?

@@ -9,7 +9,7 @@ import Testing
 @testable import ClairUI
 
 /// What each key does in the command bar's field (migrate-window-to-appkit
-/// D13, `brief-command-bar-find.md` 4.2, as measured on `main`).
+/// D13, `brief-command-bar-find.md` 4.2).
 @MainActor
 struct CommandBarKeyTests {
   private func action(
@@ -29,8 +29,7 @@ struct CommandBarKeyTests {
     #expect(action(#selector(NSResponder.moveDown(_:)), arrow: 1, isRepeat: true) == .moveSelection(1))
   }
 
-  /// Ctrl+N and Ctrl+P aren't arrows: the field editor has them, as on
-  /// `main`.
+  /// Ctrl+N and Ctrl+P aren't arrows: the field editor has them.
   @Test func ctrlNAndPEditTheText() {
     #expect(action(#selector(NSResponder.moveDown(_:)), .control) == .pass)
     #expect(action(#selector(NSResponder.moveUp(_:)), .control) == .pass)
@@ -47,7 +46,7 @@ struct CommandBarKeyTests {
     #expect(action(newline, .shift) == .submit(newTab: true))
     #expect(action(newline, .command) == .submit(newTab: true))
     #expect(action(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), .option) == .submit(newTab: false))
-    // Ctrl+Return did nothing on `main`.
+    // Ctrl+Return does nothing.
     #expect(action(#selector(NSResponder.insertLineBreak(_:)), .control) == .nothing)
     // A held Return submits once.
     #expect(action(newline, isRepeat: true) == .nothing)
@@ -325,7 +324,7 @@ struct CommandBarPanelTests {
     row.mouseDown(with: try mouse(.leftMouseDown, in: row))
     row.mouseUp(with: try mouse(.leftMouseUp, in: row))
     #expect(session?.opened.first?.suggestionID == 2)
-    // A click opens in the current tab whatever its modifiers, as on `main`.
+    // A click opens in the current tab whatever its modifiers.
     #expect(session?.opened.first?.disposition == .currentTab)
     #expect(model == nil)
   }

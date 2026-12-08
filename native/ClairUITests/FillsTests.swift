@@ -8,8 +8,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The fills' `NSColor`s against the SwiftUI colours the sidebar drew
-/// before it was AppKit (migrate-sidebar-to-appkit D16).
+/// The fills' `NSColor`s, each against the same colour built with SwiftUI's
+/// `Color` (migrate-sidebar-to-appkit D16).
 @MainActor
 struct FillsTests {
   struct Mode: CustomTestStringConvertible {
@@ -48,8 +48,7 @@ struct FillsTests {
 
   @Test(arguments: modes) func sidebarFills(_ mode: Mode) throws {
     for flag in [false, true] {
-      // What SwiftUI's form of the field's fill was, before the Site Control
-      // Center, its last user, was AppKit.
+      // The field's fill.
       try expectSame(
         SidebarFill.fieldColor(hovered: flag),
         mode.scheme == .dark ? Color.white.opacity(flag ? 0.2 : 0.15) : Color.black.opacity(flag ? 0.09 : 0.045), mode)

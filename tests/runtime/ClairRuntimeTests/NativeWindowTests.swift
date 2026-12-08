@@ -105,8 +105,7 @@ extension Browser {
   }
 
   /// Whether the sidebar is in the window, shown or revealed, rather than
-  /// moved out of it. XCUITest's isHittable can't see into the sidebar's
-  /// SwiftUI content, so this goes by its frame.
+  /// moved out of it, by its frame rather than XCUITest's isHittable.
   var isSidebarInWindow: Bool {
     guard sidebar.exists else { return false }
     let frame = sidebar.frame

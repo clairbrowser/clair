@@ -73,8 +73,8 @@ class IconButtonView: NSControl {
   /// "Expand Peek into a tab" under its "Expand" (D15).
   var accessibilityText: String?
   var onClick: () -> Void = {}
-  /// Whether clicks pass through the button, as SwiftUI's
-  /// `allowsHitTesting(false)`, while it looks as it does.
+  /// Whether clicks pass through the button to what's behind it, while it
+  /// looks as it does.
   var ignoresClicks = false
 
   private let chrome = CALayer()
@@ -279,7 +279,8 @@ class IconButtonView: NSControl {
     isEnabled && !ignoresClicks && super.hitTest(point) != nil ? self : nil
   }
 
-  /// A click acts in a window that isn't key too, as a SwiftUI button's.
+  /// A click acts in a window that isn't key too, so one click is enough
+  /// in a window in the background.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
@@ -330,8 +331,7 @@ class IconButtonView: NSControl {
 
   /// The button itself, wherever on it. A control's default asks its cell,
   /// and this one has none, so it answered nothing: VoiceOver and XCUITest,
-  /// which ask what's under a point, then missed the button. While the
-  /// sidebar was a SwiftUI hosting view, that view answered for it.
+  /// which ask what's under a point, then missed the button.
   nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
 
   /// The button's own frame: a control's default is a point larger each side.
@@ -389,8 +389,9 @@ final class IconMenuButtonView: IconButtonView {
   private func openMenu() {
     guard let menu = makeMenu(), let window else { return }
     menu.update()
-    // Where the first item's corner goes, as a SwiftUI menu's: as far out of
-    // the button's leading edge as the menu's room around its items.
+    // Where the first item's corner goes: as far out of the button's leading
+    // edge as the menu's room around its items, so the items line up with
+    // the button.
     let below = bounds.maxY + Self.menuGap + Self.menuPadding
     let above = -Self.menuGap + Self.menuPadding - menu.size.height
     let bottom = window.convertPoint(toScreen: convert(NSPoint(x: 0, y: below), to: nil)).y - menu.size.height

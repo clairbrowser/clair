@@ -16,7 +16,7 @@ final class SpacePagerView: NSView {
   static let slideResponse: CGFloat = 0.08
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false {
     didSet { if isSidebarHovered != oldValue { page?.isSidebarHovered = isSidebarHovered } }
@@ -34,7 +34,7 @@ final class SpacePagerView: NSView {
   private var endTimer: Timer?
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     super.init(frame: .zero)
@@ -192,7 +192,7 @@ final class SpacePageView: NSView {
   private let model: BrowserWindowModel
   /// The Space sliding out, or nil for the window's.
   private let slide: (space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem])?
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private(set) var header: SpaceHeaderView?
   private let list: TabListTable.Coordinator
   private let scroll: TabListScrollView
@@ -204,7 +204,7 @@ final class SpacePageView: NSView {
   }
 
   /// The window's page.
-  convenience init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  convenience init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.init(model: model, slide: nil, actions: actions)
   }
 
@@ -218,7 +218,7 @@ final class SpacePageView: NSView {
   private init(
     model: BrowserWindowModel,
     slide: (space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem])?,
-    actions: (any SidebarActions)?
+    actions: (any WindowActions)?
   ) {
     self.model = model
     self.slide = slide
@@ -244,7 +244,7 @@ final class SpacePageView: NSView {
   private static func table(
     model: BrowserWindowModel,
     slide: (space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem])?,
-    actions: (any SidebarActions)?, isSidebarHovered: Bool
+    actions: (any WindowActions)?, isSidebarHovered: Bool
   ) -> TabListTable {
     if let slide {
       return TabList(

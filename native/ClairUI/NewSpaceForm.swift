@@ -71,8 +71,7 @@ final class NewSpaceFormView: ElementView {
     cancel.onClick = { [weak actions] in actions?.cancelNewSpace() }
     cancel.textColor = .secondaryLabelColor
     create.textColor = .white
-    // Off, SwiftUI draws the accent colour grey, as measured, in Light and
-    // Dark Mode.
+    // Off, a translucent grey, the same in Light and Dark Mode.
     create.fill = (.controlAccentColor, NSColor(white: 0.49, alpha: 0.157))
     nameField.onChange = { [weak model] name in model?.newSpaceForm?.name = name }
     nameField.onSubmit = { [weak self] in self?.createSpace() }
@@ -215,7 +214,7 @@ final class NewSpaceFormView: ElementView {
 
   override func isAccessibilityFocused() -> Bool { holdsKeyboard }
 
-  /// Where its content is, as SwiftUI reports a stack.
+  /// Where its content is, not its room.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
     let content = solidFrames.reduce(NSRect.null) { $0.union($1) }
@@ -223,7 +222,7 @@ final class NewSpaceFormView: ElementView {
   }
 }
 
-/// A symbol's description as SwiftUI reads it out: "Add" for "add".
+/// A symbol's description with a capital, for VoiceOver: "Add" for "add".
 private func capitalisingFirst(_ text: String) -> String {
   text.prefix(1).localizedUppercase + text.dropFirst()
 }
@@ -266,7 +265,7 @@ private final class FormRowView: NSView {
 }
 
 /// A symbol in the secondary grey, centred in its frame, read as an image
-/// named as SwiftUI names it.
+/// named by the system's description of the symbol, with a capital.
 private final class SymbolElement: ElementView {
   private let symbol = SymbolView()
   private let size: CGFloat
@@ -279,7 +278,7 @@ private final class SymbolElement: ElementView {
     addSubview(symbol)
   }
 
-  /// The symbol's width, as SwiftUI lays it out.
+  /// The symbol's width as it's laid out: its alignment rectangle's.
   var glyphWidth: CGFloat { symbol.image?.alignmentRect.width ?? 0 }
 
   override func layout() {
@@ -292,8 +291,7 @@ private final class SymbolElement: ElementView {
     needsLayout = true
   }
 
-  /// A square of the symbol's point size in the middle, as SwiftUI gives
-  /// an image.
+  /// A square of the symbol's point size in the middle.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
     let rect = NSRect(x: bounds.midX - size / 2, y: bounds.midY - size / 2, width: size, height: size)
@@ -389,8 +387,8 @@ private final class NewSpaceIconButton: ElementView {
     if event.charactersIgnoringModifiers == " " { beginEditing() } else { interpretKeyEvents([event]) }
   }
 
-  // A SwiftUI button: drawn at three quarters while pressed, it acts on the
-  // click that brings the window forward too.
+  // A button: drawn at three quarters while pressed, it acts on the click
+  // that brings the window forward too, as the sidebar's other buttons do.
   override var mouseDownCanMoveWindow: Bool { false }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -415,8 +413,8 @@ private final class NewSpaceIconButton: ElementView {
   }
 }
 
-/// A dashed square where an icon goes, with SwiftUI's continuous corners,
-/// its dashes starting where SwiftUI's do.
+/// A dashed square where an icon goes, with continuous corners, its dashes
+/// starting where `ContinuousRoundedRect`'s path starts.
 final class DashedSquareView: NSView {
   private let path: (CGRect) -> CGPath
   private let dash: [CGFloat]
@@ -493,9 +491,9 @@ private final class NewSpaceNameField: FocusingField, NSTextFieldDelegate {
 }
 
 /// One of the form's two buttons at its bottom: a label across the form's
-/// width, on a fill or not. As a SwiftUI button, the whole of it is drawn at
-/// three quarters while pressed; while off, its fill turns grey and its text
-/// is drawn at half, each on its own.
+/// width, on a fill or not. The whole of it is drawn at three quarters while
+/// pressed; while off, its fill turns grey and its text is drawn at half,
+/// each on its own.
 private final class FormButton: ElementView {
   var onClick: () -> Void = {}
   var isEnabled = true {
@@ -593,7 +591,7 @@ private final class FormButton: ElementView {
 
 /// Text on more than one line, centred, as wide as its widest line. Given
 /// too little height, it keeps the lines that fit and ends the last with
-/// "…", as SwiftUI cuts a `Text`.
+/// "…".
 final class CentredText: ElementView {
   private let text: NSAttributedString
   private let font: NSFont
@@ -727,9 +725,9 @@ final class NewSpaceIllustration: NSView {
     CATransaction.commit()
   }
 
-  /// A card's emoji at 16 pt, in a bitmap the card's size, centred as SwiftUI
-  /// centres it: on the line of the system font, which is shorter than the
-  /// emoji font's, half a point higher, as measured.
+  /// A card's emoji at 16 pt, in a bitmap the card's size, centred on the
+  /// line of the system font, which is shorter than the emoji font's, and
+  /// half a point higher.
   private static func image(of emoji: String, scale: CGFloat) -> CGImage? {
     let font = NSFont.systemFont(ofSize: 16)
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: emoji, attributes: [.font: font]))
@@ -751,7 +749,7 @@ final class NewSpaceIllustration: NSView {
     return context.makeImage()
   }
 
-  /// How much higher than its line's box SwiftUI draws the emoji.
+  /// How much higher than its line's box the emoji is drawn.
   private static let baselineRaise: CGFloat = 0.5
 }
 

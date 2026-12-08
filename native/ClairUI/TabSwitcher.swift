@@ -355,16 +355,16 @@ final class TabSwitcherContentView: ElementView {
   }
 
   /// The panel's shape in the view: its size, in the middle of the window,
-  /// which is on whole points, as SwiftUI placed it in its hosting view, on
-  /// the window's pixels.
+  /// which is on whole points, on the window's pixels.
   private(set) var contentFrame = CGRect.zero
 
   override func layout() {
     super.layout()
-    // SwiftUI put each view on the window's nearest pixel from where it was
-    // laid out, not from where the view around it was drawn
-    // (migrate-sidebar-to-appkit D19): the cards and what's in them are laid
-    // out from the panel's unrounded corner.
+    // Each view goes on the window's nearest pixel from where it was laid
+    // out, not from where the view around it was drawn
+    // (migrate-sidebar-to-appkit D19, migrate-window-to-appkit D15): the
+    // cards and what's in them are laid out from the panel's unrounded
+    // corner.
     let size = SwitcherLayout.panelSize(cards: cardViews.count)
     let origin = CGPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2)
     contentFrame = onPixels(CGRect(origin: origin, size: size))
@@ -469,8 +469,8 @@ final class TabSwitcherCardView: ElementView {
     }
   }
 
-  /// Where the card was laid out, from its frame's corner: SwiftUI put what
-  /// it holds on whole pixels from there.
+  /// Where the card was laid out, from its frame's corner: what it holds is
+  /// put on whole pixels from there.
   private var layoutOffset = CGPoint.zero
 
   /// Gives the card `frame` on the window's pixels, and lays it out from
@@ -494,7 +494,8 @@ final class TabSwitcherCardView: ElementView {
     border.frame = preview.frame
     // The favicons and the title, 6 pt apart, in the middle of the room
     // under the preview, the title truncated to what's left. The title's own
-    // width is unrounded, as SwiftUI laid it out.
+    // width is unrounded: a quarter point less cuts a letter more
+    // (migrate-window-to-appkit D15).
     let room = CGRect(
       x: inset + offset.x, y: inset + size.height + offset.y, width: size.width,
       height: SwitcherLayout.highlightHeight - size.height - 2 * inset)
@@ -530,11 +531,9 @@ final class TabSwitcherCardView: ElementView {
     }
   }
 
-  /// What the card draws, as SwiftUI gave it for the card's frame: the
-  /// preview and the favicons where they're drawn, the title where it was
-  /// laid out, before it's put on whole pixels, and the highlight while
-  /// selected. (SwiftUI's reached past a split's card too, by its pages'
-  /// previews before they were clipped.)
+  /// What the card draws, for VoiceOver and the runtime tests: the preview
+  /// and the favicons where they're drawn, the title where it was laid out,
+  /// before it's put on whole pixels, and the highlight while selected.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
     var drawn = preview.frame
@@ -547,8 +546,8 @@ final class TabSwitcherCardView: ElementView {
   /// The title's room in the label, as laid out.
   private var titleBounds: CGRect?
 
-  /// An icon's size in the label: a favicon's, or the globe's own, as SwiftUI
-  /// laid the symbol out at its size.
+  /// An icon's size in the label: a favicon's, or the globe symbol's own at
+  /// its size.
   private static func size(of icon: PageIconView) -> CGSize {
     switch icon.icon {
     case .globe: icon.contentSize
@@ -642,7 +641,7 @@ final class SwitcherPreviewView: NSView {
   private var layoutOffset = CGPoint.zero
 
   /// Gives the preview `frame` on the window's pixels, and lays its pages out
-  /// from `frame`, as SwiftUI did.
+  /// from `frame`, as the card lays out what it holds.
   func place(at frame: CGRect) {
     self.frame = superview?.onPixels(frame) ?? frame
     layoutOffset = CGPoint(x: frame.minX - self.frame.minX, y: frame.minY - self.frame.minY)
@@ -657,20 +656,20 @@ final class SwitcherPreviewView: NSView {
     }
   }
 
-  /// The pages' frames, as SwiftUI's row laid them out: the page that needs
+  /// The pages' frames (migrate-window-to-appkit D15): the page that needs
   /// the most room first, each in turn is offered an even share of the room
   /// left, none if there's none; a page with a preview takes the width its
   /// preview has at the room's height if that's more. The row, `gap` apart,
   /// sits in the middle of `bounds`, which it can overflow. A split's two
   /// previews, each wider than half the card, so show their inner halves, and
-  /// a page with no preview beside one that takes all the room gets none, as
-  /// on `main`. `aspects` are the previews' widths over their heights, nil
-  /// for a page with none.
+  /// a page with no preview beside one that takes all the room gets none.
+  /// `aspects` are the previews' widths over their heights, nil for a page
+  /// with none.
   static func pageFrames(aspects: [CGFloat?], in bounds: CGRect) -> [CGRect] {
     guard !aspects.isEmpty else { return [] }
     let needs = aspects.map { aspect in aspect.map { bounds.height * $0 } ?? 0 }
-    // Measured with SwiftUI: a preview's page took its room before a blank
-    // one's, whichever came first.
+    // A preview's page takes its room before a blank one's, whichever comes
+    // first.
     let order = needs.indices.sorted { needs[$0] > needs[$1] || (needs[$0] == needs[$1] && $0 < $1) }
     var room = bounds.width - CGFloat(aspects.count - 1) * gap
     var widths = [CGFloat](repeating: 0, count: aspects.count)
@@ -689,9 +688,9 @@ final class SwitcherPreviewView: NSView {
   /// One page: its preview, or a blank page with the favicon.
   final class Page: NSView {
     private let image = CALayer()
-    /// The favicon while there's no preview: a layer scales it as SwiftUI did,
-    /// where drawing it smooths its edges differently
-    /// (migrate-sidebar-to-appkit D20).
+    /// The favicon while there's no preview: a layer scales it, which keeps
+    /// its edges sharper than drawing it would (migrate-sidebar-to-appkit
+    /// D20).
     private let favicon = CALayer()
     /// The globe, for a page without a favicon.
     let icon = PageIconView()
@@ -749,8 +748,8 @@ final class SwitcherPreviewView: NSView {
       }
     }
 
-    /// The preview's width over its height, in its pixels, as SwiftUI read
-    /// it, or nil without one.
+    /// The preview's width over its height, in its pixels, or nil without
+    /// one.
     var aspect: CGFloat? {
       guard let preview else { return nil }
       if let pixels = preview.representations.first, pixels.pixelsWide > 0, pixels.pixelsHigh > 0 {

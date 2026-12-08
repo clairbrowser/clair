@@ -123,8 +123,8 @@ struct DownloadsListTests {
     #expect(!elements(in: list).contains { $0.accessibilityValue() as? String == "No recent downloads" })
   }
 
-  /// Heights measured on `main`, macOS 27.2: 88 with a finished download,
-  /// 39 more for each further one, and a bar's 22 more.
+  /// Heights on macOS 27.2: 88 with a finished download, 39 more for each
+  /// further one, and a bar's 22 more.
   @Test func itsHeightFollowsTheDownloads() {
     show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10)])
     #expect(controller.preferredContentSize.height == 88)
@@ -238,8 +238,8 @@ struct DownloadsListTests {
     #expect(w.browser.commands.last == "open chrome://downloads/ \(OpenDisposition.newForegroundTab.rawValue)")
   }
 
-  /// One element per row, as SwiftUI combined it on `main`: a progress
-  /// indicator with its bar, a button with a control, and text otherwise.
+  /// One element per row: a progress indicator with its bar, a button with a
+  /// control, and text otherwise.
   @Test func eachRowIsOneElement() throws {
     show([
       FakeDownload(id: "run", fileName: "run.txt", received: 100_000, total: 200_000),

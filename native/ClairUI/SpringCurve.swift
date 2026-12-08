@@ -5,11 +5,11 @@
 import CoreGraphics
 import Foundation
 
-/// A damped spring of mass 1, given as SwiftUI's `Spring` is, by its response
-/// and damping ratio, with the closed forms of its motion
-/// (migrate-window-to-appkit D8). It answers what SwiftUI's `Spring` answers
-/// for `value`, `velocity` and `settlingDuration`, without SwiftUI. It isn't
-/// named `Spring`, which would shadow SwiftUI's in the files that import it.
+/// A damped spring of mass 1, given by its response (the period it would
+/// swing with undamped) and its damping ratio, with the closed forms of its
+/// motion when it's under-, critically or over-damped
+/// (migrate-window-to-appkit D8): its `value` and `velocity` at a time, and
+/// its `settlingDuration`.
 ///
 /// The motion starts at 0 and goes to `target`, at `initialVelocity`.
 struct SpringCurve: Equatable {
@@ -18,7 +18,7 @@ struct SpringCurve: Equatable {
   /// 1 is critically damped; less bounces, more creeps.
   let dampingRatio: Double
   /// How long it takes to come within 0.001 of a target 1 away and stay
-  /// there, from rest, as SwiftUI's `settlingDuration`.
+  /// there, from rest.
   let settlingDuration: TimeInterval
 
   /// The undamped angular frequency, ω₀ = 2π / response.
@@ -83,14 +83,14 @@ struct SpringCurve: Equatable {
 
   /// An under-damped spring's envelope reaches 0.001 at ln((ζω₀ + 1) / 0.001)
   /// / ζω₀. A spring that doesn't bounce settles at the first tenth of a
-  /// second at which it's within 0.001 of its target, as SwiftUI's does.
+  /// second at which it's within 0.001 of its target.
   private static func settling(omega: Double, zeta: Double) -> TimeInterval {
     if zeta < 1 {
       let a = zeta * omega
       return log((a + 1) / 0.001) / a
     }
-    // Added up a tenth at a time, as SwiftUI does: 0.8 s comes out as
-    // 0.7999999999999999.
+    // Added up a tenth at a time, so 0.8 s comes out as 0.7999999999999999,
+    // the value the tests pin.
     var time = 0.1
     while abs(motion(omega: omega, zeta: zeta, target: 1, velocity: 0, time: time).value - 1) >= 0.001 {
       time += 0.1

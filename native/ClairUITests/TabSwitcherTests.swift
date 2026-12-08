@@ -563,11 +563,10 @@ struct TabSwitcherContentTests {
     #expect(split.title.isHidden)
   }
 
-  /// The pages as SwiftUI's row laid them out, measured with SwiftUI for
-  /// these previews: each is offered an even share of what's left and takes
-  /// its preview's width at the card's height if that's more; the row, 1 pt
-  /// apart, overflows the card evenly.
-  @Test func thePagesAreLaidOutAsSwiftUIsRow() {
+  /// The pages for these previews: each is offered an even share of what's
+  /// left and takes its preview's width at the card's height if that's more;
+  /// the row, 1 pt apart, overflows the card evenly.
+  @Test func thePagesShareTheCard() {
     let room = CGRect(origin: .zero, size: SwitcherLayout.previewSize)
     func frames(_ aspects: [CGFloat?]) -> [[Double]] {
       SwitcherPreviewView.pageFrames(aspects: aspects, in: room).map {

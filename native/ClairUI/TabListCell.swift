@@ -238,7 +238,7 @@ final class PillView: NSView {
   /// A shadow of its own, in place of the active row's.
   private var customShadow: (color: NSColor, radius: CGFloat, y: CGFloat)?
 
-  /// Casts a shadow `radius` across and `y` down, as SwiftUI's `shadow`.
+  /// Casts a shadow `radius` across and `y` down.
   func shadow(color: NSColor, radius: CGFloat, y: CGFloat) {
     customShadow = (color, radius, y)
     updateColors()
@@ -309,8 +309,9 @@ final class PillView: NSView {
   }
 }
 
-/// A rounded fill that fades from one colour to the next, as SwiftUI's
-/// hover fills do with `sidebarHoverFade`.
+/// A rounded fill that fades from one colour to the next over
+/// `IconButtonView.hoverFade`, as the icon buttons' hover does, for the
+/// window's other hover fills.
 final class FadingFillView: NSView {
   private let fill = CALayer()
   private var color: NSColor?
@@ -363,14 +364,16 @@ final class FadingFillView: NSView {
 }
 
 extension NSView {
-  /// `value` on a whole pixel, as SwiftUI places views.
+  /// `value` on a whole pixel, so an edge or a glyph placed there stays on
+  /// the pixel grid.
   func pixel(_ value: CGFloat) -> CGFloat {
     let scale = window?.backingScaleFactor ?? 2
     return (value * scale).rounded() / scale
   }
 
   /// `rect`, in the view's flipped coordinates, with its edges on the
-  /// window's pixels, as SwiftUI places views (`FavoriteTileView.onPixel`).
+  /// window's pixels, so they stay sharp (`FavoriteTileView.onPixel`,
+  /// migrate-window-to-appkit D5).
   func onPixels(_ rect: CGRect) -> CGRect {
     let scale = window?.backingScaleFactor ?? 2
     let corner = convert(NSPoint.zero, to: nil)

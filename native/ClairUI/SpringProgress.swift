@@ -4,18 +4,19 @@
 
 import AppKit
 
-/// A value that goes from where it is to another with SwiftUI's `.snappy`
-/// spring, a frame at a time, for a view that lays itself out by it.
+/// A value that goes from where it is to another with a quick spring that
+/// barely overshoots, a frame at a time, for a view that lays itself out by
+/// it.
 @MainActor
 final class SpringProgress: NSObject {
-  /// `.snappy`'s length by default, 0.25 s, with its bounce of 0.15.
+  /// The spring's length by default, 0.25 s, with a bounce of 0.15.
   static let duration: CGFloat = 0.25
   static let damping: CGFloat = 1 - 0.15
   /// When the spring counts as at rest, in lengths.
   static let settled: CGFloat = 2.5
 
   private(set) var value: CGFloat = 0
-  /// The spring's length, as `.snappy(duration:)` takes it.
+  /// The spring's length: its response, the period it would have undamped.
   let duration: CGFloat
   private weak var view: NSView?
   private let onChange: () -> Void

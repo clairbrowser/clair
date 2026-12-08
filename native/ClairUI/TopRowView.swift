@@ -62,7 +62,7 @@ final class TopRowView: TitleBarAreaView {
   }
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
 
   private let hideSidebar = IconButtonView(
     glyph: .symbol("sidebar.left", size: Metrics.IconButton.glyphSize, weight: .medium),
@@ -86,7 +86,7 @@ final class TopRowView: TitleBarAreaView {
   private var controls = WindowControlsMetrics.macOS27
   private var showsNavigation = true
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     super.init(frame: .zero)

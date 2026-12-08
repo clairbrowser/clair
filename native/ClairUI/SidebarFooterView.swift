@@ -18,7 +18,7 @@ final class SidebarFooterView: NSView {
   static let switcherGap: CGFloat = 2
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private let downloads = DownloadsButtonView()
   private let switcher: SpaceSwitcherView
   private let plus = IconMenuButtonView(
@@ -38,7 +38,7 @@ final class SidebarFooterView: NSView {
   /// The controls' frames changed, in the footer's coordinates.
   var onControlFrames: ([AnchorControl: CGRect]) -> Void = { _ in }
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     switcher = SpaceSwitcherView(actions: actions)
@@ -161,7 +161,7 @@ final class SidebarFooterView: NSView {
     var plusX = bounds.width - Self.inset - size
     if showsSwitcher {
       // Between the buttons. A strip too long for that room pushes the plus
-      // button out past the sidebar's edge, as SwiftUI's stack did.
+      // button out past the sidebar's edge.
       let room = CGRect(x: Self.inset + size, y: 0, width: plusX - Self.inset - size, height: bounds.height)
       let strip = switcher.layOut(in: room, of: self)
       plusX = max(plusX, strip.maxX + Self.switcherGap)

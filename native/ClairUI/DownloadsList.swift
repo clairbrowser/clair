@@ -79,9 +79,9 @@ enum DownloadsLogic {
 /// window. A new one each time it opens.
 final class DownloadsListViewController: NSViewController {
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     super.init(nibName: nil, bundle: nil)
@@ -104,8 +104,8 @@ final class DownloadsListViewController: NSViewController {
     self.view = view
   }
 
-  /// With Full Keyboard Access, the first control has the keyboard, as in
-  /// SwiftUI's popover: the window gives it as it becomes key, or the view
+  /// With Full Keyboard Access, the first control has the keyboard, so Tab
+  /// starts from it: the window gives it as it becomes key, or the view
   /// takes it as it appears.
   override func viewWillAppear() {
     super.viewWillAppear()
@@ -126,7 +126,7 @@ final class DownloadsListView: NSView {
   static let spacing: CGFloat = 8
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private let stack = NSStackView()
   private let empty = StackLabel(
     String(
@@ -145,7 +145,7 @@ final class DownloadsListView: NSView {
   var onSizeChange: (CGSize) -> Void = { _ in }
   private(set) var contentSize = CGSize(width: DownloadsListView.width, height: 0)
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: 0))
@@ -233,29 +233,29 @@ final class DownloadsListView: NSView {
     onSizeChange(size)
   }
 
-  /// Gives the keyboard to the first control, as SwiftUI did, while Full
-  /// Keyboard Access is on.
+  /// Gives the keyboard to the first control while Full Keyboard Access is
+  /// on, so the keyboard can work the popover from the start.
   func focusFirstControl(initially: Bool) {
     (rows.lazy.compactMap(\.firstControl).first ?? showAll).takeFocusAsPopoverOpens(initially: initially)
   }
 }
 
 /// A download: its icon, its name, its status and its bar, and what can be
-/// done with it at the trailing end. VoiceOver reads it as one element, as
-/// SwiftUI combined it. A click on it, away from its buttons, opens a
-/// download that's done.
+/// done with it at the trailing end. VoiceOver reads it as one element
+/// (migrate-window-to-appkit D5). A click on it, away from its buttons, opens
+/// a download that's done.
 final class DownloadRowView: NSView {
   static let spacing: CGFloat = 8
   static let textSpacing: CGFloat = 2
 
   let downloadID: String
-  weak var actions: (any SidebarActions)?
+  weak var actions: (any WindowActions)?
 
   private let row = NSStackView()
   private let icon = SymbolImageView()
   private let column = NSStackView()
   private let name = StackLabel(font: .systemFont(ofSize: NSFont.systemFontSize), color: .labelColor)
-  /// SwiftUI's caption: 10 pt.
+  /// The caption's size, 10 pt.
   private let status = StatusLabel(font: .systemFont(ofSize: 10), color: .secondaryLabelColor)
   private let bar = NSProgressIndicator()
   /// The room between the text and the controls, which grows.
@@ -307,8 +307,8 @@ final class DownloadRowView: NSView {
     for view in [name, status, bar] as [NSView] { column.addArrangedSubview(view) }
     barWidth = bar.widthAnchor.constraint(equalTo: column.widthAnchor)
     barWidth?.isActive = true
-    // SwiftUI's spacer, with 8 pt each side of it: it takes the room the
-    // text leaves, but none from a bar, which fills the text's room.
+    // A spacer, with 8 pt each side of it: it takes the room the text
+    // leaves, but none from a bar, which fills the text's room.
     let noGap = gap.widthAnchor.constraint(equalToConstant: 0)
     noGap.priority = .init(2)
     NSLayoutConstraint.activate([
@@ -416,8 +416,8 @@ final class DownloadRowView: NSView {
       ?? .zero
   }
 
-  /// What SwiftUI called a symbol button: the symbol's own name, from its
-  /// first letter up.
+  /// What VoiceOver calls a symbol button: the symbol's own name, with its
+  /// first letter capitalized.
   private static func spokenName(of symbol: String) -> String? {
     guard let name = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.accessibilityDescription,
       let first = name.first
@@ -468,7 +468,8 @@ final class DownloadRowView: NSView {
 
   // MARK: Accessibility
 
-  /// The parts SwiftUI joined: the name, the status, and the buttons' names.
+  /// The parts VoiceOver reads, joined: the name, the status, and the
+  /// buttons' names.
   private var spokenParts: [String] {
     var parts = [fileName, statusText]
     switch control {
@@ -485,8 +486,8 @@ final class DownloadRowView: NSView {
   override func accessibilityChildren() -> [Any]? { [] }
   nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
 
-  /// As SwiftUI combined it: a progress indicator while it shows a bar, a
-  /// button while it has a control, and text otherwise.
+  /// A progress indicator while it shows a bar, a button while it has a
+  /// control, and text otherwise.
   override func accessibilityRole() -> NSAccessibility.Role? {
     showsProgress ? .progressIndicator : control == .none ? .staticText : .button
   }
@@ -510,8 +511,7 @@ final class DownloadRowView: NSView {
   }
 
   /// What the row's controls do, for VoiceOver, which doesn't see the
-  /// controls themselves: as SwiftUI's combined element offered its buttons'
-  /// actions.
+  /// controls themselves.
   override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
     func action(_ name: String, _ run: @escaping @MainActor () -> Void) -> NSAccessibilityCustomAction {
       NSAccessibilityCustomAction(name: name) {
@@ -566,8 +566,8 @@ final class LinkButtonView: IconButtonView {
 }
 
 /// A `TextLabel` for a stack view, which places a view by its alignment
-/// rectangle: a text field's is 2 pt in from each side, where SwiftUI's text
-/// had none.
+/// rectangle: a text field's is 2 pt in from each side, where the text needs
+/// none, so its frame is its text's own box.
 private final class StackLabel: NSView {
   let label: TextLabel
 
@@ -638,8 +638,8 @@ private final class SymbolImageView: NSView {
 }
 
 /// A row's Cancel, Retry or Show in Finder: its symbol alone, in the label's
-/// colour. Its focus ring goes round the symbol's ink, not its image's box,
-/// as SwiftUI's did: a magnifying glass's is 2 pt narrower.
+/// colour. Its focus ring goes round the symbol's ink, not its image's box
+/// (migrate-window-to-appkit D5): a magnifying glass's is 2 pt narrower.
 private final class RowButtonView: IconButtonView {
   /// The symbol it shows, whose ink the ring goes round.
   var symbol: NSImage? {
@@ -657,8 +657,8 @@ private final class RowButtonView: IconButtonView {
   override func drawFocusRingMask() { inkRect.fill() }
 }
 
-/// Text that wraps to its width, placed as SwiftUI's `Text`: its frame is the
-/// text's own box, with no margin. Its width comes from the stack it's in,
+/// Text that wraps to its width, placed as `TextLabel` places a line: its
+/// frame is the text's own box, with no margin. Its width comes from the stack it's in,
 /// and its height from that width.
 private final class StatusLabel: NSTextField {
   override class var cellClass: AnyClass? {
@@ -696,7 +696,7 @@ private final class StatusLabel: NSTextField {
   }
 
   /// The text's size, wrapped at the width it was given, its width rounded
-  /// up to a whole pixel and its height to a whole point, as SwiftUI's.
+  /// up to a whole pixel and its height to a whole point.
   override var intrinsicContentSize: NSSize {
     let scale = window?.backingScaleFactor ?? 2
     func measured(in width: CGFloat) -> NSSize {

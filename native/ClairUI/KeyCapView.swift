@@ -64,7 +64,7 @@ final class KeyCapView: NSView {
     needsLayout = true
   }
 
-  /// The colours of SwiftUI's `KeyCap`, for the appearance the key is in.
+  /// The key's colours, for the appearance it's in.
   private func updateColors() {
     let accent = OverlayStyle.accentColor
     let isDark = effectiveAppearance.isDark
@@ -89,8 +89,8 @@ final class KeyCapView: NSView {
     faceLayer.frame = face
     depthLayer.frame = face.offsetBy(dx: 0, dy: Self.depth)
     CATransaction.commit()
-    // The key's name in the middle of its face, on whole pixels: half a
-    // pixel goes back along the line, as SwiftUI placed it in the tooltip.
+    // The key's name in the middle of its face, on whole pixels, so it stays
+    // sharp: half a pixel goes back along the line.
     let text = label.intrinsicContentSize
     let placed = onPixels(
       CGRect(
@@ -102,8 +102,8 @@ final class KeyCapView: NSView {
   }
 }
 
-/// The size SwiftUI gives one line of text: its width rounded up to a whole
-/// pixel and its height to a whole point, as `TextLabel` measures it.
+/// The size of one line of text: its width rounded up to a whole pixel and
+/// its height to a whole point, as `TextLabel` measures it.
 enum TextSize {
   static func of(_ text: String, font: NSFont, scale: CGFloat = 2) -> CGSize {
     let size = NSAttributedString(string: text, attributes: [.font: font]).size()

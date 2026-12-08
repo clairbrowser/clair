@@ -14,7 +14,7 @@ enum TabMenus {
   /// pin items only where the window shows pins; or a Today split's chip's
   /// with `inSplit` (add-split-view, "The split row's menu").
   static func items(
-    tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any SidebarActions)?,
+    tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
     inSplit: Bool = false
   ) -> [MenuBuilder.Entry] {
     let tabID = tab.tabID, isMuted = tab.isMuted
@@ -55,7 +55,7 @@ enum TabMenus {
 enum FolderMenus {
   /// The folder's menu (tab-folders spec, "Folder menu").
   static func items(
-    folder: any ClairFolder, moveTargets: [any ClairSpace], actions: (any SidebarActions)?
+    folder: any ClairFolder, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let folderID = folder.folderID
     return PinsLogic.folderMenu(name: folder.name, canMoveToSpace: !moveTargets.isEmpty).map { item in

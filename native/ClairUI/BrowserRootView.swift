@@ -536,10 +536,8 @@ final class BrowserRootView: NSView {
     return super.hitTest(point)
   }
 
-  /// The toast's bottom edge above the page area's: 16 pt, and the 20 pt
-  /// that the SwiftUI toast's hosting view had below it, as measured on
-  /// `main` (migrate-window-to-appkit D15, as built). That view took the
-  /// clicks 20 pt above and below the toast too.
+  /// The toast's bottom edge above the page area's, and how far above and
+  /// below the toast its clicks reach (migrate-window-to-appkit D15).
   static let toastBottom: CGFloat = 36
   static let toastClickOutset: CGFloat = 20
 

@@ -9,8 +9,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The overlays' colours against the SwiftUI colours they replace
-/// (migrate-window-to-appkit D9).
+/// The overlays' colours, each against the same colour built with SwiftUI's
+/// `Color` (migrate-window-to-appkit D9).
 @MainActor
 struct OverlayColorTests {
   struct Mode: CustomTestStringConvertible {
@@ -23,8 +23,8 @@ struct OverlayColorTests {
     Mode(scheme: .light, appearance: .aqua), Mode(scheme: .dark, appearance: .darkAqua),
   ]
 
-  /// SwiftUI's accent in a bare process, (0, 136, 255), fixed so the cases
-  /// don't depend on the Mac's.
+  /// An accent fixed at (0, 136, 255), so the cases don't depend on the
+  /// Mac's.
   static let accent = Color(.sRGB, red: 0, green: 136 / 255, blue: 1)
   static let accentColor = NSColor(srgbRed: 0, green: 136 / 255, blue: 1, alpha: 1)
 
@@ -86,7 +86,7 @@ struct OverlayColorTests {
     }
   }
 
-  /// The brief's numbers, measured from SwiftUI on macOS 27.2.
+  /// The brief's golden numbers, for macOS 27.2.
   @Test func goldenMixes() throws {
     let light = Mode(scheme: .light, appearance: .aqua)
     let accent = Self.accentColor

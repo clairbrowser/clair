@@ -37,9 +37,9 @@ final class FavoriteTileView: ElementView {
     var isSplit: Bool { pages.count > 1 }
   }
 
-  /// The lifted tile's shadow, as SwiftUI drew `shadow(color: .black.opacity(
-  /// 0.18), radius: 3, y: 1)` in an image: its offset and blur in the image's
-  /// pixels, as measured. And the room around the tile for it.
+  /// The lifted tile's shadow, black at 18%, a 3 pt radius 1 pt down, given
+  /// as its offset and blur in the image's pixels. And the room around the
+  /// tile for it.
   static let liftedShadow: (opacity: CGFloat, blur: CGFloat, y: CGFloat) = (0.18, 6.5, 1)
   static let liftedPadding: CGFloat = 4
   /// How far the line between a split's segments stops short of the tile's
@@ -134,7 +134,7 @@ final class FavoriteTileView: ElementView {
   }
 
   /// The tile's tint, white while shown, darker under the pointer; the hover
-  /// fades as SwiftUI's did.
+  /// fades over `IconButtonView.hoverFade`, as the sidebar's other hovers do.
   private func updateFill(animated: Bool) {
     let color = PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false)
     effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -171,8 +171,7 @@ final class FavoriteTileView: ElementView {
       divider.frame = NSRect(
         x: minX, y: Self.dividerInset, width: maxX - minX, height: max(0, bounds.height - 2 * Self.dividerInset))
     }
-    // A row's badge, drawn smaller about its middle, as SwiftUI's
-    // `scaleEffect` drew it.
+    // A row's badge, drawn smaller about its middle.
     let size = Metrics.PeekBadge.size
     badge.frame = NSRect(
       x: bounds.maxX + Self.badgeInset - size, y: -Self.badgeInset, width: size, height: size)
@@ -192,10 +191,12 @@ final class FavoriteTileView: ElementView {
   }
 
   /// Where the tile was laid out before it was put on whole pixels, which
-  /// `FavoritesView` says: SwiftUI places what's inside a view from there.
+  /// `FavoritesView` says: what's inside it is placed from there, so each
+  /// piece lands on its own nearest pixel (migrate-sidebar-to-appkit D19).
   var layoutFrame: CGRect?
 
-  /// Rounds a point of the tile as SwiftUI does: the position as laid out,
+  /// Rounds a point of the tile onto the pixel grid
+  /// (migrate-sidebar-to-appkit D19): the position as laid out,
   /// from the window's top-leading corner, to the nearest pixel, half a pixel
   /// going down or to the trailing side.
   private func pixelGrid() -> (x: (CGFloat) -> CGFloat, y: (CGFloat) -> CGFloat) {
@@ -233,8 +234,8 @@ final class FavoriteTileView: ElementView {
   }
 
   /// `value`, a coordinate `offset` from the window's top-leading corner, on
-  /// the window's nearest pixel, as SwiftUI places views: half a pixel goes
-  /// up the axis.
+  /// the window's nearest pixel, so edges and glyphs stay sharp
+  /// (migrate-sidebar-to-appkit D19): half a pixel goes up the axis.
   static func onPixel(_ value: CGFloat, offset: CGFloat, scale: CGFloat) -> CGFloat {
     (((offset + value) * scale) + 0.5).rounded(.down) / scale - offset
   }
@@ -269,8 +270,7 @@ final class FavoriteTileView: ElementView {
 
   override var mouseDownCanMoveWindow: Bool { false }
 
-  /// The click that brings the window forward opens the favorite too, as
-  /// SwiftUI's tile did.
+  /// The click that brings the window forward opens the favorite too.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
@@ -336,7 +336,7 @@ final class FavoriteTileView: ElementView {
   /// it for the shadow.
   static func liftedImage(icons: [NSImage?], size: CGSize, scale: CGFloat, appearance: NSAppearance) -> NSImage {
     let padding = liftedPadding
-    // Whole pixels, as SwiftUI's image was, so it isn't scaled as it's shown.
+    // Whole pixels, so it isn't scaled as it's shown.
     let total = NSSize(
       width: ((size.width + 2 * padding) * scale).rounded(.up) / scale,
       height: ((size.height + 2 * padding) * scale).rounded(.up) / scale)

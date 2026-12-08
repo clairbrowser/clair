@@ -146,8 +146,7 @@ struct InfobarAndCrashedPageTests {
     #expect(crashed.superview == nil)
   }
 
-  /// Its message wraps in a pane too narrow for it, inside the pane, as
-  /// SwiftUI's text did.
+  /// Its message wraps in a pane too narrow for it, inside the pane.
   @Test func theMessageWrapsInANarrowPane() throws {
     let crashed = CrashedPageView(tabID: 1, actions: log)
     let window = window(for: crashed, size: CGSize(width: 200, height: 600))
@@ -234,10 +233,10 @@ struct NoticePopupViewTests {
     #expect(!view.isAccessibilityElement())
   }
 
-  /// In with SwiftUI's spring(response: 0.28, dampingFraction: 0.72), from
+  /// In with a spring of response 0.28 s and damping fraction 0.72, from
   /// a tenth of its size about its top centre and transparent; out over
   /// 0.17 s, easing in, back there (migrate-window-to-appkit D6).
-  @Test func itSpringsInAndShrinksAwayAsSwiftUIsDid() throws {
+  @Test func itSpringsInAndShrinksAway() throws {
     // The animations as they're added: a window that isn't on screen runs
     // them to their end at once.
     let bubble = NoticeBubbleView(notice: Notice(text: "110%", identifier: "clair.zoomNotice"))

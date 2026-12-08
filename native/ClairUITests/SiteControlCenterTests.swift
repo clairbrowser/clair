@@ -157,7 +157,7 @@ struct SiteControlCenterLogicTests {
 }
 
 /// Where everything in the Site Control Center goes (migrate-window-to-appkit
-/// D5), as SwiftUI laid it out on `main`.
+/// D5).
 struct SiteControlCenterLayoutTests {
   /// The popover's height for that many extensions, the + tile besides.
   @Test(arguments: [(0, 132.0, false), (3, 132.0, false), (4, 172.0, false), (31, 412.0, false), (32, 412.0, true)])
@@ -187,8 +187,8 @@ struct SiteControlCenterLayoutTests {
     #expect(layout.tileFrame(5) == CGRect(x: 59, y: 43, width: 51, height: 35))
   }
 
-  /// As SwiftUI laid it out on `main` with scrollers that always show: the
-  /// column, 17 pt wider, centred in the content.
+  /// With scrollers that always show: the column, 17 pt wider, centred in
+  /// the content.
   @Test func aScrollerThatTakesRoomWidensTheColumn() {
     let layout = SiteControlCenterLayout(tileCount: 40, scrollerWidth: 17)
     #expect(layout.headingFrame(textSize: CGSize(width: 73.5, height: 16)).minX == 1.5)

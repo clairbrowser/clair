@@ -13,8 +13,8 @@ final class NotSecureMark: ElementView {
     /// At the mark's leading edge, the mark being the symbol's box: the URL
     /// field's.
     case leading
-    /// In the middle of the mark, as SwiftUI centred an image in a larger
-    /// frame: the toolbar's 16 × 24.
+    /// In the middle of the mark, the toolbar's 16 × 24
+    /// (migrate-window-to-appkit D11).
     case centred
   }
 
@@ -41,16 +41,16 @@ final class NotSecureMark: ElementView {
   /// A press on it is its container's: the toolbar's moves the window.
   override var mouseDownCanMoveWindow: Bool { false }
 
-  /// The symbol's box, as SwiftUI lays it out: its alignment rectangle's
-  /// width.
+  /// The symbol's box: its alignment rectangle's width, by which a symbol is
+  /// centred (`SymbolView.place(in:)`).
   var size: CGSize {
     guard let image = symbol.image else { return .zero }
     return CGSize(width: image.alignmentRect.width, height: image.size.height)
   }
 
   /// Where the symbol is drawn: its alignment rectangle at the box's leading
-  /// edge or in its middle, as SwiftUI draws an image, which for this symbol
-  /// is half a point in from the image's own edge.
+  /// edge or in its middle, which for this symbol is half a point in from
+  /// the image's own edge.
   private var drawnFrame: CGRect {
     guard let image = symbol.image else { return .zero }
     let alignment = image.alignmentRect
@@ -75,9 +75,9 @@ final class NotSecureMark: ElementView {
     needsLayout = true
   }
 
-  /// The frame SwiftUI reported for this symbol, as measured: the image's
-  /// box, 1 pt in at its top and bottom and half a point in at its trailing
-  /// side. VoiceOver outlines it, and the probe hovers its middle.
+  /// The image's box, 1 pt in at its top and bottom and half a point in at
+  /// its trailing side, around the lock's ink. VoiceOver outlines it, and the
+  /// probe hovers its middle.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
     let drawn = drawnFrame
