@@ -49,8 +49,7 @@ A few macOS jobs run on a third-party provider's hosted Macs, alongside GitHub's
 |---|---|---|
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
 | Merge gate: lint, engine check | Linux | Every pull request, merge group and push to `main` |
-| Merge gate: script tests | Third-party hosted Mac (GitHub's for a fork's pull request) | The same, unless documentation-only |
-| Merge gate: native build and tests | Hosted Mac | The same, unless documentation-only |
+| Merge gate: script tests, native build and tests | Hosted Mac, 2 jobs | The same, unless documentation-only |
 | Engine smoke test | Third-party hosted Mac | Each engine build, before the engine is published |
 | Patch check | Hosted Mac | A pull request that changes the engine, until its engine is published |
 | Quality checks: the runtime suite | Hosted Mac, 3 jobs | The merge queue, after the gate's macOS jobs pass |
