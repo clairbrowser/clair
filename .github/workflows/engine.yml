@@ -376,9 +376,6 @@ jobs:
     name: Smoke test
     needs: [engine, upload]
     if: ${{ needs.engine.outputs.published == 'false' }}
-    # GetMac's runner is for this repository's own branches. A fork's pull
-    # request would run on GitHub's runner instead; none starts this workflow
-    # today (workflow_dispatch, and release.yml's workflow_call).
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 5
     env:
