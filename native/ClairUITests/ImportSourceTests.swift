@@ -140,6 +140,14 @@ struct ChromiumFamilyTests {
     #expect(arc.profiles().map(\.key) == ["Default", "Profile 6"])
   }
 
+  /// Only Arc hides that name: Chrome and Dia read `Local State` hiding none.
+  @Test func onlyArcHidesItsOwnProfile() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let userData = fixture.applicationSupport.appending(path: "Arc/User Data")
+    #expect(ChromiumLocalState(userData: userData).keys == ["Default", "Profile 6", "Profile 7"])
+  }
+
   @Test func diaRowsNameTheProfilesSharingData() {
     #expect(ChromiumFamilySource.diaProfileNames("Profile 2 (sharing data with 3)") == ["Profile 2", "Profile 3"])
     #expect(ChromiumFamilySource.diaProfileNames("Work (sharing data with Home)") == ["Work", "Home"])
