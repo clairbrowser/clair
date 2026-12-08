@@ -98,6 +98,11 @@ jobs:
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 60
+    # run.sh deletes Clair's data and keychain item for the current user, so it
+    # runs only on a GitHub-hosted runner unless told that's fine. GetMac's
+    # Macs register as self-hosted, but each job gets a fresh one, so it is.
+    env:
+      CLAIR_RUNTIME_DELETE_MY_DATA: "1"
     strategy:
       fail-fast: false
       matrix:
