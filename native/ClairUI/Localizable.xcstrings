@@ -7768,7 +7768,7 @@
       }
     },
     "Click" : {
-      "comment" : "A mouse click, which VoiceOver reads on the new tab page after the Option key: Option-click a link.",
+      "comment" : "A mouse click, which VoiceOver reads on the new tab page after a modifier key: Option-click or Shift-click a link.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19748,6 +19748,9 @@
         }
       }
     },
+    "Open Link in Peek" : {
+      "comment" : "New tab page: what Shift-clicking a link does, which opens it in a Peek, a preview over the page."
+    },
     "Open Link in Split View" : {
       "comment" : "New tab page: what Option-clicking a link does, which opens it beside the page in a split view.",
       "localizations" : {
@@ -27220,83 +27223,6 @@
         }
       }
     },
-    "Switch to a Recent Tab" : {
-      "comment" : "New tab page: what Control-Tab does, which opens the switcher of recently used tabs.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu kürzlich verwendetem Tab wechseln"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar a una pestaña reciente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basculer vers un onglet récent"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passa a una scheda recente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近使ったタブに切り替え"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최근 탭으로 전환"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Overschakelen naar een recent tabblad"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przełącz na ostatnio używaną kartę"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mudar para uma guia recente"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переключиться на недавнюю вкладку"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到最近使用的标签页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至最近使用的分頁"
-          }
-        }
-      }
-    },
     "Switch to your “%@” Profile?" : {
       "comment" : "Title of the dialog that confirms a Space's new profile. The placeholder is the profile's name.",
       "localizations" : {
@@ -27370,83 +27296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要切換至「%@」設定檔嗎？"
-          }
-        }
-      }
-    },
-    "Tab" : {
-      "comment" : "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabulatortaste"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabulador"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab"
           }
         }
       }

@@ -1,0 +1,3 @@
+kind: Changed
+body: A link opened in the background, such as with Cmd-click, now opens at the bottom of the tab list rather than the top, so links opened one after another stay in order.
+time: 2026-12-08T06:53:11.000000-05:00

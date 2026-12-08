@@ -894,36 +894,13 @@ final class TabListTests: NativeWindowTestCase {
     let selected = await Harness.wait(for: 15) { try await browser.visibility(of: tabs[2]) == "visible" }
     XCTAssertTrue(selected, "Clicking a row didn't select its tab")
 
-    // A link Cmd-clicked in that tab opens at the top, in the background.
-    try await tabs[2].navigate(to: url("link.html"))
-    // A real click: Chromium opens a scripted click's background tab in the
-    // foreground, so a page can't open tabs behind the user.
-    let center =
-      try await tabs[2].evaluate(
-        "(() => { const r = document.getElementById('link').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"
-      ) as? [Double] ?? [0, 0]
-    for type in ["mousePressed", "mouseReleased"] {
-      // Modifier 4 is Meta, the Command key.
-      try await tabs[2].send(
-        "Input.dispatchMouseEvent",
-        ["type": type, "x": center[0], "y": center[1], "button": "left", "clickCount": 1, "modifiers": 4])
-    }
-    let opened = await browser.waitForTabs { $0.count == count + 1 }
-    try require(opened, "The Cmd-clicked link opened no tab")
-    let linked = try await browser.pageTargets().first { $0.url.hasSuffix("?linked") }
-    let rowsNow = browser.tabRows
-    XCTAssertEqual(rowsNow.first?.label, "Clair runtime test page", "The new tab isn't first")
-    XCTAssertNotNil(linked, "No tab shows the linked page")
-    let stillActive = try await browser.visibility(of: tabs[2])
-    XCTAssertEqual(stillActive, "visible", "The link's tab didn't stay active")
-
     // Closing with the row's button.
     let row = browser.tabRows[1]
     row.hover()
     let close = browser.element("clair.tabClose", in: row)
     try require(close.waitForExistence(timeout: 10), "Hovering a row shows no close button")
     close.click()
-    let closed = await browser.waitForTabs { $0.count == count }
+    let closed = await browser.waitForTabs { $0.count == count - 1 }
     XCTAssertTrue(closed, "The close button didn't close the tab")
 
     // Dragging the third row above the first makes it tab 1.
@@ -936,6 +913,40 @@ final class TabListTests: NativeWindowTestCase {
     let first = browser.tabRows.first
     let isFirstSelected = await Harness.wait(for: 15) { first?.isSelected == true }
     XCTAssertTrue(isFirstSelected, "Cmd+1 didn't select the tab dragged to the top")
+  }
+
+  /// sidebar, "Links opened in the background": links Cmd-clicked in a tab open at the
+  /// bottom of the list, in the order they were clicked, and the tab stays
+  /// active.
+  func testLinksOpenedInTheBackgroundGoToTheBottom() async throws {
+    let browser = try await startBrowser()
+    var tabs: [DevToolsSession] = []
+    for index in 1...2 {
+      tabs.append(try await browser.open(url("index.html?\(index)")))
+    }
+    let links = try await browser.open(url("link.html"))
+    defer {
+      tabs.forEach { $0.close() }
+      links.close()
+    }
+    browser.ui.activate()
+    let listed = await browser.waitForTabs { $0.first == "Clair link page" && $0.count >= 3 }
+    try require(listed, "The page of links isn't first: \(browser.tabTitles)")
+    try XCTUnwrap(browser.tabRow("Clair link page")).click()
+    let selected = await Harness.wait(for: 15) { try await browser.visibility(of: links) == "visible" }
+    try require(selected, "Clicking the row didn't select the page of links")
+
+    // Real clicks, with CDP's modifier bits (4 is Meta, the Command key):
+    // Chromium opens a scripted click's background tab in the foreground.
+    try await links.click("first", modifiers: 4)
+    let first = await browser.waitForTabs { $0.last == "Counter First" }
+    try require(first, "The Cmd-clicked link isn't last: \(browser.tabTitles)")
+    try await links.click("second", modifiers: 4)
+    let second = await browser.waitForTabs { $0.suffix(2) == ["Counter First", "Counter Second"] }
+    XCTAssertTrue(second, "The second Cmd-clicked link isn't last, after the first: \(browser.tabTitles)")
+    XCTAssertEqual(browser.tabTitles.first, "Clair link page", "A link opened in the background moved the page")
+    let stillActive = try await browser.visibility(of: links)
+    XCTAssertEqual(stillActive, "visible", "The links' tab didn't stay active")
   }
 }
 

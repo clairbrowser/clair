@@ -30,26 +30,26 @@ In a regular profile's native window, a new tab page SHALL show Clair's logo, th
 - **THEN** the logo changes to that mode's logo without the page being reloaded
 
 ### Requirement: The shortcuts listed
-The list SHALL hold four rows in this order, each a label with its keys, every key drawn as its own key cap: "Open Location Bar" with ⌘ and L; "Switch to a Recent Tab" with ⌃ and Tab; "Copy Page URL" with ⇧, ⌘ and C; "Open Link in Split View" with ⌥ and Click. The labels, and the words Tab and Click that VoiceOver reads, SHALL be in Clair's language. The list SHALL be the same in every window and Space.
+The list SHALL hold four rows in this order, each a label with its keys, every key drawn as its own key cap: "Open Location Bar" with ⌘ and L; "Copy Page URL" with ⇧, ⌘ and C; "Open Link in Split View" with ⌥ and Click; "Open Link in Peek" with ⇧ and Click. The labels, and the word Click that VoiceOver reads, SHALL be in Clair's language. The list SHALL be the same in every window and Space.
 
 #### Scenario: The four rows
 - **WHEN** a window shows a new tab page large enough for the list
-- **THEN** it lists Open Location Bar ⌘ L, Switch to a Recent Tab ⌃ Tab, Copy Page URL ⇧ ⌘ C and Open Link in Split View ⌥ Click, top to bottom, with each key in its own key cap and every cap the same size
+- **THEN** it lists Open Location Bar ⌘ L, Copy Page URL ⇧ ⌘ C, Open Link in Split View ⌥ Click and Open Link in Peek ⇧ Click, top to bottom, with each key in its own key cap and every cap the same size
 
 #### Scenario: A shortcut does what its row says
 - **WHEN** a window shows a page and the user presses the keys of the "Copy Page URL" row
 - **THEN** the page's address is copied
 
 ### Requirement: Key caps of one size
-Every key cap SHALL be the same size, so the rows' caps line up in columns from the list's trailing edge. The modifiers, Tab and Click SHALL be drawn as symbols, Tab as an arrow to a line and Click as a pointer with rays, and L and C as letters, all in the same colour.
+Every key cap SHALL be the same size, so the rows' caps line up in columns from the list's trailing edge. The modifiers and Click SHALL be drawn as symbols, Click as a pointer with rays, and L and C as letters, all in the same colour.
 
 #### Scenario: The caps line up
 - **WHEN** a window shows a new tab page large enough for the list
-- **THEN** the last cap of each row is the same width and ends at the same edge, and so is the one before it, the ⌃ cap of "Switch to a Recent Tab" lining up with the ⌘ cap of "Open Location Bar"
+- **THEN** the last cap of each row is the same width and ends at the same edge, and so is the one before it, the ⌥ cap of "Open Link in Split View" lining up with the ⌘ cap of "Open Location Bar"
 
-#### Scenario: Tab and Click as symbols
+#### Scenario: Click as a symbol
 - **WHEN** a window shows the list
-- **THEN** the Tab cap shows an arrow to a line and the Click cap a pointer with rays, each in a cap as wide as the L cap, with no word in either
+- **THEN** the Click cap shows a pointer with rays, in a cap as wide as the L cap, with no word in it
 
 ### Requirement: The logo and shortcuts are not controls
 The logo and the rows SHALL NOT react to the pointer or take the keyboard: a click on them SHALL do what a click on a blank part of the page does, a split's pane included. VoiceOver SHALL read each row as its label with its keys, and SHALL skip the logo.

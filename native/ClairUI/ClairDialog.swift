@@ -609,7 +609,7 @@ private struct DialogKeyCap: View {
     let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
     if role == .cancel, isFilled {
       Text(label)
-        .font(.system(size: 12, weight: .bold))
+        .font(.system(size: 12, weight: .medium))
         .foregroundStyle(Color.white)
         .padding(.horizontal, 6)
         .frame(height: 20)
@@ -617,7 +617,7 @@ private struct DialogKeyCap: View {
         .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
     } else if role == .cancel {
       Text(label)
-        .font(.system(size: 12, weight: .bold))
+        .font(.system(size: 12, weight: .medium))
         .foregroundStyle(
           colorScheme == .dark ? Color.white.mix(with: .accentColor, by: 0.12).opacity(0.85) : Color.black.opacity(0.55)
         )

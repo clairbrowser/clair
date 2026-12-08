@@ -114,6 +114,10 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // tags. MarkPlaceholder() runs before the tab joins a strip.
   static void MarkPlaceholder(content::WebContents* contents);
   static bool IsPlaceholder(content::WebContents* contents);
+  // A link opened in the background, as with Cmd-click: it joins the bottom
+  // of its Space's list instead of the top. Runs before the tab joins a
+  // strip.
+  static void MarkAtBottom(content::WebContents* contents);
 
   explicit ClairSpaceTabs(Profile* profile);
   ClairSpaceTabs(const ClairSpaceTabs&) = delete;

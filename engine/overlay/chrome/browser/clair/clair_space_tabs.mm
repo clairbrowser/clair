@@ -78,8 +78,13 @@ const void* const kSpaceTagKey = &kSpaceTagKey;
 const void* const kSpaceTabsKey = &kSpaceTabsKey;
 const void* const kPlaceholderKey = &kPlaceholderKey;
 
+const void* const kAtBottomKey = &kAtBottomKey;
+
 // share-tabs-across-windows D2: marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
+
+// Marks a link opened in the background until it joins its Space's list.
+struct AtBottomMark : public base::SupportsUserData::Data {};
 
 // A tab's Space, kept on its WebContents so it follows the tab between
 // windows and comes back with it from a session.
@@ -795,6 +800,13 @@ bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
   return contents && contents->GetUserData(kPlaceholderKey);
 }
 
+// static
+void ClairSpaceTabs::MarkAtBottom(content::WebContents* contents) {
+  if (contents) {
+    contents->SetUserData(kAtBottomKey, std::make_unique<AtBottomMark>());
+  }
+}
+
 ClairSpaceTabs::ClairSpaceTabs(Profile* profile) : profile_(profile) {
   if (profile->IsOffTheRecord()) {
     static int next_private_space = 1;
@@ -1157,6 +1169,8 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
     return;
   }
   content::WebContents* contents = tab->GetContents();
+  const bool at_bottom = contents->GetUserData(kAtBottomKey) != nullptr;
+  contents->RemoveUserData(kAtBottomKey);
   Remove(tab);
   ClairBrowserWindow* window = WindowFor(model);
   // share-tabs-across-windows D2: a placeholder, marked before it joined the
@@ -1216,6 +1230,9 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
         break;
       }
     }
+  } else if (at_bottom) {
+    // A link opened in the background goes to the bottom.
+    at = list.size();
   } else if (index > 0) {
     // Directly after the nearest tab before it in the strip that belongs to
     // the same Space, which keeps a Peek being expanded below its parent.
