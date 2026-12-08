@@ -2,15 +2,16 @@
 
 ## Why
 
-The Help menu offers only Chromium's "Clair Help", which opens a help page Clair doesn't have, and nothing that points people to where they can actually help: translating Clair in Crowdin, or reporting a problem on GitHub. The Tabs menu sits at the far right, just before Window, away from Spaces, the menu it belongs with.
+The Help menu offers only Chromium's "Clair Help", which opens a help page Clair doesn't have, and nothing that points people to Clair's website or to where they can actually help: translating Clair in Crowdin, or reporting a problem on GitHub. The Tabs menu sits at the far right, just before Window, away from Spaces, the menu it belongs with.
 
 ## What Changes
 
 - **Tabs moves after Spaces.** The menu bar reads Clair, File, Edit, View, Spaces, Tabs, History, Bookmarks, Extensions, Window, Help. Its items stay as they are.
 - **Help › Clair Help goes**, with its shortcut, Shift+Cmd+/. The Help menu keeps the search field macOS adds to it.
+- **Help › Visit Website**, first, opens `https://clairbrowser.com/`, Clair's website.
 - **Help › Improve Translation** opens `https://crowdin.com/project/clairbrowser`, Clair's Crowdin project.
 - **Help › Send Feedback** opens `https://github.com/clairbrowser/clair/issues/new/choose`, the repository's issue templates.
-- Both open in a new tab of the most recently active browser window, or a new window if none is open, and work without a window.
+- All three open in a new tab of the most recently active browser window, or a new window if none is open, and work without a window.
 
 **Out of scope:**
 - A help page or documentation of Clair's own.

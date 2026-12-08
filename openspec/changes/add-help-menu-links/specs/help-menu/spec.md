@@ -2,16 +2,16 @@
 
 ## Purpose
 
-The menu bar's Help menu points people to where they can help Clair: translating it in Crowdin and sending feedback on GitHub, in place of Chromium's help page.
+The menu bar's Help menu points people to Clair's website and to where they can help Clair: translating it in Crowdin and sending feedback on GitHub, in place of Chromium's help page.
 
 ## ADDED Requirements
 
 ### Requirement: Help menu items
-The menu bar's Help menu SHALL offer Improve Translation, then Send Feedback, beside the search field macOS adds to it. It SHALL offer nothing else.
+The menu bar's Help menu SHALL offer Visit Website, then Improve Translation, then Send Feedback, beside the search field macOS adds to it. It SHALL offer nothing else.
 
 #### Scenario: The items
 - **WHEN** the user opens the Help menu
-- **THEN** it offers Improve Translation and Send Feedback, in that order
+- **THEN** it offers Visit Website, Improve Translation and Send Feedback, in that order
 
 ### Requirement: Chromium's help item is gone
 The Help menu SHALL have no Clair Help item, Chromium's link to its help page, and its shortcut, Shift+Cmd+/, SHALL NOT open that page.
@@ -23,6 +23,17 @@ The Help menu SHALL have no Clair Help item, Chromium's link to its help page, a
 #### Scenario: The shortcut
 - **WHEN** the user presses Shift+Cmd+/ in a browser window
 - **THEN** no help page opens
+
+### Requirement: Visit Website
+Help › Visit Website SHALL open `https://clairbrowser.com/` in a new foreground tab of the most recently active browser window, or in a new browser window when none is open. It SHALL be enabled whether or not a browser window is open.
+
+#### Scenario: With a window
+- **WHEN** a browser window is open and the user chooses Help › Visit Website
+- **THEN** the window shows `https://clairbrowser.com/` in a new tab
+
+#### Scenario: Without a window
+- **WHEN** no browser window is open and the user chooses Help › Visit Website
+- **THEN** a new browser window opens on `https://clairbrowser.com/`
 
 ### Requirement: Improve Translation
 Help › Improve Translation SHALL open `https://crowdin.com/project/clairbrowser` in a new foreground tab of the most recently active browser window, or in a new browser window when none is open. It SHALL be enabled whether or not a browser window is open.

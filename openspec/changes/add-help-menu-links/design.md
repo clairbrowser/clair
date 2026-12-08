@@ -11,7 +11,7 @@ Outside Google Chrome's branding, Chromium's Help menu holds one item, "Clair He
 **Goals:**
 - Tabs right after Spaces.
 - No Clair Help, and no shortcut that opens Chromium's help page.
-- Improve Translation and Send Feedback in the Help menu, opening Clair's Crowdin project and GitHub's issue chooser.
+- Visit Website, Improve Translation and Send Feedback in the Help menu, opening Clair's website, its Crowdin project and GitHub's issue chooser.
 
 **Non-Goals:**
 - Chromium's `chrome://help` links outside the menu bar.
@@ -29,8 +29,8 @@ Outside Google Chrome's branding, Chromium's Help menu holds one item, "Clair He
 
 *Alternatives:* adding the command to `ClairIsRemovedCommand()`, which hides the item and clears its key: rejected, as a hidden item stays in the menu, and the command list is for features the native window doesn't host. Removing the item from `ClairUI`: rejected to keep one place that removes Chromium's items. A patch to `BuildHelpMenu()`: rejected, as the overlay hook does the same without a patch to rebase.
 
-### D3. A `HelpMenu` in `ClairUI` adds the two links
-`HelpMenu` appends Improve Translation and Send Feedback to `NSApp.helpMenu`, once, each with its own target and an action that calls `ClairHost.open(_:)`. That opens the URL in a new foreground tab of the most recently active browser window, or a new window if none is open (as the About window's links do), so the items are always enabled and need no window. The URLs are constants on `HelpMenu`. The items carry tags from a base of Clair's own, clear of Chromium's command IDs and the other menus', so a test can find them.
+### D3. A `HelpMenu` in `ClairUI` adds the three links
+`HelpMenu` appends Visit Website, Improve Translation and Send Feedback to `NSApp.helpMenu`, once, each with its own target and an action that calls `ClairHost.open(_:)`. That opens the URL in a new foreground tab of the most recently active browser window, or a new window if none is open (as the About window's links do), so the items are always enabled and need no window. The URLs are constants on `HelpMenu`. The items carry tags from a base of Clair's own, clear of Chromium's command IDs and the other menus', so a test can find them.
 
 If `NSApp.helpMenu` is nil, `NativeLayer` logs an error and adds nothing.
 
