@@ -12,12 +12,37 @@ import AppKit
 /// Arc (migrate-sidebar-to-appkit D19).
 final class FavoritesBoxView: ElementView {
   /// The box as drawn, 8 pt below the URL field and 30 pt above the Space
-  /// name's centre, as in Arc.
-  static let height: CGFloat = 94
+  /// name's centre, as in Arc. It grows when its title and message need
+  /// more lines than English's, in a longer language or a narrow sidebar.
+  static let minimumHeight: CGFloat = 94
   static let topInset: CGFloat = 8
   static let bottomInset: CGFloat = 11.5
-  /// The room the box takes in the sidebar, with its insets.
-  static var sectionHeight: CGFloat { topInset + height + bottomInset }
+  /// The room under the message when the box grows: English's two lines
+  /// leave Arc's 94 pt at the default width.
+  static let bottomPadding: CGFloat = 11
+  static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+  static let messageFont = NSFont.systemFont(ofSize: 12)
+
+  /// The box's height `width` wide: Arc's, or as tall as its title and
+  /// message need on all their lines.
+  static func height(width: CGFloat) -> CGFloat {
+    let room = max(0, width - 2 * horizontalPadding)
+    let needed =
+      starTop + starSize + titleGap + textHeight(title, font: titleFont, width: room) + messageGap
+      + textHeight(message, font: messageFont, width: room) + bottomPadding
+    return max(minimumHeight, (needed * 2).rounded(.up) / 2)
+  }
+
+  /// The room the box takes in the sidebar `width` wide, with its insets.
+  static func sectionHeight(width: CGFloat) -> CGFloat { topInset + height(width: width) + bottomInset }
+
+  /// The height of `string` wrapped in `width`, as `CentredText` measures it.
+  private static func textHeight(_ string: String, font: NSFont, width: CGFloat) -> CGFloat {
+    let height = NSAttributedString(string: string, attributes: [.font: font]).boundingRect(
+      with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]
+    ).height
+    return (height * 2).rounded(.up) / 2
+  }
   /// How far above the drop zone a drag still counts as over it, as in
   /// Arc, so the zone is targeted the moment it opens
   /// (migrate-sidebar-to-appkit D13).
@@ -64,9 +89,10 @@ final class FavoritesBoxView: ElementView {
   private let contents = ContentsView()
   private let starCircle = CircleView()
   private let star = StarElement()
-  private let titleLabel = TextLabel(FavoritesBoxView.title, font: .systemFont(ofSize: 13, weight: .semibold), color: .labelColor)
+  private let titleText = CentredText(
+    FavoritesBoxView.title, font: FavoritesBoxView.titleFont, color: .labelColor, maxWidth: .greatestFiniteMagnitude)
   private let messageText = CentredText(
-    FavoritesBoxView.message, font: .systemFont(ofSize: 12), color: .secondaryLabelColor,
+    FavoritesBoxView.message, font: FavoritesBoxView.messageFont, color: .secondaryLabelColor,
     maxWidth: .greatestFiniteMagnitude)
   private let dismiss: IconButtonView?
 
@@ -91,7 +117,7 @@ final class FavoritesBoxView: ElementView {
     fill.cornerCurve = .continuous
     layer?.addSublayer(fill)
     contents.wantsLayer = true
-    for view in [starCircle, star, titleLabel, messageText] as [NSView] { contents.addSubview(view) }
+    for view in [starCircle, star, titleText, messageText] as [NSView] { contents.addSubview(view) }
     addSubview(contents)
     addSubview(border)
     if let dismiss { addSubview(dismiss) }
@@ -146,14 +172,12 @@ final class FavoritesBoxView: ElementView {
     starCircle.frame = starFrame
     star.frame = starFrame
     let room = max(0, bounds.width - 2 * Self.horizontalPadding)
-    let titleSize = titleLabel.intrinsicContentSize
-    let titleWidth = min(titleSize.width, room)
-    titleLabel.frame = NSRect(
-      x: pixel((bounds.width - titleWidth) / 2), y: starFrame.maxY + Self.titleGap, width: titleWidth,
+    // On as many lines as they need: the box is as tall as they are.
+    let titleSize = titleText.fittingSize(in: room)
+    titleText.frame = NSRect(
+      x: pixel((bounds.width - titleSize.width) / 2), y: starFrame.maxY + Self.titleGap, width: titleSize.width,
       height: titleSize.height)
-    // In a narrow sidebar the message has room for two lines, and SwiftUI
-    // cut it there.
-    let messageTop = titleLabel.frame.maxY + Self.messageGap
+    let messageTop = titleText.frame.maxY + Self.messageGap
     let messageSize = messageText.fittingSize(in: room, height: bounds.height - messageTop)
     messageText.frame = NSRect(
       x: pixel((bounds.width - messageSize.width) / 2), y: messageTop, width: messageSize.width,

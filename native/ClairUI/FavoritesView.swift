@@ -49,7 +49,8 @@ final class FavoritesView: NSView, NSDraggingSource {
       switch self {
       case .grid(let count, let slot):
         FavoritesLayout(count: count + (slot == nil ? 0 : 1), width: width).height
-      case .hint, .dropZone(isOpen: true): FavoritesBoxView.sectionHeight
+      case .hint, .dropZone(isOpen: true):
+        FavoritesBoxView.sectionHeight(width: max(0, width - 2 * FavoritesLayout.inset))
       case .none, .dropZone(isOpen: false): 0
       }
     }
@@ -268,7 +269,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     }
     box?.frame = NSRect(
       x: FavoritesLayout.inset, y: top + FavoritesBoxView.topInset, width: max(0, width - 2 * FavoritesLayout.inset),
-      height: FavoritesBoxView.height)
+      height: FavoritesBoxView.height(width: max(0, width - 2 * FavoritesLayout.inset)))
   }
 
   override func setFrameSize(_ newSize: NSSize) {
