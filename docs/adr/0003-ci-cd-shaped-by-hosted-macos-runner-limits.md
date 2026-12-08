@@ -48,7 +48,7 @@ Jobs that open windows run on GitHub's `xcode-27` runner, and the other hosted m
 | Work | Runs on | Started by |
 |---|---|---|
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
-| Merge gate: lint, engine check | Linux | Every pull request, merge group and push to `main` |
+| Merge gate: lint, engine check | Linux | Every pull request and merge group |
 | Merge gate: script tests | Third-party hosted Mac | The same, unless documentation-only |
 | Merge gate: native build and tests | GitHub-hosted Mac | The same, unless documentation-only |
 | Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published |

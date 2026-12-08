@@ -127,6 +127,17 @@ Every pull request, and every merge group in `main`'s merge queue, SHALL run a m
 - **WHEN** a pull request is added to `main`'s merge queue
 - **THEN** the merge gate runs on its merge group's commit, and the queue merges it only if the gate passes there
 
+### Requirement: Pushes to main run no merge gate
+A push to `main` SHALL NOT run the merge gate. A commit that came through the merge queue passed it as its merge group; one pushed past `main`'s ruleset, such as the release commit pushed with the release deploy key or an admin's merge that bypasses the queue, has not passed it.
+
+#### Scenario: Merge queue lands a pull request
+- **WHEN** the merge queue merges a merge group whose merge gate passed, pushing its commit to `main`
+- **THEN** no merge gate job runs for that push
+
+#### Scenario: Release commit
+- **WHEN** a release pushes its release commit to `main` with the deploy key
+- **THEN** no merge gate job runs for that push, and the commit's files have not passed the merge gate
+
 ### Requirement: Patch check for engine changes
 A pull request that changes the engine key SHALL also run a patch check on a hosted runner, unless `chromium-engine-<key>` for its head commit's key is published when the run starts. It applies both patch series, the overlay and domain substitution to the pinned source, without compiling. It SHALL try every patch in Clair's series and fail naming each one that does not apply. Such a pull request SHALL NOT merge until its engine is published and its patch check, if it ran, has passed.
 
@@ -342,10 +353,10 @@ One job of the merge gate SHALL pass only when each other job of the gate passed
 - **THEN** the merge gate fails, and the merge group doesn't merge
 
 ### Requirement: Documentation-only changes use no Mac in the merge gate
-A pull request, merge group or push to `main` that changes only documentation (`openspec/`, `docs/`, `.changes/` and Markdown files at the repository root) SHALL run no merge gate job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
+A pull request or merge group that changes only documentation (`openspec/`, `docs/`, `.changes/` and Markdown files at the repository root) SHALL run no merge gate job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
 
 #### Scenario: Documentation-only pull request
-- **WHEN** a pull request, a merge group or a push to `main` changes only files under `openspec/` and `docs/`
+- **WHEN** a pull request or a merge group changes only files under `openspec/` and `docs/`
 - **THEN** no job of the merge gate runs on macOS, the OpenSpec validation and the Changie check run, and the merge gate passes only when every job that ran passed
 
 #### Scenario: Documentation with code
