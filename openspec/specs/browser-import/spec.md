@@ -33,7 +33,7 @@ The first step SHALL be titled "Import from your old browser", with the message 
 - **THEN** the dialog shows Arc's second step
 
 ### Requirement: Which sources show
-Arc, Dia and Chrome SHALL show only while their app is installed, whatever data an uninstalled one left. Then Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari SHALL always show. A source with nothing Clair can read SHALL NOT show.
+Arc, Dia and Chrome SHALL show only while their app is installed, even if an uninstalled one left its data on this Mac. Then Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari SHALL always show. A source with nothing Clair can read SHALL NOT show.
 
 #### Scenario: Arc never used
 - **WHEN** Arc is installed but has never been opened, and Dia and Chrome aren't on this Mac
