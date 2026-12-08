@@ -6,11 +6,15 @@
    },
    "Profile 6": {
     "name": "Work"
+   },
+   "Profile 7": {
+    "name": "__ARC_SYSTEM_PROFILE"
    }
   },
   "profiles_order": [
    "Default",
-   "Profile 6"
+   "Profile 6",
+   "Profile 7"
   ]
  }
 }

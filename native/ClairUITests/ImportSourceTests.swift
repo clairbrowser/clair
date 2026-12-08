@@ -130,12 +130,22 @@ struct ImportPresenceTests {
 // MARK: Chromium-family profiles (design D7, D10, D13)
 
 struct ChromiumFamilyTests {
+  /// The fixture's `Local State` also lists Arc's own "Profile 7",
+  /// `__ARC_SYSTEM_PROFILE`, which doesn't show.
   @Test func profilesComeFromLocalStateInItsOrder() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let arc = ChromiumFamilySource(.arc, environment: fixture.environment())
     #expect(arc.profiles().map(\.name) == ["Your Arc", "Work"])
     #expect(arc.profiles().map(\.key) == ["Default", "Profile 6"])
+  }
+
+  /// Only Arc hides that name: Chrome and Dia read `Local State` hiding none.
+  @Test func onlyArcHidesItsOwnProfile() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let userData = fixture.applicationSupport.appending(path: "Arc/User Data")
+    #expect(ChromiumLocalState(userData: userData).keys == ["Default", "Profile 6", "Profile 7"])
   }
 
   @Test func diaRowsNameTheProfilesSharingData() {

@@ -27,10 +27,15 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
   /// Whether macOS protects the browser's data from other apps, so the user
   /// allows Clair to read it through an open panel first (design D15).
   var isProtected = false
+  /// Names of profiles the browser keeps for itself, which hold nothing of
+  /// the user's and don't show.
+  var hiddenProfileNames: Set<String> = []
 
   static let arc = ChromiumFamilyDescriptor(
     id: "arc", name: "Arc", bundleID: "company.thebrowser.Browser", userDataPath: "Arc/User Data",
-    sidebar: .arc(path: "Arc/StorableSidebar.json", routingPath: "Arc/StorableLinkRouting.json"))
+    sidebar: .arc(path: "Arc/StorableSidebar.json", routingPath: "Arc/StorableLinkRouting.json"),
+    // Arc's own profile, beside the user's: no Space uses it.
+    hiddenProfileNames: ["__ARC_SYSTEM_PROFILE"])
   static let dia = ChromiumFamilyDescriptor(
     id: "dia", name: "Dia", bundleID: "company.thebrowser.dia", userDataPath: "Dia/User Data",
     sidebar: .dia(keychainService: "Dia Safe Storage"))
@@ -92,7 +97,7 @@ nonisolated struct ChromiumFamilySource: ImportSource {
     }
   }
 
-  var localState: ChromiumLocalState { ChromiumLocalState(userData: userData) }
+  var localState: ChromiumLocalState { ChromiumLocalState(userData: userData, hiding: descriptor.hiddenProfileNames) }
 
   var accessFolder: URL? { descriptor.isProtected && environment.asksForAccess ? userData : nil }
 
@@ -243,13 +248,13 @@ nonisolated struct ImportSidebar: Sendable {
 }
 
 /// `Local State`'s profiles: their folder names and display names, in
-/// Chromium's order.
+/// Chromium's order, without the ones named in `hiding`.
 nonisolated struct ChromiumLocalState {
   let profiles: [(key: String, name: String)]
 
   var keys: [String] { profiles.map(\.key) }
 
-  init(userData: URL) {
+  init(userData: URL, hiding hiddenNames: Set<String> = []) {
     guard let data = try? Data(contentsOf: userData.appending(path: "Local State")),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let profile = json["profile"] as? [String: Any],
@@ -268,6 +273,7 @@ nonisolated struct ChromiumLocalState {
       // A profile in the cache whose folder is gone has nothing to import.
       guard FileManager.default.fileExists(atPath: userData.appending(path: key).path) else { return nil }
       let name = ((cache[key] as? [String: Any])?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? key
+      guard !hiddenNames.contains(name) else { return nil }
       return (key, name)
     }
   }

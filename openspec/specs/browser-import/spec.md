@@ -59,7 +59,7 @@ For a source whose data macOS protects from other apps, Chrome, Continue on the 
 - **THEN** it shows Chrome's user data folder and says "Select “Allow Access” to let Clair access your Google Chrome data."
 
 ### Requirement: Choosing profiles
-The second step SHALL be titled "Import from <browser>", with the message "Select the profiles you want to import.". Its left column SHALL list what the source brings, each with an icon, with no counts or options. Its right column SHALL list the source's profiles, by their names in the source, each with a checkbox, all ticked. Once the step lists profiles, its default button SHALL be disabled while none is ticked.
+The second step SHALL be titled "Import from <browser>", with the message "Select the profiles you want to import.". Its left column SHALL list what the source brings, each with an icon, with no counts or options. Its right column SHALL list the source's profiles, by their names in the source, each with a checkbox, all ticked, except Arc's own `__ARC_SYSTEM_PROFILE`. Once the step lists profiles, its default button SHALL be disabled while none is ticked.
 
 #### Scenario: Before Safari's file
 - **WHEN** Safari's second step shows before a file is chosen
@@ -76,6 +76,10 @@ The second step SHALL be titled "Import from <browser>", with the message "Selec
 #### Scenario: Dia profiles sharing data
 - **WHEN** Dia's "Profile 2" and "Profile 3" share one data folder
 - **THEN** one profile reads "Profile 2, Profile 3"
+
+#### Scenario: Arc's own profile
+- **WHEN** Arc's `Local State` lists "Your Arc", "Work" and `__ARC_SYSTEM_PROFILE`
+- **THEN** the step lists "Your Arc" and "Work" only, since Arc keeps `__ARC_SYSTEM_PROFILE` for itself, with no Space
 
 #### Scenario: None ticked
 - **WHEN** the user unticks every profile
