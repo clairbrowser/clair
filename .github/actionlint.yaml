@@ -3,3 +3,4 @@ self-hosted-runner:
   labels:
     - clair-release
     - xcode-27
+    - getmac-golden-gate-rc
