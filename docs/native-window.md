@@ -44,7 +44,7 @@ The window is being moved to AppKit one part at a time, and new window code is w
 
 ## Localization
 
-The `add-localization-support` change's `design.md` has the reasoning (D1–D15). Every piece of text `ClairUI` shows comes from one Xcode String Catalog, so a language is its translations and one entry in the project. It ships in English, French, Spanish, German, Italian, Japanese, Korean, Dutch, Polish, Russian, Simplified Chinese and Traditional Chinese. Chromium's own menus, pages and dialogs follow its own translations.
+The `add-localization-support` change's `design.md` has the reasoning (D1–D15). Every piece of text `ClairUI` shows comes from one Xcode String Catalog, so a language is its translations and one entry in the project. It ships in English, French, Spanish, German, Italian, Japanese, Korean, Dutch, Polish, Russian, Simplified Chinese, Traditional Chinese and Brazilian Portuguese. Chromium's own menus, pages and dialogs follow its own translations.
 
 - **The catalog (D1).** `native/ClairUI/Localizable.xcstrings`, with English as its source language. The `ClairUI` target compiles it into `ClairUI.framework/Resources/<language>.lproj/` (`Localizable.strings`, plus `Localizable.stringsdict` for plural forms). English strings that read as their keys aren't compiled at all: a lookup that finds nothing shows its key, which is the English. `project.xcproj` sets `LOCALIZATION_PREFERS_STRING_CATALOGS`, `SWIFT_EMIT_LOC_STRINGS` for `ClairUI` (not its tests), `STRING_CATALOG_GENERATE_SYMBOLS = NO` and `CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED`.
 - **A lookup (D2, D3, D5).** The English text is the key, ClairUI's bundle is named, and a comment tells translators where the text shows and what each placeholder is:
