@@ -163,6 +163,22 @@ struct KeyboardAfterRenameTests {
     #expect(w.model.spaceHeaderEdit == .renaming)
   }
 
+  /// A field outside the sidebar that has the keyboard as the New Space form
+  /// is cancelled, as find's may, keeps it.
+  @Test func aFieldOutsideTheSidebarKeepsTheKeyboard() async throws {
+    w.controller.beginNewSpace()
+    try await settle()
+    let other = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))
+    window.contentView?.addSubview(other)
+    defer { other.removeFromSuperview() }
+    window.makeFirstResponder(other)
+    let before = pageFocuses
+    w.controller.cancelNewSpace()
+    try await settle()
+    #expect(pageFocuses == before)
+    #expect((window.firstResponder as? NSTextView)?.delegate === other)
+  }
+
   /// The icon picker closing, and the New Space form cancelled, leave the
   /// keyboard with the window; a Space made opens the command bar instead.
   @Test func theIconPickerAndTheNewSpaceForm() async throws {

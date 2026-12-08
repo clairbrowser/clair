@@ -1340,10 +1340,12 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   /// taken it (migrate-window-to-appkit D19): otherwise AppKit leaves it with
   /// the window, and keys go nowhere. It waits a turn, for the field to leave
   /// the window and for a click that ended the edit to put the keyboard where
-  /// it goes, and then acts only while the window, or the field that was
-  /// being edited, still has it.
+  /// it goes, and then acts only while the window, or the sidebar's field
+  /// that was being edited, still has it: a field elsewhere, such as find,
+  /// keeps it.
   func returnKeyboardToPage() {
-    let edited = (window.firstResponder as? NSTextView)?.delegate
+    let editing = (window.firstResponder as? NSTextView)?.delegate as? NSView
+    let edited = editing.flatMap { $0.isDescendant(of: sidebar.view) ? $0 : nil }
     Task { @MainActor [weak self, weak edited] in
       guard let self else { return }
       let responder = self.window.firstResponder

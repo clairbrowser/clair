@@ -505,16 +505,17 @@ A page has the keyboard only while its view is the window's first responder (`Re
 
   | Then | The keyboard is with |
   |---|---|
-  | a tab's rename ended by Return, by Esc, or by a click in the list's empty area | the window |
+  | a tab's rename ended by Return or by Esc | the window |
   | a Space's rename ended by Return, by Esc, or by "Done" | the window |
   | Tab in the Space's name field | the window, with the field still open: no control in the window takes it |
-  | a new folder's name ended by Return, by Esc, or by a click in the list | the window |
+  | a new folder's name ended by Return or by Esc | the window |
+  | a click in the list's empty area while a tab's or a folder's name is edited | the field still: the list takes no keyboard, so the click doesn't end the edit (on the branch too) |
   | the Space's icon picker closed by Esc, or by a click in the list | the window |
   | the same picker closed by a click in the page | the page, by the click |
   | the New Space form cancelled by Esc, or by Cancel | the window |
   | the New Space form submitted | the command bar's field, which the new Space's new tab page opens |
 
-  So the rule covers Tab from the Space's name field, which stays open, the icon picker's closing and the New Space form's cancelling too, and not the form's submitting. The controller keeps it in one place, `returnKeyboardToPage()`, which `endRenaming` (a tab's, a pinned tab's, a split's page's and a folder's `RenameField`), `endEditingSpaceHeader` (the Space's name by Return, "Done" and Esc, and the icon picker), `cancelNewSpace` and the Space's name field's Tab call. It notes which field the window's field editor is editing, waits a turn, for the field to leave the window and for a click that ended the edit to put the keyboard where it goes, and then calls `focusPage` only while the window itself, or the field editor still editing that same field, has the keyboard. The field editor is the window's one shared text view, so another field that took the keyboard, the command bar's included, is told apart by the editor's delegate.
+  So the rule covers Tab from the Space's name field, which stays open, the icon picker's closing and the New Space form's cancelling too, and not the form's submitting. The controller keeps it in one place, `returnKeyboardToPage()`, which `endRenaming` (a tab's, a pinned tab's, a split's page's and a folder's `RenameField`), `endEditingSpaceHeader` (the Space's name by Return, "Done" and Esc, and the icon picker), `cancelNewSpace` and the Space's name field's Tab call. It notes which field in the sidebar the window's field editor is editing, if any (a field elsewhere, such as find's when Cancel is clicked in the New Space form, keeps the keyboard), waits a turn, for the field to leave the window and for a click that ended the edit to put the keyboard where it goes, and then calls `focusPage` only while the window itself, or the field editor still editing that same field, has the keyboard. The field editor is the window's one shared text view, so another field that took the keyboard, the command bar's included, is told apart by the editor's delegate.
 
 ## Risks / Trade-offs
 
