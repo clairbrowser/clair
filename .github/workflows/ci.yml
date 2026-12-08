@@ -40,7 +40,7 @@ jobs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -88,7 +88,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -97,8 +97,8 @@ jobs:
       # workflow's run steps.
       - name: Install shellcheck and actionlint
         env:
-          SHELLCHECK_VERSION: v0.11.0
-          SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+          SHELLCHECK_VERSION: v0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
           ACTIONLINT_VERSION: 1.7.12
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
@@ -116,9 +116,9 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
 
       - name: Install Changie
-        uses: miniscruff/changie-action@v3
+        uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
         with:
-          version: v1.26.0
+          version: v1.27.0
 
       # Every fragment must parse and have a known kind, or the release would
       # fail at its first step.
@@ -147,7 +147,7 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: "0"
           DO_NOT_TRACK: "1"
-        run: npx --yes @fission-ai/openspec@2.1.1 validate --all --strict --no-interactive
+        run: npx --yes @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
 
       - name: Check the appcast is well-formed
         run: |
@@ -162,7 +162,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -175,15 +175,15 @@ jobs:
       # scripts/package/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.11
       # or later (scripts/package/fetch-dmgbuild.sh).
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.15"
 
       # scripts/release/release-preflight.test.sh batches real fragments.
       - name: Install Changie
-        uses: miniscruff/changie-action@v3
+        uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
         with:
-          version: v1.26.0
+          version: v1.27.0
 
       - name: Install the DMG artwork tools
         run: python3 -m pip install --disable-pip-version-check -r resources/dmg/artwork-requirements.txt
@@ -219,7 +219,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -243,7 +243,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -301,7 +301,7 @@ jobs:
       published: ${{ steps.engine.outputs.published }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A pull request's engine is built from its branch head, not the
           # merge commit. A merge group's own commit is what will land, and
@@ -313,7 +313,7 @@ jobs:
       # The lookup script from this workflow's own commit: a pull request's
       # branch can predate it.
       - name: Check out the workflow's scripts
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: ci-scripts
           sparse-checkout: scripts/engine/engine-published.sh
@@ -379,14 +379,14 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           submodules: true
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -410,7 +410,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/engine/engine-published.sh
           sparse-checkout-cone-mode: false
@@ -498,7 +498,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts/merge-gate/merge-gate.sh
           sparse-checkout-cone-mode: false

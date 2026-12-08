@@ -78,7 +78,7 @@ create() {
   done < <(saved_paths)
   security list-keychains -d user -s "${paths[@]}"
 
-  security find-identity -v -p codesigning "$keychain" | grep -q '"Developer ID Application' ||
+  grep -q '"Developer ID Application' <<<"$(security find-identity -v -p codesigning "$keychain")" ||
     die "no Developer ID Application identity in the keychain. Check DEVELOPER_ID_CERT_P12_BASE64 and DEVELOPER_ID_CERT_PASSWORD."
 }
 

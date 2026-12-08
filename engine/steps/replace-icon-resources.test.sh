@@ -67,7 +67,7 @@ else
 fi
 
 if [[ -f "$tree/$mac_dir/Assets.car" ]] &&
-    xcrun assetutil --info "$tree/$mac_dir/Assets.car" 2>/dev/null | grep -q '"Name" : "AppIcon"'; then
+    grep -q '"Name" : "AppIcon"' <<<"$(xcrun assetutil --info "$tree/$mac_dir/Assets.car" 2>/dev/null)"; then
   check "copies the compiled Assets.car" pass
 else
   check "copies the compiled Assets.car" fail

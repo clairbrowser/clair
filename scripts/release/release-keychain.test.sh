@@ -80,7 +80,7 @@ else
   check "adds the keychain to the search list, keeping the rest in order" fail
   sed 's/^/         /' "$workdir/list"
 fi
-if ! grep -qF "$secret" "$workdir/args.log" && ! grep -v '^find-identity' "$workdir/args.log" | grep -qE ' -[pkP] '; then
+if ! grep -qF "$secret" "$workdir/args.log" && ! grep -qE ' -[pkP] ' <<<"$(grep -v '^find-identity' "$workdir/args.log")"; then
   check "no password is ever an argument" pass
 else
   check "no password is ever an argument" fail

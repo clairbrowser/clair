@@ -164,7 +164,7 @@ run_tests() {
   # XCUITest can't drive the UI without this, and asks for a password otherwise.
   # A Mac that already lets it in without one needs no sudo, and may have no
   # terminal to ask for the password, as when an agent runs the suite.
-  if ! automationmodetool 2>&1 | grep -q "DOES NOT REQUIRE user authentication"; then
+  if ! grep -q "DOES NOT REQUIRE user authentication" <<<"$(automationmodetool 2>&1)"; then
     sudo automationmodetool enable-automationmode-without-authentication
   fi
 

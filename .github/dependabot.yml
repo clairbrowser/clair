@@ -1,0 +1,36 @@
+# Upgrades the actions in .github/workflows and the Python packages in
+# resources/dmg. Each action is pinned to a commit SHA with its version in a
+# comment (uses: owner/name@<sha> # vX.Y.Z), and Dependabot updates both. Pin a
+# new action the same way.
+#
+# Every update waits out its first week, in case the release is pulled or fixed.
+# Minor and patch updates share one pull request, and each major gets its own.
+# A pull request's title becomes its squash commit, so the prefixes keep them
+# Conventional Commits.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /resources/dmg
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      dmg-minor-and-patch:
+        update-types: [minor, patch]

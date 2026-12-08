@@ -267,7 +267,7 @@ shows() {
 waits_for() {
   local waited
   for ((waited = 0; waited < $1; waited += 2)); do
-    probe "sleep 2" tree | grep -qF -- "$2" && return 0
+    grep -qF -- "$2" <<<"$(probe "sleep 2" tree)" && return 0
   done
   die "the sidebar shows no $2 after $1 s"
 }

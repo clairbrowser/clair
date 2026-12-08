@@ -82,8 +82,8 @@ check "every class a group names exists" test "${#missing[@]}" -eq 0
 
 # Only one job packages the update (run.sh's selects_update_tests).
 update_groups=$(for class in AppTests UpdateMenuTests IdleInstallTests; do
-  if classes "$one" | grep -qx "$class"; then echo 1
-  elif classes "$two" | grep -qx "$class"; then echo 2
+  if grep -qx "$class" <<<"$(classes "$one")"; then echo 1
+  elif grep -qx "$class" <<<"$(classes "$two")"; then echo 2
   else echo 3; fi
 done | sort -u | wc -l | tr -d ' ')
 check "the update classes share one group" test "$update_groups" -eq 1

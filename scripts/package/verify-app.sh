@@ -125,7 +125,7 @@ machos=0
 bad_machos=0
 while IFS= read -r -d '' file; do
   [[ -L "$file" ]] && continue
-  file -b "$file" | grep -q 'Mach-O' || continue
+  grep -q 'Mach-O' <<<"$(file -b "$file")" || continue
   machos=$((machos + 1))
   archs="$(lipo -archs "$file" 2>/dev/null)"
   if [[ "$archs" != "arm64" ]]; then

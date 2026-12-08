@@ -112,7 +112,7 @@ else
   check "adds exactly one item" fail
 fi
 
-if head -1 "$appcast" | grep -q '<?xml version="1.0" standalone="yes"?>'; then
+if grep -q '<?xml version="1.0" standalone="yes"?>' <<<"$(head -1 "$appcast")"; then
   check "leaves the XML declaration untouched" pass
 else
   check "leaves the XML declaration untouched" fail
