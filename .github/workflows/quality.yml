@@ -97,7 +97,7 @@ jobs:
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
-    timeout-minutes: 120
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

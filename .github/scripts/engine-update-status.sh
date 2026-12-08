@@ -20,7 +20,7 @@
 #   RUN_HEAD_SHA    the commit the run checked
 #   RUN_CONCLUSION  the run's conclusion
 #   PATCH_CHECK_TIMEOUT_MINUTES  the Patch check job's timeout-minutes in
-#                   ci.yml (default 120). A job that times out is reported as
+#                   ci.yml (default 60). A job that times out is reported as
 #                   cancelled, so a cancelled one that ran this long timed out.
 #
 # Everything read from the log is data: only patch paths matching the pattern
@@ -43,7 +43,7 @@ die() {
 [[ "${RUN_HEAD_SHA-}" =~ ^[0-9a-f]{40}$ ]] || die "RUN_HEAD_SHA must be a commit"
 [[ "${RUN_CONCLUSION-}" =~ ^[a-z_]*$ ]] || die "RUN_CONCLUSION is not a conclusion"
 draft_token="${DRAFT_TOKEN:-$GH_TOKEN}"
-timeout_minutes="${PATCH_CHECK_TIMEOUT_MINUTES:-120}"
+timeout_minutes="${PATCH_CHECK_TIMEOUT_MINUTES:-60}"
 [[ "$timeout_minutes" =~ ^[1-9][0-9]*$ ]] || die "PATCH_CHECK_TIMEOUT_MINUTES must be a number of minutes"
 owner="${GH_REPO%%/*}"
 
