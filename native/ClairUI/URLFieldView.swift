@@ -127,7 +127,7 @@ final class URLFieldView: NSView {
       edge: .maxY,
       wants: { [weak model] in model.map { $0.isSiteControlCenterOpen && $0.siteControlCenterPlace == .sidebar } ?? false },
       content: { [model, weak actions] in
-        SiteControlCenter.controller(model: model, actions: actions) { [weak model] in
+        SiteControlCenterViewController(model: model, actions: actions) { [weak model] in
           model?.isSiteControlCenterOpen = false
         }
       },
