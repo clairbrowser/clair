@@ -464,7 +464,7 @@ struct ClairDialogView: View {
     let page = dialog.page
     let row = ClairDialogRow(page)
     let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
+    CardStack(minWidth: (page.width ?? Self.width) - Self.insets.leading - Self.insets.trailing) {
       if let icon = page.icon {
         Image(nsImage: icon)
           .resizable()
@@ -493,28 +493,17 @@ struct ClairDialogView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.top, 9)
       }
-      // The buttons keep their titles on one line. When a language's
-      // titles don't fit beside each other, the leading buttons go on a
-      // line of their own under the others.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
-          items(row.leading)
-          Spacer(minLength: row.leading.isEmpty ? 0 : 16)
-          items(row.trailing)
-        }
-        VStack(alignment: .leading, spacing: 8) {
-          HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            items(row.trailing)
-          }
-          HStack(spacing: 8) { items(row.leading) }
-        }
+      // Last, as `CardStack` expects: the buttons keep their titles on one
+      // line, and the card widens when they need more room.
+      HStack(spacing: 8) {
+        items(row.leading)
+        Spacer(minLength: row.leading.isEmpty ? 0 : 16)
+        items(row.trailing)
       }
       // Arc leaves more room under a title alone than under a list.
       .padding(.top, page.message == nil && page.content == nil ? 44 : 15)
     }
     .padding(Self.insets)
-    .frame(width: page.width ?? Self.width, alignment: .leading)
     .background(shape.fill(Self.background(colorScheme)))
     .overlay(shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1), lineWidth: 1))
     .clipShape(shape)
@@ -546,6 +535,34 @@ struct ClairDialogView: View {
       ClairDialogButtonView(button: item.button, isLeading: true) { dialog.pressLeading() }
     case .back:
       ClairDialogButtonView(button: item.button, isLeading: true, identifier: "clair.dialogBack") { dialog.pressBack() }
+    }
+  }
+}
+
+/// The card's contents, one under the other at the leading edge: as wide
+/// as `minWidth`, Arc's, or as the button row, the last, needs to show its
+/// buttons' titles whole, as in a longer language. The width is worked out
+/// in the same pass, so the window takes it from its first fitting size.
+private struct CardStack: Layout {
+  let minWidth: CGFloat
+
+  private func width(_ subviews: Subviews) -> CGFloat {
+    max(minWidth, subviews.last?.sizeThatFits(.unspecified).width ?? 0)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = width(subviews)
+    let height = subviews.reduce(0) { $0 + $1.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+    return CGSize(width: width, height: height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let proposal = ProposedViewSize(width: width(subviews), height: nil)
+    var y = bounds.minY
+    for subview in subviews {
+      let size = subview.sizeThatFits(proposal)
+      subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(size))
+      y += size.height
     }
   }
 }
