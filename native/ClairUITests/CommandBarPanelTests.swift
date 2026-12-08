@@ -308,6 +308,13 @@ struct CommandBarPanelTests {
     try await settle()
     #expect(action?.handler?() == false)
     #expect(session?.deleted == [2])
+    // Nor one got for a row the results then leave out.
+    let held = rows[1].accessibilityCustomActions()?.first
+    session?.post(Array(session?.suggestions.prefix(1) ?? []))
+    try await settle()
+    #expect(rows[1].isHidden)
+    #expect(held?.handler?() == false)
+    #expect(session?.deleted == [2])
   }
 
   @Test func aClickOpensItsRow() async throws {

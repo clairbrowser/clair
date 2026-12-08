@@ -254,7 +254,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
       let row = SuggestionRowView(index: index)
       row.isHidden = true
       row.onClick = { [weak self] index, suggestionID in self?.click(row: index, showing: suggestionID) }
-      row.onDelete = { [weak self] suggestionID in self?.delete(suggestionID) }
+      row.onDelete = { [weak self] suggestionID in self?.delete(suggestionID) ?? false }
       rows.append(row)
       addSubview(row)
     }
@@ -283,7 +283,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
         row.show(suggestions[index], isSelected: index == selection)
         row.isHidden = false
       } else {
-        row.isHidden = true
+        row.hide()
       }
     }
     divider.isHidden = suggestions.isEmpty
@@ -432,9 +432,11 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     model.submit()
   }
 
-  private func delete(_ suggestionID: Int) {
-    guard let suggestion = model.suggestions.first(where: { $0.suggestionID == suggestionID }) else { return }
-    model.delete(suggestion)
+  /// Asks to delete the suggestion `suggestionID` names, if the bar still
+  /// lists it; returns whether it asked.
+  private func delete(_ suggestionID: Int) -> Bool {
+    guard let suggestion = model.suggestions.first(where: { $0.suggestionID == suggestionID }) else { return false }
+    return model.delete(suggestion)
   }
 
   // MARK: Look
@@ -750,7 +752,8 @@ final class SuggestionRowView: ElementView {
   /// A click on the row: its index, and the suggestion it showed when the
   /// press began.
   var onClick: (Int, Int) -> Void = { _, _ in }
-  var onDelete: (Int) -> Void = { _ in }
+  /// Asks to delete a suggestion, and says whether it did.
+  var onDelete: (Int) -> Bool = { _ in false }
 
   private(set) var suggestion: (any ClairSuggestion)?
   private(set) var isSelected = false
@@ -781,12 +784,20 @@ final class SuggestionRowView: ElementView {
       guard let self, let id = self.pressedDeleteID else { return }
       self.pressedDeleteID = nil
       guard self.suggestion?.suggestionID == id else { return }
-      self.onDelete(id)
+      _ = self.onDelete(id)
     }
     onAccessibilityPress = { [weak self] in
       guard let self, let id = self.suggestion?.suggestionID else { return }
       self.onClick(self.index, id)
     }
+  }
+
+  /// Hidden, a row shows no suggestion, which a press or an action held from
+  /// before could reach.
+  func hide() {
+    isHidden = true
+    suggestion = nil
+    setAccessibilityCustomActions(nil)
   }
 
   /// Shows `suggestion`, selected or not.
@@ -807,8 +818,7 @@ final class SuggestionRowView: ElementView {
               // shows another by the time VoiceOver runs it.
               MainActor.assumeIsolated {
                 guard let self, self.suggestion?.suggestionID == id else { return false }
-                self.onDelete(id)
-                return true
+                return self.onDelete(id)
               }
             }
           ] : nil)
