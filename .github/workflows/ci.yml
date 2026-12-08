@@ -158,7 +158,9 @@ jobs:
     name: Script tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    runs-on: getmac-golden-gate-rc
+    # GetMac's runner is for this repository's own branches. A fork's pull
+    # request runs on GitHub's runner instead.
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 15
     steps:
       - name: Check out
