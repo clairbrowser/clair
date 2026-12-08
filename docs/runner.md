@@ -10,7 +10,7 @@ The runner doesn't run in your account. Run it as its own standard account, `cla
 - **No login needed:** a LaunchDaemon starts the runner once the disk is unlocked at boot, whether or not anyone signs in, and nobody ever signs in to `clair-runner`. The jobs that run here don't need a login session. The engine's smoke test does, so it runs on a hosted Mac instead (`engine.yml`'s `smoke` job): under the daemon there is no window server, every window Chromium creates gets the ID 0, and Chromium crashes when it closes them. The release jobs sign with a keychain they create themselves (`scripts/release/release-keychain.sh`), and the plist's `SessionCreate` gives them a security session to keep it in.
 - **You can still read the engine workspace:** your account is a member of the `clair-runner` group, so it can read the workspace's `build/` folder to write patches (see [Editing patches](building.md#editing-patches)), but not change it.
 
-The runtime suite doesn't run here ([ADR 0003](adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md)). A few jobs run on a third-party provider's hosted Macs, locked down as in [Third-party hosted runners](#third-party-hosted-runners).
+The runtime suite doesn't run here ([ADR 0003](adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md)). It and the other hosted macOS jobs run on a third-party provider's Macs, locked down as in [Third-party hosted runners](#third-party-hosted-runners).
 
 | | |
 |---|---|
@@ -100,7 +100,7 @@ Deleting the account also deletes the engine workspace, so the next engine build
 
 ## Third-party hosted runners
 
-A few macOS jobs run on a third-party provider's hosted Macs instead of GitHub's. The provider's runners are deleted when their job ends, but they are paid for by the minute and shared by whatever can reach them, so a fork's pull request never runs on them. Each such job's `runs-on` picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one; keep that check in any job you move to a third-party runner.
+The hosted macOS jobs run on a third-party provider's Macs instead of GitHub's. The provider's runners are deleted when their job ends, but they are paid for by the minute and shared by whatever can reach them, so a fork's pull request never runs on them. Each such job's `runs-on` picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one; keep that check in any job you move to a third-party runner.
 
 The check alone isn't enough: a fork's pull request runs its own copy of the workflows, so it can remove it. Two settings close that gap. The runner group the provider's runners join can only be used by `clair`, and every workflow run from an outside contributor waits for approval, which you give only after checking that the pull request changes nothing in `.github/`.
 

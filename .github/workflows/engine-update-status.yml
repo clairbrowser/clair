@@ -62,6 +62,4 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          # The Patch check job's timeout-minutes in ci.yml.
-          PATCH_CHECK_TIMEOUT_MINUTES: "120"
         run: ./.github/scripts/engine-update-status.sh
