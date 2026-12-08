@@ -1,10 +1,9 @@
 # actionlint settings. clair-release is the author's self-hosted Mac (design D9).
-# xcode-27 is GitHub's hosted macOS 27 and Xcode 27 image, a public preview that
-# actionlint doesn't list yet.
 self-hosted-runner:
   labels:
     - clair-release
     - xcode-27
+    - getmac-golden-gate-rc
 
 # actions/create-github-app-token deprecated app-id for client-id in v3.4.0.
 # actionlint 1.7.12 still lists app-id as required and doesn't know client-id.

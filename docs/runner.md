@@ -7,10 +7,10 @@ Clair's engine builds and releases run on a self-hosted Mac runner with the labe
 The runner doesn't run in your account. Run it as its own standard account, `clair-runner`, started at boot by a LaunchDaemon:
 
 - **No access to your files:** the account isn't an admin, and its primary group is its own `clair-runner` group rather than `staff`, so it can't read your home folder, keychain, SSH keys or `gh` token.
-- **No login needed:** a LaunchDaemon starts the runner once the disk is unlocked at boot, whether or not anyone signs in, and nobody ever signs in to `clair-runner`. The jobs that run here don't need a login session. The engine's smoke test does, so it runs on a GitHub-hosted Mac instead (`engine.yml`'s `smoke` job): under the daemon there is no window server, every window Chromium creates gets the ID 0, and Chromium crashes when it closes them. The release jobs sign with a keychain they create themselves (`scripts/release/release-keychain.sh`), and the plist's `SessionCreate` gives them a security session to keep it in.
+- **No login needed:** a LaunchDaemon starts the runner once the disk is unlocked at boot, whether or not anyone signs in, and nobody ever signs in to `clair-runner`. The jobs that run here don't need a login session. The engine's smoke test does, so it runs on a hosted Mac instead (`engine.yml`'s `smoke` job): under the daemon there is no window server, every window Chromium creates gets the ID 0, and Chromium crashes when it closes them. The release jobs sign with a keychain they create themselves (`scripts/release/release-keychain.sh`), and the plist's `SessionCreate` gives them a security session to keep it in.
 - **You can still read the engine workspace:** your account is a member of the `clair-runner` group, so it can read the workspace's `build/` folder to write patches (see [Editing patches](building.md#editing-patches)), but not change it.
 
-The runtime suite doesn't run here ([ADR 0003](adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md)).
+The runtime suite doesn't run here ([ADR 0003](adr/0003-ci-cd-shaped-by-hosted-macos-runner-limits.md)). A few jobs run on a third-party provider's hosted Macs, locked down as in [Third-party hosted runners](#third-party-hosted-runners).
 
 | | |
 |---|---|
@@ -97,3 +97,29 @@ scripts/self-hosted-runner.sh remove
 It asks you to type `remove` first (`--yes` skips that), and refuses while the runner is running a job. Then it stops and deletes the LaunchDaemon, deregisters the runner with a removal token (or deletes its registration through the API when its folder is already gone), and deletes the account, with its home folder, and its group. The Time Machine exclusion was on the runner's folder, so it goes with it.
 
 Deleting the account also deletes the engine workspace, so the next engine build, here or on another Mac, compiles from scratch (about 4 hours on an M1 Pro, see [Engine build times](building.md#engine-build-times)).
+
+## Third-party hosted runners
+
+A few macOS jobs run on a third-party provider's hosted Macs instead of GitHub's. The provider's runners are deleted when their job ends, but they are paid for by the minute and shared by whatever can reach them, so a fork's pull request never runs on them. Each such job's `runs-on` picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one; keep that check in any job you move to a third-party runner.
+
+The check alone isn't enough: a fork's pull request runs its own copy of the workflows, so it can remove it. Two settings close that gap. The runner group the provider's runners join can only be used by `clair`, and every workflow run from an outside contributor waits for approval, which you give only after checking that the pull request changes nothing in `.github/`.
+
+### Setting up a provider
+
+1. Install the provider's GitHub App for `clairbrowser/clair` only.
+2. Find where its runners register: the organization's settings, Actions, Runner groups. Its runners register afresh for each job, so moving one to another group doesn't last. If the provider lets you choose a group, create one for it and choose that; otherwise its runners join `Default`.
+3. In that group, set Repository access to selected repositories, with only `clair`, and turn on "Allow public repositories". Leave that setting off in every other group.
+4. Keep the repository's setting under Settings, Actions, General, "Approval for running fork pull request workflows from contributors", at "Require approval for all external contributors".
+
+### Checking it
+
+```sh
+gh api orgs/clairbrowser/actions/runner-groups --jq '.runner_groups[] | {name, visibility, allows_public_repositories}'
+gh api repos/clairbrowser/clair/actions/permissions/fork-pr-contributor-approval
+```
+
+The provider's group shows `"visibility": "selected"` and `"allows_public_repositories": true`, and no other group allows public repositories. The second command prints `"approval_policy": "all_external_contributors"`. Then check which repositories the provider's group allows, with the group's `id` from the first command: `gh api orgs/clairbrowser/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'` prints only `clairbrowser/clair`. To list the runners in a group, `gh api orgs/clairbrowser/actions/runner-groups/<id>/runners --jq '.runners[].name'`.
+
+### Approving a fork's run
+
+A fork's pull request shows "Approve and run workflows" until you approve it. First check its files: if it changes anything in `.github/`, don't approve it. Check again before approving the runs of each later push.
