@@ -118,7 +118,7 @@ gh api orgs/clairbrowser/actions/runner-groups --jq '.runner_groups[] | {name, v
 gh api repos/clairbrowser/clair/actions/permissions/fork-pr-contributor-approval
 ```
 
-The provider's group shows `"visibility": "selected"` and `"allows_public_repositories": true`, and no other group allows public repositories. The second command prints `"approval_policy": "all_external_contributors"`. To list the runners in a group, `gh api orgs/clairbrowser/actions/runner-groups/<id>/runners --jq '.runners[].name'`.
+The provider's group shows `"visibility": "selected"` and `"allows_public_repositories": true`, and no other group allows public repositories. The second command prints `"approval_policy": "all_external_contributors"`. Then check which repositories the provider's group allows, with the group's `id` from the first command: `gh api orgs/clairbrowser/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'` prints only `clairbrowser/clair`. To list the runners in a group, `gh api orgs/clairbrowser/actions/runner-groups/<id>/runners --jq '.runners[].name'`.
 
 ### Approving a fork's run
 
