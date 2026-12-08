@@ -493,13 +493,21 @@ struct ClairDialogView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.top, 9)
       }
-      HStack(spacing: 8) {
-        ForEach(Array(row.leading.enumerated()), id: \.offset) { _, item in
-          itemView(item)
+      // The buttons keep their titles on one line. When a language's
+      // titles don't fit beside each other, the leading buttons go on a
+      // line of their own under the others.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          items(row.leading)
+          Spacer(minLength: row.leading.isEmpty ? 0 : 16)
+          items(row.trailing)
         }
-        Spacer(minLength: row.leading.isEmpty ? 0 : 16)
-        ForEach(Array(row.trailing.enumerated()), id: \.offset) { _, item in
-          itemView(item)
+        VStack(alignment: .leading, spacing: 8) {
+          HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            items(row.trailing)
+          }
+          HStack(spacing: 8) { items(row.leading) }
         }
       }
       // Arc leaves more room under a title alone than under a list.
@@ -520,6 +528,12 @@ struct ClairDialogView: View {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focusedButton = role }
     }
     .accessibilityElement(children: .contain)
+  }
+
+  private func items(_ items: [ClairDialogRow.Item]) -> some View {
+    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+      itemView(item)
+    }
   }
 
   @ViewBuilder
@@ -549,6 +563,8 @@ private struct ClairDialogButtonView: View {
     Button(action: press) {
       HStack(spacing: 12) {
         Text(button.title)
+          .lineLimit(1)
+          .fixedSize()
         if !isLeading {
           DialogKeyCap(role: button.role, isFilled: button.isDestructive, label: button.keyLabel)
             .accessibilityHidden(true)

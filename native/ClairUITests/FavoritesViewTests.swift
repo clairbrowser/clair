@@ -155,6 +155,16 @@ struct FavoritesViewTests {
     #expect(FavoritesView.Section.none.stackHeight(width: width) == 0)
   }
 
+  @Test func theBoxGrowsWhenItsTextNeedsMoreLines() {
+    // English fits Arc's height at the default width…
+    let boxWidth = SidebarState.defaultWidth - 2 * FavoritesLayout.inset
+    #expect(FavoritesBoxView.height(width: boxWidth) == FavoritesBoxView.minimumHeight)
+    // …and narrower, where its message takes more lines, the box grows to
+    // show them rather than cutting the text.
+    #expect(FavoritesBoxView.height(width: 100) > FavoritesBoxView.minimumHeight)
+    #expect(FavoritesView.Section.hint.stackHeight(width: 100 + 2 * FavoritesLayout.inset) == FavoritesBoxView.sectionHeight(width: 100))
+  }
+
   @Test func iconsAndSegmentsAreRoundedAsSwiftUIRoundsThem() {
     // SwiftUI rounds where a view was laid out, from the window's edge, half
     // a pixel going up. Five tiles at 228 pt are 65⅓ pt wide, the third laid

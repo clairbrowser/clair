@@ -365,7 +365,7 @@ struct TabListSplitDropTests {
 /// D13).
 struct FavoritesOvershootTests {
   @Test func theZonesAreaReachesTenPointsAboveIt() {
-    let size = CGSize(width: 212, height: FavoritesBoxView.height)
+    let size = CGSize(width: 212, height: FavoritesBoxView.minimumHeight)
     let zone = FavoritesBoxView.dropArea(in: size, isDropZone: true)
     #expect(zone.minY == -10)
     #expect(zone.maxY == size.height)

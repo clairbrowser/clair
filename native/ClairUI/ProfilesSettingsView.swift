@@ -280,12 +280,15 @@ struct ProfilesSettingsView: View {
           ForEach(state.spaces.profiles, id: \.profileID) { profile in
             let selected = profile.profileID == state.selection
             HStack {
-              Text(profile.name).lineLimit(1)
+              // A name too long for one line, such as the first profile's in
+              // some languages, takes a second before it's truncated.
+              Text(profile.name).lineLimit(2)
               Spacer(minLength: 4)
               if let count = SpacesLogic.spaceCountLabel(state.spaces.spaceCount(ofProfile: profile.profileID)) {
                 Text(count)
                   .font(.system(size: 12))
                   .foregroundStyle(.secondary)
+                  .fixedSize()
               }
             }
             .padding(.horizontal, 12)
@@ -359,18 +362,25 @@ struct ProfilesSettingsView: View {
 
   private var details: some View {
     VStack(alignment: .leading, spacing: 16) {
-      HStack {
-        Text(
-          "Download location", bundle: #bundle,
-          comment: "Settings › Profiles: the label of the menu that picks where the profile's downloads go.")
-          .layoutPriority(1)
-        Spacer(minLength: 8)
-        // At its own width while it fits; a long folder name is truncated
-        // rather than pushing the menu out of the card.
-        ViewThatFits(in: .horizontal) {
+      // The label and the menu at their own widths beside each other while
+      // they fit, as in English. Otherwise, as with a longer language or a
+      // long folder name, the menu goes under the label, where a folder name
+      // too long for the card is truncated rather than pushing the menu out
+      // of it.
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          downloadLabel.fixedSize()
+          Spacer(minLength: 8)
           downloadMenu.fixedSize()
-          downloadMenu
         }
+        VStack(alignment: .leading, spacing: 8) {
+          downloadLabel
+          ViewThatFits(in: .horizontal) {
+            downloadMenu.fixedSize()
+            downloadMenu
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(12)
       .background(SettingsCard.background)
@@ -419,6 +429,12 @@ struct ProfilesSettingsView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
+  }
+
+  private var downloadLabel: some View {
+    Text(
+      "Download location", bundle: #bundle,
+      comment: "Settings › Profiles: the label of the menu that picks where the profile's downloads go.")
   }
 
   private var downloadMenu: some View {
