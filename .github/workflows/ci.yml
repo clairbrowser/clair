@@ -158,7 +158,7 @@ jobs:
     name: Script tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    runs-on: xcode-27
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 15
     steps:
       - name: Check out
@@ -239,7 +239,7 @@ jobs:
     name: Native layer build and tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    runs-on: xcode-27
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 20
     steps:
       - name: Check out
@@ -375,7 +375,7 @@ jobs:
     name: Patch check
     needs: engine-key
     if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
-    runs-on: xcode-27
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 120
     steps:
       - name: Check out

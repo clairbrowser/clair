@@ -128,7 +128,7 @@ Every pull request, and every merge group in `main`'s merge queue, SHALL run a m
 - **THEN** the merge gate runs on its merge group's commit, and the queue merges it only if the gate passes there
 
 ### Requirement: Patch check for engine changes
-A pull request that changes the engine key SHALL also run a patch check on a GitHub-hosted runner, unless `chromium-engine-<key>` for its head commit's key is published when the run starts. It applies both patch series, the overlay and domain substitution to the pinned source, without compiling. It SHALL try every patch in Clair's series and fail naming each one that does not apply. Such a pull request SHALL NOT merge until its engine is published and its patch check, if it ran, has passed.
+A pull request that changes the engine key SHALL also run a patch check on a hosted runner, unless `chromium-engine-<key>` for its head commit's key is published when the run starts. It applies both patch series, the overlay and domain substitution to the pinned source, without compiling. It SHALL try every patch in Clair's series and fail naming each one that does not apply. Such a pull request SHALL NOT merge until its engine is published and its patch check, if it ran, has passed.
 
 #### Scenario: Patch no longer applies
 - **WHEN** a pull request bumps the ungoogled-chromium tag and one Clair patch no longer applies
@@ -151,7 +151,7 @@ A pull request that changes the engine key SHALL also run a patch check on a Git
 - **THEN** the patch check is skipped and the engine check passes
 
 ### Requirement: Quality checks before merge
-Each merge group in `main`'s merge queue SHALL run quality checks on GitHub-hosted runners, on its own commit, and SHALL NOT merge unless they pass. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. Every push to `main` SHALL also run them, and they MAY be started by hand on any branch. A failure on `main` SHALL be reported in an issue naming the commit, the failing tests and the run.
+Each merge group in `main`'s merge queue SHALL run quality checks on hosted runners, on its own commit, and SHALL NOT merge unless they pass. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. Every push to `main` SHALL also run them, and they MAY be started by hand on any branch. A failure on `main` SHALL be reported in an issue naming the commit, the failing tests and the run.
 
 #### Scenario: Regression caught in the merge queue
 - **WHEN** a queued pull request breaks a runtime test

@@ -43,16 +43,16 @@ Chosen option: "Quality checks in a merge queue, behind a fast merge gate", beca
 
 A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
-A few macOS jobs run on a third-party provider's hosted Macs, alongside GitHub's. A fork's pull request runs those jobs on GitHub's runners instead, and the provider's runners are locked down as in [Third-party hosted runners](../runner.md#third-party-hosted-runners).
+The hosted macOS jobs run on a third-party provider's Macs. A fork's pull request runs them on GitHub's runners instead, and the provider's runners are locked down as in [Third-party hosted runners](../runner.md#third-party-hosted-runners).
 
 | Work | Runs on | Started by |
 |---|---|---|
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
 | Merge gate: lint, engine check | Linux | Every pull request, merge group and push to `main` |
-| Merge gate: script tests, native build and tests | Hosted Mac, 2 jobs | The same, unless documentation-only |
+| Merge gate: script tests, native build and tests | Third-party hosted Mac, 2 jobs | The same, unless documentation-only |
 | Engine smoke test | Third-party hosted Mac | Each engine build, before the engine is published |
-| Patch check | Hosted Mac | A pull request that changes the engine, until its engine is published |
-| Quality checks: the runtime suite | Hosted Mac, 3 jobs | The merge queue, after the gate's macOS jobs pass |
+| Patch check | Third-party hosted Mac | A pull request that changes the engine, until its engine is published |
+| Quality checks: the runtime suite | Third-party hosted Mac, 3 jobs | The merge queue, after the gate's macOS jobs pass |
 | Release: package, sign, notarize, publish | Self-hosted Mac | The author, by hand from `main` |
 
 ### Consequences
@@ -66,7 +66,7 @@ A few macOS jobs run on a third-party provider's hosted Macs, alongside GitHub's
 * Bad, because the suite still takes about 23 minutes, and only faster tests can shorten it, not more runners.
 * Bad, because the gate runs twice for each code change, on the pull request and in the queue.
 * Bad, because an interface regression shows up when the pull request is queued, not while it is being written.
-* Bad, because the provider's free plan has a monthly allowance of minutes. Once it is used up, the script tests wait for a runner and nothing merges.
+* Bad, because the provider's free plan has a monthly allowance of minutes. Once it is used up, the macOS jobs wait for a runner and nothing merges.
 * Bad, because keeping fork pull requests off the provider's runners depends on settings outside the repository, and on checking that a fork's pull request changes nothing in `.github/` before approving its run.
 
 ### Confirmation

@@ -96,7 +96,7 @@ jobs:
     name: Runtime Tests
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
-    runs-on: xcode-27
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
