@@ -81,7 +81,7 @@ check() {
   if "$@"; then pass "$name"; else fail "$name"; fi
 }
 gh_called() { grep -qF -- "$1" "$state/log"; }
-posted_has() { jq -r .body "$state/posted.json" | grep -qF -- "$1"; }
+posted_has() { grep -qF -- "$1" <<<"$(jq -r .body "$state/posted.json")"; }
 made_ready() { gh_called "draft-token | pr ready 300" && ! gh_called "pr ready --undo"; }
 made_draft() { gh_called "draft-token | pr ready --undo 300"; }
 draft_untouched() { ! gh_called "pr ready"; }

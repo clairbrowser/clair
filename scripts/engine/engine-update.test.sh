@@ -198,8 +198,8 @@ check() { # <name> <command...>
 }
 out_has() { grep -qF -- "$1" "$work/out"; }
 err_has() { grep -qF -- "$1" "$work/err"; }
-created_body_has() { jq -r .body "$gh_state/created.json" | grep -qF -- "$1"; }
-patched_body_has() { jq -r .body "$gh_state/patched.json" | grep -qF -- "$1"; }
+created_body_has() { grep -qF -- "$1" <<<"$(jq -r .body "$gh_state/created.json")"; }
+patched_body_has() { grep -qF -- "$1" <<<"$(jq -r .body "$gh_state/patched.json")"; }
 gh_called() { grep -qF -- "$1" "$gh_state/log"; }
 no_branch() { ! branch_head >/dev/null; }
 no_pr_change() {
@@ -209,7 +209,7 @@ no_pr_change() {
 changed_files() { git -C "$origin" diff --name-status "$1" "$2" | sort; }
 fragment_on() { # <commit>: the path of the engine fragment the bot wrote.
   git -C "$origin" ls-tree --name-only "$1" .changes/unreleased/ | while read -r f; do
-    git -C "$origin" show "$1:$f" | grep -q '^body: Update the engine to Chromium ' && echo "$f"
+    grep -q '^body: Update the engine to Chromium ' <<<"$(git -C "$origin" show "$1:$f")" && echo "$f"
   done
 }
 
@@ -392,8 +392,8 @@ check "newer tag on the owner's commit: the owner's fix is kept" \
   eval 'git -C "$origin" cat-file -e "refs/heads/$branch:engine/patches/fix.patch"'
 rewritten_own_fragment() {
   [[ "$(fragment_on "refs/heads/$branch")" == "$bot_fragment" ]] &&
-    git -C "$origin" show "refs/heads/$branch:$bot_fragment" |
-    grep -qx "body: Update the engine to Chromium 157.0.8103.100 (ungoogled-chromium 157.0.8103.100-1)"
+    grep -qx "body: Update the engine to Chromium 157.0.8103.100 (ungoogled-chromium 157.0.8103.100-1)" \
+      <<<"$(git -C "$origin" show "refs/heads/$branch:$bot_fragment")"
 }
 check "the bot rewrites its own fragment when the pin moves again" rewritten_own_fragment
 check "main's engine fragment stays deleted" \

@@ -110,7 +110,7 @@ open -n ${envs[@]+"${envs[@]}"} "$app" --args "${args[@]}"
 # Its windows, not those of another Clair the owner may be running.
 for _ in $(seq 1 40); do
   pid="$(pgrep -f "^$app/Contents/MacOS/Clair( |$)" | head -1 || true)"
-  if [[ -n "$pid" ]] && "$bin/windows" "$pid" | grep -q "on screen"; then
+  if [[ -n "$pid" ]] && grep -q "on screen" <<<"$("$bin/windows" "$pid")"; then
     "$bin/windows" "$pid" | grep "on screen"
     exit 0
   fi

@@ -357,7 +357,7 @@ done
 if [[ -n "$only" ]]; then
   IFS=, read -r -a names <<<"${only:1:${#only}-2}"
   for name in "${names[@]}"; do
-    state_lines | awk '{ print $1 }' | grep -qxF -- "$name" || die "no state named $name; see --list"
+    grep -qxF -- "$name" <<<"$(state_lines | awk '{ print $1 }')" || die "no state named $name; see --list"
   done
 fi
 if [[ -n "$groups" ]]; then

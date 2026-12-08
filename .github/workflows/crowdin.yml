@@ -42,7 +42,7 @@ jobs:
     steps:
       - name: Get the App's token
         id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.CROWDIN_APP_CLIENT_ID }}
           private-key: ${{ secrets.CROWDIN_APP_PRIVATE_KEY }}
@@ -50,7 +50,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Check out main
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
@@ -94,7 +94,7 @@ jobs:
       # Upload and download only: translation-pr.sh does the git work, so it
       # can decide from this download whether the pull request stays.
       - name: Upload the English and download the shipped languages
-        uses: crowdin/github-action@v3
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           upload_sources: true
           upload_translations: false

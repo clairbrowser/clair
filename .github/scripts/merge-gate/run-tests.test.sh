@@ -79,7 +79,7 @@ fi
 ok=pass
 for name in a b c d; do
   [[ "$(lines_of "$name" | sed -n 2,3p)" == "$name first line"$'\n'"$name second line" ]] || ok=fail
-  lines_of "$name" | head -1 | grep -qE "^==> $name: passed in [0-9]+s$" || ok=fail
+  grep -qE "^==> $name: passed in [0-9]+s$" <<<"$(lines_of "$name" | head -1)" || ok=fail
 done
 check "prints each test's output whole, under a header with its result" "$ok"
 
@@ -111,9 +111,9 @@ if (( status == 1 )) && [[ "$(grep -c '^end' "$events")" == 3 ]]; then
 else
   check "fails when a test fails, after running the others" fail
 fi
-if lines_of bad | head -1 | grep -qE "^==> bad: FAILED with exit status 3 after [0-9]+s$" \
-    && grep -q "^2 of 3 tests passed" "$work/out" && tail -2 "$work/out" | grep -qx "1 failed:" \
-    && tail -1 "$work/out" | grep -qx "  bad"; then
+if grep -qE "^==> bad: FAILED with exit status 3 after [0-9]+s$" <<<"$(lines_of bad | head -1)" \
+    && grep -q "^2 of 3 tests passed" "$work/out" && grep -qx "1 failed:" <<<"$(tail -2 "$work/out")" \
+    && grep -qx "  bad" <<<"$(tail -1 "$work/out")"; then
   check "names the failed test, its exit status and the count" pass
 else
   check "names the failed test, its exit status and the count" fail
@@ -147,8 +147,8 @@ rm -f "$work/hang-child"
 before=$SECONDS
 RUN_TESTS_GRACE=1 run --timeout 2 hang a
 taken=$((SECONDS - before))
-if (( status == 1 && taken < 10 )) && lines_of hang | head -1 | grep -qx "==> hang: TIMED OUT after 2s" \
-    && lines_of hang | grep -qx "hang is waiting" && tail -1 "$work/out" | grep -qx "  hang (timed out)"; then
+if (( status == 1 && taken < 10 )) && grep -qx "==> hang: TIMED OUT after 2s" <<<"$(lines_of hang | head -1)" \
+    && grep -qx "hang is waiting" <<<"$(lines_of hang)" && grep -qx "  hang (timed out)" <<<"$(tail -1 "$work/out")"; then
   check "stops a test that runs past the timeout, showing its output, and fails" pass
 else
   check "stops a test that runs past the timeout, showing its output, and fails" fail
@@ -340,7 +340,7 @@ else
 fi
 
 run --serial bad a
-if (( status == 1 )) && tail -1 "$work/out" | grep -qx "  bad"; then
+if (( status == 1 )) && grep -qx "  bad" <<<"$(tail -1 "$work/out")"; then
   check "a failed --serial test fails the run" pass
 else
   check "a failed --serial test fails the run" fail
