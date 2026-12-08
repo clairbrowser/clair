@@ -151,10 +151,12 @@ int NewTabIndex(const TabStripModel& model,
   const bool forced = add_types & AddTabTypes::ADD_FORCE_INDEX;
   const bool link = ui::PageTransitionTypeIncludingQualifiersIs(
       transition, ui::PAGE_TRANSITION_LINK);
-  // A link opened in the background, as with Cmd-click, goes to the bottom
-  // of the list; its place in the strip means nothing to the user.
+  // A link opened in the background, as with Cmd-click, follows the tab it
+  // was opened from, the active one, in the sidebar (ClairSpaceTabs); its
+  // place in the strip means nothing to the user.
   if (link && !forced && !(add_types & AddTabTypes::ADD_ACTIVE)) {
-    ClairSpaceTabs::MarkAtBottom(tab.GetContents());
+    ClairSpaceTabs::MarkOpenedInBackground(tab.GetContents(),
+                                           model.GetActiveTab());
     return model.count();
   }
   // Any other link without a forced position, or any tab with none, goes to

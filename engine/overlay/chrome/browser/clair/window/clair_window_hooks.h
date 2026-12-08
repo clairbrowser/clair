@@ -70,8 +70,9 @@ BrowserWindow* CreateNativeBrowserWindow(BrowserWindowInterface* browser);
 bool IsNativeWindow(const BrowserWindowInterface* browser);
 
 // tab_strip_model.cc: where a native window puts a tab added without a
-// position it must keep, which is the top of its sidebar (D12), or its bottom
-// for a link opened in the background; or -1, to let Chromium decide. `tab`,
+// position it must keep, which is the top of its sidebar (D12), or below the
+// tab it came from for a link opened in the background; or -1, to let
+// Chromium decide. `tab`,
 // `index`, `transition` and `add_types` are AddTab's.
 int NewTabIndex(const TabStripModel& model,
                 tabs::TabInterface& tab,

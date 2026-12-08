@@ -190,6 +190,10 @@ These come from the add-peek change (its design.md has the numbers):
   To compose, select the input source and type with `build/probe/bin/keys
   letters:kana`, then `keys return` or `keys esc`, which the input method
   sees as typing.
+- **Where new tabs go.** `links.html` is titled by the name in its query
+  (`root` without one) and links to three children named after it (`A`, `B`
+  and `C` from root, `A1`, `A2` and `A3` from A), so the sidebar's order, read
+  from `tree`, shows which tab opened which after Cmd-clicks and reorders.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.

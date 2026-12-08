@@ -78,13 +78,17 @@ const void* const kSpaceTagKey = &kSpaceTagKey;
 const void* const kSpaceTabsKey = &kSpaceTabsKey;
 const void* const kPlaceholderKey = &kPlaceholderKey;
 
-const void* const kAtBottomKey = &kAtBottomKey;
+const void* const kOpenedInBackgroundKey = &kOpenedInBackgroundKey;
 
 // share-tabs-across-windows D2: marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
 
-// Marks a link opened in the background until it joins its Space's list.
-struct AtBottomMark : public base::SupportsUserData::Data {};
+// Marks a link opened in the background, with the tab it was opened from,
+// until it joins its Space's list.
+struct OpenedInBackgroundMark : public base::SupportsUserData::Data {
+  explicit OpenedInBackgroundMark(tabs::TabHandle opener) : opener(opener) {}
+  tabs::TabHandle opener;
+};
 
 // A tab's Space, kept on its WebContents so it follows the tab between
 // windows and comes back with it from a session.
@@ -120,6 +124,9 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // session holds for it.
   base::Time last_used;
   base::Time written_last_used;
+  // The tab a link opened in the background was opened from: the tabs
+  // opened from a tab, and from those, follow it in its list, as in Arc.
+  tabs::TabHandle opener;
 };
 
 uint64_t NextListed() {
@@ -801,9 +808,13 @@ bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
 }
 
 // static
-void ClairSpaceTabs::MarkAtBottom(content::WebContents* contents) {
+void ClairSpaceTabs::MarkOpenedInBackground(content::WebContents* contents,
+                                           tabs::TabInterface* opener) {
   if (contents) {
-    contents->SetUserData(kAtBottomKey, std::make_unique<AtBottomMark>());
+    contents->SetUserData(
+        kOpenedInBackgroundKey,
+        std::make_unique<OpenedInBackgroundMark>(
+            opener ? opener->GetHandle() : tabs::TabHandle()));
   }
 }
 
@@ -880,6 +891,58 @@ namespace {
 tabs::TabInterface* PeekParentOf(const tabs::TabInterface* peek) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(peek);
   return holder && holder->peeks() ? holder->peeks()->ParentOf(peek) : nullptr;
+}
+
+// Whether `tab` was opened in the background from `opener`, or from a tab
+// that was, however many times removed.
+bool OpenedFrom(const tabs::TabInterface* tab,
+                const tabs::TabInterface* opener) {
+  // A chain of openers can't loop, but a bound keeps a mistake from hanging.
+  for (int depth = 0; tab && opener && depth < 1000; ++depth) {
+    SpaceTag* tag = GetTag(tab->GetContents());
+    tab = tag ? tag->opener.Get() : nullptr;
+    if (tab == opener) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether the row holding `tab`, with its Peek and its split partner, is
+// `opener`'s own or that of a tab opened from it.
+bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
+  tabs::TabInterface* pane = PeekParentOf(tab);
+  pane = pane ? pane : tab;
+  for (tabs::TabInterface* member : {pane, ClairSplits::PartnerOf(pane)}) {
+    if (member && (member == opener || OpenedFrom(member, opener))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Where a link opened in the background from `opener` joins `list`: after
+// the opener's row and every row after it that was opened from it, or from
+// the top of the list when the opener isn't in it, as a pinned tab or a
+// favorite isn't. A Peek's parent stands for its Peek.
+size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
+                        tabs::TabInterface* opener) {
+  if (tabs::TabInterface* parent = PeekParentOf(opener)) {
+    opener = parent;
+  }
+  if (!opener) {
+    return 0;
+  }
+  auto it = std::ranges::find(list, opener->GetHandle());
+  size_t at = it == list.end() ? 0 : static_cast<size_t>(it - list.begin());
+  while (at < list.size()) {
+    tabs::TabInterface* tab = list[at].Get();
+    if (!tab || !InFamilyOf(tab, opener)) {
+      break;
+    }
+    ++at;
+  }
+  return at;
 }
 
 }  // namespace
@@ -1169,8 +1232,11 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
     return;
   }
   content::WebContents* contents = tab->GetContents();
-  const bool at_bottom = contents->GetUserData(kAtBottomKey) != nullptr;
-  contents->RemoveUserData(kAtBottomKey);
+  auto* mark = static_cast<OpenedInBackgroundMark*>(
+      contents->GetUserData(kOpenedInBackgroundKey));
+  const bool in_background = mark != nullptr;
+  const tabs::TabHandle opener = mark ? mark->opener : tabs::TabHandle();
+  contents->RemoveUserData(kOpenedInBackgroundKey);
   Remove(tab);
   ClairBrowserWindow* window = WindowFor(model);
   // share-tabs-across-windows D2: a placeholder, marked before it joined the
@@ -1230,9 +1296,11 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
         break;
       }
     }
-  } else if (at_bottom) {
-    // A link opened in the background goes to the bottom.
-    at = list.size();
+  } else if (in_background) {
+    // A link opened in the background follows the tab it was opened from
+    // and the tabs opened from that one before it, as in Arc.
+    tag->opener = opener;
+    at = PlaceAfterFamily(list, opener.Get());
   } else if (index > 0) {
     // Directly after the nearest tab before it in the strip that belongs to
     // the same Space, which keeps a Peek being expanded below its parent.

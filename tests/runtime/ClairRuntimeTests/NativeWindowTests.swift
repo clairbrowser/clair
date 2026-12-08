@@ -915,38 +915,62 @@ final class TabListTests: NativeWindowTestCase {
     XCTAssertTrue(isFirstSelected, "Cmd+1 didn't select the tab dragged to the top")
   }
 
-  /// sidebar, "Links opened in the background": links Cmd-clicked in a tab open at the
-  /// bottom of the list, in the order they were clicked, and the tab stays
-  /// active.
-  func testLinksOpenedInTheBackgroundGoToTheBottom() async throws {
+  /// sidebar, "Links opened in the background": a link Cmd-clicked in a tab
+  /// opens below it, after the tabs opened from it before and those opened
+  /// from them, in the order they were clicked, and the tab stays active.
+  /// `links.html?<name>` is titled by its name and links to its children.
+  func testLinksOpenedInTheBackgroundFollowTheirTab() async throws {
     let browser = try await startBrowser()
     var tabs: [DevToolsSession] = []
     for index in 1...2 {
       tabs.append(try await browser.open(url("index.html?\(index)")))
     }
-    let links = try await browser.open(url("link.html"))
+    let root = try await browser.open(url("links.html"))
     defer {
       tabs.forEach { $0.close() }
-      links.close()
+      root.close()
     }
     browser.ui.activate()
-    let listed = await browser.waitForTabs { $0.first == "Clair link page" && $0.count >= 3 }
+    let listed = await browser.waitForTabs { $0.first == "root" && $0.count >= 3 }
     try require(listed, "The page of links isn't first: \(browser.tabTitles)")
-    try XCTUnwrap(browser.tabRow("Clair link page")).click()
-    let selected = await Harness.wait(for: 15) { try await browser.visibility(of: links) == "visible" }
-    try require(selected, "Clicking the row didn't select the page of links")
+    try await select("root", root, in: browser)
+    let others = Array(browser.tabTitles.dropFirst())
 
     // Real clicks, with CDP's modifier bits (4 is Meta, the Command key):
     // Chromium opens a scripted click's background tab in the foreground.
-    try await links.click("first", modifiers: 4)
-    let first = await browser.waitForTabs { $0.last == "Counter First" }
-    try require(first, "The Cmd-clicked link isn't last: \(browser.tabTitles)")
-    try await links.click("second", modifiers: 4)
-    let second = await browser.waitForTabs { $0.suffix(2) == ["Counter First", "Counter Second"] }
-    XCTAssertTrue(second, "The second Cmd-clicked link isn't last, after the first: \(browser.tabTitles)")
-    XCTAssertEqual(browser.tabTitles.first, "Clair link page", "A link opened in the background moved the page")
-    let stillActive = try await browser.visibility(of: links)
+    try await root.click("link-A", modifiers: 4)
+    try await root.click("link-B", modifiers: 4)
+    try await expectTabs(["root", "A", "B"] + others, in: browser, "Two links from root")
+    let stillActive = try await browser.visibility(of: root)
     XCTAssertEqual(stillActive, "visible", "The links' tab didn't stay active")
+
+    // A tab opened in the background opens its own below it, before B.
+    let a = try await browser.session(endingWith: "?A")
+    defer { a.close() }
+    try await select("A", a, in: browser)
+    try await a.click("link-1", modifiers: 4)
+    try await expectTabs(["root", "A", "A1", "B"] + others, in: browser, "A link from A")
+
+    // Root's next one follows all of them.
+    try await select("root", root, in: browser)
+    try await root.click("link-C", modifiers: 4)
+    try await expectTabs(["root", "A", "A1", "B", "C"] + others, in: browser, "Another link from root")
+  }
+
+  /// Clicks the row titled `title` and waits for its page to show.
+  private func select(_ title: String, _ page: DevToolsSession, in browser: Browser) async throws {
+    let listed = await browser.waitForTabs { $0.contains(title) }
+    try require(listed, "No row is titled \(title): \(browser.tabTitles)")
+    try XCTUnwrap(browser.tabRow(title)).click()
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: page) == "visible" }
+    try require(shown, "Clicking the row \(title) didn't select its tab")
+  }
+
+  private func expectTabs(
+    _ titles: [String], in browser: Browser, _ step: String
+  ) async throws {
+    let matched = await browser.waitForTabs { $0 == titles }
+    try require(matched, "\(step): the rows are \(browser.tabTitles), not \(titles)")
   }
 }
 

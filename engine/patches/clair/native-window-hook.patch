@@ -7,8 +7,8 @@
 # - browser_window_factory.cc: a normal browser window is ClairBrowserWindow
 #   while ClairUI runs (D2).
 # - tab_strip_model.cc: a native window adds tabs without a kept position at
-#   the top of its sidebar (D12), and links opened in the background at its
-#   bottom.
+#   the top of its sidebar (D12), and links opened in the background below
+#   the tab they came from.
 # - devtools_window.cc, devtools_window_views.cc: Chromium docks DevTools only
 #   through a Views DevtoolsUIController, which a native window doesn't have.
 #   These let it dock, and hand the docked DevTools to the card (D5).
