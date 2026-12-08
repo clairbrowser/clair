@@ -73,11 +73,15 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   /// The text find opened with, searched once as the view joins its window,
   /// as on `main`, where SwiftUI's field searched it as it appeared.
   private var openingText: String?
+  /// What's in the field but for what an input method is composing: what
+  /// the keys and the buttons search, as SwiftUI's binding held on `main`.
+  private var committedText: String
 
   /// Opens with `text`, the text find was opened with.
   init(text: String, model: BrowserWindowModel, actions: (any OverlayActions)?) {
     self.model = model
     self.actions = actions
+    committedText = text
     previousButton = FindButtonView(
       symbol: "chevron.up",
       help: String(
@@ -188,7 +192,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   }
 
   private func updateButtons() {
-    let isEmpty = field.text.isEmpty
+    let isEmpty = committedText.isEmpty
     previousButton.isEnabled = !isEmpty
     nextButton.isEnabled = !isEmpty
   }
@@ -208,6 +212,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
       } else {
         field.stringValue = text
       }
+      committedText = text
       updateButtons()
       if !takesKeyboard { field.currentEditor()?.selectAll(nil) }
     }
@@ -219,14 +224,15 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   }
 
   private func find(forward: Bool) {
-    actions?.find(field.text, forward: forward)
+    actions?.find(committedText, forward: forward)
   }
 
   func controlTextDidChange(_ notification: Notification) {
-    updateButtons()
     // As SwiftUI's field did, the search waits for an input method to commit
     // its text.
     guard !field.hasMarkedText else { return }
+    committedText = field.text
+    updateButtons()
     find(forward: true)
   }
 

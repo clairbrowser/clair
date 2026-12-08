@@ -118,8 +118,14 @@ struct FindBarTests {
     let editor = try editor(bar)
     editor.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: editor.selectedRange)
     #expect(log.calls.isEmpty)
+    #expect(!bar.nextButton.isEnabled)
     editor.unmarkText()
     #expect(log.calls == ["find か true"])
+    // The buttons search what's committed, and are enabled by it.
+    editor.setMarkedText("な", selectedRange: NSRange(location: 1, length: 0), replacementRange: editor.selectedRange)
+    bar.nextButton.onClick()
+    #expect(log.calls.last == "find か true")
+    #expect(bar.nextButton.isEnabled)
   }
 
   @Test func theButtons() throws {
