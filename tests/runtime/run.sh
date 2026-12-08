@@ -11,7 +11,10 @@
 # to, as a DMG, which needs dmgbuild, and makes the test appcasts.
 # test starts the local web server and runs the tests, retrying a failed test
 # once. It writes the failing tests to <dir>/failures.txt, and the logs to
-# <dir>/logs.
+# <dir>/logs. It stops the run once two tests in a row exceed their time
+# allowance: on a Mac whose display services stopped answering XCTest, every
+# test after the first hangs at its start, and each would take its full two
+# minutes.
 #
 # The tests delete Clair's data directory, its preferences and its keychain item
 # for the current user, so this refuses to run anywhere but a hosted runner
@@ -171,16 +174,20 @@ run_tests() {
     sudo automationmodetool enable-automationmode-without-authentication
   fi
 
-  local status=0
-  # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO.
-  TEST_RUNNER_CLAIR_RUNTIME_DIR="$dir" xcodebuild test-without-building \
+  local status=0 pid_file="$dir/xcodebuild.pid"
+  # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO. sh writes its PID,
+  # which xcodebuild keeps through exec, for stop_on_hangs: a command started
+  # with & would ignore the interrupt.
+  # shellcheck disable=SC2016 # $0, $$ and $@ are sh's.
+  TEST_RUNNER_CLAIR_RUNTIME_DIR="$dir" sh -c 'echo $$ >"$0"; exec "$@"' "$pid_file" \
+    xcodebuild test-without-building \
     -project "$project" -scheme ClairRuntimeTests \
     -destination "platform=macOS,arch=arm64" -derivedDataPath "$dir/DerivedData" \
     -resultBundlePath "$dir/results.xcresult" \
     -retry-tests-on-failure -test-iterations 2 \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
-    "$@" || status=$?
+    "$@" 2>&1 | stop_on_hangs "$pid_file" || status=$?
 
   log show --last 2h --style compact --info \
     --predicate 'subsystem == "com.clairbrowser.clair" OR subsystem == "org.sparkle-project.Sparkle"' \
@@ -194,6 +201,30 @@ run_tests() {
     cat "$dir/failures.txt"
   fi
   return "$status"
+}
+
+# stop_on_hangs <pid file>: passes xcodebuild's output through, and interrupts
+# the xcodebuild whose PID is in the file once two tests in a row exceed their
+# time allowance. A test that hangs gets no passed or failed line, and XCTest
+# goes on to the next test, so two in a row means the Mac, not one test. The
+# interrupt lets xcodebuild write the result bundle, with its spindumps; it
+# gets a TERM a minute later if it hasn't ended.
+stop_on_hangs() {
+  local pid_file="$1" line hangs=0 pid
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    case "$line" in
+      *"exceeded execution time allowance"*)
+        hangs=$((hangs + 1))
+        if (( hangs == 2 )); then
+          echo "runtime suite: two tests in a row exceeded their time allowance; stopping the run, as every test after them would too" >&2
+          pid="$(cat "$pid_file")"
+          kill -INT "$pid" 2>/dev/null || true
+          (sleep 60; kill -TERM "$pid" 2>/dev/null || true) >/dev/null 2>&1 &
+        fi ;;
+      "Test Case '"*"' passed"* | "Test Case '"*"' failed"*) hangs=0 ;;
+    esac
+  done
 }
 
 case "${1-}" in
