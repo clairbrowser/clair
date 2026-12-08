@@ -8706,7 +8706,7 @@
       }
     },
     "Delete Suggestion" : {
-      "comment" : "Command bar: deletes the selected suggestion. A hidden shortcut, the tooltip of a row's × button, and a VoiceOver action.",
+      "comment" : "Command bar: deletes the selected suggestion. The tooltip of a row's × button, which Option+Command+Delete also does, and a VoiceOver action.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

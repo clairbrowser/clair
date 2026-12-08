@@ -105,8 +105,8 @@ struct OverlayColorTests {
   }
 
   @Test(arguments: modes) func overlayStyleFormsAreTheSame(_ mode: Mode) throws {
-    try expectSame(OverlayStyle.backgroundColor, OverlayStyle.background, mode)
-    try expectSame(OverlayStyle.secondaryColor, OverlayStyle.secondary, mode)
+    try expectSame(OverlayStyle.backgroundColor, Color(nsColor: .windowBackgroundColor), mode)
+    try expectSame(OverlayStyle.secondaryColor, Color(nsColor: .secondaryLabelColor), mode)
     try expectSame(NSColor.labelColor.faded(by: 0.12), Color.primary.opacity(0.12), mode)
     try expectSame(NSColor.sRGBGrey(0.2), Color(white: 0.2), mode)
   }

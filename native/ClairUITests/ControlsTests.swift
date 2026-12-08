@@ -105,15 +105,6 @@ struct ViewTooltipTests {
     }
   }
 
-  @Test func aViewIsInsideASwiftUIControl() {
-    let button = NSView(), row = UUID()
-    center.pointer(isOver: true, button, tooltip: tooltip("button"), delay: delay)
-    center.pointerMoved(over: row, tooltip: tooltip("row"), delay: delay)
-    #expect(center.owner?.text == "button")
-    center.pointer(isOver: false, button, tooltip: nil)
-    #expect(center.owner?.text == "row")
-  }
-
   @Test func noTooltipIsNone() {
     let view = NSView()
     center.pointer(isOver: true, view, tooltip: tooltip("a"), delay: delay)

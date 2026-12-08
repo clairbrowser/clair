@@ -1,0 +1,3 @@
+kind: Fixed
+body: A suggestion in the command bar now shows its highlight, and its × when it can be deleted, as soon as the pointer is on it, also when the pointer comes onto it from outside the command bar.
+time: 2026-12-07T21:32:00.000000-05:00

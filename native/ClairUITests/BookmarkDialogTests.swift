@@ -250,7 +250,7 @@ struct BookmarksBarNoticeTests {
 struct SuggestionSymbolTests {
   @Test func eachKindHasItsSymbol() {
     let symbols = [SuggestionKind.search, .URL, .history, .openTab, .bookmark].map { kind in
-      SuggestionRow(suggestion: FakeSuggestion(id: 1, kind: kind, contents: "A"), isSelected: false).symbol
+      SuggestionDisplay.symbol(of: FakeSuggestion(id: 1, kind: kind, contents: "A"))
     }
     #expect(symbols == ["magnifyingglass", "globe", "clock", "globe", "bookmark"])
     #expect(NSImage(systemSymbolName: "bookmark", accessibilityDescription: nil) != nil)
@@ -260,7 +260,7 @@ struct SuggestionSymbolTests {
   @Test func bookmarkRowsReadAsBookmarks() {
     let bookmark = FakeSuggestion(id: 1, kind: .bookmark, contents: "Clair", destination: "https://example.com/")
     let history = FakeSuggestion(id: 2, kind: .history, contents: "Clair", destination: "https://example.com/")
-    #expect(SuggestionRow(suggestion: bookmark, isSelected: false).accessibilityText == "Clair, example.com, Bookmark")
-    #expect(SuggestionRow(suggestion: history, isSelected: false).accessibilityText == "Clair, example.com")
+    #expect(SuggestionDisplay.accessibilityText(of: bookmark) == "Clair, example.com, Bookmark")
+    #expect(SuggestionDisplay.accessibilityText(of: history) == "Clair, example.com")
   }
 }

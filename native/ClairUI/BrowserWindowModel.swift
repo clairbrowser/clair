@@ -293,8 +293,6 @@ final class BrowserWindowModel {
   var sidebar: SidebarState
   var commandBar: CommandBarModel?
   var find: FindState?
-  /// Bumped when Cmd+F asks for the find field again while it shows.
-  var findFocusRequest = 0
   var statusText: String?
   /// Whether `statusText` is a link's URL, which the capsule words with the
   /// modifier keys held, and the page it's in (add-split-view D13a).

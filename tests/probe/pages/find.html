@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>find y=0</title>
+<!-- Find in the page (migrate-window-to-appkit, phase 6): "needle" twice, far
+     below the top, so a search that selects a match scrolls to it, and the
+     title shows how far the page is scrolled. "Count" once at the top. -->
+<style>
+  body { margin: 0; font: 20px -apple-system, sans-serif; background: #fff; color: #000; }
+  p { margin: 40px; }
+  .far { margin-top: 2000px; }
+</style>
+<p>Count the needles below.</p>
+<p class="far">The first needle.</p>
+<p class="far">The second needle.</p>
+<script>
+  addEventListener("scroll", () => { document.title = "find y=" + Math.round(scrollY); });
+</script>
