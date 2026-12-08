@@ -59,24 +59,31 @@ struct FindBarTests {
     try #require(bar.field.currentEditor() as? NSTextView)
   }
 
-  /// SwiftUI's bar on `main`: 10 + 15.5 + 6 + 180 + 6 + 44 + 6 + 14.5 + 6 +
-  /// 14.5 + 6 + 13.5 + 10, measured from its accessibility frames.
+  /// SwiftUI's bar on `main`: its padding, its symbols' rooms, the 180 pt
+  /// field and the result's 44 pt, 6 pt apart: 10 + 15.5 + 6 + 180 + 6 + 44 +
+  /// 6 + 14.5 + 6 + 14.5 + 6 + 13.5 + 10 = 332 on macOS 27.2, as measured
+  /// from its accessibility frames. The symbols' rooms vary between macOS
+  /// versions, as the hosted runners' show.
   @Test func itsWidthGrowsWithALongResult() {
-    #expect(FindBarView.size(resultText: "", maxWidth: 1000) == CGSize(width: 332, height: 36))
-    #expect(FindBarView.size(resultText: "1 of 3", maxWidth: 1000).width == 332)
+    let symbols = ["magnifyingglass", "chevron.up", "chevron.down", "xmark"].map(FindBarView.symbolWidth)
+    let fixed: CGFloat = 10 + 6 + 180 + 6 + 44 + 6 * 3 + 10
+    let base = fixed + symbols.reduce(0, +)
+    #expect(FindBarView.size(resultText: "", maxWidth: 1000) == CGSize(width: base, height: 36))
+    #expect(FindBarView.size(resultText: "1 of 3", maxWidth: 1000).width == base)
     let long = FindBarView.size(resultText: "123 of 4567", maxWidth: 1000).width
-    #expect(long > 332)
-    #expect(long == 332 - 44 + TextSize.of("123 of 4567", font: FindBarView.Metrics.resultFont).width)
+    #expect(long > base)
+    #expect(long == base - 44 + TextSize.of("123 of 4567", font: FindBarView.Metrics.resultFont).width)
     #expect(FindBarView.size(resultText: "", maxWidth: 200).width == 200)
   }
 
   @Test func theFieldGivesUpItsWidthInANarrowPane() throws {
     let bar = try open()
-    bar.frame.size.width = 300
+    let full = bar.frame.width
+    bar.frame.size.width = full - 32
     bar.layoutSubtreeIfNeeded()
     // 32 pt too narrow: the field is 148 pt, its frame 2 pt wider each side.
     #expect(bar.field.frame.width == 152)
-    #expect(bar.closeButton.frame.maxX == 290)
+    #expect(bar.closeButton.frame.maxX == full - 32 - 10)
   }
 
   /// Opening with a text searches it once, as `main`'s did as it appeared;
