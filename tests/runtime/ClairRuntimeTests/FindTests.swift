@@ -148,6 +148,7 @@ final class FindTests: NativeWindowTestCase {
   func testSwitchingTabsKeepsTheKeyboardsPlace() async throws {
     let (browser, first) = try await startWithPage("find.html")
     defer { first.close() }
+    _ = try await first.evaluate("document.title = 'Find first'")
     try find("clair", in: browser)
     try require(await waitForResult(browser, "1 of 3"), "Typing clair didn't count three matches: \(result(browser))")
     browser.cardPoint(0.5, 0.8).click()
@@ -158,19 +159,24 @@ final class FindTests: NativeWindowTestCase {
 
     let second = try await browser.open(url("find.html"))
     defer { second.close() }
-    let shownSecond = await Harness.wait(for: 15) {
-      try await second.evaluate("document.visibilityState") as? String == "visible"
-    }
-    try require(shownSecond, "The second tab didn't show")
+    _ = try await second.evaluate("document.title = 'Find second'")
+    let listed = await browser.waitForTabs { $0.contains("Find first") && $0.contains("Find second") }
+    try require(listed, "The sidebar doesn't list both tabs: \(browser.tabTitles)")
+    try require(await browser.waitForActiveRow("Find second"), "The second tab isn't active")
     try find("clair", in: browser)
     try require(await waitForResult(browser, "1 of 3"), "Find didn't open in the second tab: \(result(browser))")
 
-    // Back to the first tab, left with the keyboard in its page.
-    browser.ui.typeKey(.upArrow, modifierFlags: [.command, .option])
-    let shownFirst = await Harness.wait(for: 15) {
-      try await first.evaluate("document.visibilityState") as? String == "visible"
+    /// Clicks `title`'s row, and waits for its page to show.
+    func show(_ title: String, _ tab: DevToolsSession) async throws {
+      try XCTUnwrap(browser.tabRow(title), "The sidebar has no row \(title)").click()
+      let shown = await Harness.wait(for: 15) {
+        try await tab.evaluate("document.visibilityState") as? String == "visible"
+      }
+      try require(shown, "A click on \(title)'s row didn't show it")
     }
-    try require(shownFirst, "Cmd+Option+Up didn't show the first tab")
+
+    // Back to the first tab, left with the keyboard in its page.
+    try await show("Find first", first)
     try require(field(browser).waitForExistence(timeout: 10), "The first tab's find field doesn't show")
     let pageKept = await Harness.wait(for: 10) {
       try await first.evaluate("document.hasFocus()") as? Bool == true
@@ -183,17 +189,12 @@ final class FindTests: NativeWindowTestCase {
 
     // Now left with the keyboard in find: it's there again after a switch.
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(await Harness.wait(for: 10) {
+    let fieldHasKeyboard = await Harness.wait(for: 10) {
       try await first.evaluate("document.hasFocus()") as? Bool == false
-    }, "Cmd+F didn't give the field the keyboard")
-    browser.ui.typeKey(.downArrow, modifierFlags: [.command, .option])
-    try require(await Harness.wait(for: 15) {
-      try await second.evaluate("document.visibilityState") as? String == "visible"
-    }, "Cmd+Option+Down didn't show the second tab")
-    browser.ui.typeKey(.upArrow, modifierFlags: [.command, .option])
-    try require(await Harness.wait(for: 15) {
-      try await first.evaluate("document.visibilityState") as? String == "visible"
-    }, "Cmd+Option+Up didn't show the first tab again")
+    }
+    try require(fieldHasKeyboard, "Cmd+F didn't give the field the keyboard")
+    try await show("Find second", second)
+    try await show("Find first", first)
     browser.ui.typeText("three")
     let typed = await Harness.wait(for: 10) { self.text(browser) == "three" }
     XCTAssertTrue(typed, "Switching back didn't leave the keyboard in find: \(text(browser))")

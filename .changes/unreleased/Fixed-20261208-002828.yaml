@@ -1,0 +1,3 @@
+kind: Fixed
+body: After renaming a tab, a folder or a Space in the sidebar, closing a Space's icon picker or cancelling a new Space, the keyboard now goes back to the page. Before, keys went nowhere until you clicked the page.
+time: 2026-12-08T00:28:28.67209-05:00

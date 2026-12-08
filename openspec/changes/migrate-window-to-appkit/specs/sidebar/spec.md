@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The keyboard after a rename
-When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's or a folder's name, ended by Return, by Esc or by a click outside the field, and a Space's name, ended by Return, by "Done" or by Esc. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar. What ends each field's edit, and what it keeps, SHALL stay as it is: a click outside a Space's name field leaves it open.
+When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's or a folder's name, ended by Return, by Esc or by a click outside the field, and a Space's name, ended by Return, by "Done" or by Esc. The same SHALL hold when Tab leaves a Space's name field with no control to go on to, when the Space's icon picker closes, and when the New Space form is cancelled. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar. What ends each field's edit, and what it keeps, SHALL stay as it is: a click outside a Space's name field, and Tab from it, leave it open.
 
 #### Scenario: Renaming a tab
 - **WHEN** the user double-clicks a tab's row, types a name and presses Return
@@ -12,6 +12,10 @@ When a name field in the sidebar ends its edit, the keyboard SHALL go to the act
 #### Scenario: Cancelling a Space's rename
 - **WHEN** the user chooses Rename Space… and presses Esc
 - **THEN** the Space keeps its name, and the next key pressed goes to the page
+
+#### Scenario: Cancelling the New Space form
+- **WHEN** the user chooses New Space… and presses Esc
+- **THEN** the form closes, and the next key pressed goes to the page
 
 #### Scenario: Another field takes the keyboard
 - **WHEN** a tab's name is being edited and the user clicks the URL field, which opens the command bar
