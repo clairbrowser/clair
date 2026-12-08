@@ -44,8 +44,8 @@ The application SHALL store profile data under `~/Library/Application Support/Cl
 - **THEN** its shortcut goes in `~/Applications/Clair Apps.localized`
 
 #### Scenario: The first run page
-- **WHEN** Clair shows its first run page
-- **THEN** the page's title and heading name Clair, and its dictionaries location is `~/Library/Application Support/Clair/Dictionaries/`
+- **WHEN** Clair runs for the first time, or the user opens `chrome://ungoogled-first-run`
+- **THEN** no first run page shows: a first run opens no tab at `chrome://ungoogled-first-run`, the URL doesn't load, and `chrome://chrome-urls` doesn't list it, so ungoogled-chromium's page, which names Chromium's dictionaries folder, isn't in Clair
 
 #### Scenario: Side by side with another Chromium build
 - **WHEN** Clair and an ungoogled-chromium or Chromium build are installed and running at the same time
