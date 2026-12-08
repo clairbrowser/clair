@@ -893,16 +893,37 @@ tabs::TabInterface* PeekParentOf(const tabs::TabInterface* peek) {
   return holder && holder->peeks() ? holder->peeks()->ParentOf(peek) : nullptr;
 }
 
-// Whether `tab` was opened in the background from `opener`, or from a tab
-// that was, however many times removed.
+// Whether `a` and `b` are in one row: the same tab, or a split's two panes.
+bool SameRow(const tabs::TabInterface* a, const tabs::TabInterface* b) {
+  return a && b && (a == b || ClairSplits::PartnerOf(a) == b);
+}
+
+// Whether the row of `tab` was opened in the background from the row of
+// `opener`, or from a row that was, however many times removed. Each step
+// follows the openers of both panes of a split, since a split is one row.
 bool OpenedFrom(const tabs::TabInterface* tab,
                 const tabs::TabInterface* opener) {
-  // A chain of openers can't loop, but a bound keeps a mistake from hanging.
-  for (int depth = 0; tab && opener && depth < 1000; ++depth) {
-    SpaceTag* tag = GetTag(tab->GetContents());
-    tab = tag ? tag->opener.Get() : nullptr;
-    if (tab == opener) {
-      return true;
+  std::vector<const tabs::TabInterface*> pending{tab};
+  std::set<const tabs::TabInterface*> seen;
+  // A chain of openers can't loop, but the bound keeps a mistake from
+  // hanging.
+  while (!pending.empty() && seen.size() < 1000) {
+    const tabs::TabInterface* row = pending.back();
+    pending.pop_back();
+    const tabs::TabInterface* panes[] = {row, ClairSplits::PartnerOf(row)};
+    for (const tabs::TabInterface* pane : panes) {
+      if (!pane || !seen.insert(pane).second) {
+        continue;
+      }
+      SpaceTag* tag = GetTag(pane->GetContents());
+      const tabs::TabInterface* parent = tag ? tag->opener.Get() : nullptr;
+      if (!parent) {
+        continue;
+      }
+      if (SameRow(parent, opener)) {
+        return true;
+      }
+      pending.push_back(parent);
     }
   }
   return false;
@@ -916,31 +937,36 @@ tabs::TabInterface* RowTabOf(tabs::TabInterface* tab) {
 }
 
 // Whether the row holding `tab`, with its Peek and its split partner, is
-// the row of `opener`, a row tab, or that of a tab opened from either pane
-// of it.
+// the row of `opener`, a row tab, or one opened from it.
 bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
   tabs::TabInterface* pane = RowTabOf(tab);
-  for (tabs::TabInterface* member : {pane, ClairSplits::PartnerOf(pane)}) {
-    for (tabs::TabInterface* root : {opener, ClairSplits::PartnerOf(opener)}) {
-      if (member && root && (member == root || OpenedFrom(member, root))) {
-        return true;
-      }
-    }
-  }
-  return false;
+  return SameRow(pane, opener) || OpenedFrom(pane, opener);
 }
 
 // Where a link opened in the background from `opener`, a row tab, joins
 // `list`: after the opener's row and every row after it that was opened from
-// it, or from the top of the list when the opener isn't in it, as a pinned
-// tab or a favorite isn't.
+// it. The row is where either pane is listed, as a pinned tab's page in a
+// Today split is only through its partner; with neither listed, as for a
+// pinned tab or a favorite, the walk starts at the top of the list.
 size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
                         tabs::TabInterface* opener) {
   if (!opener) {
     return 0;
   }
-  auto it = std::ranges::find(list, opener->GetHandle());
-  size_t at = it == list.end() ? 0 : static_cast<size_t>(it - list.begin());
+  size_t at = 0;
+  for (const tabs::TabInterface* pane :
+       {static_cast<const tabs::TabInterface*>(opener),
+        static_cast<const tabs::TabInterface*>(
+            ClairSplits::PartnerOf(opener))}) {
+    if (!pane) {
+      continue;
+    }
+    auto it = std::ranges::find(list, pane->GetHandle());
+    if (it != list.end()) {
+      at = static_cast<size_t>(it - list.begin());
+      break;
+    }
+  }
   while (at < list.size()) {
     tabs::TabInterface* tab = list[at].Get();
     if (!tab || !InFamilyOf(tab, opener)) {
