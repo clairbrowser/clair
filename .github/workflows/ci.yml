@@ -239,7 +239,7 @@ jobs:
     name: Native layer build and tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    runs-on: getmac-golden-gate-rc
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - name: Check out
@@ -375,7 +375,7 @@ jobs:
     name: Patch check
     needs: engine-key
     if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
-    runs-on: getmac-golden-gate-rc
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - name: Check out

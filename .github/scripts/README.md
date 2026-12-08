@@ -25,7 +25,7 @@ Each script's test, `<name>.test.sh`, sits beside it and runs in the merge gate.
 | Script                | Purpose                                                                                                          | Run by                          |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | `select-xcode.sh`     | Selects Xcode 27 on a hosted runner and prints its path.                                                         | [`.github/workflows/ci.yml`](../workflows/ci.yml), [`.github/workflows/quality.yml`](../workflows/quality.yml), `prepare-runner.sh` |
-| `prepare-runner.sh`   | Prepares a hosted runner for the patch check. Never run it on the self-hosted Mac: it deletes Xcode versions and simulators. | [`.github/workflows/ci.yml`](../workflows/ci.yml)       |
+| `prepare-runner.sh`   | Prepares a GitHub-hosted runner for the patch check. Never run it on the self-hosted Mac: it deletes Xcode versions and simulators. | [`.github/workflows/ci.yml`](../workflows/ci.yml)       |
 | `runner-check.sh`     | Checks the self-hosted Mac: its account, toolchain, engine workspace and free disk space. It only reads.         | [`.github/workflows/runner-check.yml`](../workflows/runner-check.yml)              |
 
 ## Top level
