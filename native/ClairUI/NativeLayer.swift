@@ -43,6 +43,8 @@ final class NativeLayer {
   private(set) var splitMenu: SplitMenu?
   /// The Tabs menu (add-tab-switcher-and-tabs-menu D5).
   private(set) var tabsMenu: TabsMenu?
+  /// The Help menu's links (add-help-menu-links D3).
+  private(set) var helpMenu: HelpMenu?
   /// View › Hide Sidebar's target (add-localization-support D14).
   let sidebarMenu = SidebarMenuTarget()
   /// View › Hide Toolbar's target (add-page-toolbar D8).
@@ -92,10 +94,15 @@ final class NativeLayer {
     }
     MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
     // add-tab-switcher-and-tabs-menu D5: in place of Chromium's Tab menu,
-    // which the engine deleted.
+    // which the engine deleted, just after Spaces (add-help-menu-links D1).
     let tabsMenu = TabsMenu()
-    tabsMenu.install(in: NSApp.mainMenu)
+    tabsMenu.install(in: NSApp.mainMenu, after: spacesMenu.menu)
     self.tabsMenu = tabsMenu
+    let helpMenu = HelpMenu(host: host)
+    if !helpMenu.install(in: NSApp.helpMenu) {
+      NativeLayer.logger.error("The main menu has no Help menu; its links aren't added")
+    }
+    self.helpMenu = helpMenu
 
     let updates = UpdateController(host: host, configuration: .current)
     updates.start()

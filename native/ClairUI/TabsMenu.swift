@@ -5,15 +5,17 @@
 import AppKit
 import ClairHost
 
-/// The menu bar's Tabs menu, in place of Chromium's Tab menu, which the
-/// engine deletes (add-tab-switcher-and-tabs-menu design D5): Pin Tab (⌘D),
+/// The menu bar's Tabs menu, just after Spaces (add-help-menu-links D1), in
+/// place of Chromium's Tab menu, which the engine deletes
+/// (add-tab-switcher-and-tabs-menu design D5): Pin Tab (⌘D),
 /// Pin to Favorites and New Folder…; Next Tab (⌥⌘↓) and Previous Tab (⌥⌘↑);
 /// Split with Tab › and Move to Space ›; Clear Unpinned Tabs (⇧⌘K). The items
 /// act on the main window and its shown tab, which enables them.
 final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
   static let title = String(
-    localized: "Tabs", bundle: #bundle, comment: "Title of the menu bar's Tabs menu, before Window.")
-  /// Chromium's IDC_WINDOW_MENU, which the Tabs menu goes before.
+    localized: "Tabs", bundle: #bundle, comment: "Title of the menu bar's Tabs menu, after Spaces.")
+  /// Chromium's IDC_WINDOW_MENU, which the Tabs menu goes before when the
+  /// menu bar has neither Spaces nor View.
   static let windowMenuTag = 57321
   /// Chromium's IDC_SELECT_NEXT_TAB and IDC_SELECT_PREVIOUS_TAB, which its
   /// own shortcut table runs first (space-shortcuts.patch): the items only
@@ -56,16 +58,20 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     build()
   }
 
-  /// Adds the menu just before the Window menu, once.
+  /// Adds the menu just after the Spaces menu, once (add-help-menu-links D1).
+  /// Without it, the menu goes after View, found by Chromium's command tag,
+  /// and without View, before Window.
   @discardableResult
-  func install(in mainMenu: NSMenu?) -> Bool {
+  func install(in mainMenu: NSMenu?, after spacesMenu: NSMenu?) -> Bool {
     guard let mainMenu, !mainMenu.items.contains(where: { $0.submenu === menu }) else { return false }
     let item = NSMenuItem(title: Self.title, action: nil, keyEquivalent: "")
     item.submenu = menu
-    let window =
-      mainMenu.items.firstIndex { $0.tag == Self.windowMenuTag }
+    let index =
+      mainMenu.items.firstIndex { spacesMenu != nil && $0.submenu === spacesMenu }.map { $0 + 1 }
+      ?? mainMenu.items.firstIndex { $0.tag == PinsMenu.viewMenuTag }.map { $0 + 1 }
+      ?? mainMenu.items.firstIndex { $0.tag == Self.windowMenuTag }
       ?? mainMenu.items.firstIndex { $0.submenu != nil && $0.submenu === NSApp?.windowsMenu }
-    mainMenu.insertItem(item, at: window ?? mainMenu.numberOfItems)
+    mainMenu.insertItem(item, at: index ?? mainMenu.numberOfItems)
     return true
   }
 

@@ -47,18 +47,40 @@ struct TabsMenuTests {
     #expect(next.keyEquivalentModifierMask == [.command, .option])
   }
 
-  /// tabs-menu, "Tabs menu items": just before the Window menu.
-  @Test func itGoesBeforeTheWindowMenu() {
+  /// Chromium's menu bar, with View and Window tagged as Chromium tags them.
+  private func mainMenu(_ titles: [String]) -> NSMenu {
     let main = NSMenu()
-    for (title, tag) in [("File", 0), ("View", PinsMenu.viewMenuTag), ("Window", TabsMenu.windowMenuTag), ("Help", 0)] {
+    let tags = ["View": PinsMenu.viewMenuTag, "Window": TabsMenu.windowMenuTag]
+    for title in titles {
       let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-      item.tag = tag
+      item.tag = tags[title] ?? 0
       item.submenu = NSMenu(title: title)
       main.addItem(item)
     }
-    #expect(menu.install(in: main))
-    #expect(main.items.map(\.title) == ["File", "View", "Tabs", "Window", "Help"])
-    #expect(!menu.install(in: main))
+    return main
+  }
+
+  /// tabs-menu, "Its place in the menu bar": just after Spaces.
+  @Test func itGoesAfterTheSpacesMenu() throws {
+    let main = mainMenu(["File", "View", "Spaces", "History", "Window", "Help"])
+    let spaces = try #require(main.items.first { $0.title == "Spaces" }?.submenu)
+    #expect(menu.install(in: main, after: spaces))
+    #expect(main.items.map(\.title) == ["File", "View", "Spaces", "Tabs", "History", "Window", "Help"])
+    #expect(!menu.install(in: main, after: spaces))
+  }
+
+  /// Without the Spaces menu, after View, found by its tag.
+  @Test func withoutSpacesItGoesAfterView() {
+    let main = mainMenu(["File", "View", "History", "Window", "Help"])
+    #expect(menu.install(in: main, after: NSMenu(title: "Spaces")))
+    #expect(main.items.map(\.title) == ["File", "View", "Tabs", "History", "Window", "Help"])
+  }
+
+  /// Without Spaces or View, before Window.
+  @Test func withoutViewItGoesBeforeWindow() {
+    let main = mainMenu(["File", "History", "Window", "Help"])
+    #expect(menu.install(in: main, after: nil))
+    #expect(main.items.map(\.title) == ["File", "History", "Tabs", "Window", "Help"])
   }
 
   /// tabs-menu, "No window".

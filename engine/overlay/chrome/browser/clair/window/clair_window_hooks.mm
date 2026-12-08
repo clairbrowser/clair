@@ -393,6 +393,13 @@ void InstallNativeWindowMenus() {
   if (NSMenuItem* tab_menu = [main_menu itemWithTag:IDC_TAB_MENU]) {
     [main_menu removeItem:tab_menu];
   }
+  // add-help-menu-links D2: no Clair Help, Chromium's link to its help page;
+  // ClairUI adds Clair's links to the Help menu. Deleted rather than hidden,
+  // so its Shift+Cmd+/ goes too and Help's search doesn't list it.
+  if (NSMenuItem* help_page =
+          [NSApp.helpMenu itemWithTag:IDC_HELP_PAGE_VIA_MENU]) {
+    [NSApp.helpMenu removeItem:help_page];
+  }
   // add-profiles D10: Settings › Advanced replaces "Warn Before Quitting",
   // which has no tag; it's found by its action, with the separator after it.
   if (NSMenu* app_menu = main_menu.itemArray.firstObject.submenu) {
