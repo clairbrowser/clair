@@ -36,7 +36,6 @@ How do we arrange checks, merges and releases so that a pull request gets its an
 * Quality checks on every push
 * More parallel test groups
 * Checks on the self-hosted Mac
-* Short macOS jobs on a third-party provider
 
 ## Decision Outcome
 
@@ -44,7 +43,7 @@ Chosen option: "Quality checks in a merge queue, behind a fast merge gate", beca
 
 A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
-The two shortest macOS jobs, the script tests and the engine's smoke test, run on a third-party provider's hosted Macs, outside GitHub's limit of five. A fork's pull request runs the script tests on GitHub's runner instead, and the provider's runners are locked down as in [Third-party hosted runners](../runner.md#third-party-hosted-runners).
+A few macOS jobs run on a third-party provider's hosted Macs, alongside GitHub's. A fork's pull request runs those jobs on GitHub's runners instead, and the provider's runners are locked down as in [Third-party hosted runners](../runner.md#third-party-hosted-runners).
 
 | Work | Runs on | Started by |
 |---|---|---|
@@ -63,7 +62,6 @@ The two shortest macOS jobs, the script tests and the engine's smoke test, run o
 * Good, because a code change merges by itself about 30 minutes after it is queued.
 * Good, because a documentation-only change normally needs no macOS runner and merges in about a minute.
 * Good, because `main` only takes a commit whose files have passed the suite, or that adds only documentation to one that has.
-* Good, because the script tests no longer count against GitHub's limit of five, and took about 1 minute 19 seconds on the provider's runner against about 3 on GitHub's.
 * Bad, because code merges go one at a time, about two an hour.
 * Bad, because we still depend on GitHub Actions and on hosted macOS runners being available. When they aren't, nothing merges.
 * Bad, because the suite still takes about 23 minutes, and only faster tests can shorten it, not more runners.
@@ -111,10 +109,3 @@ The two shortest macOS jobs, the script tests and the engine's smoke test, run o
 * Bad, because pull requests could then start jobs on the machine that signs releases.
 * Bad, because the suite needs a login session, which the runner doesn't have, and deletes the current user's Clair data.
 * Bad, because a 4-hour engine build would block every check.
-
-### Short macOS jobs on a third-party provider
-
-* Good, because those jobs no longer count against GitHub's limit of five.
-* Good, because the provider's machines are faster.
-* Bad, because the free plan has a monthly allowance of minutes.
-* Bad, because a public repository's fork pull requests can reach the runner unless it is locked down.
