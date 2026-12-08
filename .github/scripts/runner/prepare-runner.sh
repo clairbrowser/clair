@@ -31,7 +31,9 @@ if [[ -n "${ANDROID_HOME:-}" ]]; then
 fi
 sudo rm -rf ~/.dotnet /usr/local/share/dotnet ~/.ghcup /Users/runner/hostedtoolcache/CodeQL || true
 
-brew install go ninja coreutils esbuild typescript zstd
+# --overwrite: some images already have an npm tsc in /opt/homebrew/bin, which
+# would keep typescript from linking and fail the install.
+brew install --overwrite go ninja coreutils esbuild typescript zstd
 pip3 install PySocks httplib2 --break-system-packages
 
 echo "::group::Disk after cleanup"
