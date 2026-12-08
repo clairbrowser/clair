@@ -15,7 +15,7 @@ final class FolderCell: TabListTitleCell {
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any.
     var rename: RowRename?
-    weak var actions: (any SidebarActions)?
+    weak var actions: (any WindowActions)?
   }
 
   private var content: Content?

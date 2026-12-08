@@ -148,8 +148,7 @@ struct SidebarRootTests {
   /// What's under each control's centre, as VoiceOver and XCUITest ask the
   /// window, is that control or a part of it: a tab's row rather than the
   /// table, which takes the rows' presses, and a button rather than nothing,
-  /// as a control without a cell answered. SwiftUI's hosting view answered
-  /// for them while the sidebar was SwiftUI.
+  /// as a control without a cell would answer.
   @Test(arguments: ["clair.tabRow", "clair.newTabRow", "clair.urlField", "clair.spaceHeader", "clair.downloads", "clair.footerNew"])
   func theAccessibilityHitTestFindsEachControl(_ identifier: String) throws {
     _ = browser.addTab(title: "A")
@@ -173,9 +172,10 @@ struct SidebarRootTests {
   }
 }
 
-/// SwiftUI's continuous rounded rectangle, drawn by `CGPath` for the New
-/// Space form's dashed squares (migrate-sidebar-to-appkit D18), element for
-/// element, so its dashes start where SwiftUI's did.
+/// The continuous rounded rectangle `CGPath` draws for the New Space form's
+/// dashed squares (migrate-sidebar-to-appkit D18), against SwiftUI's
+/// `RoundedRectangle(style: .continuous)` element for element, so the dashes
+/// start at the same place.
 struct ContinuousRoundedRectTests {
   private func elements(_ path: CGPath) -> [[CGFloat]] {
     var result: [[CGFloat]] = []

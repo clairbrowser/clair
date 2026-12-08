@@ -236,7 +236,8 @@ final class PeekControlsView: NSView {
 
   // MARK: Accessibility
 
-  /// A group, as the hosting view it replaces was.
+  /// A group, which the runtime tests and `compare.sh` read here
+  /// (migrate-window-to-appkit D10).
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .group }
 }
@@ -321,9 +322,9 @@ final class PeekCloseButtonView: PeekButtonView {
 /// What a Peek button draws, under the pointer's clicks: the disc with its
 /// shadow, hover and hairline, the glyph, and for Close the red pill with
 /// "Confirm". The shapes are layers of its own, so Close's can move and fade
-/// together as SwiftUI's did: the pill and "Confirm" fade in where they end
-/// and out where they were, the disc fades the other way where it is, and
-/// the × moves and changes colour.
+/// together (migrate-window-to-appkit D15): the pill and "Confirm" fade in where they end and out
+/// where they were, the disc fades the other way where it is, and the ×
+/// moves and changes colour.
 final class PeekButtonFace: NSView {
   /// "Confirm" in the pill.
   static let confirmFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
@@ -371,8 +372,8 @@ final class PeekButtonFace: NSView {
     for shape in [disc, hover, hairline, pill] {
       shape.cornerCurve = .continuous
     }
-    // SwiftUI's shadow fell from each part of the disc, as nothing flattened
-    // it first: the hover's and the hairline's shade the disc under them.
+    // Each part of the disc casts its own shadow: the hover's and the
+    // hairline's shade the disc under them (migrate-window-to-appkit D15).
     // Theirs follow what they draw, so they have no path.
     for shape in [disc, hover, hairline, pill] {
       shape.shadowColor = NSColor.black.cgColor
@@ -422,8 +423,8 @@ final class PeekButtonFace: NSView {
     return max(width, PeekLayout.buttonSize.width)
   }
 
-  /// The glyph's width in a row, as SwiftUI lays a symbol out: its alignment
-  /// rectangle's.
+  /// The glyph's width in a row: its alignment rectangle's, by which
+  /// `SymbolView` centres a symbol too.
   private var glyphWidth: CGFloat { image?.alignmentRect.width ?? 0 }
 
   /// The disc: the whole button, or, while the pill shows, the end of it the
@@ -451,7 +452,7 @@ final class PeekButtonFace: NSView {
     appearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      // A grey as SwiftUI's `Color(white:)`, in sRGB (migrate-window-to-appkit D9).
+      // A grey in sRGB, as the window's greys are (migrate-window-to-appkit D9).
       disc.backgroundColor =
         (appearance.isDark ? NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1) : NSColor.white).cgColor
       hover.backgroundColor = NSColor.primary(opacity: IconButtonView.hoverOpacity).cgColor
@@ -477,7 +478,7 @@ final class PeekButtonFace: NSView {
     hover.opacity = isHovered ? 1 : 0
     let pillOpacity = isHovered ? Self.pillHoverOpacity : 1
     pill.backgroundColor = NSColor.systemRed.withAlphaComponent(pillOpacity).cgColor
-    // SwiftUI's shadow fell from the translucent fill, so it was as faint.
+    // As faint as the fill: the shadow falls from the translucent fill.
     pill.shadowOpacity = Self.pillShadowOpacity * Float(pillOpacity)
     CATransaction.commit()
   }
@@ -487,10 +488,10 @@ final class PeekButtonFace: NSView {
     settle(movingFrom: nil)
   }
 
-  /// Where the glyph goes to be in the middle of `rect`, as SwiftUI put a
-  /// symbol: across by its alignment rectangle's width, as `SymbolView`
-  /// does, and up and down by its alignment rectangle too, on whole pixels,
-  /// half a pixel going down. Rectangle-split's sits a pixel higher than its
+  /// Where the glyph goes to be in the middle of `rect`
+  /// (migrate-window-to-appkit D15): across by its alignment rectangle's
+  /// width, as `SymbolView` does, and up and down by its alignment rectangle
+  /// too, on whole pixels, half a pixel going down. Rectangle-split's sits a pixel higher than its
   /// image's middle would put it.
   private func glyphRect(in rect: CGRect) -> CGRect {
     guard let image else { return .zero }

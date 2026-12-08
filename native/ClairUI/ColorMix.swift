@@ -5,9 +5,9 @@
 import AppKit
 
 extension NSColor {
-  /// SwiftUI's `Color.mix(with:by:)`: this colour moved `fraction` of the way
-  /// to `other`, in Oklab with premultiplied alpha, worked out for the
-  /// appearance it's drawn in (migrate-window-to-appkit D9).
+  /// This colour moved `fraction` of the way to `other`, in Oklab with
+  /// premultiplied alpha, worked out for the appearance it's drawn in
+  /// (migrate-window-to-appkit D9).
   /// `blended(withFraction:of:)` mixes in the colour space's own components,
   /// which comes out visibly different.
   func mix(with other: NSColor, by fraction: CGFloat) -> NSColor {
@@ -21,10 +21,10 @@ extension NSColor {
   }
 }
 
-/// The arithmetic of `NSColor.mix(with:by:)`, measured against SwiftUI's:
-/// both colours to linear sRGB and then Oklab, each scaled by its alpha,
-/// interpolated with the alphas, divided by the mixed alpha and taken back.
-/// Nothing is clamped, so a mix can be just outside sRGB, as SwiftUI's is.
+/// The arithmetic of `NSColor.mix(with:by:)`: both colours to linear sRGB
+/// and then Oklab, each scaled by its alpha, interpolated with the alphas,
+/// divided by the mixed alpha and taken back. Nothing is clamped, so a mix
+/// can be just outside sRGB.
 enum OklabMix {
   /// `a` mixed with `b` by `fraction`, both as they are in the current
   /// drawing appearance, in extended sRGB.

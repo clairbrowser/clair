@@ -28,7 +28,7 @@ final class SidebarViewController: NSViewController {
 
   /// Builds the sidebar's sections, which act through `actions`: the window
   /// is made before its controller can be their actions.
-  func start(actions: any SidebarActions) {
+  func start(actions: any WindowActions) {
     sidebarView.start(actions: actions)
   }
 }
@@ -51,7 +51,7 @@ final class SidebarRootView: NSView {
   static let slotSlide: CGFloat = 15
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private var top: SidebarTopView?
   private var favorites: FavoritesView?
   private var pager: SpacePagerView?
@@ -65,7 +65,8 @@ final class SidebarRootView: NSView {
   }
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
   /// The pointer anywhere over the sidebar, even when its window isn't key,
-  /// as SwiftUI's hover was.
+  /// so what shows on the sidebar's hover shows in a window behind another
+  /// too.
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.hoverChanged($0) }
 
   // What the layout depends on, read from the model.
@@ -94,7 +95,7 @@ final class SidebarRootView: NSView {
   /// Builds the sections, in the order VoiceOver reads them. The favorites
   /// follow the top so that they lie over it while the drop zone's opener
   /// reaches up there.
-  func start(actions: any SidebarActions) {
+  func start(actions: any WindowActions) {
     guard top == nil else { return }
     self.actions = actions
     let top = SidebarTopView(model: model, actions: actions)
@@ -152,7 +153,7 @@ final class SidebarRootView: NSView {
     let animated = hasUpdated && window?.isVisible == true
     if shown != .none {
       if banner == nil || banner?.isLeaving == true {
-        // A new slot, as SwiftUI made one: no card fades from the last one.
+        // A new view in a new slot: no card fades from the last one.
         banner?.removeFromSuperview()
         let view = UpdateBannerView(actions: actions)
         if let footer {
@@ -166,9 +167,9 @@ final class SidebarRootView: NSView {
       slot.go(to: 1, animated: animated)
     } else if let banner, !banner.isLeaving {
       banner.isLeaving = true
-      // As SwiftUI drew a view it removed: under the others, so the list's
-      // rows show over the card as they take its room back. Setting the
-      // order moves no view out of the window.
+      // Under the others while it leaves, so the list's rows show over the
+      // card as they take its room back. Setting the order moves no view out
+      // of the window.
       if let pager { subviews = subviews.filter { $0 !== banner }.flatMap { $0 === pager ? [banner, pager] : [$0] } }
       slot.go(to: 0, animated: animated)
       if !slot.isMoving { slotMoved() }

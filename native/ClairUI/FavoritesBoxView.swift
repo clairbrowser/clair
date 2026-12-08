@@ -205,7 +205,7 @@ final class FavoritesBoxView: ElementView {
 }
 
 /// The star in its accent circle, which VoiceOver reads as the symbol's
-/// image, as SwiftUI's.
+/// image.
 private final class StarElement: ElementView {
   private let symbol = SymbolView()
 
@@ -214,7 +214,7 @@ private final class StarElement: ElementView {
     symbol.show("star.fill", size: 8, weight: .bold)
     symbol.color = .white
     addSubview(symbol)
-    // The system's own name for the symbol, as SwiftUI reads it.
+    // The system's own name for the symbol, with a capital.
     let name = symbol.image?.accessibilityDescription ?? ""
     setAccessibilityLabel(name.prefix(1).localizedUppercase + name.dropFirst())
   }
@@ -231,7 +231,7 @@ private final class StarElement: ElementView {
     needsLayout = true
   }
 
-  /// The symbol's ink, as SwiftUI reports an image's frame.
+  /// The symbol's ink, where VoiceOver outlines what's drawn.
   override func accessibilityFrame() -> NSRect {
     guard let window, let image = symbol.image else { return .zero }
     let scale = window.backingScaleFactor
@@ -252,8 +252,8 @@ private final class CircleView: NSView {
   }
 }
 
-/// The box's border, 1 pt inside its edge, dashed as SwiftUI's
-/// `strokeBorder` dashes it, or solid.
+/// The box's border, 1 pt inside its edge, dashed along a continuous
+/// rounded rectangle, or solid.
 private final class BoxBorderView: NSView {
   var color: NSColor = .clear {
     didSet { needsDisplay = true }

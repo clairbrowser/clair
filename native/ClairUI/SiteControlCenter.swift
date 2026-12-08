@@ -57,9 +57,9 @@ enum SiteControlCenterLink {
 ///
 /// A scroller that takes room, as the system's scrollers do while they always
 /// show, widens the column inside the padding by its width, and the column
-/// is centred in the 236 pt, as SwiftUI laid it out: past eight rows with a
-/// 17 pt scroller, everything starts 1.5 pt from the content's edge, and the
-/// line and the footer keep the grid's width.
+/// is centred in the 236 pt: past eight rows with a 17 pt scroller,
+/// everything starts 1.5 pt from the content's edge, and the line and the
+/// footer keep the grid's width (migrate-window-to-appkit D5).
 nonisolated struct SiteControlCenterLayout: Equatable {
   static let width: CGFloat = 236
   static let padding: CGFloat = 10
@@ -174,12 +174,12 @@ nonisolated struct SiteControlCenterLayout: Equatable {
 /// A new one each time it opens, which also starts the grid at its top.
 final class SiteControlCenterViewController: NSViewController {
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private let dismiss: () -> Void
 
   /// - Parameter dismiss: clears the model's flag, which closes the popover a
   ///   turn later; called before a tile's, the pill's or a menu item's action.
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?, dismiss: @escaping () -> Void) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
     self.model = model
     self.actions = actions
     self.dismiss = dismiss
@@ -203,8 +203,8 @@ final class SiteControlCenterViewController: NSViewController {
     self.view = view
   }
 
-  /// With Full Keyboard Access, the first tile has the keyboard, as in
-  /// SwiftUI's popover: the window gives it as it becomes key, or the view
+  /// With Full Keyboard Access, the first tile has the keyboard, so Tab
+  /// starts from it: the window gives it as it becomes key, or the view
   /// takes it as it appears.
   override func viewWillAppear() {
     super.viewWillAppear()
@@ -232,7 +232,7 @@ final class SiteControlCenterView: NSView {
       """)
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private let dismiss: () -> Void
 
   private let headingLabel = TextLabel(
@@ -251,7 +251,7 @@ final class SiteControlCenterView: NSView {
   var onSizeChange: (CGSize) -> Void = { _ in }
   var contentSize: CGSize { layoutState.size }
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?, dismiss: @escaping () -> Void) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
     self.model = model
     self.actions = actions
     self.dismiss = dismiss
@@ -320,8 +320,8 @@ final class SiteControlCenterView: NSView {
     actions?.openInNewTab(url)
   }
 
-  /// Gives the keyboard to the first tile, as SwiftUI did, while Full
-  /// Keyboard Access is on.
+  /// Gives the keyboard to the first tile while Full Keyboard Access is on,
+  /// so the keyboard can work the popover from the start.
   func focusFirstControl(initially: Bool) {
     let first: NSView = grid.tiles.first?.button ?? grid.addTile
     first.takeFocusAsPopoverOpens(initially: initially)
@@ -515,7 +515,7 @@ final class SiteControlCenterTileView: NSView {
     updateBadge()
   }
 
-  /// Fades the badge in or out, as SwiftUI's transition did. Once it's out,
+  /// Fades the badge in or out as the pointer comes and goes. Once it's out,
   /// it's hidden, which takes it out of VoiceOver's way, unless it came back
   /// meanwhile. The fade's end is a timer's, not the animation's: a window
   /// out of sight may never run it to its end (D6).
@@ -573,11 +573,10 @@ final class PinBadgeButton: IconButtonView {
   init() {
     super.init(glyph: .view(glyphView), size: Self.size)
     hasHoverBackground = false
-    // The circle and the pin dim each on its own, as SwiftUI's plain button
-    // dimmed its label's parts.
+    // The circle and the pin dim each on its own, in `draw(_:)`.
     dimsWhenPressed = false
     help = Self.pin
-    // SwiftUI named the button after its image.
+    // Named after its image.
     setAccessibilityIdentifier("pin.fill")
   }
 
@@ -604,8 +603,9 @@ private final class PinBadgeGlyph: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// An unpinned badge's greys are the popover's vibrant ones, as SwiftUI's
-  /// primary and secondary were; the accent and white aren't.
+  /// An unpinned badge's greys are the popover's vibrant ones, as the
+  /// popover's other semantic greys are (migrate-window-to-appkit D5); the
+  /// accent and white aren't.
   override var allowsVibrancy: Bool { !isPinned }
 
   override func draw(_ dirtyRect: NSRect) {
@@ -617,10 +617,8 @@ private final class PinBadgeGlyph: NSView {
     NSBezierPath(ovalIn: bounds).fill()
     guard let image = Self.image else { return }
     let scale = window?.backingScaleFactor ?? 2
-    // Centred as SwiftUI centres a symbol, then turned about its middle, a
-    // quarter point right of and below it: what drew SwiftUI's pin most
-    // nearly, rendered beside it at 2× (largest difference 82 of 255, on
-    // edges, against 131 and more for any other quarter point).
+    // Centred by its alignment rectangle, then turned about its middle, a
+    // quarter point right of and below it.
     let frame = SymbolView.frame(of: image, in: bounds, scale: scale).offsetBy(dx: 0.25, dy: -0.25)
     context.saveGState()
     context.translateBy(x: frame.midX, y: frame.midY)
@@ -822,11 +820,11 @@ private final class MoreGlyph: NSView, TintedGlyph {
 }
 
 extension NSView {
-  /// Takes the keyboard in a popover that opens, as SwiftUI gave it to the
-  /// first control, while Full Keyboard Access is on and nothing else has
-  /// it; Tab goes on from it in the order the controls show. `initially`,
-  /// before the popover shows, it's the window's first responder for when
-  /// it's first made key, which draws its ring as SwiftUI's showed; else, as
+  /// Takes the keyboard in a popover that opens, as its first control, while
+  /// Full Keyboard Access is on and nothing else has it; Tab goes on from it
+  /// in the order the controls show. `initially`, before the popover shows,
+  /// it's the window's first responder for when it's first made key, which
+  /// draws its focus ring as the popover appears; else, as
   /// the popover appears, it takes the keyboard if the window didn't give it,
   /// and its ring is drawn again as the window becomes key.
   func takeFocusAsPopoverOpens(initially: Bool) {
@@ -880,7 +878,8 @@ private final class FocusRingRedraw {
   }
 }
 
-/// A 1 pt line in the separator's colour, as SwiftUI's `Divider`.
+/// A 1 pt line in the separator's colour, the system's divider between parts
+/// of a popover.
 final class SeparatorLine: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -904,7 +903,7 @@ final class SeparatorLine: NSView {
 }
 
 /// An SF Symbol in one colour, drawn with the vibrancy of the popover it's
-/// in, as SwiftUI drew a symbol in a semantic grey there: over a page that
+/// in, as a semantic grey is (migrate-window-to-appkit D5): over a page that
 /// shows through the popover, it darkens what's behind it rather than
 /// covering it. A colour of its own, such as the warning's orange, isn't
 /// vibrant.

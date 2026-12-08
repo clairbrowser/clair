@@ -7,9 +7,9 @@ import ClairHost
 import Observation
 
 /// What one native window shows, as Chromium last reported it through
-/// `ClairWindow`, plus the window's own state (sidebar, overlays). SwiftUI
-/// views observe it; only `BrowserWindowController` changes what came from
-/// Chromium.
+/// `ClairWindow`, plus the window's own state (sidebar, overlays). The
+/// window's views observe it (`ViewObservation`); only
+/// `BrowserWindowController` changes what came from Chromium.
 @Observable
 final class BrowserWindowModel {
   let profileKind: ProfileKind

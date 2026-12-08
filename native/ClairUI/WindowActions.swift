@@ -5,9 +5,10 @@
 import AppKit
 import ClairHost
 
-/// What the sidebar asks the window to do.
+/// What the window's views ask its controller to do: the sidebar, the page's
+/// headers and the popovers they open.
 @MainActor
-protocol SidebarActions: SpaceActions, PinActions, SplitActions {
+protocol WindowActions: SpaceActions, PinActions, SplitActions {
   // Tabs.
   func activate(tab: TabID)
   func close(tab: TabID)

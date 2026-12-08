@@ -44,7 +44,7 @@ The sidebar's own design is in git history: `git show 43e7a705:openspec/changes/
 | The downloads list and the Site Control Center | 5 |
 | The command bar and find | 6 |
 | Find's text and keyboard as the engine gives them (engine), and the keyboard after a rename in the sidebar | 7 |
-| What's left: stale comments and names, the docs, the merge gate's check | 8 |
+| What's left: stale comments and names, the docs | 8 |
 
 Stays SwiftUI: `ClairDialog` and every dialog built on it, the import flow, Settings and its pages, About, and the two wrappers Manage Spaces needs (`SpaceIconField`, `ProfilePopup`).
 
@@ -427,9 +427,13 @@ Each phase is checked against `main` by machine, as the sidebar's were (its D23)
 
 The owner also checks the result by eye. That doesn't replace the above.
 
-### D17. The check that keeps it so
+### D17. The check that keeps it so (dropped)
+
+**Dropped by the owner during phase 8:** no check is added, and the merge gate doesn't enforce where SwiftUI is imported. Phase 8 only deletes what's left of SwiftUI in the window's files, and `docs/native-window.md` says which files are SwiftUI. The `build-pipeline` delta spec went with it. What follows was the plan.
 
 Phase 8 adds `scripts/check-swiftui-scope.sh`, beside `check-localization.sh`: it fails when a file under `native/ClairUI/` imports SwiftUI and isn't on its list, and when the list names a file that doesn't exist or doesn't import it. The list is the files of the dialogs, the import flow, Settings and About, and the wrappers they need. It is plain `grep`, so it runs in the merge gate's `Lint` job on Linux and adds no macOS job. It has a test file beside it and a line in `scripts/README.md`.
+
+  **As built (phase 8): what was left, and the one file split.** No window file imported SwiftUI by phase 8, so nothing in one was left to delete. Thirteen files import it: `AboutWindow.swift`, `ClairDialog.swift` and the dialogs' files (bookmarks, extension confirmations, Link Rules, Manage Spaces, pinned tabs, profiles), `Import/ImportDialog.swift`, `SettingsWindow.swift`, `ProfilesSettingsView.swift` and `LocationBarPicker.swift`, and `SpaceIconField.swift`. That last file also held `IconPickerView`, the AppKit icon picker that the Space header and the New Space form use, so the window's picker sat in a file that imports SwiftUI; it moved, unchanged, to `IconPickerView.swift`, and `SpaceIconField.swift` keeps only Manage Spaces' wrapper. The unit tests may import SwiftUI (D8). `SidebarActions`, which the headers and the popovers used as much as the sidebar, is `WindowActions`.
 
 ### D18. Answers to the briefs' open questions
 

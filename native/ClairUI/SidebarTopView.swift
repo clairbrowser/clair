@@ -48,7 +48,7 @@ final class SidebarTopView: NSView {
   }
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   private let topRow: TopRowView
   private let field: URLFieldView
   private let extensions = PinnedExtensionsView()
@@ -65,7 +65,7 @@ final class SidebarTopView: NSView {
   var onControlFrames: ([AnchorControl: CGRect]) -> Void = { _ in }
   private var fieldFrames: [AnchorControl: CGRect] = [:]
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     topRow = TopRowView(model: model, actions: actions)
@@ -140,8 +140,8 @@ final class SidebarTopView: NSView {
     needsLayout = true
   }
 
-  /// The controls' frames, as SwiftUI's `anchorFrame` reported them: the
-  /// field's while it shows, and each pinned extension's.
+  /// The controls' frames, for Chromium's bubbles to hang from: the field's
+  /// while it shows, and each pinned extension's.
   private func reportFrames() {
     var frames: [AnchorControl: CGRect] = [:]
     if !field.isHidden {
@@ -168,8 +168,7 @@ final class IncognitoBadgeView: NSView {
   static let trailing: CGFloat = 6
 
   private let capsule = FadingFillView(cornerRadius: IncognitoBadgeView.height / 2)
-  /// The badge, which VoiceOver reads as its text, as SwiftUI's combined
-  /// element.
+  /// The badge, which VoiceOver reads as one element with its text.
   private let element = ElementView(.staticText, identifier: "")
   private let eye = SymbolView()
   private let label = TextLabel(
@@ -197,7 +196,7 @@ final class IncognitoBadgeView: NSView {
   override func layout() {
     super.layout()
     // The badge in the middle of its row, and what's in it placed from
-    // there, as SwiftUI places it.
+    // there (migrate-sidebar-to-appkit D19).
     let text = label.intrinsicContentSize
     let width = Self.eyeLeading + Self.eyeWidth + Self.gap + text.width + Self.trailing
     let badge = CGRect(

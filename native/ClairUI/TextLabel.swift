@@ -4,8 +4,8 @@
 
 import AppKit
 
-/// One line of text that truncates at its tail, placed as SwiftUI's `Text`
-/// places it: its frame is the text's own box, with no margin
+/// One line of text that truncates at its tail, placed by its own box: its
+/// frame is the text's, with no margin, so a layout places the text itself
 /// (migrate-sidebar-to-appkit D16).
 final class TextLabel: NSTextField {
   override class var cellClass: AnyClass? {
@@ -25,7 +25,7 @@ final class TextLabel: NSTextField {
     cell?.truncatesLastVisibleLine = true
     setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     self.font = font
-    // At the start of its room whatever its script, as SwiftUI's.
+    // At the start of its room whatever its script, where layouts place it.
     alignment = .left
     textColor = color
     stringValue = text
@@ -58,7 +58,8 @@ final class TextLabel: NSTextField {
     return (CTLineGetTypographicBounds(truncated, nil, nil, nil) * scale).rounded(.up) / scale
   }
 
-  /// The text's own size, its width rounded up to a whole pixel as SwiftUI's.
+  /// The text's own size, its width rounded up to a whole pixel, so it isn't
+  /// cut and its frame stays on the pixel grid.
   override var intrinsicContentSize: NSSize {
     let size = attributedStringValue.size()
     let scale = window?.backingScaleFactor ?? 2

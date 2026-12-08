@@ -33,8 +33,8 @@ final class CapsuleLabelView: ElementView {
   }
   private let font: NSFont
   /// The fill, the hairline over it and the text, each with a shadow of its
-  /// own: SwiftUI's shadow fell from every part of the capsule, as nothing
-  /// flattened it first, so the hairline's and the text's shade the fill.
+  /// own: the shadow falls from every part of the capsule, so the
+  /// hairline's and the text's shade the fill.
   private let fill = CALayer()
   private let stroke = CALayer()
   let label: TextLabel
@@ -76,13 +76,12 @@ final class CapsuleLabelView: ElementView {
       width: min(text.width + 2 * Metrics.horizontalPadding, maxWidth), height: text.height + 2 * Metrics.verticalPadding)
   }
 
-  /// How far above and below the capsule a click is still its: the toast's
-  /// hosting view on `main` reached 20 pt beyond it each way.
+  /// How far above and below the capsule a click is still its: 20 pt for
+  /// the toast (migrate-window-to-appkit D15).
   var clickOutset: CGFloat = 0
 
   /// The capsule takes the clicks on it, and does nothing with them, so the
-  /// page under it doesn't get them, as on `main` (migrate-window-to-appkit
-  /// D15, as built).
+  /// page under it doesn't get them (migrate-window-to-appkit D15).
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard !isHidden else { return nil }
     return frame.insetBy(dx: 0, dy: -clickOutset).contains(point) ? self : nil
@@ -118,7 +117,7 @@ final class CapsuleLabelView: ElementView {
     fill.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: bounds.height / 2)
     CATransaction.commit()
     // The text 12 pt in and in the middle of the capsule's height, on the
-    // capsule's own pixels, as SwiftUI placed it in its hosting view.
+    // capsule's own pixels, so its glyphs stay on the pixel grid.
     let scale = window?.backingScaleFactor ?? 2
     let textHeight = label.intrinsicContentSize.height
     label.frame = CGRect(

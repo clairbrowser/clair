@@ -10,8 +10,8 @@ import AppKit
 enum FindKey: Equatable {
   case find(forward: Bool)
   case close
-  /// Tab and Shift+Tab select the field's text and keep the keyboard there,
-  /// as SwiftUI's focus loop, which had the field alone, did on `main`.
+  /// Tab and Shift+Tab select the field's text and keep the keyboard there:
+  /// find has no other control that takes it (migrate-window-to-appkit D13).
   case selectAll
   /// Taken, and nothing done: a held Return, and Ctrl+Return.
   case nothing
@@ -44,8 +44,9 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     static let padding: CGFloat = 10
     static let spacing: CGFloat = 6
     static let fieldWidth: CGFloat = 180
-    /// SwiftUI's field, which VoiceOver reads a point larger each way: 2 pt
-    /// beyond its room each side, and 16 pt high.
+    /// The field's frame: 2 pt beyond its room each side, and 16 pt high,
+    /// which VoiceOver reads a point larger each way
+    /// (migrate-window-to-appkit D13).
     static let fieldOutset: CGFloat = 2
     static let fieldHeight: CGFloat = 16
     static let resultMinimumWidth: CGFloat = 44
@@ -71,10 +72,11 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   let closeButton: FindButtonView
   private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
   /// The text find opened with, searched once as the view joins its window,
-  /// as on `main`, where SwiftUI's field searched it as it appeared.
+  /// which steps to its next match (migrate-window-to-appkit D13).
   private var openingText: String?
   /// What's in the field but for what an input method is composing: what
-  /// the keys and the buttons search, as SwiftUI's binding held on `main`.
+  /// the keys and the buttons search: a composition isn't searched until
+  /// it's committed (migrate-window-to-appkit D13).
   private var committedText: String
 
   /// Opens with `text`, which it searches as it joins its window when
@@ -139,7 +141,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   /// Whether the field has the keyboard.
   var hasKeyboard: Bool { field.currentEditor() != nil }
 
-  /// Focused while its field has the keyboard, as SwiftUI's group read.
+  /// Focused, for VoiceOver, while its field has the keyboard.
   override func isAccessibilityFocused() -> Bool { hasKeyboard }
 
   override func viewDidMoveToWindow() {
@@ -167,7 +169,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   }
 
   /// A symbol's room at the body font's size: its alignment rectangle's
-  /// width, as SwiftUI laid it out.
+  /// width.
   static func symbolWidth(_ name: String) -> CGFloat {
     symbolImage(name)?.alignmentRect.width ?? 0
   }
@@ -237,8 +239,8 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   }
 
   func controlTextDidChange(_ notification: Notification) {
-    // As SwiftUI's field did, the search waits for an input method to commit
-    // its text.
+    // The search waits for an input method to commit its text, so a
+    // composition isn't searched (migrate-window-to-appkit D13).
     guard !field.hasMarkedText else { return }
     committedText = field.text
     updateButtons()
@@ -362,8 +364,8 @@ final class FindResultView: NSView {
 /// One of find's three buttons: only its glyph, in the label colour, with no
 /// hover background, dimmed while disabled. The keys do what they do (Return,
 /// Shift+Return, Esc), so only the field takes the keyboard, even with
-/// keyboard navigation on. VoiceOver finds it by its symbol's name, as
-/// SwiftUI's, and reads its frame as the glyph's ink.
+/// keyboard navigation on. VoiceOver finds it by its symbol's name, and
+/// reads its frame as the glyph's ink.
 final class FindButtonView: IconButtonView {
   let symbolName: String
 
@@ -390,9 +392,9 @@ final class FindButtonView: IconButtonView {
   }
 }
 
-/// Find's magnifier, which VoiceOver reads as SwiftUI's `Image` of a symbol:
-/// identified by the symbol's name, labelled with the system's description
-/// of it, as big as its ink.
+/// Find's magnifier, which VoiceOver reads as an image: identified by the
+/// symbol's name, labelled with the system's description of it, as big as
+/// its ink.
 final class FindSymbolView: NSView {
   private let symbol = SymbolView()
   private var name = ""
@@ -423,7 +425,7 @@ final class FindSymbolView: NSView {
   override func accessibilityIdentifier() -> String { name }
   override func isAccessibilityEnabled() -> Bool { true }
 
-  /// The system's description, with a capital, as SwiftUI gives it.
+  /// The system's description, with a capital.
   override func accessibilityLabel() -> String? {
     guard let description = symbol.image?.accessibilityDescription, let first = description.first else { return nil }
     return String(first).uppercased(with: .current) + description.dropFirst()
@@ -434,9 +436,10 @@ final class FindSymbolView: NSView {
   }
 
   /// Where the symbol `name` has ink, any at all, placed in `view` as
-  /// `SymbolView.place(in:)` places it, on the screen: the frame SwiftUI gave
-  /// a symbol at the body font's size. `SymbolView.inkBox(of:scale:)` leaves
-  /// out the faintest edge pixels, half a point of them here.
+  /// `SymbolView.place(in:)` places it, on the screen: the frame VoiceOver
+  /// reads for a symbol at the body font's size (migrate-window-to-appkit
+  /// D13). `SymbolView.inkBox(of:scale:)` leaves out the faintest edge
+  /// pixels, half a point of them here.
   static func inkFrame(of name: String, in view: NSView) -> NSRect {
     guard let window = view.window, let image = FindBarView.symbolImage(name) else { return .zero }
     let scale = window.backingScaleFactor

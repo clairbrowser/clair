@@ -101,8 +101,8 @@ final class SpaceSwitcherView: ElementView {
   }
 
   /// The strip's frame in `room`, between the footer's buttons with 2 pt at
-  /// each side at least: in the middle, as SwiftUI's spacers put it, or
-  /// from its leading edge when it doesn't fit.
+  /// each side at least: in the middle, or from its leading edge when it
+  /// doesn't fit.
   static func frame(items count: Int, dot: Bool, in room: CGRect) -> CGRect {
     let gap = SidebarFooterView.switcherGap
     let width = width(items: count, dot: dot, in: room.width - 2 * gap)
@@ -111,8 +111,9 @@ final class SpaceSwitcherView: ElementView {
   }
 
   /// Lays the strip and its items out in `room`, in `footer`'s coordinates,
-  /// each on the pixels nearest where SwiftUI's stack put it, and returns
-  /// where the strip is before rounding.
+  /// each on the pixels nearest where it's laid out, so its edges stay sharp
+  /// (migrate-sidebar-to-appkit D19), and returns where
+  /// the strip is before rounding.
   @discardableResult
   func layOut(in room: CGRect, of footer: NSView) -> CGRect {
     let dot = !newSpaceDot.isHidden
@@ -178,7 +179,7 @@ final class SpaceSwitcherView: ElementView {
 /// current Space, with a hover fill. A press that moves 4 pt is a drag along
 /// the strip, which Esc cancels; one that doesn't is a click.
 final class SpaceSwitcherItemView: NSView {
-  /// How far a press moves before it's a drag, as SwiftUI's `DragGesture`.
+  /// How far a press moves before it's a drag.
   static let dragDistance: CGFloat = 4
   /// How much the icon and the dot show for a Space that isn't current, and
   /// how much colour an icon keeps.
@@ -192,7 +193,8 @@ final class SpaceSwitcherItemView: NSView {
     didSet { if item != oldValue { itemChanged(from: oldValue) } }
   }
   /// Where the item starts and how wide it is before rounding, in its own
-  /// coordinates: SwiftUI placed its dot or icon from there.
+  /// coordinates: its dot or icon is placed from there, so it lands on its
+  /// own nearest pixel (migrate-sidebar-to-appkit D19).
   var layoutX: CGFloat = 0 {
     didSet { if layoutX != oldValue { needsLayout = true } }
   }
@@ -296,8 +298,8 @@ final class SpaceSwitcherItemView: NSView {
     CATransaction.commit()
   }
 
-  /// A pressed item dims its fill and its icon each, as SwiftUI's plain
-  /// buttons; an icon of a Space that isn't current shows less of itself.
+  /// A pressed item dims its fill and its icon each on its own; an icon of a
+  /// Space that isn't current shows less of itself.
   private func updateOpacities() {
     let pressed = isPressed ? IconButtonView.pressedOpacity : 1
     let icon = item?.icon != nil && !isCurrent ? Self.otherOpacity : 1
@@ -312,8 +314,8 @@ final class SpaceSwitcherItemView: NSView {
     let scale = window?.backingScaleFactor ?? 2
     let size = bounds.size
     guard size.width > 0, size.height > 0 else { return }
-    // Where SwiftUI put a box `width` wide: in the middle of the item as it
-    // was laid out, on the window's nearest pixel.
+    // Where a box `width` wide goes: in the middle of the item as it was laid
+    // out, on the window's nearest pixel.
     func left(_ width: CGFloat) -> CGFloat {
       onPixels(CGRect(x: layoutX + (layoutWidth - width) / 2, y: 0, width: width, height: 1)).minX
     }
@@ -358,11 +360,10 @@ final class SpaceSwitcherItemView: NSView {
 
   private static let dotSize = SpaceSwitcherView.dotSize
 
-  /// The icon at 15 pt, in the middle, centred as SwiftUI centres a line of
-  /// text: on the line of the system font, which is shorter than the emoji
-  /// font's. `left` says where a box that wide starts, when it fits.
-  /// `saturation` below 1 takes some of its colour away, as SwiftUI's
-  /// `saturation`.
+  /// The icon at 15 pt, in the middle, centred on a line of the system font,
+  /// which is shorter than the emoji font's, as text in the footer is. `left`
+  /// says where a box that wide starts, when it fits. `saturation` below 1
+  /// takes some of its colour away.
   static func image(
     of icon: String, size: CGSize, scale: CGFloat, saturation: CGFloat, left: (CGFloat) -> CGFloat
   ) -> CGImage? {
@@ -526,8 +527,8 @@ final class SpaceSwitcherItemView: NSView {
 
   // MARK: The keyboard
 
-  /// Full Keyboard Access reaches the item, as it reached SwiftUI's button,
-  /// and a click doesn't focus it.
+  /// Full Keyboard Access reaches the item, as it reaches the window's other
+  /// buttons, and a click doesn't focus it.
   override var acceptsFirstResponder: Bool {
     item != nil && NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
   }

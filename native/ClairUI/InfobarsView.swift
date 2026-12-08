@@ -73,8 +73,8 @@ final class InfobarView: ElementView {
     static let iconSize: CGFloat = 16
     static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
     static let maximumLines = 2
-    /// The room SwiftUI gave ×, 12 pt square, with the glyph's ink at its
-    /// leading edge and in the middle of its height, as measured on `main`.
+    /// The room ×'s button takes, 12 pt square, with the glyph's ink at its
+    /// leading edge and in the middle of its height.
     static let dismissRoom: CGFloat = 12
   }
 
@@ -84,9 +84,8 @@ final class InfobarView: ElementView {
   private let background = DynamicFillView(color: OverlayStyle.backgroundColor)
   private let line = DynamicFillView(color: InfobarView.dividerColor)
 
-  /// SwiftUI's `Divider` along the bar's bottom, as measured on `main`: a
-  /// tenth of black in Light Mode and of white in Dark Mode, where
-  /// `separatorColor` is lighter.
+  /// The line along the bar's bottom: a tenth of black in Light Mode and of
+  /// white in Dark Mode, fainter there than `separatorColor`.
   static let dividerColor = NSColor(name: nil) { $0.isDark ? .sRGBGrey(1, alpha: 0.1) : .sRGBGrey(0, alpha: 0.1) }
   private let icon = NSImageView()
   private let message = WrappingLabel(font: Metrics.font, maximumLines: Metrics.maximumLines)
@@ -105,7 +104,7 @@ final class InfobarView: ElementView {
       button.target = self
       button.action = #selector(choose(_:))
     }
-    // The default button, as SwiftUI's `.defaultAction`.
+    // The default button: Return presses it (migrate-window-to-appkit D15).
     ok.keyEquivalent = "\r"
     dismiss.help = String(
       localized: "Dismiss", bundle: #bundle,
@@ -114,7 +113,8 @@ final class InfobarView: ElementView {
     dismiss.dimsWhenInactive = false
     dismiss.foreground = .labelColor
     dismiss.onClick = { [weak self] in self?.chose(.dismiss) }
-    // As SwiftUI named the plain button, after its symbol.
+    // Named after its symbol, which is the identifier the accessibility tree
+    // reads for it (migrate-window-to-appkit D10).
     dismiss.setAccessibilityIdentifier("xmark")
     for view in [background, line, icon, message, link, cancel, ok, dismiss] as [NSView] { addSubview(view) }
   }
@@ -156,7 +156,8 @@ final class InfobarView: ElementView {
     onChoose?(infobarID, action)
   }
 
-  /// A push button's size as SwiftUI lays it out: its bezel's.
+  /// A push button's size as the bar lays it out: its bezel's, without the
+  /// room AppKit leaves around it.
   private static func bezel(_ button: NSButton) -> CGSize {
     button.alignmentRect(forFrame: button.frame).size
   }
@@ -217,8 +218,8 @@ final class InfobarView: ElementView {
   }
 }
 
-/// A plain button whose glyph SwiftUI placed and VoiceOver measured by its
-/// ink, as the infobar's ×: no hover background, the label colour, and a
+/// A plain button whose glyph is placed and measured for VoiceOver by its
+/// ink, as the infobar's × is: no hover background, the label colour, and a
 /// frame for VoiceOver that's the glyph's ink.
 final class InkButtonView: IconButtonView {
   /// The glyph's image and its ink in it, from its top-leading corner.
@@ -247,8 +248,7 @@ final class InkButtonView: IconButtonView {
 }
 
 /// Text that wraps onto as many lines as it's allowed and truncates the
-/// last, as SwiftUI's `Text` with a line limit, or wraps onto as many as it
-/// needs, as one without. VoiceOver reads it as a static text whose value is
+/// last, or, with no limit, wraps onto as many as it needs. VoiceOver reads it as a static text whose value is
 /// the text.
 final class WrappingLabel: ElementView {
   /// A width no line reaches: a text container as wide as the greatest
@@ -280,8 +280,8 @@ final class WrappingLabel: ElementView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// The text, its lines aligned as asked, or from the leading edge on one
-  /// line, which is as wide as the view: as `TextLabel` draws it, whose
-  /// glyphs fall where SwiftUI's did.
+  /// line, which is as wide as the view: as `TextLabel` draws it, so its
+  /// glyphs fall where the window's other text puts them.
   private func attributed(aligned: Bool = true) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = aligned ? alignment : .left
@@ -292,8 +292,8 @@ final class WrappingLabel: ElementView {
   private var attributed: NSAttributedString { attributed() }
 
   /// Its size in `maxWidth` at most, in whole pixels: as many lines as it
-  /// needs, up to its limit. Measured and drawn as `TextLabel` draws, whose
-  /// glyphs fall where SwiftUI's did.
+  /// needs, up to its limit. Measured and drawn as `TextLabel` draws, so its
+  /// glyphs fall where the window's other text puts them.
   func size(maxWidth: CGFloat) -> CGSize {
     let used = attributed.boundingRect(
       with: NSSize(width: min(maxWidth, Self.unlimited), height: Self.unlimited), options: [.usesLineFragmentOrigin]

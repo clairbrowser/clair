@@ -338,7 +338,7 @@ struct PageHeaderTests {
   }
 
   /// The host opens the command bar on a click; a press that moves 5 pt or
-  /// lasts 0.8 s doesn't, as on `main`.
+  /// lasts 0.8 s doesn't (migrate-window-to-appkit D11).
   @Test func theHostOpensTheCommandBar() throws {
     browser.addTab(title: "Example", url: "https://example.com/")
     settle()

@@ -277,7 +277,7 @@ struct TabListCellTests {
     #expect(RenameField.caret(in: "😀News", at: 500) == 6)
   }
 
-  /// SwiftUI's `.snappy`: at rest at each end, with a little overshoot.
+  /// A quick spring: at rest at each end, with a little overshoot.
   @Test func theSpeakersSpring() {
     #expect(SpringProgress.progress(at: 0) == 0)
     #expect(SpringProgress.progress(at: 0.05) > 0.2)

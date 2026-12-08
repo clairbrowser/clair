@@ -11,8 +11,8 @@ import Testing
 /// Clair's spring arithmetic gives SwiftUI's `Spring`'s numbers
 /// (migrate-window-to-appkit D8, `brief-overlays-animation.md` h).
 struct SpringCurveTests {
-  /// Value and velocity measured from SwiftUI's `Spring` on macOS 27.2, so
-  /// the arithmetic is pinned without SwiftUI too.
+  /// Golden values and velocities, so the arithmetic is pinned by numbers as
+  /// well as by the comparisons below.
   @Test(arguments: [
     (0.2, 0.9, 1.0, 0.0, 0.016, 0.09363005987269868, 9.964813692386118),
     (0.2, 0.9, 1.0, 0.0, 0.05, 0.49396133182480695, 11.087163017485652),
@@ -36,8 +36,7 @@ struct SpringCurveTests {
     #expect(abs(gotVelocity - expectedVelocity) < 1e-12)
   }
 
-  /// Clair's two springs' settling times, stiffness and damping, from
-  /// SwiftUI.
+  /// Clair's two springs' settling times, stiffness and damping.
   @Test func clairsSpringsSettle() {
     let sidebar = SpringValue.spring
     #expect(abs(sidebar.settlingDuration - 0.36373859335499803) < 1e-12)

@@ -7,7 +7,7 @@ import Foundation
 import XCTest
 
 extension Browser {
-  /// The Space header's name, which SwiftUI exposes as the text's value.
+  /// The Space header's name, which the header gives as its text's value.
   /// While the name is a field, as during Rename Space…, there's no name to
   /// read: reading a missing element fails the test, which then hangs.
   var spaceName: String {

@@ -83,7 +83,7 @@ struct FavoritesViewTests {
     #expect(view.tiles.map(\.frame.minX) == edges.map(\.0))
     #expect(view.tiles.map(\.frame.width) == edges.map { $0.1 - $0.0 })
     #expect(view.tiles.map(\.frame.minY) == [8, 8, 8, 63, 63])
-    // On a Retina display, SwiftUI's tiles were 65.5, 65 and 65.5 pt wide.
+    // On a Retina display, the tiles are 65.5, 65 and 65.5 pt wide.
     if scale == 2 {
       #expect(view.tiles.map(\.frame.minX) == [8, 81.5, 154.5, 8, 81.5])
       #expect(view.tiles.map(\.frame.width) == [65.5, 65, 65.5, 65.5, 65])
@@ -165,9 +165,9 @@ struct FavoritesViewTests {
     #expect(FavoritesView.Section.hint.stackHeight(width: 100 + 2 * FavoritesLayout.inset) == FavoritesBoxView.sectionHeight(width: 100))
   }
 
-  @Test func iconsAndSegmentsAreRoundedAsSwiftUIRoundsThem() {
-    // SwiftUI rounds where a view was laid out, from the window's edge, half
-    // a pixel going up. Five tiles at 228 pt are 65⅓ pt wide, the third laid
+  @Test func iconsAndSegmentsAreRoundedFromWhereTheyAreLaidOut() {
+    // A view is rounded from where it was laid out, from the window's edge,
+    // half a pixel going up. Five tiles at 228 pt are 65⅓ pt wide, the third laid
     // out 154⅔ pt in and drawn from 154.5: its 15 pt globe went 25.5 pt in,
     // the first tile's 25 pt in.
     #expect(FavoriteTileView.onPixel(8 + 25 + 1.0 / 6, offset: 0, scale: 2) == 33)
@@ -177,8 +177,8 @@ struct FavoritesViewTests {
     let segments = FavoriteTileView.segments(
       count: 2, in: CGRect(x: 154 + 2.0 / 3, y: 0, width: 65 + 1.0 / 3, height: 47))
     #expect(FavoriteTileView.onPixel(segments[0].midX - 7.5, offset: 0, scale: 2) == 163.5)
-    // Its chips, as SwiftUI's accessibility frames gave them: 154.5 to 187,
-    // and 188 to 220.
+    // Its chips, as their accessibility frames give them: 154.5 to 187, and
+    // 188 to 220.
     #expect(segments.map { FavoriteTileView.onPixel($0.minX, offset: 0, scale: 2) } == [154.5, 188])
     #expect(segments.map { FavoriteTileView.onPixel($0.maxX, offset: 0, scale: 2) } == [187, 220])
   }

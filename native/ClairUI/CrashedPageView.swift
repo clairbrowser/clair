@@ -13,12 +13,11 @@ final class CrashedPageView: ElementView {
   enum Metrics {
     static let spacing: CGFloat = 12
     static let symbolSize: CGFloat = 36
-    /// The heights SwiftUI gave the symbol and the title, which AppKit
-    /// measures differently: its symbol is 40 pt high and its title 20.
+    /// The rooms the symbol and the title take, which differ from the
+    /// views' own heights: the symbol's is 40 pt and the title's 20.
     static let symbolHeight: CGFloat = 39.5
     static let titleHeight: CGFloat = 20.5
-    /// SwiftUI drew the symbol half a point above the middle of its room,
-    /// as measured on `main`.
+    /// The symbol sits half a point above the middle of its room.
     static let symbolOffset: CGFloat = -0.5
   }
 
@@ -31,7 +30,7 @@ final class CrashedPageView: ElementView {
   private let title = TextLabel(
     String(localized: "This page crashed", bundle: #bundle, comment: "Title shown in place of a page that crashed."),
     font: CrashedPageView.titleFont, color: .labelColor)
-  /// Wrapped in a pane too narrow for it, as SwiftUI's `Text` was.
+  /// Wrapped in a pane too narrow for it, so all of it shows.
   private let message: WrappingLabel = {
     let label = WrappingLabel(font: .systemFont(ofSize: 13), maximumLines: 0, alignment: .center)
     label.color = .secondaryLabelColor
@@ -59,9 +58,9 @@ final class CrashedPageView: ElementView {
     symbol.show("exclamationmark.triangle", size: Metrics.symbolSize)
     reloadButton.target = self
     reloadButton.action = #selector(reload)
-    // The default button, as SwiftUI's `.defaultAction`: drawn in the
-    // accent colour, and Return presses it, wherever the keyboard is in the
-    // window, as on `main` (migrate-window-to-appkit D15, as built).
+    // The default button: drawn in the accent colour, and Return presses
+    // it, wherever the keyboard is in the window (migrate-window-to-appkit
+    // D15).
     reloadButton.keyEquivalent = "\r"
     reloadButton.setAccessibilityIdentifier("clair.crashedReload")
     reloadButton.sizeToFit()
@@ -97,9 +96,9 @@ final class CrashedPageView: ElementView {
   }
 }
 
-/// A push button as SwiftUI's bordered button reads to VoiceOver: its title
-/// is its label, and its frame its bezel's, without the room AppKit keeps
-/// around it.
+/// A push button that VoiceOver reads where it's drawn: its title is its
+/// label, and its frame its bezel's, without the room AppKit keeps around
+/// it.
 final class OverlayPushButton: NSButton {
   override func accessibilityLabel() -> String? { title }
   override func accessibilityTitle() -> String? { nil }
@@ -110,9 +109,10 @@ final class OverlayPushButton: NSButton {
   }
 }
 
-/// A symbol that VoiceOver reads as an image, as SwiftUI's `Image` of a
-/// symbol: identified by the symbol's name, labelled with the system's
-/// description of it, and as big as its ink.
+/// A symbol that VoiceOver reads as an image: identified by the symbol's
+/// name, labelled with the system's description of it, and as big as its
+/// ink, so the runtime tests and `compare.sh` find it there
+/// (migrate-window-to-appkit D10).
 final class SymbolElementView: NSView {
   private let symbol = SymbolView()
   private var name = ""
@@ -146,7 +146,7 @@ final class SymbolElementView: NSView {
   override func accessibilityIdentifier() -> String { name }
   override func isAccessibilityEnabled() -> Bool { true }
 
-  /// The system's description, with a capital, as SwiftUI gives it.
+  /// The system's description, with a capital, as VoiceOver reads it.
   override func accessibilityLabel() -> String? {
     guard let description = symbol.image?.accessibilityDescription, let first = description.first else { return nil }
     return String(first).uppercased(with: .current) + description.dropFirst()

@@ -5,22 +5,20 @@
 import CoreGraphics
 
 extension CGPath {
-  /// SwiftUI's `RoundedRectangle(cornerRadius:style: .continuous)` path in
-  /// `rect`, element for element: it starts in the middle of the trailing
-  /// edge and runs down it (in flipped coordinates), so a dash pattern
-  /// starts where SwiftUI's does.
+  /// A rounded rectangle with continuous corners in `rect`. The path starts
+  /// in the middle of the trailing edge and runs down it (in flipped
+  /// coordinates), which is where a dash pattern on it starts.
   ///
   /// Each corner is Apple's continuous corner: three curves reaching 1.528665
-  /// radii along each edge. As SwiftUI does, the radius is at most half the
-  /// shorter side, and along an edge too short for that reach the corner
-  /// reaches only to the edge's middle, its outer curve's control points
-  /// moving in proportion.
+  /// radii along each edge. The radius is at most half the shorter side, and
+  /// along an edge too short for that reach the corner reaches only to the
+  /// edge's middle, its outer curve's control points moving in proportion.
   static func continuousRoundedRect(_ rect: CGRect, cornerRadius: CGFloat) -> CGPath {
     let radius = max(0, min(cornerRadius, min(rect.width, rect.height) / 2))
     guard radius > 0 else { return CGPath(rect: rect, transform: nil) }
     // How far a corner reaches along an edge `length` long, in radii, and
-    // its outer curve's control points along that edge, which SwiftUI moves
-    // in a straight line from 0.96 and 0.82 radii at a reach of 1.
+    // its outer curve's control points along that edge, which move in a
+    // straight line from 0.96 and 0.82 radii at a reach of 1.
     let fullReach: CGFloat = 1.528_664_946_56
     func outer(_ length: CGFloat) -> (reach: CGFloat, near: CGFloat, far: CGFloat) {
       let reach = min(fullReach, length / 2 / radius)

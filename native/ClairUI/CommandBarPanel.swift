@@ -70,12 +70,13 @@ enum SuggestionDisplay {
 /// D13). The field editor turns the key into a command after the input method
 /// has had its turn, so a key that ends a composition never reaches here.
 enum CommandBarKey: Equatable {
-  /// Up or Down, with or without modifiers, as on `main`.
+  /// Up or Down, with or without modifiers: the field is one line, so the
+  /// arrows have nothing else to move (migrate-window-to-appkit D13).
   case moveSelection(Int)
   /// Tab: keyword mode, when the selected row offers it.
   case acceptKeyword
-  /// Shift+Tab selects the field's text and keeps the keyboard there, as
-  /// SwiftUI's focus loop, which had the field alone, did on `main`.
+  /// Shift+Tab selects the field's text and keeps the keyboard there: the
+  /// panel has no other control that takes it (D13).
   case selectAll
   case submit(newTab: Bool)
   case cancel
@@ -83,8 +84,7 @@ enum CommandBarKey: Equatable {
   case leaveKeywordMode
   /// Option+Command+Delete.
   case deleteSelected
-  /// Taken, and nothing done: a held Return, and Ctrl+Return, which did
-  /// nothing on `main`.
+  /// Taken, and nothing done: a held Return, and Ctrl+Return (D13).
   case nothing
   /// The field editor's own.
   case pass
@@ -100,7 +100,7 @@ enum CommandBarKey: Equatable {
   ) -> CommandBarKey {
     // An arrow moves the selection whatever its modifiers make of it
     // (moveDownAndModifySelection:, moveToEndOfDocument:...). Ctrl+N and
-    // Ctrl+P, also moveDown: and moveUp:, edit the text, as on `main`.
+    // Ctrl+P, also moveDown: and moveUp:, edit the text (D13).
     if let arrow { return .moveSelection(arrow) }
     let modifiers = modifiers.intersection(modifierMask)
     switch selector {
@@ -172,8 +172,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     static let cornerRadius: CGFloat = 14
     static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.25, 30, 12)
     static let fieldFont = NSFont.systemFont(ofSize: 19, weight: .medium)
-    /// SwiftUI's field, which VoiceOver reads a point larger each way: 2 pt
-    /// beyond its room each side, and 22 pt high.
+    /// The field's frame: 2 pt beyond its room each side, and 22 pt high,
+    /// which VoiceOver reads a point larger each way (D13).
     static let fieldOutset: CGFloat = 2
     static let fieldFrameHeight: CGFloat = 22
     static let chipFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
@@ -208,9 +208,9 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private let chip = KeywordChipView()
   let field = OverlayTextField()
   private let hint = KeywordHintView()
-  /// SwiftUI's `Divider` here: the separator colour in Light Mode, and in
-  /// Dark Mode white at 10%, fainter than AppKit's separator colour there,
-  /// which measured 5 levels lighter on the panel's fill.
+  /// The line under the field: the separator colour in Light Mode, and in
+  /// Dark Mode white at 10%, fainter than the separator colour, which comes
+  /// out 5 levels lighter on the panel's fill there.
   private let divider = DynamicFillView(
     color: NSColor(name: nil) { appearance in
       appearance.isDark ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.1) : .separatorColor
@@ -228,8 +228,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     layer?.masksToBounds = false
     fill.cornerCurve = .continuous
     fill.cornerRadius = Metrics.cornerRadius
-    // Only the panel casts the shadow, as SwiftUI's flattened it first: the
-    // selected row's fill casts none of its own.
+    // Only the panel casts the shadow: the selected row's fill casts none of
+    // its own.
     fill.shadowColor = NSColor.black.cgColor
     fill.shadowOpacity = Metrics.shadow.opacity
     fill.shadowRadius = Metrics.shadow.radius
@@ -247,7 +247,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     field.delegate = self
     field.setAccessibilityIdentifier("clair.commandBarField")
     for view in [magnifier, engineIcon, chip, field, hint, divider] as [NSView] { addSubview(view) }
-    // Above the views, as SwiftUI's overlay was.
+    // Above the views, so the rows' fills don't cover the border.
     layer?.addSublayer(border)
     layer?.addSublayer(innerBorder)
     for index in 0..<CommandBarModel.maxRows {
@@ -265,7 +265,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   /// A press on the panel stays on it: the scrim under it would close it.
   override func mouseDown(with event: NSEvent) {}
 
-  /// Focused while its field has the keyboard, as SwiftUI's group read.
+  /// Focused, for VoiceOver, while its field has the keyboard.
   override func isAccessibilityFocused() -> Bool { field.currentEditor() != nil }
 
   override func viewDidMoveToWindow() {
@@ -349,8 +349,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   }
 
   func controlTextDidChange(_ notification: Notification) {
-    // As SwiftUI's binding did, the model hears of the text once an input
-    // method has committed it.
+    // The model hears of the text once an input method has committed it, so
+    // the rows don't follow a composition (D13).
     guard !field.hasMarkedText else { return }
     model.setText(field.text)
   }
@@ -987,7 +987,7 @@ private final class RowIconView: NSView {
   func show(_ image: NSImage?, symbol name: String) {
     self.image = image
     symbol.isHidden = image != nil
-    // The body font's size, as SwiftUI's `Image(systemName:)` has with none.
+    // The body font's size, 13 pt.
     if image == nil { symbol.show(name, size: 13) }
     needsDisplay = true
     needsLayout = true

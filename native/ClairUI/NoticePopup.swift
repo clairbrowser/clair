@@ -213,8 +213,8 @@ final class NoticeBubbleView: ElementView {
   var onShare: ((URL) -> Void)?
 
   /// The fill's shadow, the gradient, and the hairline over it with a shadow
-  /// of its own: SwiftUI's shadow fell from the fill and the hairline each,
-  /// as nothing flattened them first, so the hairline's shades the fill.
+  /// of its own: the shadow falls from the fill and the hairline each, so
+  /// the hairline's shades the fill.
   private let shadowLayer = CALayer()
   private let gradient = CAGradientLayer()
   private let stroke = CALayer()
@@ -341,8 +341,8 @@ final class NoticeBubbleView: ElementView {
     let scale = window?.backingScaleFactor ?? 2
     let partSizes = NoticePopupView.parts(of: notice.text).map { Self.partSize($0, scale: scale) }
     let messageSize = Self.messageSize(NoticePopupView.parts(of: notice.text), scale: scale)
-    // Each placed on its own on the window's pixels, as SwiftUI places them,
-    // from where the stack puts it.
+    // Each placed on its own on the window's pixels, from where the row puts
+    // it, so its edges and glyphs stay on the pixel grid.
     let messageRect = CGRect(
       x: Metrics.leading, y: (Metrics.height - messageSize.height) / 2, width: messageSize.width,
       height: messageSize.height)
@@ -389,8 +389,9 @@ final class NoticeBubbleView: ElementView {
       ("opacity", NSNumber(value: fromOpacity), NSNumber(value: 1)),
     ] as [(String, Any, Any)] {
       let spring = CASpringAnimation(keyPath: key)
-      // SwiftUI's spring(response:dampingFraction:): mass 1, stiffness
-      // (2π/response)², damping 4π·dampingFraction/response.
+      // A spring given by its response and damping fraction
+      // (migrate-window-to-appkit D6): mass 1, stiffness (2π/response)²,
+      // damping 4π·dampingFraction/response.
       spring.mass = 1
       spring.stiffness = pow(2 * .pi / response, 2)
       spring.damping = 4 * .pi * damping / response
@@ -424,8 +425,8 @@ final class NoticeBubbleView: ElementView {
 }
 
 /// The share button: a key cap of its own, as Arc draws it, with the share
-/// glyph a point above the middle of its face. A press dims all of it, as a
-/// plain SwiftUI button's.
+/// glyph a point above the middle of its face. A press dims all of it, as
+/// the window's other plain buttons do.
 final class NoticeShareButton: NSView {
   static let size = CGSize(width: 31, height: 31)
   /// The face, above the key's 2 pt depth.
@@ -575,8 +576,8 @@ final class NoticeShareButton: NSView {
 
   // MARK: The keyboard
 
-  /// Full keyboard access reaches the button, as it reached SwiftUI's, and a
-  /// click doesn't focus it; Space presses it.
+  /// Full keyboard access reaches the button, and a click doesn't focus it;
+  /// Space presses it.
   override var acceptsFirstResponder: Bool {
     NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
   }
@@ -612,8 +613,8 @@ final class NoticeShareButton: NSView {
 }
 
 extension NSColor {
-  /// A grey in sRGB, as SwiftUI's `Color(white:)`: `NSColor(white:)` is in
-  /// another colour space, and comes out about 3 levels off
+  /// A grey in sRGB, as the window's other greys are: `NSColor(white:)` is
+  /// in another colour space, and comes out about 3 levels off
   /// (migrate-window-to-appkit D9).
   static func sRGBGrey(_ white: CGFloat, alpha: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: white, green: white, blue: white, alpha: alpha)

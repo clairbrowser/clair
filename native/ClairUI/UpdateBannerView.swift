@@ -24,7 +24,7 @@ final class UpdateBannerView: NSView {
   /// How fast one card gives way to another (D5).
   static let swapDuration: CFTimeInterval = 0.12
 
-  weak var actions: (any SidebarActions)?
+  weak var actions: (any WindowActions)?
 
   private let line = CALayer()
   private var card: NSView?
@@ -38,7 +38,7 @@ final class UpdateBannerView: NSView {
     didSet { if showsLine != oldValue { updateLine() } }
   }
 
-  init(actions: (any SidebarActions)?) {
+  init(actions: (any WindowActions)?) {
     self.actions = actions
     super.init(frame: .zero)
     wantsLayer = true
@@ -198,9 +198,8 @@ private final class CardBackground {
 }
 
 /// The cards' lines of text: the system font at 13 pt, centred in their
-/// room, made smaller down to 85% before they truncate, as SwiftUI's
-/// `minimumScaleFactor(0.85)`: at the 164 pt minimum the pill is 148 pt wide
-/// (D4).
+/// room, made smaller down to 85% before they truncate, so a translation
+/// fits: at the 164 pt minimum the pill is 148 pt wide (D4).
 @MainActor
 private enum CardText {
   static let fontSize: CGFloat = 13
@@ -213,7 +212,8 @@ private enum CardText {
     return label
   }
 
-  /// What VoiceOver reads for a line of text, where SwiftUI put its element.
+  /// What VoiceOver reads for a line of text, where `unrounded(_:in:)`
+  /// places it.
   static func element(_ text: String) -> ElementView {
     let element = TextElement(.staticText, identifier: "")
     element.setAccessibilityValue(text)
@@ -224,11 +224,10 @@ private enum CardText {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
 
-  /// Sets `label`'s font to the largest size that fits `room`, as SwiftUI's
-  /// `minimumScaleFactor` does: it tries 13 pt, then 1% smaller each time,
-  /// down to 85%; past that, the text truncates. A smaller size isn't just a
-  /// smaller drawing: its letters sit further apart, so each size is
-  /// measured. (Measured on `main` in 180 pt and 195 pt sidebars.)
+  /// Sets `label`'s font to the largest size that fits `room`: it tries
+  /// 13 pt, then 1% smaller each time, down to 85%; past that, the text
+  /// truncates. A smaller size isn't just a smaller drawing: its letters sit
+  /// further apart, so each size is measured.
   static func fit(_ label: TextLabel, in room: CGRect) {
     func width(_ size: CGFloat) -> CGFloat {
       NSAttributedString(string: label.stringValue, attributes: [.font: NSFont.systemFont(ofSize: size)]).size().width
@@ -241,7 +240,7 @@ private enum CardText {
   }
 
   /// Where `label` shows, its font fitted to `room`: centred in `room`,
-  /// before SwiftUI's rounding, which is where its element is.
+  /// before rounding to pixels, which is where VoiceOver reads it.
   static func unrounded(_ label: TextLabel, in room: CGRect) -> CGRect {
     fit(label, in: room)
     let size = label.intrinsicContentSize
@@ -283,8 +282,7 @@ private final class Hairline: NSView {
   }
 }
 
-/// A plain button whose fill and label dim separately while it's pressed, as
-/// SwiftUI's plain buttons.
+/// A plain button whose fill and label dim separately while it's pressed.
 private class PlainButtonView: NSView {
   var onClick: () -> Void = {}
   private var isTracking = false
@@ -323,8 +321,8 @@ private class PlainButtonView: NSView {
 
   // MARK: The keyboard
 
-  /// Full Keyboard Access reaches the button, as it reached SwiftUI's, and a
-  /// click doesn't focus it. Space presses it, as it does a SwiftUI button.
+  /// Full Keyboard Access reaches the button, and a click doesn't focus it.
+  /// Space presses it, as it does a system button.
   override var acceptsFirstResponder: Bool {
     NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
   }
@@ -371,16 +369,17 @@ private final class WaitingCardView: ElementView, BannerCard {
   /// 8 pt around it.
   static let openHeight: CGFloat = UpdateBannerView.pillHeight + 1 + 8 + RestartButton.height + 8
   /// Arc's card is fully drawn within about 120 ms, overshoots slightly and
-  /// settles by about 300 ms: SwiftUI's spring of 0.25 s, damped by 0.8.
+  /// settles by about 300 ms: a spring with a response of 0.25 s and a
+  /// damping fraction of 0.8 (`SpringCurve`).
   static let openResponse: CGFloat = 0.25
   static let openDamping: CGFloat = 0.8
   static let closeDuration: CGFloat = 0.15
   static let reducedMotionDuration: CGFloat = 0.15
 
-  weak var actions: (any SidebarActions)?
+  weak var actions: (any WindowActions)?
   private let background: CardBackground
   private let titleText = CardText.label(WaitingCardView.title, color: .labelColor)
-  /// The title as VoiceOver reads it: SwiftUI's element was the whole card.
+  /// The title as VoiceOver reads it, framed as the whole card.
   private let titleElement = CardText.element(WaitingCardView.title)
   /// The open card's title while the two cross-fade, with Reduce Motion.
   private let openTitleText = CardText.label(WaitingCardView.title, color: .labelColor)
@@ -395,12 +394,12 @@ private final class WaitingCardView: ElementView, BannerCard {
   /// How it opens and closes, set as it starts to.
   private var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
-  /// The card's height as it's laid out, which SwiftUI's stack gave it: the
-  /// open card's while the pointer is over it.
+  /// The card's height as it's laid out: the open card's while the pointer
+  /// is over it.
   private var layoutHeight: CGFloat { isOpen ? Self.openHeight : UpdateBannerView.pillHeight }
   var frameHeight: CGFloat { Self.openHeight }
 
-  init(actions: (any SidebarActions)?) {
+  init(actions: (any WindowActions)?) {
     self.actions = actions
     background = CardBackground()
     super.init(.group, identifier: "clair.updateBanner")
@@ -650,7 +649,7 @@ private final class CompleteCardView: ElementView, BannerCard {
     UpdateBannerView.pillHeight + (showsWhatsNew ? 1 + 6 + WhatsNewButton.height + 6 : 0)
   }
 
-  init(showsWhatsNew: Bool, actions: (any SidebarActions)?) {
+  init(showsWhatsNew: Bool, actions: (any WindowActions)?) {
     self.showsWhatsNew = showsWhatsNew
     background = CardBackground()
     super.init(.group, identifier: "clair.updateComplete")
@@ -789,12 +788,13 @@ private final class WhatsNewButton: PlainButtonView {
 
 // MARK: - Animation
 
-/// A number from 0 to 1 that goes to its target with a SwiftUI curve, a frame
-/// at a time, for a view that lays itself out by it.
+/// A number from 0 to 1 that goes to its target along a spring or an eased
+/// curve, a frame at a time, for a view that lays itself out by it.
 @MainActor
 private final class BannerAnimation: NSObject {
   enum Curve {
-    /// SwiftUI's `spring(response:dampingFraction:)`.
+    /// A spring given by its response and its damping fraction, as
+    /// `SpringCurve` takes them.
     case spring(response: CGFloat, damping: CGFloat)
     case easeOut(CGFloat)
     case easeInOut(CGFloat)
@@ -873,7 +873,7 @@ private final class BannerAnimation: NSObject {
   }
 
   /// A cubic Bézier timing curve's value at `x`, as Core Animation's named
-  /// curves, which SwiftUI's eased animations use.
+  /// curves give it.
   static func bezier(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, at x: CGFloat) -> CGFloat {
     func coordinate(_ t: CGFloat, _ p1: CGFloat, _ p2: CGFloat) -> CGFloat {
       3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t

@@ -91,17 +91,17 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
   var tint = NSColor.secondaryLabelColor {
     didSet { puzzle.color = tint }
   }
-  /// Whether its button is pressed, which dims it as SwiftUI's plain button
-  /// dimmed its label: each piece on its own, not as one layer, which looks
-  /// different where the badge overlaps the icon.
+  /// Whether its button is pressed, which dims it: each piece on its own, not
+  /// as one layer, which looks different where the badge overlaps the icon.
   var isPressed = false {
     didSet { if isPressed != oldValue { updateOpacity() } }
   }
   private var isActionEnabled = true
 
   /// How far the room the glyph is centred in was laid out from the view's
-  /// corner, before it was put on whole pixels, and its size: SwiftUI places
-  /// what's inside a view from there.
+  /// corner, before it was put on whole pixels, and its size: what's inside
+  /// it is placed from there, so each piece lands on its own nearest pixel
+  /// (migrate-sidebar-to-appkit D19).
   var layoutFrame: CGRect? {
     didSet { if layoutFrame != oldValue { needsLayout = true } }
   }
@@ -112,7 +112,7 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     self.showsBadge = showsBadge
     super.init(frame: .zero)
     wantsLayer = true
-    // SwiftUI's `Image(systemName:)` takes the body font: 13 pt.
+    // The body font's size, 13 pt.
     puzzle.show("puzzlepiece", size: 13)
     for view in [icon, puzzle, badge] { addSubview(view) }
   }
@@ -168,8 +168,7 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     needsLayout = true
   }
 
-  /// An image drawn at the size it's given, smoothly, as SwiftUI's
-  /// `.resizable().interpolation(.high)`.
+  /// An image drawn at the size it's given, scaled smoothly.
   private final class ImageView: NSView {
     var image: NSImage? {
       didSet { if image !== oldValue { needsDisplay = true } }
@@ -185,9 +184,9 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The layer scales the image: that's what draws it as SwiftUI does,
-    /// pixel for pixel, where drawing it in `draw(_:)` smooths its edges
-    /// differently.
+    /// The layer scales the image, which keeps its edges as the sidebar's
+    /// other icons have them, where drawing it in `draw(_:)` smooths them
+    /// differently (migrate-sidebar-to-appkit D20).
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
@@ -210,7 +209,7 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
-      // Continuous, as SwiftUI's capsule.
+      // Continuous, as the window's other capsules.
       layer?.cornerCurve = .continuous
       addSubview(label)
     }
@@ -303,7 +302,7 @@ final class ExtensionButtonView: IconButtonView {
         iconSize: Metrics.IconButton.toolbarExtensionGlyph, boxSize: Metrics.IconButton.toolbarHeight)
       size = NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
     case .grid:
-      // The icon alone, in the middle of the tile, as SwiftUI's 18 pt frame.
+      // The icon alone, in an 18 pt box in the middle of the tile.
       glyphView = ExtensionGlyphView(
         iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
       size = NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight)
@@ -311,8 +310,8 @@ final class ExtensionButtonView: IconButtonView {
     let hasFill = style != .toolbar
     super.init(glyph: .view(hasFill ? TileContent(fill: tileFill, glyph: glyphView) : glyphView), size: size)
     if hasFill {
-      // While pressed, the fill and the icon each dim on their own, as
-      // SwiftUI's plain button dimmed its label, not as one layer.
+      // While pressed, the fill and the icon each dim on their own, not as
+      // one layer.
       hasHoverBackground = false
       dimsWhenPressed = false
       updateTileFill(animated: false)
@@ -340,7 +339,8 @@ final class ExtensionButtonView: IconButtonView {
   }
 
   /// Where the tile was laid out before it was put on whole pixels: what's in
-  /// it is placed from there, as SwiftUI places it.
+  /// it is placed from there, so each piece lands on its own nearest pixel
+  /// (migrate-sidebar-to-appkit D19).
   var layoutFrame: CGRect? {
     get { glyphView.layoutFrame }
     set { glyphView.layoutFrame = newValue }
@@ -414,14 +414,14 @@ final class ExtensionButtonView: IconButtonView {
 
   // MARK: Accessibility
 
-  /// The Site Control Center's tile's ring follows its corners, as SwiftUI's.
+  /// The Site Control Center's tile's ring follows its rounded corners.
   override func drawFocusRingMask() {
     guard style == .grid else { return super.drawFocusRingMask() }
     NSBezierPath(roundedRect: bounds, xRadius: Self.tileCornerRadius, yRadius: Self.tileCornerRadius).fill()
   }
 
   /// Whether the Site Control Center's tile has the keyboard, which VoiceOver
-  /// and XCUITest read, as SwiftUI's tile said.
+  /// and XCUITest read (migrate-window-to-appkit D5).
   override func isAccessibilityFocused() -> Bool {
     style == .grid ? window?.firstResponder === self : super.isAccessibilityFocused()
   }

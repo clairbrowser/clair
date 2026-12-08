@@ -65,14 +65,14 @@ final class FavoritesView: NSView, NSDraggingSource {
   /// Under the URL field down to the Space header, where a drag opens the
   /// drop zone too: the room above the list while no favorites show.
   static let openerGap: CGFloat = 9
-  /// How fast the tiles make room, as SwiftUI's `.snappy(duration: 0.15)`.
+  /// How fast the tiles make room: `SpringProgress`'s spring over 0.15 s.
   static let roomDuration: CGFloat = 0.15
   /// How long a dropped favorite may take to arrive before the zone closes
   /// anyway.
   static let dropWait: TimeInterval = 1
 
   private let model: BrowserWindowModel
-  private weak var actions: (any SidebarActions)?
+  private weak var actions: (any WindowActions)?
   /// How far down the section starts.
   var top: CGFloat = 0 {
     didSet { if top != oldValue { needsLayout = true } }
@@ -103,7 +103,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   /// A drop on the favorites, until its favorite arrives.
   private var dropTimer: Timer?
 
-  init(model: BrowserWindowModel, actions: (any SidebarActions)?) {
+  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
     super.init(frame: .zero)

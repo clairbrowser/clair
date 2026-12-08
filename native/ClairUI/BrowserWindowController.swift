@@ -9,7 +9,7 @@ import os
 /// One native browser window (`ClairWindow`, design D3 and D4). Chromium
 /// creates the `NSWindow` and the browser; this styles the window, fills it,
 /// and keeps `BrowserWindowModel` up to date with what Chromium reports.
-final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, OverlayActions, PeekActions,
+final class BrowserWindowController: NSObject, ClairWindow, WindowActions, OverlayActions, PeekActions,
   SpacesModelListener, SidebarToggling
 {
   static let toastDuration: Duration = .seconds(3)
@@ -98,8 +98,9 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   private struct FindOpening {
     /// Whether the field takes the keyboard.
     var takesKeyboard = true
-    /// Whether it searches the text it opens with, as `main`'s did as it
-    /// appeared: not a text Chromium gave it after it opened.
+    /// Whether it searches the text it opens with as it appears, which steps
+    /// to the next match (migrate-window-to-appkit D13): not a text Chromium
+    /// gave it after it opened.
     var searches = true
   }
   private var findOpening = FindOpening()
@@ -1059,7 +1060,7 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     browser = nil
   }
 
-  // MARK: SidebarActions
+  // MARK: WindowActions
 
   // The update banner (add-update-banners D2, D6).
 
