@@ -370,7 +370,11 @@ jobs:
     name: Smoke test
     needs: [engine, upload]
     if: ${{ needs.engine.outputs.published == 'false' }}
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    # On GitHub's runner, not the third-party provider's: it needs a GUI
+    # session that brings apps to the foreground and finishes AppKit's
+    # animations, which some of the provider's Macs don't have
+    # (docs/runner.md, "Third-party hosted runners").
+    runs-on: xcode-27
     timeout-minutes: 5
     env:
       KEY: ${{ needs.engine.outputs.key }}
