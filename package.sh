@@ -105,7 +105,8 @@ if [[ -n "$keychain" ]]; then
   keychain_args=(--keychain "$keychain")
 fi
 if [[ -n "$identity" ]]; then
-  security find-identity -v -p codesigning ${keychain:+"$keychain"} | grep -qF "\"$identity\"" ||
+  identities="$(security find-identity -v -p codesigning ${keychain:+"$keychain"})" &&
+    grep -qF "\"$identity\"" <<<"$identities" ||
     die "no valid signing identity named \"$identity\" in ${keychain:-the keychain search list}"
 fi
 

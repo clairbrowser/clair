@@ -64,7 +64,7 @@ jobs:
       passed: ${{ steps.find.outputs.passed }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The documentation-only commits it may walk back through.
           fetch-depth: 25
@@ -104,7 +104,7 @@ jobs:
         group: [1, 2, 3]
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The build number is the commit count.
           fetch-depth: 0
@@ -140,9 +140,9 @@ jobs:
       # ask whether that Python may use the local network, over Clair's alerts.
       - name: Set up Python for dmgbuild
         id: python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.15"
           update-environment: false
 
       # Only the group with the update tests packages the update.
@@ -166,7 +166,7 @@ jobs:
       # The report job reads every job's failing tests from these.
       - name: Upload the failing tests
         if: ${{ always() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failures-${{ matrix.group }}
           retention-days: 1
@@ -175,7 +175,7 @@ jobs:
 
       - name: Upload the results
         if: ${{ failure() || cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: runtime-results-${{ matrix.group }}
           retention-days: 14
@@ -196,14 +196,14 @@ jobs:
       issues: write
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Nothing to download when every job failed before the suite ran.
       - name: Download the failing tests
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: failures-*
           path: ${{ runner.temp }}/failures

@@ -23,7 +23,7 @@ probe=$(dirname "$0")/probe.sh
 
 tree=$("$probe" send tree)
 # The main window's origin: coordinates are relative to it.
-origin=$(printf '%s\n' "$tree" | grep -m1 -E "^ *Window" | sed -E 's/.*\{\{([0-9.-]+), ([0-9.-]+)\}.*/\1 \2/')
+origin=$(grep -m1 -E "^ *Window" <<<"$tree" | sed -E 's/.*\{\{([0-9.-]+), ([0-9.-]+)\}.*/\1 \2/')
 line=$(printf '%s\n' "$tree" | grep -F -e "identifier: '$match'" -e "title: '$match'" -e "label: '$match'" |
   grep -v "{0.0, 0.0}}" | sed -n "${nth}p" || true)
 if [ -z "$line" ]; then

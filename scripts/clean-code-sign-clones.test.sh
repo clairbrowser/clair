@@ -62,7 +62,7 @@ touch -t "$(date -v-1H +%Y%m%d%H%M.%S)" "$clones/not-a-clone"
 bash -c 'exec 3<"$1"; exec sleep 60' _ "$clones/code_sign_clone.InUse9/Clair.app.bundle/Contents/MacOS/Clair" &
 holder=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  lsof -p "$holder" 2>/dev/null | grep -q InUse9 && break
+  grep -q InUse9 <<<"$(lsof -p "$holder" 2>/dev/null)" && break
   sleep 0.2
 done
 

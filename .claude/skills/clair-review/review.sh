@@ -748,7 +748,7 @@ work_set() {
   [[ $# -ge 2 ]] || die "work set needs a finding id and a state"
   shift 2
   detail="$*"
-  work_items | cut -f 1 | grep -qx -- "$id" || die "no finding $id to fix in $report"
+  grep -qx -- "$id" <<<"$(work_items | cut -f 1)" || die "no finding $id to fix in $report"
   case "$state" in
     open) [[ -z "$detail" ]] || die "open takes no detail" ;;
     fixed | merged) [[ "$detail" =~ ^[0-9]+$ ]] || die "$state needs a pull request number" ;;
