@@ -77,8 +77,10 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   /// the keys and the buttons search, as SwiftUI's binding held on `main`.
   private var committedText: String
 
-  /// Opens with `text`, the text find was opened with.
-  init(text: String, model: BrowserWindowModel, actions: (any OverlayActions)?) {
+  /// Opens with `text`, which it searches as it joins its window when
+  /// `searches`: the text find opened with, not one Chromium gave it since
+  /// and has searched itself (D14).
+  init(text: String, searches: Bool = true, model: BrowserWindowModel, actions: (any OverlayActions)?) {
     self.model = model
     self.actions = actions
     committedText = text
@@ -124,7 +126,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     closeButton.onClick = { [weak self] in self?.actions?.closeFind() }
     for view in [magnifier, field, result, previousButton, nextButton, closeButton] as [NSView] { addSubview(view) }
     layer?.addSublayer(border)
-    openingText = text.isEmpty ? nil : text
+    openingText = text.isEmpty || !searches ? nil : text
     updateButtons()
     updateColors()
   }
@@ -134,8 +136,11 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   /// page.
   override func mouseDown(with event: NSEvent) {}
 
+  /// Whether the field has the keyboard.
+  var hasKeyboard: Bool { field.currentEditor() != nil }
+
   /// Focused while its field has the keyboard, as SwiftUI's group read.
-  override func isAccessibilityFocused() -> Bool { field.currentEditor() != nil }
+  override func isAccessibilityFocused() -> Bool { hasKeyboard }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
@@ -199,12 +204,14 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
 
   // MARK: The keyboard
 
-  /// Shows `text`, when given and it differs, and gives the field the keyboard
-  /// with all its text selected when `takesKeyboard`, also while it's being
-  /// edited, as Chrome's find bar does (D14). A text the user is composing
-  /// with an input method is left alone. Nothing is searched: the engine
-  /// searches what it gives.
-  func show(_ text: String?, takesKeyboard: Bool) {
+  /// Shows `text`, when given and it differs, all selected, and gives the
+  /// field the keyboard with all its text selected when `takesKeyboard`, also
+  /// while it's being edited, as Chrome's find bar does (D14); otherwise the
+  /// keyboard stays where it is. A text the user is composing with an input
+  /// method is left alone. Nothing is searched: the engine searches what it
+  /// gives. Returns whether the field holds `text`.
+  @discardableResult
+  func show(_ text: String?, takesKeyboard: Bool) -> Bool {
     if let text, text != field.text, !field.hasMarkedText {
       if let editor = field.currentEditor() as? NSTextView {
         // Setting `stringValue` would end the edit.
@@ -216,11 +223,13 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
       updateButtons()
       if !takesKeyboard { field.currentEditor()?.selectAll(nil) }
     }
-    guard takesKeyboard, let window else { return }
+    let holdsText = text != nil && text == field.text
+    guard takesKeyboard, let window else { return holdsText }
     if field.currentEditor() == nil {
       window.makeFirstResponder(field)
     }
     field.currentEditor()?.selectAll(nil)
+    return holdsText
   }
 
   private func find(forward: Bool) {

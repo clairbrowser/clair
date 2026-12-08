@@ -94,6 +94,15 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
   /// it's active.
   var opensCommandBarOnNewPane = false
   private var statusTimer: Task<Void, Never>?
+  /// How the find view opens, once updateOverlays makes it (D14).
+  private struct FindOpening {
+    /// Whether the field takes the keyboard.
+    var takesKeyboard = true
+    /// Whether it searches the text it opens with, as `main`'s did as it
+    /// appeared: not a text Chromium gave it after it opened.
+    var searches = true
+  }
+  private var findOpening = FindOpening()
 
   /// `spaces` is the app's model of Spaces, and `updateBanner` its update
   /// banner, the running native layer's when nil.
@@ -274,10 +283,14 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     // Find.
     if let find = model.find {
       if rootView.findView == nil {
-        let view = FindBarView(text: find.text, model: model, actions: self)
+        let opening = findOpening
+        findOpening = FindOpening()
+        let view = FindBarView(text: find.text, searches: opening.searches, model: model, actions: self)
         rootView.findView = view
         rootView.layoutSubtreeIfNeeded()
-        view.show(nil, takesKeyboard: true)
+        if opening.takesKeyboard {
+          view.show(nil, takesKeyboard: true)
+        }
       }
     } else if rootView.findView != nil {
       rootView.findView = nil
@@ -830,14 +843,39 @@ final class BrowserWindowController: NSObject, ClairWindow, SidebarActions, Over
     TitleBarDoubleClickAction.current().perform(on: window)
   }
 
-  func showFind(text: String) {
+  /// Shows find holding `text`, and gives it the keyboard with `focus`
+  /// (migrate-window-to-appkit D14). Chromium calls it to open find, for
+  /// Cmd+F again, when it shows a tab whose find is open, and, without
+  /// `focus`, when it gives a field that shows another text: the page's
+  /// selection, or a find pasteboard another app changed. It searches that
+  /// text itself.
+  func showFind(text: String, focus: Bool) {
     if model.find == nil {
+      // The view is made a turn later, in updateOverlays.
       model.find = FindState(text: text)
-    } else {
+      findOpening = FindOpening(takesKeyboard: focus, searches: true)
+    } else if let view = rootView.findView {
       // Cmd+F again, wherever the keyboard is: the field takes it with its
-      // text selected, and keeps what the user typed (D14).
-      rootView.findView?.show(nil, takesKeyboard: true)
+      // text selected, and keeps what the user typed, which is Chromium's
+      // text too (D14).
+      if view.show(text, takesKeyboard: focus) {
+        model.find?.text = text
+      }
+    } else if focus {
+      findOpening.takesKeyboard = true
+    } else {
+      // A text Chromium gives before the view is made, such as the page's
+      // selection on Cmd+F: the view opens with it and doesn't search it,
+      // since Chromium has (D14).
+      model.find?.text = text
+      findOpening.searches = false
     }
+  }
+
+  /// Whether the find field has the keyboard, which Chromium keeps for the
+  /// tab it leaves (D14).
+  var findHasKeyboard: Bool {
+    rootView.findView?.hasKeyboard ?? false
   }
 
   func hideFind() {

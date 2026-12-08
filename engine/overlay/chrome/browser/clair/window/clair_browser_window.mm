@@ -407,7 +407,8 @@ void ClairFindBar::SetFindBarController(FindBarController* find_bar_controller) 
 
 void ClairFindBar::Show(bool animate, bool focus) {
   visible_ = true;
-  [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)];
+  [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)
+                                      focus:focus];
 }
 
 void ClairFindBar::Hide(bool animate) {
@@ -432,6 +433,13 @@ void ClairFindBar::SetFindTextAndSelectedRange(const std::u16string& find_text,
                                                const gfx::Range& selected_range) {
   text_ = find_text;
   selected_range_ = selected_range;
+  // migrate-window-to-appkit D14: the page's selection, or a find pasteboard
+  // another app changed, reaches a field that shows. The controller searches
+  // it; the field only shows it.
+  if (visible_) {
+    [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)
+                                        focus:NO];
+  }
 }
 
 std::u16string_view ClairFindBar::GetFindText() const {
@@ -513,6 +521,21 @@ void ClairFindBar::FindFromField(const std::u16string& text, bool forward) {
   }
   helper->StartFinding(text, forward, /*case_sensitive=*/false,
                        /*find_match=*/true);
+}
+
+void ClairFindBar::ActiveTabWillChange() {
+  // As FindBarHost's focus tracking: the tab keeps whether its field had the
+  // keyboard, which FindBarController::ChangeWebContents passes back to Show()
+  // when the tab is shown again (D14). Asked before the window gives the new
+  // tab's page the keyboard.
+  content::WebContents* contents =
+      controller_ ? controller_->web_contents() : nullptr;
+  if (!visible_ || !contents) {
+    return;
+  }
+  if (auto* helper = find_in_page::FindTabHelper::FromWebContents(contents)) {
+    helper->set_find_ui_focused([window_->clair_window() findHasKeyboard]);
+  }
 }
 
 void ClairFindBar::EndFromField() {
@@ -3314,6 +3337,10 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
                                             content::WebContents* new_contents,
                                             int index,
                                             int reason) {
+  // Before anything below moves the keyboard (migrate-window-to-appkit D14).
+  if (find_bar_) {
+    find_bar_->ActiveTabWillChange();
+  }
   // A tab created in the background has never been sized; give it the
   // outgoing tab's size so its first layout isn't at zero.
   if (old_contents && new_contents->GetSize().IsEmpty()) {

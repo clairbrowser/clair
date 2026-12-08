@@ -153,6 +153,9 @@ class ClairFindBar : public FindBar {
   void FindFromField(const std::u16string& text, bool forward);
   // Esc in ClairUI's field.
   void EndFromField();
+  // The active tab is about to change: it remembers whether the field has the
+  // keyboard (migrate-window-to-appkit D14).
+  void ActiveTabWillChange();
 
  private:
   const raw_ptr<ClairBrowserWindow> window_;
