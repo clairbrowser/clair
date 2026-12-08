@@ -130,6 +130,8 @@ struct ImportPresenceTests {
 // MARK: Chromium-family profiles (design D7, D10, D13)
 
 struct ChromiumFamilyTests {
+  /// The fixture's `Local State` also lists Arc's own "Profile 7",
+  /// `__ARC_SYSTEM_PROFILE`, which doesn't show.
   @Test func profilesComeFromLocalStateInItsOrder() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }

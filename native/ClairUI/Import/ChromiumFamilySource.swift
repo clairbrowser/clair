@@ -243,8 +243,12 @@ nonisolated struct ImportSidebar: Sendable {
 }
 
 /// `Local State`'s profiles: their folder names and display names, in
-/// Chromium's order.
+/// Chromium's order, without Arc's own profile.
 nonisolated struct ChromiumLocalState {
+  /// The name of the profile Arc keeps for itself, beside the user's: it
+  /// holds no Space and nothing the user browsed.
+  static let arcSystemProfileName = "__ARC_SYSTEM_PROFILE"
+
   let profiles: [(key: String, name: String)]
 
   var keys: [String] { profiles.map(\.key) }
@@ -268,6 +272,7 @@ nonisolated struct ChromiumLocalState {
       // A profile in the cache whose folder is gone has nothing to import.
       guard FileManager.default.fileExists(atPath: userData.appending(path: key).path) else { return nil }
       let name = ((cache[key] as? [String: Any])?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? key
+      guard name != Self.arcSystemProfileName else { return nil }
       return (key, name)
     }
   }
