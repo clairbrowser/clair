@@ -76,11 +76,13 @@ nonisolated struct ChromiumFamilySource: ImportSource {
 
   var userData: URL { environment.applicationSupport.appending(path: descriptor.userDataPath, directoryHint: .isDirectory) }
 
+  /// Never when the app isn't installed, whatever data it left behind. Then
   /// Arc when its sidebar exists, Dia when a profile has its `tabs.db`,
   /// Chrome when `Local State` lists a profile (D2). A protected browser
   /// shows when its user data folder exists: nothing inside it is read before
   /// the user allows it (D15).
   var isPresent: Bool {
+    guard environment.isInstalled(descriptor.bundleID) else { return false }
     if accessFolder != nil {
       var isDirectory: ObjCBool = false
       return FileManager.default.fileExists(atPath: userData.path, isDirectory: &isDirectory) && isDirectory.boolValue
