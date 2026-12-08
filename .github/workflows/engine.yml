@@ -377,7 +377,7 @@ jobs:
     needs: [engine, upload]
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: getmac-golden-gate-rc
-    timeout-minutes: 20
+    timeout-minutes: 5
     env:
       KEY: ${{ needs.engine.outputs.key }}
     steps:

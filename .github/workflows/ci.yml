@@ -159,7 +159,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: getmac-golden-gate-rc
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@v7
