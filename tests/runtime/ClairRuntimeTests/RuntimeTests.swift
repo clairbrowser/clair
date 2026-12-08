@@ -54,10 +54,19 @@ class RuntimeTestCase: XCTestCase {
 
 @MainActor
 final class AppTests: RuntimeTestCase {
-  /// Launches, renders a local page, and shows ungoogled-chromium's first-run
-  /// page under Clair's name and data folder (#75).
-  func testLaunchAndTheFirstRunPage() async throws {
-    let browser = try await startBrowser()
+  /// Launches, renders a local page, and has no ungoogled-chromium first run
+  /// page: a first run doesn't open it, and its URL doesn't load
+  /// (no-first-run-page.patch).
+  func testLaunchWithoutTheFirstRunPage() async throws {
+    // Overrides the harness's --no-first-run.
+    let browser = try await startBrowser(arguments: ["--force-first-run"])
+    XCTAssertTrue(
+      browser.ui.menuBars.menuBarItems["View"].waitForExistence(timeout: 30), "Clair shows no menu bar")
+    // Chromium opens its first run tabs with the first window.
+    try await Task.sleep(for: .seconds(2))
+    let firstRunTabs = try await browser.pageTargets().filter { $0.url.contains("ungoogled-first-run") }
+    XCTAssertTrue(firstRunTabs.isEmpty, "A first run opened \(firstRunTabs.map(\.url))")
+
     let tab = try await browser.open(page)
     defer { tab.close() }
     let height = try await tab.evaluate(
@@ -67,13 +76,8 @@ final class AppTests: RuntimeTestCase {
     XCTAssertFalse(shot["data"] as? String ?? "" == "", "The page has no pixels")
     XCTAssertTrue(browser.ui.windows.firstMatch.waitForExistence(timeout: 30), "Clair shows no window")
 
-    try await tab.navigate(to: "chrome://ungoogled-first-run")
-    let title = try await tab.evaluate("document.title") as? String
-    XCTAssertEqual(title, "Welcome to Clair")
-    let text = try await tab.evaluate("document.documentElement.textContent") as? String ?? ""
-    XCTAssertTrue(text.contains("~/Library/Application Support/Clair/Dictionaries/"), text)
-    XCTAssertFalse(text.contains("Application Support/Chromium"), text)
-    XCTAssertFalse(text.contains("first run page"), text)
+    let result = try await tab.send("Page.navigate", ["url": "chrome://ungoogled-first-run"])
+    XCTAssertNotNil(result["errorText"], "chrome://ungoogled-first-run loaded: \(result)")
   }
 
   /// A first launch opens its own tab and no other, in English: the language
