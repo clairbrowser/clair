@@ -9,13 +9,13 @@
 #   event): must pass.
 # - scripts, native (the macOS jobs): must pass, or be skipped because the
 #   change is documentation-only, which the changes job, having passed, said.
-# - engine-check: must pass on pull_request and merge_group; skipped on push.
+# - engine-check: must pass.
 # - quality: must pass on merge_group; skipped otherwise, as it runs only in
 #   the merge queue.
 #
 #   merge-gate.sh --event <event> --docs-only <true|false|> <job>=<result>...
 #
-# <event> is the run's event (push, pull_request or merge_group); --docs-only
+# <event> is the run's event (pull_request or merge_group); --docs-only
 # is the changes job's output, empty when it didn't finish; each <result> is a
 # job's result (success, failure, cancelled or skipped). Every job above must be
 # given. Prints a line per job. Exits 0 when the gate passes, 1 when it doesn't,
@@ -47,7 +47,7 @@ while (( $# > 0 )); do
   esac
 done
 [[ "$event_set" == true && "$docs_set" == true ]] || die "--event and --docs-only are required"
-[[ "$event" =~ ^(push|pull_request|merge_group)$ ]] || die "unknown event '$event'"
+[[ "$event" =~ ^(pull_request|merge_group)$ ]] || die "unknown event '$event'"
 [[ "$docs_only" =~ ^(true|false)?$ ]] || die "--docs-only must be true, false or empty"
 for job in $jobs; do
   [[ "$results" == *" $job="* ]] || die "no result given for '$job'"
@@ -84,10 +84,7 @@ else
   expect scripts success
   expect native success
 fi
-case "$event" in
-  push) expect engine-check skipped ;;
-  *) expect engine-check success ;;
-esac
+expect engine-check success
 case "$event" in
   merge_group) expect quality success ;;
   *) expect quality skipped ;;

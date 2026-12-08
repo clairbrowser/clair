@@ -1,5 +1,5 @@
-# The merge gate, for every push to main, pull request and merge group in main's
-# merge queue: script tests, lint, the native layer's build and unit tests, the
+# The merge gate, for every pull request and merge group in main's merge
+# queue: script tests, lint, the native layer's build and unit tests, the
 # engine check, and, in the merge queue only, the quality checks (change 1
 # design D12; run-quality-in-merge-queue). The engine is built only on the
 # author's Mac, by engine.yml, which re-runs the engine check once it publishes
@@ -7,14 +7,15 @@
 #
 # A documentation-only change (.github/scripts/merge-gate/docs-only.sh) runs no macOS job: the
 # lint job, on Linux, still validates its OpenSpec files and Changie fragments.
+#
+# A push to main runs no gate: every commit reaches main through the merge
+# queue, whose merge group already ran the gate on the files that land.
 # The Merge gate job passes only when every other job passed or was skipped for
 # that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
 # needs to require.
 name: CI
 
 on:
-  push:
-    branches: ["main"]
   pull_request:
   merge_group:
 
@@ -53,16 +54,13 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           # What the change adds to its base: for a pull request, since it
-          # left its base branch; for a merge group, on top of main; for a
-          # push, since main's previous head.
+          # left its base branch; for a merge group, on top of main.
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;
             merge_group) range="$GROUP_BASE..$GROUP_HEAD" ;;
-            push) range="$PUSH_BEFORE..$GITHUB_SHA" ;;
             *) echo "::error::Unexpected event $EVENT"; exit 1 ;;
           esac
           docs_only=false
@@ -292,7 +290,6 @@ jobs:
 
   engine-key:
     name: Engine key
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -406,7 +403,7 @@ jobs:
     # finds the job by its name and the key in its annotation.
     name: Engine check
     needs: [engine-key, patch-check]
-    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
