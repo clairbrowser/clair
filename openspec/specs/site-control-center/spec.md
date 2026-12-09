@@ -99,3 +99,14 @@ The footer's trailing end SHALL have a "…" button whose menu offers "Manage Ex
 #### Scenario: All Site Settings
 - **WHEN** the user chooses "All Site Settings…" in the "…" menu
 - **THEN** the Site Control Center closes, and Chromium's site settings open in a new tab
+
+### Requirement: Closing when its button goes away
+The Site Control Center SHALL close when the site-controls button it's attached to stops showing: the toolbar or the sidebar's URL field being hidden, the page going full screen, or the button's pane losing the focus. It SHALL NOT move to another site-controls button. Once it has closed, any site-controls button that shows SHALL open it again with one click.
+
+#### Scenario: Hiding the toolbar
+- **WHEN** the Site Control Center is open from the toolbar's site-controls button and the user chooses View › Hide Toolbar
+- **THEN** it closes, and one click on the sidebar's site-controls button opens it there
+
+#### Scenario: The other pane takes the focus
+- **WHEN** the Site Control Center is open from the focused pane's header and the other pane becomes the focused one
+- **THEN** it closes and doesn't open beside the other pane's button
