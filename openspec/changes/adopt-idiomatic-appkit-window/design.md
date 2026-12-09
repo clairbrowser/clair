@@ -1,0 +1,337 @@
+# Design
+
+## Context
+
+See `proposal.md` for why. The state at the start, from `main` at `3611fd63`:
+
+- **The engine owns the window.** `ClairNativeWindow` (an `NSWindow` with a full-size content view and no title bar) is made by the engine, which also sets its delegate (`ClairNativeWindowDelegate`) and places the window controls through its own frame view (`ClairWindowFrame`), at the origin `ClairUI` asks for through `ClairWindowControls`. `BrowserWindowController` is an `NSObject` that sets `window.contentView = rootView`.
+- **`BrowserRootView` lays the whole window out by frames** in `layout()`: the sidebar, one or two `PageCardView`s, the split's divider, the floating panel of a revealed sidebar, the loading indicator, the resize handle and every overlay. `WindowLayout` holds its arithmetic. The sidebar's hide, show and reveal are three `SpringValue`s stepped by a display link, each step laying the window out.
+- **No constraint exists in the browser window.** 41 files override `layout()` to set frames; `IconPickerView` and others carry comments saying why they don't use constraints. Only popovers use them (`DownloadsList.swift`), since a popover's content is in its own window.
+- **Observation is explicit.** 19 files use `ViewObservation`, which reads the model in one `update()` and runs it again a turn after anything it read changes. `BrowserRootView` and `BrowserWindowController` call `withObservationTracking` themselves.
+- **`NSObservationTrackingEnabled` is already set** by `package.sh` and checked by `verify-app.sh`. `scripts/run-local.sh`, the probe's launcher and the runtime suite all package through `package.sh`, so every run of Clair has it. On macOS 27 the tracking is on with or without the key (`migrate-window-to-appkit` D4 measured it).
+- **Shared pieces were built for parity:** `TextLabel` (a text field whose frame is the text's ink), `SymbolView` (a symbol placed on whole pixels), `IconButtonView` (a cell-less `NSControl`), `onPixels(_:)`, and a pure size function per view (`size(maxWidth:)`, `preferredHeight`).
+- **The tab list is an `NSTableView`** already (`TabListTable.swift`), with fixed row heights and cells that set frames.
+
+Two earlier designs set the rules this change lifts: `migrate-window-to-appkit` (archived, `openspec/changes/archive/2026-12-08-migrate-window-to-appkit/design.md`) and `migrate-sidebar-to-appkit` (`git show 43e7a705:openspec/changes/migrate-sidebar-to-appkit/design.md`). Their measurements of what AppKit does stay true and are worth reading before any phase.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The browser window is structured by AppKit's controllers and laid out by Auto Layout through containers.
+- Views follow `@Observable` models through AppKit's automatic tracking, with no observation code of their own.
+- Every phase leaves the window buildable, runnable and shippable, and is one pull request a person can review.
+- Layout faults (ambiguity, conflicting constraints) and stale views are caught by machine, in the merge gate and in the runtime suite.
+- Less code: no frame arithmetic, no size functions, no pixel snapping, no display link where AppKit animates.
+
+**Non-Goals:**
+
+- The same pixels as `main`, or as Arc. A phase may move things by a few points and says so.
+- `NSToolbar` (D5).
+- Any change to the engine, `native/ClairHost.h` or the window controls' placement. A phase that finds it needs one stops and tells the lead.
+- Dialogs, the import flow, Settings and About.
+- Replacing controls whose behavior the specs require and no system control has (D8).
+- macOS 27-only API, also behind availability checks.
+
+## Decisions
+
+### D1. What this change overturns, and what it keeps
+
+| Earlier decision | Now |
+|---|---|
+| `migrate-window-to-appkit` D5: frames in the window, constraints only in popovers | Overturned. Constraints everywhere in the window (D6), with a rule for the views not yet moved (D7). |
+| D4: keep `ViewObservation`, never rely on AppKit's tracking | Overturned. AppKit's tracking is the mechanism (D9). |
+| D16, and the sidebar's D23: no pixel differs from `main` | Overturned. `compare.sh` reports, a person decides (D12). |
+| D3: nothing a person can see changes | Overturned for geometry. Behavior still doesn't change but for the delta specs. |
+| D5: a view states its size with a pure function | Overturned. Intrinsic content size, from its content (D6). |
+| D6: Core Animation for a layer, a display link for what resizes the page | Kept for layers. What resizes the page is animated by AppKit (D10). |
+| D7: no macOS 27-only API; mouse handling where it needs the event | Kept. |
+| D9: colors (Oklab mix, layer colors resolved per appearance, fades from alpha 0) | Kept. |
+| D10: the accessibility tree is part of the contract | Kept for identifiers, labels, values, roles and order. Frames are free (D11). |
+| D12: one popover presenter | Kept. |
+| D13, D14, D19: the command bar's and find's keys, and where the keyboard goes | Kept. Only their views' layout changes. |
+
+### D2. The window: `NSWindowController` and a content view controller
+
+- **`BrowserWindowController` becomes an `NSWindowController`,** made with `init(window:)` around the engine's window. It keeps its protocols (`ClairWindow`, `WindowActions` and the others) and its role: the one object the engine talks to. The engine keeps the window's delegate; the controller doesn't set it.
+- **The window's content is a view controller tree,** set through `window.contentViewController`:
+
+  ```
+  BrowserRootViewController            the window's material, then:
+  ├─ BrowserSplitViewController        NSSplitViewController (D3)
+  │  ├─ SidebarHostViewController      the sidebar item, which holds
+  │  │  └─ SidebarViewController       the sidebar while it's docked (D3)
+  │  └─ PageAreaViewController         the page item (D4)
+  │     ├─ PanesViewController         NSSplitViewController: one or two panes
+  │     │  └─ PaneViewController ×2    a page card: header, page, infobars
+  │     └─ Peek, the page drop target, the loading indicator
+  └─ overlays                          command bar and scrim, find, toast, link
+                                       status, notice, the revealed sidebar
+  ```
+
+- **Setting `contentViewController` resizes a window to its content's fitting size.** The controller saves the window's frame before and puts it back after, since the engine restores the frame (`browser-window`, "Window size and placement restored"). Phase 2 has a unit test for it.
+- **`pageContainerView`,** which the engine reads to place its own views, stays a property of the controller and answers the root view controller's view.
+- **The window's minimum size stays 500 × 300,** set by the controller. Every required constraint must hold at that size: what can't fit gives way by priority (D6), never by a conflict. The sidebar at its widest is the case that needs a rule, since 500 points of sidebar leave a 500-point window no page: D3 gives it.
+- **A window controller joins the responder chain** after its window. The controller implements no action the engine's command dispatch should get first; phase 2 checks by running `AppTests`, `CommandBarTests` and `ToolbarTests` locally, which drive the menu's commands.
+
+- **Alternative: keep an `NSObject` controller and only swap the root view.** It would work, but view controllers need a parent chain to get `viewWillLayout()` and appearance calls reliably, and the window controller is where AppKit expects the window's logic.
+
+### D3. The sidebar: an item of an `NSSplitViewController`
+
+- **A plain item,** `NSSplitViewItem(viewController:)`, not the sidebar kind (owner's decision): the system's sidebar material and its floating glass on macOS 27 would replace the one translucent material and differ between macOS 15 and 27. The material stays an `NSVisualEffectView` in the root view controller's view, behind the split view, as now.
+- **The item owns the width:** `minimumThickness` is the larger of 164 and what the compact top row needs after the window controls (today's `narrowestSidebar`), `maximumThickness` is 500, `canCollapse` is true, and its holding priority is above the page's, so a window resize changes the page and leaves the sidebar. The divider is zero points thick and invisible, with a 6-point effective rectangle for the resize pointer and the drag, which replaces `SidebarResizeHandle`.
+- **The page has a minimum, and the sidebar gives way to it** (`browser-window` delta, "The sidebar gives way in a narrow window"). On `main` nothing stops a 500-point sidebar in a 500-point window: the card's width goes to zero (`WindowLayout.blended`). Under Auto Layout that would be a conflict, so the rule is stated:
+  - the page item's `minimumThickness` is one page's minimum, `SplitLogic.minimumPageWidth` (210 points) plus the card's margins, required. A split's two panes keep their ratio below that, as `split-view` says, so the page item's minimum is one page's, not two;
+  - the sidebar's chosen width, `model.sidebar.width`, is a width constraint on the host's view below required, so the sidebar is at that width whenever the page has its minimum, narrows when it hasn't, down to its own `minimumThickness`, and returns as the window widens;
+  - at the window's minimum, 500 points, the sidebar's 164 and the page's minimum both fit;
+  - only the end of a divider drag writes `model.sidebar.width` and `SidebarPreferences`. A width the window forced is never stored, so a new window opens with the chosen one.
+- **`SidebarPreferences` stays the store** for the width and the hidden state, written when a divider drag ends and read when a window opens. The split view's own autosave isn't used: it is per window, and the spec wants the most recent choice for every new window.
+- **Hiding and showing is `animator().isCollapsed`,** in an `NSAnimationContext` group, with AppKit's own duration and curve. The three `SpringValue`s, their display link and `WindowLayout` go. The `sidebar` delta spec says "the system's animation".
+- **The model stays the source.** `model.sidebar.isHidden` changes first, and a `ModelEffect` in the split view controller reads the change and collapses or expands the item on the next turn, animated or not. Never from `viewWillLayout()`: collapsing an item changes the split view's arrangement and starts an animation, which D9 keeps out of a layout pass. A divider drag writes the width back to the model.
+- **The window controls follow the sidebar** as now, through `ClairWindowControls`: `SidebarViewController.viewDidLayout()` computes `WindowControlsPlacement` from its view's frame in the window. Phase 2 measures whether AppKit lays the sidebar out on every frame of the collapse. If it animates the layer instead, the controls would jump at the end; `ClairUI` then hides them through `windowControlsHidden` for the animation and shows them at their place when it ends, and logs that once per launch, which is the fallback `browser-window` ("Window controls follow the sidebar") already allows. No engine change either way.
+- **The revealed sidebar** (hidden, then shown floating over the page while the pointer rests at the window's edge) is not something a split view does. The split item's own view controller is a permanent, empty host, `SidebarHostViewController`, whose view the split view keeps as its arranged subview for the window's life: a split view owns its items' views, and taking one out from under it would break its arrangement. `SidebarViewController` is a child that moves, with `addChild` and `removeFromParent`, between that host and a floating panel among the root's overlays, pinned by constraints to the root's leading edge with the 5-point inset, whose leading constraint animates it in and out. In either place its view is pinned to its parent's edges. The reveal's timing, the tracking area and the overshoot monitors don't change; they move from `BrowserRootView` to a `SidebarRevealController` owned by the root view controller.
+- **Docking a revealed sidebar** (Cmd+S while it floats) expands the item without animation of the sidebar itself: the panel stays where it is until the item's animation ends, then the sidebar's view controller moves back to the host. The page narrows under it, as the spec says.
+- **Page full screen** collapses the item without animation, from the same effect, and hides the root's material, as now.
+
+- **Alternative: `NSSplitViewItem(sidebarWithViewController:)`.** The owner chose Clair's look.
+- **Alternative: keep the springs, driving a constraint's constant from the display link.** That keeps the hand-built animation this change is meant to remove, and layout on every frame from Clair's own code.
+
+### D4. The page area: a nested split view of panes
+
+- **`PanesViewController` is an `NSSplitViewController`** with two `PaneViewController` items. The second is collapsed while no split shows, so a tab switch between a single page and a split neither makes nor frees views. A `ModelEffect` collapses and expands it as `model.shownSplit` changes, as D3's does the sidebar.
+- **The split view's divider is the gap:** an `NSSplitView` subclass whose `dividerThickness` is the gap (`SplitLogic.gap`, about 10 points) and whose `drawDivider(in:)` draws the grabber, which replaces `SplitDividerView`'s frame and tracking code. Its hover fade stays a layer animation.
+- **The ratio's rules are the split view delegate's:** `splitView(_:constrainSplitPosition:ofSubviewAt:)` applies the 210-point minimum and the snap to the centre, calling the same pure functions (`SplitLogic.ratio(forDividerAt:…)`, `snappedRatio`), which keep their unit tests. Equal holding priorities make AppKit keep the ratio as the window resizes, which is what the spec asks for a page area too narrow for two pages.
+- **The model stays the source for the ratio.** A drag writes `liveSplitRatio`, and the end of a drag stores it through the engine as now. A ratio that changes from elsewhere (a tab switch to another split, a relaunch) is applied with `setPosition(_:ofDividerAt:)` by the same `ModelEffect`, outside a layout pass (D9), and not while a drag is writing it. A position needs the split view's width, so the first one is applied on the turn after the split view's first layout.
+- **The double-click's slide to the centre** is an `NSAnimationContext` group that sets the position with `allowsImplicitAnimation`. `SplitRatioAnimator` goes. If the divider doesn't animate that way, phase 3 keeps `SplitRatioAnimator` driving `setPosition` and says so.
+- **A pane is a view controller,** `PaneViewController`, whose view is the card: a vertical `NSStackView` of the header, the header's line, the infobars and the page's holder, with the crashed page and the new tab page over the holder. `PageCardView`'s frame code goes.
+- **The page's own view isn't Clair's.** Chromium's page and DevTools views keep their autoresizing masks inside a holder view that Clair constrains; Clair never adds a constraint to a view the engine made, and never turns off its `translatesAutoresizingMaskIntoConstraints`.
+- **The Peek moves up a level.** Today the Peek's card is inside its tab's `PageCardView` and reaches over the other pane through `peekArea`, a z-position and custom hit testing. It becomes a child of `PageAreaViewController`, above the panes, constrained to a layout guide for the page area and for its pane. Its grow and shrink animations stay Core Animation transforms (`PeekLayout.growTransform`), from the same anchor points.
+- **A tab dragged over a single page** slides the page to the half the pointer isn't over, leading or trailing, and back across as the pointer moves (`split-view`, "Dragging a tab onto the page"). The page stays in its own pane, the first, whichever half it goes to: the second pane is the trailing one, so expanding it could only ever free the trailing half, and swapping a page between panes mid-drag would move the engine's view. Instead the panes' split view as a whole is what slides. `PageAreaViewController` pins it to the page area with a leading and a trailing constraint, and a half-width constraint (the page area's width less the gap, halved) that is off at rest. For `.half(.trailing)` the half-width constraint goes on and the trailing pin off, so the page takes the leading half; for `.half(.leading)` the leading pin goes off instead; with no drop both pins are on and the half-width off. The drop zone (`DropZoneView`) is a sibling behind it, pinned to the freed half. The changes are made in an animation group of `SplitLogic.slideDuration`, started by the effect that reads `model.pageDrop`, and `SplitLogic.slidFrame` goes. When the drop makes a real split, the same effect restores both pins without animation in the turn it expands the second pane.
+- **A tab dragged over a split** makes the pane under it the drop zone (`split-view`, "Dropping on a split page"), and nothing slides: no half is freed, and the panes keep their ratio. The one `DropZoneView`, here in front of the panes and taking no clicks as now, is pinned to the layout guide of the pane the pointer is over, `.pane(0)` or `.pane(1)`, so it covers that pane's card and follows it if the window resizes during the drag. Its edge constraints are made once for each of its four places (the two halves, behind the panes; the two panes, in front) and switched by `isActive` and its order among its siblings, by the same effect on `model.pageDrop`. Which pane a point is over stays `SplitLogic.dropZone(at:in:split:)`, the gap counting as the nearer pane, read from the divider's live position. `SplitLogic.acceptsDrop` still decides that a tab already in the split shows no zone. The drop itself is unchanged: the controller asks the engine to put the tab in that pane, the tab it replaces leaves the split, and the panes follow `model.shownSplit` as for any other change of a split's tabs.
+- **Page full screen** hides the header and removes the card's margins and corners (`isBare`), as now, by constraint constants.
+
+- **Alternative: keep one `PageAreaView` that frames two cards.** It is the structure AppKit has a controller for, and the divider's drag, limits and proportional resize are exactly what `NSSplitView` does.
+- **Alternative: leave the Peek inside its pane.** A split view doesn't promise that a pane's view may draw and take clicks outside its own frame, and the code that does it today is the kind of coordinate work this change removes.
+
+### D5. No `NSToolbar`
+
+The owner's decision, from the facts:
+
+- A window has one toolbar, in its title bar. Clair's window has no title bar (`browser-window`, "Window layout"), and it shows up to three headers at once: one per pane of a split, and the Peek's.
+- A toolbar sets the title bar's height, which the engine's frame view uses to place the window controls. Changing that is an engine change and an engine build.
+- With the toolbar preference off, the page card reaches the window's top; an empty toolbar would cover it.
+
+So `PageHeaderView` stays one class in three instances, inside the cards. What changes is its layout (phase 4):
+
+- **Three stack views in a row:** the leading group, the host, the trailing group. The host is centred on the card.
+- **Controls are left out by the stack view,** not by arithmetic: each group sets a visibility priority for each control (`setVisibilityPriority(_:for:)`), lowest for the ones `page-toolbar` says go first, and a stack view detaches a view it has no room for. `ToolbarArrangement`'s frame arithmetic goes; what Settings' location bar picker reads from it stays as constants.
+- **What gives way, in order,** so that controls leave before the host is cut and the host never leaves the centre. A stack view detaches only when it's made narrower than its content, which its clipping resistance (required by default) otherwise forbids, so that priority is the one to set; a visibility priority only orders the views within a group and isn't on the constraints' scale. From the first to give way to the last:
+
+  | Gives way | Priority | What happens |
+  |---|---|---|
+  | 1. The clipping resistance of a group's optional controls | lowest of these | They detach, by visibility priority: the pinned extensions, then reload with the link icon. The same two in the toolbar and in a pane |
+  | 2. The host's horizontal compression resistance | above 1 | The host's text is cut with an ellipsis, only once its side has no optional control left, and down to no width, where it's hidden |
+  | 3. The clipping resistance of a group's core controls | above 2, below required | They detach too, from the host outwards, the outermost last. At the leading end: forward, back, then the sidebar toggle where the header has one. At the trailing end: the indicators, site controls, then the split button, and in a pane × after it |
+  | 4. The host's centre on the card, the spacing between a group and the host, the margins | required | Never |
+
+  Each control is in one row of the table and no other. Each group is therefore two nested stacks, its core controls and its optional ones, since one stack has one clipping resistance. Only the host is ever cut: a button is whole or not shown. No control must hold: a header has a sound layout at any width, down to none. That matters in a split, whose panes keep their ratio in a narrow window (`split-view`, "Resizing the panes"): a split dragged to its limit in a wide window leaves a pane a few tens of points wide once the window is small, narrower than back and forward. Row 3 is what happens there (`split-view` delta, "Pane headers in a narrow pane"); the ratio isn't touched.
+
+  Phase 4's unit tests narrow a header step by step and assert that order, since it is read from AppKit's documentation and not yet run here.
+- **Reload and the link icon leave together** by being one arranged view: a small stack of the two, with one visibility priority. A stack view detaches its views one at a time, also at equal priorities, so two views with the same priority could be apart for a width.
+- **The header's height** is the regular control size's, from its controls' intrinsic heights and the stack's insets, not a constant 32.
+- **A pane header's fade** (the other pane's controls coming and going) stays a 0.15 s animation group; hidden controls are hidden in the stack, so the stack closes up.
+
+- **Alternative: `NSToolbar` while one page shows, headers in a split.** Two implementations of the same controls, and the engine change above.
+
+### D6. Layout rules for the window
+
+1. **Containers first.** A row or a column is an `NSStackView`; a table of aligned cells (the pinned extensions, the favorites, the Site Control Center's tiles, the new tab page's shortcuts) is an `NSGridView`. A view writes its own constraints only for what a container can't say: an overlap, a centre, a ratio. A grid view doesn't wrap: it has the rows and columns it was given. A grid whose column count follows its width (the sidebar's pinned extensions) computes the count with its pure function in `layout()`, before `super.layout()`, and rebuilds its rows only when the count or the items change; the count depends on the width alone, so this settles in one more pass. A grid whose count follows its items (the favorites, the Site Control Center) rebuilds only when they change.
+2. **Constraints are made with anchors** and turned on together with `NSLayoutConstraint.activate`. No visual format strings, no `NSLayoutConstraint(item:…)`.
+3. **Edges come from guides:** `layoutMarginsGuide` for a container's inner margin, `safeAreaLayoutGuide` where the window's top matters, and Clair's own `NSLayoutGuide`s on the root for "the page area" and "the focused pane", which the overlays pin to.
+4. **A view's size is its intrinsic content size.** A custom-drawn view overrides `intrinsicContentSize` from its content and calls `invalidateIntrinsicContentSize()` when the content changes. Nothing reads `fittingSize` to size a view by hand, and no view has a `size(maxWidth:)` or a `preferredHeight`.
+5. **Spacing is the system's** where the system has one: a stack view's default spacing, `NSStackView.spacing` set from the control size's standard, and the default layout margins. A number in `Metrics` is for what is Clair's design and not a system metric: the card's corner radius and inset, a tab row's height, a tile's height. A number that only existed to match a SwiftUI measurement is deleted, not carried over.
+6. **What gives way is said by priority.** Text has a low compression resistance and truncates; a control has a high one and doesn't shrink; one view per row has a low hugging priority and takes the slack. No required constraint may fail at the window's minimum size or the narrowest sidebar.
+7. **No frame is set by hand,** with three exceptions: a view the engine made (D4); a layer or a drawing inside a view's own `layout()` or `draw(_:)`, in the view's own bounds; and an animation's transform. `onPixels(_:)` goes: Auto Layout puts alignment rectangles on whole pixels.
+8. **`translatesAutoresizingMaskIntoConstraints` is false** on every view Clair makes and constrains. A small helper sets it as a view is added to a container, so it isn't forgotten.
+9. **Constraints are made once.** A view makes them in its initializer or `loadView`, and changes constants, priorities and `isActive` afterwards, in `updateConstraints()` when the model drives them (D9). Nothing removes and rebuilds constraints on an update.
+10. **Each window lays out left to right,** as `add-localization-support` D11 decided. Constraints still use leading and trailing anchors.
+
+### D7. While both kinds of view share the window
+
+Auto Layout is on for the whole window from the first constraint in it, which is phase 1. Until its own phase, a view that still sets frames is an island:
+
+- **Its container places it by constraints.** The island's root has `translatesAutoresizingMaskIntoConstraints` false. Until it has a real intrinsic size, its old size function feeds `intrinsicContentSize`.
+- **Inside, it sets its subviews' frames in `layout()`, as now.** Those subviews keep their autoresizing masks. That is AppKit's supported way to lay out by hand under Auto Layout.
+- **A frame is set once per pass.** The crash the earlier rule guarded against (`migrate-sidebar-to-appkit` D18: a view whose frame moved twice in one pass asked for another pass, until AppKit threw) came from that, and its two known cases were fixed then. D12's checks run on every phase, and a view found doing it is fixed in that phase.
+- **An island never contains a constrained view,** except through a container that is itself an island boundary. A phase moves whole subtrees.
+- **Phase 1 proves the rule before anything depends on it:** it turns Auto Layout on by converting one view that is always in the window, the sidebar's footer, and runs the unit tests, the whole runtime suite locally and the resize walk. If islands can't live under Auto Layout, the change stops there and the phases are re-planned leaf-first inside popovers and panels only.
+
+- **Alternative: convert everything in one pull request.** About 28,000 lines with no point to review or revert.
+- **Alternative: bottom-up, leaves first, the root last.** Each leaf would be converted while its container still frames it, so nothing could be checked at its real size until the last phase.
+
+### D8. Controls: what is replaced, and what stays
+
+Replaced by the phase that converts each view that uses them; the old class is deleted by the phase that removes its last user:
+
+| Today | Becomes | Why |
+|---|---|---|
+| `TextLabel` (35 uses) | `NSTextField(labelWithString:)`, through a small factory that sets the font, the color, truncation and the low compression resistance | Its custom cell existed so a frame could be the text's ink. A label's alignment rectangle and baseline do that for Auto Layout. |
+| `SymbolView` (23 uses) | `NSImageView` with a symbol configuration and `contentTintColor` | Its pixel placement existed for frames. |
+| `IconButtonView` and `IconMenuButtonView` (plain uses) | `IconButton`, an `NSButton` subclass: borderless, image only, with Clair's hover fill and tooltip | `NSButton` gives the press, the action, the disabled state, the accessibility and the intrinsic size it wrote by hand. |
+| `onPixels(_:)`, `size(maxWidth:)`, `preferredHeight` | nothing | D6. |
+| `SeparatorLine` | `NSBox` with the separator type, where the color is the system's | A system control exists. |
+
+Stays Clair's own, with an intrinsic size and no frame code:
+
+| Control | The specified behavior no system control has |
+|---|---|
+| `TooltipCenter`, `TooltipContentView`, `KeyCapView` | Clair's tooltips with their keys, "never the system's" (`sidebar`) |
+| The hover fill and the dimming while the window isn't key (`HoverTracker`, `FadingFillView`) | `sidebar`, "Icon controls" |
+| `ReloadButtonView`, `HistoryButtonView`, `SplitButtonView`, `ExtensionButtonView` | reload and stop's timing, the history menu on a press, the split button's menu, an extension's badge and icon |
+| `NotSecureMark`, `PageIconView`, `LoadingIndicatorView`, `CapsuleLabelView` | drawn marks and animations |
+| `PopoverAnchorView`, `MenuBuilder`, `ElementView`, `Fills.swift`, `ColorMix.swift` | not layout |
+| The tab list's `NSTableView` and its drag and drop | already AppKit's own |
+
+- **`IconButton` keeps Clair's hover fill** rather than a system bezel style: the spec asks for a rounded highlight under the pointer that dims with the window, the same on macOS 15 and 27, and system bezels differ between the two.
+- **The buttons that stay are `IconButtonView` subclasses today** (`NavigationButtons.swift`, `PinnedExtensions.swift`). Each moves onto `IconButton` in the phase that converts the first view showing it, keeping its own behavior, so `IconButtonView` has no subclass left by phase 9.
+- **A phase that finds a control in neither table** decides by the same test, system control unless a spec requires what none has, and adds a row here.
+
+- **Alternative: keep every custom control and only give it an intrinsic size.** The owner chose to replace the ones that exist only for parity.
+
+### D9. Observation: AppKit's automatic tracking
+
+- **A view reads the model where AppKit tracks it:** `updateConstraints()` for what changes constraints, `layout()` for what it sets on its subviews and layers, `updateLayer()` or `draw(_:)` for what it draws. A view controller reads it in `viewWillLayout()` (content for its views) and `updateViewConstraints()`. AppKit runs the method again when a property it read changes.
+- **Phase 1 measures which methods are tracked,** on macOS 27 with a unit test for each of the six above, and writes the answer under this decision. `migrate-window-to-appkit` D4 measured `layout()` and `updateLayer()`; the others are from Apple's description. A method that isn't tracked isn't used for reading the model.
+- **Typical shape:** a row's `layout()` sets its label's text, its icon and its controls' hidden states from the model, then calls `super.layout()`. Setting a hidden state or a text there is allowed even though it can change the layout: it invalidates the layout for a second pass, which Auto Layout handles, unlike a frame set twice (D7).
+- **Read narrowly.** A view that needs one tab's title reads that tab, not `model.allTabs`, or every tab's change lays it out. Where a view needs a value derived from much of the model, the model exposes it as a stored, `Equatable` property that only changes when the value does, as `PageHeaderState` is built today.
+- **`ViewObservation` goes** from views. The 19 users drop it as their phase converts them, and phase 9 deletes the class.
+- **Effects stay explicit.** Showing a popover, giving a field the keyboard, starting an animation, collapsing or expanding a split view's item, moving a divider or telling the engine something isn't drawing or layout and must not happen inside a layout pass. Those keep an explicit `withObservationTracking`, through one small helper, `ModelEffect`, which is `ViewObservation` renamed and stripped of its view. Its users: `PopoverAnchorView`, the controller's overlay and keyboard updates (`updateOverlays`), the sidebar reveal, and the two split view controllers (D3, D4).
+- **macOS 15.** There the tracking depends on `NSObservationTrackingEnabled`, which every package already has, and which nobody here has seen work on macOS 15. Two guards:
+  - **A check at launch** (`native-layer` delta): `ClairUI` lays out an off-screen view that reads an observable object in `layout()`, changes the object, and looks at whether the view needs layout. When it doesn't, `ClairUI` logs an error with the macOS version. The check is a unit test on macOS 27 too, where it must pass.
+  - **A packaged build is run on macOS 15.6 once the window is finished** (task 9.8, the owner's decision): in phase 9, on a Mac or a virtual machine the owner provides. Until then, releases that carry the earlier phases rest on the key and the launch check's log.
+- **If the tracking turns out not to work on macOS 15,** the fix is contained: `ModelEffect` can drive `needsLayout` for a view, so a base class or a helper restores tracking there without touching how views are written. That is a contingency, not part of the plan.
+
+- **Alternative: keep `ViewObservation`.** It works everywhere, and it is the per-view observation code the owner wants gone.
+- **Alternative: both, tracking through `ViewObservation` only on macOS 15.** A second path that can't be tested where it runs.
+
+### D10. Animation
+
+| What moves | Use |
+|---|---|
+| A pane or the sidebar collapsing, a divider moving | `NSSplitViewItem.animator()`, or `setPosition` in an animation group (D3, D4) |
+| A constraint's constant, or a view shown or hidden in a stack | `NSAnimationContext.runAnimationGroup` with `allowsImplicitAnimation`, then `layoutSubtreeIfNeeded()` |
+| A layer's transform, opacity, color or bounds, with nothing laid out from it | Core Animation, as `migrate-window-to-appkit` D6 |
+| A window's alpha | `NSAnimationContext` and `animator()` |
+
+- **The display-link drivers go where AppKit animates:** the root's three springs (D3), `SplitRatioAnimator` (D4), the sidebar's banner slot (`EasedProgress`), the favorites' room (`SpringProgress`) and the tab row's speaker (`SpringProgress`). Their curves become the nearest `CAMediaTimingFunction` or AppKit's default, since their numbers were SwiftUI's.
+- **The loading indicator and the update banner's own driver stay:** they draw a frame at a time and lay nothing out.
+- **`SpringValue`, `SpringProgress`, `EasedProgress` and `SpringCurve` are deleted** by the phase that removes their last user; phase 9 removes any that are left without one. The notice's spring is Core Animation's already.
+- **Reduce Motion** is honored where `main` honors it, and for every animation this change adds.
+- **End something with a timer or the animation group's completion handler,** not a layer animation's completion, which a window out of sight may never reach.
+
+### D11. Accessibility
+
+- **Every element keeps its `clair.*` identifier, label, value, role, enabled and selected state,** and the order among its siblings. The runtime suite finds elements by them.
+- **Frames are free.** A test that asserts a measured offset is rewritten to assert the relation the spec states.
+- **Containers add no elements:** a stack view and a grid view aren't accessibility elements. A split view is: `NSSplitView` reports a split group and a splitter. Phase 2 and phase 3 read the tree with `tests/probe/probe.sh send tree`, and keep the group out of the tree if the suite's queries are disturbed by it (`setAccessibilityElement(false)` on the split view, with its children still reported), and otherwise leave it, since a splitter is what VoiceOver users expect of a resizable pane.
+- **`NSButton` and `NSTextField` report themselves.** A label inside a composite element is turned off as an element, as `TextLabel` was.
+- **The window's headers stay groups,** not toolbars: the suite finds Settings' toolbar as the only one.
+
+### D12. Checks, by machine
+
+Phase 1 builds these, and every phase after runs them.
+
+- **A layout check inside `ClairUI`,** on only when the environment has `CLAIR_LAYOUT_CHECK`. After a window's layout settles, it walks the window's views, and logs an error naming each view whose layout is ambiguous (`hasAmbiguousLayout`). The probe's launcher and the runtime suite set the variable; a shipped Clair never does.
+- **A unit-test helper,** `expectSoundLayout(of:sizes:)`, which puts a view or a view controller in an off-screen window at each given size, lays it out, and fails on an ambiguous view or on a constraint conflict that AppKit reports during the pass. How the conflict report is caught in-process (AppKit writes it to standard error) is phase 1's to find and write here. Each phase adds a call per view it converts, at the smallest and the largest size the view can take.
+- **The runtime suite fails on layout faults.** `tests/runtime/run.sh` already reads the log after a run; it also fails the run when the log has AppKit's "Unable to simultaneously satisfy constraints" or the layout check's error from Clair's process. That puts the check in the quality checks with no new job.
+- **A resize walk,** `tests/probe/resize-walk.sh`: with the test copy in each of a list of states (sidebar shown at its default width and at its widest, hidden and revealed; toolbar on and off; a split; a Peek; the command bar and find open; page full screen), it resizes the window from 500 × 300 to the screen's size and back in steps and fails if the log gains a layout fault or an element of the tree leaves the window. Written as a script file, as `CLAUDE.md` asks.
+- **Observation tests.** For each view a phase converts, a unit test changes the model property the view shows and asserts the view shows the new value after a layout pass, with nothing telling the view. They run on macOS 27, where they prove the view reads the model in a tracked method.
+- **`tests/probe/compare.sh` reports, and a person decides.** Its accessibility comparison stops comparing frames. Its pixel comparison stays as a before-and-after report: each phase runs its groups against `main`, and puts in its pull request what moved and by how much, for the owner's eye. No difference fails anything.
+- **Each phase runs the runtime classes that drive its surfaces locally,** then the merge queue runs the whole suite.
+
+### D13. Phases, and who does them
+
+One lead agent runs the change and writes no implementation. For each phase, in order, it starts one sub-agent (the `Agent` tool, model `opus`, effort `high`), hands it that phase only, verifies its work, merges its pull request, and only then starts the next.
+
+| Phase | What | Needs |
+|---|---|---|
+| 1 Foundations | The checks (D12), the launch check and the tracked-methods measurement (D9), the new shared controls (D8), the rules in the docs and an ADR, and the pilot: the sidebar's footer on constraints, which turns Auto Layout on (D7) | nothing |
+| 2 The window and the sidebar pane | `NSWindowController`, the root view controller, the sidebar's split view, collapse, reveal, docking, resize, the window controls (D2, D3) | 1 |
+| 3 The page area | The panes' split view, the pane view controller, the Peek's host, the page drop, the loading indicator, the new tab page (D4) | 2 |
+| 4 Page headers | `PageHeaderView` on stack views with visibility priorities, in its three places (D5) | 3 |
+| 5 The sidebar's sections | The sidebar's root, the top row, the URL field, the pinned extensions, the favorites, the Space header, pager and switcher, the New Space form, the icon picker, the update banner | 2 |
+| 6 The tab list | The cells of tabs, folders, splits and pins on constraints, the row views, the insertion line | 5 |
+| 7 Over the page and the window | The toast, the link status, the notice, infobars, the crashed page, find, the command bar and its rows, pinned to the root's guides | 3 |
+| 8 Panels and popovers | The tab switcher's cards, the tooltip's content, the Site Control Center, the downloads list, the extension popup's window | 1 |
+| 9 What's left | Delete what has no users, the last frame code, the docs' final pass, the whole comparison | all |
+
+The phases run one at a time although some don't need each other: most edit `BrowserWindowController.swift` and the shared controls.
+
+**What the lead gives a sub-agent:** the phase's number and its task group in `tasks.md`; this file; the proposal and the delta specs; and the rule below.
+
+**The rule for a sub-agent:** do your own group's tasks and nothing else. Don't convert a view another group names, even a small one in the way: place it as an island (D7). Repair any test your change breaks, in whichever file. When something belongs to another phase or to none, write it under "For later" in your pull request and tell the lead. When what you find contradicts this design, correct this file in your own pull request with an "As built" note under the decision, and carry on. Never change an engine input.
+
+**Each phase:**
+
+- starts from `main` after the phase before it has merged, in its own worktree, on a branch `refactor/idiomatic-appkit-<n>-<name>`;
+- deletes the frame code it replaces in the same pull request, so nothing is kept twice, but for the shared classes D8 and D10 keep until their last user goes;
+- lands its unit tests, its changes to the runtime tests, and its part of `docs/native-window.md`;
+- adds a Changie fragment (Changed) when a person can see or feel its difference, and says in its pull request when there is none;
+- ticks its tasks but its closing one, which the next phase's pull request ticks once the checks have passed;
+- follows `CLAUDE.md`, "Git and PRs", for its checks, CodeRabbit and the merge queue.
+
+**What the lead verifies before merging a phase,** itself, not from the sub-agent's report:
+
+1. A clean build of `ClairUI` with no new warnings, and its unit tests passing.
+2. No layout fault: the unit helper's tests pass, and a run of `scripts/run-local.sh` driven by the resize walk leaves no ambiguity or conflict in the log.
+3. The window resizes properly: the resize walk passes, and live resizing by hand in the test copy is smooth in the phase's states.
+4. `@Observable` updates work: the phase's observation tests pass, and in the test copy the phase's views follow a change made from elsewhere (a title, a load, a download, the toolbar preference).
+5. The phase's runtime classes pass locally, then the pull request's checks and the merge queue's quality checks pass.
+
+- **Alternative: phases in parallel, each in a worktree.** The shared files conflict, and each phase's checks mean less while `main` moves under it.
+
+### D14. Numbers in the specs
+
+- **A number that is behavior stays:** the sidebar's 164 to 500 points, a pane's 210 points and the 20-point snap, the reveal's 50 and 250 points and its timings, the page-top strip's 59 points, the favorites tile's 47 points, the switcher's "about" sizes, the extension popup's place.
+- **A number that is a coordinate goes,** replaced by the relation it stood for. The delta specs do this for `page-toolbar` ("Toolbar placement", "Toolbar controls", "Toolbar in a narrow window"), `split-view` ("Pane headers"), `browser-window` ("Top row follows the window controls") and `sidebar` ("Navigation controls").
+- **"About" numbers stay** as written (the card's inset of about 10 points, the gap of about 10): they describe the design and leave room for a system metric.
+- **A phase that moves something a spec still states** corrects that spec in its own pull request, through this change's delta specs, rather than keeping a number alive with a constant.
+
+### D15. Tests
+
+- **Unit tests that pin frames are rewritten** by the phase that converts their view, to assert what the spec says: the order of controls, which are shown at a given width, what is aligned with what, that a view has an intrinsic size, that text truncates before a control shrinks. Ten files hold most of them (`SidebarFooterTests`, `PeekTests`, `OverlayViewsTests`, `PageHeaderTests`, `WindowContentTests`, `TabListCellTests`, `SplitTests`, `SiteControlCenterTests`, `LoadingIndicatorTests`, `NewTabPageViewTests`).
+- **Tests of pure logic don't change:** `SplitLogic`, `TabListLogic`, `PinsLogic`, `SpacesLogic`, `URLDisplay`, the command bar's keys.
+- **Tests that compare with SwiftUI** (`FillsTests`, `OverlaysTests`, the spring's golden numbers) stay while what they test stays, and go with `SpringCurve` if it does.
+- **Runtime tests that read measured offsets** (`NativeWindowTests` has most; `ProfilesTests`, `FoldersTests`, `SplitViewTests`, `RestoreTests`, `SharedTabsTests` a few) are changed by the phase that moves what they measure, to the relation the spec states.
+- **A phase never deletes a test to make the suite pass.** A test with nothing left to assert is deleted with a line in the pull request saying what it tested and why that's gone.
+
+### D16. Docs
+
+- **Phase 1 adds `docs/adr/0005-how-the-browser-window-is-laid-out-and-kept-up-to-date.md`,** in the form of the others: the two earlier rules, why they were right then, why they are lifted, and what replaces them.
+- **Phase 1 rewrites the traps in `docs/native-window.md`,** "Layout" and "Observation", to D6, D7 and D9, and adds the island rule for as long as islands exist. Each later phase rewrites the paragraph about its surface. Phase 9 removes the island rule and the pointers to the migrations' designs that no longer describe the code.
+- **Phase 1 adds the rules for new window code to `CLAUDE.md`,** in a short section beside "Text in ClairUI": containers and anchors, intrinsic sizes, where to read the model, and the checks to run.
+- **Code comments that cite "migrate-…-to-appkit D<n>" for a rule this change lifts** are removed with the code they explain.
+
+## Risks / Trade-offs
+
+- **Islands under Auto Layout loop or throw, as the old rule feared** → Phase 1 turns Auto Layout on with one view and runs everything before any other phase starts; D7 says what happens if it fails. The checks run in every phase after.
+- **macOS 15.6 is never run, and the tracking there rests on a plist key** → The launch check logs it, task 9.8 runs a packaged build there once the window is finished, and D9's contingency restores tracking without rewriting views. The owner accepts that releases before that check ship unverified on macOS 15.
+- **AppKit's collapse animates the layer, not the layout, so the page doesn't resize in step or the window controls jump** → Phase 2 measures it first; D3's fallback hides the controls during the motion, and a page that only resizes at the end would send the phase back to driving the item's width in an animation group with `layoutSubtreeIfNeeded()`.
+- **Setting a content view controller, or constraints at the window's minimum, changes the window's size or blocks resizing** → D2's frame save and restore, a unit test, and the resize walk from 500 × 300.
+- **A split view's own behaviors surprise:** a double-click on a divider, a collapse when a pane is dragged small, its accessibility elements → The delegate refuses collapse by dragging for both split views; D11 covers the tree; phases 2 and 3 check each by hand.
+- **Moving the Peek out of its pane breaks its animations or its clicks** → It keeps its transforms and its anchor points; `PeekTests` and the runtime Peek classes run in phase 3; the strip beside its buttons is checked by hand as `migrate-window-to-appkit` D15 measured it.
+- **The look drifts further than the owner likes** → `compare.sh`'s report in every pull request shows what moved, and the owner reviews each phase before it merges. A number the owner wants back goes into `Metrics` as a design constant.
+- **System metrics differ between macOS 15 and 27,** so the window looks different on each → That is what following the system means; Clair's own constants in `Metrics` are the same on both.
+- **The runtime suite's element queries break on a changed tree** → D11, and each phase runs its classes locally before the merge queue.
+- **About 28,000 lines change over nine pull requests while other work lands on `main`** → Phases merge one at a time from a fresh `main`; work on the window during the change goes into the phase that owns the file, or waits.
+- **A sub-agent drifts into another phase's views** → D13's rule and the island boundary.
+- **Tracking invalidates more than `ViewObservation` did,** laying out a row for a change it doesn't show → D9's narrow reads; phase 6 measures the tab list with a few hundred tabs while pages load.
+
+## Migration Plan
+
+Nothing is stored or migrated: `SidebarPreferences` and the split ratios keep their formats. Each phase is one pull request, reverted by reverting it; phases 3 to 9 each depend on the ones before, so a revert of an early phase means reverting the later ones first. No phase needs an engine build.
+
+## Open Questions
+
+- **Which machine runs task 9.8's check on macOS 15.6?** It needs a Mac or a virtual machine on that version, and a virtual machine means a tool the development machine doesn't have, which `CLAUDE.md` says to ask about first. It blocks no phase before the last.
+- **Does the split view's group stay in the accessibility tree?** D11 gives the rule; phases 2 and 3 answer it from the tree and the suite.
