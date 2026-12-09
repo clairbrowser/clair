@@ -18,7 +18,7 @@ When an import runs while no browser window is open, as in onboarding (`onboardi
 - **THEN** each Today tab shows once
 
 ### Requirement: Counting Today tabs kept for the first window
-A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported, and SHALL list one that fails a check as skipped, with the reason it gets with a window open, so it counts no tab the first window won't show.
+A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported, and SHALL list one that fails a check as skipped, with the reason it gets with a window open. When a counted tab shows is for "Kept Today tabs that can't be added yet" to say.
 
 #### Scenario: Kept tabs are counted
 - **WHEN** an import in onboarding brings a Space with 20 Today tabs Clair can open
