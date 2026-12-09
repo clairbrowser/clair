@@ -1,3 +1,0 @@
-kind: Fixed
-body: Switching to a tab whose find field is open now leaves the keyboard where that tab had it, in the page or in the find field. Before, the find field always took it, so typing meant for the page changed the text to find.
-time: 2026-12-08T00:28:27.00000-05:00

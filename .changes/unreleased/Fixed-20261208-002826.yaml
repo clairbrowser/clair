@@ -1,3 +1,0 @@
-kind: Fixed
-body: Cmd+F with text selected in a page now puts that text in the find field, all selected, with its count, without scrolling the page, as in Chrome. Text that another app puts on the system's find pasteboard now shows in an open find field too. Before, the field kept the text it had while it counted the other.
-time: 2026-12-08T00:28:26.00000-05:00

@@ -8,6 +8,87 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>387</sparkle:version>
+      <sparkle:shortVersionString>0.4.0 (387)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.4.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Wed, 09 Dec 2026 06:05:32 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-0.4.0-arm64.dmg"
+        sparkle:edSignature="ICIaHVmqonaKNZ9kd/swNNzdA7lHDFYDMxYivmB6DJwzbW3wlXpB36XfXHLWEDs6f0ZDJOWl+Fb1BMqRfaRVAg=="
+        length="174496583"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-334-387.delta"
+          sparkle:deltaFrom="334"
+          sparkle:edSignature="vQyzLfsRqe2Qd/1QXukCYu/Img60RauBCRbzZOgIQfVa/3j7JtbRRVcOtJ0RZbGtNxpwasAZUfmsNEJU9h4ACg=="
+          length="9693326"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-228-387.delta"
+          sparkle:deltaFrom="228"
+          sparkle:edSignature="12jvK0aVT8vgxdSS++a8INABgMv/5Dxg+yTxkTgyTqCJIIpNi2cjU5q4lvrpezlomJD9CmgGywd1w1FVEmVDCA=="
+          length="17003442"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-77-387.delta"
+          sparkle:deltaFrom="77"
+          sparkle:edSignature="tVtv9r/UZfdvZcjP7J0vAL3SvkhGko6MF5PkUJfNV7REDrTxw+tODqqfNUZW4rqhYBk1vgHhDIfStu0E3a7tDw=="
+          length="45066674"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: A new tab page shows Clair's logo and its keyboard shortcuts in place of the most-visited sites.</li>
+      <li>New: Clair's interface is available in French.</li>
+      <li>New: Clair's interface is available in Spanish.</li>
+      <li>New: Clair's interface is available in German.</li>
+      <li>New: Clair's interface is available in Italian.</li>
+      <li>New: Clair's interface is available in Japanese.</li>
+      <li>New: Clair's interface is available in Korean.</li>
+      <li>New: Clair's interface is available in Dutch.</li>
+      <li>New: Clair's interface is available in Polish.</li>
+      <li>New: Clair's interface is available in Russian.</li>
+      <li>New: Clair's interface is available in Simplified Chinese.</li>
+      <li>New: Clair's interface is available in Traditional Chinese.</li>
+      <li>New: Clair's interface is available in Brazilian Portuguese.</li>
+      <li>New: The Help menu now has Visit Website, Improve Translation and Send Feedback, in place of Clair Help, which opened a page Clair doesn't have. The Tabs menu now comes right after Spaces.</li>
+      <li>Changed: The Site Control Center now closes when the button it opened from goes away, such as when the toolbar is hidden, the page goes full screen or the other pane of a split view takes the focus, rather than moving to another button.</li>
+      <li>Changed: The About window shows only the Chromium version as the engine, and its credits without the license line.</li>
+      <li>Changed: Clair's dialogs, alerts, and Settings use plainer wording, such as “Deleting it closes its 3 tabs.” when you delete a Space.</li>
+      <li>Changed: With Reduce Motion on, the Site Control Center's tiles, pin badges and Site Info button now change at once under the pointer rather than fade.</li>
+      <li>Changed: The new tab page now lists Shift-click to open a link in a Peek among its shortcuts, and no longer lists Control-Tab.</li>
+      <li>Changed: The downloads list now opens above the sidebar's downloads button rather than beside it, and is narrower.</li>
+      <li>Changed: A link opened in the background, such as with Cmd-click, now opens below the tab it came from, after the tabs that tab opened before, as in Arc, rather than at the top of the tab list.</li>
+      <li>Changed: Copy Link and Duplicate now come first in the menu of a tab, pinned tab or favorite.</li>
+      <li>Changed: The ESC key cap on dialog buttons now uses lighter type.</li>
+      <li>Changed: A first run no longer opens ungoogled-chromium's first run page, and chrome://ungoogled-first-run no longer loads</li>
+      <li>Fixed: A profile whose download location was never changed now saves downloads to your Downloads folder by default, without asking where to save each one. Profiles set to another folder or to &quot;Ask every time&quot; keep their choice.</li>
+      <li>Fixed: A click on the × or a button of a bar shown above a page is no longer lost while the page changes, such as when it updates its title.</li>
+      <li>Fixed: A click on a Peek's page near its top-right corner, beside its round buttons, now reaches the page in a window too narrow for Confirm beside the buttons.</li>
+      <li>Fixed: Hovering a Peek's close button in a split view now shows its own tooltip, not the one of the pane's button under it.</li>
+      <li>Fixed: After the pointer had been over the other pane of a split view and that pane was then focused, a permission or extension bubble could open beside the pane focused before; it now opens beside the focused pane's header.</li>
+      <li>Fixed: A press on an empty part of a split view's other pane header now focuses that pane, and still moves the window when dragged.</li>
+      <li>Fixed: Return or Esc pressed while typing with an input method, such as Japanese, in the command bar or the find field now only ends what you are composing, as in other apps. Return no longer opens the selected suggestion, and Esc no longer closes the command bar or the find field.</li>
+      <li>Fixed: Cmd+F while the command bar shows over an open find field now puts the keyboard in the find field, with its text selected. Before, what you typed next went nowhere.</li>
+      <li>Fixed: A suggestion in the command bar now shows its highlight, and its × when it can be deleted, as soon as the pointer is on it, also when the pointer comes onto it from outside the command bar.</li>
+      <li>Fixed: In longer languages, the sidebar's Drag to add Favorites box, the quit confirmation's buttons and Settings › Profiles no longer cut off their text.</li>
+      <li>Fixed: Cmd+F with text selected in a page now puts that text in the find field, all selected, with its count, without scrolling the page, as in Chrome. Text that another app puts on the system's find pasteboard now shows in an open find field too. Before, the field kept the text it had while it counted the other.</li>
+      <li>Fixed: Switching to a tab whose find field is open now leaves the keyboard where that tab had it, in the page or in the find field. Before, the find field always took it, so typing meant for the page changed the text to find.</li>
+      <li>Fixed: After renaming a tab, a folder or a Space in the sidebar, closing a Space's icon picker or cancelling a new Space, the keyboard now goes back to the page. Before, keys went nowhere until you clicked the page.</li>
+      <li>Fixed: The command bar no longer lists &quot;Web Store&quot; among your most visited sites when you have never visited it.</li>
+      <li>Fixed: Importing from Arc no longer lists Arc's own internal profile, __ARC_SYSTEM_PROFILE, beside your profiles.</li>
+      <li>Fixed: The import dialog no longer offers a browser that isn't installed, such as Chrome when only the data it left behind is still on the Mac.</li>
+      <li>Updated: Sparkle, Clair's updater, is now version 2.10.1, with fixes for installing updates and reading release notes</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>334</sparkle:version>
       <sparkle:shortVersionString>0.3.0 (334)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

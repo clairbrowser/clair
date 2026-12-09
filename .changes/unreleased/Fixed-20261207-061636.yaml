@@ -1,3 +1,0 @@
-kind: Fixed
-body: Hovering a Peek's close button in a split view now shows its own tooltip, not the one of the pane's button under it.
-time: 2026-12-07T06:16:36.263534-05:00

@@ -1,3 +1,0 @@
-kind: Fixed
-body: Return or Esc pressed while typing with an input method, such as Japanese, in the command bar or the find field now only ends what you are composing, as in other apps. Return no longer opens the selected suggestion, and Esc no longer closes the command bar or the find field.
-time: 2026-12-07T21:30:00.000000-05:00

@@ -1,3 +1,0 @@
-kind: Fixed
-body: A profile whose download location was never changed now saves downloads to your Downloads folder by default, without asking where to save each one. Profiles set to another folder or to "Ask every time" keep their choice.
-time: 2026-12-06T23:06:48.22789-05:00
