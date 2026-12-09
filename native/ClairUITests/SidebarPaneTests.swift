@@ -164,6 +164,14 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(controller) == 280)
     #expect(controller.model.sidebar.width == 400)
     #expect(preferences.initialState.width == 400)
+    // A fraction of a point either side of the held width leaves the
+    // divider there too.
+    for position: CGFloat in [280.4, 279.6, 280] {
+      split.dragDivider(to: position)
+      settle(controller)
+      #expect(controller.model.sidebar.width == 400, "at \(position)")
+      #expect(preferences.initialState.width == 400, "at \(position)")
+    }
     controller.resize(to: NSSize(width: 1200, height: 800))
     settle(controller)
     #expect(sidebarItemWidth(controller) == 400)
@@ -173,6 +181,32 @@ struct SidebarPaneTests {
     settle(controller)
     #expect(controller.model.sidebar.width == 250)
     #expect(preferences.initialState.width == 250)
+  }
+
+  /// Where a divider goes and what it chooses, a fraction of a point either
+  /// side of each boundary: the held width (280, the page's minimum in a
+  /// 500-point window, with 400 chosen) and the sidebar's limits (164 and
+  /// 500, in a 1200-point window).
+  @Test(arguments: [
+    // Outwards, held by the page's minimum: nothing chosen.
+    (500.0, 400.0, 350.0, 280.0, 400.0), (500, 400, 280.4, 280, 400), (500, 400, 280, 280, 400),
+    // Rounding to the held width ends there too.
+    (500, 400, 279.6, 280, 400),
+    // Inwards: chosen, on whole points.
+    (500, 400, 279.4, 279, 279), (500, 400, 250.4, 250, 250), (500, 400, 250, 250, 250),
+    // A chosen width narrower than the held one widens up to it.
+    (500, 250, 350, 280, 280),
+    // The sidebar's own limits are chosen, as far as it goes.
+    (1200, 228, 163.6, 164, 164), (1200, 228, 164.4, 164, 164), (1200, 228, 100, 164, 164),
+    (1200, 228, 499.6, 500, 500), (1200, 228, 500.4, 500, 500), (1200, 228, 700, 500, 500),
+  ] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)])
+  func aDividerChoosesOnlyWhereItCanMove(
+    split: CGFloat, chosen: CGFloat, proposed: CGFloat, shown: CGFloat, chooses: CGFloat
+  ) {
+    let placement = BrowserSplitViewController.placement(
+      forDividerAt: proposed, chosen: chosen, limits: 164...500, splitWidth: split,
+      pageMinimum: PageAreaView.minimumWidth)
+    #expect(placement == .init(shown: shown, chosen: chooses))
   }
 
   /// VoiceOver's splitter moves the divider through `setPosition`, outside a
@@ -409,8 +443,12 @@ struct SidebarPaneTests {
   /// A window on screen, where the sidebar's motions animate. AppKit fits it
   /// to the screen as it shows, so its size is the content view's, not the
   /// one it was given: a runner's screen may be smaller.
-  private func makeShownWindow(hidden: Bool = false) -> (FakeBrowser, BrowserWindowController) {
+  private func makeShownWindow(
+    hidden: Bool = false, reducesMotion: Bool = false
+  ) -> (FakeBrowser, BrowserWindowController) {
     let (browser, controller) = makeWindow(hidden: hidden)
+    // Whatever this Mac's Reduce Motion says.
+    controller.rootViewController.reducesMotion = { reducesMotion }
     browser.window.orderFront(nil)
     settle(controller)
     return (browser, controller)
@@ -542,6 +580,36 @@ struct SidebarPaneTests {
     }
     #expect(docked)
     #expect(!root.split.isSidebarMoving)
+  }
+
+  /// With Reduce Motion on, the sidebar hides, shows, reveals and goes
+  /// away without a motion, in the turn after the model changes.
+  @Test func underReduceMotionTheSidebarMovesAtOnce() {
+    let (browser, controller) = makeShownWindow(reducesMotion: true)
+    defer { browser.window.orderOut(nil) }
+    let root = controller.rootViewController
+    let split = root.split
+    // A turn for the model's effect, and a layout.
+    func turn() {
+      RunLoop.main.run(until: .now + 0.02)
+      root.view.layoutSubtreeIfNeeded()
+    }
+    controller.toggleSidebar()
+    turn()
+    #expect(split.isSidebarCollapsed && !split.isSidebarMoving)
+    #expect(pageAreaFrame(controller) == content(controller))
+    controller.model.sidebar.isRevealed = true
+    turn()
+    #expect(!root.revealedPanel.isHidden)
+    #expect(frame(of: root.revealedPanel, in: controller).minX == Metrics.Window.revealedInset)
+    controller.model.sidebar.isRevealed = false
+    turn()
+    #expect(root.revealedPanel.isHidden)
+    #expect(controller.sidebar.parent === split.sidebarHost)
+    controller.toggleSidebar()
+    turn()
+    #expect(!split.isSidebarCollapsed && !split.isSidebarMoving)
+    #expect(pageAreaFrame(controller).minX == 228)
   }
 
   // MARK: The window controls (`browser-window`)

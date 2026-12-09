@@ -171,11 +171,14 @@ final class BrowserRootViewController: NSViewController {
     return CGRect(x: inset, y: inset, width: width, height: max(0, view.bounds.height - 2 * inset))
   }
 
+  /// Whether Reduce Motion is on: the system's setting, which tests replace
+  /// to run both paths on any Mac.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
   /// Whether the sidebar's motions animate: not before the window shows, nor
   /// in page full screen, nor with Reduce Motion on.
   private var animates: Bool {
-    view.window?.isVisible == true && !model.isPageFullscreen
-      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    view.window?.isVisible == true && !model.isPageFullscreen && !reducesMotion()
   }
 
   /// Puts the sidebar where the model says, a turn after it changes.

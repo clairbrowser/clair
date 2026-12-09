@@ -203,33 +203,46 @@ final class BrowserSplitViewController: NSSplitViewController {
     guard !sidebarItem.isCollapsed, !isSidebarMoving else {
       return super.splitView(splitView, constrainSplitPosition: proposedPosition, ofSubviewAt: dividerIndex)
     }
-    let position = Self.sidebarWidth(
-      forDividerAt: proposedPosition, limits: sidebarItem.minimumThickness...sidebarItem.maximumThickness,
-      splitWidth: splitView.bounds.width, pageMinimum: pageItem.minimumThickness)
-    let heldByThePage = position < proposedPosition.rounded() && position < sidebarItem.maximumThickness
-    if heldByThePage && model.sidebar.width >= position {
-      return position
+    let placement = Self.placement(
+      forDividerAt: proposedPosition, chosen: model.sidebar.width,
+      limits: sidebarItem.minimumThickness...sidebarItem.maximumThickness, splitWidth: splitView.bounds.width,
+      pageMinimum: pageItem.minimumThickness)
+    if chosenWidth?.constant != placement.chosen {
+      chosenWidth?.constant = placement.chosen
     }
-    if chosenWidth?.constant != position {
-      chosenWidth?.constant = position
-    }
-    if model.sidebar.width != position {
-      model.sidebar.width = position
+    if model.sidebar.width != placement.chosen {
+      model.sidebar.width = placement.chosen
       dragMoved = true
     }
     if !browserSplitView.isDragging {
       dragEnded()
     }
-    return position
+    return placement.shown
   }
 
-  /// The sidebar's width for a divider dragged to `position`: within its
-  /// limits, and no wider than leaves the page its minimum.
-  static func sidebarWidth(
-    forDividerAt position: CGFloat, limits: ClosedRange<CGFloat>, splitWidth: CGFloat, pageMinimum: CGFloat
-  ) -> CGFloat {
+  /// Where a divider moved to a position goes, and the width it chooses.
+  struct DividerPlacement: Equatable {
+    /// The sidebar's width, where the divider goes.
+    var shown: CGFloat
+    /// The chosen width, which the sidebar takes back as the window widens.
+    var chosen: CGFloat
+  }
+
+  /// A divider moved to `position`, on whole points: within the sidebar's
+  /// limits, and no wider than leaves the page its minimum. Where the
+  /// divider ends is what counts, not what was proposed: a divider that ends
+  /// held at the page's minimum, below the maximum, chooses nothing when the
+  /// chosen width is at least that wide, so `chosen` stays (`browser-window`,
+  /// "The sidebar gives way in a narrow window"). Anywhere else, or with a
+  /// narrower chosen width, it's chosen.
+  static func placement(
+    forDividerAt position: CGFloat, chosen: CGFloat, limits: ClosedRange<CGFloat>, splitWidth: CGFloat,
+    pageMinimum: CGFloat
+  ) -> DividerPlacement {
     let widest = max(limits.lowerBound, min(limits.upperBound, splitWidth - pageMinimum))
-    return min(max(position.rounded(), limits.lowerBound), widest)
+    let shown = min(max(position.rounded(), limits.lowerBound), widest)
+    let heldByThePage = shown == widest && widest < limits.upperBound
+    return DividerPlacement(shown: shown, chosen: heldByThePage && chosen >= shown ? chosen : shown)
   }
 
   /// A drag that moved the divider stores the width, for the next window.
