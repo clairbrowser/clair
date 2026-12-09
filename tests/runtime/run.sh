@@ -209,6 +209,9 @@ run_tests() {
 # and ends within its two minutes, and collecting a hung test's spindump and
 # restarting the runner took 130 seconds on a hosted runner.
 silence_limit="${CLAIR_RUNTIME_SILENCE_LIMIT:-300}"
+# Whole seconds without a leading zero, which arithmetic would read as octal.
+[[ "$silence_limit" =~ ^[1-9][0-9]{0,5}$ ]] ||
+  die "CLAIR_RUNTIME_SILENCE_LIMIT must be a number of seconds from 1 to 999999, not '$silence_limit'"
 
 # interrupt <pid file>: interrupts the xcodebuild whose PID is in the file,
 # which lets it write the result bundle, with its spindumps. It gets a TERM a
