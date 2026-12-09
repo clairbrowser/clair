@@ -29,11 +29,15 @@ A Today tab or split SHALL be kept for the first window only if it passes the ch
 - **THEN** the summary counts 19 Today tabs and skips the one as an invalid URL, and the first browser window shows the 19
 
 ### Requirement: Kept Today tabs that can't be added yet
-A kept Today tab SHALL stay kept until it is added to its Space. When the first browser window opens and a profile's kept tabs can't be added, as when the profile fails to load, they SHALL stay kept and SHALL be added the next time a window opens for that profile. A kept tab SHALL be dropped only when its profile or its Space no longer exists.
+A kept Today tab SHALL stay kept until it is added to its Space or found already showing there, and SHALL NOT be added after that. When the first browser window opens and a profile's kept tabs can't be added, as when the profile fails to load, they SHALL stay kept and SHALL be added the next time a window opens for that profile. A kept tab SHALL be dropped only when its profile or its Space no longer exists.
 
 #### Scenario: A profile that fails to load
 - **WHEN** an import in onboarding kept 5 Today tabs for the profile "Work", and "Work" fails to load when the first browser window opens
 - **THEN** the 5 tabs stay kept, and show in their Space the next time a window opens for "Work"
+
+#### Scenario: A kept tab the user closes later
+- **WHEN** a kept Today tab was added to its Space in the first browser window, and the user closes it and relaunches Clair
+- **THEN** the tab doesn't come back
 
 #### Scenario: A profile deleted meanwhile
 - **WHEN** kept Today tabs belong to a profile that no longer exists when a browser window opens
