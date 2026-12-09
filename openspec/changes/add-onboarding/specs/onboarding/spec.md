@@ -104,23 +104,37 @@ With Reduce Motion on, the welcome word SHALL stay in the language Clair runs in
 - **THEN** VoiceOver reads the word as "Welcome" when the user moves to it, and says nothing as the word changes
 
 ### Requirement: The import screen
-The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`). Each step before the import runs SHALL have the dialog's title, message, content and default button, and Back where the dialog has it, which returns to the import's previous step. No screen of onboarding SHALL have a button that returns to an earlier screen. In place of Cancel, each of those steps SHALL have Skip at the bottom leading corner, which Esc chooses. The progress and the summary follow "The end of an import in onboarding". Skip SHALL import nothing more and show the location bar screen.
+The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`). Each step before the import runs SHALL have the dialog's title, message, content and default button, with Skip in place of Cancel ("Skipping the import"). The progress and the summary SHALL follow "The end of an import in onboarding".
 
 #### Scenario: The first step
 - **WHEN** the import screen shows on a Mac with Arc installed
 - **THEN** it reads "Import from your old browser" with a card for Safari and one for Arc, Skip at the bottom leading corner, and Continue alone at the bottom trailing corner
 
+#### Scenario: A protected source
+- **WHEN** the user chooses Chrome and clicks Continue
+- **THEN** the open panel asking to allow access shows as a sheet on the onboarding window
+
+### Requirement: Skipping the import
+Each step of the import screen before the import runs SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing and show the location bar screen. The progress and the summary SHALL have no Skip.
+
 #### Scenario: Skip
 - **WHEN** the user clicks Skip on the step that lists Arc's profiles
 - **THEN** nothing is imported and the location bar screen shows
 
+#### Scenario: No Skip on the summary
+- **WHEN** an import finishes in onboarding
+- **THEN** the summary shows Continue and no Skip
+
+### Requirement: Onboarding only goes forward
+No screen of onboarding SHALL have a button that returns to an earlier screen. The import screen SHALL keep the import dialog's Back on the steps where the dialog has it, which returns to the import's previous step and never to the welcome screen.
+
+#### Scenario: The import's first step
+- **WHEN** the import screen shows its first step
+- **THEN** it has no Back
+
 #### Scenario: Back within the import
 - **WHEN** the user clicks Back on the step that lists Arc's profiles
 - **THEN** the import's first step shows, still on the import screen
-
-#### Scenario: A protected source
-- **WHEN** the user chooses Chrome and clicks Continue
-- **THEN** the open panel asking to allow access shows as a sheet on the onboarding window
 
 ### Requirement: The end of an import in onboarding
 While an import runs, the import screen SHALL show its progress with no buttons. Its summary SHALL be the import dialog's, "Import Complete" or "Import Failed", with one button, Continue, in place of the dialog's Done and with no Skip, which Return and Esc choose and which shows the location bar screen.
