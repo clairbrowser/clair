@@ -381,12 +381,34 @@ struct SidebarPaneTests {
 
   // MARK: A state that changes again while the last one animates
 
-  /// Runs the run loop for `seconds`, with the window's animations.
-  private func run(_ seconds: TimeInterval) {
-    RunLoop.main.run(until: .now + seconds)
+  /// Runs the run loop, with the window's animations, until `condition`
+  /// holds or `timeout` passes, and says whether it held.
+  @discardableResult
+  private func run(within timeout: TimeInterval, until condition: () -> Bool) -> Bool {
+    let end = Date.now + timeout
+    while !condition() {
+      guard Date.now < end else { return false }
+      RunLoop.main.run(until: .now + 0.005)
+    }
+    return true
   }
 
-  /// A window on screen, where the sidebar's motions animate.
+  /// The lowest the panel's leading edge goes over `seconds`, from the
+  /// window's: whether it moved out, however briefly.
+  private func lowestPanelEdge(over seconds: TimeInterval, _ controller: BrowserWindowController) -> CGFloat {
+    let panel = controller.rootViewController.revealedPanel
+    var lowest = frame(of: panel, in: controller).minX
+    let end = Date.now + seconds
+    while Date.now < end {
+      RunLoop.main.run(until: .now + 0.005)
+      lowest = min(lowest, frame(of: panel, in: controller).minX)
+    }
+    return lowest
+  }
+
+  /// A window on screen, where the sidebar's motions animate. AppKit fits it
+  /// to the screen as it shows, so its size is the content view's, not the
+  /// one it was given: a runner's screen may be smaller.
   private func makeShownWindow(hidden: Bool = false) -> (FakeBrowser, BrowserWindowController) {
     let (browser, controller) = makeWindow(hidden: hidden)
     browser.window.orderFront(nil)
@@ -394,22 +416,55 @@ struct SidebarPaneTests {
     return (browser, controller)
   }
 
+  /// The window's content, from its top-leading corner.
+  private func content(_ controller: BrowserWindowController) -> CGRect {
+    controller.rootViewController.view.bounds
+  }
+
+  /// Starts a motion with `change`, so slow that it's still under way when
+  /// the test changes the state again, however slow the machine: the panel
+  /// slides for 3 s, and nothing ends at the motions' deadline for 10 s.
+  /// The timing the motion takes is the one it starts with, so they're
+  /// restored at once.
+  private func startSlowMotion(_ change: () -> Void) {
+    let slide = BrowserRootViewController.panelSlideDuration
+    let deadline = WindowMotion.deadline
+    BrowserRootViewController.panelSlideDuration = 3
+    WindowMotion.deadline = 10
+    defer {
+      BrowserRootViewController.panelSlideDuration = slide
+      WindowMotion.deadline = deadline
+    }
+    change()
+    // The model's effect starts the motion a turn later.
+    RunLoop.main.run(until: .now + 0.02)
+  }
+
+  /// Reveals the sidebar over the page, and waits for the panel to rest.
+  private func reveal(_ controller: BrowserWindowController) {
+    controller.model.sidebar.isRevealed = true
+    let panel = controller.rootViewController.revealedPanel
+    let rests = run(within: 3) { frame(of: panel, in: controller).minX == Metrics.Window.revealedInset }
+    #expect(rests, "The revealed sidebar didn't come to rest")
+  }
+
   /// A page entering full screen while the revealed sidebar slides away
-  /// hides it at once, rather than leaving it over the page.
+  /// hides it at once, rather than leaving it over the page until the slide
+  /// ends.
   @Test func pageFullScreenDuringAConcealHidesThePanelAtOnce() {
     let (browser, controller) = makeShownWindow(hidden: true)
     defer { browser.window.orderOut(nil) }
     let root = controller.rootViewController
-    controller.model.sidebar.isRevealed = true
-    run(0.4)
-    #expect(!root.revealedPanel.isHidden)
-    controller.model.sidebar.isRevealed = false
-    run(0.04)
-    #expect(!root.revealedPanel.isHidden, "The panel slid away at once")
+    reveal(controller)
+    startSlowMotion { controller.model.sidebar.isRevealed = false }
+    let sliding = run(within: 2) { frame(of: root.revealedPanel, in: controller).minX < 0 }
+    #expect(sliding && !root.revealedPanel.isHidden, "The panel isn't sliding away")
     controller.model.isPageFullscreen = true
-    run(0.03)
-    #expect(root.revealedPanel.isHidden)
-    #expect(controller.sidebar.parent === root.split.sidebarHost)
+    // Well before the 3 s slide, or the 10 s deadline, would end it.
+    let hidden = run(within: 0.5) {
+      root.revealedPanel.isHidden && controller.sidebar.parent === root.split.sidebarHost
+    }
+    #expect(hidden)
   }
 
   /// A page entering full screen while the sidebar collapses, or expands,
@@ -418,22 +473,32 @@ struct SidebarPaneTests {
   func pageFullScreenDuringACollapseEndsIt(hidden: Bool) {
     let (browser, controller) = makeShownWindow(hidden: hidden)
     defer { browser.window.orderOut(nil) }
-    controller.toggleSidebar()
-    run(0.06)
-    // In flight: the item has its new state, and the page hasn't followed
-    // (here AppKit moves it at the end, 0.25 s in; on screen, each frame).
-    #expect(controller.rootViewController.split.isSidebarCollapsed == !hidden)
-    #expect(pageAreaFrame(controller).minX == (hidden ? 0 : 228), "The motion ended already")
+    let split = controller.rootViewController.split
+    let docked = pageAreaFrame(controller)
+    #expect(docked.minX == (hidden ? 0 : 228))
+    startSlowMotion { controller.toggleSidebar() }
+    // In flight: the item has its new state, and AppKit is still moving it
+    // there; a test's window sees it at the end, a screen on each frame.
+    #expect(split.isSidebarMoving && split.isSidebarCollapsed == !hidden)
     controller.model.isPageFullscreen = true
-    run(0.03)
-    controller.rootViewController.view.layoutSubtreeIfNeeded()
-    #expect(pageAreaFrame(controller) == CGRect(x: 0, y: 0, width: 1200, height: 800))
-    #expect(controller.rootViewController.split.isSidebarCollapsed)
+    // Before AppKit's own 0.25 s would end it.
+    // Before AppKit's own 0.25 s would end it: collapsed, settled, and the
+    // page filling the window.
+    let fills = run(within: 0.15) {
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+      return split.isSidebarCollapsed && !split.isSidebarMoving && pageAreaFrame(controller) == content(controller)
+    }
+    #expect(
+      fills,
+      "The page doesn't fill the window: \(pageAreaFrame(controller)) in \(content(controller)), moving \(split.isSidebarMoving)"
+    )
     // Leaving full screen puts the sidebar where the model says, at once.
     controller.model.isPageFullscreen = false
-    run(0.03)
-    controller.rootViewController.view.layoutSubtreeIfNeeded()
-    #expect(pageAreaFrame(controller).minX == (hidden ? 228 : 0))
+    let placed = run(within: 1) {
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+      return pageAreaFrame(controller).minX == (hidden ? 228 : 0)
+    }
+    #expect(placed, "The page starts at \(pageAreaFrame(controller).minX)")
   }
 
   /// Revealing the sidebar again while it slides away turns it around where
@@ -442,17 +507,16 @@ struct SidebarPaneTests {
     let (browser, controller) = makeShownWindow(hidden: true)
     defer { browser.window.orderOut(nil) }
     let root = controller.rootViewController
-    controller.model.sidebar.isRevealed = true
-    run(0.4)
-    controller.model.sidebar.isRevealed = false
-    run(0.015)
+    reveal(controller)
+    startSlowMotion { controller.model.sidebar.isRevealed = false }
+    let sliding = run(within: 2) { frame(of: root.revealedPanel, in: controller).minX < 0 }
     let away = frame(of: root.revealedPanel, in: controller).minX
-    #expect(away < Metrics.Window.revealedInset && away > -200, "The panel isn't sliding: \(away)")
+    #expect(sliding && away > -200, "The panel isn't sliding away: \(away)")
     controller.model.sidebar.isRevealed = true
-    run(0.002)
-    #expect(frame(of: root.revealedPanel, in: controller).minX >= away - 1)
-    run(0.4)
-    #expect(frame(of: root.revealedPanel, in: controller).minX == Metrics.Window.revealedInset)
+    // From where it is, inwards: never further out.
+    #expect(lowestPanelEdge(over: 0.2, controller) >= away - 1)
+    let rests = run(within: 3) { frame(of: root.revealedPanel, in: controller).minX == Metrics.Window.revealedInset }
+    #expect(rests)
     #expect(controller.sidebar.parent === root)
   }
 
@@ -463,21 +527,20 @@ struct SidebarPaneTests {
     let (browser, controller) = makeShownWindow(hidden: true)
     defer { browser.window.orderOut(nil) }
     let root = controller.rootViewController
-    controller.model.sidebar.isRevealed = true
-    run(0.4)
-    controller.model.sidebar.isRevealed = false
-    run(0.015)
+    reveal(controller)
+    startSlowMotion { controller.model.sidebar.isRevealed = false }
+    let sliding = run(within: 2) { frame(of: root.revealedPanel, in: controller).minX < 0 }
     let away = frame(of: root.revealedPanel, in: controller).minX
-    #expect(away < Metrics.Window.revealedInset, "The panel isn't sliding: \(away)")
+    #expect(sliding, "The panel isn't sliding away: \(away)")
     controller.toggleSidebar()
-    run(0.1)
-    #expect(frame(of: root.revealedPanel, in: controller).minX >= away - 1, "The panel kept sliding away")
-    // The item's motion ends, here at its deadline: the split view's end
-    // comes with what's drawn, and AppKit doesn't move a split view's items
-    // in a test's window, so their frames aren't checked here.
-    run(0.8)
-    #expect(controller.sidebar.parent === root.split.sidebarHost)
-    #expect(root.revealedPanel.isHidden)
+    #expect(lowestPanelEdge(over: 0.2, controller) >= away - 1, "The panel kept sliding away")
+    // The item's motion ends, here at its 0.6 s deadline: the split view's
+    // end comes with what's drawn, and AppKit doesn't move a split view's
+    // items in a test's window, so their frames aren't checked here.
+    let docked = run(within: 3) {
+      controller.sidebar.parent === root.split.sidebarHost && root.revealedPanel.isHidden
+    }
+    #expect(docked)
     #expect(!root.split.isSidebarMoving)
   }
 

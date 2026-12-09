@@ -299,8 +299,9 @@ final class BrowserRootViewController: NSViewController {
   }
 
   /// The panel's slide: Arc's takes about a tenth of a second, with a slight
-  /// overshoot, which ease-out stands in for (D10).
-  static let panelSlideDuration: TimeInterval = 0.15
+  /// overshoot, which ease-out stands in for (D10). Tests lengthen it, so a
+  /// slide they start is still under way on any machine.
+  static var panelSlideDuration: TimeInterval = 0.15
 
   private func movePanel(to constant: CGFloat, animated: Bool, completion: (@MainActor () -> Void)?) {
     guard let panelLeading else { return }
@@ -328,8 +329,9 @@ final class BrowserRootViewController: NSViewController {
 /// what Core Animation draws, so a window out of sight might never see it,
 /// and a dock or an expansion would stay unfinished.
 enum WindowMotion {
-  /// Well past AppKit's own 0.25 s, and the panel's 0.15 s.
-  static let deadline: TimeInterval = 0.6
+  /// Well past AppKit's own 0.25 s, and the panel's 0.15 s. Tests lengthen
+  /// it, as they do the panel's slide.
+  static var deadline: TimeInterval = 0.6
 
   static func run(
     _ changes: (NSAnimationContext) -> Void, completion: @escaping @MainActor () -> Void
