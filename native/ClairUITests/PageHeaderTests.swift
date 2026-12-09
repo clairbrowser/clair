@@ -432,11 +432,8 @@ struct PageHeaderTests {
     #expect(model.siteControlCenterPlace == .pane(0))
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     #expect(controller.toolbar.siteControls.ignoresClicks)
-    // Closed without its animation, which never ends on a CI runner whose screen
-    // doesn't draw, so `popoverDidClose` comes at once.
-    controller.toolbar.siteControlsAnchor.popover?.animates = false
     controller.toolbar.siteControlsAnchor.popover?.close()
-    settle()
+    settle(0.8)
     #expect(!model.isSiteControlCenterOpen)
   }
 
