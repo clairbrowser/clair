@@ -10,7 +10,7 @@ At every size the window can take, from its minimum up, the sidebar, the page an
 - **THEN** the sidebar keeps its width, the page card keeps its margins, and no control overlaps another or leaves the window
 
 #### Scenario: Widening the window
-- **WHEN** the user drags the window's trailing edge outwards
+- **WHEN** the user drags the trailing edge outwards of a window whose sidebar is at its chosen width
 - **THEN** the sidebar keeps its width, and the page card widens with the window as it moves
 
 #### Scenario: Smallest window with a split
