@@ -198,7 +198,8 @@ enum NewTabKeyCap {
 
 /// The new tab page's colours (D4), which follow the window's appearance.
 enum NewTabPageColors {
-  static var logo: NSColor { .tertiaryLabelColor }
+  /// The key caps' fill, so the logo and the caps are one grey.
+  static var logo: NSColor { keyCapFill }
   static var text: NSColor { .secondaryLabelColor }
   static var keyCapFill: NSColor { .quaternaryLabelColor }
 }

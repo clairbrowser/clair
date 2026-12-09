@@ -39,6 +39,7 @@ struct NewTabPageLogoTests {
     view.appearance = NSAppearance(named: .darkAqua)
     #expect(view.logoView.image === NewTabPageView.logoImage)
     #expect(view.logoView.contentTintColor == NewTabPageColors.logo)
+    #expect(NewTabPageColors.logo == NewTabPageColors.keyCapFill)
   }
 
   /// The details are cut out of the cabbit alone: the middle of an eye is

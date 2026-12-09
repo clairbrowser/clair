@@ -154,8 +154,9 @@ final class ClairDialog {
   private(set) var pages: [ClairDialogPage]
   /// The presenter showing it or holding it in its queue.
   @ObservationIgnored weak var presenter: ClairDialogPresenter?
-  /// Bumped to move keyboard focus to the default button, once the sheet is
-  /// key and AppKit has picked its own first key view (D2).
+  /// Bumped to move keyboard focus to the default button when the page's
+  /// buttons change under it, as an import's steps do (D2). The sheet's
+  /// opening needs none: the default button takes the focus first.
   private(set) var defaultFocusRequests = 0
 
   init(_ page: ClairDialogPage) {
@@ -362,6 +363,19 @@ final class ClairDialogWindow: NSWindow {
 
   override var canBecomeKey: Bool { true }
 
+  /// Without a field, the card's default button is the first to take the
+  /// keyboard focus (D2); its ring only shows with keyboard navigation on.
+  /// As the sheet orders in, AppKit gives the focus to the window's initial
+  /// first responder. Unset, it sets it to the card, which takes no focus,
+  /// so the card's first control takes it instead: Cancel or a leading
+  /// button, which would hold it until the default button took it. SwiftUI
+  /// adds each control's key view only as the sheet orders in, so the
+  /// default button's is found when AppKit asks, ahead of the stored value.
+  override var initialFirstResponder: NSView? {
+    get { contentView.flatMap { Self.defaultKeyView(in: $0, page: dialog.page) } ?? super.initialFirstResponder }
+    set { super.initialFirstResponder = newValue }
+  }
+
   /// Esc when the card's own key equivalent didn't take it.
   override func cancelOperation(_ sender: Any?) {
     if let cancel = dialog.page.buttons.first(where: { $0.role == .cancel }) {
@@ -371,14 +385,34 @@ final class ClairDialogWindow: NSWindow {
     }
   }
 
-  /// Gives keyboard focus to the card's first field (D2), or else to its
-  /// default button, which only shows with keyboard navigation on.
+  /// Gives keyboard focus to the card's first field (D2).
   func focusFirstField() {
     if let field = contentView.flatMap(Self.firstField(in:)) {
       makeFirstResponder(field)
-    } else {
-      Task { @MainActor [dialog] in dialog.focusDefaultButton() }
     }
+  }
+
+  /// The default button's key view in `card`, when `page` has no field and
+  /// its default button is enabled: the last key view, since SwiftUI puts
+  /// the controls in the key view loop in reading order and the default
+  /// button is the card's last (`ClairDialogRow`).
+  static func defaultKeyView(in card: NSView, page: ClairDialogPage) -> NSView? {
+    guard page.buttons.contains(where: { $0.isDefault && $0.isEnabled }), firstField(in: card) == nil else {
+      return nil
+    }
+    return lastKeyView(in: card)
+  }
+
+  /// The last control in `card`'s key view loop.
+  static func lastKeyView(in card: NSView) -> NSView? {
+    var last: NSView?
+    var seen: Set<ObjectIdentifier> = [ObjectIdentifier(card)]
+    var view = card.nextValidKeyView
+    while let current = view, current.isDescendant(of: card), seen.insert(ObjectIdentifier(current)).inserted {
+      last = current
+      view = current.nextValidKeyView
+    }
+    return last
   }
 
   private static func firstField(in view: NSView) -> NSTextField? {
