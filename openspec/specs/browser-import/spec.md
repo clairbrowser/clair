@@ -25,7 +25,7 @@ The Clair menu SHALL offer "Import from Another Browser…" after Clear Browsing
 The first step SHALL be titled "Import from your old browser", with the message "Import everything you need from your old browser to hit the ground running with Clair.", and SHALL show a card for each source on this Mac, two per row, in the order Safari, Arc, Dia, Chrome, each with the app's icon, its name and a radio button. The first card SHALL be selected. Clicking a card SHALL select it. Its buttons SHALL be Cancel and Continue (`dialogs`, stepped dialogs).
 
 #### Scenario: All present
-- **WHEN** Arc, Dia and Chrome have data on this Mac and the user opens the dialog
+- **WHEN** Arc, Dia and Chrome are installed and have data on this Mac, and the user opens the dialog
 - **THEN** it shows Safari and Arc in the first row and Dia and Chrome in the second, with Safari selected
 
 #### Scenario: Continue
@@ -33,11 +33,15 @@ The first step SHALL be titled "Import from your old browser", with the message 
 - **THEN** the dialog shows Arc's second step
 
 ### Requirement: Which sources show
-Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is installed or running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari SHALL always show, since its data comes from a file the user exports. A source with nothing Clair can read SHALL NOT show.
+Arc, Dia and Chrome SHALL show only while their app is installed, even if an uninstalled one left its data on this Mac. Then Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari SHALL always show. A source with nothing Clair can read SHALL NOT show.
 
 #### Scenario: Arc never used
 - **WHEN** Arc is installed but has never been opened, and Dia and Chrome aren't on this Mac
 - **THEN** the first step shows Safari alone
+
+#### Scenario: Browser uninstalled
+- **WHEN** Chrome's user data folder is still on this Mac but Chrome isn't installed
+- **THEN** the first step shows no Chrome card
 
 #### Scenario: Source running
 - **WHEN** Arc is running

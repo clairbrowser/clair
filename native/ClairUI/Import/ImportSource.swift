@@ -118,9 +118,10 @@ nonisolated struct FixedKeychain: ImportKeychain {
 }
 
 /// Where sources look, and the test switches that move them (design D12):
-/// `CLAIR_TEST_IMPORT_ROOT` stands for the home folder and
-/// `CLAIR_TEST_DIA_SECRET` for the keychain, honoured only in packages
-/// package.sh marks as non-official, as the updater's test switches are.
+/// `CLAIR_TEST_IMPORT_ROOT` stands for the home folder, whose fixtures stand
+/// for installed browsers, and `CLAIR_TEST_DIA_SECRET` for the keychain,
+/// honoured only in packages package.sh marks as non-official, as the
+/// updater's test switches are.
 nonisolated struct ImportEnvironment: Sendable {
   static let rootOverrideVariable = "CLAIR_TEST_IMPORT_ROOT"
   static let diaSecretOverrideVariable = "CLAIR_TEST_DIA_SECRET"
@@ -134,31 +135,43 @@ nonisolated struct ImportEnvironment: Sendable {
   /// open panel first (design D15). Off under `CLAIR_TEST_IMPORT_ROOT`, whose
   /// fixtures nothing protects.
   var asksForAccess: Bool
+  /// Whether the app with this bundle ID is installed: a source shows only
+  /// when it is, with its icon. Every app is under `CLAIR_TEST_IMPORT_ROOT`.
+  var isInstalled: @Sendable (String) -> Bool
 
   init(
     home: URL, keychain: any ImportKeychain = SystemKeychain(),
-    temporaryDirectory: URL = FileManager.default.temporaryDirectory, asksForAccess: Bool = true
+    temporaryDirectory: URL = FileManager.default.temporaryDirectory, asksForAccess: Bool = true,
+    isInstalled: @escaping @Sendable (String) -> Bool = Self.systemIsInstalled
   ) {
     self.home = home
     self.keychain = keychain
     self.temporaryDirectory = temporaryDirectory
     self.asksForAccess = asksForAccess
+    self.isInstalled = isInstalled
   }
 
   init(infoDictionary: [String: Any], environment: [String: String]) {
     var home = FileManager.default.homeDirectoryForCurrentUser
     var keychain: any ImportKeychain = SystemKeychain()
     var asksForAccess = true
+    var isInstalled: @Sendable (String) -> Bool = Self.systemIsInstalled
     if infoDictionary[UpdateConfiguration.nonOfficialPackageKey] as? Bool == true {
       if let root = environment[Self.rootOverrideVariable], !root.isEmpty {
         home = URL(fileURLWithPath: root, isDirectory: true)
         asksForAccess = false
+        isInstalled = { _ in true }
       }
       if let secret = environment[Self.diaSecretOverrideVariable], !secret.isEmpty {
         keychain = FixedKeychain(secret: Data(secret.utf8))
       }
     }
-    self.init(home: home, keychain: keychain, asksForAccess: asksForAccess)
+    self.init(home: home, keychain: keychain, asksForAccess: asksForAccess, isInstalled: isInstalled)
+  }
+
+  /// Whether Launch Services knows an app with this bundle ID.
+  static let systemIsInstalled: @Sendable (String) -> Bool = { bundleID in
+    NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
   }
 
   static var current: ImportEnvironment {
@@ -202,8 +215,8 @@ nonisolated protocol ImportSource: Sendable {
   /// What the second step lists.
   var items: [ImportItemKind] { get }
   var requirement: ImportRequirement { get }
-  /// Whether it has something to import on this Mac. Reads only what finding
-  /// it needs (D10).
+  /// Whether its app is installed and it has something to import on this
+  /// Mac. Reads only what finding it needs (D10).
   var isPresent: Bool { get }
   /// The folder macOS protects, which the user allows Clair to read through
   /// an open panel before anything in it is read (design D15); nil when

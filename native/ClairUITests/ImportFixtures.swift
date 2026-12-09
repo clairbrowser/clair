@@ -37,12 +37,21 @@ nonisolated struct ImportFixture {
 
   var applicationSupport: URL { home.appending(path: "Library/Application Support") }
 
+  /// The bundle IDs of every Chromium-family source.
+  static let allBrowsers: Set<String> = [
+    ChromiumFamilyDescriptor.arc.bundleID, ChromiumFamilyDescriptor.dia.bundleID, ChromiumFamilyDescriptor.chrome.bundleID,
+  ]
+
   /// The fixture home, which nothing protects, so sources ask for no access
-  /// unless `asksForAccess` says to, as Chrome's on a real Mac does.
+  /// unless `asksForAccess` says to, as Chrome's on a real Mac does. The apps
+  /// in `installed` count as installed, whatever this Mac has.
   func environment(
-    keychain: any ImportKeychain = FixedKeychain(secret: Data()), asksForAccess: Bool = false
+    keychain: any ImportKeychain = FixedKeychain(secret: Data()), asksForAccess: Bool = false,
+    installed: Set<String> = allBrowsers
   ) -> ImportEnvironment {
-    ImportEnvironment(home: home, keychain: keychain, temporaryDirectory: temporary, asksForAccess: asksForAccess)
+    ImportEnvironment(
+      home: home, keychain: keychain, temporaryDirectory: temporary, asksForAccess: asksForAccess,
+      isInstalled: { installed.contains($0) })
   }
 
   func context(
