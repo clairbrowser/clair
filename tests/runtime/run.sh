@@ -11,8 +11,13 @@
 # to, as a DMG, which needs dmgbuild, and makes the test appcasts.
 # test starts the local web server and runs the tests, retrying a failed test
 # once. It writes the failing tests to <dir>/failures.txt, and the logs to
-# <dir>/logs. It stops the run once two tests in a row exceed their time
-# allowance: on a Mac whose display services stopped answering XCTest, every
+# <dir>/logs. It runs Clair with its layout check on (CLAIR_LAYOUT_CHECK), and
+# fails the run when Clair logged a layout fault while the tests drove it:
+# AppKit's report of constraints that can't all hold, or another of its layout
+# errors, or the layout check's report of an ambiguous layout, and also when
+# the log couldn't be read or doesn't show the check running. Those are in
+# <dir>/logs/layout.log. It stops the run once two tests in a row exceed their
+# time allowance: on a Mac whose display services stopped answering XCTest, every
 # test after the first hangs at its start, and each would take its full two
 # minutes. It also stops the run once xcodebuild has printed nothing for five
 # minutes: after one such hang, the restarted test runner may never reach
@@ -176,12 +181,14 @@ run_tests() {
     sudo automationmodetool enable-automationmode-without-authentication
   fi
 
-  local status=0 pid_file="$dir/xcodebuild.pid"
-  # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO. sh writes its PID,
-  # which xcodebuild keeps through exec, for stop_on_hangs: a command started
-  # with & would ignore the interrupt.
+  local status=0 pid_file="$dir/xcodebuild.pid" started
+  started="$(date '+%Y-%m-%d %H:%M:%S')"
+  # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO, and the harness
+  # passes CLAIR_LAYOUT_CHECK on to Clair. sh writes its PID, which xcodebuild
+  # keeps through exec, for stop_on_hangs: a command started with & would
+  # ignore the interrupt.
   # shellcheck disable=SC2016 # $0, $$ and $@ are sh's.
-  TEST_RUNNER_CLAIR_RUNTIME_DIR="$dir" sh -c 'echo $$ >"$0"; exec "$@"' "$pid_file" \
+  TEST_RUNNER_CLAIR_RUNTIME_DIR="$dir" TEST_RUNNER_CLAIR_LAYOUT_CHECK=1 sh -c 'echo $$ >"$0"; exec "$@"' "$pid_file" \
     xcodebuild test-without-building \
     -project "$project" -scheme ClairRuntimeTests \
     -destination "platform=macOS,arch=arm64" -derivedDataPath "$dir/DerivedData" \
@@ -195,6 +202,12 @@ run_tests() {
     --predicate 'subsystem == "com.clairbrowser.clair" OR subsystem == "org.sparkle-project.Sparkle"' \
     >"$dir/logs/updates.log" 2>/dev/null || true
 
+  if ! check_layout "$started" "$dir/logs/layout.log"; then
+    echo "==> Clair logged layout faults while the tests ran, or they couldn't be read; see logs/layout.log:" >&2
+    head -40 "$dir/logs/layout.log" >&2
+    (( status != 0 )) || status=1
+  fi
+
   if (( status != 0 )); then
     xcrun xcresulttool get test-results tests --path "$dir/results.xcresult" --format json 2>/dev/null |
       jq -r '.. | objects | select(.nodeType? == "Test Case" and .result? == "Failed") | .nodeIdentifier // .name' |
@@ -203,6 +216,32 @@ run_tests() {
     cat "$dir/failures.txt"
   fi
   return "$status"
+}
+
+# check_layout <since> <file>: writes the layout faults Clair logged since the
+# time <since> (as `log show --start` takes it) to <file>, and fails when there
+# is any (adopt-idiomatic-appkit-window D12): AppKit's layout errors, such as
+# "Unable to simultaneously satisfy constraints", and the reports of Clair's
+# layout check (LayoutCheck.swift), which start with "Layout check:". An empty
+# read proves nothing, so it also fails, saying why in <file>, when `log show`
+# fails, or when the log has no "The layout check is on" from Clair: the check
+# didn't run, or the log wasn't read.
+check_layout() {
+  local since="$1" file="$2" read
+  read="$(mktemp)"
+  if ! /usr/bin/log show --start "$since" --style compact --info --predicate \
+    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
+    >"$read" 2>&1; then
+    { echo "runtime suite: couldn't read Clair's log since $since, so its layout faults are unknown:"; tail -5 "$read"; } >"$file"
+    rm -f "$read"
+    return 1
+  fi
+  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" >"$file" || true
+  if ! grep -q 'The layout check is on' "$read"; then
+    echo "runtime suite: Clair's log since $since has no \"The layout check is on\": the check didn't run, or the log wasn't read, so its layout faults are unknown" >>"$file"
+  fi
+  rm -f "$read"
+  [[ ! -s "$file" ]]
 }
 
 # The longest xcodebuild may print nothing, in seconds. A test logs its steps

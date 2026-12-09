@@ -1,8 +1,8 @@
 #!/bin/bash
-# Shows that two builds' windows look and read the same: puts each in
-# sidebar-state.sh's state, captures it in a list of states, and reports the
-# pixels and the accessibility elements that differ (tests/probe/README.md,
-# migrate-sidebar-to-appkit D23, migrate-window-to-appkit D16).
+# Compares two builds' windows: puts each in sidebar-state.sh's state,
+# captures it in a list of states, and reports the pixels and the
+# accessibility elements that differ (tests/probe/README.md,
+# adopt-idiomatic-appkit-window D12).
 #
 #   compare.sh [--base <ref>] [--head <ref>] [--modes <mode>[,<mode>]...]
 #              [--group <group>[,<group>]...] [--states <state>[,<state>]...]
@@ -14,10 +14,15 @@
 # row); all three by default. --group captures only the states of those
 # groups, and --states only those states; given both, it captures each. --list
 # prints every state with its group. --keep-base reuses the base's captures of
-# an earlier run.
+# an earlier run that finished their mode, in this script's format, and
+# captures the base again for any other mode.
 #
-# Each difference is printed and the exit status is 1 when there is any. The
-# captures are in build/probe/compare/<base|head>/<mode>/. It takes over the
+# Each difference is printed. Pixels are a report for a person to look
+# through: where the window or a capture moved and how many pixels changed
+# fail nothing. The exit status is 1 only when an accessibility element
+# differs, in its identifier, label, title, value or role, or in its order
+# among the others; their frames aren't compared. The captures are in
+# build/probe/compare/<base|head>/<mode>/. It takes over the
 # pointer and the keyboard: leave the Mac alone while it runs, and keep other
 # windows from moving behind Clair's, as its sidebar shows them blurred. The
 # dark mode switches the Mac to Dark Mode. Sound is muted meanwhile, and the
@@ -28,13 +33,18 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 out="$work/compare"
+# The captures' format. A mode's captures record it once finished, and
+# --keep-base reuses only those in this one: before 2, the trees held frames
+# and where a capture was taken (adopt-idiomatic-appkit-window D12).
+capture_format=2
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
 # --- the states --------------------------------------------------------------------
 # One per line: the state's name, the modes it's captured in (L, D, N), and
 # what it does, as functions below. A line [name] starts a group of states,
-# which --group runs; a group may have several such lines. The pointer is away
+# which --group runs; a group may have several such lines, as footer's, whose
+# states lie among the sidebar's. The pointer is away
 # from the sidebar before and after each. The states with other favorites
 # (with_favorites) or another of sidebar-state.sh's options (relaunched)
 # relaunch Clair, and the state after them relaunches it as it was. The
@@ -61,11 +71,13 @@ hover-reload      LD  hover clair.reload
 hover-copyURL     LDN hover_in_sidebar clair.copyURL
 hover-controls    LDN hover_in_sidebar clair.siteControls
 hover-topRowMenu  N   hover clair.topRowMenu
+[footer]
 hover-downloads   LD  hover clair.downloads
 hover-new         LD  hover clair.footerNew
 hover-space       LD  hover clair.space.2
 hover-space-current LD hover clair.space.1
 inactive-space    LD  inactive_hover clair.space.2
+[sidebar]
 hover-header      LD  hover clair.spaceHeader
 hover-more        LD  hover_more
 hover-favorite    LD  hover clair.favoriteTile
@@ -84,8 +96,10 @@ hover-newTab      LD  hover clair.newTabRow
 hover-clear       LDN hover_clear
 press-hide        LD  press clair.hideSidebar
 press-reload      LD  press clair.reload
+[footer]
 press-downloads   LD  press clair.downloads
 press-space       LD  press clair.space.2
+[sidebar]
 press-tab         LD  press_row clair.tabRow 4
 press-tabClose    LD  press_trailing clair.tabRow
 press-speaker     LD  press clair.tabSpeaker
@@ -94,8 +108,10 @@ menu-pin          L   menu clair.pinRow
 menu-folder       L   menu clair.folderRow
 menu-split        L   menu clair.splitChip.1 2
 menu-newTab       L   menu clair.newTabRow
+[footer]
 menu-new          LD  click_open clair.footerNew
 downloads-list    LD  click_open clair.downloads
+[sidebar]
 menu-more         LD  menu_more
 menu-topRow       N   click_open clair.topRowMenu
 controls          LD  controls
@@ -126,7 +142,9 @@ drop-header       LD  drop clair.spaceHeader 1 0 0
 drop-split        LD  drop clair.tabRow 1 -60 0
 drop-split-after  LD  drop clair.tabRow 1 60 0
 drop-split-pin    LD  drop clair.pinRow 2 60 0
+[footer]
 drag-space        LD  drag_over clair.space.1 1 clair.space.2 1 0 0
+[sidebar]
 menu-favorite     L   menu clair.favoriteTile
 favorite-shown    LD  with_favorite 2 rest
 favorite-hover    LD  with_favorite 2 hover clair.favoriteTile 2
@@ -192,6 +210,7 @@ drop-box          LD  with_favorites 0 drop clair.favoritesHint 1 0 0
 favorites-none    LD  with_favorites none rest
 drop-zone         LD  with_favorites none drop_zone -22 -22
 drop-zone-above   LD  with_favorites none drop_zone -22 -33
+[footer]
 spaces-1          LDN relaunched --spaces,1 rest
 spaces-3          LDN relaunched --spaces,3 rest
 spaces-3-hover    LD  relaunched --spaces,3 hover clair.space.3
@@ -206,6 +225,7 @@ downloaded-hover  LD  relaunched --download,done hover clair.downloads
 downloaded-inactive LD relaunched --download,done inactive
 downloaded-list   LD  relaunched --download,done click_open clair.downloads
 overflow          LDN relaunched --many-tabs rest
+[sidebar]
 banner-complete   LDN relaunched --update,complete rest
 banner-close      LD  relaunched --update,complete hover clair.updateComplete.close
 banner-whatsnew   LD  relaunched --update,complete hover clair.updateComplete.whatsNew
@@ -370,20 +390,13 @@ if [[ -n "$groups" ]]; then
 fi
 
 mkdir -p "$out"
-# One run at a time: a second would save the first's test preferences as the
-# owner's. lockf holds the lock until this script ends, however it ends.
-if [[ -z "${CLAIR_COMPARE_LOCKED-}" ]]; then
-  status=0
-  CLAIR_COMPARE_LOCKED=1 lockf -k -s -t 0 "$out/lock" "$probe_dir/compare.sh" ${arguments[@]+"${arguments[@]}"} || status=$?
-  ((status != 75)) || die "another compare.sh runs"
-  exit "$status"
-fi
+# One script at a time changes Clair's preferences: a second would save the
+# first's test settings as the owner's (lib.sh).
+hold_preferences ${arguments[@]+"${arguments[@]}"}
 build_tools
 
 # --- preferences and sound ---------------------------------------------------------
-saved="$out/defaults.plist"
-defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
-plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
+save_preferences
 dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
 set_dark() {
   osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"
@@ -396,12 +409,7 @@ put_back() {
   "$probe_dir/probe.sh" stop || true
   quit_test_clair
   "$probe_dir/serve.sh" stop || true
-  # import adds to what's there, so the domain is emptied first, once the
-  # saved copy is known to read.
-  if plutil -lint -s "$saved"; then
-    defaults delete "$clair_id" >/dev/null 2>&1 || true
-    defaults import "$clair_id" "$saved" || echo "compare.sh: Clair's preferences are saved in $saved" >&2
-  fi
+  put_back_preferences
   osascript -e "set volume output muted $muted" || true
   set_dark "$dark" || true
 }
@@ -559,18 +567,17 @@ shoot() {
   screencapture -x -R "$rect" "$dir/$state.1.png"
   sleep 0.6
   screencapture -x -R "$rect" "$dir/$state.2.png"
-  {
-    probe tree | elements
-    if [[ "$state" == page-* || "$state" == panel-* || "$state" == popover-* || "$state" == bar-* ]]; then
-      IFS=, read -r x y w h <<<"$rect"
-      echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner"
-    fi
-  } >"$dir/$state.tree"
+  probe tree | elements >"$dir/$state.tree"
+  if [[ "$state" == page-* || "$state" == panel-* || "$state" == popover-* || "$state" == bar-* ]]; then
+    IFS=, read -r x y w h <<<"$rect"
+    echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner" >"$dir/$state.where"
+  fi
 }
 
 # The tree's elements that have an identifier, a label, a title or a value,
-# without the numbers each run makes up and the page's content: what VoiceOver and the
-# runtime suite read.
+# with their roles and in their order, without their frames, the numbers each
+# run makes up and the page's content: what VoiceOver and the runtime suite
+# read. Where an element is may change (adopt-idiomatic-appkit-window D11).
 elements() {
   awk '
     /^ *Path to element/ { exit }
@@ -579,7 +586,8 @@ elements() {
     web { match($0, /^ */); if (RLENGTH > web) next; web = 0 }
     /Application,/ { next }
     / (identifier|label|title|value|placeholderValue): / {
-      sub(/, 0x[0-9a-f]+/, ""); sub(/ID\(id: [0-9]+\)/, "ID"); sub(/^ */, ""); print
+      sub(/, 0x[0-9a-f]+/, ""); sub(/ID\(id: [0-9]+\)/, "ID"); sub(/^ */, "")
+      sub(/, \{\{[-0-9.]+, [-0-9.]+\}, \{[-0-9.]+, [-0-9.]+\}\}/, ""); print
     }'
 }
 
@@ -745,10 +753,8 @@ drag_to_page() {
   px=$((px - wx + 650)) py=$((py - wy + 450))
   # The window at rest: the card isn't in the tree, and the tile settles
   # back for a while after the drag.
-  {
-    probe tree | elements
-    echo "captured: $rect"
-  } >"$dir/$state.tree"
+  probe tree | elements >"$dir/$state.tree"
+  echo "captured: $rect" >"$dir/$state.where"
   rm -rf "$shots"
   probe "hover $x $y" "sleep 0.5" >/dev/null
   # The page slides aside over 0.2 s, so the pointer waits there a few times.
@@ -1196,11 +1202,9 @@ confirm() {
   local rect
   rect="$(page_rect)"
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
-  {
-    probe "key escape" "sleep 0.3" tree | elements
-    IFS=, read -r x y w h <<<"$rect"
-    echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner"
-  } >"$dir/$state.tree"
+  probe "key escape" "sleep 0.3" tree | elements >"$dir/$state.tree"
+  IFS=, read -r x y w h <<<"$rect"
+  echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner" >"$dir/$state.where"
   sleep 1.5
   probe "key escape" "sleep 0.25" >/dev/null
   screencapture -x -R "$rect" "$dir/$state.1.png"
@@ -1430,10 +1434,20 @@ capture() {
     fi
     "${words[@]:2}"
   done 3< <(state_lines)
+  # A mode captured to the end, in this format: what --keep-base reuses.
+  echo "$capture_format" >"$dir/format"
+}
+
+# Whether --keep-base reuses the base's captures of mode `$1`: those of a run
+# that finished the mode, in this script's format.
+reuses_base() {
+  [[ -n "$keep_base" && "$(cat "$out/base/$1/format" 2>/dev/null)" == "$capture_format" ]]
 }
 
 # --- comparing ---------------------------------------------------------------------
-differences=0 compared=0
+# Pixels that differ, and captures that moved, are reported; elements that
+# differ fail.
+moved=0 differences=0 compared=0
 # Compares one state's captures: the closest pair of the two builds' counts.
 compare() {
   local name="$1" a b pair result="" best="" found=""
@@ -1451,8 +1465,13 @@ compare() {
     fi
   done
   if [[ -z "$found" ]]; then
-    differences=$((differences + 1))
-    echo "$name: ${best:-no captures}"
+    moved=$((moved + 1))
+    echo "$name: pixels: ${best:-no captures}"
+  fi
+  if [[ -f "$out/base/$name.where" || -f "$out/head/$name.where" ]] &&
+    ! diff -q "$out/base/$name.where" "$out/head/$name.where" >/dev/null 2>&1; then
+    moved=$((moved + 1))
+    echo "$name: moved: $(cat "$out/base/$name.where" 2>/dev/null) -> $(cat "$out/head/$name.where" 2>/dev/null)"
   fi
   if [[ -f "$out/base/$name.tree" || -f "$out/head/$name.tree" ]] &&
     ! diff -U0 "$out/base/$name.tree" "$out/head/$name.tree" >"$out/tree.diff" 2>&1; then
@@ -1463,10 +1482,13 @@ compare() {
 }
 
 IFS=, read -r -a mode_list <<<"$modes"
-[[ -n "$keep_base" && -d "$out/base" ]] || base_app="$(build base "$base_ref")"
+base_app=""
+for m in "${mode_list[@]}"; do
+  reuses_base "$m" || { [[ -n "$base_app" ]] || base_app="$(build base "$base_ref")"; }
+done
 head_app="$(build head "$head_ref")"
 for m in "${mode_list[@]}"; do
-  [[ -n "$keep_base" && -d "$out/base/$m" ]] || capture base "${base_app:-$(build base "$base_ref")}" "$m"
+  reuses_base "$m" || capture base "$base_app" "$m"
   capture head "$head_app" "$m"
 done
 for m in "${mode_list[@]}"; do
@@ -1477,5 +1499,5 @@ for m in "${mode_list[@]}"; do
   done < <(state_lines | awk '{ print $1 }')
 done
 ((compared > 0)) || die "nothing was compared"
-echo "$compared captures compared, $differences differences"
+echo "$compared captures compared: $moved pixel or place differences to look through, $differences element differences"
 ((differences == 0))

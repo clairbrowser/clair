@@ -1,0 +1,318 @@
+#!/bin/bash
+# Resizes the test copy's window through its sizes in each of a list of
+# states, and fails when Clair logs a layout fault or an element of the
+# window leaves it (tests/probe/README.md, adopt-idiomatic-appkit-window D12).
+#
+#   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>] [--list]
+#
+# It launches the checkout's Clair, or the one --app names, in
+# sidebar-state.sh's state with its layout check on, and in each state
+# resizes the window from its minimum, 500 × 300, to the screen's visible
+# size and back, in --steps steps each way (6 by default). After each step it
+# reads the accessibility tree: an element of Clair's with an identifier
+# that reaches past the window's edge fails, unless it's in a list that
+# scrolls or in the page. At the end of each state it reads Clair's log, from
+# the walk's start, for AppKit's layout errors, such as "Unable to
+# simultaneously satisfy constraints", and the layout check's reports of
+# ambiguous layouts (LayoutCheck.swift), and fails on those no state before
+# reported. A log that can't be read, or that doesn't show the
+# check running after a launch, fails too: a build from before the check, run
+# with --app, fails that way.
+#
+# The states, in this order (--list prints them): shown (the sidebar at its
+# default width), hidden, revealed (hidden, then shown over the page by the
+# pointer at the window's edge), toolbar, split, peek, command-bar, find,
+# page-full-screen (a page in full screen, which takes the screen and isn't
+# resized: it's checked once) and widest (the sidebar at 500 pt, which
+# relaunches Clair). --states runs some of them, in the order given.
+#
+# Each fault is printed, and the exit status is 1 when there is any. A few
+# that main has too, and that a later phase of the change fixes, are printed
+# as known and fail nothing (`known`). It drives Clair through the probe and
+# resizes its window through System Events: leave the Mac alone while it
+# runs. It changes Clair's preferences, which it puts back, as compare.sh
+# does.
+
+set -euo pipefail
+# shellcheck source=tests/probe/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest"
+arguments=("$@")
+app="" states="$all_states" steps=6
+while (($# > 0)); do
+  case "$1" in
+    --app) app="${2-}"; shift 2 || die "--app needs a path" ;;
+    --states)
+      states="$(tr , ' ' <<<"${2-}")"
+      [[ -n "$states" ]] || die "--states needs names"
+      shift 2 ;;
+    --steps) steps="${2-}"; shift 2 || die "--steps needs a number" ;;
+    --list) tr ' ' '\n' <<<"$all_states"; exit 0 ;;
+    *) sed -n '/^#   resize-walk.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+  esac
+done
+[[ "$steps" =~ ^[1-9][0-9]?$ ]] || die "--steps needs a number from 1 to 99"
+for state in $states; do
+  [[ " $all_states " == *" $state "* ]] || die "no state named $state; see --list"
+done
+
+# One script at a time changes Clair's preferences: a second would save the
+# first's test settings as the owner's (lib.sh).
+hold_preferences ${arguments[@]+"${arguments[@]}"}
+out="$work/resize-walk"
+mkdir -p "$out"
+build_tools
+
+# --- preferences -------------------------------------------------------------------
+save_preferences
+put_back() {
+  "$probe_dir/probe.sh" stop >/dev/null 2>&1 || true
+  quit_test_clair
+  "$probe_dir/serve.sh" stop >/dev/null 2>&1 || true
+  put_back_preferences
+}
+trap put_back EXIT
+
+probe() { "$probe_dir/probe.sh" send "$@"; }
+click() { "$probe_dir/click-element.sh" "$@"; }
+
+# --- launching ---------------------------------------------------------------------
+launched_width="" launched_pid=""
+# Launches Clair in sidebar-state.sh's state with the sidebar `$1` points wide.
+launch() {
+  local options=(--width "$1")
+  [[ -z "$app" ]] || options+=(--app "$app")
+  "$probe_dir/sidebar-state.sh" "${options[@]}" >"$out/launch.log" 2>&1 ||
+    { tail -3 "$out/launch.log" >&2; die "the state wasn't reached; see $out/launch.log"; }
+  # The packaged copy, for the next launch.
+  [[ -n "$app" ]] || app="$(test_clair)"
+  launched_width="$1"
+  # The log must show the layout check running in the Clair this launch
+  # leaves running: sidebar-state.sh starts Clair twice, and the check of
+  # the first says nothing of the second.
+  launched_pid="$(clair_pid)"
+  [[ -n "$launched_pid" ]] || die "the test copy doesn't run after its launch"
+}
+
+clair_pid() { pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true; }
+
+# --- the window's sizes --------------------------------------------------------------
+# The main screen's visible frame, from its top-left corner as System Events
+# counts: "x y width height".
+read -r screen_x screen_y screen_w screen_h <<<"$(osascript -l JavaScript -e '
+  ObjC.import("AppKit")
+  var screen = $.NSScreen.mainScreen, f = screen.visibleFrame
+  ;[f.origin.x, screen.frame.size.height - f.origin.y - f.size.height, f.size.width, f.size.height]
+    .map(Math.floor).join(" ")')"
+[[ "$screen_w" =~ ^[0-9]+$ ]] || die "couldn't read the screen's size"
+
+# The sizes, "width height" a line: from the smallest up, and back down.
+sizes() {
+  local up
+  up="$(awk -v n="$steps" -v w="$screen_w" -v h="$screen_h" 'BEGIN {
+    for (i = 0; i <= n; i++) printf "%d %d\n", 500 + (w - 500) * i / n, 300 + (h - 300) * i / n }')"
+  echo "$up"
+  sed '$d' <<<"$up" | tail -r
+}
+
+# Sets the window's place and size through System Events, which quits when
+# idle, so the first call after may fail while it starts again.
+resize() {
+  local script="tell application \"System Events\" to tell (first process whose unix id is $1) to tell window 1
+    set position to {$screen_x, $screen_y}
+    set size to {$2, $3}
+  end tell"
+  osascript -e "$script" >/dev/null 2>&1 || { sleep 2; osascript -e "$script" >/dev/null; } ||
+    die "$state: couldn't resize the window"
+}
+
+# --- the checks --------------------------------------------------------------------
+faults=0
+fault() {
+  faults=$((faults + 1))
+  echo "$state: $1"
+}
+
+# Elements of the main window with a clair.* identifier that reach past its
+# edges by more than a point, from the probe's tree: not those in a list that
+# scrolls, which clips them, or in the page. A hidden sidebar lies wholly past
+# the window's leading edge, in the tree, until its split view item collapses
+# it (adopt-idiomatic-appkit-window, task group 2): in the hidden state, what
+# of it is wholly outside the window passes.
+check_tree() {
+  local tree outside hidden=0
+  [[ "$state" == hidden ]] && hidden=1
+  tree="$(probe tree)"
+  outside="$(awk -v hidden="$hidden" '
+    function frame(line, f,   s) {
+      if (!match(line, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/)) return 0
+      s = substr(line, RSTART, RLENGTH); gsub(/[{},]/, " ", s); split(s, f, " ")
+      return 1
+    }
+    { match($0, /^ */); depth = RLENGTH }
+    # The first window is the main one; its subtree ends with the next line
+    # as shallow as it.
+    !window && /^ *Window/ { window = 1; wdepth = depth; frame($0, w); next }
+    !window { next }
+    depth <= wdepth { exit }
+    # What scrolls or is the page: skipped with what it holds.
+    skip && depth > skipdepth { next }
+    { skip = 0 }
+    /^ *(ScrollView|WebView|Table|Outline),/ { skip = 1; skipdepth = depth }
+    sidebar && depth <= sbdepth { sidebar = 0 }
+    /identifier: .clair\.sidebar., / { sidebar = 1; sbdepth = depth }
+    /identifier: .clair\./ && frame($0, f) && f[3] > 0 && f[4] > 0 {
+      if (f[1] < w[1] - 1 || f[2] < w[2] - 1 || f[1] + f[3] > w[1] + w[3] + 1 || f[2] + f[4] > w[2] + w[4] + 1) {
+        away = f[1] + f[3] <= w[1] || f[1] >= w[1] + w[3] || f[2] + f[4] <= w[2] || f[2] >= w[2] + w[4]
+        if (hidden && sidebar && away) next
+        sub(/^ */, ""); sub(/, 0x[0-9a-f]+/, ""); print
+      }
+    }' <<<"$tree")"
+  if [[ -n "$outside" ]]; then
+    while IFS= read -r line; do
+      if known "$line"; then
+        echo "$state: known, at $1, past the window's edge: ${line:0:160}"
+      else
+        fault "at $1, past the window's edge: ${line:0:160}"
+      fi
+    done <<<"$outside"
+  fi
+}
+
+# Whether the element on the tree's line `$1` is past the window's edge in a
+# way a later phase of adopt-idiomatic-appkit-window fixes, and `main` does
+# too: it's printed, and fails nothing. Take each out with its fix.
+known() {
+  case "$state:$1" in
+    # The Peek's buttons beside its card reach past the window's trailing
+    # edge in a window too narrow for both (task group 3 moves the Peek).
+    peek:*"identifier: 'clair.peekClose'"* | peek:*"identifier: 'clair.peekExpand'"* | \
+      peek:*"identifier: 'clair.peekSplit'"*) return 0 ;;
+  esac
+  return 1
+}
+
+# The layout faults Clair logged since `$1`, the walk's start, that no state
+# before has reported, as tests/runtime/run.sh reads them. Each state reads
+# from the same start, so no fault falls between two reads. An empty read
+# proves nothing, so a `log show` that fails is a fault, and so is a launch
+# whose Clair logged no "The layout check is on": the check didn't run, as in
+# a build from before it, or the log wasn't read.
+check_log() {
+  local log="$out/$state.log" read="$out/$state.read" seen="$out/seen.log"
+  if ! /usr/bin/log show --start "$1" --style compact --info --predicate \
+    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
+    >"$read" 2>&1; then
+    fault "couldn't read Clair's log, so its layout faults are unknown: $(tail -1 "$read")"
+    return
+  fi
+  # The Clair launched last says the check is on, from its own process.
+  if [[ -n "$launched_pid" ]]; then
+    grep -q "Clair\[$launched_pid:.*The layout check is on" "$read" ||
+      fault "Clair's log has no \"The layout check is on\" from the Clair launched last (process $launched_pid): the check didn't run, or the log wasn't read"
+    launched_pid=""
+  fi
+  # A line already reported, with its time to the millisecond, is left out.
+  touch "$seen"
+  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" | grep -vxF -f "$seen" >"$log" || true
+  cat "$log" >>"$seen"
+  if grep -qE 'Unable to|Layout check:|\[com\.apple\.AppKit:Layout\]' "$log"; then
+    fault "Clair logged layout faults (all of them in $log):"
+    grep -E 'Unable to|Layout check:|\[com\.apple\.AppKit:Layout\]' "$log" | cut -c1-200 | head -10
+  fi
+}
+
+# Resizes the window through its sizes, checking the tree at each, and gives
+# it back its size, which the states' clicks are placed in.
+walk() {
+  local pid width height before
+  pid="$(clair_pid)"
+  [[ -n "$pid" ]] || die "$state: the test copy doesn't run"
+  before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
+  while read -r width height; do
+    resize "$pid" "$width" "$height"
+    sleep 0.8
+    check_tree "$width × $height"
+  done < <(sizes)
+  read -r width height <<<"$before"
+  resize "$pid" "$width" "$height"
+  sleep 0.8
+}
+
+# --- the states ----------------------------------------------------------------------
+# Fails the state unless the tree has an element identified as `$1`: its
+# setup didn't reach it.
+expect() {
+  grep -q "identifier: '$1'" <<<"$(probe tree)" || die "$state: the state wasn't reached: nothing is identified as $1"
+}
+
+# Each sets its state up, walks, and puts the window back as it was.
+run_state() {
+  case "$state" in
+    shown) walk ;;
+    widest) walk ;;
+    hidden)
+      probe "key s cmd" "sleep 1.5" >/dev/null
+      walk
+      probe "key s cmd" "sleep 1.5" >/dev/null ;;
+    revealed)
+      probe "key s cmd" "sleep 1.5" "hover 1 120" "sleep 1" >/dev/null
+      walk
+      probe "hover 400 120" "sleep 1" "key s cmd" "sleep 1.5" >/dev/null ;;
+    toolbar)
+      probe "menu Show Toolbar" "sleep 1.5" >/dev/null
+      expect clair.toolbar
+      walk
+      probe "menu Hide Toolbar" "sleep 1.5" >/dev/null ;;
+    split)
+      # The Today split, then the last Today tab again.
+      click clair.splitChip.0 left 2
+      probe "sleep 1.5" >/dev/null
+      expect clair.pane.1
+      walk
+      click clair.tabRow left 4
+      probe "sleep 1" >/dev/null ;;
+    peek)
+      probe "key l cmd" "sleep 0.8" "type localhost:8765/colour.html" "key return" "sleep 2" \
+        "click 496 332 shift" "sleep 2" >/dev/null
+      expect clair.peek
+      walk
+      probe "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null ;;
+    command-bar)
+      probe "key l cmd" "sleep 1" >/dev/null
+      expect clair.commandBarField
+      walk
+      probe "key escape" "sleep 0.8" >/dev/null ;;
+    find)
+      probe "key f cmd" "sleep 1" "type Counter" "sleep 1" >/dev/null
+      expect clair.findField
+      walk
+      probe "key escape" "sleep 0.8" >/dev/null ;;
+    page-full-screen)
+      # A page in full screen takes the screen: checked once, not resized.
+      probe "key t cmd" "sleep 1" "type localhost:8765/fullscreen.html" "key return" "sleep 2" \
+        "click 700 400" "sleep 3" >/dev/null
+      check_tree "full screen"
+      probe "click 700 400" "sleep 3" "key w cmd" "sleep 1" >/dev/null
+      click clair.tabRow left 4
+      probe "sleep 1" >/dev/null ;;
+  esac
+}
+
+# Every state's log is read from the walk's start, before the first launch:
+# AppKit reports a conflict once, as it first meets it, which may be as the
+# window opens, and a fixed start leaves no time between two reads unread.
+since="$(date '+%Y-%m-%d %H:%M:%S')"
+rm -f "$out/seen.log"
+for state in $states; do
+  wanted=228
+  [[ "$state" == widest ]] && wanted=500
+  [[ "$launched_width" == "$wanted" ]] || launch "$wanted"
+  echo "$state"
+  run_state
+  check_log "$since"
+done
+
+echo "$faults faults"
+((faults == 0))

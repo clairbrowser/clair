@@ -53,6 +53,9 @@
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# It changes Clair's preferences: one script at a time (lib.sh). Run by
+# compare.sh or resize-walk.sh, it's under their lock already.
+hold_preferences "$@"
 
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.

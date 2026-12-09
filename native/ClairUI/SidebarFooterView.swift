@@ -5,35 +5,34 @@
 import AppKit
 import ClairHost
 
-/// The sidebar's footer, as in Arc (migrate-sidebar-to-appkit D21): a 50 pt
-/// band at the bottom of the sidebar, with the downloads button always where
-/// Arc has its library button and the plus menu at the other end, each 8 pt
-/// in from the side and 9 pt from the bottom, and the Space switcher between
-/// them. The line above it shows while the list scrolls, unless the update
+/// The sidebar's footer, as in Arc: a band at the bottom of the sidebar, with
+/// the downloads button leading, where Arc has its library button, the plus
+/// menu trailing and the Space switcher between them, in one row
+/// (adopt-idiomatic-appkit-window D6, D7). A strip of Spaces too long for the
+/// room pushes the plus button out past the sidebar's edge, as before. The
+/// line above the footer shows while the list scrolls, unless the update
 /// banner, which has its own, shows.
+///
+/// It reads the model in `layout()`, which AppKit runs again when what it
+/// read changes (D9). The sidebar's root places it by constraints.
 final class SidebarFooterView: NSView {
-  static let inset: CGFloat = 8
-  /// Arc's strip runs from 2 pt after the downloads button to 2 pt before the
-  /// plus.
-  static let switcherGap: CGFloat = 2
-
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
+  private let row = NSStackView()
   private let downloads = DownloadsButtonView()
+  /// The downloads button with its anchor over it.
+  private let downloadsSlot = DownloadsSlot()
   private let switcher: SpaceSwitcherView
-  private let plus = IconMenuButtonView(
+  private let plus = IconButton(
     glyph: .symbol("plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight),
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
-  /// Where the downloads list hangs, to the trailing side of the button.
-  /// While it shows, it's an accessibility element, so that AppKit lists the
-  /// popover in it.
+  /// Where the downloads list hangs, over the button, which can't hold it:
+  /// while it shows, it's an accessibility element, so that AppKit lists the
+  /// popover in it, after the button and before the switcher.
   private let anchor: PopoverAnchorView
   private let line = CALayer()
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
   /// The downloads list, while it shows.
   var popover: NSPopover? { anchor.popover }
-  /// Whether the switcher shows.
-  private var showsSwitcher = false
 
   /// The controls' frames changed, in the footer's coordinates.
   var onControlFrames: ([AnchorControl: CGRect]) -> Void = { _ in }
@@ -63,8 +62,39 @@ final class SidebarFooterView: NSView {
     plus.setAccessibilityIdentifier("clair.footerNew")
     plus.makeMenu = { [weak self] in self?.plusMenu() }
     switcher.isHidden = true
-    // In the order VoiceOver reads them.
-    for view in [downloads, anchor, switcher, plus] { addSubview(view) }
+
+    // The button and its anchor are one place in the row, in the order
+    // VoiceOver reads them.
+    downloadsSlot.onLayout = { [weak self] in self?.reportFrames() }
+    downloadsSlot.addSubview(constrained: downloads)
+    downloadsSlot.addSubview(constrained: anchor)
+    for view in [downloads, anchor] {
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: downloadsSlot.leadingAnchor),
+        view.trailingAnchor.constraint(equalTo: downloadsSlot.trailingAnchor),
+        view.topAnchor.constraint(equalTo: downloadsSlot.topAnchor),
+        view.bottomAnchor.constraint(equalTo: downloadsSlot.bottomAnchor),
+      ])
+    }
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.spacing = Metrics.Footer.switcherGap
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.Footer.inset, bottom: 0, right: Metrics.Footer.inset)
+    // The buttons keep their places while the New Space form hides them.
+    row.detachesHiddenViews = false
+    row.addView(downloadsSlot, in: .leading)
+    row.addView(switcher, in: .center)
+    row.addView(plus, in: .trailing)
+    addSubview(constrained: row)
+    // A strip too long for the sidebar makes the row longer than the
+    // footer, which pushes the plus button out past the sidebar's edge, as
+    // before: the row's end gives way before its margins or its controls.
+    let end = row.trailingAnchor.constraint(equalTo: trailingAnchor)
+    end.priority = .defaultHigh - 10
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor), end, row.topAnchor.constraint(equalTo: topAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
     updateLine()
   }
 
@@ -73,13 +103,13 @@ final class SidebarFooterView: NSView {
 
   override var isFlipped: Bool { true }
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
-  }
+  /// As tall as Arc's band, as wide as the sidebar makes it.
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Metrics.Footer.height) }
 
   // MARK: The model
 
+  /// Shows the model: what AppKit tracks here lays the footer out again when
+  /// it changes.
   private func update() {
     // While the New Space form shows, the footer shows only the Spaces and a
     // dot for the new one, as in Arc.
@@ -89,16 +119,11 @@ final class SidebarFooterView: NSView {
       model.showsSpaces
       ? SpacesLogic.switcherItems(model.spaces.spaces, shown: model.shownSpaceID, includingOne: creating) : []
     switcher.show(creating ? items.map(\.notCurrent) : items, newSpaceDot: creating)
-    let showsSwitcher = !items.isEmpty || (creating && model.showsSpaces)
-    if showsSwitcher != self.showsSwitcher {
-      self.showsSwitcher = showsSwitcher
-      switcher.isHidden = !showsSwitcher
-      needsLayout = true
-    }
+    switcher.isHidden = items.isEmpty && !(creating && model.showsSpaces)
     let isWindowKey = model.isWindowKey
     downloads.progress = model.downloadProgress
     downloads.hasUnseen = model.hasUnseenDownloads
-    for button in [downloads, plus] as [IconButtonView] {
+    for button in [downloads, plus] as [IconButton] {
       button.isWindowKey = isWindowKey
       // Out of sight, of the mouse and of VoiceOver, keeping its place.
       button.isHidden = creating
@@ -154,30 +179,18 @@ final class SidebarFooterView: NSView {
   // MARK: Layout
 
   override func layout() {
+    update()
     super.layout()
-    let size = Metrics.IconButton.regular
-    let top = (bounds.height - size) / 2
-    downloads.frame = onPixels(CGRect(x: Self.inset, y: top, width: size, height: size))
-    anchor.frame = downloads.frame
-    var plusX = bounds.width - Self.inset - size
-    if showsSwitcher {
-      // Between the buttons. A strip too long for that room pushes the plus
-      // button out past the sidebar's edge.
-      let room = CGRect(x: Self.inset + size, y: 0, width: plusX - Self.inset - size, height: bounds.height)
-      let strip = switcher.layOut(in: room, of: self)
-      plusX = max(plusX, strip.maxX + Self.switcherGap)
-    }
-    plus.frame = onPixels(CGRect(x: plusX, y: top, width: size, height: size))
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
     CATransaction.commit()
-    onControlFrames([.downloads: downloads.frame])
   }
 
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
+  /// Tells the sidebar where the downloads button is, once the row has laid
+  /// it out: the row lays its views out after the footer's own `layout()`.
+  private func reportFrames() {
+    onControlFrames([.downloads: downloads.convert(downloads.bounds, to: self)])
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -197,13 +210,24 @@ final class SidebarFooterView: NSView {
   /// The footer's empty space moves the window, as the rest of the sidebar's.
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
-    return hit === self ? nil : hit
+    return [self, row, downloadsSlot].contains { $0 === hit } ? nil : hit
+  }
+}
+
+/// The downloads button's place in the footer's row, with the popover's
+/// anchor over the button. It says when it has laid them out.
+private final class DownloadsSlot: NSView {
+  var onLayout: () -> Void = {}
+
+  override func layout() {
+    super.layout()
+    onLayout()
   }
 }
 
 /// The downloads button, 32 pt as in Arc's footer, with the running
 /// downloads' progress on the glyph's circle and a dot for unseen downloads.
-final class DownloadsButtonView: IconButtonView {
+final class DownloadsButtonView: IconButton {
   private let glyphView: DownloadsGlyph
 
   /// The running downloads' progress, 0 to 1, or nil for no ring.
@@ -264,49 +288,55 @@ private final class DownloadsGlyph: NSView, TintedGlyph {
     pointSize: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
 
   override func draw(_ dirtyRect: NSRect) {
-    guard let context = NSGraphicsContext.current?.cgContext else { return }
-    let scale = window?.backingScaleFactor ?? 2
-    let plain = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)?
-      .withSymbolConfiguration(Self.configuration)
-    if let progress, #available(macOS 26, *),
-      let image = NSImage(systemSymbolName: "arrow.down.circle", variableValue: progress, accessibilityDescription: nil)?
+    let image: NSImage?
+    // The plain symbol, which takes the grey here, and whether the progress
+    // is drawn over its ring.
+    let isPlain: Bool
+    if let progress, #available(macOS 26, *) {
+      // The symbol draws its own ring up to the progress (Variable Draw):
+      // the arrow in the button's grey, the ring in the accent colour.
+      image = NSImage(systemSymbolName: "arrow.down.circle", variableValue: progress, accessibilityDescription: nil)?
         .withSymbolConfiguration(
           Self.configuration.applying(NSImage.SymbolConfiguration(paletteColors: [tint, .controlAccentColor]))
             .applying(NSImage.SymbolConfiguration(variableValueMode: .draw)))
-    {
-      // The symbol draws its own ring up to the progress (Variable Draw):
-      // the arrow in the button's grey, the ring in the accent colour.
-      var rect = SymbolView.frame(of: image, in: bounds, scale: scale)
-      if let symbol = image.cgImage(forProposedRect: &rect, context: nil, hints: [.ctm: AffineTransform(scale: scale)])
-      {
-        context.saveGState()
-        context.translateBy(x: 0, y: rect.maxY + rect.minY)
-        context.scaleBy(x: 1, y: -1)
-        context.draw(symbol, in: rect)
-        context.restoreGState()
-      }
-    } else if let plain {
-      let rect = SymbolView.frame(of: plain, in: bounds, scale: scale)
-      // Upright in this flipped view.
-      context.saveGState()
-      context.translateBy(x: 0, y: rect.maxY + rect.minY)
-      context.scaleBy(x: 1, y: -1)
-      SymbolView.draw(plain, color: tint, in: rect, scale: scale, context: context)
-      context.restoreGState()
-      if let progress {
-        // Variable Draw needs macOS 26, and the symbol has no variable layers
-        // before it, so macOS 15 draws the progress over the ring: 18 pt
-        // across with a stroke of about 1.75 pt.
-        let diameter = Metrics.Footer.glyphSize - 1.75
-        let centre = CGPoint(x: rect.midX, y: rect.midY)
-        let path = NSBezierPath()
-        path.appendArc(
-          withCenter: centre, radius: diameter / 2, startAngle: -90, endAngle: -90 + 360 * progress, clockwise: false)
-        path.lineWidth = 2
-        path.lineCapStyle = .round
-        NSColor.controlAccentColor.setStroke()
-        path.stroke()
-      }
+      isPlain = false
+    } else {
+      image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)?
+        .withSymbolConfiguration(Self.configuration)
+      isPlain = true
+    }
+    guard let image, let context = NSGraphicsContext.current?.cgContext else { return }
+    // In the middle, by its alignment rectangle's width, since a symbol's
+    // size is rounded up to whole points, on whole pixels, half a pixel up.
+    let scale = window?.backingScaleFactor ?? 2
+    func pixel(_ value: CGFloat) -> CGFloat { (value * scale + 0.5).rounded(.down) / scale }
+    let rect = NSRect(
+      x: pixel((bounds.width - image.alignmentRect.width) / 2), y: pixel((bounds.height - image.size.height) / 2),
+      width: image.size.width, height: image.size.height)
+    if isPlain {
+      // The plain symbol in the button's grey, filling its ink on its own
+      // layer so the colour's alpha applies once, as a template's tint does.
+      context.beginTransparencyLayer(auxiliaryInfo: nil)
+      image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      tint.setFill()
+      rect.fill(using: .sourceIn)
+      context.endTransparencyLayer()
+    } else {
+      image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    }
+    if isPlain, let progress {
+      // Variable Draw needs macOS 26, and the symbol has no variable layers
+      // before it, so macOS 15 draws the progress over the ring: 18 pt
+      // across with a stroke of about 1.75 pt.
+      let diameter = Metrics.Footer.glyphSize - 1.75
+      let path = NSBezierPath()
+      path.appendArc(
+        withCenter: CGPoint(x: rect.midX, y: rect.midY), radius: diameter / 2, startAngle: -90,
+        endAngle: -90 + 360 * progress, clockwise: false)
+      path.lineWidth = 2
+      path.lineCapStyle = .round
+      NSColor.controlAccentColor.setStroke()
+      path.stroke()
     }
     if hasUnseen {
       NSColor.controlAccentColor.setFill()

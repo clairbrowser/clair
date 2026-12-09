@@ -110,7 +110,15 @@ final class SidebarRootView: NSView {
       self?.footerFrames = frames
       self?.reportFrames()
     }
-    for view in [top, favorites, pager, footer] as [NSView] { addSubview(view) }
+    for view in [top, favorites, pager] as [NSView] { addSubview(view) }
+    // The footer is laid out by constraints, across the sidebar's bottom
+    // (adopt-idiomatic-appkit-window D7); the other sections set frames
+    // until their phase.
+    addSubview(constrained: footer)
+    NSLayoutConstraint.activate([
+      footer.leadingAnchor.constraint(equalTo: leadingAnchor), footer.trailingAnchor.constraint(equalTo: trailingAnchor),
+      footer.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
     self.top = top
     self.favorites = favorites
     self.pager = pager
@@ -208,7 +216,7 @@ final class SidebarRootView: NSView {
 
   override func layout() {
     super.layout()
-    guard let top, let favorites, let pager, let footer, let topShape else { return }
+    guard let top, let favorites, let pager, let topShape else { return }
     let width = max(0, bounds.width)
     let topHeight = topShape.height(width: width)
     top.frame = onPixels(CGRect(x: 0, y: 0, width: width, height: topHeight))
@@ -247,7 +255,6 @@ final class SidebarRootView: NSView {
           height: UpdateBannerView.height))
       banner.alphaValue = slot.value
     }
-    footer.frame = onPixels(CGRect(x: 0, y: footerTop, width: width, height: Metrics.Footer.height))
     reportFrames()
   }
 

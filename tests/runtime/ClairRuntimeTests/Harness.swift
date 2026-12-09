@@ -218,6 +218,11 @@ final class Browser {
     try Harness.setEnglish()
     ui.launchArguments = try launchArguments() + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
+    // run.sh turns on Clair's layout check, and fails the run when Clair logs
+    // a layout fault (adopt-idiomatic-appkit-window D12).
+    if let check = ProcessInfo.processInfo.environment["CLAIR_LAYOUT_CHECK"] {
+      ui.launchEnvironment["CLAIR_LAYOUT_CHECK"] = check
+    }
     if let feed {
       ui.launchEnvironment["CLAIR_TEST_FEED_URL"] = feed
     }
