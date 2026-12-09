@@ -123,7 +123,7 @@ While an import runs, the import screen SHALL show its progress with no buttons.
 - **THEN** the screen reads "Import Failed" with Continue, and Continue shows the location bar screen
 
 ### Requirement: The location bar screen
-The last screen SHALL be titled "Where do you want the location bar?", with the message "Show the address and the browser's controls in a toolbar above the page, or in the sidebar. You can change this later in Settings.". It SHALL show the Location bar picker of Settings › General (`settings-window`), larger, with the current setting chosen. Choosing one SHALL change the setting at once.
+The last screen SHALL be titled "Where do you want the location bar?", with the message "You can change this later in Settings.". It SHALL show the Location bar picker of Settings › General (`settings-window`), larger, with the current setting chosen. Choosing one SHALL change the setting at once.
 
 #### Scenario: The default
 - **WHEN** a new user reaches the location bar screen
