@@ -1,0 +1,182 @@
+# Spec Delta
+
+## Purpose
+
+Greets a new user on Clair's first run, in a window of its own shown before any browser window: a welcome, an offer to import from their old browser, and the choice of where the location bar goes.
+
+## ADDED Requirements
+
+### Requirement: Onboarding shows on a first run
+Clair SHALL show onboarding when it launches with onboarding unfinished. Onboarding SHALL become unfinished on Chromium's first run of a data folder, and at no other time, so it shows once per data folder and not per profile. A launch that Chromium doesn't treat as a first run, such as one with `--no-first-run`, SHALL NOT make it unfinished.
+
+#### Scenario: A new user
+- **WHEN** Clair launches on a Mac with no Clair data folder
+- **THEN** the onboarding window shows its welcome screen, and no browser window opens
+
+#### Scenario: An existing user after an update
+- **WHEN** a user whose data folder was made by an earlier Clair updates to a version with onboarding and launches it
+- **THEN** their browser windows open as usual and onboarding doesn't show
+
+#### Scenario: A test launch
+- **WHEN** Clair launches with `--no-first-run` and a new data folder
+- **THEN** a browser window opens and onboarding doesn't show
+
+#### Scenario: A second profile
+- **WHEN** a user who finished onboarding adds a profile, deletes their first one and relaunches Clair
+- **THEN** onboarding doesn't show
+
+### Requirement: Only Get Started finishes onboarding
+Onboarding SHALL stay unfinished until the user clicks Get Started on its last screen. Leaving Clair before that, however far the user went, SHALL leave it unfinished, and the next launch SHALL show onboarding again from the welcome screen. What the user did in it before leaving, an import or a location bar choice, SHALL stay done.
+
+#### Scenario: Quitting on the import screen
+- **WHEN** the user quits Clair while onboarding shows its import screen, and launches Clair again
+- **THEN** onboarding shows its welcome screen, and no browser window opens
+
+#### Scenario: Quitting after an import
+- **WHEN** the user imports from Arc in onboarding, quits before Get Started, and launches Clair again
+- **THEN** onboarding shows again, and what the import brought is still in Clair
+
+#### Scenario: Finished
+- **WHEN** the user clicks Get Started, quits Clair and launches it again
+- **THEN** browser windows open as usual and onboarding doesn't show
+
+### Requirement: The onboarding window
+Onboarding SHALL show in one window of its own, centred on the screen, with no title, no close, minimise or zoom button, and a size the user can't change and that stays the same from screen to screen. The window SHALL NOT be a browser window and SHALL show no sidebar, tabs or page.
+
+#### Scenario: No way to close it
+- **WHEN** the onboarding window shows and the user presses Cmd+W
+- **THEN** the window stays open
+
+#### Scenario: From screen to screen
+- **WHEN** the user goes from the welcome screen to the import screen
+- **THEN** the window keeps its size and place
+
+### Requirement: The welcome screen
+The first screen SHALL show Clair's app icon, the welcome word below it, and one button, Next, which Return chooses. Next SHALL show the import screen. Esc SHALL do nothing on this screen.
+
+#### Scenario: Next
+- **WHEN** the welcome screen shows and the user presses Return
+- **THEN** the import screen shows
+
+#### Scenario: Esc
+- **WHEN** the welcome screen shows and the user presses Esc
+- **THEN** the welcome screen stays
+
+### Requirement: The welcome in each language
+The welcome word SHALL be "Welcome" in the language Clair runs in, then in each other language Clair ships, one at a time in a fixed order, each fading into the next, and around again for as long as the screen shows. A language that doesn't translate the word SHALL be left out, so no word shows twice in a round. Each word SHALL be a translation from Clair's catalog, drawn in its own language's letterforms.
+
+#### Scenario: A French system
+- **WHEN** Clair runs in French and the welcome screen shows
+- **THEN** the word is first "Bienvenue", then changes to the word of each other language in turn, and comes back to "Bienvenue"
+
+#### Scenario: A system language Clair doesn't ship
+- **WHEN** the system language is Swedish, so Clair runs in English
+- **THEN** the word is first "Welcome"
+
+#### Scenario: A language without the word
+- **WHEN** Clair ships Polish and the catalog has no Polish for "Welcome"
+- **THEN** the round has no word for Polish, and "Welcome" shows once in it
+
+#### Scenario: Before any translation
+- **WHEN** no shipped language translates "Welcome"
+- **THEN** the word stays "Welcome" and doesn't change
+
+### Requirement: The welcome for assistive settings
+With Reduce Motion on, the welcome word SHALL stay in the language Clair runs in. VoiceOver SHALL read the word in the language Clair runs in, and SHALL NOT announce it again as the word shown changes.
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on, Clair runs in German and the welcome screen shows
+- **THEN** the word stays "Willkommen"
+
+#### Scenario: VoiceOver
+- **WHEN** VoiceOver is on, Clair runs in English and the welcome screen shows French's word
+- **THEN** VoiceOver reads the word as "Welcome" when the user moves to it, and says nothing as the word changes
+
+### Requirement: The import screen
+The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`): each step's title, message, content and default button, and Back where the dialog has it. In place of Cancel, every step with buttons SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing more and show the location bar screen. On the first step, Back SHALL show the welcome screen.
+
+#### Scenario: The first step
+- **WHEN** the import screen shows on a Mac with Arc installed
+- **THEN** it reads "Import from your old browser" with a card for Safari and one for Arc, Skip at the bottom leading corner, and Back then Continue at the bottom trailing corner
+
+#### Scenario: Skip
+- **WHEN** the user clicks Skip on the step that lists Arc's profiles
+- **THEN** nothing is imported and the location bar screen shows
+
+#### Scenario: Back to the welcome
+- **WHEN** the user clicks Back on the import screen's first step
+- **THEN** the welcome screen shows
+
+#### Scenario: A protected source
+- **WHEN** the user chooses Chrome and clicks Continue
+- **THEN** the open panel asking to allow access shows as a sheet on the onboarding window
+
+### Requirement: The end of an import in onboarding
+While an import runs, the import screen SHALL show its progress with no buttons. Its summary SHALL be the import dialog's, "Import Complete" or "Import Failed", with one button, Continue, which Return and Esc choose and which shows the location bar screen.
+
+#### Scenario: An import completes
+- **WHEN** an import from Arc finishes in onboarding
+- **THEN** the screen reads "Import Complete" with its counts and one button, Continue
+
+#### Scenario: A failed import
+- **WHEN** an import in onboarding brings nothing over because it couldn't run
+- **THEN** the screen reads "Import Failed" with Continue, and Continue shows the location bar screen
+
+### Requirement: The location bar screen
+The last screen SHALL be titled "Where do you want the location bar?", with the message "Show the address and the browser's controls in a toolbar above the page, or in the sidebar. You can change this later in Settings.". It SHALL show the Location bar picker of Settings › General (`settings-window`), larger, with the current setting chosen. Choosing one SHALL change the setting at once.
+
+#### Scenario: The default
+- **WHEN** a new user reaches the location bar screen
+- **THEN** the Toolbar and Sidebar drawings show side by side, with Toolbar chosen
+
+#### Scenario: Choosing Sidebar
+- **WHEN** the user clicks the Sidebar drawing
+- **THEN** Sidebar is chosen, and Settings › General would show Sidebar chosen too
+
+### Requirement: The location bar screen's buttons
+The location bar screen's buttons SHALL be Back and Get Started, at the bottom trailing corner, Get Started last and chosen by Return. Back SHALL show the import screen's first step. Esc SHALL do nothing on this screen.
+
+#### Scenario: Back
+- **WHEN** the user clicks Back on the location bar screen
+- **THEN** the import screen shows its first step
+
+#### Scenario: Return
+- **WHEN** the location bar screen shows and the user presses Return
+- **THEN** onboarding finishes as "Get Started" says
+
+### Requirement: Get Started
+Get Started SHALL finish onboarding, close its window and open Clair's first browser window, as a launch with onboarding finished would, with the location bar where the user chose.
+
+#### Scenario: Get Started with Sidebar chosen
+- **WHEN** the user chose Sidebar and clicks Get Started
+- **THEN** the onboarding window closes and a browser window opens with the address in its sidebar and no toolbar
+
+#### Scenario: Get Started after an import
+- **WHEN** the user imported two Spaces with Today tabs from Arc and clicks Get Started
+- **THEN** the browser window that opens has both Spaces, with their pinned tabs and their Today tabs
+
+### Requirement: No browser window while onboarding shows
+While onboarding shows, Clair SHALL open no browser window, whatever asks for one. Menu commands that open a browser window or a page, Settings… and "Import from Another Browser…" SHALL be disabled. Clicking Clair's Dock icon SHALL bring the onboarding window forward. Quit Clair, Hide Clair and About Clair SHALL work as usual.
+
+#### Scenario: New Window
+- **WHEN** onboarding shows and the user opens the File menu
+- **THEN** New Window is disabled, and Cmd+N opens nothing
+
+#### Scenario: The Dock icon
+- **WHEN** onboarding shows behind another app's windows and the user clicks Clair's Dock icon
+- **THEN** the onboarding window comes forward and no browser window opens
+
+#### Scenario: Quit
+- **WHEN** onboarding shows and the user presses Cmd+Q
+- **THEN** Clair quits, and onboarding stays unfinished
+
+### Requirement: No unasked relaunch while onboarding shows
+While onboarding shows, Clair SHALL NOT relaunch to install an update without the user asking for it (`software-updates`). A downloaded update SHALL still install when the user quits.
+
+#### Scenario: An update arrives during an import
+- **WHEN** an update finishes downloading while onboarding shows an import's progress, and the user leaves the Mac idle
+- **THEN** Clair keeps running and the import goes on
+
+#### Scenario: Quitting with an update waiting
+- **WHEN** an update is waiting and the user quits Clair while onboarding shows
+- **THEN** the update installs, and the next launch shows onboarding again
