@@ -602,8 +602,8 @@ enum PinsLogic {
   /// place of Split with Tab (add-split-view, "The split row's menu").
   static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool, inSplit: Bool = false) -> [MenuItem?] {
     joined([
-      canPin ? [pinTab, pinToFavorites] : [],
       [copyLink, duplicate],
+      canPin ? [pinTab, pinToFavorites] : [],
       [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
       (canPin ? [rename] : []) + [mute(isMuted)],
       [
@@ -622,8 +622,8 @@ enum PinsLogic {
   /// place of Split with Tab, and no Edit Pinned Page.
   static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool, inSplit: Bool = false) -> [MenuItem?] {
     joined([
-      [unpinTab, pinToFavorites],
       [copyLink, duplicate],
+      [unpinTab, pinToFavorites],
       [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
       [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
       isOpen ? [closeTab] : [],
@@ -635,13 +635,13 @@ enum PinsLogic {
   /// Separate Tabs in place of Split with Tab, and no Edit Pinned Page.
   static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool, inSplit: Bool = false) -> [MenuItem?] {
     joined([
+      [copyLink, duplicate],
       [
         MenuItem(
           title: String(
             localized: "Remove Favorite", bundle: #bundle,
             comment: "Menu item of a favorite. Removes it from the favorites."), command: .removeFavorite)
       ],
-      [copyLink, duplicate],
       [inSplit ? separateTabs : splitWithTab],
       [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
       isShown ? [closeTab] : [],

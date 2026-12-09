@@ -162,7 +162,7 @@ The sidebar SHALL show the actions of extensions the user has pinned as tiles wi
 - **THEN** the sidebar shows no row for it, and its tile is in the toolbar
 
 ### Requirement: Downloads indicator
-The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
+The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
 
 #### Scenario: Opening a finished download
 - **WHEN** the user opens the downloads list and clicks a finished download
@@ -226,15 +226,34 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 - **THEN** the second window's list shows it too
 
 ### Requirement: New tabs at the top
-Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, a link opened in a new tab, or an extension or page that doesn't ask for a position. Whether it becomes active SHALL follow Chromium, so a link opened in the background stays in the background. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
+Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, a link opened in a new foreground tab, or an extension or page that doesn't ask for a position, except a link opened in the background ("Links opened in the background"). Whether a new tab becomes active SHALL follow Chromium. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
 
 #### Scenario: Command bar tab
 - **WHEN** the user opens a URL from the command bar with Cmd+T
 - **THEN** the new tab is first in the list and active
 
-#### Scenario: Link opened in a new tab
-- **WHEN** the user Cmd-clicks a link in the third tab of five
-- **THEN** the new tab is first in the list, and the third tab stays active
+### Requirement: Links opened in the background
+A link opened in the background, as with Cmd-click, a middle click or Open Link in New Tab, SHALL stay in the background, below the tab it came from and after the rows that directly follow that tab and came from it, or from one of those, as in Arc. A tab, its Peek and its split are one row. From a tab not in the list, as a pinned tab or a favorite, it SHALL go at the top of the list, after the rows there that came from that tab.
+
+#### Scenario: Two links in a row
+- **WHEN** the user Cmd-clicks one link and then another in the third tab of five
+- **THEN** the two new tabs follow the third tab, in the order they were clicked, and the third tab stays active
+
+#### Scenario: Links from a tab opened in the background
+- **WHEN** tab "Root" opened "A" and then "B" in the background, and the user Cmd-clicks a link in "A"
+- **THEN** the new tab is between "A" and "B"
+
+#### Scenario: Another link from the first tab
+- **WHEN** "Root" is followed by "A", the tab "A1" opened from "A", and "B", all opened in the background, and the user Cmd-clicks another link in "Root"
+- **THEN** the new tab follows "B"
+
+#### Scenario: A tab moved away from what it opened
+- **WHEN** the user drags "Root" below its tabs, or drags an unrelated tab between "Root" and them, and Cmd-clicks a link in "Root"
+- **THEN** the new tab directly follows "Root"
+
+#### Scenario: A link from a pinned tab
+- **WHEN** the user Cmd-clicks one link and then another in a pinned tab
+- **THEN** the two new tabs are at the top of the tab list, in the order they were clicked
 
 ### Requirement: Closing, reordering and tab menu
 Hovering a Today tab's row SHALL show a close button, as large as Arc's, which highlights under the pointer. Clicking it, or middle-clicking the row, SHALL close the tab. Tabs SHALL be reorderable by dragging, and draggable between Today, the pinned section and favorites. A row's context menu SHALL offer the items of its kind (Today tab menu, `pinned-tabs`, `favorites`), and opening it SHALL draw no selection ring around the row.
@@ -340,7 +359,7 @@ Right-clicking or Control-clicking the back or forward button SHALL open a nativ
 - **THEN** no menu opens
 
 ### Requirement: Choosing a history entry
-Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab at the top of the tab list and leave the active tab where it is.
+Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab below the active tab, as a link opened in the background ("Links opened in the background"), and leave the active tab where it is.
 
 #### Scenario: Going back two pages
 - **WHEN** the user has visited pages A, B and C in one tab, right-clicks back and chooses A
@@ -348,7 +367,7 @@ Choosing an entry in the history menu SHALL take the tab to that page. Choosing 
 
 #### Scenario: Opening an entry in a new tab
 - **WHEN** the user Cmd-chooses an entry in the back menu
-- **THEN** a new tab opens at the top of the tab list on that page, in the background, and the active tab doesn't navigate
+- **THEN** a new tab opens below the active tab on that page, in the background, and the active tab doesn't navigate
 
 ### Requirement: Pinned extensions wrap to the sidebar's width
 Pinned extensions SHALL be tiles of equal width that fill the row. At most five SHALL fit across, and fewer if a tile would be under 29 points wide. They SHALL take as few rows as that allows and as few columns as those rows allow. A shorter last row SHALL stay at the leading edge with tiles of the same width.
@@ -479,11 +498,11 @@ Below the URL field, the sidebar SHALL show, in this order: the favorites of the
 - **THEN** its row reads "Fruit Co"
 
 ### Requirement: Today tab menu
-A Today tab's context menu SHALL offer, with a divider between each group: Pin Tab and Pin to Favorites; Copy Link and Duplicate; Split with Tab › (`split-view`) and Move to Space › (`spaces`); Rename… and Mute or Unmute; Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
+A Today tab's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Pin Tab and Pin to Favorites; Split with Tab › (`split-view`) and Move to Space › (`spaces`); Rename… and Mute or Unmute; Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
 
 #### Scenario: Today tab's menu
 - **WHEN** there is one Space and the user right-clicks a Today tab's row
-- **THEN** the menu offers Pin Tab, Pin to Favorites, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, a divider, Close Tab and Close Tabs Below
+- **THEN** the menu offers Copy Link, Duplicate, a divider, Pin Tab, Pin to Favorites, a divider, Split with Tab, a divider, Rename…, Mute, a divider, Close Tab and Close Tabs Below
 
 #### Scenario: With another Space
 - **WHEN** there are two Spaces and the user right-clicks a Today tab's row
@@ -491,7 +510,7 @@ A Today tab's context menu SHALL offer, with a divider between each group: Pin T
 
 #### Scenario: Incognito
 - **WHEN** the user right-clicks a tab's row in an incognito window
-- **THEN** the menu starts with Copy Link and Duplicate, with no pin items and no divider before them
+- **THEN** the menu starts with Copy Link and Duplicate, then a divider and Split with Tab, with no pin items
 
 #### Scenario: Close Tabs Below leaves pinned tabs
 - **WHEN** the user chooses Close Tabs Below on the first Today tab of a Space with pinned tabs

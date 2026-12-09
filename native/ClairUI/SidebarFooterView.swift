@@ -43,7 +43,8 @@ final class SidebarFooterView: NSView {
     self.actions = actions
     switcher = SpaceSwitcherView(actions: actions)
     anchor = PopoverAnchorView(
-      edge: .maxX, wants: { [weak model] in model?.isDownloadsListOpen ?? false },
+      // Above the button: the anchor is flipped, so its top is minY.
+      edge: .minY, wants: { [weak model] in model?.isDownloadsListOpen ?? false },
       content: { [weak actions] in DownloadsListViewController(model: model, actions: actions) },
       closed: { [weak model] in model?.isDownloadsListOpen = false })
     super.init(frame: .zero)

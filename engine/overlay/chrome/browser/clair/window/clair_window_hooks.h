@@ -48,6 +48,10 @@ namespace gfx {
 class ImageSkia;
 }  // namespace gfx
 
+namespace tabs {
+class TabInterface;
+}  // namespace tabs
+
 namespace ui {
 class SimpleMenuModel;
 }  // namespace ui
@@ -66,9 +70,12 @@ BrowserWindow* CreateNativeBrowserWindow(BrowserWindowInterface* browser);
 bool IsNativeWindow(const BrowserWindowInterface* browser);
 
 // tab_strip_model.cc: where a native window puts a tab added without a
-// position it must keep, which is the top of its sidebar (D12); or -1, to let
-// Chromium decide. `index`, `transition` and `add_types` are AddTab's.
+// position it must keep, which is the top of its sidebar (D12), or below the
+// tab it came from for a link opened in the background; or -1, to let
+// Chromium decide. `tab`,
+// `index`, `transition` and `add_types` are AddTab's.
 int NewTabIndex(const TabStripModel& model,
+                tabs::TabInterface& tab,
                 int index,
                 ui::PageTransition transition,
                 int add_types);

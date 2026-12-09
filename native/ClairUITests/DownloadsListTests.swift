@@ -112,8 +112,15 @@ struct DownloadsListTests {
     #expect((labels.first as? TextLabel)?.stringValue == "No recent downloads")
     #expect(labels.last?.accessibilityRole() == .button)
     #expect(labels.last?.accessibilityLabel() == "Show All Downloads")
-    #expect(list.contentSize == CGSize(width: 300, height: 73))
-    #expect(controller.preferredContentSize == CGSize(width: 300, height: 73))
+    #expect(list.contentSize == CGSize(width: 240, height: 73))
+    #expect(controller.preferredContentSize == CGSize(width: 240, height: 73))
+  }
+
+  /// 240 pt wide, or as wide as a longer "Show All Downloads" needs.
+  @Test func itGrowsForALongerShowAll() {
+    #expect(DownloadsListView.width(showAllWidth: 120) == 240)
+    #expect(DownloadsListView.width(showAllWidth: 216) == 240)
+    #expect(DownloadsListView.width(showAllWidth: 250.4) == 275)
   }
 
   @Test func itShowsTheNewestEight() {

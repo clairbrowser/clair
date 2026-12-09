@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>links</title>
+<style>
+  body { font: 20px -apple-system, sans-serif; margin: 24px; }
+  a { display: block; padding: 12px; margin: 8px 0; width: 240px; background: #eef; }
+</style>
+<!--
+  Where new tabs go: the page is titled by its name, from the query (root
+  when there is none), and links to three children named after it, so the
+  sidebar's order shows which tab opened which. Root links to A, B and C; A
+  links to A1, A2 and A3.
+-->
+<div id="links"></div>
+<script>
+  const name = location.search.slice(1) || "root";
+  document.title = name;
+  const prefix = name === "root" ? "" : name;
+  const labels = name === "root" ? ["A", "B", "C"] : ["1", "2", "3"];
+  for (const label of labels) {
+    const child = prefix + label;
+    const link = document.createElement("a");
+    link.id = "link-" + label;
+    link.href = "links.html?" + child;
+    link.textContent = child;
+    document.getElementById("links").append(link);
+  }
+</script>

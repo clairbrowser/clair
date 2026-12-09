@@ -14,7 +14,9 @@
 # <dir>/logs. It stops the run once two tests in a row exceed their time
 # allowance: on a Mac whose display services stopped answering XCTest, every
 # test after the first hangs at its start, and each would take its full two
-# minutes.
+# minutes. It also stops the run once xcodebuild has printed nothing for five
+# minutes: after one such hang, the restarted test runner may never reach
+# xcodebuild, which then waits without end.
 #
 # The tests delete Clair's data directory, its preferences and its keychain item
 # for the current user, so this refuses to run anywhere but a hosted runner
@@ -203,28 +205,71 @@ run_tests() {
   return "$status"
 }
 
+# The longest xcodebuild may print nothing, in seconds. A test logs its steps
+# and ends within its two minutes, and collecting a hung test's spindump and
+# restarting the runner took 130 seconds on a hosted runner.
+silence_limit="${CLAIR_RUNTIME_SILENCE_LIMIT:-300}"
+# Whole seconds without a leading zero, which arithmetic would read as octal.
+[[ "$silence_limit" =~ ^[1-9][0-9]{0,5}$ ]] ||
+  die "CLAIR_RUNTIME_SILENCE_LIMIT must be a number of seconds from 1 to 999999, not '$silence_limit'"
+
+# interrupt <pid file>: interrupts the xcodebuild whose PID is in the file,
+# which lets it write the result bundle, with its spindumps. It gets a TERM a
+# minute later if it hasn't ended, and a KILL half a minute after that.
+interrupt() {
+  local pid
+  pid="$(cat "$1")"
+  kill -INT "$pid" 2>/dev/null || true
+  (
+    sleep 60
+    kill -TERM "$pid" 2>/dev/null || exit 0
+    sleep 30
+    kill -KILL "$pid" 2>/dev/null || true
+  ) >/dev/null 2>&1 &
+}
+
+# stop_on_silence <pid file> <stamp file>: interrupts xcodebuild once the stamp
+# file, which stop_on_hangs touches for each line of output, is older than
+# $silence_limit. It ends then, or when the stamp file is gone. bash 3.2's
+# `read -t` can't do this: it reports a timeout as it does the end of the
+# input, and drops the part of a line it had read.
+stop_on_silence() {
+  local pid_file="$1" stamp="$2" changed
+  while sleep 5; do
+    changed="$(stat -f %m "$stamp" 2>/dev/null)" || return 0
+    if (( $(date +%s) - changed >= silence_limit )); then
+      echo "runtime suite: xcodebuild printed nothing for $silence_limit seconds; stopping the run" >&2
+      interrupt "$pid_file"
+      return 0
+    fi
+  done
+}
+
 # stop_on_hangs <pid file>: passes xcodebuild's output through, and interrupts
 # the xcodebuild whose PID is in the file once two tests in a row exceed their
-# time allowance. A test that hangs gets no passed or failed line, and XCTest
-# goes on to the next test, so two in a row means the Mac, not one test. The
-# interrupt lets xcodebuild write the result bundle, with its spindumps; it
-# gets a TERM a minute later if it hasn't ended.
+# time allowance, or once it prints nothing for $silence_limit seconds. A test
+# that hangs gets no passed or failed line, and XCTest goes on to the next
+# test, so two in a row means the Mac, not one test.
 stop_on_hangs() {
-  local pid_file="$1" line hangs=0 pid
+  local pid_file="$1" line hangs=0 stamp="$1.output" watcher
+  : >"$stamp"
+  stop_on_silence "$pid_file" "$stamp" &
+  watcher=$!
   while IFS= read -r line; do
     printf '%s\n' "$line"
+    : >"$stamp"
     case "$line" in
       *"exceeded execution time allowance"*)
         hangs=$((hangs + 1))
         if (( hangs == 2 )); then
           echo "runtime suite: two tests in a row exceeded their time allowance; stopping the run, as every test after them would too" >&2
-          pid="$(cat "$pid_file")"
-          kill -INT "$pid" 2>/dev/null || true
-          (sleep 60; kill -TERM "$pid" 2>/dev/null || true) >/dev/null 2>&1 &
+          interrupt "$pid_file"
         fi ;;
       "Test Case '"*"' passed"* | "Test Case '"*"' failed"*) hangs=0 ;;
     esac
   done
+  rm -f "$stamp"
+  kill "$watcher" 2>/dev/null || true
 }
 
 case "${1-}" in

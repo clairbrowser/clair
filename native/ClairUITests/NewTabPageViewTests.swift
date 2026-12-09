@@ -101,9 +101,9 @@ struct NewTabKeyCapTests {
   @Test func theKeysOfEachRow() {
     #expect(NewTabPageShortcut.all.map { $0.keys.map(\.symbols) } == [
       [["command"], []],
-      [["control"], ["arrow.right.to.line"]],
       [["shift"], ["command"], []],
       [["option"], ["pointer.arrow.rays", "cursorarrow.rays"]],
+      [["shift"], ["pointer.arrow.rays", "cursorarrow.rays"]],
     ])
   }
 
@@ -124,7 +124,7 @@ struct NewTabKeyCapTests {
   /// The caps of the rows line up from the list's trailing edge.
   @Test func theRowsCapsLineUp() {
     let widths = NewTabPageShortcut.all.map { NewTabKeyCap.width(ofKeys: $0.keys.count) }
-    #expect(widths == [48, 48, 74, 48])
+    #expect(widths == [48, 74, 48, 48])
   }
 }
 
@@ -258,9 +258,9 @@ struct NewTabPageViewTests {
     #expect(view.accessibilityRole() == .group)
     let rows = try #require(view.accessibilityChildren() as? [NSView])
     #expect(rows.map { $0.accessibilityLabel() ?? "" } == [
-      "Open Location Bar", "Switch to a Recent Tab", "Copy Page URL", "Open Link in Split View",
+      "Open Location Bar", "Copy Page URL", "Open Link in Split View", "Open Link in Peek",
     ])
-    #expect(rows.map { $0.accessibilityValue() as? String ?? "" } == ["⌘ L", "⌃ Tab", "⇧ ⌘ C", "⌥ Click"])
+    #expect(rows.map { $0.accessibilityValue() as? String ?? "" } == ["⌘ L", "⇧ ⌘ C", "⌥ Click", "⇧ Click"])
     #expect(rows.allSatisfy { $0.isAccessibilityElement() && $0.accessibilityRole() == .staticText })
   }
 

@@ -21,6 +21,7 @@
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
+#import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -139,6 +140,7 @@ bool IsNativeWindow(const BrowserWindowInterface* browser) {
 }
 
 int NewTabIndex(const TabStripModel& model,
+                tabs::TabInterface& tab,
                 int index,
                 ui::PageTransition transition,
                 int add_types) {
@@ -149,9 +151,17 @@ int NewTabIndex(const TabStripModel& model,
   const bool forced = add_types & AddTabTypes::ADD_FORCE_INDEX;
   const bool link = ui::PageTransitionTypeIncludingQualifiersIs(
       transition, ui::PAGE_TRANSITION_LINK);
-  // A link without a forced position, or any tab with none, goes to the top.
-  // Session restore and Reopen Closed Tab insert at their old positions and
-  // don't come through here.
+  // A link opened in the background, as with Cmd-click, follows the tab it
+  // was opened from, the active one, in the sidebar (ClairSpaceTabs); its
+  // place in the strip means nothing to the user.
+  if (link && !forced && !(add_types & AddTabTypes::ADD_ACTIVE)) {
+    ClairSpaceTabs::MarkOpenedInBackground(tab.GetContents(),
+                                           model.GetActiveTab());
+    return model.count();
+  }
+  // Any other link without a forced position, or any tab with none, goes to
+  // the top. Session restore and Reopen Closed Tab insert at their old
+  // positions and don't come through here.
   if ((link && !forced) || index < 0) {
     return 0;
   }

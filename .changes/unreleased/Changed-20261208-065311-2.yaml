@@ -1,0 +1,3 @@
+kind: Changed
+body: A link opened in the background, such as with Cmd-click, now opens below the tab it came from, after the tabs that tab opened before, as in Arc, rather than at the top of the tab list.
+time: 2026-12-08T06:53:11.000000-05:00

@@ -894,36 +894,13 @@ final class TabListTests: NativeWindowTestCase {
     let selected = await Harness.wait(for: 15) { try await browser.visibility(of: tabs[2]) == "visible" }
     XCTAssertTrue(selected, "Clicking a row didn't select its tab")
 
-    // A link Cmd-clicked in that tab opens at the top, in the background.
-    try await tabs[2].navigate(to: url("link.html"))
-    // A real click: Chromium opens a scripted click's background tab in the
-    // foreground, so a page can't open tabs behind the user.
-    let center =
-      try await tabs[2].evaluate(
-        "(() => { const r = document.getElementById('link').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"
-      ) as? [Double] ?? [0, 0]
-    for type in ["mousePressed", "mouseReleased"] {
-      // Modifier 4 is Meta, the Command key.
-      try await tabs[2].send(
-        "Input.dispatchMouseEvent",
-        ["type": type, "x": center[0], "y": center[1], "button": "left", "clickCount": 1, "modifiers": 4])
-    }
-    let opened = await browser.waitForTabs { $0.count == count + 1 }
-    try require(opened, "The Cmd-clicked link opened no tab")
-    let linked = try await browser.pageTargets().first { $0.url.hasSuffix("?linked") }
-    let rowsNow = browser.tabRows
-    XCTAssertEqual(rowsNow.first?.label, "Clair runtime test page", "The new tab isn't first")
-    XCTAssertNotNil(linked, "No tab shows the linked page")
-    let stillActive = try await browser.visibility(of: tabs[2])
-    XCTAssertEqual(stillActive, "visible", "The link's tab didn't stay active")
-
     // Closing with the row's button.
     let row = browser.tabRows[1]
     row.hover()
     let close = browser.element("clair.tabClose", in: row)
     try require(close.waitForExistence(timeout: 10), "Hovering a row shows no close button")
     close.click()
-    let closed = await browser.waitForTabs { $0.count == count }
+    let closed = await browser.waitForTabs { $0.count == count - 1 }
     XCTAssertTrue(closed, "The close button didn't close the tab")
 
     // Dragging the third row above the first makes it tab 1.
@@ -936,6 +913,64 @@ final class TabListTests: NativeWindowTestCase {
     let first = browser.tabRows.first
     let isFirstSelected = await Harness.wait(for: 15) { first?.isSelected == true }
     XCTAssertTrue(isFirstSelected, "Cmd+1 didn't select the tab dragged to the top")
+  }
+
+  /// sidebar, "Links opened in the background": a link Cmd-clicked in a tab
+  /// opens below it, after the tabs opened from it before and those opened
+  /// from them, in the order they were clicked, and the tab stays active.
+  /// `links.html?<name>` is titled by its name and links to its children.
+  func testLinksOpenedInTheBackgroundFollowTheirTab() async throws {
+    let browser = try await startBrowser()
+    var tabs: [DevToolsSession] = []
+    for index in 1...2 {
+      tabs.append(try await browser.open(url("index.html?\(index)")))
+    }
+    let root = try await browser.open(url("links.html"))
+    defer {
+      tabs.forEach { $0.close() }
+      root.close()
+    }
+    browser.ui.activate()
+    let listed = await browser.waitForTabs { $0.first == "root" && $0.count >= 3 }
+    try require(listed, "The page of links isn't first: \(browser.tabTitles)")
+    try await select("root", root, in: browser)
+    let others = Array(browser.tabTitles.dropFirst())
+
+    // Real clicks, with CDP's modifier bits (4 is Meta, the Command key):
+    // Chromium opens a scripted click's background tab in the foreground.
+    try await root.click("link-A", modifiers: 4)
+    try await root.click("link-B", modifiers: 4)
+    try await expectTabs(["root", "A", "B"] + others, in: browser, "Two links from root")
+    let stillActive = try await browser.visibility(of: root)
+    XCTAssertEqual(stillActive, "visible", "The links' tab didn't stay active")
+
+    // A tab opened in the background opens its own below it, before B.
+    let a = try await browser.session(endingWith: "?A")
+    defer { a.close() }
+    try await select("A", a, in: browser)
+    try await a.click("link-1", modifiers: 4)
+    try await expectTabs(["root", "A", "A1", "B"] + others, in: browser, "A link from A")
+
+    // Root's next one follows all of them.
+    try await select("root", root, in: browser)
+    try await root.click("link-C", modifiers: 4)
+    try await expectTabs(["root", "A", "A1", "B", "C"] + others, in: browser, "Another link from root")
+  }
+
+  /// Clicks the row titled `title` and waits for its page to show.
+  private func select(_ title: String, _ page: DevToolsSession, in browser: Browser) async throws {
+    let listed = await browser.waitForTabs { $0.contains(title) }
+    try require(listed, "No row is titled \(title): \(browser.tabTitles)")
+    try XCTUnwrap(browser.tabRow(title)).click()
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: page) == "visible" }
+    try require(shown, "Clicking the row \(title) didn't select its tab")
+  }
+
+  private func expectTabs(
+    _ titles: [String], in browser: Browser, _ step: String
+  ) async throws {
+    let matched = await browser.waitForTabs { $0 == titles }
+    try require(matched, "\(step): the rows are \(browser.tabTitles), not \(titles)")
   }
 }
 

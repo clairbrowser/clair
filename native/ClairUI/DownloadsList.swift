@@ -119,9 +119,10 @@ final class DownloadsListViewController: NSViewController {
 }
 
 /// The list: the rows, or a line saying there are none, a line, and "Show
-/// All Downloads", 12 pt in from each side of a 300 pt content.
+/// All Downloads", 12 pt in from each side of a content 240 pt wide, or
+/// wider when a translation of "Show All Downloads" needs more.
 final class DownloadsListView: NSView {
-  static let width: CGFloat = 300
+  static let minimumWidth: CGFloat = 240
   static let padding: CGFloat = 12
   static let spacing: CGFloat = 8
 
@@ -143,12 +144,12 @@ final class DownloadsListView: NSView {
 
   /// Runs when the content's height changes, for the popover.
   var onSizeChange: (CGSize) -> Void = { _ in }
-  private(set) var contentSize = CGSize(width: DownloadsListView.width, height: 0)
+  private(set) var contentSize = CGSize(width: DownloadsListView.minimumWidth, height: 0)
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
-    super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: 0))
+    super.init(frame: NSRect(x: 0, y: 0, width: Self.minimumWidth, height: 0))
     stack.orientation = .vertical
     stack.alignment = .leading
     stack.spacing = Self.spacing
@@ -218,16 +219,25 @@ final class DownloadsListView: NSView {
     return row
   }
 
+  /// The list's width: the minimum, or what "Show All Downloads" needs with
+  /// the padding, whichever is wider.
+  var width: CGFloat { Self.width(showAllWidth: showAll.intrinsicContentSize.width) }
+
+  static func width(showAllWidth: CGFloat) -> CGFloat {
+    max(minimumWidth, (showAllWidth + 2 * padding).rounded(.up))
+  }
+
   /// The height the stack takes at the list's width, and the popover's size
   /// from it, set only when it changed: each set can start the popover's
   /// resize.
   private func updateSize() {
-    if frame.width != Self.width { setFrameSize(NSSize(width: Self.width, height: frame.height)) }
+    let width = self.width
+    if frame.width != width { setFrameSize(NSSize(width: width, height: frame.height)) }
     // Twice: a status that wraps learns its width in the first pass, and its
     // height from it in the second.
     layoutSubtreeIfNeeded()
     layoutSubtreeIfNeeded()
-    let size = CGSize(width: Self.width, height: stack.frame.height + 2 * Self.padding)
+    let size = CGSize(width: width, height: stack.frame.height + 2 * Self.padding)
     guard size != contentSize else { return }
     contentSize = size
     onSizeChange(size)

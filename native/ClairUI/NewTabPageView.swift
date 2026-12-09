@@ -6,7 +6,7 @@ import AppKit
 import ClairHost
 
 /// A key in a new tab page key cap (add-new-tab-page-shortcuts D5): an SF
-/// Symbol for a modifier, Tab and the click, the mark itself for a letter.
+/// Symbol for a modifier and the click, the mark itself for a letter.
 /// `text` is what VoiceOver reads.
 struct NewTabPageKey: Equatable {
   let text: String
@@ -20,17 +20,8 @@ struct NewTabPageKey: Equatable {
   }
 
   static let command = NewTabPageKey("⌘", symbols: ["command"])
-  static let control = NewTabPageKey("⌃", symbols: ["control"])
   static let shift = NewTabPageKey("⇧", symbols: ["shift"])
   static let option = NewTabPageKey("⌥", symbols: ["option"])
-
-  static var tab: NewTabPageKey {
-    NewTabPageKey(
-      String(
-        localized: "Tab", bundle: #bundle,
-        comment: "The Tab key's name, as keyboards label it, which VoiceOver reads on the new tab page: Control Tab."),
-      symbols: ["arrow.right.to.line"])
-  }
 
   /// `pointer.arrow.rays` is new in macOS 26; macOS 15 draws
   /// `cursorarrow.rays`.
@@ -38,7 +29,9 @@ struct NewTabPageKey: Equatable {
     NewTabPageKey(
       String(
         localized: "Click", bundle: #bundle,
-        comment: "A mouse click, which VoiceOver reads on the new tab page after the Option key: Option-click a link."),
+        comment:
+          "A mouse click, which VoiceOver reads on the new tab page after a modifier key: Option-click or Shift-click a link."
+      ),
       symbols: ["pointer.arrow.rays", "cursorarrow.rays"])
   }
 
@@ -62,11 +55,6 @@ struct NewTabPageShortcut: Equatable {
       NewTabPageShortcut(label: MainMenuTitles.focusLocationTitle, keys: [.command, .letter("L")]),
       NewTabPageShortcut(
         label: String(
-          localized: "Switch to a Recent Tab", bundle: #bundle,
-          comment: "New tab page: what Control-Tab does, which opens the switcher of recently used tabs."),
-        keys: [.control, .tab]),
-      NewTabPageShortcut(
-        label: String(
           localized: "Copy Page URL", bundle: #bundle,
           comment: "New tab page: what Shift-Command-C does, which copies the page's address."),
         keys: [.shift, .command, .letter("C")]),
@@ -75,6 +63,11 @@ struct NewTabPageShortcut: Equatable {
           localized: "Open Link in Split View", bundle: #bundle,
           comment: "New tab page: what Option-clicking a link does, which opens it beside the page in a split view."),
         keys: [.option, .click]),
+      NewTabPageShortcut(
+        label: String(
+          localized: "Open Link in Peek", bundle: #bundle,
+          comment: "New tab page: what Shift-clicking a link does, which opens it in a Peek, a preview over the page."),
+        keys: [.shift, .click]),
     ]
   }
 }

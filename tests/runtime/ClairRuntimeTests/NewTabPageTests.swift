@@ -11,8 +11,10 @@ import XCTest
 /// which show only in regular windows and only while the tab is on it.
 @MainActor
 final class NewTabPageTests: NativeWindowTestCase {
-  static let labels = ["Open Location Bar", "Switch to a Recent Tab", "Copy Page URL", "Open Link in Split View"]
-  static let keys = ["⌘ L", "⌃ Tab", "⇧ ⌘ C", "⌥ Click"]
+  static let labels = [
+    "Open Location Bar", "Copy Page URL", "Open Link in Split View", "Open Link in Peek",
+  ]
+  static let keys = ["⌘ L", "⇧ ⌘ C", "⌥ Click", "⇧ Click"]
 
   /// The windows with a sidebar.
   func nativeWindows(_ browser: Browser) -> XCUIElementQuery {

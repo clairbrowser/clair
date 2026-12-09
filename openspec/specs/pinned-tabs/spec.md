@@ -165,7 +165,7 @@ A pinned tab's menu SHALL offer Edit Pinned Page › with "Back to Pinned URL", 
 - **THEN** Edit Pinned Page › Back to Pinned URL is disabled
 
 ### Requirement: Pinned tab menu
-A pinned tab's context menu SHALL offer, with a divider between each group: Unpin Tab and Pin to Favorites; Copy Link and Duplicate; Split with Tab › (`split-view`) and Move to Space (with more than one Space); Rename…, Mute or Unmute, and Edit Pinned Page ›; Close Tab while its page is open. It SHALL offer no Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
+A pinned tab's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Unpin Tab and Pin to Favorites; Split with Tab › (`split-view`) and Move to Space (with more than one Space); Rename…, Mute or Unmute, and Edit Pinned Page ›; Close Tab while its page is open. It SHALL offer no Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
 
 #### Scenario: Copy Link on a closed pinned tab
 - **WHEN** the pinned tab "Mail" has no open page and the user chooses Copy Link
@@ -177,7 +177,7 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Unpi
 
 #### Scenario: The menu's items
 - **WHEN** there is one Space and the user right-clicks the pinned tab "Mail", whose page is open
-- **THEN** the menu offers Unpin Tab, Pin to Favorites, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
+- **THEN** the menu offers Copy Link, Duplicate, a divider, Unpin Tab, Pin to Favorites, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
 
 #### Scenario: The menu's last items
 - **WHEN** the user right-clicks a pinned tab whose page is open

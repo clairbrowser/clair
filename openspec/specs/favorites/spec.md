@@ -107,11 +107,11 @@ While the window shows a favorite's page, Cmd+W and Close Tab in its menu SHALL 
 - **THEN** "Mail" keeps its tile, its page is closed, and "News" is active
 
 ### Requirement: Favorite menu
-A favorite's context menu SHALL offer, with a divider between each group: Remove Favorite; Copy Link and Duplicate; Split with Tab › (`split-view`); Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Close Tab while its page is shown. Hovering a tile SHALL show no button.
+A favorite's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Remove Favorite; Split with Tab › (`split-view`); Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Close Tab while its page is shown. Hovering a tile SHALL show no button.
 
 #### Scenario: The shown favorite's menu
 - **WHEN** the window shows "Mail" and the user right-clicks its tile
-- **THEN** the menu offers Remove Favorite, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
+- **THEN** the menu offers Copy Link, Duplicate, a divider, Remove Favorite, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
 
 #### Scenario: A favorite that isn't shown
 - **WHEN** the window shows another tab and the user right-clicks the tile of "Mail"
