@@ -11,7 +11,7 @@ A pane too narrow for its header SHALL leave out more than `page-toolbar` does. 
 
 #### Scenario: Widening again
 - **WHEN** the user then widens the window
-- **THEN** the trailing pane's header gets its buttons back as they fit, × first, then its host, cut short until it has room, and last the controls `page-toolbar` leaves out
+- **THEN** the trailing pane's header gets its buttons back as they fit, × first and the one nearest the host last; only once all of them are back does its host return, cut short until it has room; and last come the controls `page-toolbar` leaves out
 
 ## MODIFIED Requirements
 
