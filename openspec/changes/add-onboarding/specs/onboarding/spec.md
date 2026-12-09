@@ -104,7 +104,7 @@ With Reduce Motion on, the welcome word SHALL stay in the language Clair runs in
 - **THEN** VoiceOver reads the word as "Welcome" when the user moves to it, and says nothing as the word changes
 
 ### Requirement: The import screen
-The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`): each step's title, message, content and default button, and Back on the steps where the dialog has it, which returns to the import's previous step. No screen of onboarding SHALL have a button that returns to an earlier screen. In place of Cancel, every step with buttons SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing more and show the location bar screen.
+The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`). Each step before the import runs SHALL have the dialog's title, message, content and default button, and Back where the dialog has it, which returns to the import's previous step. No screen of onboarding SHALL have a button that returns to an earlier screen. In place of Cancel, each of those steps SHALL have Skip at the bottom leading corner, which Esc chooses. The progress and the summary follow "The end of an import in onboarding". Skip SHALL import nothing more and show the location bar screen.
 
 #### Scenario: The first step
 - **WHEN** the import screen shows on a Mac with Arc installed
@@ -123,7 +123,7 @@ The second screen SHALL show the import's steps as the import dialog shows them 
 - **THEN** the open panel asking to allow access shows as a sheet on the onboarding window
 
 ### Requirement: The end of an import in onboarding
-While an import runs, the import screen SHALL show its progress with no buttons. Its summary SHALL be the import dialog's, "Import Complete" or "Import Failed", with one button, Continue, which Return and Esc choose and which shows the location bar screen.
+While an import runs, the import screen SHALL show its progress with no buttons. Its summary SHALL be the import dialog's, "Import Complete" or "Import Failed", with one button, Continue, in place of the dialog's Done and with no Skip, which Return and Esc choose and which shows the location bar screen.
 
 #### Scenario: An import completes
 - **WHEN** an import from Arc finishes in onboarding

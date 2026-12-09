@@ -65,7 +65,9 @@ A link another app sends while onboarding shows asks for a browser window as any
 
 ### D5. Today tabs wait in Local State
 
-`ClairImport::WriteToday` with no window group and onboarding unfinished stores the plan's Today tabs, per profile and Space, in a Local State list beside D1's preference, and counts them in the summary as imported. Before storing, each item passes the checks `WriteTodayIn` makes now: a tab's URL, and both of a split's, must be openable (`IsOpenableURL`), and a split has two panes. One that fails is skipped in the summary with the reason it gets today (`invalidURL`) and isn't stored or counted, so the summary never counts a tab the first window won't show. Splits keep their panes and ratio. When the first window group opens, the overlay writes them through the code that writes Today tabs now (`WriteTodayIn`), then clears the list.
+`ClairImport::WriteToday` with no window group and onboarding unfinished stores the plan's Today tabs, per profile and Space, in a Local State list beside D1's preference, and counts them in the summary as imported. Before storing, each item passes the checks `WriteTodayIn` makes now: a tab's URL, and both of a split's, must be openable (`IsOpenableURL`), and a split has two panes. One that fails is skipped in the summary with the reason it gets today (`invalidURL`) and isn't stored or counted, so the summary never counts a tab the first window won't show. Splits keep their panes and ratio. When the first window group opens, the overlay writes them, profile by profile, through the code that writes Today tabs now (`EnsureMember`, then `WriteTodayIn`). A tab leaves the list only once it's written. If a profile's member can't be made, as when the profile fails to load, that profile's tabs stay in the list and the overlay tries again the next time a window group gets a member for that profile, in this launch or a later one. A tab is dropped unwritten only when its profile or Space no longer exists.
+
+The summary keeps one count of Today tabs: a kept tab counts as imported. A separate "waiting" count would describe the engine's state at a moment when the user can't see any tab yet, and with the retry above a counted tab does appear unless the user deletes its profile or Space first.
 
 Storing skips a tab or split the list already holds for the same Space, so importing twice before a window opens keeps one copy; the duplicate counts as already in Clair, as "Importing again" does for tabs in a window.
 
@@ -127,6 +129,7 @@ The other screens' text is looked up the usual way. `scripts/check-localization.
 - [A crash between the `First Run` file being written and the preference being set leaves a new user without onboarding] → the overlay sets the preference at the same point of startup where the first run is determined, before any window work. What remains is a crash inside that step, which is accepted.
 - [The engine key changes, so every push restarts the 20-minute patch check until the engine is published] → the engine work lands first and is built before the `ClairUI` work is pushed (tasks.md).
 - [Held Today tabs for a profile the user deletes before the first window opens] → the overlay drops a held tab whose profile or Space no longer exists when it writes them.
+- [A profile fails to load when the first window opens, after the summary counted its Today tabs] → they stay in the list and are written when a window next opens for that profile (D5).
 
 ## Migration Plan
 
