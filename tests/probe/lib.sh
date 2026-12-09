@@ -74,41 +74,63 @@ build_tools() {
   done
 }
 
-# Keeps a copy of Clair's preferences in the file `$1` while a script changes
-# them, for put_back_preferences, which puts it back and removes it. A copy
-# marked as in use (`$1.unfinished`, with when its run started) was left by a
-# run that didn't finish and holds the preferences from before it: it's kept,
-# and put back at the end. A copy without the mark, from before the mark
-# existed or from a run stopped before it marked it, came from a run that
-# can't be told: it's set aside, never put back, and the current preferences
-# are saved.
-save_preferences() {
-  local copy="$1" mark="$1.unfinished" aside
-  if [[ -f "$mark" && -f "$copy" ]] && plutil -lint -s "$copy"; then
-    echo "$(basename "$0"): a run that started $(cat "$mark") didn't finish; Clair's preferences from before it, in $copy, are put back at the end" >&2
-    return 0
-  fi
-  if [[ -f "$copy" ]]; then
-    aside="$copy.$(date '+%Y%m%d-%H%M%S')"
-    mv "$copy" "$aside"
-    echo "$(basename "$0"): kept Clair's current preferences; $aside, a copy from a run that can't be told, isn't put back" >&2
-  fi
-  rm -f "$mark"
-  defaults export "$clair_id" "$copy" || die "couldn't save Clair's preferences"
-  plutil -lint -s "$copy" || die "couldn't save Clair's preferences"
-  date '+%Y-%m-%d %H:%M:%S' >"$mark"
+
+# --- Clair's preferences -------------------------------------------------------------
+# The test copy shares the owner's Clair's preferences domain, which is one per
+# user whatever the checkout or work directory. So the lock that lets one
+# script at a time change it, and the copy of it a run puts back at its end,
+# are one per user too.
+preferences_dir="$HOME/Library/Caches/clair-probe"
+preferences_copy="$preferences_dir/preferences.plist"
+preferences_lock="$preferences_dir/preferences.lock"
+
+# Runs the calling script again, with its arguments `$@`, holding the lock on
+# Clair's preferences until it ends however it ends, and exits with its
+# status; in that run, and in the scripts it runs, it returns at once. Every
+# script that changes the preferences calls it before changing any.
+hold_preferences() {
+  [[ -z "${CLAIR_PROBE_HOLDS_PREFERENCES-}" ]] || return 0
+  mkdir -p "$preferences_dir"
+  local status=0
+  CLAIR_PROBE_HOLDS_PREFERENCES=1 lockf -k -s -t 0 "$preferences_lock" "$probe_dir/$(basename "$0")" "$@" ||
+    status=$?
+  ((status != 75)) || die "another probe script is changing Clair's preferences; wait for it to end"
+  exit "$status"
 }
 
-# Puts back the preferences save_preferences kept in `$1`, and removes the
-# copy and its mark; if they can't be put back, both stay for the next run.
+# Keeps a copy of Clair's preferences for put_back_preferences, which puts it
+# back at the run's end and removes it. A copy still there was left by a run
+# that didn't finish. It holds the preferences from before that run, but
+# Clair may have been used since, so only the owner can tell whether to put
+# it back: the run stops and says how (preferences.sh).
+save_preferences() {
+  if [[ -f "$preferences_copy" ]]; then
+    die "a run that started $(cat "$preferences_copy.started" 2>/dev/null || echo "at a time not recorded") didn't finish, \
+and its copy of Clair's preferences from before it is in $preferences_copy. If Clair's preferences weren't \
+changed by hand since, put the copy back with tests/probe/preferences.sh restore; to keep the preferences as they \
+are, set it aside with tests/probe/preferences.sh discard. Then run this again."
+  fi
+  mkdir -p "$preferences_dir"
+  # Written whole, then moved into place, so a copy is never half there.
+  defaults export "$clair_id" "$preferences_copy.new" || die "couldn't save Clair's preferences"
+  plutil -lint -s "$preferences_copy.new" || die "couldn't save Clair's preferences"
+  date '+%Y-%m-%d %H:%M:%S' >"$preferences_copy.started"
+  mv "$preferences_copy.new" "$preferences_copy"
+}
+
+# Puts back the preferences save_preferences kept, and removes the copy; if
+# they can't be put back, the copy stays, and the next run stops on it.
 put_back_preferences() {
-  local copy="$1"
-  plutil -lint -s "$copy" || return 0
+  [[ -f "$preferences_copy" ]] || return 0
+  if ! plutil -lint -s "$preferences_copy"; then
+    echo "$(basename "$0"): $preferences_copy doesn't read; Clair's preferences weren't put back" >&2
+    return 0
+  fi
   # import adds to what's there, so the domain is emptied first.
   defaults delete "$clair_id" >/dev/null 2>&1 || true
-  if defaults import "$clair_id" "$copy"; then
-    rm -f "$copy" "$copy.unfinished"
+  if defaults import "$clair_id" "$preferences_copy"; then
+    rm -f "$preferences_copy" "$preferences_copy.started"
   else
-    echo "$(basename "$0"): Clair's preferences are saved in $copy" >&2
+    echo "$(basename "$0"): Clair's preferences are saved in $preferences_copy" >&2
   fi
 }

@@ -390,19 +390,13 @@ if [[ -n "$groups" ]]; then
 fi
 
 mkdir -p "$out"
-# One run at a time: a second would save the first's test preferences as the
-# owner's. lockf holds the lock until this script ends, however it ends.
-if [[ -z "${CLAIR_COMPARE_LOCKED-}" ]]; then
-  status=0
-  CLAIR_COMPARE_LOCKED=1 lockf -k -s -t 0 "$out/lock" "$probe_dir/compare.sh" ${arguments[@]+"${arguments[@]}"} || status=$?
-  ((status != 75)) || die "another compare.sh runs"
-  exit "$status"
-fi
+# One script at a time changes Clair's preferences: a second would save the
+# first's test settings as the owner's (lib.sh).
+hold_preferences ${arguments[@]+"${arguments[@]}"}
 build_tools
 
 # --- preferences and sound ---------------------------------------------------------
-saved="$out/defaults.plist"
-save_preferences "$saved"
+save_preferences
 dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
 set_dark() {
   osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"
@@ -415,7 +409,7 @@ put_back() {
   "$probe_dir/probe.sh" stop || true
   quit_test_clair
   "$probe_dir/serve.sh" stop || true
-  put_back_preferences "$saved"
+  put_back_preferences
   osascript -e "set volume output muted $muted" || true
   set_dark "$dark" || true
 }

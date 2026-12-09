@@ -27,6 +27,9 @@
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# It changes Clair's preferences: one script at a time (lib.sh). Run by
+# compare.sh or resize-walk.sh, it's under their lock already.
+hold_preferences "$@"
 
 port="" app="" urls=() flags=() envs=(--env CLAIR_LAYOUT_CHECK=1) keep="" languages="en" locale="en_US" double=NO
 while (($# > 0)); do

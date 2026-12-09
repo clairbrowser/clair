@@ -259,14 +259,6 @@ three quarters, `--keep-base` about half that. `--keep-base` reuses a mode's
 base captures only when a run finished that mode in the script's current
 capture format (`capture_format`), and captures it again otherwise; bump the
 format when a change to the captures would make older ones compare falsely.
-`compare.sh` and `resize-walk.sh` each keep a copy of Clair's preferences
-while they run, marked as in use (`defaults.plist.unfinished`), and put it
-back and remove both at the end (`save_preferences` in `lib.sh`). A marked
-copy left by a run that didn't finish is kept and put back by the next run,
-rather than replaced by the preferences the unfinished run changed. A copy
-without the mark, as `compare.sh` left after every run before the mark
-existed, is set aside as `defaults.plist.<time>` and never put back: the
-current preferences are saved instead.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.
@@ -387,6 +379,34 @@ current preferences are saved instead.
 - **Sound** goes to no device (`--disable-audio-output`): a real one makes
   macOS ask whether Clair may use the microphone, for each new build. A tab
   that never showed loads no sound, so the state shows it once.
+
+## Clair's preferences
+
+The test copy shares the owner's Clair's preferences, one domain per user
+whatever the checkout or work directory. So the scripts that change them
+(`compare.sh`, `resize-walk.sh`, `sidebar-state.sh`, `launch-clair.sh` and
+`preferences.sh`) take one lock, `~/Library/Caches/clair-probe/preferences.lock`,
+for as long as they run; a second one started meanwhile stops at once,
+saying another changes them. A script run by one that holds the lock runs
+under it.
+
+`compare.sh` and `resize-walk.sh` save Clair's preferences as they start, in
+`~/Library/Caches/clair-probe/preferences.plist`, and put them back and
+remove the copy as they end. A copy still there was left by a run that
+didn't finish. It holds the preferences from before that run, but Clair may
+have been used since, so the next run stops on it until the owner decides,
+with `preferences.sh`:
+
+```
+tests/probe/preferences.sh status     # is a copy waiting, from which run
+tests/probe/preferences.sh restore    # put it back over the preferences as they are
+tests/probe/preferences.sh discard    # keep the preferences; set the copy aside
+```
+
+Restore when nothing was changed in Clair by hand since the run stopped, so
+the preferences still hold its test settings; otherwise discard, and set the
+test settings right by hand. A discarded copy stays beside the lock as
+`preferences.plist.discarded-<time>`.
 
 ## Traps
 

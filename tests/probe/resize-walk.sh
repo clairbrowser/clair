@@ -38,6 +38,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest"
+arguments=("$@")
 app="" states="$all_states" steps=6
 while (($# > 0)); do
   case "$1" in
@@ -56,18 +57,20 @@ for state in $states; do
   [[ " $all_states " == *" $state "* ]] || die "no state named $state; see --list"
 done
 
+# One script at a time changes Clair's preferences: a second would save the
+# first's test settings as the owner's (lib.sh).
+hold_preferences ${arguments[@]+"${arguments[@]}"}
 out="$work/resize-walk"
 mkdir -p "$out"
 build_tools
 
 # --- preferences -------------------------------------------------------------------
-saved="$out/defaults.plist"
-save_preferences "$saved"
+save_preferences
 put_back() {
   "$probe_dir/probe.sh" stop >/dev/null 2>&1 || true
   quit_test_clair
   "$probe_dir/serve.sh" stop >/dev/null 2>&1 || true
-  put_back_preferences "$saved"
+  put_back_preferences
 }
 trap put_back EXIT
 
@@ -75,7 +78,7 @@ probe() { "$probe_dir/probe.sh" send "$@"; }
 click() { "$probe_dir/click-element.sh" "$@"; }
 
 # --- launching ---------------------------------------------------------------------
-launched_width="" launches=0
+launched_width="" launched_pid=""
 # Launches Clair in sidebar-state.sh's state with the sidebar `$1` points wide.
 launch() {
   local options=(--width "$1")
@@ -85,8 +88,11 @@ launch() {
   # The packaged copy, for the next launch.
   [[ -n "$app" ]] || app="$(test_clair)"
   launched_width="$1"
-  # Each launch's log must show that Clair's layout check runs.
-  launches=$((launches + 1))
+  # The log must show the layout check running in the Clair this launch
+  # leaves running: sidebar-state.sh starts Clair twice, and the check of
+  # the first says nothing of the second.
+  launched_pid="$(clair_pid)"
+  [[ -n "$launched_pid" ]] || die "the test copy doesn't run after its launch"
 }
 
 clair_pid() { pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true; }
@@ -191,21 +197,21 @@ known() {
 # before has reported, as tests/runtime/run.sh reads them. Each state reads
 # from the same start, so no fault falls between two reads. An empty read
 # proves nothing, so a `log show` that fails is a fault, and so is a launch
-# whose log has no "The layout check is on": the check didn't run, as in a
-# build from before it, or the log wasn't read.
+# whose Clair logged no "The layout check is on": the check didn't run, as in
+# a build from before it, or the log wasn't read.
 check_log() {
-  local log="$out/$state.log" read="$out/$state.read" seen="$out/seen.log" lines
+  local log="$out/$state.log" read="$out/$state.read" seen="$out/seen.log"
   if ! /usr/bin/log show --start "$1" --style compact --info --predicate \
     'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
     >"$read" 2>&1; then
     fault "couldn't read Clair's log, so its layout faults are unknown: $(tail -1 "$read")"
     return
   fi
-  # Each launch since the walk's start says the check is on.
-  lines="$(grep -c 'The layout check is on' "$read" || true)"
-  if ((lines < launches)); then
-    fault "Clair's log has $lines \"The layout check is on\" for $launches launches: the check didn't run, or the log wasn't read"
-    launches=$lines
+  # The Clair launched last says the check is on, from its own process.
+  if [[ -n "$launched_pid" ]]; then
+    grep -q "Clair\[$launched_pid:.*The layout check is on" "$read" ||
+      fault "Clair's log has no \"The layout check is on\" from the Clair launched last (process $launched_pid): the check didn't run, or the log wasn't read"
+    launched_pid=""
   fi
   # A line already reported, with its time to the millisecond, is left out.
   touch "$seen"
