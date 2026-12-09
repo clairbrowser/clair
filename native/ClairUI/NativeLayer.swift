@@ -120,6 +120,9 @@ final class NativeLayer {
     let layer = NativeLayer(host: host)
     current = layer
     layer.startInApp()
+    // adopt-idiomatic-appkit-window D9 and D12.
+    ObservationCheck.runAtLaunch()
+    LayoutCheck.start()
     logger.info(
       "ClairUI started with Chromium \(host.chromiumVersion, privacy: .public) (ungoogled-chromium \(host.ungoogledChromiumVersion, privacy: .public))"
     )

@@ -16,7 +16,10 @@
 # with the first one's region; without it, Clair runs in English with the United States region, whatever the
 # Mac's language (add-localization-support D13). --double-strings shows every string Clair looks up in its catalog
 # twice, so text that isn't looked up stands out (docs/native-window.md, "Localization"). Launching again quits the
-# previous test copy first; the probe stops with it, so start it again.
+# previous test copy first; the probe stops with it, so start it again. The test copy runs with its layout check on
+# (CLAIR_LAYOUT_CHECK, adopt-idiomatic-appkit-window D12), which logs an error for each ambiguous layout it finds;
+# resize-walk.sh reads those. Unless --env gives CLAIR_TEST_FEED_URL, Sparkle checks a feed that doesn't answer:
+# from the real one, it would download a newer release and install it over the test copy as the copy quits.
 #
 # Like scripts/run-local.sh, it needs the published engine for the
 # checkout's engine key.
@@ -25,7 +28,7 @@ set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-port="" app="" urls=() flags=() envs=() keep="" languages="en" locale="en_US" double=NO
+port="" app="" urls=() flags=() envs=(--env CLAIR_LAYOUT_CHECK=1) keep="" languages="en" locale="en_US" double=NO
 while (($# > 0)); do
   case "$1" in
     --port) port="${2-}"; shift 2 || die "--port needs a number" ;;
@@ -52,6 +55,7 @@ while (($# > 0)); do
   esac
 done
 [[ -z "$port" || "$port" =~ ^[0-9]+$ ]] || die "--port needs a number"
+[[ " ${envs[*]} " == *" CLAIR_TEST_FEED_URL="* ]] || envs+=(--env CLAIR_TEST_FEED_URL=http://127.0.0.1:9/appcast.xml)
 
 mkdir -p "$work"
 build_tools
@@ -105,7 +109,7 @@ if [[ "$double" == YES ]]; then
 else
   defaults delete "$clair_id" NSDoubleLocalizedStrings 2>/dev/null || true
 fi
-open -n ${envs[@]+"${envs[@]}"} "$app" --args "${args[@]}"
+open -n "${envs[@]}" "$app" --args "${args[@]}"
 
 # Its windows, not those of another Clair the owner may be running.
 for _ in $(seq 1 40); do

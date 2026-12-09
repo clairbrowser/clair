@@ -10,6 +10,10 @@ import ClairHost
 /// current one darker. Absent with one Space. Clicking an item shows its
 /// Space; dragging one along the strip moves it there, and Esc during the
 /// drag puts it back (spaces spec, "Reordering Spaces").
+///
+/// Until its own phase (adopt-idiomatic-appkit-window, task group 5) it's an
+/// island (D7): the footer places it by constraints, at the width its size
+/// function gives, and it sets its items' frames in `layout()`.
 final class SpaceSwitcherView: ElementView {
   static let itemWidth: CGFloat = 36
   static let itemHeight: CGFloat = 34
@@ -32,6 +36,8 @@ final class SpaceSwitcherView: ElementView {
   private var dragOffset: CGFloat = 0
   /// The distance between the items' centres, as laid out.
   private var pitch: CGFloat = itemWidth + spacing
+  /// The strip is never narrower than its items at their narrowest.
+  private lazy var leastWidth = widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
 
   var isWindowKey = true
 
@@ -40,6 +46,10 @@ final class SpaceSwitcherView: ElementView {
     super.init(.group, identifier: "clair.spaceSwitcher")
     newSpaceDot.isHidden = true
     addSubview(newSpaceDot)
+    // Its items narrow, down to their least, before anything else gives way.
+    setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    setContentHuggingPriority(.defaultHigh, for: .horizontal)
+    leastWidth.isActive = true
   }
 
   @available(*, unavailable)
@@ -67,7 +77,11 @@ final class SpaceSwitcherView: ElementView {
     }
     newSpaceDot.isHidden = !shows
     if dragged.map({ id in !items.contains { $0.spaceID == id } }) ?? false { endDrag() }
-    if layoutChanged { superview?.needsLayout = true }
+    if layoutChanged {
+      leastWidth.constant = Self.width(items: items.count, dot: shows, in: 0)
+      invalidateIntrinsicContentSize()
+      needsLayout = true
+    }
   }
 
   private func makeItemView(_ item: SpacesLogic.SwitcherItem) -> SpaceSwitcherItemView {
@@ -100,43 +114,34 @@ final class SpaceSwitcherView: ElementView {
     return min(max(room, least), ideal)
   }
 
-  /// The strip's frame in `room`, between the footer's buttons with 2 pt at
-  /// each side at least: in the middle, or from its leading edge when it
-  /// doesn't fit.
-  static func frame(items count: Int, dot: Bool, in room: CGRect) -> CGRect {
-    let gap = SidebarFooterView.switcherGap
-    let width = width(items: count, dot: dot, in: room.width - 2 * gap)
-    let x = room.minX + gap + max(0, room.width - 2 * gap - width) / 2
-    return CGRect(x: x, y: room.midY - itemHeight / 2, width: width, height: itemHeight)
+  /// As wide as its items at 36 pt; narrower, down to 14 pt each, where its
+  /// row has less room.
+  override var intrinsicContentSize: NSSize {
+    NSSize(
+      width: Self.width(items: items.count, dot: !newSpaceDot.isHidden, in: .greatestFiniteMagnitude),
+      height: Self.itemHeight)
   }
 
-  /// Lays the strip and its items out in `room`, in `footer`'s coordinates,
-  /// each on the pixels nearest where it's laid out, so its edges stay sharp
-  /// (migrate-sidebar-to-appkit D19), and returns where
-  /// the strip is before rounding.
-  @discardableResult
-  func layOut(in room: CGRect, of footer: NSView) -> CGRect {
+  /// Lays the items out across the strip, each on the pixels nearest where
+  /// it's laid out, so its edges stay sharp (migrate-sidebar-to-appkit D19).
+  override func layout() {
+    super.layout()
     let dot = !newSpaceDot.isHidden
-    let strip = Self.frame(items: items.count, dot: dot, in: room)
-    frame = footer.onPixels(strip)
     let count = CGFloat(max(items.count, 1))
     let fixed = dot ? Self.itemWidth + Self.spacing : 0
     let itemWidth = min(
-      Self.itemWidth, max(Self.minimumItemWidth, (strip.width - fixed - Self.spacing * (count - 1)) / count))
+      Self.itemWidth, max(Self.minimumItemWidth, (bounds.width - fixed - Self.spacing * (count - 1)) / count))
     pitch = itemWidth + Self.spacing
     for (index, view) in views.enumerated() {
-      var item = CGRect(
-        x: strip.minX + CGFloat(index) * pitch, y: strip.minY, width: itemWidth, height: Self.itemHeight)
+      var item = CGRect(x: CGFloat(index) * pitch, y: 0, width: itemWidth, height: Self.itemHeight)
       if view.item?.spaceID == dragged { item.origin.x += dragOffset }
-      let rounded = footer.onPixels(item)
+      let rounded = onPixels(item)
       view.layoutX = item.minX - rounded.minX
       view.layoutWidth = itemWidth
-      view.frame = rounded.offsetBy(dx: -frame.minX, dy: -frame.minY)
+      view.frame = rounded
     }
-    let last = CGRect(
-      x: strip.minX + CGFloat(views.count) * pitch, y: strip.minY, width: Self.itemWidth, height: Self.itemHeight)
-    newSpaceDot.frame = footer.onPixels(last).offsetBy(dx: -frame.minX, dy: -frame.minY)
-    return strip
+    let last = CGRect(x: CGFloat(views.count) * pitch, y: 0, width: Self.itemWidth, height: Self.itemHeight)
+    newSpaceDot.frame = onPixels(last)
   }
 
   // MARK: The reorder drag
@@ -148,14 +153,14 @@ final class SpaceSwitcherView: ElementView {
     for view in views { view.layer?.zPosition = view.item?.spaceID == spaceID ? 1 : 0 }
     dragged = spaceID
     dragOffset = translation
-    superview?.needsLayout = true
+    needsLayout = true
   }
 
   /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`).
   private func drop(_ spaceID: SpaceID, at translation: CGFloat) {
     // The order and the pitch from the same layout: an update may have
     // changed the Spaces since the last one.
-    superview?.layoutSubtreeIfNeeded()
+    layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
     endDrag()
     guard let from = order.firstIndex(of: spaceID) else { return }
@@ -168,7 +173,7 @@ final class SpaceSwitcherView: ElementView {
     dragged = nil
     dragOffset = 0
     for view in views { view.layer?.zPosition = 0 }
-    superview?.needsLayout = true
+    needsLayout = true
     // Every sidebar drag says when it ends, which closes the favorites' drop
     // zone if one opened.
     SidebarDragItem.endDrag()

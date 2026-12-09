@@ -101,10 +101,14 @@ enum Metrics {
     static let iconSize: CGFloat = 16
   }
 
-  /// The footer's buttons: medium weight like Arc's footer symbols (17 pt
-  /// medium), 18 pt, so a circled symbol is 18 pt across.
+  /// The footer: a 50 pt band, as in Arc, whose buttons are 8 pt in from the
+  /// sidebar's sides, with the Space switcher's strip 2 pt clear of them. Its
+  /// glyphs are medium weight like Arc's footer symbols (17 pt medium), 18
+  /// pt, so a circled symbol is 18 pt across.
   enum Footer {
     static let height: CGFloat = 50
+    static let inset: CGFloat = 8
+    static let switcherGap: CGFloat = 2
     static let glyphSize: CGFloat = 18
     static let glyphWeight = NSFont.Weight.medium
   }

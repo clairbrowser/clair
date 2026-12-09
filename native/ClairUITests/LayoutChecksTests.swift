@@ -1,0 +1,191 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import Testing
+
+@testable import ClairUI
+
+/// The launch check that AppKit keeps views up to date
+/// (adopt-idiomatic-appkit-window D9).
+@MainActor
+struct ObservationCheckTests {
+  @Test func passesWhenAViewFollowsWhatItRead() {
+    let probe = ObservationCheck.Probe()
+    var reports: [String] = []
+    let passed = ObservationCheck.run(view: ObservationCheck.ProbeView(probe), change: { probe.value += 1 }) {
+      reports.append($0)
+    }
+    #expect(passed)
+    #expect(reports.isEmpty)
+  }
+
+  @Test func theLaunchCheckPassesOnThisMac() {
+    #expect(ObservationCheck.runAtLaunch())
+  }
+
+  /// A view that reads nothing stands for a system that doesn't track.
+  @Test func logsTheMacOSVersionWhenAViewDoesntFollow() throws {
+    let probe = ObservationCheck.Probe()
+    var reports: [String] = []
+    let passed = ObservationCheck.run(view: NSView(), change: { probe.value += 1 }) { reports.append($0) }
+    #expect(!passed)
+    let report = try #require(reports.first)
+    #expect(reports.count == 1)
+    #expect(report.contains(ProcessInfo.processInfo.operatingSystemVersionString))
+    #expect(report.contains("NSObservationTrackingEnabled"))
+  }
+}
+
+/// The layout check that runs in Clair under `CLAIR_LAYOUT_CHECK` (D12).
+@MainActor
+@Suite(.serialized)
+struct LayoutCheckTests {
+  /// A view with a place and a height but nothing that decides its width.
+  final class Widthless: NSView {}
+
+  private static func window(holding view: NSView, sound: Bool) -> NSWindow {
+    let window = NSWindow(
+      contentRect: NSRect(x: -10_000, y: -10_000, width: 200, height: 100), styleMask: .borderless,
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let content = NSView()
+    window.contentView = content
+    content.addSubview(constrained: view)
+    var constraints = [
+      view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
+      view.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
+      view.heightAnchor.constraint(equalToConstant: 20),
+    ]
+    if sound { constraints.append(view.widthAnchor.constraint(equalToConstant: 50)) }
+    NSLayoutConstraint.activate(constraints)
+    view.setAccessibilityIdentifier("clair.test")
+    content.layoutSubtreeIfNeeded()
+    return window
+  }
+
+  @Test func namesAViewWithNoWidth() throws {
+    let window = Self.window(holding: Widthless(), sound: false)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.check()
+    let report = try #require(reports.first)
+    #expect(reports.count == 1)
+    #expect(report.hasPrefix(LayoutCheck.marker))
+    #expect(report.contains("Widthless (clair.test) has an ambiguous layout"))
+    // Once.
+    check.check()
+    #expect(reports.count == 1)
+  }
+
+  @Test func passesASoundLayout() {
+    let window = Self.window(holding: Widthless(), sound: true)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.check()
+    #expect(reports.isEmpty)
+  }
+
+  /// Once started, it checks after the run loop's turn, without being asked.
+  @Test func checksAfterATurnOfTheRunLoop() {
+    let window = Self.window(holding: Widthless(), sound: false)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.startObserving()
+    defer { check.stopObserving() }
+    RunLoop.main.run(until: .now + 0.1)
+    #expect(reports.count == 1)
+  }
+
+  @Test func isOffWithoutTheVariable() {
+    #expect(!LayoutCheck.isOn(in: [:]))
+    #expect(!LayoutCheck.isOn(in: ["CLAIR_LAYOUT_CHECK": ""]))
+    #expect(!LayoutCheck.isOn(in: ["CLAIR_LAYOUT_CHECK": "0"]))
+    #expect(LayoutCheck.isOn(in: ["CLAIR_LAYOUT_CHECK": "1"]))
+    // The test process's environment hasn't it, so nothing starts.
+    #expect(LayoutCheck.start(environment: [:]) == nil)
+    #expect(LayoutCheck.current == nil)
+  }
+}
+
+/// The unit tests' own check, `expectSoundLayout` (D12).
+@MainActor
+@Suite(.serialized)
+struct SoundLayoutTests {
+  private let sizes = [NSSize(width: 120, height: 40), NSSize(width: 600, height: 80)]
+
+  @Test func failsOnAnAmbiguousView() {
+    let container = NSView()
+    let loose = NSView()
+    container.addSubview(constrained: loose)
+    // A place, and no size.
+    NSLayoutConstraint.activate([
+      loose.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      loose.topAnchor.constraint(equalTo: container.topAnchor),
+    ])
+    let faults = layoutFaults(of: container, sizes: sizes)
+    #expect(faults.count == 2, "\(faults)")
+    #expect(faults.allSatisfy { $0.contains("NSView has an ambiguous layout") })
+  }
+
+  @Test func failsOnConflictingConstraints() {
+    let container = NSView()
+    let box = NSView()
+    container.addSubview(constrained: box)
+    NSLayoutConstraint.activate([
+      box.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      box.topAnchor.constraint(equalTo: container.topAnchor),
+      box.heightAnchor.constraint(equalToConstant: 10),
+      box.widthAnchor.constraint(equalToConstant: 100),
+      box.widthAnchor.constraint(equalToConstant: 200),
+    ])
+    let faults = layoutFaults(of: container, sizes: [NSSize(width: 300, height: 40)])
+    #expect(faults.contains { $0.contains("Unable to simultaneously satisfy constraints") }, "\(faults)")
+  }
+
+  /// Two required widths that don't fit the container fail at the small size
+  /// only (`native-layer`, "Constraints that conflict at a small size").
+  @Test func failsAtTheSizeThatConflicts() {
+    let container = NSView()
+    let first = NSView(), second = NSView()
+    for view in [first, second] { container.addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      first.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      second.leadingAnchor.constraint(equalTo: first.trailingAnchor),
+      second.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor),
+      first.widthAnchor.constraint(equalToConstant: 100), second.widthAnchor.constraint(equalToConstant: 100),
+      first.topAnchor.constraint(equalTo: container.topAnchor), second.topAnchor.constraint(equalTo: container.topAnchor),
+      first.heightAnchor.constraint(equalToConstant: 10), second.heightAnchor.constraint(equalToConstant: 10),
+    ])
+    let faults = layoutFaults(of: container, sizes: [NSSize(width: 164, height: 40), NSSize(width: 500, height: 40)])
+    #expect(!faults.isEmpty)
+    #expect(faults.allSatisfy { $0.contains("at 164 × 40") }, "\(faults)")
+  }
+
+  @Test func passesASoundStackView() {
+    let stack = NSStackView(views: [NSTextField.label("A label"), NSImageView.symbol("plus", size: 16)])
+    stack.orientation = .horizontal
+    stack.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+    // Narrower than its content: the label cuts its text short.
+    #expect(layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)]).isEmpty)
+  }
+
+  /// The helper records an issue for each fault.
+  @Test func recordsEachFault() {
+    let container = NSView()
+    container.addSubview(constrained: NSView())
+    withKnownIssue {
+      expectSoundLayout(of: container, sizes: sizes)
+    }
+  }
+}

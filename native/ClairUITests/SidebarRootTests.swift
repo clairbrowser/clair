@@ -53,6 +53,7 @@ struct SidebarRootTests {
   /// The Space's header and list: the section between the top and the
   /// footer.
   private var pager: NSView? { sidebar.subviews.first { $0 is SpacePagerView } }
+  private var footer: NSView? { sidebar.subviews.first { $0 is SidebarFooterView } }
 
   private func frame(of view: NSView?) -> CGRect? {
     view.map { $0.convert($0.bounds, to: sidebar) }
@@ -112,7 +113,7 @@ struct SidebarRootTests {
   /// The list reaches down to the footer, and the banner's slot takes 32 pt
   /// of it while a banner shows; once it's gone, the list has it back.
   @Test func theBannersSlotTakesItsRoomFromTheList() throws {
-    let footer = try #require(frame(of: view("clair.downloads")?.superview))
+    let footer = try #require(frame(of: self.footer))
     let list = try #require(frame(of: pager))
     #expect(list.maxY == footer.minY)
     banner.banner = .waiting(version: "9.9")
@@ -165,7 +166,7 @@ struct SidebarRootTests {
   /// The empty room moves the window: a press no section takes reaches the
   /// root.
   @Test func theEmptyRoomIsTheRoots() throws {
-    let footer = try #require(view("clair.downloads")?.superview)
+    let footer = try #require(self.footer)
     // Between the downloads button and the plus button, with one Space.
     let point = footer.convert(NSPoint(x: footer.bounds.midX, y: 4), to: sidebar.superview)
     #expect(sidebar.hitTest(point) === sidebar)

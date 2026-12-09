@@ -1,0 +1,90 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+
+// The small helpers the window's views are laid out with
+// (adopt-idiomatic-appkit-window D6, D8): a view added to be placed by
+// constraints, a label and a symbol as system controls.
+
+extension NSLayoutConstraint.Priority {
+  /// How hard a control resists being made smaller than its intrinsic size:
+  /// above a stack view's edge insets, which `NSStackView` holds at
+  /// `defaultHigh`, so that a stack too small for its controls gives up its
+  /// margins, or leaves controls out by their visibility priority, rather
+  /// than squeezing one. At `defaultHigh` itself, the tie between a control
+  /// and the stack's edges is an ambiguous layout.
+  static let control = NSLayoutConstraint.Priority(rawValue: 760)
+}
+
+extension NSView {
+  /// Adds `view` as a subview placed by constraints, turning off its
+  /// autoresizing mask, which would otherwise add constraints of its own
+  /// that conflict with the ones the caller adds (D6, rule 8).
+  func addSubview(
+    constrained view: NSView, positioned place: NSWindow.OrderingMode = .above, relativeTo other: NSView? = nil
+  ) {
+    view.translatesAutoresizingMaskIntoConstraints = false
+    if let other {
+      addSubview(view, positioned: place, relativeTo: other)
+    } else {
+      addSubview(view)
+    }
+  }
+}
+
+extension NSTextField {
+  /// A label: one line of text, cut short at its end with an ellipsis when
+  /// its row has no room, before the controls beside it give way (D6, rule
+  /// 6). Its alignment rectangle and baseline line it up, where `TextLabel`
+  /// set a frame on the text's ink (D8).
+  ///
+  /// - Parameters:
+  ///   - text: what it shows; Clair's own wording is a lookup in the
+  ///     catalog, and a name or a page's text is shown as it comes.
+  ///   - isElement: whether VoiceOver reads it on its own. A label inside a
+  ///     composite element, such as a row VoiceOver reads as one, isn't.
+  static func label(
+    _ text: String = "", font: NSFont = .systemFont(ofSize: NSFont.systemFontSize),
+    color: NSColor = .labelColor, isElement: Bool = true
+  ) -> NSTextField {
+    let label = NSTextField(labelWithString: text)
+    label.font = font
+    label.textColor = color
+    label.lineBreakMode = .byTruncatingTail
+    label.maximumNumberOfLines = 1
+    label.cell?.truncatesLastVisibleLine = true
+    label.isSelectable = false
+    label.translatesAutoresizingMaskIntoConstraints = false
+    label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    label.setContentHuggingPriority(.defaultHigh, for: .vertical)
+    label.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
+    if !isElement { label.setAccessibilityElement(false) }
+    return label
+  }
+}
+
+extension NSImageView {
+  /// An SF Symbol at a point size and weight, in `color`, at its own size
+  /// (D8). It doesn't shrink, as a control doesn't, and VoiceOver
+  /// doesn't read it unless `isElement`: the control it's part of says what
+  /// it is.
+  static func symbol(
+    _ name: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor = .secondaryLabelColor,
+    isElement: Bool = false
+  ) -> NSImageView {
+    let view = NSImageView()
+    view.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: size, weight: weight)
+    view.contentTintColor = color
+    view.imageScaling = .scaleNone
+    view.translatesAutoresizingMaskIntoConstraints = false
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      view.setContentHuggingPriority(.defaultHigh, for: orientation)
+      view.setContentCompressionResistancePriority(.control, for: orientation)
+    }
+    view.setAccessibilityElement(isElement)
+    return view
+  }
+}

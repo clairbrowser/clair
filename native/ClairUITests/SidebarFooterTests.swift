@@ -8,39 +8,20 @@ import Testing
 
 @testable import ClairUI
 
-/// Where the Space switcher's strip goes between the footer's buttons
-/// (migrate-sidebar-to-appkit D21). The room is between the downloads button
-/// and the plus button: 40 pt in from each side of the sidebar.
-struct SpaceSwitcherLayoutTests {
-  /// The strip's x and width for that many Spaces in a sidebar that wide.
-  @Test(arguments: [
-    // In the middle, with its items at 36 pt.
-    (2, 228.0, 79.0, 70.0), (3, 228.0, 62.0, 104.0), (2, 180.0, 55.0, 70.0),
-    // Narrower items, 2 pt clear of each button.
-    (3, 180.0, 42.0, 96.0), (6, 228.0, 42.0, 144.0), (9, 228.0, 42.0, 144.0),
-    // At 14 pt, too long for the room: the plus button moves out.
-    (9, 180.0, 42.0, 110.0),
-  ])
-  func theStrip(spaces: Int, width: CGFloat, x: CGFloat, stripWidth: CGFloat) {
-    let room = CGRect(x: 40, y: 0, width: width - 80, height: Metrics.Footer.height)
-    let strip = SpaceSwitcherView.frame(items: spaces, dot: false, in: room)
-    #expect(strip.minX == x)
-    #expect(strip.width == stripWidth)
-    #expect(strip.minY == 8)
-    #expect(strip.height == SpaceSwitcherView.itemHeight)
-  }
-
-  /// The New Space form's dot is 36 pt however narrow the items are.
+/// The Space switcher's width: its items at 36 pt, narrowing to 14 pt each
+/// in a smaller room, with the New Space form's dot always 36 pt.
+struct SpaceSwitcherWidthTests {
   @Test func theNewSpaceDotKeepsItsWidth() {
-    let room = CGRect(x: 40, y: 0, width: 148, height: Metrics.Footer.height)
     #expect(SpaceSwitcherView.width(items: 1, dot: true, in: 144) == 70)
     let least: CGFloat = 9 * 14 + 36 - 9 * 2
     #expect(SpaceSwitcherView.width(items: 9, dot: true, in: 100) == least)
-    #expect(SpaceSwitcherView.frame(items: 1, dot: true, in: room).minX == 79)
+    #expect(SpaceSwitcherView.width(items: 2, dot: false, in: .greatestFiniteMagnitude) == 70)
   }
 }
 
-/// The footer's views in a window, with the window's model.
+/// The footer's views in a window, with the window's model, laid out by
+/// constraints as the sidebar lays it out (sidebar spec, "Sidebar footer";
+/// adopt-idiomatic-appkit-window D7).
 @MainActor
 @Suite(.serialized)
 struct SidebarFooterTests {
@@ -49,20 +30,32 @@ struct SidebarFooterTests {
   private let w = PinWindow(suite: "SidebarFooterTests")
   private let window: NSWindow
   private let footer: SidebarFooterView
+  private let width: NSLayoutConstraint
 
   init() {
     footer = SidebarFooterView(model: w.model, actions: w.controller)
-    footer.frame = NSRect(x: 0, y: 0, width: 228, height: Metrics.Footer.height)
-    window = NSWindow(contentRect: footer.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 100), styleMask: .borderless, backing: .buffered,
+      defer: true)
     window.isReleasedWhenClosed = false
-    window.contentView?.addSubview(footer)
+    let content = NSView()
+    window.contentView = content
+    content.addSubview(constrained: footer)
+    // As the sidebar places it: across its bottom, as wide as the sidebar.
+    width = footer.widthAnchor.constraint(equalToConstant: SidebarState.defaultWidth)
+    NSLayoutConstraint.activate([
+      footer.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+      footer.bottomAnchor.constraint(equalTo: content.bottomAnchor), width,
+    ])
     Self.windows.append(window)
     settle()
   }
 
+  /// A turn for the model, then a layout pass, with nothing telling the
+  /// footer what changed.
   private func settle() {
     RunLoop.main.run(until: .now + 0.05)
-    footer.layoutSubtreeIfNeeded()
+    window.layoutIfNeeded()
   }
 
   private func view(_ identifier: String) -> NSView? {
@@ -74,26 +67,122 @@ struct SidebarFooterTests {
     return find(in: footer)
   }
 
-  @Test func oneSpaceHasNoSwitcher() {
-    #expect(view("clair.spaceSwitcher")?.isHidden ?? true)
-    #expect(view("clair.downloads")?.frame == NSRect(x: 8, y: 9, width: 32, height: 32))
-    #expect(view("clair.footerNew")?.frame == NSRect(x: 188, y: 9, width: 32, height: 32))
+  /// Where `identifier`'s view is, in the footer's coordinates.
+  private func frame(_ identifier: String) throws -> NSRect {
+    let view = try #require(self.view(identifier))
+    return view.convert(view.bounds, to: footer)
   }
 
-  @Test func eachSpaceHasAnItem() throws {
+  private var downloads: NSRect { get throws { try frame("clair.downloads") } }
+  private var plus: NSRect { get throws { try frame("clair.footerNew") } }
+  private var switcher: NSRect { get throws { try frame("clair.spaceSwitcher") } }
+
+  private func setWidth(_ points: CGFloat) {
+    width.constant = points
+    settle()
+  }
+
+  // MARK: Order, alignment and visibility
+
+  @Test func theFooterIsABandAcrossTheSidebar() {
+    #expect(footer.frame.height == Metrics.Footer.height)
+    #expect(footer.frame.width == SidebarState.defaultWidth)
+  }
+
+  @Test func oneSpaceHasNoSwitcher() throws {
+    #expect(view("clair.spaceSwitcher")?.isHidden ?? true)
+    // The downloads button leading and the plus trailing, as far in from
+    // each side, both centred on the band.
+    #expect(try downloads.minX == Metrics.Footer.inset)
+    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
+    #expect(try downloads.size == NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
+    #expect(try plus.size == downloads.size)
+    #expect(try downloads.midY == footer.bounds.midY)
+    #expect(try plus.midY == footer.bounds.midY)
+  }
+
+  @Test func eachSpaceHasAnItemBetweenTheButtons() throws {
     w.host.addSpaces("Work")
     settle()
-    let switcher = try #require(view("clair.spaceSwitcher"))
-    #expect(!switcher.isHidden)
-    #expect(switcher.frame == NSRect(x: 79, y: 8, width: 70, height: 34))
+    let strip = try switcher
+    #expect(!(try #require(view("clair.spaceSwitcher"))).isHidden)
+    // In the middle, between the buttons, at its items' full width.
+    #expect(try downloads.maxX < strip.minX && strip.maxX < plus.minX)
+    #expect(try abs(strip.midX - (downloads.maxX + plus.minX) / 2) <= 0.5)
+    #expect(strip.width == SpaceSwitcherView.width(items: 2, dot: false, in: .greatestFiniteMagnitude))
+    #expect(abs(strip.midY - footer.bounds.midY) <= 0.5)
     let first = try #require(view("clair.space.1"))
     let second = try #require(view("clair.space.2"))
-    #expect(first.frame == NSRect(x: 0, y: 0, width: 36, height: 34))
-    #expect(second.frame == NSRect(x: 34, y: 0, width: 36, height: 34))
+    #expect(first.frame.width == SpaceSwitcherView.itemWidth)
+    #expect(first.frame.minX < second.frame.minX)
     #expect(first.isAccessibilitySelected())
     #expect(!second.isAccessibilitySelected())
     #expect(second.accessibilityLabel() == "Work")
   }
+
+  /// Too many Spaces for the room: the items narrow, and the strip fills the
+  /// room, 2 pt clear of each button.
+  @Test func theStripNarrowsBetweenTheButtons() throws {
+    w.host.addSpaces("Work", "Travel")
+    setWidth(180)
+    let strip = try switcher
+    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
+    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
+    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
+    #expect(strip.width < SpaceSwitcherView.width(items: 3, dot: false, in: .greatestFiniteMagnitude))
+  }
+
+  /// More than the room holds even at 14 pt: the plus button goes out past
+  /// the sidebar's edge, as before.
+  @Test func aStripTooLongPushesThePlusOut() throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    setWidth(180)
+    let strip = try switcher
+    #expect(strip.width == SpaceSwitcherView.width(items: 9, dot: false, in: 0))
+    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
+    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
+    #expect(try plus.maxX > footer.bounds.maxX - Metrics.Footer.inset)
+  }
+
+  /// The New Space form hides the buttons, which keep their places, and
+  /// shows a dot after the Spaces.
+  @Test func theNewSpaceFormHidesTheButtons() throws {
+    let before = try plus
+    w.model.newSpaceForm = NewSpaceFormState()
+    settle()
+    #expect(view("clair.downloads")?.isHidden == true)
+    #expect(view("clair.footerNew")?.isHidden == true)
+    #expect(view("clair.spaceSwitcher")?.isHidden == false)
+    #expect(view("clair.space.new") != nil)
+    #expect(try plus == before)
+  }
+
+  /// VoiceOver reads the downloads button, the switcher and the plus, in
+  /// that order.
+  @Test func theControlsReadInOrder() throws {
+    w.host.addSpaces("Work")
+    settle()
+    func elements(_ element: Any) -> [String] {
+      guard let view = element as? NSView else { return [] }
+      let identifier = view.accessibilityIdentifier()
+      let mine = identifier.hasPrefix("clair.") && view.isAccessibilityElement() ? [identifier] : []
+      return mine + (view.accessibilityChildren() ?? []).flatMap(elements)
+    }
+    #expect(elements(footer) == ["clair.downloads", "clair.spaceSwitcher", "clair.space.1", "clair.space.2", "clair.footerNew"])
+  }
+
+  @Test func theLayoutIsSoundAtEachSidebarWidth() {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    settle()
+    width.isActive = false
+    footer.removeFromSuperview()
+    let sizes = [SidebarState.widthRange.lowerBound, SidebarState.widthRange.upperBound].map {
+      NSSize(width: $0, height: Metrics.Footer.height)
+    }
+    expectSoundLayout(of: footer, sizes: sizes)
+  }
+
+  // MARK: Following the model
 
   @Test func theDownloadsButtonReadsItsProgressAndTheUnseenDownloads() throws {
     let button = try #require(view("clair.downloads"))
@@ -109,7 +198,7 @@ struct SidebarFooterTests {
   }
 
   @Test func theDownloadsButtonOpensTheList() throws {
-    let button = try #require(view("clair.downloads") as? IconButtonView)
+    let button = try #require(view("clair.downloads") as? IconButton)
     window.orderFront(nil)
     defer { window.orderOut(nil) }
     button.onClick()
@@ -128,12 +217,52 @@ struct SidebarFooterTests {
     #expect(!button.ignoresClicks)
   }
 
-  @Test func theLineShowsWhileTheListScrolls() {
+  /// The line shows while the list scrolls, and goes while the update
+  /// banner shows its own.
+  @Test func theLineFollowsTheListAndTheBanner() {
     let line = footer.layer?.sublayers?.first
     #expect(line?.isHidden ?? false)
     w.model.tabListOverflows = true
     settle()
     #expect(line?.isHidden == false)
+    w.model.updateBanner.banner = .complete(version: "1.2.3")
+    settle()
+    #expect(line?.isHidden == true)
+    w.model.updateBanner.banner = .none
+    settle()
+    #expect(line?.isHidden == false)
+  }
+
+  @Test func theButtonsDimWhileTheWindowIsntKey() throws {
+    let button = try #require(view("clair.footerNew") as? IconButton)
+    w.model.isWindowKey = true
+    settle()
+    #expect(button.isWindowKey)
+    w.model.isWindowKey = false
+    settle()
+    #expect(!button.isWindowKey)
+  }
+
+  /// The downloads button's frame, which Chromium's bubbles may hang from,
+  /// once it's laid out.
+  @Test func reportsTheDownloadsButtonsFrame() throws {
+    let other = SidebarFooterView(model: w.model, actions: w.controller)
+    var reported: [AnchorControl: CGRect] = [:]
+    other.onControlFrames = { reported = $0 }
+    other.frame = NSRect(x: 0, y: 0, width: 300, height: Metrics.Footer.height)
+    window.contentView?.addSubview(other)
+    settle()
+    let button = try #require(other.subviews.lazy.compactMap { $0.firstSubview(identifier: "clair.downloads") }.first)
+    #expect(reported[.downloads] == button.convert(button.bounds, to: other))
+    #expect(reported[.downloads]?.minX == Metrics.Footer.inset)
+  }
+}
+
+extension NSView {
+  /// The first view inside this one with the accessibility identifier.
+  fileprivate func firstSubview(identifier: String) -> NSView? {
+    if accessibilityIdentifier() == identifier { return self }
+    return subviews.lazy.compactMap { $0.firstSubview(identifier: identifier) }.first
   }
 }
 

@@ -60,8 +60,14 @@ tests/probe/serve.sh stop
   `--extension-mime-request-handling=always-prompt-for-install` to let a CRX
   from a local server ask to install. `--env` sets an environment variable in
   Clair, such as `CLAIR_TEST_FEED_URL` for a local appcast
-  (`docs/updates.md`). Launching again quits the previous test copy, and the
-  probe stops with it: start the probe again.
+  (`docs/updates.md`). The test copy always runs with its layout check on
+  (`CLAIR_LAYOUT_CHECK`, `docs/native-window.md`, "Checks"), which logs an
+  error for each ambiguous layout it finds in the window, and its updater
+  checks a feed that doesn't answer, unless `--env` gives
+  `CLAIR_TEST_FEED_URL`: from the real feed, it would download a newer release
+  and install it over the test copy as the copy quits. Launching again
+  quits the previous test copy, and the probe stops with it: start the probe
+  again.
   `--app <path>` launches an already packaged Clair, and several URLs open as
   that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches
@@ -198,6 +204,35 @@ These come from the add-peek change (its design.md has the numbers):
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
 
+## Resizing the window through its states
+
+```
+tests/probe/resize-walk.sh                          # every state
+tests/probe/resize-walk.sh --states split,peek --steps 3
+tests/probe/resize-walk.sh --list
+```
+
+`resize-walk.sh` checks that the window's layout holds at every size
+(adopt-idiomatic-appkit-window D12). It launches the checkout's Clair, or
+`--app`'s, in `sidebar-state.sh`'s state, and in each state (the sidebar
+shown at its default width and at its widest, hidden and revealed; the
+toolbar; a split; a Peek; the command bar; find; a page in full screen)
+resizes the window from 500 × 300 to the screen's visible size and back, in
+`--steps` steps each way. After each step it reads the tree, and an element
+with a `clair.*` identifier past the window's edge fails, unless it's in a
+list that scrolls or in the page; at the end of each state it reads Clair's
+log, and an AppKit layout error ("Unable to simultaneously satisfy
+constraints") or a layout check's report fails. It prints each fault and
+exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
+A fault `main` has too, which a later phase of the change fixes, is listed in
+the script's `known` and printed as known without failing, such as the Peek's
+buttons past the trailing edge of a 500-point window; take each out with its
+fix.
+It moves the window through System Events and drives Clair with the probe,
+so leave the Mac alone while it runs, and puts Clair's preferences back as
+`compare.sh` does. A page in full screen takes the screen and is checked
+once, not resized. The whole walk takes about ten minutes.
+
 ## Comparing two builds
 
 ```
@@ -207,15 +242,19 @@ tests/probe/compare.sh --modes light --states rest,hover-tab --keep-base
 tests/probe/compare.sh --group foundations      # one group of states
 ```
 
-`compare.sh` proves that a change moved nothing in the window
-(migrate-sidebar-to-appkit D23, migrate-window-to-appkit D16). It builds
-both sides (a ref in a worktree under `build/probe/compare/`, or the checkout
-with its uncommitted changes), puts each in `sidebar-state.sh`'s state,
-captures it at rest, hovered, pressed, with menus open, not key, and so on
-(`--list`), in Light Mode, Dark Mode and with a narrow sidebar, and compares
-the captures with `measure diff` and the accessibility elements with their
-frames. It prints what differs and exits 1 when anything does. The whole list
-takes about an hour and three quarters, `--keep-base` about half that.
+`compare.sh` shows what a change moved in the window, for a person to look
+through (adopt-idiomatic-appkit-window D12). It builds both sides (a ref in a
+worktree under `build/probe/compare/`, or the checkout with its uncommitted
+changes), puts each in `sidebar-state.sh`'s state, captures it at rest,
+hovered, pressed, with menus open, not key, and so on (`--list`), in Light
+Mode, Dark Mode and with a narrow sidebar, and compares the captures with
+`measure diff` and the accessibility elements without their frames. It
+prints each capture whose pixels differ, and each window or capture that
+moved, as a report, and fails on neither. It exits 1 only when the
+accessibility elements differ: an identifier, a label, a title, a value or a
+role, or their order. A pull request that changes the window puts the report
+for its states in its description. The whole list takes about an hour and
+three quarters, `--keep-base` about half that.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.
@@ -224,7 +263,11 @@ takes about an hour and three quarters, `--keep-base` about half that.
   in the list's order. `--group <name>[,<name>]…` runs only those groups'
   states, so a change checks its own surfaces in minutes; with `--states` as
   well, it runs both. `--list` prints each state with its group. `sidebar` is
-  the sidebar; `toolbar` the toolbar above the page, a split's pane headers
+  the sidebar, but for its footer; `footer` the footer's states, among the
+  sidebar's (its buttons hovered and pressed, the plus menu, the downloads
+  list, the Space switcher with one, three and nine Spaces, a Space's item
+  hovered, pressed and dragged, a download running and done, and the line
+  above it while the list scrolls); `toolbar` the toolbar above the page, a split's pane headers
   and the Peek's toolbar (at rest, each button hovered and pressed, the host
   under the pointer, its menus, a page loading, one that isn't secure, one
   using the camera, pinned extensions, the Site Control Center opened from
@@ -265,9 +308,9 @@ takes about an hour and three quarters, `--keep-base` about half that.
   accessibility tree lists, so that a tooltip in front of it isn't taken for
   it, and a `popover-…-menu` state the menu open from it as well. With the
   page area and the command bar they
-  write where they captured, from the browser window's corner, into the
-  state's accessibility elements, so a window or a card that moves differs
-  even when its pixels don't.
+  write where they captured, from the browser window's corner, beside the
+  state's accessibility elements, so the report says when a window or a card
+  moved even when its pixels didn't.
 - **A new state** is a line in `compare.sh`'s `states`, in its group, and, if
   needed, a function beside the others. Each ends as it began, with the
   pointer away. `key_shot <key> <modifiers>` presses a key and captures at

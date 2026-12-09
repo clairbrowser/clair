@@ -180,6 +180,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     }
     WindowStyle.apply(to: window, profileKind: browser.profileKind)
     window.contentView = rootView
+    LayoutCheck.current?.watch(window)
     model.isWindowKey = window.isKeyWindow
     observeWindow()
     observeOverlays()
