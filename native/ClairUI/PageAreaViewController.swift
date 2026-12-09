@@ -79,6 +79,16 @@ final class PageAreaView: NSView {
 
   override var isFlipped: Bool { true }
 
+  /// The split view wraps its item's view in a view of its own, which
+  /// clips: the card's shadow, which falls on the sidebar beside it as on
+  /// `main`, would end at the item's edge.
+  override func viewDidMoveToSuperview() {
+    super.viewDidMoveToSuperview()
+    guard let wrapper = superview, !(wrapper is NSSplitView) else { return }
+    wrapper.clipsToBounds = false
+    wrapper.layer?.masksToBounds = false
+  }
+
   /// The card's frame: inset from the page area's edges, but for the
   /// leading edge while the sidebar is docked beside it; the whole area in
   /// page full screen. The leading inset is what the sidebar leaves of the

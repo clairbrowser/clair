@@ -207,6 +207,18 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(second) == 312)
   }
 
+  /// A narrow sidebar keeps its width with more Spaces than its footer has
+  /// room for: the footer's row gives way, not the sidebar.
+  @Test func nineSpacesDontWidenANarrowSidebar() {
+    let (_, controller) = makeWindow(width: 180) { browser in
+      _ = browser.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    }
+    #expect(sidebarItemWidth(controller) == 180)
+    controller.rootViewController.split.dragDivider(to: 100)
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 164)
+  }
+
   /// The item follows the chosen width in the model, with nothing telling
   /// it.
   @Test func theItemFollowsTheChosenWidth() {

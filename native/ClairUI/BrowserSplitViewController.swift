@@ -11,7 +11,7 @@ import AppKit
 /// a minimum, which the sidebar gives way to in a narrow window.
 ///
 /// The model is the source. `model.sidebar.width` is the chosen width, which
-/// a constraint below required asks of the sidebar's item; a divider drag
+/// a constraint at `.sidebarWidth` asks of the sidebar's item; a divider drag
 /// writes it as it moves, and `SidebarPreferences` when it ends. A width the
 /// window forces is never written. The root view controller collapses and
 /// expands the item as `model.sidebar.isHidden` changes, never in a layout
@@ -23,9 +23,9 @@ final class BrowserSplitViewController: NSSplitViewController {
   private let preferences: SidebarPreferences
   let sidebarItem: NSSplitViewItem
   let pageItem: NSSplitViewItem
-  /// The chosen width, below required: the page's minimum wins over it, and
-  /// above the items' holding priorities, so the sidebar takes it back as
-  /// the window widens.
+  /// The chosen width: the page's minimum and the window's size win over
+  /// it, and it wins over the items' holding priorities, so the sidebar
+  /// takes it back as the window widens.
   private var chosenWidth: NSLayoutConstraint?
   /// Follows the model's chosen width and the window controls' minimum.
   private var widthEffect: ModelEffect?
@@ -39,10 +39,10 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// layout, which it never should (D9). Read by tests.
   private(set) var collapsesDuringLayout = 0
 
-  /// The chosen width's priority: below required, so the page's minimum
-  /// beats it, and above the holding priorities and the split view's own
-  /// placement of the divider.
-  static let chosenWidthPriority = NSLayoutConstraint.Priority(400)
+  /// The chosen width's priority (`.sidebarWidth`): the page's minimum and
+  /// the window's size beat it, and it beats the holding priorities and the
+  /// split view's own placement of the divider.
+  static let chosenWidthPriority = NSLayoutConstraint.Priority.sidebarWidth
   /// How wide the divider's grip is, centred on the sidebar's edge: the
   /// divider itself takes no room.
   static let dividerGrip: CGFloat = 6

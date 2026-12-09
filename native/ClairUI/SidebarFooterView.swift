@@ -88,9 +88,10 @@ final class SidebarFooterView: NSView {
     addSubview(constrained: row)
     // A strip too long for the sidebar makes the row longer than the
     // footer, which pushes the plus button out past the sidebar's edge, as
-    // before: the row's end gives way before its margins or its controls.
+    // before: the row's end gives way before its margins or its controls,
+    // and before the sidebar's chosen width, which it would otherwise widen.
     let end = row.trailingAnchor.constraint(equalTo: trailingAnchor)
-    end.priority = .defaultHigh - 10
+    end.priority = .sidebarWidth - 10
     NSLayoutConstraint.activate([
       row.leadingAnchor.constraint(equalTo: leadingAnchor), end, row.topAnchor.constraint(equalTo: topAnchor),
       row.bottomAnchor.constraint(equalTo: bottomAnchor),
