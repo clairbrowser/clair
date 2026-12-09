@@ -35,7 +35,7 @@ None.
 
 ### Modified Capabilities
 
-- `browser-window`: the top row's place is stated relative to the window controls, without measured offsets; a new requirement says the window's contents follow its size at every size it can take.
+- `browser-window`: the top row's place is stated relative to the window controls, without measured offsets; a new requirement says the window's contents follow its size at every size it can take, and another that the sidebar narrows, down to its minimum, when a small window leaves the page less than its own.
 - `page-toolbar`: the toolbar's height and its controls' places are stated as order, grouping and alignment, without measured coordinates; the narrow-window scenarios say when controls are left out by what fits, not by window widths.
 - `split-view`: the pane header's controls are stated by order, without measured coordinates.
 - `sidebar`: hiding and showing the sidebar is animated by the system, not by a spring; the compact top row shows when the full one no longer fits, not below a measured width.
