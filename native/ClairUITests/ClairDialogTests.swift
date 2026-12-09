@@ -351,6 +351,67 @@ final class ClairDialogTests {
     #expect(answers == ["A cancelled"])
   }
 
+  /// A control in a key view loop, as SwiftUI's key view for a button is,
+  /// whatever the Mac's keyboard navigation setting.
+  private final class KeyView: NSView {
+    override var canBecomeKeyView: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+  }
+
+  /// A card whose key view loop runs through `count` controls in order, as
+  /// SwiftUI's reading order does.
+  private func card(keyViews count: Int) -> (card: NSView, keyViews: [NSView]) {
+    let card = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+    let keyViews = (0..<count).map { _ in KeyView(frame: NSRect(x: 0, y: 0, width: 80, height: 30)) }
+    keyViews.forEach(card.addSubview)
+    for (view, next) in zip([card] + keyViews, keyViews + [card]) {
+      view.nextKeyView = next
+    }
+    return (card, keyViews)
+  }
+
+  @Test func theDefaultButtonIsTheLastKeyView() {
+    let (card, keyViews) = card(keyViews: 3)
+    let page = ClairDialogPage(
+      title: "Quit", buttons: [.init(title: "Cancel", role: .cancel), .init(title: "Quit", role: .destructive)],
+      leadingButton: .init(title: "Always quit", role: .cancel))
+    #expect(ClairDialogWindow.defaultKeyView(in: card, page: page) === keyViews[2])
+  }
+
+  @Test func noDefaultKeyViewWithoutAnEnabledDefaultButton() {
+    let (card, _) = card(keyViews: 2)
+    let disabled = ClairDialogPage(
+      title: "A", buttons: [.init(title: "Cancel", role: .cancel), .init(title: "OK", role: .default, isEnabled: false)])
+    let cancelOnly = ClairDialogPage(title: "A", buttons: [.init(title: "Cancel", role: .cancel)])
+    #expect(ClairDialogWindow.defaultKeyView(in: card, page: disabled) == nil)
+    #expect(ClairDialogWindow.defaultKeyView(in: card, page: cancelOnly) == nil)
+    #expect(ClairDialogWindow.lastKeyView(in: NSView()) == nil)
+  }
+
+  @Test func aFieldKeepsTheFocusFromTheDefaultButton() {
+    let (card, _) = card(keyViews: 2)
+    card.addSubview(NSTextField(string: ""))
+    #expect(ClairDialogWindow.defaultKeyView(in: card, page: dialog("A").page) == nil)
+  }
+
+  /// The window asks as it orders in, once SwiftUI has made the key views,
+  /// after AppKit has stored the card as the initial first responder.
+  @Test func theWindowStartsOnTheDefaultButton() {
+    let window = ClairDialogWindow(dialog: dialog("A"))
+    let (card, keyViews) = card(keyViews: 2)
+    window.contentView = card
+    window.initialFirstResponder = card
+    #expect(window.initialFirstResponder === keyViews[1])
+  }
+
+  @Test func withoutADefaultButtonTheWindowKeepsAppKitsChoice() {
+    let window = ClairDialogWindow(dialog: dialog("A", buttons: [.init(title: "Close", role: .cancel)]))
+    let (card, _) = card(keyViews: 2)
+    window.contentView = card
+    window.initialFirstResponder = card
+    #expect(window.initialFirstResponder === card)
+  }
+
   @Test func firstFieldGetsFocus() {
     var page = ClairDialogPage(title: "Name", buttons: [.init(title: "OK", role: .default)])
     page.content = AnyView(TextField("Name", text: .constant("")))
