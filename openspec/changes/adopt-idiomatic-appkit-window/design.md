@@ -129,9 +129,12 @@ So `PageHeaderView` stays one class in three instances, inside the cards. What c
 
   | Gives way | Priority | What happens |
   |---|---|---|
-  | 1. A group's horizontal clipping resistance | lowest of these | The group narrows and detaches its controls, by visibility priority, down to the ones that must hold |
-  | 2. The host's horizontal compression resistance | above 1 | The host's text is cut with an ellipsis, only once a group has nothing left to detach |
-  | 3. The host's centre on the card, the spacing between a group and the host, a group's width for its must-hold controls, the margins | required | Never |
+  | 1. The clipping resistance of a group's optional controls | lowest of these | They detach, by visibility priority: the pinned extensions, reload with the link icon, and in a pane the split button, site controls and indicators |
+  | 2. The host's horizontal compression resistance | above 1 | The host's text is cut with an ellipsis, only once its side has no optional control left, and down to no width, where it's hidden |
+  | 3. The clipping resistance of a group's core controls | above 2, below required | They detach too, from the host outwards, the outermost last: the sidebar toggle or back at the leading end, the split button or × at the trailing end |
+  | 4. The host's centre on the card, the spacing between a group and the host, the margins | required | Never |
+
+  Each group is therefore two nested stacks, its core controls and its optional ones, since one stack has one clipping resistance. No control must hold: a header has a sound layout at any width, down to none. That matters in a split, whose panes keep their ratio in a narrow window (`split-view`, "Resizing the panes"): a split dragged to its limit in a wide window leaves a pane a few tens of points wide once the window is small, narrower than back and forward. Row 3 is what happens there (`split-view` delta, "Pane headers in a narrow pane"); the ratio isn't touched.
 
   Phase 4's unit tests narrow a header step by step and assert that order, since it is read from AppKit's documentation and not yet run here.
 - **Reload and the link icon leave together** by being one arranged view: a small stack of the two, with one visibility priority. A stack view detaches its views one at a time, also at equal priorities, so two views with the same priority could be apart for a width.

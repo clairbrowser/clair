@@ -1,5 +1,18 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Pane headers in a narrow pane
+A pane too narrow for its header's controls SHALL leave more of them out, each shown whole or not at all, never cut or overlapping: after the controls `page-toolbar` leaves out, the host, then the others from the host outwards, × last. Each SHALL return as the pane widens. The panes SHALL keep their ratio meanwhile, as "Resizing the panes" says.
+
+#### Scenario: A small pane in a small window
+- **WHEN** the user drags a split's divider in a wide window until the trailing pane is at its narrowest, and then drags the window down to its smallest size
+- **THEN** the panes keep their ratio, the trailing pane's header shows only the controls that fit whole, × the last of them to go, and no control of either header is cut or overlaps another
+
+#### Scenario: Widening again
+- **WHEN** the user then widens the window
+- **THEN** the trailing pane's header gets its controls back as they fit, × first and the host last of those
+
 ## MODIFIED Requirements
 
 ### Requirement: Pane headers

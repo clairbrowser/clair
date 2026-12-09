@@ -15,7 +15,7 @@ At every size the window can take, from its minimum up, the sidebar, the page an
 
 #### Scenario: Smallest window with a split
 - **WHEN** the window shows a split and the user drags it down to its smallest size
-- **THEN** both panes keep their ratio and their headers, each header leaves controls out as `page-toolbar` describes, and neither pane overlaps the sidebar or the other pane
+- **THEN** both panes keep their ratio and their headers, each header leaves controls out as `page-toolbar` and `split-view` describe, with none cut or overlapping, and neither pane overlaps the sidebar or the other pane
 
 #### Scenario: Revealed sidebar
 - **WHEN** the sidebar is hidden and revealed over the page in a window at its smallest size
