@@ -401,16 +401,8 @@ fi
 build_tools
 
 # --- preferences and sound ---------------------------------------------------------
-# The copy is removed once it's put back. One that's still there was left by
-# a run that didn't finish, and holds the preferences from before that run:
-# it's kept, rather than replaced by the ones that run changed.
 saved="$out/defaults.plist"
-if [[ -f "$saved" ]] && plutil -lint -s "$saved"; then
-  echo "compare.sh: an earlier run didn't finish; Clair's preferences from before it, in $saved, are put back at the end" >&2
-else
-  defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
-  plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
-fi
+save_preferences "$saved"
 dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
 set_dark() {
   osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"
@@ -423,16 +415,7 @@ put_back() {
   "$probe_dir/probe.sh" stop || true
   quit_test_clair
   "$probe_dir/serve.sh" stop || true
-  # import adds to what's there, so the domain is emptied first, once the
-  # saved copy is known to read.
-  if plutil -lint -s "$saved"; then
-    defaults delete "$clair_id" >/dev/null 2>&1 || true
-    if defaults import "$clair_id" "$saved"; then
-      rm -f "$saved"
-    else
-      echo "compare.sh: Clair's preferences are saved in $saved" >&2
-    fi
-  fi
+  put_back_preferences "$saved"
   osascript -e "set volume output muted $muted" || true
   set_dark "$dark" || true
 }

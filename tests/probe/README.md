@@ -221,8 +221,9 @@ resizes the window from 500 × 300 to the screen's visible size and back, in
 `--steps` steps each way. After each step it reads the tree, and an element
 with a `clair.*` identifier past the window's edge fails, unless it's in a
 list that scrolls or in the page; at the end of each state it reads Clair's
-log, and an AppKit layout error ("Unable to simultaneously satisfy
-constraints") or a layout check's report fails. It prints each fault and
+log from the walk's start, and an AppKit layout error ("Unable to
+simultaneously satisfy constraints") or a layout check's report that no
+state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
 A fault `main` has too, which a later phase of the change fixes, is listed in
 the script's `known` and printed as known without failing, such as the Peek's
@@ -259,9 +260,13 @@ base captures only when a run finished that mode in the script's current
 capture format (`capture_format`), and captures it again otherwise; bump the
 format when a change to the captures would make older ones compare falsely.
 `compare.sh` and `resize-walk.sh` each keep a copy of Clair's preferences
-while they run, and put it back and remove it at the end; a copy left by a
-run that didn't finish is kept and put back by the next run, rather than
-replaced by the preferences the unfinished run changed.
+while they run, marked as in use (`defaults.plist.unfinished`), and put it
+back and remove both at the end (`save_preferences` in `lib.sh`). A marked
+copy left by a run that didn't finish is kept and put back by the next run,
+rather than replaced by the preferences the unfinished run changed. A copy
+without the mark, as `compare.sh` left after every run before the mark
+existed, is set aside as `defaults.plist.<time>` and never put back: the
+current preferences are saved instead.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.

@@ -11,10 +11,11 @@
 # size and back, in --steps steps each way (6 by default). After each step it
 # reads the accessibility tree: an element of Clair's with an identifier
 # that reaches past the window's edge fails, unless it's in a list that
-# scrolls or in the page. At the end of each state it reads Clair's log for
-# AppKit's layout errors, such as "Unable to simultaneously satisfy
-# constraints", and the layout check's reports of ambiguous layouts
-# (LayoutCheck.swift). A log that can't be read, or that doesn't show the
+# scrolls or in the page. At the end of each state it reads Clair's log, from
+# the walk's start, for AppKit's layout errors, such as "Unable to
+# simultaneously satisfy constraints", and the layout check's reports of
+# ambiguous layouts (LayoutCheck.swift), and fails on those no state before
+# reported. A log that can't be read, or that doesn't show the
 # check running after a launch, fails too: a build from before the check, run
 # with --app, fails that way.
 #
@@ -60,28 +61,13 @@ mkdir -p "$out"
 build_tools
 
 # --- preferences -------------------------------------------------------------------
-# The copy is removed once it's put back. One that's still there was left by
-# a run that didn't finish, and holds the preferences from before that run:
-# it's kept, rather than replaced by the ones that run changed.
 saved="$out/defaults.plist"
-if [[ -f "$saved" ]] && plutil -lint -s "$saved"; then
-  echo "resize-walk.sh: an earlier run didn't finish; Clair's preferences from before it, in $saved, are put back at the end" >&2
-else
-  defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
-  plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
-fi
+save_preferences "$saved"
 put_back() {
   "$probe_dir/probe.sh" stop >/dev/null 2>&1 || true
   quit_test_clair
   "$probe_dir/serve.sh" stop >/dev/null 2>&1 || true
-  if plutil -lint -s "$saved"; then
-    defaults delete "$clair_id" >/dev/null 2>&1 || true
-    if defaults import "$clair_id" "$saved"; then
-      rm -f "$saved"
-    else
-      echo "resize-walk.sh: Clair's preferences are saved in $saved" >&2
-    fi
-  fi
+  put_back_preferences "$saved"
 }
 trap put_back EXIT
 
@@ -89,7 +75,7 @@ probe() { "$probe_dir/probe.sh" send "$@"; }
 click() { "$probe_dir/click-element.sh" "$@"; }
 
 # --- launching ---------------------------------------------------------------------
-launched_width="" needs_check_line=""
+launched_width="" launches=0
 # Launches Clair in sidebar-state.sh's state with the sidebar `$1` points wide.
 launch() {
   local options=(--width "$1")
@@ -99,8 +85,8 @@ launch() {
   # The packaged copy, for the next launch.
   [[ -n "$app" ]] || app="$(test_clair)"
   launched_width="$1"
-  # The next state's log must show that Clair's layout check runs.
-  needs_check_line=1
+  # Each launch's log must show that Clair's layout check runs.
+  launches=$((launches + 1))
 }
 
 clair_pid() { pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true; }
@@ -201,25 +187,31 @@ known() {
   return 1
 }
 
-# The layout faults Clair logged since `$1`, as tests/runtime/run.sh reads
-# them. An empty read proves nothing, so a `log show` that fails is a fault,
-# and so is a log without "The layout check is on" after a launch: the check
-# didn't run, as in a build from before it, or the log wasn't read.
+# The layout faults Clair logged since `$1`, the walk's start, that no state
+# before has reported, as tests/runtime/run.sh reads them. Each state reads
+# from the same start, so no fault falls between two reads. An empty read
+# proves nothing, so a `log show` that fails is a fault, and so is a launch
+# whose log has no "The layout check is on": the check didn't run, as in a
+# build from before it, or the log wasn't read.
 check_log() {
-  local log="$out/$state.log" read="$out/$state.read"
+  local log="$out/$state.log" read="$out/$state.read" seen="$out/seen.log" lines
   if ! /usr/bin/log show --start "$1" --style compact --info --predicate \
     'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
     >"$read" 2>&1; then
     fault "couldn't read Clair's log, so its layout faults are unknown: $(tail -1 "$read")"
     return
   fi
-  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" >"$log" || true
-  if [[ -n "${needs_check_line-}" ]]; then
-    needs_check_line=""
-    grep -q 'The layout check is on' "$read" ||
-      fault "Clair's log has no \"The layout check is on\" since it launched: the check didn't run, or the log wasn't read"
+  # Each launch since the walk's start says the check is on.
+  lines="$(grep -c 'The layout check is on' "$read" || true)"
+  if ((lines < launches)); then
+    fault "Clair's log has $lines \"The layout check is on\" for $launches launches: the check didn't run, or the log wasn't read"
+    launches=$lines
   fi
-  if [[ -s "$log" ]]; then
+  # A line already reported, with its time to the millisecond, is left out.
+  touch "$seen"
+  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" | grep -vxF -f "$seen" >"$log" || true
+  cat "$log" >>"$seen"
+  if grep -qE 'Unable to|Layout check:|\[com\.apple\.AppKit:Layout\]' "$log"; then
     fault "Clair logged layout faults (all of them in $log):"
     grep -E 'Unable to|Layout check:|\[com\.apple\.AppKit:Layout\]' "$log" | cut -c1-200 | head -10
   fi
@@ -302,10 +294,11 @@ run_state() {
   esac
 }
 
-# Each state's log runs from the end of the one before, or from before the
-# launch: AppKit reports a conflict once, as it first meets it, which may be
-# as the window opens.
+# Every state's log is read from the walk's start, before the first launch:
+# AppKit reports a conflict once, as it first meets it, which may be as the
+# window opens, and a fixed start leaves no time between two reads unread.
 since="$(date '+%Y-%m-%d %H:%M:%S')"
+rm -f "$out/seen.log"
 for state in $states; do
   wanted=228
   [[ "$state" == widest ]] && wanted=500
@@ -313,7 +306,6 @@ for state in $states; do
   echo "$state"
   run_state
   check_log "$since"
-  since="$(date '+%Y-%m-%d %H:%M:%S')"
 done
 
 echo "$faults faults"
