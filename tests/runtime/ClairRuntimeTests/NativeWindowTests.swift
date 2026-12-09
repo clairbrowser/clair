@@ -114,11 +114,12 @@ extension Browser {
   }
 
   /// Whether the sidebar is in the window, shown or revealed, rather than
-  /// moved out of it, by its frame rather than XCUITest's isHittable.
+  /// hidden, by its frame rather than XCUITest's isHittable. One snapshot
+  /// each: a hidden sidebar leaves the tree, as it may between asking
+  /// whether it exists and reading its frame.
   var isSidebarInWindow: Bool {
-    guard sidebar.exists else { return false }
-    let frame = sidebar.frame
-    return frame.width > 0 && frame.minX >= nativeWindow.frame.minX - 1
+    guard let sidebar = try? sidebar.snapshot(), let window = try? nativeWindow.snapshot() else { return false }
+    return sidebar.frame.width > 0 && sidebar.frame.minX >= window.frame.minX - 1
   }
   var card: XCUIElement { element("clair.card") }
 
@@ -1014,8 +1015,12 @@ final class SidebarHidingTests: NativeWindowTestCase {
     _ = await Harness.wait(for: 5) { !browser.isSidebarInWindow }
 
     browser.ui.typeKey("s", modifierFlags: .command)
+    // The sidebar comes back into the tree as it shows: read it only then.
     let shown = await Harness.wait(for: 10) {
-      abs(browser.card.frame.minX - browser.sidebar.frame.maxX) <= 2 && browser.isSidebarInWindow
+      guard browser.isSidebarInWindow, let sidebar = try? browser.sidebar.snapshot(),
+        let card = try? browser.card.snapshot()
+      else { return false }
+      return abs(card.frame.minX - sidebar.frame.maxX) <= 2
     }
     XCTAssertTrue(shown, "Cmd+S didn't bring the sidebar back")
 
