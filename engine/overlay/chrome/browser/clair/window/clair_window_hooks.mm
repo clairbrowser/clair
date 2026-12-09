@@ -16,8 +16,10 @@
 #include "chrome/common/pref_names.h"
 #import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/clair/clair_bookmark_bar_drain.h"
+#include "chrome/browser/clair/clair_importer.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
 #include "chrome/browser/clair/clair_native_layer.h"
+#include "chrome/browser/clair/clair_onboarding.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
@@ -365,6 +367,10 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   ClairBookmarkBarDrain::RegisterPrefs(registry);
   // add-tab-folders D13: the IDs the stores save for profiles.
   ClairProfiles::RegisterPrefs(registry);
+  // add-onboarding D1, D5: whether onboarding is unfinished, and the Today
+  // tabs an import keeps for the first window.
+  RegisterOnboardingPrefs(registry);
+  RegisterKeptTodayPrefs(registry);
   // add-profiles D1: Chromium's profile picker never shows at launch, however
   // many profiles exist (ProfilePicker::AvailabilityOnStartup::kDisabled).
   registry->SetDefaultPrefValue(prefs::kBrowserProfilePickerAvailabilityOnStartup,

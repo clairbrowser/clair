@@ -504,6 +504,86 @@ struct ImportDialogTests {
     #expect(page.escapePressesDefault)
   }
 
+  /// A page as `ImportDialog.page(for:)` gave it before it was built from
+  /// `ImportStepContent` (add-onboarding design D6).
+  private struct PageShape: Equatable {
+    var title: String
+    var message: String?
+    var buttons: [String]
+    var back: String?
+    var width: CGFloat?
+    var isStepped = true
+    var escapePressesDefault = false
+
+    init(
+      title: String, message: String?, buttons: [String], back: String?, width: CGFloat? = ImportDialog.width,
+      escapePressesDefault: Bool = false
+    ) {
+      self.title = title
+      self.message = message
+      self.buttons = buttons
+      self.back = back
+      self.width = width
+      self.escapePressesDefault = escapePressesDefault
+    }
+
+    @MainActor init(_ page: ClairDialogPage) {
+      title = page.title
+      message = page.message
+      buttons = page.buttons.map { "\($0.title) \($0.role) \($0.isEnabled ? "on" : "off")" }
+      back = page.backButton.map { "\($0.title) \($0.role)" }
+      width = page.width
+      isStepped = page.isStepped
+      escapePressesDefault = page.escapePressesDefault
+    }
+  }
+
+  @Test func eachStepsPageIsAsBeforeTheSharedSteps() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps)
+    let page = { PageShape(ImportDialog.page(for: flow) { _ in }) }
+    #expect(
+      page()
+        == PageShape(
+          title: "Import from your old browser", message: ImportFlow.chooseMessage,
+          buttons: ["Cancel cancel on", "Continue default on"], back: nil))
+
+    flow.continueToDetails()
+    #expect(
+      page()
+        == PageShape(
+          title: "Import from Safari", message: nil, buttons: ["Cancel cancel on", "Choose File… default on"],
+          back: "Back cancel"))
+    flow.back()
+
+    flow.selectedIndex = 1
+    flow.continueToDetails()
+    #expect(
+      page()
+        == PageShape(
+          title: "Import from Arc", message: ImportFlow.profilesMessage,
+          buttons: ["Cancel cancel on", "Continue default on"], back: "Back cancel"))
+
+    flow.proceed()
+    #expect(
+      page()
+        == PageShape(
+          title: "Import your extensions", message: ImportFlow.extensionsMessage,
+          buttons: ["Cancel cancel on", "Import default on"], back: "Back cancel"))
+
+    host.importsAtOnce = false
+    flow.startImport()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(page() == PageShape(title: flow.title, message: nil, buttons: [], back: nil))
+    host.finishImport()
+    await flow.importTask?.value
+    #expect(
+      page()
+        == PageShape(
+          title: "Import Complete", message: nil, buttons: ["Done default on"], back: nil, escapePressesDefault: true))
+  }
+
   @Test func theDialogFollowsTheFlowAndBackReturns() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }

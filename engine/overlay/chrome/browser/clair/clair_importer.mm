@@ -37,8 +37,10 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/browser_process.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
+#include "chrome/browser/clair/clair_onboarding.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -47,6 +49,7 @@
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/importer/profile_writer.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -62,6 +65,8 @@
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/url_row.h"
 #include "components/keyed_service/core/service_access_type.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/pref_service.h"
 #include "components/sessions/core/command_storage_backend.h"
 #include "components/sessions/core/command_storage_manager.h"
 #include "components/sessions/core/command_storage_read_status.h"
@@ -711,6 +716,306 @@ class BookmarksWaiter : public bookmarks::BaseBookmarkModelObserver {
 
 // --- The import ---
 
+// A split's two URLs in either order, so a split is already there only
+// when one holds both, not when two tabs or two splits do.
+using SplitKey = std::pair<GURL, GURL>;
+SplitKey KeyOf(const GURL& a, const GURL& b) {
+  return a < b ? SplitKey(a, b) : SplitKey(b, a);
+}
+
+// --- Today tabs (D8 step 4; add-onboarding design D5) ---
+
+GURL URLOf(tabs::TabInterface* tab) {
+  content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+  if (!contents) {
+    return GURL();
+  }
+  const GURL committed = contents->GetLastCommittedURL();
+  return committed.is_empty() ? contents->GetVisibleURL() : committed;
+}
+
+// A tab of `space` at `rank` in its list, in `member`'s strip, its page not
+// loaded until it's selected, as session restore's background tabs.
+tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
+                                   const PlanTab& tab,
+                                   const std::string& space,
+                                   int rank) {
+  Profile* profile = member->browser()->GetProfile();
+  content::WebContents::CreateParams params(profile);
+  params.initially_hidden = true;
+  params.desired_renderer_state =
+      content::WebContents::CreateParams::kNoRendererProcess;
+  std::unique_ptr<content::WebContents> contents =
+      content::WebContents::Create(params);
+  // Its Space, place and name before it joins the strip, as a restored
+  // tab's (add-spaces D6).
+  ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
+  if (!tab.name.empty()) {
+    ClairSpaceTabs::SetRestoredPinTag(contents.get(), std::string(),
+                                      tab.name);
+  }
+  std::unique_ptr<content::NavigationEntry> entry =
+      content::NavigationController::CreateNavigationEntry(
+          tab.url, content::Referrer(), /*initiator_origin=*/std::nullopt,
+          /*initiator_base_url=*/std::nullopt,
+          ui::PAGE_TRANSITION_AUTO_BOOKMARK,
+          /*is_renderer_initiated=*/false, std::string(), profile,
+          /*blob_url_loader_factory=*/nullptr);
+  entry->SetTitle(base::UTF8ToUTF16(tab.title));
+  std::vector<std::unique_ptr<content::NavigationEntry>> entries;
+  entries.push_back(std::move(entry));
+  contents->GetController().Restore(0, content::RestoreType::kRestored,
+                                    &entries);
+  content::WebContents* raw = contents.get();
+  TabStripModel* strip = member->browser()->tab_strip_model();
+  strip->InsertWebContentsAt(strip->count(), std::move(contents),
+                             AddTabTypes::ADD_NONE);
+  return tabs::TabInterface::MaybeGetFromContents(raw);
+}
+
+// Whether a Today item can be written, as WriteTodayIn has always checked:
+// a tab or a two-pane split whose URLs Clair can open. `invalid` is set when
+// it fails for its URL, which the summary skips as "invalidURL"; an item of
+// another kind is neither written nor skipped.
+bool IsWritableToday(const PlanItem& item, std::string* invalid) {
+  if (item.kind == PlanItem::Kind::kTab) {
+    if (!IsOpenableURL(item.tab.url)) {
+      *invalid = item.tab.url.possibly_invalid_spec();
+      return false;
+    }
+    return true;
+  }
+  if (item.kind == PlanItem::Kind::kSplit && item.panes.size() == 2) {
+    if (!IsOpenableURL(item.panes[0].url) ||
+        !IsOpenableURL(item.panes[1].url)) {
+      *invalid = item.panes[0].url.possibly_invalid_spec();
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+// The number of tabs a writable Today item makes.
+int TabCountOf(const PlanItem& item) {
+  return item.kind == PlanItem::Kind::kSplit ? 2 : 1;
+}
+
+// Writes Today items into one Space of one window's member: skips an item
+// whose URL, or whose split, the Space already shows, and adds the others
+// after the Space's tabs, unloaded.
+class TodayWriter {
+ public:
+  enum class Result { kWritten, kAlready, kNotAdded };
+
+  TodayWriter(ClairBrowserWindow* member, std::string space)
+      : member_(member), space_(std::move(space)) {
+    ClairSpaceTabs* lists =
+        ClairSpaceTabs::ForProfile(member_->browser()->GetProfile());
+    const std::vector<tabs::TabInterface*> existing = lists->TabsIn(space_);
+    for (tabs::TabInterface* tab : existing) {
+      urls_.insert(URLOf(tab));
+      if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab)) {
+        splits_.insert(KeyOf(URLOf(tab), URLOf(partner)));
+      }
+    }
+    rank_ = static_cast<int>(existing.size());
+  }
+
+  // Writes `item`, which IsWritableToday() accepted. `added` is set to the
+  // number of tabs it added.
+  Result Write(const PlanItem& item, int* added) {
+    *added = 0;
+    if (item.kind == PlanItem::Kind::kTab) {
+      if (urls_.contains(item.tab.url)) {
+        return Result::kAlready;
+      }
+      if (!AddUnloadedTab(member_, item.tab, space_, rank_++)) {
+        return Result::kNotAdded;
+      }
+      urls_.insert(item.tab.url);
+      *added = 1;
+      return Result::kWritten;
+    }
+    const PlanTab& lead = item.panes[0];
+    const PlanTab& trail = item.panes[1];
+    if (splits_.contains(KeyOf(lead.url, trail.url))) {
+      return Result::kAlready;
+    }
+    tabs::TabInterface* leading = AddUnloadedTab(member_, lead, space_, rank_++);
+    tabs::TabInterface* trailing =
+        AddUnloadedTab(member_, trail, space_, rank_++);
+    if (leading && trailing && member_->splits()) {
+      member_->splits()->Make(leading, trailing, /*other_leading=*/false,
+                              item.ratio, /*focus=*/nullptr);
+    }
+    urls_.insert(lead.url);
+    urls_.insert(trail.url);
+    splits_.insert(KeyOf(lead.url, trail.url));
+    *added = (leading ? 1 : 0) + (trailing ? 1 : 0);
+    return *added > 0 ? Result::kWritten : Result::kNotAdded;
+  }
+
+ private:
+  raw_ptr<ClairBrowserWindow> member_;
+  std::string space_;
+  std::set<GURL> urls_;
+  std::set<SplitKey> splits_;
+  int rank_ = 0;
+};
+
+// --- Today tabs kept for the first window (add-onboarding design D5) ---
+
+// Local State: the Today items an import made with no window open, each
+// {"space": id, "kind": "tab" or "split", "panes": [{"url", "title",
+// "name"}], "ratio": share}, until the first window's member for the Space's
+// profile writes them.
+constexpr char kKeptTodayPref[] = "clair.kept_today";
+
+base::DictValue KeptEntryOf(const std::string& space, const PlanItem& item) {
+  base::ListValue panes;
+  auto pane = [](const PlanTab& tab) {
+    return base::DictValue()
+        .Set("url", tab.url.spec())
+        .Set("title", tab.title)
+        .Set("name", tab.name);
+  };
+  if (item.kind == PlanItem::Kind::kTab) {
+    panes.Append(pane(item.tab));
+  } else {
+    panes.Append(pane(item.panes[0]));
+    panes.Append(pane(item.panes[1]));
+  }
+  return base::DictValue()
+      .Set("space", space)
+      .Set("kind", item.kind == PlanItem::Kind::kTab ? "tab" : "split")
+      .Set("panes", std::move(panes))
+      .Set("ratio", item.ratio);
+}
+
+// The entry's Space and item, or nullopt for one that doesn't read.
+std::optional<std::pair<std::string, PlanItem>> KeptItemOf(
+    const base::Value& value) {
+  const base::DictValue* dict = value.GetIfDict();
+  if (!dict) {
+    return std::nullopt;
+  }
+  const std::string* space = dict->FindString("space");
+  const std::string* kind = dict->FindString("kind");
+  const base::ListValue* panes = dict->FindList("panes");
+  if (!space || !kind || !panes) {
+    return std::nullopt;
+  }
+  std::vector<PlanTab> tabs;
+  for (const base::Value& pane : *panes) {
+    if (!pane.is_dict()) {
+      return std::nullopt;
+    }
+    tabs.push_back(ParseTab(pane.GetDict()));
+  }
+  PlanItem item;
+  if (*kind == "tab" && tabs.size() == 1) {
+    item.kind = PlanItem::Kind::kTab;
+    item.tab = tabs[0];
+  } else if (*kind == "split" && tabs.size() == 2) {
+    item.kind = PlanItem::Kind::kSplit;
+    item.panes = std::move(tabs);
+    item.ratio = dict->FindDouble("ratio").value_or(0.5);
+  } else {
+    return std::nullopt;
+  }
+  return std::make_pair(*space, std::move(item));
+}
+
+// Whether two items are the same tab, or the same split, for one Space.
+bool IsSameToday(const PlanItem& a, const PlanItem& b) {
+  if (a.kind != b.kind) {
+    return false;
+  }
+  if (a.kind == PlanItem::Kind::kTab) {
+    return a.tab.url == b.tab.url;
+  }
+  return KeyOf(a.panes[0].url, a.panes[1].url) ==
+         KeyOf(b.panes[0].url, b.panes[1].url);
+}
+
+PrefService* KeptTodayState() {
+  return g_browser_process ? g_browser_process->local_state() : nullptr;
+}
+
+// Keeps `item` for `space`. False when the list already holds it.
+bool KeepToday(const std::string& space, const PlanItem& item) {
+  PrefService* state = KeptTodayState();
+  if (!state) {
+    return false;
+  }
+  base::ListValue list = state->GetList(kKeptTodayPref).Clone();
+  for (const base::Value& entry : list) {
+    std::optional<std::pair<std::string, PlanItem>> kept = KeptItemOf(entry);
+    if (kept && kept->first == space && IsSameToday(kept->second, item)) {
+      return false;
+    }
+  }
+  list.Append(KeptEntryOf(space, item));
+  state->SetList(kKeptTodayPref, std::move(list));
+  return true;
+}
+
+// Profiles whose kept tabs are being written now.
+std::set<std::string>& KeptInFlight() {
+  static base::NoDestructor<std::set<std::string>> profiles;
+  return *profiles;
+}
+
+// Profiles whose window member couldn't be made in this launch: their kept
+// tabs wait for a window group to get a member for them.
+std::set<std::string>& KeptWaitingForMember() {
+  static base::NoDestructor<std::set<std::string>> profiles;
+  return *profiles;
+}
+
+// Writes the kept tabs of `profile_id`'s Spaces into `member`, and removes
+// from the list each one written, or found already in its Space.
+void WriteKeptTodayIn(const std::string& profile_id,
+                      ClairBrowserWindow* member) {
+  KeptInFlight().erase(profile_id);
+  PrefService* state = KeptTodayState();
+  if (!state) {
+    return;
+  }
+  if (!member) {
+    // D5: kept, and tried again when a window group gets a member for it.
+    KeptWaitingForMember().insert(profile_id);
+    return;
+  }
+  KeptWaitingForMember().erase(profile_id);
+  ClairSpaceStore* store = ClairSpaceStore::Get();
+  std::map<std::string, TodayWriter> writers;
+  base::ListValue remaining;
+  for (const base::Value& entry : state->GetList(kKeptTodayPref)) {
+    std::optional<std::pair<std::string, PlanItem>> kept = KeptItemOf(entry);
+    if (!kept) {
+      continue;
+    }
+    const std::string& space = kept->first;
+    if (!store->Contains(space) || store->ProfileOf(space) != profile_id) {
+      remaining.Append(entry.Clone());
+      continue;
+    }
+    std::string invalid;
+    if (!IsWritableToday(kept->second, &invalid)) {
+      continue;
+    }
+    auto writer = writers.try_emplace(space, member, space).first;
+    int added = 0;
+    if (writer->second.Write(kept->second, &added) ==
+        TodayWriter::Result::kNotAdded) {
+      remaining.Append(entry.Clone());
+    }
+  }
+  state->SetList(kKeptTodayPref, std::move(remaining));
+}
+
 class ClairImport;
 ClairImport* g_import = nullptr;
 
@@ -900,13 +1205,6 @@ class ClairImport {
     return urls;
   }
 
-  // A split's two URLs in either order, so a split is already there only
-  // when one holds both, not when two tabs or two splits do.
-  using SplitKey = std::pair<GURL, GURL>;
-  static SplitKey KeyOf(const GURL& a, const GURL& b) {
-    return a < b ? SplitKey(a, b) : SplitKey(b, a);
-  }
-
   // The splits a container already holds.
   static std::set<SplitKey> SplitsIn(const PinContainer& container) {
     std::map<std::string, std::vector<GURL>> panes;
@@ -1041,7 +1339,10 @@ class ClairImport {
     ClairWindowGroup* group =
         any ? ClairWindowGroup::MostRecentlyActive(nullptr) : nullptr;
     if (!group) {
-      if (any) {
+      if (any && IsOnboardingUnfinished()) {
+        // add-onboarding D5: kept for the first window.
+        KeepTodayForFirstWindow();
+      } else if (any) {
         summary_.Skip("importFailed", "Today tabs");
       }
       SidebarDone();
@@ -1059,113 +1360,57 @@ class ClairImport {
       SidebarDone();
       return;
     }
-    ClairSpaceTabs* lists = ClairSpaceTabs::ForProfile(profile_.get());
     for (size_t i = 0; i < planned.spaces.size() && i < space_ids_.size();
          ++i) {
       const std::string& space = space_ids_[i];
       if (space.empty() || planned.spaces[i].today.empty()) {
         continue;
       }
-      std::set<GURL> urls;
-      std::set<SplitKey> splits;
-      const std::vector<tabs::TabInterface*> existing = lists->TabsIn(space);
-      for (tabs::TabInterface* tab : existing) {
-        urls.insert(URLOf(tab));
-        if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab)) {
-          splits.insert(KeyOf(URLOf(tab), URLOf(partner)));
-        }
-      }
-      int rank = static_cast<int>(existing.size());
+      TodayWriter writer(member, space);
       for (const PlanItem& item : planned.spaces[i].today) {
-        if (item.kind == PlanItem::Kind::kTab) {
-          if (!IsOpenableURL(item.tab.url)) {
-            summary_.Skip("invalidURL", item.tab.url.possibly_invalid_spec());
-            continue;
+        std::string invalid;
+        if (!IsWritableToday(item, &invalid)) {
+          if (!invalid.empty()) {
+            summary_.Skip("invalidURL", invalid);
           }
-          if (urls.contains(item.tab.url)) {
-            ++summary_.already.today_tabs;
-            continue;
-          }
-          if (AddUnloadedTab(member, item.tab, space, rank++)) {
-            urls.insert(item.tab.url);
-            ++summary_.imported.today_tabs;
-          }
-        } else if (item.kind == PlanItem::Kind::kSplit &&
-                   item.panes.size() == 2) {
-          const PlanTab& lead = item.panes[0];
-          const PlanTab& trail = item.panes[1];
-          if (!IsOpenableURL(lead.url) || !IsOpenableURL(trail.url)) {
-            summary_.Skip("invalidURL", lead.url.possibly_invalid_spec());
-            continue;
-          }
-          if (splits.contains(KeyOf(lead.url, trail.url))) {
-            summary_.already.today_tabs += 2;
-            continue;
-          }
-          tabs::TabInterface* leading =
-              AddUnloadedTab(member, lead, space, rank++);
-          tabs::TabInterface* trailing =
-              AddUnloadedTab(member, trail, space, rank++);
-          if (leading && trailing && member->splits()) {
-            member->splits()->Make(leading, trailing, /*other_leading=*/false,
-                                   item.ratio, /*focus=*/nullptr);
-          }
-          urls.insert(lead.url);
-          urls.insert(trail.url);
-          splits.insert(KeyOf(lead.url, trail.url));
-          summary_.imported.today_tabs += (leading ? 1 : 0) + (trailing ? 1 : 0);
+          continue;
         }
+        int added = 0;
+        if (writer.Write(item, &added) == TodayWriter::Result::kAlready) {
+          summary_.already.today_tabs += TabCountOf(item);
+        }
+        summary_.imported.today_tabs += added;
       }
     }
     SidebarDone();
   }
 
-  static GURL URLOf(tabs::TabInterface* tab) {
-    content::WebContents* contents = tab ? tab->GetContents() : nullptr;
-    if (!contents) {
-      return GURL();
+  // add-onboarding D5: the Today items that pass the checks WriteTodayIn
+  // makes, kept in Local State for the first window and counted as
+  // imported; one the list already holds counts as already in Clair.
+  void KeepTodayForFirstWindow() {
+    const PlanProfile& planned = plan_.profiles[index_];
+    for (size_t i = 0; i < planned.spaces.size() && i < space_ids_.size();
+         ++i) {
+      const std::string& space = space_ids_[i];
+      if (space.empty()) {
+        continue;
+      }
+      for (const PlanItem& item : planned.spaces[i].today) {
+        std::string invalid;
+        if (!IsWritableToday(item, &invalid)) {
+          if (!invalid.empty()) {
+            summary_.Skip("invalidURL", invalid);
+          }
+          continue;
+        }
+        if (KeepToday(space, item)) {
+          summary_.imported.today_tabs += TabCountOf(item);
+        } else {
+          summary_.already.today_tabs += TabCountOf(item);
+        }
+      }
     }
-    const GURL committed = contents->GetLastCommittedURL();
-    return committed.is_empty() ? contents->GetVisibleURL() : committed;
-  }
-
-  // A tab of `space` at `rank` in its list, in `member`'s strip, its page not
-  // loaded until it's selected, as session restore's background tabs.
-  tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
-                                     const PlanTab& tab,
-                                     const std::string& space,
-                                     int rank) {
-    Profile* profile = member->browser()->GetProfile();
-    content::WebContents::CreateParams params(profile);
-    params.initially_hidden = true;
-    params.desired_renderer_state =
-        content::WebContents::CreateParams::kNoRendererProcess;
-    std::unique_ptr<content::WebContents> contents =
-        content::WebContents::Create(params);
-    // Its Space, place and name before it joins the strip, as a restored
-    // tab's (add-spaces D6).
-    ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
-    if (!tab.name.empty()) {
-      ClairSpaceTabs::SetRestoredPinTag(contents.get(), std::string(),
-                                        tab.name);
-    }
-    std::unique_ptr<content::NavigationEntry> entry =
-        content::NavigationController::CreateNavigationEntry(
-            tab.url, content::Referrer(), /*initiator_origin=*/std::nullopt,
-            /*initiator_base_url=*/std::nullopt,
-            ui::PAGE_TRANSITION_AUTO_BOOKMARK,
-            /*is_renderer_initiated=*/false, std::string(), profile,
-            /*blob_url_loader_factory=*/nullptr);
-    entry->SetTitle(base::UTF8ToUTF16(tab.title));
-    std::vector<std::unique_ptr<content::NavigationEntry>> entries;
-    entries.push_back(std::move(entry));
-    contents->GetController().Restore(0, content::RestoreType::kRestored,
-                                      &entries);
-    content::WebContents* raw = contents.get();
-    TabStripModel* strip = member->browser()->tab_strip_model();
-    strip->InsertWebContentsAt(strip->count(), std::move(contents),
-                               AddTabTypes::ADD_NONE);
-    return tabs::TabInterface::MaybeGetFromContents(raw);
   }
 
   void SidebarDone() {
@@ -1598,6 +1843,59 @@ void ApplyImportPlan(
   g_import = new ClairImport(std::move(*plan), std::move(progress),
                              std::move(done));
   g_import->Start();
+}
+
+void RegisterKeptTodayPrefs(PrefRegistrySimple* registry) {
+  registry->RegisterListPref(kKeptTodayPref);
+}
+
+void WriteKeptTodayTabs() {
+  PrefService* state = KeptTodayState();
+  if (!state || state->GetList(kKeptTodayPref).empty() ||
+      OnboardingHoldsWindows() || browser_shutdown::IsTryingToQuit()) {
+    return;
+  }
+  ClairWindowGroup* group = ClairWindowGroup::MostRecentlyActive(nullptr);
+  if (!group || !group->shown()) {
+    return;
+  }
+  // D5: a tab whose Space, or its profile, has gone is dropped.
+  ClairSpaceStore* store = ClairSpaceStore::Get();
+  base::ListValue kept;
+  std::set<std::string> profiles;
+  bool dropped = false;
+  for (const base::Value& entry : state->GetList(kKeptTodayPref)) {
+    std::optional<std::pair<std::string, PlanItem>> item = KeptItemOf(entry);
+    const std::string profile =
+        item && store->Contains(item->first) ? store->ProfileOf(item->first)
+                                             : std::string();
+    if (profile.empty() || !ClairProfiles::Get()->Exists(profile)) {
+      dropped = true;
+      continue;
+    }
+    kept.Append(entry.Clone());
+    profiles.insert(profile);
+  }
+  if (dropped) {
+    state->SetList(kKeptTodayPref, std::move(kept));
+  }
+  for (const std::string& profile : profiles) {
+    if (KeptInFlight().contains(profile)) {
+      continue;
+    }
+    if (KeptWaitingForMember().contains(profile)) {
+      // Only a window group that has a member for it now writes them.
+      for (ClairWindowGroup* other : ClairWindowGroup::RegularByActivation()) {
+        if (ClairBrowserWindow* member = other->MemberFor(profile)) {
+          WriteKeptTodayIn(profile, member);
+          break;
+        }
+      }
+      continue;
+    }
+    KeptInFlight().insert(profile);
+    group->EnsureMember(profile, base::BindOnce(&WriteKeptTodayIn, profile));
+  }
 }
 
 void RemoveLeftoverImportFolders() {

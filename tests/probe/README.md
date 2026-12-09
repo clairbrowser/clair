@@ -45,7 +45,7 @@ tests/probe/serve.sh stop
 
 - `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
   [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
-  [--app <path>] [url]...`
+  [--first-run] [--app <path>] [url]...`
   packages the checkout's ClairUI into `build/probe/clair/` and launches it
   with a fresh throwaway profile and the mock keychain, then prints its
   windows. It runs in English with the United States region, whatever the
@@ -68,6 +68,11 @@ tests/probe/serve.sh stop
   and install it over the test copy as the copy quits. Launching again
   quits the previous test copy, and the probe stops with it: start the probe
   again.
+  `--first-run` launches it as Chromium's first run of its profile, passing
+  `--force-first-run` in place of `--no-first-run`, so onboarding shows
+  instead of a browser window ([`docs/native-window.md`](../../docs/native-window.md),
+  "Onboarding"); with `--keep-profile` it shows again until Get Started.
+  `launch-clair.test.sh` checks the arguments each option gives Clair.
   `--app <path>` launches an already packaged Clair, and several URLs open as
   that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches

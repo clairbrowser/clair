@@ -448,6 +448,15 @@ NS_SWIFT_NAME(ClairHost)
              completion:(void (^)(NSData *summary))completion
     NS_SWIFT_NAME(applyImportPlan(_:progress:completion:));
 
+// --- Onboarding (add-onboarding design D1, D2) ---
+
+// Tells Chromium the user clicked Get Started: onboarding is finished. Chromium
+// records that in Local State, stops holding browser windows back and opens
+// the first one by running the startup launch it held, so session restore and
+// the startup settings apply as on any launch. ClairUI closes its onboarding
+// window first. A second call does nothing.
+- (void)finishOnboarding;
+
 @end
 
 // ---------------------------------------------------------------------------
@@ -1653,6 +1662,15 @@ NS_SWIFT_NAME(ClairUIEntryPoint)
 // own English. `name` is the name the text holds, for the values that take
 // one. Chromium may call it before +startWithHost:.
 + (NSString *)textFor:(ClairEngineText)text name:(nullable NSString *)name NS_SWIFT_NAME(text(for:name:));
+
+// Shows onboarding's window, or brings it forward when it already shows
+// (add-onboarding design D2, D3). Chromium calls it after +startWithHost:, once
+// the startup profile is ready, on a launch it held back because onboarding is
+// unfinished, and again whenever a Dock click finds no browser window to show.
+// No browser window opens until ClairUI calls -[ClairHost finishOnboarding].
+// Chromium checks that ClairUI responds to it first: for a ClairUI without it,
+// Chromium marks onboarding finished and opens the startup window as before.
++ (void)showOnboarding;
 
 @end
 

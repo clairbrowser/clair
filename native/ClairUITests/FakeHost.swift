@@ -127,6 +127,13 @@ final class FakeHost: NSObject, ClairHost {
     quitCount += 1
   }
 
+  /// How many times ClairUI finished onboarding (add-onboarding design D2).
+  private(set) var finishOnboardingCount = 0
+
+  func finishOnboarding() {
+    finishOnboardingCount += 1
+  }
+
   // MARK: ClairHost: Import (add-browser-import design D3)
 
   /// Every plan ClairUI sent, decoded, in order.

@@ -109,6 +109,13 @@ final class NativeLayer {
     self.updates = updates
   }
 
+  /// Shows onboarding's window, or brings it forward (add-onboarding D2).
+  func showOnboarding() {
+    // Wired to the onboarding window in add-onboarding task 4.6. Until then,
+    // finishing at once opens the first browser window as before.
+    host.finishOnboarding()
+  }
+
   /// Starts the native layer with Chromium's host. A second call keeps the
   /// first layer and its host.
   @discardableResult
