@@ -14,7 +14,8 @@
 # <dir>/logs. It runs Clair with its layout check on (CLAIR_LAYOUT_CHECK), and
 # fails the run when Clair logged a layout fault while the tests drove it:
 # AppKit's report of constraints that can't all hold, or another of its layout
-# errors, or the layout check's report of an ambiguous layout. Those are in
+# errors, or the layout check's report of an ambiguous layout, and also when
+# the log couldn't be read or doesn't show the check running. Those are in
 # <dir>/logs/layout.log. It stops the run once two tests in a row exceed their
 # time allowance: on a Mac whose display services stopped answering XCTest, every
 # test after the first hangs at its start, and each would take its full two
@@ -202,7 +203,7 @@ run_tests() {
     >"$dir/logs/updates.log" 2>/dev/null || true
 
   if ! check_layout "$started" "$dir/logs/layout.log"; then
-    echo "==> Clair logged layout faults while the tests ran; see logs/layout.log:" >&2
+    echo "==> Clair logged layout faults while the tests ran, or they couldn't be read; see logs/layout.log:" >&2
     head -40 "$dir/logs/layout.log" >&2
     (( status != 0 )) || status=1
   fi
@@ -221,12 +222,25 @@ run_tests() {
 # time <since> (as `log show --start` takes it) to <file>, and fails when there
 # is any (adopt-idiomatic-appkit-window D12): AppKit's layout errors, such as
 # "Unable to simultaneously satisfy constraints", and the reports of Clair's
-# layout check (LayoutCheck.swift), which start with "Layout check:".
+# layout check (LayoutCheck.swift), which start with "Layout check:". An empty
+# read proves nothing, so it also fails, saying why in <file>, when `log show`
+# fails, or when the log has no "The layout check is on" from Clair: the check
+# didn't run, or the log wasn't read.
 check_layout() {
-  local since="$1" file="$2"
-  /usr/bin/log show --start "$since" --style compact --info --predicate \
-    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND eventMessage BEGINSWITH "Layout check:"))' \
-    2>/dev/null | grep -v '^Timestamp' >"$file" || true
+  local since="$1" file="$2" read
+  read="$(mktemp)"
+  if ! /usr/bin/log show --start "$since" --style compact --info --predicate \
+    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
+    >"$read" 2>&1; then
+    { echo "runtime suite: couldn't read Clair's log since $since, so its layout faults are unknown:"; tail -5 "$read"; } >"$file"
+    rm -f "$read"
+    return 1
+  fi
+  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" >"$file" || true
+  if ! grep -q 'The layout check is on' "$read"; then
+    echo "runtime suite: Clair's log since $since has no \"The layout check is on\": the check didn't run, or the log wasn't read, so its layout faults are unknown" >>"$file"
+  fi
+  rm -f "$read"
   [[ ! -s "$file" ]]
 }
 

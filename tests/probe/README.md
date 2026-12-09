@@ -254,7 +254,14 @@ moved, as a report, and fails on neither. It exits 1 only when the
 accessibility elements differ: an identifier, a label, a title, a value or a
 role, or their order. A pull request that changes the window puts the report
 for its states in its description. The whole list takes about an hour and
-three quarters, `--keep-base` about half that.
+three quarters, `--keep-base` about half that. `--keep-base` reuses a mode's
+base captures only when a run finished that mode in the script's current
+capture format (`capture_format`), and captures it again otherwise; bump the
+format when a change to the captures would make older ones compare falsely.
+`compare.sh` and `resize-walk.sh` each keep a copy of Clair's preferences
+while they run, and put it back and remove it at the end; a copy left by a
+run that didn't finish is kept and put back by the next run, rather than
+replaced by the preferences the unfinished run changed.
 
 - **Leave the Mac alone while it runs.** It moves the real pointer and
   activates Finder, and the sidebar shows what moves behind its window.

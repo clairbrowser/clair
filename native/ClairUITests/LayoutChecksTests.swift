@@ -180,6 +180,16 @@ struct SoundLayoutTests {
     #expect(layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)]).isEmpty)
   }
 
+  /// A log that can't be read fails each read, not once: no pass is taken
+  /// for one without conflicts.
+  @Test func failsWhenTheLogCantBeRead() {
+    struct Unreadable: Error {}
+    let stack = NSStackView(views: [NSTextField.label("A label")])
+    let faults = layoutFaults(of: stack, sizes: sizes) { _ in throw Unreadable() }
+    #expect(faults.count == 3, "\(faults)")
+    #expect(faults.allSatisfy { $0.contains("couldn't be read from the process's log") })
+  }
+
   /// The helper records an issue for each fault.
   @Test func recordsEachFault() {
     let container = NSView()

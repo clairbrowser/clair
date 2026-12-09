@@ -14,7 +14,9 @@
 # scrolls or in the page. At the end of each state it reads Clair's log for
 # AppKit's layout errors, such as "Unable to simultaneously satisfy
 # constraints", and the layout check's reports of ambiguous layouts
-# (LayoutCheck.swift).
+# (LayoutCheck.swift). A log that can't be read, or that doesn't show the
+# check running after a launch, fails too: a build from before the check, run
+# with --app, fails that way.
 #
 # The states, in this order (--list prints them): shown (the sidebar at its
 # default width), hidden, revealed (hidden, then shown over the page by the
@@ -58,16 +60,27 @@ mkdir -p "$out"
 build_tools
 
 # --- preferences -------------------------------------------------------------------
+# The copy is removed once it's put back. One that's still there was left by
+# a run that didn't finish, and holds the preferences from before that run:
+# it's kept, rather than replaced by the ones that run changed.
 saved="$out/defaults.plist"
-defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
-plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
+if [[ -f "$saved" ]] && plutil -lint -s "$saved"; then
+  echo "resize-walk.sh: an earlier run didn't finish; Clair's preferences from before it, in $saved, are put back at the end" >&2
+else
+  defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
+  plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
+fi
 put_back() {
   "$probe_dir/probe.sh" stop >/dev/null 2>&1 || true
   quit_test_clair
   "$probe_dir/serve.sh" stop >/dev/null 2>&1 || true
   if plutil -lint -s "$saved"; then
     defaults delete "$clair_id" >/dev/null 2>&1 || true
-    defaults import "$clair_id" "$saved" || echo "resize-walk.sh: Clair's preferences are saved in $saved" >&2
+    if defaults import "$clair_id" "$saved"; then
+      rm -f "$saved"
+    else
+      echo "resize-walk.sh: Clair's preferences are saved in $saved" >&2
+    fi
   fi
 }
 trap put_back EXIT
@@ -76,7 +89,7 @@ probe() { "$probe_dir/probe.sh" send "$@"; }
 click() { "$probe_dir/click-element.sh" "$@"; }
 
 # --- launching ---------------------------------------------------------------------
-launched_width=""
+launched_width="" needs_check_line=""
 # Launches Clair in sidebar-state.sh's state with the sidebar `$1` points wide.
 launch() {
   local options=(--width "$1")
@@ -86,6 +99,8 @@ launch() {
   # The packaged copy, for the next launch.
   [[ -n "$app" ]] || app="$(test_clair)"
   launched_width="$1"
+  # The next state's log must show that Clair's layout check runs.
+  needs_check_line=1
 }
 
 clair_pid() { pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true; }
@@ -187,12 +202,23 @@ known() {
 }
 
 # The layout faults Clair logged since `$1`, as tests/runtime/run.sh reads
-# them.
+# them. An empty read proves nothing, so a `log show` that fails is a fault,
+# and so is a log without "The layout check is on" after a launch: the check
+# didn't run, as in a build from before it, or the log wasn't read.
 check_log() {
-  local log="$out/$state.log"
-  /usr/bin/log show --start "$1" --style compact --info --predicate \
-    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND eventMessage BEGINSWITH "Layout check:"))' \
-    2>/dev/null | grep -v '^Timestamp' >"$log" || true
+  local log="$out/$state.log" read="$out/$state.read"
+  if ! /usr/bin/log show --start "$1" --style compact --info --predicate \
+    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
+    >"$read" 2>&1; then
+    fault "couldn't read Clair's log, so its layout faults are unknown: $(tail -1 "$read")"
+    return
+  fi
+  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" >"$log" || true
+  if [[ -n "${needs_check_line-}" ]]; then
+    needs_check_line=""
+    grep -q 'The layout check is on' "$read" ||
+      fault "Clair's log has no \"The layout check is on\" since it launched: the check didn't run, or the log wasn't read"
+  fi
   if [[ -s "$log" ]]; then
     fault "Clair logged layout faults (all of them in $log):"
     grep -E 'Unable to|Layout check:|\[com\.apple\.AppKit:Layout\]' "$log" | cut -c1-200 | head -10

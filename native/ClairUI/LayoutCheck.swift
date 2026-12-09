@@ -21,6 +21,8 @@ final class LayoutCheck {
   static let variable = "CLAIR_LAYOUT_CHECK"
   /// How each of its errors starts.
   static let marker = "Layout check:"
+  /// What it logs as it starts.
+  static let onMessage = "The layout check is on (CLAIR_LAYOUT_CHECK)"
 
   /// The check this launch runs, if the environment turns it on.
   private(set) static var current: LayoutCheck?
@@ -48,7 +50,10 @@ final class LayoutCheck {
     let check = LayoutCheck(interval: 1) { message in NativeLayer.logger.error("\(message, privacy: .public)") }
     check.startObserving()
     current = check
-    NativeLayer.logger.info("The layout check is on (\(variable, privacy: .public))")
+    // At the notice level, which the log keeps: an info message is gone within
+    // the hour, and tests/runtime/run.sh and tests/probe/resize-walk.sh read
+    // this line as proof that the check ran and that they could read the log.
+    NativeLayer.logger.notice("\(onMessage, privacy: .public)")
     return check
   }
 

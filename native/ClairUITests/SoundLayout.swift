@@ -38,9 +38,14 @@ func expectSoundLayout(
 }
 
 /// What `expectSoundLayout` fails on, one line each: each ambiguous view and
-/// each of AppKit's layout errors, with the size it was laid out at.
+/// each of AppKit's layout errors, with the size it was laid out at, and each
+/// read of the log that failed. `readLog` reads AppKit's layout errors since
+/// a date; a test of the helper gives it another.
 @MainActor
-func layoutFaults(of view: NSView, sizes: [NSSize]) -> [String] {
+func layoutFaults(
+  of view: NSView, sizes: [NSSize],
+  readLog: (Date) throws -> [LayoutLogEntry] = { try appKitLayoutErrors(since: $0) }
+) -> [String] {
   let first = sizes.first ?? NSSize(width: 100, height: 100)
   let window = NSWindow(
     contentRect: NSRect(origin: .zero, size: first), styleMask: .borderless, backing: .buffered, defer: true)
@@ -55,8 +60,16 @@ func layoutFaults(of view: NSView, sizes: [NSSize]) -> [String] {
   // view is in the window: the first size's faults count from here. The
   // log's clock and `Date()` differ by a fraction of a millisecond, so the
   // helper reads a little before, leaving out what it had already seen.
+  // A log that can't be read is a fault of its own at each read: a pass
+  // without AppKit's report would say nothing about conflicts.
   let start = Date().addingTimeInterval(-0.05)
-  var seen = Set(appKitLayoutErrors(since: start))
+  var seen = Set<LayoutLogEntry>()
+  var faults: [String] = []
+  do {
+    seen = Set(try readLog(start))
+  } catch {
+    faults.append("AppKit's layout errors couldn't be read from the process's log before the layout: \(error)")
+  }
   content.addSubview(constrained: view)
   NSLayoutConstraint.activate([
     view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -68,7 +81,6 @@ func layoutFaults(of view: NSView, sizes: [NSSize]) -> [String] {
     view.removeFromSuperview()
     window.contentView = nil
   }
-  var faults: [String] = []
   for size in sizes {
     window.setContentSize(size)
     content.setFrameSize(size)
@@ -81,8 +93,12 @@ func layoutFaults(of view: NSView, sizes: [NSSize]) -> [String] {
     for ambiguous in LayoutCheck.ambiguousViews(in: view) {
       faults.append("\(LayoutCheck.name(of: ambiguous)) has an ambiguous layout \(at)")
     }
-    for entry in appKitLayoutErrors(since: start) where seen.insert(entry).inserted {
-      faults.append("AppKit \(at): \(entry.message.prefix(600))")
+    do {
+      for entry in try readLog(start) where seen.insert(entry).inserted {
+        faults.append("AppKit \(at): \(entry.message.prefix(600))")
+      }
+    } catch {
+      faults.append("AppKit's layout errors couldn't be read from the process's log \(at): \(error)")
     }
   }
   return faults
@@ -95,14 +111,15 @@ struct LayoutLogEntry: Hashable {
 }
 
 /// AppKit's layout errors and faults this process has logged since `start`,
-/// such as "Unable to simultaneously satisfy constraints".
+/// such as "Unable to simultaneously satisfy constraints". It throws when
+/// the log can't be read, which callers report rather than take for a log
+/// without errors.
 @MainActor
-func appKitLayoutErrors(since start: Date) -> [LayoutLogEntry] {
-  guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
-    let entries = try? store.getEntries(
-      at: store.position(date: start),
-      matching: NSPredicate(format: "subsystem == %@ AND category == %@", "com.apple.AppKit", "Layout"))
-  else { return [LayoutLogEntry(date: .distantPast, message: "the process's log couldn't be read")] }
+func appKitLayoutErrors(since start: Date) throws -> [LayoutLogEntry] {
+  let store = try OSLogStore(scope: .currentProcessIdentifier)
+  let entries = try store.getEntries(
+    at: store.position(date: start),
+    matching: NSPredicate(format: "subsystem == %@ AND category == %@", "com.apple.AppKit", "Layout"))
   return entries.compactMap { entry in
     guard let log = entry as? OSLogEntryLog, log.date >= start, log.level == .error || log.level == .fault else {
       return nil

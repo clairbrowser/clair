@@ -14,7 +14,8 @@
 # row); all three by default. --group captures only the states of those
 # groups, and --states only those states; given both, it captures each. --list
 # prints every state with its group. --keep-base reuses the base's captures of
-# an earlier run.
+# an earlier run that finished their mode, in this script's format, and
+# captures the base again for any other mode.
 #
 # Each difference is printed. Pixels are a report for a person to look
 # through: where the window or a capture moved and how many pixels changed
@@ -32,6 +33,10 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 out="$work/compare"
+# The captures' format. A mode's captures record it once finished, and
+# --keep-base reuses only those in this one: before 2, the trees held frames
+# and where a capture was taken (adopt-idiomatic-appkit-window D12).
+capture_format=2
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -396,9 +401,16 @@ fi
 build_tools
 
 # --- preferences and sound ---------------------------------------------------------
+# The copy is removed once it's put back. One that's still there was left by
+# a run that didn't finish, and holds the preferences from before that run:
+# it's kept, rather than replaced by the ones that run changed.
 saved="$out/defaults.plist"
-defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
-plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
+if [[ -f "$saved" ]] && plutil -lint -s "$saved"; then
+  echo "compare.sh: an earlier run didn't finish; Clair's preferences from before it, in $saved, are put back at the end" >&2
+else
+  defaults export "$clair_id" "$saved" || die "couldn't save Clair's preferences"
+  plutil -lint -s "$saved" || die "couldn't save Clair's preferences"
+fi
 dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
 set_dark() {
   osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"
@@ -415,7 +427,11 @@ put_back() {
   # saved copy is known to read.
   if plutil -lint -s "$saved"; then
     defaults delete "$clair_id" >/dev/null 2>&1 || true
-    defaults import "$clair_id" "$saved" || echo "compare.sh: Clair's preferences are saved in $saved" >&2
+    if defaults import "$clair_id" "$saved"; then
+      rm -f "$saved"
+    else
+      echo "compare.sh: Clair's preferences are saved in $saved" >&2
+    fi
   fi
   osascript -e "set volume output muted $muted" || true
   set_dark "$dark" || true
@@ -1441,6 +1457,14 @@ capture() {
     fi
     "${words[@]:2}"
   done 3< <(state_lines)
+  # A mode captured to the end, in this format: what --keep-base reuses.
+  echo "$capture_format" >"$dir/format"
+}
+
+# Whether --keep-base reuses the base's captures of mode `$1`: those of a run
+# that finished the mode, in this script's format.
+reuses_base() {
+  [[ -n "$keep_base" && "$(cat "$out/base/$1/format" 2>/dev/null)" == "$capture_format" ]]
 }
 
 # --- comparing ---------------------------------------------------------------------
@@ -1481,10 +1505,13 @@ compare() {
 }
 
 IFS=, read -r -a mode_list <<<"$modes"
-[[ -n "$keep_base" && -d "$out/base" ]] || base_app="$(build base "$base_ref")"
+base_app=""
+for m in "${mode_list[@]}"; do
+  reuses_base "$m" || { [[ -n "$base_app" ]] || base_app="$(build base "$base_ref")"; }
+done
 head_app="$(build head "$head_ref")"
 for m in "${mode_list[@]}"; do
-  [[ -n "$keep_base" && -d "$out/base/$m" ]] || capture base "${base_app:-$(build base "$base_ref")}" "$m"
+  reuses_base "$m" || capture base "$base_app" "$m"
   capture head "$head_app" "$m"
 done
 for m in "${mode_list[@]}"; do
