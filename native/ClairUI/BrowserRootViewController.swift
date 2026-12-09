@@ -32,9 +32,11 @@ final class BrowserRootViewController: NSViewController {
   private var panelWidth: NSLayoutConstraint?
   private var sidebarEffect: ModelEffect?
   private var appearanceEffect: ModelEffect?
-  /// Which of the sidebar's motions is the latest: an earlier one's end
-  /// changes nothing.
-  private var motion = 0
+  /// Which collapse or expansion of the sidebar's item, and which slide of
+  /// the panel, is the latest: an earlier one's end changes nothing. Each
+  /// kind has its own, so a reveal doesn't cancel the end of a collapse.
+  private var itemMotion = 0
+  private var panelMotion = 0
   /// Whether the panel holds the sidebar while the item expands beneath it,
   /// as a revealed sidebar docks.
   private var isDocking = false
@@ -208,15 +210,17 @@ final class BrowserRootViewController: NSViewController {
 
   /// Collapses or expands the item with the sidebar in it, which slides
   /// with the item's edge meanwhile at the width it has docked.
+  /// Without animation, it also ends a motion under way towards the same
+  /// state, as when a page enters full screen while the sidebar collapses.
   private func setCollapsed(_ collapsed: Bool, animated: Bool) {
-    guard split.isSidebarCollapsed != collapsed else { return }
-    motion += 1
-    let current = motion
+    guard split.isSidebarCollapsed != collapsed || (!animated && split.isSidebarMoving) else { return }
+    itemMotion += 1
+    let current = itemMotion
     let host = split.sidebarHost
     let width = collapsed ? host.view.frame.width : split.expandedSidebarWidth
     host.holdSidebarWidth(width > 0 ? width : split.expandedSidebarWidth)
     split.setSidebarCollapsed(collapsed, animated: animated) { [weak self] in
-      guard let self, self.motion == current else { return }
+      guard let self, self.itemMotion == current else { return }
       if !collapsed { host.holdSidebarWidth(nil) }
       self.sidebar.placeWindowControls()
     }
@@ -228,10 +232,16 @@ final class BrowserRootViewController: NSViewController {
   private func dock(animated: Bool) {
     guard !isDocking else { return }
     isDocking = true
-    motion += 1
-    let current = motion
+    if !panelIsIn {
+      // Sliding away: it docks where it's revealed, and stops sliding.
+      panelIsIn = true
+      panelMotion += 1
+      movePanel(to: Metrics.Window.revealedInset, animated: animated, completion: nil)
+    }
+    itemMotion += 1
+    let current = itemMotion
     split.setSidebarCollapsed(false, animated: animated) { [weak self] in
-      guard let self, self.motion == current else { return }
+      guard let self, self.itemMotion == current else { return }
       self.isDocking = false
       self.hidePanel()
       self.split.sidebarHost.attachSidebar()
@@ -240,36 +250,42 @@ final class BrowserRootViewController: NSViewController {
     }
   }
 
-  /// Moves the sidebar into the panel and slides the panel in.
+  /// Moves the sidebar into the panel and slides the panel in: from outside
+  /// the window, or, while it slides away, from where it is.
   private func slidePanelIn(animated: Bool) {
     guard !panelIsIn else { return }
     panelIsIn = true
-    motion += 1
+    // A slide away under way ends here, without giving the sidebar back.
+    panelMotion += 1
     if split.sidebarHost.holdsSidebar {
       sidebar.removeFromParent()
       sidebar.view.removeFromSuperview()
       addChild(sidebar)
       revealedPanel.hold(sidebar.view)
     }
-    revealedPanel.isHidden = false
-    panelLeading?.constant = awayConstant
-    view.layoutSubtreeIfNeeded()
+    if revealedPanel.isHidden {
+      revealedPanel.isHidden = false
+      panelLeading?.constant = awayConstant
+      view.layoutSubtreeIfNeeded()
+    }
     movePanel(to: Metrics.Window.revealedInset, animated: animated, completion: nil)
   }
 
   /// Slides the panel out, and gives the sidebar back to the collapsed item
-  /// once it's gone.
+  /// once it's gone. Without animation, as when a page enters full screen,
+  /// it also ends a slide away under way, at once.
   private func slidePanelOut(animated: Bool) {
-    guard panelIsIn || isDocking else { return }
+    let isSliding = !revealedPanel.isHidden && !panelIsIn && !isDocking
+    guard panelIsIn || isDocking || (!animated && isSliding) else { return }
     if isDocking {
       // Page full screen while a revealed sidebar docks.
       isDocking = false
     }
     panelIsIn = false
-    motion += 1
-    let current = motion
+    panelMotion += 1
+    let current = panelMotion
     movePanel(to: awayConstant, animated: animated) { [weak self] in
-      guard let self, self.motion == current else { return }
+      guard let self, self.panelMotion == current else { return }
       self.hidePanel()
       self.split.sidebarHost.attachSidebar()
       self.sidebar.placeWindowControls()
@@ -294,14 +310,55 @@ final class BrowserRootViewController: NSViewController {
       completion?()
       return
     }
-    NSAnimationContext.runAnimationGroup { context in
+    WindowMotion.run({ context in
       context.duration = Self.panelSlideDuration
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       context.allowsImplicitAnimation = true
       panelLeading.animator().constant = constant
       view.layoutSubtreeIfNeeded()
-    } completionHandler: {
-      MainActor.assumeIsolated { completion?() }
+    }) {
+      completion?()
+    }
+  }
+}
+
+/// An animation group of the window's whose end is certain (D10): its
+/// completion runs once, when AppKit's group ends or at a deadline after
+/// it should have, whichever comes first. A split view's collapse ends with
+/// what Core Animation draws, so a window out of sight might never see it,
+/// and a dock or an expansion would stay unfinished.
+enum WindowMotion {
+  /// Well past AppKit's own 0.25 s, and the panel's 0.15 s.
+  static let deadline: TimeInterval = 0.6
+
+  static func run(
+    _ changes: (NSAnimationContext) -> Void, completion: @escaping @MainActor () -> Void
+  ) {
+    let end = Once(completion)
+    NSAnimationContext.runAnimationGroup(changes) {
+      MainActor.assumeIsolated { end.run() }
+    }
+    // On the run loop, in its common modes: also during a drag or a live
+    // resize.
+    let timer = Timer(timeInterval: deadline, repeats: false) { _ in
+      MainActor.assumeIsolated { end.run() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+  }
+
+  /// A block that runs the first time it's asked to, and never again.
+  @MainActor
+  private final class Once {
+    private var block: (@MainActor () -> Void)?
+
+    init(_ block: @escaping @MainActor () -> Void) {
+      self.block = block
+    }
+
+    func run() {
+      let block = self.block
+      self.block = nil
+      block?()
     }
   }
 }

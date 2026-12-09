@@ -149,6 +149,32 @@ struct SidebarPaneTests {
     #expect(pageAreaFrame(controller).width == PageAreaView.minimumWidth)
   }
 
+  /// A drag outwards in a window too narrow for the chosen width leaves the
+  /// divider where the page's minimum holds it: that's no choice, and the
+  /// chosen width stays, as `browser-window` says ("The sidebar gives way in
+  /// a narrow window"). A drag inwards there is one.
+  @Test func anOutwardDragAgainstThePagesMinimumKeepsTheChosenWidth() {
+    let (_, controller) = makeWindow(width: 400)
+    let split = controller.rootViewController.split
+    controller.resize(to: NSSize(width: 500, height: 300))
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 280)
+    split.dragDivider(to: 350)
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 280)
+    #expect(controller.model.sidebar.width == 400)
+    #expect(preferences.initialState.width == 400)
+    controller.resize(to: NSSize(width: 1200, height: 800))
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 400)
+    // Inwards, in the narrow window, is chosen.
+    controller.resize(to: NSSize(width: 500, height: 300))
+    split.dragDivider(to: 250)
+    settle(controller)
+    #expect(controller.model.sidebar.width == 250)
+    #expect(preferences.initialState.width == 250)
+  }
+
   /// VoiceOver's splitter moves the divider through `setPosition`, outside a
   /// drag: each step is chosen, and stored, within the same limits.
   @Test func theSplittersStepsAreChosenWidths() {
@@ -351,6 +377,108 @@ struct SidebarPaneTests {
     let panel = frame(of: controller.rootViewController.revealedPanel, in: controller)
     #expect(panel.maxX <= 500 - PageAreaView.minimumWidth)
     #expect(panel.width >= SidebarState.widthRange.lowerBound)
+  }
+
+  // MARK: A state that changes again while the last one animates
+
+  /// Runs the run loop for `seconds`, with the window's animations.
+  private func run(_ seconds: TimeInterval) {
+    RunLoop.main.run(until: .now + seconds)
+  }
+
+  /// A window on screen, where the sidebar's motions animate.
+  private func makeShownWindow(hidden: Bool = false) -> (FakeBrowser, BrowserWindowController) {
+    let (browser, controller) = makeWindow(hidden: hidden)
+    browser.window.orderFront(nil)
+    settle(controller)
+    return (browser, controller)
+  }
+
+  /// A page entering full screen while the revealed sidebar slides away
+  /// hides it at once, rather than leaving it over the page.
+  @Test func pageFullScreenDuringAConcealHidesThePanelAtOnce() {
+    let (browser, controller) = makeShownWindow(hidden: true)
+    defer { browser.window.orderOut(nil) }
+    let root = controller.rootViewController
+    controller.model.sidebar.isRevealed = true
+    run(0.4)
+    #expect(!root.revealedPanel.isHidden)
+    controller.model.sidebar.isRevealed = false
+    run(0.04)
+    #expect(!root.revealedPanel.isHidden, "The panel slid away at once")
+    controller.model.isPageFullscreen = true
+    run(0.03)
+    #expect(root.revealedPanel.isHidden)
+    #expect(controller.sidebar.parent === root.split.sidebarHost)
+  }
+
+  /// A page entering full screen while the sidebar collapses, or expands,
+  /// gives the page the window at once.
+  @Test(arguments: [false, true])
+  func pageFullScreenDuringACollapseEndsIt(hidden: Bool) {
+    let (browser, controller) = makeShownWindow(hidden: hidden)
+    defer { browser.window.orderOut(nil) }
+    controller.toggleSidebar()
+    run(0.06)
+    // In flight: the item has its new state, and the page hasn't followed
+    // (here AppKit moves it at the end, 0.25 s in; on screen, each frame).
+    #expect(controller.rootViewController.split.isSidebarCollapsed == !hidden)
+    #expect(pageAreaFrame(controller).minX == (hidden ? 0 : 228), "The motion ended already")
+    controller.model.isPageFullscreen = true
+    run(0.03)
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
+    #expect(pageAreaFrame(controller) == CGRect(x: 0, y: 0, width: 1200, height: 800))
+    #expect(controller.rootViewController.split.isSidebarCollapsed)
+    // Leaving full screen puts the sidebar where the model says, at once.
+    controller.model.isPageFullscreen = false
+    run(0.03)
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
+    #expect(pageAreaFrame(controller).minX == (hidden ? 228 : 0))
+  }
+
+  /// Revealing the sidebar again while it slides away turns it around where
+  /// it is, rather than starting over from outside the window.
+  @Test func aRevealDuringAConcealTurnsAround() {
+    let (browser, controller) = makeShownWindow(hidden: true)
+    defer { browser.window.orderOut(nil) }
+    let root = controller.rootViewController
+    controller.model.sidebar.isRevealed = true
+    run(0.4)
+    controller.model.sidebar.isRevealed = false
+    run(0.015)
+    let away = frame(of: root.revealedPanel, in: controller).minX
+    #expect(away < Metrics.Window.revealedInset && away > -200, "The panel isn't sliding: \(away)")
+    controller.model.sidebar.isRevealed = true
+    run(0.002)
+    #expect(frame(of: root.revealedPanel, in: controller).minX >= away - 1)
+    run(0.4)
+    #expect(frame(of: root.revealedPanel, in: controller).minX == Metrics.Window.revealedInset)
+    #expect(controller.sidebar.parent === root)
+  }
+
+  /// Showing the sidebar while it slides away docks it where it's revealed
+  /// (`sidebar`, "Showing a revealed sidebar"), rather than letting it slide
+  /// out and then appear in the item.
+  @Test func dockingDuringAConcealDocksWhereItsRevealed() {
+    let (browser, controller) = makeShownWindow(hidden: true)
+    defer { browser.window.orderOut(nil) }
+    let root = controller.rootViewController
+    controller.model.sidebar.isRevealed = true
+    run(0.4)
+    controller.model.sidebar.isRevealed = false
+    run(0.015)
+    let away = frame(of: root.revealedPanel, in: controller).minX
+    #expect(away < Metrics.Window.revealedInset, "The panel isn't sliding: \(away)")
+    controller.toggleSidebar()
+    run(0.1)
+    #expect(frame(of: root.revealedPanel, in: controller).minX >= away - 1, "The panel kept sliding away")
+    // The item's motion ends, here at its deadline: the split view's end
+    // comes with what's drawn, and AppKit doesn't move a split view's items
+    // in a test's window, so their frames aren't checked here.
+    run(0.8)
+    #expect(controller.sidebar.parent === root.split.sidebarHost)
+    #expect(root.revealedPanel.isHidden)
+    #expect(!root.split.isSidebarMoving)
   }
 
   // MARK: The window controls (`browser-window`)

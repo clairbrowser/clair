@@ -33,6 +33,8 @@ final class BrowserSplitViewController: NSSplitViewController {
   private var dragMoved = false
   /// How many animated collapses or expansions are under way.
   private var collapseMotions = 0
+  /// Bumped when a motion is ended early, whose end then counts nothing.
+  private var motionGeneration = 0
   /// Called with each change of the item's collapse, for tests.
   var onCollapseChange: ((Bool) -> Void)?
   /// How many times the item's collapse changed during the split view's
@@ -114,29 +116,43 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// Whether the item is collapsed, or is collapsing.
   var isSidebarCollapsed: Bool { sidebarItem.isCollapsed }
 
+  /// Whether the item is collapsing or expanding: its state is already the
+  /// new one, and AppKit is still moving it there.
+  var isSidebarMoving: Bool { collapseMotions > 0 }
+
   /// Collapses or expands the sidebar's item, with AppKit's own animation
-  /// when `animated`, and calls `completion` once it has. Never during a
+  /// when `animated`, and calls `completion` once it has. Without animation
+  /// it also ends a motion under way, even towards the same state, as when
+  /// a page enters full screen while the sidebar collapses. Never during a
   /// layout pass: the root view controller calls it from a `ModelEffect`.
   func setSidebarCollapsed(_ collapsed: Bool, animated: Bool, completion: @escaping @MainActor () -> Void) {
     if browserSplitView.isInLayout { collapsesDuringLayout += 1 }
-    guard sidebarItem.isCollapsed != collapsed else {
+    let endsMotion = !animated && isSidebarMoving
+    guard sidebarItem.isCollapsed != collapsed || endsMotion else {
       completion()
       return
     }
     onCollapseChange?(collapsed)
     guard animated else {
+      if endsMotion {
+        // A change without animation ends AppKit's; one to the state the
+        // item already has changes nothing, so it goes there and back.
+        motionGeneration += 1
+        collapseMotions = 0
+        if sidebarItem.isCollapsed == collapsed { sidebarItem.isCollapsed = !collapsed }
+      }
       sidebarItem.isCollapsed = collapsed
       completion()
       return
     }
     collapseMotions += 1
-    NSAnimationContext.runAnimationGroup { _ in
+    let generation = motionGeneration
+    WindowMotion.run({ _ in
       sidebarItem.animator().isCollapsed = collapsed
-    } completionHandler: {
-      MainActor.assumeIsolated {
-        self.collapseMotions -= 1
-        completion()
-      }
+    }) { [weak self] in
+      // A motion ended early has already been counted out.
+      if let self, self.motionGeneration == generation { self.collapseMotions -= 1 }
+      completion()
     }
   }
 
@@ -177,16 +193,23 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// it, and the preferences when the drag ends. AppKit asks only when the
   /// user moves the divider: with a drag, or VoiceOver's splitter, whose
   /// each step is a choice of its own. Not while the item collapses or
-  /// expands.
+  /// expands. A divider held where the page's minimum stops it, in a window
+  /// too narrow for the chosen width, chooses nothing: the chosen width,
+  /// wider still, stays for when the window widens (`browser-window`, "The
+  /// sidebar gives way in a narrow window").
   override func splitView(
     _ splitView: NSSplitView, constrainSplitPosition proposedPosition: CGFloat, ofSubviewAt dividerIndex: Int
   ) -> CGFloat {
-    guard !sidebarItem.isCollapsed, collapseMotions == 0 else {
+    guard !sidebarItem.isCollapsed, !isSidebarMoving else {
       return super.splitView(splitView, constrainSplitPosition: proposedPosition, ofSubviewAt: dividerIndex)
     }
     let position = Self.sidebarWidth(
       forDividerAt: proposedPosition, limits: sidebarItem.minimumThickness...sidebarItem.maximumThickness,
       splitWidth: splitView.bounds.width, pageMinimum: pageItem.minimumThickness)
+    let heldByThePage = position < proposedPosition.rounded() && position < sidebarItem.maximumThickness
+    if heldByThePage && model.sidebar.width >= position {
+      return position
+    }
     if chosenWidth?.constant != position {
       chosenWidth?.constant = position
     }
