@@ -175,7 +175,7 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertEqual(
       browser.menuTitles(of: today),
       [
-        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Split with Tab", "|", "Rename…", "Mute",
         "|", "Close Tab", "Close Tabs Below",
       ],
       "The Today tab's menu isn't in its groups")
@@ -191,7 +191,7 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertEqual(
       browser.menuTitles(of: pin),
       [
-        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Split with Tab", "|", "Rename…", "Mute",
         "Edit Pinned Page", "|", "Close Tab",
       ],
       "The pinned tab's menu isn't in its groups")
