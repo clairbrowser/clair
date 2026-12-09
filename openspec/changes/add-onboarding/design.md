@@ -65,7 +65,7 @@ A link another app sends while onboarding shows asks for a browser window as any
 
 ### D5. Today tabs wait in Local State
 
-`ClairImport::WriteToday` with no window group and onboarding unfinished stores the plan's Today tabs, per profile and Space, in a Local State list beside D1's preference, and counts them in the summary as imported. Splits keep their panes and ratio. When the first window group opens, the overlay writes them through the code that writes Today tabs now (`WriteTodayIn`), then clears the list.
+`ClairImport::WriteToday` with no window group and onboarding unfinished stores the plan's Today tabs, per profile and Space, in a Local State list beside D1's preference, and counts them in the summary as imported. Before storing, each item passes the checks `WriteTodayIn` makes now: a tab's URL, and both of a split's, must be openable (`IsOpenableURL`), and a split has two panes. One that fails is skipped in the summary with the reason it gets today (`invalidURL`) and isn't stored or counted, so the summary never counts a tab the first window won't show. Splits keep their panes and ratio. When the first window group opens, the overlay writes them through the code that writes Today tabs now (`WriteTodayIn`), then clears the list.
 
 Storing skips a tab or split the list already holds for the same Space, so importing twice before a window opens keeps one copy; the duplicate counts as already in Clair, as "Importing again" does for tabs in a window.
 
@@ -75,7 +75,7 @@ Outside onboarding nothing changes: an import with no window open still can't ha
 
 ### D6. One description of the import's steps, two presenters
 
-`ImportDialog.page(for:)` splits in two. A new value, `ImportStepContent`, describes the flow's current step with nothing of a dialog in it: title, message, content view, the default button's title, state and action, the Back action if any, and whether the step has buttons. `ImportDialog` builds its `ClairDialogPage` from it, adding Cancel and Done. Onboarding builds its screen from the same value, adding Skip and Continue. The step views move out of `private` into the `Import` folder, unchanged.
+`ImportDialog.page(for:)` splits in two. A new value, `ImportStepContent`, describes the flow's current step with nothing of a dialog in it: title, message, content view, the default button's title, state and action, the Back action if any, and whether the step has buttons. `ImportDialog` builds its `ClairDialogPage` from it, adding Cancel and Done. Onboarding builds its screen from the same value, adding Skip and Continue, and a Back on the first step, where the value has none: it shows the welcome screen. The step views move out of `private` into the `Import` folder, unchanged.
 
 Onboarding's import content area is `ImportDialog.contentWidth` wide, so the step views lay out exactly as in the card.
 

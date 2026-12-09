@@ -7,7 +7,7 @@ Greets a new user on Clair's first run, in a window of its own shown before any 
 ## ADDED Requirements
 
 ### Requirement: Onboarding shows on a first run
-Clair SHALL show onboarding when it launches with onboarding unfinished. Onboarding SHALL become unfinished on Chromium's first run of a data folder, and at no other time, so it shows once per data folder and not per profile. A launch that Chromium doesn't treat as a first run, such as one with `--no-first-run`, SHALL NOT make it unfinished.
+Clair SHALL show onboarding when it launches with onboarding unfinished, except as "Launches that open no browser window" says. Onboarding SHALL become unfinished on Chromium's first run of a data folder, and at no other time, so it shows once per data folder and not per profile. A launch that Chromium doesn't treat as a first run, such as one with `--no-first-run`, SHALL NOT make it unfinished.
 
 #### Scenario: A new user
 - **WHEN** Clair launches on a Mac with no Clair data folder
@@ -24,6 +24,17 @@ Clair SHALL show onboarding when it launches with onboarding unfinished. Onboard
 #### Scenario: A second profile
 - **WHEN** a user who finished onboarding adds a profile, deletes their first one and relaunches Clair
 - **THEN** onboarding doesn't show
+
+### Requirement: Launches that open no browser window
+A launch that wouldn't open a normal browser window, one with `--app`, `--app-id`, `--no-startup-window` or `--headless`, SHALL show no onboarding and SHALL leave onboarding as it was, finished or unfinished. The next launch that would open a normal browser window SHALL show onboarding if it's unfinished.
+
+#### Scenario: A headless first run
+- **WHEN** Clair's first launch on a new data folder is with `--headless`, and its second is a normal launch
+- **THEN** the first shows no onboarding window, and the second shows onboarding
+
+#### Scenario: An app window before onboarding is finished
+- **WHEN** onboarding is unfinished and Clair launches with `--app` and a URL
+- **THEN** the app window opens, no onboarding shows, and onboarding stays unfinished
 
 ### Requirement: Only Get Started finishes onboarding
 Onboarding SHALL stay unfinished until the user clicks Get Started on its last screen. Leaving Clair before that, however far the user went, SHALL leave it unfinished, and the next launch SHALL show onboarding again from the welcome screen. What the user did in it before leaving, an import or a location bar choice, SHALL stay done.
@@ -93,7 +104,7 @@ With Reduce Motion on, the welcome word SHALL stay in the language Clair runs in
 - **THEN** VoiceOver reads the word as "Welcome" when the user moves to it, and says nothing as the word changes
 
 ### Requirement: The import screen
-The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`): each step's title, message, content and default button, and Back where the dialog has it. In place of Cancel, every step with buttons SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing more and show the location bar screen. On the first step, Back SHALL show the welcome screen.
+The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`): each step's title, message, content and default button, and Back on every step where the dialog has it and also on the first step, where the dialog has none. In place of Cancel, every step with buttons SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing more and show the location bar screen. On the first step, Back SHALL show the welcome screen.
 
 #### Scenario: The first step
 - **WHEN** the import screen shows on a Mac with Arc installed
