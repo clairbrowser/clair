@@ -24,6 +24,10 @@ One pane of a split SHALL be focused. It SHALL have a 2-point ring in the accent
 - **WHEN** the leading pane is focused and the user clicks in the trailing pane's page
 - **THEN** the trailing pane is focused and ringed, the click reaches its page, and the leading pane loses its ring
 
+#### Scenario: Clicking a blank part of the other pane's header
+- **WHEN** the leading pane is focused and the user presses on a part of the trailing pane's header that holds no control
+- **THEN** the trailing pane is focused and ringed, and a drag from that press still moves the window
+
 ### Requirement: The window acts on the focused pane
 The URL field, back, forward, reload and stop, Copy URL, find in page, DevTools, Print, zoom, site controls, page info, pinned extensions and permission indicators SHALL act on the focused pane's tab. Find SHALL open at the focused pane's top-trailing corner, and DevTools SHALL dock inside its tab's pane.
 

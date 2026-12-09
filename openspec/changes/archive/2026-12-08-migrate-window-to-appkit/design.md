@@ -427,6 +427,12 @@ Each phase is checked against `main` by machine, as the sidebar's were (its D23)
 
 The owner also checks the result by eye. That doesn't replace the above.
 
+  **As built (phase 8): the whole comparison, and three differences accepted for later.** `compare.sh` ran every state against the commit before phase 1 (`70ad2049^`), in Light Mode, Dark Mode and with a narrow sidebar (#396). Each difference it found was listed in a phase's pull request, came from other changes merged to `main` since the base, or is known to vary between runs, but for three. The owner accepted those three as they are, to look at later:
+
+  - **A tooltip's key cap:** its glyph sits 1 px (half a point) to the left, inside an unchanged cap, in `hover-tabClose`, `page-peek-close` and `page-peek-beside-hover`, up to 220 of 255 on the glyph's edges. Phase 2's tooltip states match, so it depends on where the tooltip lands on the pixel grid.
+  - **`popover-controls-pinned`, Light Mode only:** the hovered tile's tooltip shows over the Site Control Center.
+  - **Narrow `top-loading-menu`:** the page is in a different state, the tab still loading where the base had finished, probably from the new tab page's changes on `main` since the base.
+
 ### D17. The check that keeps it so (dropped)
 
 **Dropped by the owner during phase 8:** no check is added, and the merge gate doesn't enforce where SwiftUI is imported. Phase 8 only deletes what's left of SwiftUI in the window's files, and `docs/native-window.md` says which files are SwiftUI. The `build-pipeline` delta spec went with it. What follows was the plan.
