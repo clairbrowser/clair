@@ -11,7 +11,8 @@ The pieces are ready: `add-browser-import` built the import apart from its dialo
 - **Onboarding shows on a first run**, in a window of its own, before any browser window. It has three screens:
   1. **Welcome.** Clair's icon and the word "Welcome", which cycles through every language Clair ships that translates it, starting with the language Clair runs in. One button: Next.
   2. **Import.** The import dialog's steps, drawn in the onboarding window: choose a browser, tick its profiles and extensions, the progress and the summary. Skip stands where the dialog has Cancel, and the summary's button reads Continue.
-  3. **Location bar.** The "Location bar" picker from Settings › General, larger, with Back and Get Started.
+  3. **Location bar.** The "Location bar" picker from Settings › General, larger, with one button: Get Started.
+- **It only goes forward.** No screen has a button back to an earlier one; the import keeps the Back between its own steps, as in the dialog.
 - **Only Get Started finishes it.** The window has no close button. Quitting before Get Started leaves onboarding unfinished, and the next launch shows it again from the welcome screen.
 - **Get Started opens the first browser window**, in the layout chosen.
 - **No browser window opens while onboarding shows.** Commands that would open one, Settings… and "Import from Another Browser…" are disabled, and clicking the Dock icon brings the onboarding window forward.

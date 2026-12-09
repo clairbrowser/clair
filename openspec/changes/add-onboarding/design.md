@@ -75,11 +75,11 @@ Outside onboarding nothing changes: an import with no window open still can't ha
 
 ### D6. One description of the import's steps, two presenters
 
-`ImportDialog.page(for:)` splits in two. A new value, `ImportStepContent`, describes the flow's current step with nothing of a dialog in it: title, message, content view, the default button's title, state and action, the Back action if any, and whether the step has buttons. `ImportDialog` builds its `ClairDialogPage` from it, adding Cancel and Done. Onboarding builds its screen from the same value, adding Skip and Continue, and a Back on the first step, where the value has none: it shows the welcome screen. The step views move out of `private` into the `Import` folder, unchanged.
+`ImportDialog.page(for:)` splits in two. A new value, `ImportStepContent`, describes the flow's current step with nothing of a dialog in it: title, message, content view, the default button's title, state and action, the Back action if any, and whether the step has buttons. `ImportDialog` builds its `ClairDialogPage` from it, adding Cancel and Done. Onboarding builds its screen from the same value, adding Skip and Continue. It adds no Back of its own: the value's Back, between the import's steps, is the only one onboarding shows. The step views move out of `private` into the `Import` folder, unchanged.
 
 Onboarding's import content area is `ImportDialog.contentWidth` wide, so the step views lay out exactly as in the card.
 
-A fresh `ImportFlow` is made each time the import screen is entered from the welcome screen or by Back from the location bar screen. Skip on a step abandons the flow. Skip isn't offered while an import runs: that step has no buttons, as in the dialog.
+Onboarding only goes forward, so one `ImportFlow` is made when Next shows the import screen. Skip on a step abandons the flow. Skip isn't offered while an import runs: that step has no buttons, as in the dialog.
 
 *Alternative.* Presenting the existing `ClairDialog` card inside the onboarding window would reuse more, but a card on a dimmed window inside a window that is itself a card-sized panel draws two frames, and its Cancel and Done can't become Skip and Continue without the same split.
 
@@ -114,7 +114,7 @@ The other screens' text is looked up the usual way. `scripts/check-localization.
 
 ### D10. Testing
 
-- **Unit tests (`ClairUITests`, in CI):** `OnboardingModel`'s transitions with a fake host and import environment, including Skip on each step, Back from each screen, a failed import and Get Started calling `finishOnboarding` once; `WelcomeWords` against a fixture bundle (order from each starting language, a language without the word, no translations at all); `ImportStepContent` giving the dialog the page it gave before, checked against the existing `ImportDialog` tests; the menu items' validation while onboarding shows; `UpdateController` refusing a silent relaunch.
+- **Unit tests (`ClairUITests`, in CI):** `OnboardingModel`'s transitions with a fake host and import environment, including Skip on each step, the import's own Back, no way from a screen to an earlier one, a failed import and Get Started calling `finishOnboarding` once; `WelcomeWords` against a fixture bundle (order from each starting language, a language without the word, no translations at all); `ImportStepContent` giving the dialog the page it gave before, checked against the existing `ImportDialog` tests; the menu items' validation while onboarding shows; `UpdateController` refusing a silent relaunch.
 - **Runtime tests (`OnboardingTests`, a new class with `--force-first-run`):** onboarding shows and no browser window does; Cmd+N and a Dock reopen open nothing; quitting on each screen and relaunching (without `--force-first-run`, same data folder) shows onboarding again; Get Started with Sidebar chosen opens a window without a toolbar and a relaunch shows no onboarding; an import from a Chrome fixture, as `ImportTests` uses, brings Today tabs into the first window. A new class lands in group 3 of `.github/scripts/quality/runtime-test-group.sh` unless listed; its duration decides where it stays.
 - **`AppTests.testLaunchWithoutTheFirstRunPage`** now meets onboarding: it finishes onboarding through its buttons, then checks for the first run page as before.
 - **By hand:** `tests/probe/launch-clair.sh` gains `--first-run`, which passes `--force-first-run` in place of `--no-first-run`. Checked in Light and Dark Mode, with Reduce Motion, with VoiceOver, and on a French system.

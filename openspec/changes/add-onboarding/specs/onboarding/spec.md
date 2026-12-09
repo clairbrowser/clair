@@ -104,19 +104,19 @@ With Reduce Motion on, the welcome word SHALL stay in the language Clair runs in
 - **THEN** VoiceOver reads the word as "Welcome" when the user moves to it, and says nothing as the word changes
 
 ### Requirement: The import screen
-The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`): each step's title, message, content and default button, and Back on every step where the dialog has it and also on the first step, where the dialog has none. In place of Cancel, every step with buttons SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing more and show the location bar screen. On the first step, Back SHALL show the welcome screen.
+The second screen SHALL show the import's steps as the import dialog shows them (`browser-import`): each step's title, message, content and default button, and Back on the steps where the dialog has it, which returns to the import's previous step. No screen of onboarding SHALL have a button that returns to an earlier screen. In place of Cancel, every step with buttons SHALL have Skip at the bottom leading corner, which Esc chooses. Skip SHALL import nothing more and show the location bar screen.
 
 #### Scenario: The first step
 - **WHEN** the import screen shows on a Mac with Arc installed
-- **THEN** it reads "Import from your old browser" with a card for Safari and one for Arc, Skip at the bottom leading corner, and Back then Continue at the bottom trailing corner
+- **THEN** it reads "Import from your old browser" with a card for Safari and one for Arc, Skip at the bottom leading corner, and Continue alone at the bottom trailing corner
 
 #### Scenario: Skip
 - **WHEN** the user clicks Skip on the step that lists Arc's profiles
 - **THEN** nothing is imported and the location bar screen shows
 
-#### Scenario: Back to the welcome
-- **WHEN** the user clicks Back on the import screen's first step
-- **THEN** the welcome screen shows
+#### Scenario: Back within the import
+- **WHEN** the user clicks Back on the step that lists Arc's profiles
+- **THEN** the import's first step shows, still on the import screen
 
 #### Scenario: A protected source
 - **WHEN** the user chooses Chrome and clicks Continue
@@ -144,16 +144,16 @@ The last screen SHALL be titled "Where do you want the location bar?", with the 
 - **WHEN** the user clicks the Sidebar drawing
 - **THEN** Sidebar is chosen, and Settings › General would show Sidebar chosen too
 
-### Requirement: The location bar screen's buttons
-The location bar screen's buttons SHALL be Back and Get Started, at the bottom trailing corner, Get Started last and chosen by Return. Back SHALL show the import screen's first step. Esc SHALL do nothing on this screen.
-
-#### Scenario: Back
-- **WHEN** the user clicks Back on the location bar screen
-- **THEN** the import screen shows its first step
+### Requirement: The location bar screen's button
+The location bar screen SHALL have one button, Get Started, at the bottom trailing corner, which Return chooses. It SHALL have no Back. Esc SHALL do nothing on this screen.
 
 #### Scenario: Return
 - **WHEN** the location bar screen shows and the user presses Return
 - **THEN** onboarding finishes as "Get Started" says
+
+#### Scenario: No way back
+- **WHEN** the location bar screen shows
+- **THEN** its only button is Get Started, and no key returns to the import screen
 
 ### Requirement: Get Started
 Get Started SHALL finish onboarding, close its window and open Clair's first browser window, as a launch with onboarding finished would, with the location bar where the user chose.
