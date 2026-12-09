@@ -358,7 +358,7 @@ struct ToastViewTests {
   @Test func theToastIsOneCapsuleThatLeavesTheTreeWithoutAToast() async {
     let (_, _, controller) = spacesWindow()
     controller.toastWait = { _ in try? await Task.sleep(for: .seconds(60)) }
-    let root = controller.rootView
+    let root = controller.overlays
     #expect(root.toastView == nil)
     controller.showToast("Copied Link")
     await settle { root.toastView != nil }

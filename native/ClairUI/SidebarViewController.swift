@@ -6,7 +6,9 @@ import AppKit
 import ClairHost
 
 /// The sidebar (migrate-sidebar-to-appkit D22). Its view is the sidebar's
-/// root, which `BrowserRootView` places at the window's leading edge.
+/// root, which the split view's sidebar item holds while it's docked, and the
+/// floating panel while it's revealed over the page
+/// (adopt-idiomatic-appkit-window D3).
 @MainActor
 final class SidebarViewController: NSViewController {
   let model: BrowserWindowModel
@@ -24,12 +26,119 @@ final class SidebarViewController: NSViewController {
 
   override func loadView() {
     view = sidebarView
+    sidebarView.translatesAutoresizingMaskIntoConstraints = false
+    sidebarView.setAccessibilityElement(true)
+    sidebarView.setAccessibilityRole(.group)
+    sidebarView.setAccessibilityLabel(
+      String(
+        localized: "Sidebar", bundle: #bundle,
+        comment: "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar."))
+    sidebarView.setAccessibilityIdentifier("clair.sidebar")
   }
 
   /// Builds the sidebar's sections, which act through `actions`: the window
   /// is made before its controller can be their actions.
   func start(actions: any WindowActions) {
     sidebarView.start(actions: actions)
+  }
+
+  override func viewDidLayout() {
+    super.viewDidLayout()
+    placeWindowControls()
+  }
+
+  // MARK: The window controls (place-traffic-lights-with-appkit D3)
+
+  /// The trailing edge of the split view's sidebar item, from the window's
+  /// leading edge, while the item holds the sidebar; nil while it floats.
+  var itemEdgeInWindow: (() -> CGFloat?)?
+
+  /// Puts the window controls at the sidebar's top-leading corner, wherever
+  /// the sidebar is, docked, sliding or floating, and hides them while it's
+  /// out of the window or a page is in full screen (`browser-window`,
+  /// "Window controls follow the sidebar"). The page area calls it as it's
+  /// laid out, and the floating panel's parent, as the sidebar moves with
+  /// them without a layout of its own.
+  func placeWindowControls() {
+    guard isViewLoaded, let window = view.window, let controls = window as? any ClairWindowControls,
+      let content = window.contentView
+    else { return }
+    let frame = content.convert(view.bounds, from: view)
+    // While the split view collapses or expands the sidebar's item, it lays
+    // out the page beside it on every frame but not the sidebar, which it
+    // slides: the item's edge, where the page starts, says where it is.
+    let minX = itemEdgeInWindow?().map { $0 - frame.width } ?? frame.minX
+    // From the content view's top-leading corner, which is the window's.
+    let sidebar = CGRect(
+      x: minX, y: content.isFlipped ? frame.minY : content.bounds.height - frame.maxY, width: frame.width,
+      height: frame.height)
+    let hidden = view.isHiddenOrHasHiddenAncestor
+    let placement = WindowControlsPlacement(sidebar: sidebar, isHidden: model.isPageFullscreen || hidden)
+    placement.apply(to: controls)
+    // Hidden buttons say nothing of where the sidebar's are.
+    if !placement.isHidden {
+      readWindowControls(window: window, sidebar: sidebar)
+    }
+  }
+
+  /// Reads where AppKit put the close and zoom buttons, as accessibility
+  /// reports them, so the top row lines up with them. Re-tiling is
+  /// synchronous, so they're already at the place just set; hidden ones are
+  /// left alone until they show.
+  private func readWindowControls(window: NSWindow, sidebar: CGRect) {
+    // In full screen the buttons live in the title bar's own window, so
+    // their frames say nothing about this one.
+    guard !model.isPageFullscreen, !window.styleMask.contains(.fullScreen),
+      let close = window.standardWindowButton(.closeButton),
+      let zoom = window.standardWindowButton(.zoomButton),
+      !close.isHidden, !zoom.isHidden
+    else { return }
+    func topLeft(_ screenRect: CGRect) -> CGRect {
+      let rect = window.convertFromScreen(screenRect)
+      return CGRect(x: rect.minX, y: window.frame.height - rect.maxY, width: rect.width, height: rect.height)
+    }
+    let closeFrame = topLeft(close.accessibilityFrame())
+    let zoomFrame = topLeft(zoom.accessibilityFrame())
+    guard closeFrame.width > 0, zoomFrame.width > 0 else { return }
+    let read = WindowControlsMetrics(
+      centreY: closeFrame.midY - sidebar.minY, trailingX: zoomFrame.maxX - sidebar.minX)
+    if read.differs(from: model.windowControls) {
+      model.windowControls = read
+      if model.sidebar.width < read.narrowestSidebar {
+        model.sidebar.width = read.narrowestSidebar
+      }
+    }
+  }
+}
+
+/// Where the window controls go (design D4; place-traffic-lights-with-appkit
+/// D3): at Arc's offsets from the sidebar's top-leading corner, wherever the
+/// sidebar is, and hidden once it's off the window or a page is in full
+/// screen. The window's own title bar layout puts them there.
+struct WindowControlsPlacement: Equatable {
+  /// The close button's top-leading corner, from the sidebar's. Accessibility
+  /// reports the buttons a point up and left of their frames, so this reads
+  /// back as Arc's 12, 35 and 58 across and 16 down.
+  static let offset = CGPoint(x: 13, y: 17)
+
+  var origin: CGPoint
+  var isHidden: Bool
+
+  /// `sidebar` is the sidebar's frame from the window's top-leading corner;
+  /// `isHidden` hides the controls wherever it is, as in page full screen.
+  init(sidebar: CGRect, isHidden: Bool) {
+    origin = CGPoint(x: sidebar.minX + Self.offset.x, y: sidebar.minY + Self.offset.y)
+    self.isHidden = isHidden || sidebar.maxX <= 0
+  }
+
+  /// Sets what changed, so an unchanged place doesn't lay the title bar out.
+  func apply(to controls: any ClairWindowControls) {
+    if controls.windowControlsOrigin != origin {
+      controls.windowControlsOrigin = origin
+    }
+    if controls.windowControlsHidden != isHidden {
+      controls.windowControlsHidden = isHidden
+    }
   }
 }
 

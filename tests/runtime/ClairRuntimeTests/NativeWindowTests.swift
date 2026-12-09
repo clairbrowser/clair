@@ -62,10 +62,19 @@ class NativeWindowTestCase: RuntimeTestCase {
   }
 }
 
+extension XCUIApplication {
+  /// Clair's native windows: those with a page's card, or a split's panes.
+  /// The sidebar can't tell them, since it leaves the tree while it's
+  /// hidden (adopt-idiomatic-appkit-window D3).
+  var nativeWindowQuery: XCUIElementQuery {
+    windows.containing(NSPredicate(format: "identifier IN %@", ["clair.card", "clair.pane.0"]))
+  }
+}
+
 extension Browser {
-  /// The first window with a sidebar.
+  /// The first native window.
   var nativeWindow: XCUIElement {
-    ui.windows.containing(.any, identifier: "clair.sidebar").firstMatch
+    ui.nativeWindowQuery.firstMatch
   }
 
   func element(_ identifier: String, in root: XCUIElement? = nil) -> XCUIElement {
@@ -194,7 +203,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     let regular = browser.nativeWindows.first
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = await Harness.wait(for: 30) {
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count >= 2
+      browser.ui.nativeWindowQuery.count >= 2
     }
     XCTAssertTrue(incognito, "The incognito window isn't native")
     XCTAssertTrue(
@@ -215,7 +224,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     _ = try await tab.evaluate("window.open('index.html?popup', 'popup', 'popup,width=420,height=320'); 1")
     let popup = await Harness.wait(for: 30) { browser.ui.windows.count > windowsBefore }
     try require(popup, "The pop-up didn't open")
-    let native = browser.ui.windows.containing(.any, identifier: "clair.sidebar").count
+    let native = browser.ui.nativeWindowQuery.count
     XCTAssertEqual(native, 1, "The pop-up opened in a native window")
   }
 
@@ -444,7 +453,7 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     XCTAssertTrue(docked, "DevTools didn't narrow the page")
     let windows = browser.ui.windows.count
     XCTAssertEqual(
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count, windows,
+      browser.ui.nativeWindowQuery.count, windows,
       "DevTools opened in a window of its own")
 
     // Undocked, it moves to its own window and the page fills the card again.
@@ -837,7 +846,7 @@ final class DownloadsTests: NativeWindowTestCase {
     // another profile, shows the regular window's download too.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let opened = await Harness.wait(for: 30) {
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count >= 2
+      browser.ui.nativeWindowQuery.count >= 2
     }
     try require(opened, "No incognito window opened")
     // The one with the "Incognito" badge, found as testWhichWindowsAreNative
@@ -850,7 +859,7 @@ final class DownloadsTests: NativeWindowTestCase {
     XCTAssertTrue(shared, "The incognito window doesn't show the other profile's download")
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closed = await Harness.wait(for: 15) {
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count == 1
+      browser.ui.nativeWindowQuery.count == 1
     }
     try require(closed, "The incognito window didn't close")
 
@@ -1120,7 +1129,7 @@ final class CommandBarTests: NativeWindowTestCase {
 final class ToolbarTests: NativeWindowTestCase {
   /// Every native window, by its frame (SharedTabsTests' `NativeWindow`).
   private func windows(_ browser: Browser) -> [XCUIElement] {
-    browser.ui.windows.containing(.any, identifier: "clair.sidebar").allElementsBoundByIndex
+    browser.ui.nativeWindowQuery.allElementsBoundByIndex
   }
 
   private func toolbarShows(in window: XCUIElement) -> Bool {

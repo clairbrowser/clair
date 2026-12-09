@@ -1,0 +1,519 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+
+/// The browser window's content (adopt-idiomatic-appkit-window D2): one
+/// translucent material behind everything, the split view of the sidebar and
+/// the page, the floating panel the hidden sidebar is revealed in, and the
+/// overlays above them.
+///
+/// It also keeps the sidebar where the model says (D3): docked in the split
+/// view's item, collapsed out of the window, or floating over the page. A
+/// `ModelEffect` reads the model and collapses or expands the item, slides
+/// the panel in and out, and moves the sidebar between the two, never in a
+/// layout pass (D9).
+final class BrowserRootViewController: NSViewController {
+  let model: BrowserWindowModel
+  let sidebar: SidebarViewController
+  let split: BrowserSplitViewController
+  let overlays: WindowOverlaysView
+  /// The revealed sidebar's panel: a shadow around a lighter material.
+  let revealedPanel = RevealedSidebarPanel()
+  private(set) var reveal: SidebarRevealController?
+  private let background = NSVisualEffectView()
+  /// Arc's near-black in Dark Mode over the window's material, which is grey
+  /// there; clear in Light Mode (design D18).
+  private let backgroundTint = DynamicFillView(color: SidebarTint.window)
+  /// The panel's leading edge from the window's, which slides it in and out.
+  private var panelLeading: NSLayoutConstraint?
+  private var panelWidth: NSLayoutConstraint?
+  private var sidebarEffect: ModelEffect?
+  private var appearanceEffect: ModelEffect?
+  /// Which of the sidebar's motions is the latest: an earlier one's end
+  /// changes nothing.
+  private var motion = 0
+  /// Whether the panel holds the sidebar while the item expands beneath it,
+  /// as a revealed sidebar docks.
+  private var isDocking = false
+  /// Whether the panel is in, or on its way in.
+  private var panelIsIn = false
+  /// Whether a page was in full screen when the sidebar was last placed:
+  /// leaving it shows the sidebar at once, as `main` did.
+  private var wasPageFullscreen = false
+
+  /// Edit > Copy URL (Shift+Cmd+C), which reaches the window through the
+  /// responder chain (design D18).
+  var onCopyURL: (() -> Void)?
+  var canCopyURL: () -> Bool = { false }
+
+  var pageArea: PageAreaView { split.pageArea.pageArea }
+
+  init(model: BrowserWindowModel, sidebar: SidebarViewController, preferences: SidebarPreferences) {
+    self.model = model
+    self.sidebar = sidebar
+    let pageArea = PageAreaViewController(model: model)
+    split = BrowserSplitViewController(
+      model: model, sidebar: sidebar, pageArea: pageArea, preferences: preferences)
+    overlays = WindowOverlaysView(model: model, pageArea: pageArea.pageArea, sidebar: sidebar.view)
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override func loadView() {
+    let root = WindowRootView()
+    view = root
+    background.material = .sidebar
+    background.blendingMode = .behindWindow
+    background.state = .followsWindowActiveState
+    addChild(split)
+    // In the order they're drawn: the overlays above the revealed sidebar,
+    // which is above the page.
+    for content in [background, backgroundTint, split.view, revealedPanel, overlays] {
+      root.addSubview(constrained: content)
+    }
+    var constraints: [NSLayoutConstraint] = []
+    for content in [background, backgroundTint, split.view, overlays] {
+      constraints += [
+        content.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+        content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+        content.topAnchor.constraint(equalTo: root.topAnchor),
+        content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+      ]
+    }
+    // The revealed sidebar, 5 pt in from the window's edges, as wide as the
+    // docked one would be: the chosen width, unless the page's minimum
+    // leaves less, and never below the sidebar's own.
+    let inset = Metrics.Window.revealedInset
+    let leading = revealedPanel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: inset)
+    let width = revealedPanel.widthAnchor.constraint(equalToConstant: model.sidebar.width)
+    width.priority = BrowserSplitViewController.chosenWidthPriority
+    let roomy = revealedPanel.widthAnchor.constraint(
+      lessThanOrEqualTo: root.widthAnchor, constant: -inset - PageAreaView.minimumWidth)
+    roomy.priority = .init(NSLayoutConstraint.Priority.required.rawValue - 1)
+    constraints += [
+      leading, width, roomy,
+      revealedPanel.widthAnchor.constraint(greaterThanOrEqualToConstant: SidebarState.widthRange.lowerBound),
+      revealedPanel.topAnchor.constraint(equalTo: root.topAnchor, constant: inset),
+      revealedPanel.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -inset),
+    ]
+    NSLayoutConstraint.activate(constraints)
+    panelLeading = leading
+    panelWidth = width
+    revealedPanel.isHidden = true
+    leading.constant = awayConstant
+    pageArea.onLayout = { [weak self] in self?.pageAreaDidLayOut() }
+    sidebar.itemEdgeInWindow = { [weak self] in
+      guard let self, self.split.sidebarHost.holdsSidebar else { return nil }
+      return self.pageArea.convert(NSPoint.zero, to: nil).x
+    }
+    let reveal = SidebarRevealController(model: model, view: root) { [weak self] in
+      self?.restingPanelFrame ?? .zero
+    }
+    self.reveal = reveal
+    root.onTrackingAreasChanged = { [weak reveal] in reveal?.trackingAreasChanged() }
+    root.onWindowChanged = { [weak reveal] window in reveal?.viewMoved(to: window) }
+    root.copyURL = { [weak self] in self?.onCopyURL?() }
+    root.canCopyURL = { [weak self] in self?.canCopyURL() ?? false }
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    appearanceEffect = ModelEffect { [weak self] in self?.updateMaterial() }
+    sidebarEffect = ModelEffect { [weak self] in self?.updateSidebar() }
+  }
+
+  /// The overlays follow the cards, and the window controls the sidebar's
+  /// item, whose edge the page area starts at.
+  private func pageAreaDidLayOut() {
+    overlays.needsLayout = true
+    if split.sidebarHost.holdsSidebar { sidebar.placeWindowControls() }
+  }
+
+  override func viewDidLayout() {
+    super.viewDidLayout()
+    reveal?.updateTracking()
+    // The panel's place changes without its size: its window controls move
+    // from here.
+    if !split.sidebarHost.holdsSidebar { sidebar.placeWindowControls() }
+  }
+
+  /// In full screen there's no desktop behind the window to blend with, and
+  /// macOS redraws the behind-window material darker for about a second
+  /// whenever the sidebar redraws, as on hover (design D18). An opaque fill
+  /// of the material's usual colour covers it there. In page full screen the
+  /// page covers everything.
+  private func updateMaterial() {
+    backgroundTint.color = model.isWindowFullscreen ? SidebarTint.fullScreen : SidebarTint.window
+    let bare = model.isPageFullscreen
+    background.isHidden = bare
+    backgroundTint.isHidden = bare
+  }
+
+  // MARK: The sidebar's place (D3)
+
+  /// The panel's leading constant while it's out of the window, its shadow
+  /// included.
+  private var awayConstant: CGFloat {
+    -(panelWidth?.constant ?? model.sidebar.width) - 2 * Metrics.Window.revealedInset - 20
+  }
+
+  /// Where the revealed sidebar rests, in the root view's coordinates.
+  private var restingPanelFrame: CGRect {
+    let inset = Metrics.Window.revealedInset
+    let width = revealedPanel.frame.width > 0 ? revealedPanel.frame.width : model.sidebar.width
+    return CGRect(x: inset, y: inset, width: width, height: max(0, view.bounds.height - 2 * inset))
+  }
+
+  /// Whether the sidebar's motions animate: not before the window shows, nor
+  /// in page full screen, nor with Reduce Motion on.
+  private var animates: Bool {
+    view.window?.isVisible == true && !model.isPageFullscreen
+      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+  }
+
+  /// Puts the sidebar where the model says, a turn after it changes.
+  private func updateSidebar() {
+    let state = model.sidebar
+    let pageFullscreen = model.isPageFullscreen
+    panelWidth?.constant = state.width
+    let docked = !state.isHidden && !pageFullscreen
+    let revealed = state.isHidden && state.isRevealed && !pageFullscreen
+    let animated = animates && !wasPageFullscreen
+    wasPageFullscreen = pageFullscreen
+    // What the window lays out meanwhile reads the model too: only the
+    // sidebar's state above runs this again. Still in this turn.
+    ModelEffect.untracked { [weak self] in
+      guard let self else { return }
+      if docked {
+        if !self.split.sidebarHost.holdsSidebar {
+          self.dock(animated: animated)
+        } else {
+          self.setCollapsed(false, animated: animated)
+        }
+      } else {
+        self.setCollapsed(true, animated: animated)
+        if revealed {
+          self.slidePanelIn(animated: animated)
+        } else {
+          self.slidePanelOut(animated: animated)
+        }
+      }
+    }
+  }
+
+  /// Collapses or expands the item with the sidebar in it, which slides
+  /// with the item's edge meanwhile at the width it has docked.
+  private func setCollapsed(_ collapsed: Bool, animated: Bool) {
+    guard split.isSidebarCollapsed != collapsed else { return }
+    motion += 1
+    let current = motion
+    let host = split.sidebarHost
+    let width = collapsed ? host.view.frame.width : split.expandedSidebarWidth
+    host.holdSidebarWidth(width > 0 ? width : split.expandedSidebarWidth)
+    split.setSidebarCollapsed(collapsed, animated: animated) { [weak self] in
+      guard let self, self.motion == current else { return }
+      if !collapsed { host.holdSidebarWidth(nil) }
+      self.sidebar.placeWindowControls()
+    }
+  }
+
+  /// A revealed sidebar docks where it is: the item expands beneath the
+  /// panel, the page narrowing under it, and the sidebar moves to the item
+  /// once it's there.
+  private func dock(animated: Bool) {
+    guard !isDocking else { return }
+    isDocking = true
+    motion += 1
+    let current = motion
+    split.setSidebarCollapsed(false, animated: animated) { [weak self] in
+      guard let self, self.motion == current else { return }
+      self.isDocking = false
+      self.hidePanel()
+      self.split.sidebarHost.attachSidebar()
+      self.view.layoutSubtreeIfNeeded()
+      self.sidebar.placeWindowControls()
+    }
+  }
+
+  /// Moves the sidebar into the panel and slides the panel in.
+  private func slidePanelIn(animated: Bool) {
+    guard !panelIsIn else { return }
+    panelIsIn = true
+    motion += 1
+    if split.sidebarHost.holdsSidebar {
+      sidebar.removeFromParent()
+      sidebar.view.removeFromSuperview()
+      addChild(sidebar)
+      revealedPanel.hold(sidebar.view)
+    }
+    revealedPanel.isHidden = false
+    panelLeading?.constant = awayConstant
+    view.layoutSubtreeIfNeeded()
+    movePanel(to: Metrics.Window.revealedInset, animated: animated, completion: nil)
+  }
+
+  /// Slides the panel out, and gives the sidebar back to the collapsed item
+  /// once it's gone.
+  private func slidePanelOut(animated: Bool) {
+    guard panelIsIn || isDocking else { return }
+    if isDocking {
+      // Page full screen while a revealed sidebar docks.
+      isDocking = false
+    }
+    panelIsIn = false
+    motion += 1
+    let current = motion
+    movePanel(to: awayConstant, animated: animated) { [weak self] in
+      guard let self, self.motion == current else { return }
+      self.hidePanel()
+      self.split.sidebarHost.attachSidebar()
+      self.sidebar.placeWindowControls()
+    }
+  }
+
+  private func hidePanel() {
+    panelIsIn = false
+    revealedPanel.isHidden = true
+    panelLeading?.constant = awayConstant
+  }
+
+  /// The panel's slide: Arc's takes about a tenth of a second, with a slight
+  /// overshoot, which ease-out stands in for (D10).
+  static let panelSlideDuration: TimeInterval = 0.15
+
+  private func movePanel(to constant: CGFloat, animated: Bool, completion: (@MainActor () -> Void)?) {
+    guard let panelLeading else { return }
+    guard animated else {
+      panelLeading.constant = constant
+      view.layoutSubtreeIfNeeded()
+      completion?()
+      return
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = Self.panelSlideDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.allowsImplicitAnimation = true
+      panelLeading.animator().constant = constant
+      view.layoutSubtreeIfNeeded()
+    } completionHandler: {
+      MainActor.assumeIsolated { completion?() }
+    }
+  }
+}
+
+/// The root view controller's view: it forwards the tracking areas and the
+/// window to the reveal, and answers Edit > Copy URL.
+final class WindowRootView: NSView {
+  var onTrackingAreasChanged: (() -> Void)?
+  var onWindowChanged: ((NSWindow?) -> Void)?
+  var copyURL: (() -> Void)?
+  var canCopyURL: () -> Bool = { false }
+
+  override var isFlipped: Bool { true }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    onTrackingAreasChanged?()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if window != nil { onWindowChanged?(window) }
+  }
+
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    super.viewWillMove(toWindow: newWindow)
+    if newWindow == nil { onWindowChanged?(nil) }
+  }
+
+  /// Edit > Copy URL (Shift+Cmd+C), which reaches the window through the
+  /// responder chain (design D18).
+  @objc func copyCurrentURL(_ sender: Any?) {
+    copyURL?()
+  }
+}
+
+extension WindowRootView: NSMenuItemValidation {
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    menuItem.action == #selector(copyCurrentURL(_:)) ? canCopyURL() : true
+  }
+}
+
+/// The hidden sidebar's panel while it floats over the page: a shadow around
+/// a lighter material with a hairline edge, and the sidebar over it.
+final class RevealedSidebarPanel: NSView {
+  private let background = NSVisualEffectView()
+  /// Over the material, so it's less translucent than a popover (design D18).
+  private let tint = DynamicFillView(color: SidebarTint.revealed)
+  static let cornerRadius: CGFloat = 10
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    layer?.shadowColor = NSColor.black.cgColor
+    layer?.shadowOpacity = 0.22
+    layer?.shadowRadius = 8
+    layer?.shadowOffset = CGSize(width: 0, height: -2)
+    background.material = .popover
+    background.blendingMode = .withinWindow
+    background.state = .active
+    background.wantsLayer = true
+    background.layer?.cornerRadius = Self.cornerRadius
+    background.layer?.cornerCurve = .continuous
+    background.layer?.masksToBounds = true
+    background.layer?.borderWidth = 1
+    addSubview(constrained: background)
+    background.addSubview(constrained: tint)
+    NSLayoutConstraint.activate(Self.pin(background, to: self) + Self.pin(tint, to: background))
+    updateBorder()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  /// Holds the sidebar's view over the material, at the panel's edges.
+  func hold(_ sidebar: NSView) {
+    addSubview(constrained: sidebar)
+    NSLayoutConstraint.activate(Self.pin(sidebar, to: self))
+  }
+
+  private static func pin(_ view: NSView, to container: NSView) -> [NSLayoutConstraint] {
+    [
+      view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      view.topAnchor.constraint(equalTo: container.topAnchor),
+      view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+    ]
+  }
+
+  override func layout() {
+    super.layout()
+    layer?.shadowPath = CGPath(
+      roundedRect: bounds, cornerWidth: Self.cornerRadius, cornerHeight: Self.cornerRadius, transform: nil)
+  }
+
+  /// The edge: a light hairline, darker in Dark Mode, where a light one
+  /// stands out.
+  private func updateBorder() {
+    let isDark = effectiveAppearance.isDark
+    background.layer?.borderColor = NSColor.white.withAlphaComponent(isDark ? 0.12 : 0.35).cgColor
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateBorder()
+  }
+}
+
+/// `NSEvent` monitors that are removed when the holder goes, however its
+/// view is released, as well as when asked. Not tied to the main actor, so its
+/// `deinit` can remove them.
+nonisolated final class EventMonitors {
+  private var monitors: [Any] = []
+
+  var isEmpty: Bool { monitors.isEmpty }
+
+  func add(_ monitor: Any?) {
+    if let monitor {
+      monitors.append(monitor)
+    }
+  }
+
+  func removeAll() {
+    monitors.forEach(NSEvent.removeMonitor)
+    monitors = []
+  }
+
+  deinit {
+    removeAll()
+  }
+}
+
+/// Catches clicks outside the command bar, without dimming the page.
+final class ClickCatcherView: NSView {
+  var onClick: (() -> Void)?
+  /// Where presses go past it to the views below, in its superview's
+  /// coordinates.
+  var passesThrough: (NSPoint) -> Bool = { _ in false }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    passesThrough(point) ? nil : super.hitTest(point)
+  }
+
+  override func mouseDown(with event: NSEvent) {
+    onClick?()
+  }
+}
+
+/// A view filled with a colour that follows the appearance, such as a
+/// translucent window background over a material.
+final class DynamicFillView: NSView {
+  var color: NSColor {
+    didSet {
+      if color != oldValue { needsDisplay = true }
+    }
+  }
+
+  init(color: NSColor) {
+    self.color = color
+    super.init(frame: .zero)
+    wantsLayer = true
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) is not used")
+  }
+
+  override var wantsUpdateLayer: Bool { true }
+
+  override func updateLayer() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      layer?.backgroundColor = color.cgColor
+    }
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    nil
+  }
+}
+
+/// The fills over the sidebar's materials (design D18).
+enum SidebarTint {
+  /// Arc's dark sidebar, which measures (16, 19, 25) in a window capture.
+  /// Opaque: any translucency lets the desktop behind the window lighten it.
+  /// The window draws a colour about a quarter lighter than it's given, so
+  /// these values measure as Arc's.
+  static let dark = NSColor(srgbRed: 13 / 255, green: 14 / 255, blue: 19 / 255, alpha: 1)
+
+  /// Over the window's material: nothing in Light Mode, Arc's near-black in
+  /// Dark Mode, including incognito windows.
+  static let window = NSColor(name: nil) { appearance in
+    appearance.isDark ? dark : .clear
+  }
+
+  /// Over the window's material in full screen: Arc's near-black in Dark
+  /// Mode, and in Light Mode the material's usual colour, (235, 236, 235) as
+  /// measured, made opaque.
+  static let fullScreen = NSColor(name: nil) { appearance in
+    appearance.isDark ? dark : NSColor(srgbRed: 233 / 255, green: 234 / 255, blue: 233 / 255, alpha: 1)
+  }
+
+  /// Over the revealed sidebar's lighter material, so it's less see-through.
+  static let revealed = NSColor(name: nil) { appearance in
+    appearance.isDark ? dark : NSColor.windowBackgroundColor.withAlphaComponent(0.55)
+  }
+}
+
+extension NSAppearance {
+  var isDark: Bool {
+    bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]).map { [.darkAqua, .vibrantDark].contains($0) } ?? false
+  }
+}

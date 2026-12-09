@@ -47,7 +47,7 @@ struct EntryPointTests {
     let controller = try #require(clairWindow as? BrowserWindowController)
     let window = browser.window
 
-    #expect(controller.window === window)
+    #expect(controller.browserWindow === window)
     #expect(window.styleMask.contains(.fullSizeContentView))
     #expect(window.titlebarAppearsTransparent)
     #expect(window.titleVisibility == .hidden)

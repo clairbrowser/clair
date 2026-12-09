@@ -118,13 +118,13 @@ struct CommandBarPanelTests {
   /// the model has a command bar, and lays the window out.
   private func settle() async throws {
     try await Task.sleep(for: .milliseconds(150))
-    controller.rootView.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 
   private func open(_ mode: CommandBarMode = .newTab) async throws -> CommandBarPanelView {
     controller.showCommandBar(mode: mode)
     try await settle()
-    return try #require(controller.rootView.commandBarView)
+    return try #require(controller.overlays.commandBarView)
   }
 
   private var model: CommandBarModel? { controller.model.commandBar }

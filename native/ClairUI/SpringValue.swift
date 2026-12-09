@@ -6,15 +6,13 @@ import CoreGraphics
 import Foundation
 
 /// A number that follows its target with a spring, stepped by a display link
-/// (design D12). A new target mid-flight keeps the current velocity, so a
-/// quick second Cmd+S turns the motion around smoothly.
+/// (design D12), as a split's divider sliding to the centre. A new target
+/// mid-flight keeps the current velocity, so the motion turns around
+/// smoothly.
 struct SpringValue {
-  /// Tuned against Arc, whose sidebar slides in or out in about 0.15 s with
+  /// Tuned against Arc, whose sidebar slid in or out in about 0.15 s with
   /// hardly any bounce.
   static let spring = SpringCurve(response: 0.2, dampingRatio: 0.9)
-  /// The revealed sidebar's: Arc slides it in within about 0.1 s, with a
-  /// slight overshoot.
-  static let revealSpring = SpringCurve(response: 0.14, dampingRatio: 0.8)
 
   let spring: SpringCurve
 

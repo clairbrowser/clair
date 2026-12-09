@@ -25,7 +25,7 @@ enum MainMenuTitles {
 
   /// Edit > Copy URL's action, which the native window's root view answers
   /// through the responder chain, showing Arc's "Copied Current URL".
-  static let copyURLAction = #selector(BrowserRootView.copyCurrentURL(_:))
+  static let copyURLAction = #selector(WindowRootView.copyCurrentURL(_:))
 
   /// Adds Edit > Copy URL (Shift+Cmd+C) after Copy, as in Arc (design D18),
   /// and returns it. `copy-url-shortcut.patch` frees Shift+Cmd+C from

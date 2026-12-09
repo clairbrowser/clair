@@ -36,7 +36,7 @@ struct SidebarRootTests {
 
   private func settle() {
     RunLoop.main.run(until: .now + 0.05)
-    controller.rootView.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 
   private var sidebar: NSView { controller.sidebar.view }
@@ -133,8 +133,8 @@ struct SidebarRootTests {
   /// ends at once and takes its banner with it, rather than keeping both.
   @Test func theBannersSlotEndsWhenTheSidebarLeavesItsWindow() throws {
     // On screen, so the slot slides a frame at a time.
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     banner.banner = .waiting(version: "9.9")
     RunLoop.main.run(until: .now + 0.3)
     #expect(view("clair.updateBanner") != nil)

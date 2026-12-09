@@ -292,7 +292,7 @@ final class UpdateMenuTests: RuntimeTestCase {
 
     // 1. The pill, in each window.
     browser.ui.activate()
-    let windows = browser.ui.windows.containing(.any, identifier: "clair.sidebar")
+    let windows = browser.ui.nativeWindowQuery
     let both = await Harness.wait(for: 30) { windows.count >= 2 }
     try require(both, "The second window didn't open")
     for window in windows.allElementsBoundByIndex {
@@ -322,7 +322,7 @@ final class UpdateMenuTests: RuntimeTestCase {
     // 3. "Update Complete!", in the relaunched process, which `browser.ui`
     // doesn't follow.
     let relaunched = XCUIApplication(url: browser.appPath)
-    let relaunchedWindow = relaunched.windows.containing(.any, identifier: "clair.sidebar").firstMatch
+    let relaunchedWindow = relaunched.nativeWindowQuery.firstMatch
     try require(relaunchedWindow.waitForExistence(timeout: 60), "The new version shows no window")
     makeKey(relaunchedWindow, of: relaunched)
     let complete = relaunched.descendants(matching: .any).matching(identifier: "clair.updateComplete").firstMatch
