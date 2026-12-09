@@ -118,9 +118,10 @@ struct SidebarFooterTests {
     #expect(footer.popover?.isShown == true)
     // A click while it's open goes to the popover, which closes.
     #expect(button.ignoresClicks)
+    // Closed without its animation, which never ends on a CI runner whose screen
+    // doesn't draw, so `popoverDidClose` comes at once.
+    footer.popover?.animates = false
     footer.popover?.performClose(nil)
-    // After the popover's closing animation.
-    RunLoop.main.run(until: .now + 0.8)
     settle()
     #expect(!w.model.isDownloadsListOpen)
     #expect(footer.popover == nil)

@@ -240,7 +240,7 @@ jobs:
     name: Native layer build and tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - name: Check out
@@ -250,12 +250,6 @@ jobs:
 
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
-
-      # GetMac's Macs start each job with the display asleep, and AppKit then
-      # finishes no animation, such as a popover's close (ADR 0003). The
-      # runner stops caffeinate when the job ends.
-      - name: Keep the display awake
-        run: caffeinate -d -u -t 1800 >/dev/null 2>&1 &
 
       - name: Check the project is in Xcode's JSON format
         run: |
