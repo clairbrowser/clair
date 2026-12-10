@@ -364,6 +364,33 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(workBack, "Work doesn't list its tabs: \(browser.tabTitles)")
   }
 
+  /// With restoring off, a relaunch onto a Space with tabs shows the tab last
+  /// active in it, here not its top row, with no new tab page and no command
+  /// bar (browser-window spec, "Windows restored at launch").
+  func testRelaunchShowsTheSpacesLastActiveTab() async throws {
+    try Harness.setRestoreWindows(false)
+    let (browser, home) = try await startWithPage("counter.html?a")
+    _ = await browser.waitForActiveRow("Counter a")
+    let other = try await browser.open(counter("b"))
+    _ = await browser.waitForActiveRow("Counter b")
+    // "Counter b", the newer, is the top row; "Counter a" is shown last.
+    try XCTUnwrap(browser.tabRow("Counter a")).click()
+    let onA = await browser.waitForActiveRow("Counter a")
+    try require(onA, "Clicking Counter a's row didn't show it: \(browser.activeRow ?? "none")")
+    try await Task.sleep(for: .seconds(3))
+    [home, other].forEach { $0.close() }
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    let shown = await browser.waitForActiveRow("Counter a", seconds: 30)
+    XCTAssertTrue(shown, "The relaunch doesn't show Home's last active tab: \(browser.activeRow ?? "none")")
+    XCTAssertFalse(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
+    let newTabPages = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.count
+    XCTAssertEqual(newTabPages, 0, "The launch opened a new tab page in a Space with tabs")
+  }
+
   /// A launch with nothing to restore, and a relaunch after quitting on only
   /// its new tab page, each list one new tab page, not Chromium's as well as
   /// Clair's, with the command bar open. Then a launch that opens a page, as a
