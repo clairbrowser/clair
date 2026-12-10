@@ -26,8 +26,8 @@ final class BrowserWindowModel {
   /// The tabs of the Space the window shows, in the Space's order, which is
   /// the sidebar's, Peeks included: every window's in a regular window
   /// (share-tabs-across-windows D1), its own in an incognito or guest one.
-  private(set) var tabs: [any ClairTab] = []
-  private(set) var activeTabID: TabID = ClairTabIDNone
+  private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownSplit() } }
+  private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownSplit() } }
 
   /// The pinned items of the Space the window shows, pinned tabs and
   /// folders, and the favorites of its profile, in their order
@@ -35,14 +35,14 @@ final class BrowserWindowModel {
   /// incognito or guest window.
   private(set) var pinnedItems: [any ClairPinnedItem] = []
   /// Every pinned tab of the shown Space, its folders' included, in order.
-  private(set) var pins: [any ClairPin] = []
+  private(set) var pins: [any ClairPin] = [] { didSet { refreshShownSplit() } }
   /// The profile's favorites and favorited splits, as the grid's tiles
   /// (add-split-view D10).
   private(set) var favoriteItems: [any ClairPinnedItem] = []
   /// Every favorite, a favorited split's two included.
-  private(set) var favorites: [any ClairPin] = []
+  private(set) var favorites: [any ClairPin] = [] { didSet { refreshShownSplit() } }
   /// The latest snapshot of each open pin's tab and its Peek, by tab ID.
-  private(set) var pinTabs: [TabID: any ClairTab] = [:]
+  private(set) var pinTabs: [TabID: any ClairTab] = [:] { didSet { refreshShownSplit() } }
 
   /// The tabs of the window's pins and favorites, each followed by its Peek,
   /// then its Today tabs: every tab its rows and tiles stand for.
@@ -109,7 +109,7 @@ final class BrowserWindowModel {
 
   /// The tab another window took, whose dimmed still the card shows, or none
   /// (share-tabs-across-windows D2). Its row stays highlighted.
-  private(set) var stillTabID: TabID = ClairTabIDNone
+  private(set) var stillTabID: TabID = ClairTabIDNone { didSet { refreshShownSplit() } }
   /// The page as it was when it left, or nil when the copy failed: the card
   /// then dims its background alone.
   private(set) var stillImage: NSImage?
@@ -173,9 +173,14 @@ final class BrowserWindowModel {
   /// Peek's parent, is in a split (add-split-view D3).
   var paneCount: Int { shownSplit == nil ? 1 : 2 }
 
-  /// The split the window shows, if any (add-split-view D2).
-  var shownSplit: ShownSplit? {
-    isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: allTabs)
+  /// The split the window shows, if any (add-split-view D2). Stored, and
+  /// set only when it changes, so the views that read it follow it alone,
+  /// not every change of a tab (adopt-idiomatic-appkit-window D9).
+  private(set) var shownSplit: ShownSplit?
+
+  private func refreshShownSplit() {
+    let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: allTabs)
+    if split != shownSplit { shownSplit = split }
   }
   /// The pane under the pointer, whose header shows all its controls
   /// (add-split-view spec, "Controls of the other pane").

@@ -140,8 +140,11 @@ struct LoadingIndicatorModel: Equatable {
   }
 }
 
-/// Draws `LoadingIndicatorModel` in the inset above the card. It takes no
-/// mouse events, so the page-top window drag keeps working under it.
+/// Draws `LoadingIndicatorModel` in the inset above the card, centred in
+/// its own bounds, as wide as the track and a little more. It takes no
+/// mouse events, so the page-top window drag keeps working under it. It
+/// draws a frame at a time and lays nothing out (adopt-idiomatic-appkit-window
+/// D10); the page area places it by constraints.
 final class LoadingIndicatorView: NSView {
   private(set) var model = LoadingIndicatorModel()
   private let track = CALayer()
@@ -166,6 +169,11 @@ final class LoadingIndicatorView: NSView {
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Room for the track at its widest, with a few points each side.
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: LoadingIndicatorModel.trackWidth + 8, height: LoadingIndicatorModel.height)
+  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()

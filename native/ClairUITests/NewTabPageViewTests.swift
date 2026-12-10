@@ -139,9 +139,7 @@ struct NewTabPageLayoutTests {
 
   @Test func theWholeBlockFromItsSizeWithMargins() {
     for size in [CGSize(width: 328, height: 266), CGSize(width: 1400, height: 900), CGSize(width: 329, height: 1000)] {
-      let layout = NewTabPageLayout(size: size, rowCount: rows)
-      #expect(layout.content == .shortcuts)
-      #expect(layout.rows.count == rows)
+      #expect(NewTabPageLayout(size: size, rowCount: rows).content == .shortcuts)
     }
   }
 
@@ -150,51 +148,20 @@ struct NewTabPageLayoutTests {
       CGSize(width: 327, height: 266), CGSize(width: 328, height: 265), CGSize(width: 250, height: 800),
       CGSize(width: 120, height: 120),
     ] {
-      let layout = NewTabPageLayout(size: size, rowCount: rows)
-      #expect(layout.content == .logo)
-      #expect(layout.rows.isEmpty)
-      #expect(layout.logo.size == CGSize(width: 72, height: 72))
-      // Centred, to the whole point below the middle.
-      #expect(abs(layout.logo.midX - size.width / 2) <= 0.5)
-      #expect(abs(layout.logo.midY - size.height / 2) <= 0.5)
+      #expect(NewTabPageLayout(size: size, rowCount: rows).content == .logo)
     }
   }
 
   @Test func nothingBelowTheLogosRoom() {
     for size in [CGSize(width: 119, height: 120), CGSize(width: 120, height: 119), CGSize(width: 60, height: 800), .zero] {
-      let layout = NewTabPageLayout(size: size, rowCount: rows)
-      #expect(layout.content == .nothing)
-      #expect(layout.logo == .zero)
-      #expect(layout.rows.isEmpty)
+      #expect(NewTabPageLayout(size: size, rowCount: rows).content == .nothing)
     }
   }
 
-  @Test func theBlockIsCentred() {
-    let layout = NewTabPageLayout(size: CGSize(width: 1400, height: 900), rowCount: rows)
-    // 1400 - 280 = 1120, 900 - 218 = 682: the block starts at (560, 341).
-    #expect(layout.logo == CGRect(x: 664, y: 341, width: 72, height: 72))
-    #expect(layout.rows[0] == CGRect(x: 560, y: 441, width: 280, height: 22))
-    #expect(layout.rows[1] == CGRect(x: 560, y: 473, width: 280, height: 22))
-    #expect(layout.rows[3] == CGRect(x: 560, y: 537, width: 280, height: 22))
-    #expect(layout.rows[3].maxY - layout.logo.minY == 218)
-  }
-
-  @Test func aWiderListWidensTheBlock() {
-    let layout = NewTabPageLayout(size: CGSize(width: 1000, height: 600), listWidth: 320.4, rowCount: rows)
-    #expect(layout.rows[0].width == 321)
-    #expect(abs(layout.logo.midX - layout.rows[0].midX) <= 0.5)
+  @Test func aWiderListNeedsMoreRoom() {
+    #expect(NewTabPageLayout(size: CGSize(width: 1000, height: 600), listWidth: 320.4, rowCount: rows).content == .shortcuts)
+    #expect(NewTabPageLayout(size: CGSize(width: 368, height: 600), listWidth: 320.4, rowCount: rows).content == .logo)
     #expect(NewTabPageLayout(size: CGSize(width: 360, height: 600), listWidth: 321, rowCount: rows).content == .logo)
-  }
-
-  @Test func everyFrameIsInWholePoints() {
-    for size in [
-      CGSize(width: 1001.5, height: 777.3), CGSize(width: 329, height: 267), CGSize(width: 200.7, height: 151.1),
-    ] {
-      let layout = NewTabPageLayout(size: size, rowCount: rows)
-      for frame in [layout.logo] + layout.rows {
-        #expect(frame == frame.integral, "\(frame) in \(size)")
-      }
-    }
   }
 }
 
@@ -247,7 +214,7 @@ struct NewTabPageViewTests {
       }
     }
     // The logo and every row too: the host finds nothing.
-    for piece in [view.logoView] + view.rowViews {
+    for piece in [view.logoView] + view.labels + view.keyCaps {
       let centre = view.convert(CGPoint(x: piece.frame.midX, y: piece.frame.midY), to: host)
       #expect(host.hitTest(centre) === host)
     }
@@ -257,12 +224,40 @@ struct NewTabPageViewTests {
     let view = makeView(width: 1000, height: 700)
     #expect(view.accessibilityIdentifier() == "new-tab-page")
     #expect(view.accessibilityRole() == .group)
-    let rows = try #require(view.accessibilityChildren() as? [NSView])
+    let rows = try #require(view.accessibilityChildren() as? [NSAccessibilityElement])
     #expect(rows.map { $0.accessibilityLabel() ?? "" } == [
       "Open Location Bar", "Copy Page URL", "Open Link in Split View", "Open Link in Peek",
     ])
     #expect(rows.map { $0.accessibilityValue() as? String ?? "" } == ["⌘ L", "⇧ ⌘ C", "⌥ Click", "⇧ Click"])
-    #expect(rows.allSatisfy { $0.isAccessibilityElement() && $0.accessibilityRole() == .staticText })
+    #expect(rows.allSatisfy { $0.accessibilityRole() == .staticText })
+    // Neither the labels nor the caps are elements of their own.
+    #expect((view.labels + view.keyCaps).allSatisfy { !$0.isAccessibilityElement() })
+    // Each row's element covers its label and its caps, in the list's width.
+    for (index, row) in rows.enumerated() {
+      let frame = row.accessibilityFrameInParentSpace()
+      let label = view.convert(view.labels[index].bounds, from: view.labels[index])
+      let caps = view.convert(view.keyCaps[index].bounds, from: view.keyCaps[index])
+      #expect(frame.contains(label) && frame.contains(caps), "row \(index)")
+      #expect(frame.width >= view.listWidth)
+    }
+  }
+
+  /// The rows' elements follow the rows as the page resizes, also from a
+  /// page that had room for the logo alone, whose grid wasn't placed yet:
+  /// VoiceOver gets each where it is, not where the last layout began.
+  @Test func eachRowsElementFollowsAResize() throws {
+    let view = makeView(width: 250, height: 700)
+    for size in [CGSize(width: 1000, height: 700), CGSize(width: 1400, height: 900), CGSize(width: 700, height: 500)] {
+      view.frame = CGRect(origin: .zero, size: size)
+      view.layoutSubtreeIfNeeded()
+      let rows = try #require(view.accessibilityChildren() as? [NSAccessibilityElement])
+      for (index, row) in rows.enumerated() {
+        let frame = row.accessibilityFrameInParentSpace()
+        let label = view.convert(view.labels[index].bounds, from: view.labels[index])
+        let caps = view.convert(view.keyCaps[index].bounds, from: view.keyCaps[index])
+        #expect(frame.contains(label) && frame.contains(caps), "row \(index) at \(size): \(frame)")
+      }
+    }
   }
 
   @Test func theLogoIsNoElement() {
@@ -271,31 +266,85 @@ struct NewTabPageViewTests {
     #expect(view.accessibilityChildren()?.contains { ($0 as? NSView) === view.logoView } == false)
   }
 
+  /// The frame of `piece` in the view.
+  func frame(of piece: NSView, in view: NewTabPageView) -> CGRect {
+    view.convert(piece.bounds, from: piece)
+  }
+
   @Test func theWholeBlock() {
     let view = makeView(width: 1000, height: 700)
     #expect(view.content == .shortcuts)
-    #expect(!view.logoView.isHidden)
-    #expect(view.rowViews.allSatisfy { !$0.isHidden && $0.frame.width == 280 })
+    #expect(!view.logoView.isHidden && !view.grid.isHidden)
+    #expect(view.listWidth == 280)
+    #expect(frame(of: view.grid, in: view).width == 280)
+  }
+
+  /// The logo above the list, 28 points apart, centred together in the page:
+  /// in 1400 by 900 points, a 280 by 218 block from (560, 341). Each row is
+  /// 22 points high, 10 apart, its label at the list's leading edge and its
+  /// caps at its trailing edge.
+  @Test func theBlockIsCentred() {
+    let view = makeView(width: 1400, height: 900)
+    #expect(frame(of: view.logoView, in: view) == CGRect(x: 664, y: 341, width: 72, height: 72))
+    let grid = frame(of: view.grid, in: view)
+    #expect(grid == CGRect(x: 560, y: 441, width: 280, height: 118))
+    for (index, label) in view.labels.enumerated() {
+      // A label's alignment rectangle is its text's, inside its frame.
+      let labelFrame = view.convert(label.alignmentRect(forFrame: label.frame), from: view.grid)
+      let caps = frame(of: view.keyCaps[index], in: view)
+      let rowTop = 441 + CGFloat(index) * 32
+      #expect(labelFrame.minX == 560, "row \(index)")
+      #expect(caps.maxX == 840, "row \(index)")
+      #expect(caps.height == 22 && caps.minY == rowTop, "row \(index)")
+      #expect(abs(labelFrame.midY - (rowTop + 11)) <= 0.5, "row \(index)")
+      #expect(labelFrame.maxX + NewTabPageView.gap <= caps.minX, "row \(index)")
+    }
   }
 
   @Test func theLogoAlone() {
-    let view = makeView(width: 250, height: 700)
-    #expect(view.content == .logo)
-    #expect(!view.logoView.isHidden)
-    #expect(view.rowViews.allSatisfy { $0.isHidden })
-    #expect(view.accessibilityChildren()?.isEmpty == true)
+    for size in [CGSize(width: 250, height: 700), CGSize(width: 120, height: 120), CGSize(width: 1400, height: 265)] {
+      let view = makeView(width: size.width, height: size.height)
+      #expect(view.content == .logo)
+      #expect(!view.logoView.isHidden)
+      #expect(view.grid.isHidden)
+      #expect(view.accessibilityChildren()?.isEmpty == true)
+      // Centred.
+      let logo = frame(of: view.logoView, in: view)
+      #expect(logo.size == CGSize(width: 72, height: 72))
+      #expect(abs(logo.midX - size.width / 2) <= 0.5 && abs(logo.midY - size.height / 2) <= 0.5, "in \(size)")
+    }
   }
 
   @Test func nothing() {
     let view = makeView(width: 60, height: 700)
     #expect(view.content == .nothing)
     #expect(view.logoView.isHidden)
-    #expect(view.rowViews.allSatisfy { $0.isHidden })
+    #expect(view.grid.isHidden)
   }
 
+  /// A longer language widens the list, so no row is clipped or squeezed:
+  /// each label is whole, its caps beside it.
   @Test func eachRowFitsItsListWidth() {
-    let view = makeView(width: 1000, height: 700)
-    #expect(view.rowViews.allSatisfy { $0.fittingWidth <= view.listWidth })
+    let long = NewTabPageShortcut(
+      label: "Ouvrir le lien dans une vue scindée avec la touche Option", keys: [.option, .click])
+    let view = NewTabPageView(shortcuts: NewTabPageShortcut.all + [long])
+    view.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
+    view.layoutSubtreeIfNeeded()
+    #expect(view.listWidth > 280)
+    for (index, label) in view.labels.enumerated() {
+      #expect(label.frame.width >= label.intrinsicContentSize.width - 0.5, "row \(index)")
+      #expect(
+        label.intrinsicContentSize.width + NewTabPageView.gap + view.keyCaps[index].intrinsicContentSize.width
+          <= view.listWidth + 0.5, "row \(index)")
+    }
+  }
+
+  /// Laid out soundly from a page too small for anything to a full window
+  /// (adopt-idiomatic-appkit-window D12).
+  @Test func laysOutSoundly() {
+    expectSoundLayout(
+      of: NewTabPageView(),
+      sizes: [NSSize(width: 60, height: 60), NSSize(width: 120, height: 120), NSSize(width: 1920, height: 1200)])
   }
 
   /// The page beneath shows through: an opaque view over a page's view stops

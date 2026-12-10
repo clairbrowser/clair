@@ -10,11 +10,9 @@ extension BrowserWindowController: SplitActions {
   /// Wires the divider, the panes' hover, drops on the page and the
   /// modifier keys the link status reads.
   func setUpSplitView() {
-    pageArea.splitDivider.onDrag = { [weak self] x, done in
-      self?.dividerMoved(to: x, done: done)
-    }
-    pageArea.splitDivider.onDoubleClick = { [weak self] in
-      self?.centreDivider()
+    // The ratio the user chose with the divider, which the engine keeps.
+    panes.onRatioChosen = { [weak self] ratio, split in
+      self?.browser?.setSplitRatio(ratio, of: split.leadingID)
     }
     for (index, card) in [pageArea.card, pageArea.secondCard].enumerated() {
       card.onHover = { [weak model] inside in
@@ -36,19 +34,9 @@ extension BrowserWindowController: SplitActions {
         SplitLogic.acceptsDrop(
           of: tab, isPinnedSplit: isPinnedSplit, shown: self.model.shownSplit, activeTabID: self.shownRowTabID)
       else { return nil }
-      return SplitLogic.dropZone(at: point, in: drop.bounds, split: self.model.shownSplit)
-    }
-    drop.zoneFrame = { [weak self, weak drop] zone in
-      guard let self, let drop else { return .zero }
-      let area = drop.bounds
-      switch zone {
-      case .half(let side):
-        let panes = SplitLogic.paneFrames(in: area, ratio: 0.5)
-        return side == .leading ? panes[0] : panes[1]
-      case .pane(let index):
-        let ratio = self.model.shownSplit?.ratio ?? 0.5
-        return SplitLogic.paneFrames(in: area, ratio: ratio)[index]
-      }
+      // Where the panes meet now, the divider dragged or not.
+      return SplitLogic.dropZone(
+        at: point, in: drop.bounds, split: self.model.shownSplit, dividerMidX: self.pageArea.dividerMidX(in: drop))
     }
     drop.describe = { [weak self] item in
       guard let self else { return (nil, "") }
@@ -100,55 +88,8 @@ extension BrowserWindowController: SplitActions {
 
   // MARK: The divider (D3)
 
-  /// The divider snaps to equal panes near the centre as it moves, with
-  /// the trackpad's alignment feedback, and the ratio it's let go at sticks.
-  private func dividerMoved(to x: CGFloat, done: Bool) {
-    splitRatioAnimator.stop()
-    guard let split = model.shownSplit else { return }
-    let width = pageArea.paneArea.width
-    let current = model.liveRatio(of: split) ?? split.ratio
-    let ratio = SplitLogic.snappedRatio(forDividerAt: x, width: width, current: current)
-    if ratio == 0.5, current != 0.5 {
-      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-    }
-    model.liveSplitPanes = split.paneIDs
-    model.liveSplitRatio = ratio
-    if done {
-      browser?.setSplitRatio(ratio, of: split.leadingID)
-    }
-  }
-
-  /// Double-clicking the divider slides it to the centre, with the
-  /// sidebar's spring, and keeps equal panes.
-  func centreDivider() {
-    guard let split = model.shownSplit else { return }
-    let current = model.liveRatio(of: split) ?? split.ratio
-    guard current != 0.5 else { return }
-    let finish = { [weak self] in
-      guard let self else { return }
-      self.model.liveSplitPanes = split.paneIDs
-      self.model.liveSplitRatio = 0.5
-      self.browser?.setSplitRatio(0.5, of: split.leadingID)
-    }
-    guard pageArea.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-      finish()
-      return
-    }
-    splitRatioAnimator.animate(in: pageArea, from: current, to: 0.5) { [weak self] ratio, done in
-      // Another split, or none, ends it where it is.
-      guard let self, self.model.shownSplit?.paneIDs == split.paneIDs else { return false }
-      if done {
-        finish()
-      } else {
-        self.model.liveSplitPanes = split.paneIDs
-        self.model.liveSplitRatio = ratio
-      }
-      // Lay out now rather than on the next pass, so the pages resize in step.
-      self.pageArea.needsLayout = true
-      self.rootViewController.view.layoutSubtreeIfNeeded()
-      return true
-    }
-  }
+  /// The panes' split view, whose divider is the gap between them.
+  var panes: PanesViewController { rootViewController.split.pageArea.panes }
 
   /// Lets go of the dragged ratio once the engine reports it, or once
   /// the window shows another split or none.

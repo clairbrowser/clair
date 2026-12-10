@@ -61,8 +61,8 @@ struct SplitLogicTests {
     #expect(SplitLogic.dropZone(at: CGPoint(x: 400, y: 10), in: bounds, split: split) == .pane(1))
     #expect(SplitLogic.dropZone(at: CGPoint(x: 200, y: 10), in: bounds, split: split) == .pane(0))
     #expect(SplitLogic.dropZone(at: CGPoint(x: 2000, y: 10), in: bounds, split: split) == nil)
-    // The page slides to the other half.
-    #expect(SplitLogic.slidFrame(in: bounds, dropSide: .leading).minX == 510)
+    // Where the divider is now, dragged from the split's ratio.
+    #expect(SplitLogic.dropZone(at: CGPoint(x: 400, y: 10), in: bounds, split: split, dividerMidX: 600) == .pane(0))
   }
 
   @Test func shownTabsAndSplitRowsMakeNoDropZone() {
@@ -315,9 +315,18 @@ struct SplitWindowTests {
     mail = browser.addTab(title: "Mail", url: "https://mail.example/")
   }
 
+  /// A turn of the run loop, for the model's effects, then a layout.
+  private func settle() {
+    for _ in 0..<3 {
+      RunLoop.main.run(until: .now + 0.02)
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+    }
+  }
+
   @Test func eachPaneShowsItsPage() {
     let root = controller.pageArea
-    #expect(root.secondCard.isHidden || controller.model.shownSplit == nil)
+    settle()
+    #expect(root.secondCard.isHiddenOrHasHiddenAncestor)
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     #expect(controller.model.shownSplit == ShownSplit(leadingID: mail.tabID, trailingID: docs.tabID, ratio: 0.5, focusedIndex: 1))
     #expect(root.card.pageView === browser.pageView(for: mail.tabID))
@@ -387,53 +396,57 @@ struct SplitWindowTests {
     #expect(controller.model.shownSplit == nil)
   }
 
+  /// The divider's position for its centre at `x` in the panes: the
+  /// divider takes no room, and the gap is centred on it.
+  private func position(centredAt x: CGFloat) -> CGFloat { x }
+
   @Test func theDividerSnapsToEqualPanesAsItMoves() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.pageArea
     controller.resize(to: NSSize(width: 1400, height: 900))
-    let width = root.paneArea.width
-    let divider = root.splitDivider
-    divider.onDrag?(width / 2 - 150, false)
+    settle()
+    let panes = controller.panes
+    let width = panes.panesView.bounds.width
+    panes.dragDivider(to: position(centredAt: width / 2 - 150))
     #expect(controller.model.liveSplitRatio != 0.5)
-    // Within the snap distance, before letting go: equal panes.
-    divider.onDrag?(width / 2 + 12, false)
+    // Within the snap distance: equal panes, which the engine keeps.
+    panes.dragDivider(to: position(centredAt: width / 2 + 12))
     #expect(controller.model.liveSplitRatio == 0.5)
-    divider.onDrag?(width / 2 + 12, true)
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
     // The grabber rests faint until the pointer is over it.
-    #expect(divider.grabberAlpha == SplitDividerView.restingAlpha)
+    #expect(panes.panesView.grabberAlpha == PanesSplitView.restingAlpha)
   }
 
   /// Double-clicking the divider centres it; the second click doesn't drag
   /// it back to the pointer.
   @Test func doubleClickingTheDividerCentresIt() throws {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.pageArea
     controller.resize(to: NSSize(width: 1400, height: 900))
-    let width = root.paneArea.width
-    let divider = root.splitDivider
-    divider.onDrag?(width / 2 - 150, true)
+    settle()
+    let panes = controller.panes
+    let divider = panes.panesView
+    panes.dragDivider(to: position(centredAt: divider.bounds.width / 2 - 150))
     #expect((browser.host.tab(mail.tabID)?.splitRatio ?? 0.5) < 0.45)
-    let point = divider.convert(CGPoint(x: divider.bounds.midX, y: divider.bounds.midY), to: nil)
-    for count in [1, 2] {
-      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        let event = try #require(
-          NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-            eventNumber: 0, clickCount: count, pressure: 1))
-        if type == .leftMouseDown { divider.mouseDown(with: event) } else { divider.mouseUp(with: event) }
-      }
-    }
+    let rect = divider.dividerRect
+    let point = divider.convert(CGPoint(x: rect.midX, y: rect.midY), to: nil)
+    // The second press of a double-click; the first is a press like any.
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+        eventNumber: 0, clickCount: 2, pressure: 1))
+    divider.mouseDown(with: event)
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
     #expect(controller.model.liveSplitRatio == 0.5)
+    settle()
+    let leading = try #require(divider.arrangedSubviews.first).frame.width
+    #expect(leading == PanesViewController.position(of: 0.5, width: divider.bounds.width))
   }
 
   @Test func theDividerKeepsTheRatioItsLetGoAt() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.pageArea
     controller.resize(to: NSSize(width: 1400, height: 900))
-    let width = root.paneArea.width
-    root.splitDivider.onDrag?(width / 2 - 150, true)
+    settle()
+    let panes = controller.panes
+    panes.dragDivider(to: position(centredAt: panes.panesView.bounds.width / 2 - 150))
     let ratio = browser.host.tab(mail.tabID)?.splitRatio ?? 0.5
     #expect(ratio < 0.45)
     #expect(abs(ratio - (controller.model.liveSplitRatio ?? ratio)) < 0.001)
@@ -461,11 +474,12 @@ struct SplitWindowTests {
     let root = controller.pageArea
     controller.resize(to: NSSize(width: 1400, height: 900))
     controller.model.isPageFullscreen = true
-    controller.rootViewController.view.layoutSubtreeIfNeeded()
+    settle()
     #expect(controller.model.shownSplit?.focusedIndex == 1)
     #expect(root.focusedCard === root.secondCard)
-    #expect(!root.secondCard.isHidden && root.card.isHidden)
-    #expect(root.secondCard.frame == root.paneArea)
+    #expect(!root.secondCard.isHiddenOrHasHiddenAncestor && root.card.isHiddenOrHasHiddenAncestor)
+    #expect(root.convert(root.secondCard.bounds, from: root.secondCard) == root.paneArea)
+    #expect(root.paneArea == root.bounds)
     #expect(root.secondCard.pageView === browser.pageView(for: docs.tabID))
   }
 

@@ -106,6 +106,15 @@ struct PeekLayoutTests {
     #expect(abs(apply(corner).x - 9) < 0.001 && abs(apply(corner).y - 9) < 0.001)
   }
 
+  /// Confirm grows over the Peek once the room beside the buttons is less
+  /// than its 110 points: in a card about 1258 points wide or less.
+  @Test func confirmGrowsOverThePeekInANarrowCard() {
+    #expect(!PeekLayout.confirmGrowsTowardPeek(inWidth: 1723))
+    #expect(!PeekLayout.confirmGrowsTowardPeek(inWidth: 1260))
+    #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 1255))
+    #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 262))
+  }
+
   @Test func theButtonsSitBesideTheTopTrailingCorner() {
     let peek = PeekLayout.peekFrame(in: card)
     let buttons = PeekLayout.buttonFrames(beside: peek)
@@ -161,7 +170,11 @@ struct PeekWindowTests {
     #expect(card.isPeeking)
     #expect(card.pageView === browser.pageView(for: peek.tabID))
     #expect(card.parentPageView === browser.pageView(for: parent.tabID))
-    #expect(controller.pageContainerView === card.peekContainer)
+    #expect(controller.pageContainerView === card.peek.surface)
+    // Its card casts its shadow.
+    controller.resize(to: NSSize(width: 1200, height: 800))
+    #expect(card.peek.card.layer?.shadowOpacity == PeekLayout.shadowOpacity)
+    #expect(card.peek.card.layer?.shadowPath != nil)
     // The URL field shows the Peek's page.
     #expect(URLDisplay.text(for: controller.model.activeTab) == "peek.example")
   }
@@ -172,10 +185,11 @@ struct PeekWindowTests {
     }
   }
 
-  /// The buttons sit at `PeekLayout.buttonFrames` beside the Peek, under the
-  /// title bar with no inset, in a window with room for Confirm beside them
-  /// and in one without, where the column grows toward the Peek and keeps its
-  /// place (migrate-window-to-appkit D15).
+  /// The Peek is centred on the card, Arc's share of its width, 2 points
+  /// from its top and bottom, and the buttons sit 13 points after its
+  /// trailing edge, 7.5 points below its top and 43.5 apart, in a window with
+  /// room for Confirm beside them and in one without, where the column grows
+  /// toward the Peek and keeps its place (migrate-window-to-appkit D15).
   @Test func theButtonsSitBesideThePeeksCornerOnEitherSide() async throws {
     _ = openPeek()
     let root = controller.pageArea
@@ -186,11 +200,90 @@ struct PeekWindowTests {
       await settle { controls.growsTowardPeek == towardPeek }
       controls.layoutSubtreeIfNeeded()
       #expect(controls.growsTowardPeek == towardPeek)
-      let peek = PeekLayout.peekFrame(in: card.bounds)
-      let frames = [controls.close, controls.expand, controls.split].map { controls.convert($0.frame, to: card) }
-      #expect(frames == PeekLayout.buttonFrames(beside: peek, count: 3), "at \(width) pt")
-      #expect(controls.superview === card && card.subviews.last === controls)
+      let peek = card.peek
+      // Over the card, which the Peek's view covers outside a split.
+      #expect(root.convert(peek.bounds, from: peek) == root.convert(card.bounds, from: card))
+      // Auto Layout puts each edge on the backing's pixels: half a point
+      // on a 2x display, a whole point on a 1x one.
+      let pixel = 1 / max(1, controller.browserWindow.backingScaleFactor)
+      let frame = peek.card.frame
+      #expect(abs(frame.midX - peek.bounds.midX) <= pixel, "at \(width) pt")
+      #expect(abs(frame.width - peek.bounds.width * PeekLayout.widthFraction) <= 2 * pixel, "at \(width) pt")
+      #expect(abs(frame.minY - PeekLayout.verticalInset) <= pixel)
+      #expect(abs(frame.maxY - (peek.bounds.maxY - PeekLayout.verticalInset)) <= pixel)
+      let buttons = [controls.close, controls.expand, controls.split].map { controls.convert($0.frame, to: peek) }
+      for (index, button) in buttons.enumerated() {
+        #expect(abs(button.minX - (frame.maxX + PeekLayout.buttonGap)) <= pixel, "at \(width) pt")
+        let top = frame.minY + PeekLayout.buttonTop + CGFloat(index) * PeekLayout.buttonPitch
+        #expect(abs(button.minY - top) <= pixel, "at \(width) pt")
+        #expect(button.size == PeekLayout.buttonSize)
+      }
+      #expect(controls.superview === peek && peek.subviews.last === controls)
     }
+  }
+
+  /// At the window's smallest size the Peek narrows, so its buttons stay
+  /// beside it and in the window (`browser-window`, "Window contents follow
+  /// the window's size").
+  @Test func theButtonsStayInTheSmallestWindow() async throws {
+    _ = openPeek()
+    let root = controller.rootViewController.view
+    let controls = try #require(controller.pageArea.card.peekControls)
+    controller.resize(to: NSSize(width: 500, height: 300))
+    await settle { controls.growsTowardPeek }
+    root.layoutSubtreeIfNeeded()
+    let peek = controller.pageArea.card.peek
+    let card = root.convert(peek.card.bounds, from: peek.card)
+    for button in [controls.close, controls.expand] {
+      let frame = root.convert(button.bounds, from: button)
+      #expect(frame.maxX <= root.bounds.maxX, "\(button.accessibilityIdentifier()) ends at \(frame.maxX)")
+      #expect(frame.minX >= card.maxX + PeekLayout.buttonGap - 0.5)
+    }
+    #expect(card.width < peek.bounds.width * PeekLayout.widthFraction)
+    expectSoundLayout(of: root, sizes: [NSSize(width: 500, height: 300)])
+  }
+
+  /// A press between or beside the buttons goes to the parent page's click
+  /// catcher, which closes the Peek, and one on the Peek to its page, as
+  /// migrate-window-to-appkit D15 measured; in a split the Peek covers the
+  /// other pane, and a press beside it goes to that pane.
+  @Test func pressesBesideThePeekGoWhereTheyDid() async throws {
+    let (parent, _) = openPeek()
+    controller.resize(to: NSSize(width: 1600, height: 900))
+    let root = controller.rootViewController.view
+    let frame = try #require(root.superview)
+    let card = controller.pageArea.card
+    let controls = try #require(card.peekControls)
+    func hit(_ point: CGPoint, in view: NSView) -> NSView? {
+      root.hitTest(frame.convert(point, from: view))
+    }
+    let close = controls.close
+    #expect(hit(CGPoint(x: close.bounds.midX, y: close.bounds.midY), in: close) === close)
+    // Between Close and Expand, and beside the column: the parent's catcher.
+    let between = CGPoint(x: close.bounds.midX, y: close.bounds.maxY + 4)
+    #expect(hit(between, in: close) === card.peekClickCatcher)
+    #expect(hit(CGPoint(x: close.bounds.maxX + 20, y: close.bounds.midY), in: close) === card.peekClickCatcher)
+    // On the Peek: its page.
+    let peekPage = card.pageView
+    let peek = card.peek.card
+    #expect(hit(CGPoint(x: peek.bounds.midX, y: peek.bounds.midY), in: peek) === peekPage)
+    // In a split, the Peek of the leading pane over the trailing one.
+    controller.closePeek()
+    let other = browser.addTab(title: "Other", url: "https://other.example/", activate: false)
+    browser.split(tab: parent.tabID, with: other.tabID, side: .trailing)
+    controller.activate(tab: parent.tabID)
+    browser.openPeek(of: parent.tabID, title: "Peek", url: "https://peek.example/")
+    await settle { controller.pageArea.secondCard.frame.width > 0 && controller.pageArea.card.isPeeking }
+    root.layoutSubtreeIfNeeded()
+    let pane = controller.pageArea.secondCard
+    let paneFrame = root.convert(pane.bounds, from: pane)
+    let peekFrame = root.convert(peek.bounds, from: peek)
+    #expect(peekFrame.maxX > paneFrame.minX, "The leading pane's Peek doesn't reach over the trailing pane")
+    #expect(hit(CGPoint(x: peek.bounds.maxX - 10, y: peek.bounds.midY), in: peek) === card.pageView)
+    // Below the Peek, over the trailing pane: the leading pane's catcher,
+    // which covers its own card only, isn't there; the trailing pane is.
+    let below = root.hitTest(frame.convert(CGPoint(x: paneFrame.midX, y: paneFrame.maxY - 1), from: root))
+    #expect(below?.isDescendant(of: pane) == true)
   }
 
   @Test func closeShowsConfirmWhileThePageKeptEscAndGrowsTowardThePeekWithoutRoom() async throws {
@@ -327,7 +420,7 @@ struct PeekWindowTests {
     #expect(controller.model.activeTabID == parent.tabID)
     #expect(!controller.model.tabs.contains { $0.tabID == peek.tabID })
     #expect(controller.pageContainerView === controller.pageArea.card.activeContainer)
-    #expect(controller.pageContainerView !== controller.pageArea.card.peekContainer)
+    #expect(controller.pageContainerView !== controller.pageArea.card.peek.surface)
   }
 
   @Test func expandingGivesThePeekARowBelowItsParent() {
@@ -426,6 +519,8 @@ struct PeekControlsViewTests {
     }
   }
 
+  /// An island (adopt-idiomatic-appkit-window D7): it sets its buttons'
+  /// frames in the place the Peek's view gives it.
   @Test func theButtonsAreAColumnOfDiscs() {
     let size = PeekLayout.buttonSize
     #expect(controls.close.frame == CGRect(origin: .zero, size: size))

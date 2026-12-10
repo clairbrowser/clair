@@ -43,6 +43,16 @@ enum PeekLayout {
     bounds.insetBy(dx: min(parentInset, bounds.width / 2), dy: min(parentInset, bounds.height / 2))
   }
 
+  /// Whether Confirm grows over the Peek in an area `width` wide: whether
+  /// the room after the buttons' gap, beside a centred Peek as wide as its
+  /// constraints make it, is less than Confirm needs. The Peek is
+  /// `widthFraction` of the area, and no wider than leaves its buttons
+  /// room (`PeekView`).
+  static func confirmGrowsTowardPeek(inWidth width: CGFloat) -> Bool {
+    let peek = min(width * widthFraction, width - 2 * (buttonGap + buttonSize.width))
+    return width - (width + peek) / 2 - buttonGap < confirmWidth
+  }
+
   /// The buttons' frames beside a Peek at `peek`, top first: Close, then
   /// Expand.
   static func buttonFrames(beside peek: CGRect, count: Int = 2) -> [CGRect] {
@@ -106,6 +116,264 @@ enum PeekLayout {
   }
 }
 
+/// The Peek's card and its buttons (add-peek design D4), over the page
+/// area (adopt-idiomatic-appkit-window D4): the page area pins it to the
+/// panes' edges, above both, so a Peek covers a split's whole page area
+/// (add-split-view D11) and a single page's card. Only the card and the
+/// buttons take clicks; a press anywhere else goes to the panes below.
+///
+/// The card is centred, `PeekLayout.widthFraction` of the area wide and 2
+/// points from its top and bottom, and narrower where that would leave its
+/// buttons no room in the area, so they never leave the window
+/// (`browser-window`, "Window contents follow the window's size"). The
+/// buttons sit 13 points after its trailing edge, or, with too little room
+/// there for Confirm, Confirm grows over the Peek instead.
+final class PeekView: NSView {
+  /// The card: its shadow outside, the masked container inside.
+  let card = PeekCardView()
+  /// Holds the Peek's toolbar and its page's surface, masked to the card's
+  /// corners: the group VoiceOver and the runtime suite find a Peek by.
+  let container = FlippedView()
+  /// The Peek's page, its DevTools, infobars and crashed view.
+  let surface = PageSurfaceView()
+  private let toolbarLine = DynamicFillView(color: ToolbarFill.line)
+  private var surfaceTop: NSLayoutConstraint?
+  /// The toolbar's place, while it's here.
+  private var toolbarPlace: [NSLayoutConstraint] = []
+  /// The buttons' place: beside the card, or ending where Close does while
+  /// Confirm grows over the Peek.
+  private var beside: [NSLayoutConstraint] = []
+  private var towardPeek: [NSLayoutConstraint] = []
+  private var controlsHeight: NSLayoutConstraint?
+  private var controlsTop: NSLayoutConstraint?
+
+  /// Whether a Peek shows.
+  var isShowing = false {
+    didSet {
+      guard isShowing != oldValue else { return }
+      card.isHidden = !isShowing
+      controls?.isHidden = !isShowing
+      needsLayout = true
+    }
+  }
+
+  /// The Peek's toolbar, across the top of its card (add-page-toolbar D3):
+  /// an island until its own phase (D7).
+  var toolbar: NSView? {
+    didSet {
+      guard toolbar !== oldValue else { return }
+      // Its own height goes with it to another Peek: this one's goes here.
+      NSLayoutConstraint.deactivate(toolbarPlace)
+      toolbarPlace = []
+      if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
+      if let toolbar {
+        container.addSubview(constrained: toolbar, positioned: .below, relativeTo: toolbarLine)
+        toolbarPlace = PageCardView.header(toolbar, in: container)
+        NSLayoutConstraint.activate(toolbarPlace)
+      }
+      updateHeader()
+    }
+  }
+  /// Whether the Peek shows its toolbar, as its card does.
+  var showsToolbar = false {
+    didSet { if showsToolbar != oldValue { updateHeader() } }
+  }
+
+  /// The column of buttons beside the card: an island until its own phase
+  /// (D7), placed here.
+  var controls: PeekControlsView? {
+    didSet {
+      guard controls !== oldValue else { return }
+      // Its own height goes with it to another Peek: this one's goes here.
+      NSLayoutConstraint.deactivate(beside + towardPeek + [controlsHeight, controlsTop].compactMap { $0 })
+      if let oldValue, oldValue.superview === self { oldValue.removeFromSuperview() }
+      beside = []
+      towardPeek = []
+      controlsHeight = nil
+      controlsTop = nil
+      guard let controls else { return }
+      addSubview(constrained: controls)
+      controls.isHidden = !isShowing
+      let gap = PeekLayout.buttonGap
+      let height = controls.heightAnchor.constraint(equalToConstant: Self.columnHeight(buttons: buttonCount))
+      beside = [
+        controls.leadingAnchor.constraint(equalTo: card.trailingAnchor, constant: gap),
+        controls.trailingAnchor.constraint(equalTo: trailingAnchor),
+      ]
+      towardPeek = [
+        controls.trailingAnchor.constraint(
+          equalTo: card.trailingAnchor, constant: gap + PeekLayout.buttonSize.width),
+        controls.widthAnchor.constraint(equalToConstant: PeekLayout.confirmWidth),
+      ]
+      let top = controls.topAnchor.constraint(equalTo: card.topAnchor, constant: PeekLayout.buttonTop)
+      NSLayoutConstraint.activate([top, height] + (growsTowardPeek ? towardPeek : beside))
+      controlsHeight = height
+      controlsTop = top
+      needsLayout = true
+    }
+  }
+
+  /// How many buttons the column holds: Close, Expand and, outside a split,
+  /// Open in Split View.
+  var buttonCount = 3 {
+    didSet {
+      guard buttonCount != oldValue else { return }
+      controlsHeight?.constant = Self.columnHeight(buttons: buttonCount)
+    }
+  }
+
+  /// Called when Confirm should grow over the Peek (true) or beside the
+  /// buttons, as the room beside them changes, while the Peek shows.
+  var onConfirmDirectionChange: ((Bool) -> Void)?
+  /// Whether Confirm grows over the Peek, as in a window too narrow for it
+  /// beside the buttons.
+  private(set) var growsTowardPeek = false
+  /// Called after each layout, which places the card the link status
+  /// follows.
+  var onLayout: (() -> Void)?
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    container.wantsLayer = true
+    container.layer?.masksToBounds = true
+    container.layer?.cornerRadius = PeekLayout.cornerRadius
+    container.layer?.cornerCurve = .continuous
+    container.setAccessibilityElement(true)
+    container.setAccessibilityRole(.group)
+    container.setAccessibilityLabel(
+      String(
+        localized: "Peek", bundle: #bundle,
+        comment: "VoiceOver label of a Peek, the preview of a link that opens over the page."))
+    container.setAccessibilityIdentifier("clair.peek")
+    card.isHidden = true
+    addSubview(constrained: card)
+    card.addSubview(constrained: container)
+    container.addSubview(constrained: surface)
+    container.addSubview(constrained: toolbarLine)
+    let surfaceTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
+    self.surfaceTop = surfaceTop
+    let inset = PeekLayout.verticalInset
+    // Below the sidebar's chosen width: above it, the Peek would rather
+    // widen the page area than narrow, and push the sidebar.
+    let width = card.widthAnchor.constraint(equalTo: widthAnchor, multiplier: PeekLayout.widthFraction)
+    width.priority = .pageContent
+    // Its buttons stay in the area: a narrower card rather than buttons
+    // past the window's edge. Below required, so an area too small even
+    // for the buttons alone has no conflict.
+    let room = card.trailingAnchor.constraint(
+      lessThanOrEqualTo: trailingAnchor, constant: -PeekLayout.buttonGap - PeekLayout.buttonSize.width)
+    room.priority = .init(NSLayoutConstraint.Priority.required.rawValue - 1)
+    NSLayoutConstraint.activate(
+      PageCardView.pin(container, to: card) + [
+        card.centerXAnchor.constraint(equalTo: centerXAnchor),
+        card.topAnchor.constraint(equalTo: topAnchor, constant: inset),
+        card.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
+        width, room,
+        surfaceTop,
+        surface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        surface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        surface.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        toolbarLine.topAnchor.constraint(equalTo: surface.topAnchor),
+        toolbarLine.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        toolbarLine.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        toolbarLine.heightAnchor.constraint(equalToConstant: 1),
+      ])
+    updateHeader()
+    updateBacking()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  /// The column's height for `buttons` buttons, one pitch apart.
+  static func columnHeight(buttons: Int) -> CGFloat {
+    CGFloat(max(0, buttons - 1)) * PeekLayout.buttonPitch + PeekLayout.buttonSize.height
+  }
+
+  /// The toolbar and its line, above the Peek's page, its infobars and its
+  /// crashed view, or neither.
+  private func updateHeader() {
+    let shows = showsToolbar && toolbar != nil
+    surfaceTop?.constant = shows ? ToolbarArrangement.height : 0
+    toolbar?.isHidden = !shows
+    toolbarLine.isHidden = !shows
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateBacking()
+  }
+
+  /// The card is the page's background colour under the page, so in the
+  /// frames between Chromium taking a closing Peek's page away and the card
+  /// animating it out, it shows a card, not its bare shadow.
+  private func updateBacking() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      container.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+    }
+  }
+
+  /// Confirm grows over the Peek once the room beside the buttons is less
+  /// than it needs, which the view's width decides: the buttons take their
+  /// place in the same pass.
+  override func layout() {
+    if isShowing, controls != nil {
+      let toward = PeekLayout.confirmGrowsTowardPeek(inWidth: bounds.width)
+      if toward != growsTowardPeek {
+        growsTowardPeek = toward
+        NSLayoutConstraint.deactivate(toward ? beside : towardPeek)
+        NSLayoutConstraint.activate(toward ? towardPeek : beside)
+        onConfirmDirectionChange?(toward)
+      }
+    }
+    super.layout()
+    onLayout?()
+  }
+
+  /// The card and the buttons take presses; nothing else does.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard isShowing, !isHidden else { return nil }
+    let local = convert(point, from: superview)
+    if let controls, !controls.isHidden, let hit = controls.hitTest(local) {
+      return hit
+    }
+    if !card.isHidden, card.frame.contains(local) {
+      return card.hitTest(local) ?? card
+    }
+    return nil
+  }
+}
+
+/// The Peek's card: a tight, even shadow around its rounded corners. The
+/// shadow is set with its path in `layout()`: AppKit took the opacity set as
+/// the view was made back to 0 (seen in a unit test), so the card cast
+/// none.
+final class PeekCardView: NSView {
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    layer?.masksToBounds = false
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  override func layout() {
+    super.layout()
+    guard let layer else { return }
+    layer.shadowColor = NSColor.black.cgColor
+    layer.shadowOpacity = PeekLayout.shadowOpacity
+    layer.shadowRadius = PeekLayout.shadowRadius
+    layer.shadowOffset = .zero
+    layer.shadowPath = CGPath(
+      roundedRect: bounds, cornerWidth: PeekLayout.cornerRadius, cornerHeight: PeekLayout.cornerRadius, transform: nil)
+  }
+}
+
 /// What the Peek's buttons do.
 @MainActor
 protocol PeekActions: AnyObject {
@@ -119,8 +387,10 @@ protocol PeekActions: AnyObject {
 /// Close, which turns into a red Confirm pill while an Esc the page kept
 /// arms the next one, Expand, and, outside a split, Open in Split View
 /// (add-split-view D11). It follows `PeekConfirmState` and the window's
-/// split; the card places it, and animates its layer as the Peek opens
-/// (migrate-window-to-appkit D15).
+/// split; the Peek's view places it by constraints, and the card animates
+/// its layer as the Peek opens (migrate-window-to-appkit D15). An island
+/// until its own phase (adopt-idiomatic-appkit-window D7): it sets its
+/// buttons' frames.
 final class PeekControlsView: NSView {
   let close = PeekCloseButtonView()
   let expand = PeekButtonView(

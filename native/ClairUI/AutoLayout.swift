@@ -23,6 +23,11 @@ extension NSLayoutConstraint.Priority {
   /// the sidebar may give way, such as the end of the footer's row, does so
   /// below it, or it would widen the sidebar instead.
   static let sidebarWidth = NSLayoutConstraint.Priority(rawValue: 400)
+  /// What in the page area may give way (adopt-idiomatic-appkit-window
+  /// D4): below `.sidebarWidth` and the window's size, or the page area
+  /// would rather grow than give way, and push the sidebar or the window;
+  /// above the split views' holding priorities.
+  static let pageContent = NSLayoutConstraint.Priority(rawValue: 300)
 }
 
 extension NSView {

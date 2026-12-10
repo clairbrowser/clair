@@ -234,9 +234,8 @@ simultaneously satisfy constraints") or a layout check's report that no
 state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
 A fault `main` has too, which a later phase of the change fixes, is listed in
-the script's `known` and printed as known without failing, such as the Peek's
-buttons past the trailing edge of a 500-point window; take each out with its
-fix.
+the script's `known` and printed as known without failing; take each out with
+its fix. None is listed now.
 It moves the window through System Events and drives Clair with the probe,
 so leave the Mac alone while it runs, and puts Clair's preferences back as
 `compare.sh` does. A page in full screen takes the screen and is checked
