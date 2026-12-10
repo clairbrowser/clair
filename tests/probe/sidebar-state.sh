@@ -293,6 +293,10 @@ probe "sleep 0.8" >/dev/null
 click "Split with Tab"
 probe "sleep 0.8" "menu Counter paneB" "sleep 1.5" >/dev/null
 shows "'Counter paneA, Counter paneB'" "'Renamed tab'"
+# Chromium writes the session 2.5 s after a change, and Clair is quit, not
+# closed, below: without the wait, which pane the relaunch restores focused
+# varied between runs of the same build.
+probe "sleep 3" >/dev/null
 
 # A rename in place leaves the sidebar without hover until Clair is next
 # activated, so this state is restored by another launch.

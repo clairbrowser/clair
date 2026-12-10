@@ -34,9 +34,14 @@ struct SidebarRootTests {
     settle()
   }
 
+  /// Turns for the model's effects, each followed by a layout pass, until
+  /// nothing asks for another: a grid builds its rows in one pass and lays
+  /// them out in the next.
   private func settle() {
-    RunLoop.main.run(until: .now + 0.05)
-    controller.rootViewController.view.layoutSubtreeIfNeeded()
+    for _ in 0..<3 {
+      RunLoop.main.run(until: .now + 0.05)
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+    }
   }
 
   private var sidebar: NSView { controller.sidebar.view }
