@@ -57,7 +57,7 @@ The native interface SHALL show without translating: page titles and URLs; names
 - **THEN** the Bookmarks menu's first item reads the French text for whichever applies: the engine sets the title, but the wording is Clair's
 
 ### Requirement: The native interface follows Clair's language
-For each launch, the native interface SHALL show the language Chromium's interface runs in when the catalog has that language, and English when it doesn't. It SHALL NOT show any other language, whatever further languages the system lists. A regional variant the catalog lacks SHALL use the catalog's translation of that language without a region, when it has one.
+For each launch, the native interface SHALL show the language Chromium's interface runs in when the catalog has that language, and English when it doesn't. It SHALL NOT show any other language, whatever further languages the system lists, except onboarding's welcome, which shows each shipped language's word in turn (`onboarding`, "The welcome in each language"). A regional variant the catalog lacks SHALL use the catalog's translation of that language without a region, when it has one.
 
 #### Scenario: A language the catalog has
 - **WHEN** the system language is French and the catalog has French
@@ -82,6 +82,10 @@ For each launch, the native interface SHALL show the language Chromium's interfa
 #### Scenario: A variant the catalog doesn't cover
 - **WHEN** the system language is the Portuguese of Portugal and the catalog has only Brazilian Portuguese
 - **THEN** the native interface is in English
+
+#### Scenario: Onboarding's welcome
+- **WHEN** Clair runs in English, the catalog translates "Welcome" into French, and onboarding shows its welcome screen
+- **THEN** the word shows in French in its turn, and every other text of the native interface stays in English
 
 ### Requirement: A missing translation shows English
 A string the catalog doesn't translate into the language shown SHALL appear in English, while the rest of the native interface stays in that language. A key, a placeholder mark or empty text SHALL NOT appear in its place.
