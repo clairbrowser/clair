@@ -7,136 +7,11 @@ import ClairHost
 
 // MARK: The divider (add-split-view design D3)
 
-/// The gap between a split's panes: a grabber, the resize pointer, a drag
-/// that resizes the panes, reporting the divider's centre in the page area,
-/// and a double-click that centres it. The grabber stays faint until the
-/// pointer is over the divider or drags it.
-final class SplitDividerView: NSView {
-  /// The divider moved to `x`, from the page area's leading edge; `done` on
-  /// the drag's last step.
-  var onDrag: ((CGFloat, _ done: Bool) -> Void)?
-  /// The divider was double-clicked.
-  var onDoubleClick: (() -> Void)?
-  /// The page area's leading edge, in the divider's superview.
-  var areaMinX: CGFloat = 0
-
-  private let grabber = DynamicFillView(color: SplitDividerView.grabberColor)
-  private var dragOffset: CGFloat = 0
-  private var isHovered = false
-  private var isDragging = false
-
-  /// The grabber under the pointer; it rests at about the colour it always
-  /// had, and darkens more under the pointer.
-  static let grabberColor = NSColor(name: "clair.splitGrabber") { appearance in
-    appearance.isDark ? NSColor(white: 1, alpha: 0.4) : NSColor(white: 0, alpha: 0.3)
-  }
-  static let grabberSize = CGSize(width: 3, height: 32)
-  /// The grabber's opacity while the pointer is elsewhere, and under it.
-  static let restingAlpha: CGFloat = 0.25
-  static let activeAlpha: CGFloat = 1
-
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    wantsLayer = true
-    grabber.wantsLayer = true
-    grabber.layer?.cornerRadius = Self.grabberSize.width / 2
-    grabber.alphaValue = Self.restingAlpha
-    addSubview(grabber)
-    setAccessibilityElement(true)
-    setAccessibilityRole(.splitter)
-    setAccessibilityLabel(
-      String(
-        localized: "Split view divider", bundle: #bundle,
-        comment: "VoiceOver label of the bar between the pages of a split view, which you drag to resize them."))
-    setAccessibilityIdentifier("clair.splitDivider")
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override var isFlipped: Bool { true }
-
-  /// The grabber's opacity now, for tests.
-  var grabberAlpha: CGFloat { grabber.alphaValue }
-
-  override func layout() {
-    super.layout()
-    grabber.frame = CGRect(
-      x: (bounds.width - Self.grabberSize.width) / 2, y: (bounds.height - Self.grabberSize.height) / 2,
-      width: Self.grabberSize.width, height: Self.grabberSize.height)
-  }
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    for area in trackingAreas { removeTrackingArea(area) }
-    addTrackingArea(
-      NSTrackingArea(
-        rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
-  }
-
-  override func mouseEntered(with event: NSEvent) {
-    isHovered = true
-    updateGrabber()
-  }
-
-  override func mouseExited(with event: NSEvent) {
-    isHovered = false
-    updateGrabber()
-  }
-
-  override func resetCursorRects() {
-    addCursorRect(bounds, cursor: .resizeLeftRight)
-  }
-
-  override func mouseDown(with event: NSEvent) {
-    if event.clickCount == 2 {
-      // The second click centres the divider; it doesn't drag it.
-      isDragging = false
-      onDoubleClick?()
-      return
-    }
-    let point = convert(event.locationInWindow, from: nil)
-    dragOffset = point.x - bounds.midX
-    isDragging = true
-    updateGrabber()
-  }
-
-  override func mouseDragged(with event: NSEvent) {
-    guard isDragging else { return }
-    report(event, done: false)
-  }
-
-  override func mouseUp(with event: NSEvent) {
-    let wasDragging = isDragging
-    isDragging = false
-    if wasDragging {
-      report(event, done: true)
-    }
-    isHovered = bounds.contains(convert(event.locationInWindow, from: nil))
-    updateGrabber()
-  }
-
-  private func report(_ event: NSEvent, done: Bool) {
-    guard let superview else { return }
-    let x = superview.convert(event.locationInWindow, from: nil).x - dragOffset - areaMinX
-    onDrag?(x, done)
-  }
-
-  /// Fades the grabber to its full colour under the pointer or a drag, and
-  /// back.
-  private func updateGrabber() {
-    let alpha = isHovered || isDragging ? Self.activeAlpha : Self.restingAlpha
-    guard grabber.alphaValue != alpha else { return }
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.15
-      grabber.animator().alphaValue = alpha
-    }
-  }
-}
-
 /// Moves a split's divider to a ratio with the sidebar's spring, a frame at
 /// a time. `onStep` takes each ratio, `done` with the last, and returns
-/// whether to go on.
+/// whether to go on. The panes' split view doesn't animate its divider in
+/// an animation group (adopt-idiomatic-appkit-window D4, as built), so this
+/// steps `setPosition` instead, and the pages resize in step.
 final class SplitRatioAnimator: NSObject {
   private var spring = SpringValue(0.5)
   private var link: CADisplayLink?
@@ -153,6 +28,9 @@ final class SplitRatioAnimator: NSObject {
     link.add(to: .main, forMode: .common)
     self.link = link
   }
+
+  /// Whether it's moving the divider.
+  var isRunning: Bool { link != nil }
 
   /// Stops where it is, as when the user drags the divider.
   func stop() {
@@ -173,8 +51,9 @@ final class SplitRatioAnimator: NSObject {
 // MARK: Dragging a tab onto the page (D8)
 
 /// Takes a sidebar row or tile dragged over the page: the half or pane under
-/// it becomes a drop zone, the drag turns into Arc's portrait card, and a
-/// drop makes or changes the split. Clicks go through it to the page.
+/// it becomes a drop zone, which `onTarget` reports and the page area shows,
+/// the drag turns into Arc's portrait card, and a drop makes or changes the
+/// split. Clicks go through it to the page.
 final class PageDropView: NSView {
   /// The zone under `point`, in the view, for `item`, or nil where a drop
   /// does nothing.
@@ -185,20 +64,14 @@ final class PageDropView: NSView {
   var onTarget: ((SplitLogic.DropZone?) -> Void)?
   var onDrop: ((SidebarDragItem, SplitLogic.DropZone) -> Void)?
 
-  private let zoneView = DropZoneView()
   private var item: SidebarDragItem?
   private var current: SplitLogic.DropZone?
   private var originals: [Int: (offset: CGPoint, size: CGSize, components: [NSDraggingImageComponent])] = [:]
   private var card: NSImage?
 
-  /// The zone's frame in the view for a zone, set by the window's layout.
-  var zoneFrame: ((SplitLogic.DropZone) -> CGRect)?
-
   override init(frame: NSRect) {
     super.init(frame: frame)
     registerForDraggedTypes([NSPasteboard.PasteboardType(SidebarDragItem.type.identifier)])
-    zoneView.isHidden = true
-    addSubview(zoneView)
     setAccessibilityElement(false)
   }
 
@@ -208,13 +81,6 @@ final class PageDropView: NSView {
   override var isFlipped: Bool { true }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func layout() {
-    super.layout()
-    if let current, let frame = zoneFrame?(current) {
-      zoneView.frame = frame
-    }
-  }
 
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
     let payload = sender.draggingPasteboard.string(
@@ -251,12 +117,6 @@ final class PageDropView: NSView {
     guard zone != current else { return }
     current = zone
     onTarget?(zone)
-    if let zone, let frame = zoneFrame?(zone) {
-      zoneView.frame = frame
-      zoneView.isHidden = false
-    } else {
-      zoneView.isHidden = true
-    }
   }
 
   private func update(_ sender: any NSDraggingInfo) -> NSDragOperation {
@@ -318,7 +178,8 @@ final class PageDropView: NSView {
 
 /// The drop zone: the accent colour at low opacity with a 2 pt accent
 /// border, as Arc's (arc-reference/README.md, "Dragging a tab onto the
-/// page").
+/// page"). The page area places it by constraints (adopt-idiomatic-appkit-window
+/// D4).
 final class DropZoneView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)

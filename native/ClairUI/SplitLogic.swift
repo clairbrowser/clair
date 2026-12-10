@@ -167,7 +167,7 @@ enum SplitLogic {
   // MARK: Dragging a tab onto the page (D8)
 
   /// Where a dragged tab lands on the page.
-  enum DropZone: Equatable {
+  enum DropZone: Hashable {
     /// A split with the shown page, the dragged tab on this side.
     case half(SplitSide)
     /// In place of this pane's tab, while the page is split.
@@ -176,13 +176,17 @@ enum SplitLogic {
 
   /// The drop zone under `point` in a page area: the half under it, or,
   /// while split, the pane under it, the gap counting as the nearer pane.
-  static func dropZone(at point: CGPoint, in area: CGRect, split: ShownSplit?) -> DropZone? {
+  /// `dividerMidX`, the divider's centre where it is now, says where the
+  /// panes meet; the split's ratio does without it.
+  static func dropZone(
+    at point: CGPoint, in area: CGRect, split: ShownSplit?, dividerMidX: CGFloat? = nil
+  ) -> DropZone? {
     guard area.contains(point) else { return nil }
     guard let split else {
       return .half(point.x < area.midX ? .leading : .trailing)
     }
-    let divider = dividerFrame(in: area, ratio: split.ratio)
-    return .pane(point.x < divider.midX ? 0 : 1)
+    let divider = dividerMidX ?? dividerFrame(in: area, ratio: split.ratio).midX
+    return .pane(point.x < divider ? 0 : 1)
   }
 
   /// Whether a dragged item makes a drop zone over the page: a tab or pin
@@ -202,13 +206,6 @@ enum SplitLogic {
   static let dragCardSize = CGSize(width: 216, height: 250)
   /// How long the page takes to slide aside, ease-out, as in Arc.
   static let slideDuration: TimeInterval = 0.2
-
-  /// Where the page's card goes while a tab is dragged over the half
-  /// `side`: the other half.
-  static func slidFrame(in area: CGRect, dropSide side: SplitSide) -> CGRect {
-    let panes = paneFrames(in: area, ratio: 0.5)
-    return side == .leading ? panes[1] : panes[0]
-  }
 
   // MARK: The link status (D13a)
 

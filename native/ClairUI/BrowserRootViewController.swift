@@ -109,6 +109,7 @@ final class BrowserRootViewController: NSViewController {
     revealedPanel.isHidden = true
     leading.constant = awayConstant
     pageArea.onLayout = { [weak self] in self?.pageAreaDidLayOut() }
+    pageArea.onContentLayout = { [weak self] in self?.overlays.needsLayout = true }
     sidebar.itemEdgeInWindow = { [weak self] in
       guard let self, self.split.sidebarHost.holdsSidebar else { return nil }
       return self.pageArea.convert(NSPoint.zero, to: nil).x

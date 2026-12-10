@@ -178,12 +178,11 @@ check_tree() {
 # too: it's printed, and fails nothing. Take each out with its fix.
 known() {
   case "$state:$1" in
-    # The Peek's buttons beside its card reach past the window's trailing
-    # edge in a window too narrow for both (task group 3 moves the Peek).
-    peek:*"identifier: 'clair.peekClose'"* | peek:*"identifier: 'clair.peekExpand'"* | \
-      peek:*"identifier: 'clair.peekSplit'"*) return 0 ;;
+    # None is left: the Peek's buttons, the last, stay in the window since
+    # task group 3. One a later phase fixes goes here, as
+    # <state>:*"identifier: '<identifier>'"*) return 0 ;;
+    *) return 1 ;;
   esac
-  return 1
 }
 
 # The layout faults Clair logged since `$1`, the walk's start, that no state

@@ -83,9 +83,8 @@ enum NewTabPageVisibility {
   }
 }
 
-/// Where the logo and the rows go in a page (D4), in whole points, in the
-/// view's flipped coordinates: the whole block, the logo alone, or nothing,
-/// centred.
+/// What fits in a page of a given size (D4): the whole block, the logo
+/// alone, or nothing. The view centres what fits by constraints.
 struct NewTabPageLayout: Equatable {
   enum Content: Equatable {
     case nothing, logo, shortcuts
@@ -100,8 +99,6 @@ struct NewTabPageLayout: Equatable {
   static let margin: CGFloat = 24
 
   var content: Content
-  var logo: CGRect
-  var rows: [CGRect]
 
   /// The logo and `rowCount` rows `listWidth` wide, centred together.
   static func blockSize(listWidth: CGFloat = listWidth, rowCount: Int) -> CGSize {
@@ -110,33 +107,14 @@ struct NewTabPageLayout: Equatable {
   }
 
   init(size: CGSize, listWidth: CGFloat = Self.listWidth, rowCount: Int) {
-    let listWidth = listWidth.rounded(.up)
-    let block = Self.blockSize(listWidth: listWidth, rowCount: rowCount)
+    let block = Self.blockSize(listWidth: listWidth.rounded(.up), rowCount: rowCount)
     let room = CGSize(width: size.width - 2 * Self.margin, height: size.height - 2 * Self.margin)
-    func centred(_ inner: CGSize) -> CGPoint {
-      CGPoint(x: ((size.width - inner.width) / 2).rounded(.down), y: ((size.height - inner.height) / 2).rounded(.down))
-    }
     if room.width >= block.width, room.height >= block.height {
-      let origin = centred(block)
       content = .shortcuts
-      logo = CGRect(
-        x: origin.x + ((block.width - Self.logoSide) / 2).rounded(.down), y: origin.y,
-        width: Self.logoSide, height: Self.logoSide)
-      let listTop = origin.y + Self.logoSide + Self.logoToList
-      let listLeft = origin.x + ((block.width - listWidth) / 2).rounded(.down)
-      rows = (0..<rowCount).map { index in
-        CGRect(
-          x: listLeft, y: listTop + CGFloat(index) * (Self.rowHeight + Self.rowSpacing),
-          width: listWidth, height: Self.rowHeight)
-      }
     } else if room.width >= Self.logoSide, room.height >= Self.logoSide {
       content = .logo
-      logo = CGRect(origin: centred(CGSize(width: Self.logoSide, height: Self.logoSide)), size: CGSize(width: Self.logoSide, height: Self.logoSide))
-      rows = []
     } else {
       content = .nothing
-      logo = .zero
-      rows = []
     }
   }
 }
@@ -210,6 +188,12 @@ enum NewTabPageColors {
 /// covering a page's view with an opaque fill stops docked DevTools from
 /// painting. It takes no events: presses, right-clicks and scrolls reach the
 /// page beneath, which keeps the keyboard.
+///
+/// Laid out by constraints (adopt-idiomatic-appkit-window D6): a column of
+/// the logo and a grid view of the shortcuts, each row's label at the
+/// leading edge and its key caps at the trailing edge, centred in the page.
+/// What fits is decided in `layout()` from the page's size, before the
+/// column is laid out (`NewTabPageLayout`).
 final class NewTabPageView: NSView {
   /// `logo-mono-large.svg` from ClairUI's bundle: the cabbit's most detailed
   /// drawing in one colour, as a template image. Dark Mode shows it (D8).
@@ -218,6 +202,9 @@ final class NewTabPageView: NSView {
   /// fur is the page's colour and its features the logo's. Light Mode shows
   /// it (D8).
   static let tiledLogoImage = templateImage(named: "logo-mono-tile")
+  /// Between a row's label and its first key cap, at the least.
+  static let gap: CGFloat = 16
+  static let labelFont = NSFont.systemFont(ofSize: 13)
 
   private static func templateImage(named name: String) -> NSImage? {
     let bundle = Bundle(for: NewTabPageView.self)
@@ -236,24 +223,73 @@ final class NewTabPageView: NSView {
 
   let shortcuts: [NewTabPageShortcut]
   let logoView = NSImageView()
-  private(set) var rowViews: [NewTabPageRowView] = []
+  /// The shortcuts: a label and its key caps on each row.
+  let grid: NSGridView
+  /// Each row's label and key caps, top to bottom.
+  let labels: [NSTextField]
+  let keyCaps: [NewTabKeyCapsView]
+  /// What VoiceOver reads for each row: the label, with its keys as its
+  /// value (D7).
+  let rowElements: [NSAccessibilityElement]
+  private let column = NSStackView()
   /// What the page's size has room for, from the last layout.
-  private(set) var content: NewTabPageLayout.Content = .nothing
+  private(set) var content: NewTabPageLayout.Content = .shortcuts
 
   init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all) {
     self.shortcuts = shortcuts
+    labels = shortcuts.map {
+      NSTextField.label($0.label, font: Self.labelFont, color: NewTabPageColors.text, isElement: false)
+    }
+    keyCaps = shortcuts.map { NewTabKeyCapsView(keys: $0.keys) }
+    grid = NSGridView(views: zip(labels, keyCaps).map { [$0, $1] })
+    rowElements = shortcuts.map { shortcut in
+      let element = NSAccessibilityElement()
+      element.setAccessibilityRole(.staticText)
+      element.setAccessibilityLabel(shortcut.label)
+      element.setAccessibilityValue(shortcut.keysText)
+      return element
+    }
     super.init(frame: .zero)
     logoView.image = Self.logoImage(for: effectiveAppearance)
     logoView.imageScaling = .scaleProportionallyUpOrDown
     logoView.contentTintColor = NewTabPageColors.logo
     logoView.setAccessibilityElement(false)
-    addSubview(logoView)
-    rowViews = shortcuts.map { NewTabPageRowView(shortcut: $0) }
-    rowViews.forEach(addSubview)
+    logoView.translatesAutoresizingMaskIntoConstraints = false
+    grid.rowSpacing = NewTabPageLayout.rowSpacing
+    grid.columnSpacing = Self.gap
+    grid.setAccessibilityElement(false)
+    // The labels at the leading edge, the caps lined up from the trailing
+    // one, and the list at least the design's width, wider when a label
+    // needs it, so a row is never clipped or squeezed.
+    let capsWidth = keyCaps.map(\.intrinsicContentSize.width).max() ?? 0
+    let labelWidth = labels.map { $0.intrinsicContentSize.width.rounded(.up) }.max() ?? 0
+    grid.column(at: 0).xPlacement = .leading
+    grid.column(at: 0).width = max(NewTabPageLayout.listWidth - Self.gap - capsWidth, labelWidth)
+    grid.column(at: 1).xPlacement = .trailing
+    grid.column(at: 1).width = capsWidth
+    for index in 0..<grid.numberOfRows {
+      grid.row(at: index).height = NewTabPageLayout.rowHeight
+      grid.row(at: index).yPlacement = .center
+    }
+    column.orientation = .vertical
+    column.alignment = .centerX
+    column.spacing = NewTabPageLayout.logoToList
+    column.detachesHiddenViews = true
+    column.setAccessibilityElement(false)
+    column.addArrangedSubview(logoView)
+    column.addArrangedSubview(grid)
+    addSubview(constrained: column)
+    let side = NewTabPageLayout.logoSide
+    NSLayoutConstraint.activate([
+      logoView.widthAnchor.constraint(equalToConstant: side),
+      logoView.heightAnchor.constraint(equalToConstant: side),
+      column.centerXAnchor.constraint(equalTo: centerXAnchor),
+      column.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
+    for element in rowElements { element.setAccessibilityParent(self) }
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityIdentifier("new-tab-page")
-    needsLayout = true
   }
 
   @available(*, unavailable)
@@ -272,46 +308,44 @@ final class NewTabPageView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// The list's width: the design's, or the widest row's when a translation
-  /// needs more, so a row is never clipped or squeezed.
+  /// needs more.
   var listWidth: CGFloat {
-    max(NewTabPageLayout.listWidth, rowViews.map(\.fittingWidth).max() ?? 0)
+    (0..<grid.numberOfColumns).map { grid.column(at: $0).width }.reduce(0, +)
+      + CGFloat(max(0, grid.numberOfColumns - 1)) * grid.columnSpacing
   }
 
+  /// Shows what the page's size has room for, before the column is laid
+  /// out, and puts each row's element where its label and caps are.
   override func layout() {
+    content = NewTabPageLayout(size: bounds.size, listWidth: listWidth, rowCount: shortcuts.count).content
+    logoView.isHidden = content == .nothing
+    grid.isHidden = content != .shortcuts
     super.layout()
-    let layout = NewTabPageLayout(size: bounds.size, listWidth: listWidth, rowCount: rowViews.count)
-    content = layout.content
-    logoView.isHidden = layout.content == .nothing
-    logoView.frame = layout.logo
-    for (index, row) in rowViews.enumerated() {
-      row.isHidden = layout.content != .shortcuts
-      row.frame = layout.content == .shortcuts ? layout.rows[index] : .zero
+    let list = convert(grid.bounds, from: grid)
+    for (index, element) in rowElements.enumerated() {
+      let row = convert(labels[index].frame.union(keyCaps[index].frame), from: grid)
+      element.setAccessibilityFrameInParentSpace(
+        row.union(CGRect(x: list.minX, y: row.minY, width: list.width, height: row.height)))
     }
   }
 
   /// The rows that show; never the logo (D7).
   override func accessibilityChildren() -> [Any]? {
-    rowViews.filter { !$0.isHidden }
+    content == .shortcuts ? rowElements : []
   }
 }
 
-/// One shortcut: its label at the leading edge, its key caps at the trailing
-/// edge. VoiceOver reads it as one item, the label with the keys as its
-/// value (D7).
-final class NewTabPageRowView: NSView {
-  /// Between the label and the first key cap, at the least.
-  static let gap: CGFloat = 16
-  static let labelFont = NSFont.systemFont(ofSize: 13)
+/// A row's key caps, side by side, each the same size, so the caps line up
+/// in columns from the list's trailing edge (D5). VoiceOver reads them with
+/// the row.
+final class NewTabKeyCapsView: NSView {
+  let keys: [NewTabPageKey]
 
-  let shortcut: NewTabPageShortcut
-
-  init(shortcut: NewTabPageShortcut) {
-    self.shortcut = shortcut
+  init(keys: [NewTabPageKey]) {
+    self.keys = keys
     super.init(frame: .zero)
-    setAccessibilityElement(true)
-    setAccessibilityRole(.staticText)
-    setAccessibilityLabel(shortcut.label)
-    setAccessibilityValue(shortcut.keysText)
+    translatesAutoresizingMaskIntoConstraints = false
+    setAccessibilityElement(false)
   }
 
   @available(*, unavailable)
@@ -321,24 +355,16 @@ final class NewTabPageRowView: NSView {
 
   override var isFlipped: Bool { true }
 
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: NewTabKeyCap.width(ofKeys: keys.count), height: NewTabKeyCap.side)
+  }
+
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  private var label: NSAttributedString {
-    NSAttributedString(
-      string: shortcut.label, attributes: [.font: Self.labelFont, .foregroundColor: NewTabPageColors.text])
-  }
-
-  /// The width the label and the caps need side by side.
-  var fittingWidth: CGFloat {
-    label.size().width.rounded(.up) + Self.gap + NewTabKeyCap.width(ofKeys: shortcut.keys.count)
-  }
-
   override func draw(_ dirtyRect: NSRect) {
-    let label = self.label
-    label.draw(at: CGPoint(x: 0, y: ((bounds.height - label.size().height) / 2).rounded()))
     let side = NewTabKeyCap.side
-    var x = bounds.width - NewTabKeyCap.width(ofKeys: shortcut.keys.count)
-    for key in shortcut.keys {
+    var x = bounds.width - NewTabKeyCap.width(ofKeys: keys.count)
+    for key in keys {
       NewTabKeyCap.draw(key, in: CGRect(x: x, y: (bounds.height - side) / 2, width: side, height: side))
       x += side + NewTabKeyCap.spacing
     }

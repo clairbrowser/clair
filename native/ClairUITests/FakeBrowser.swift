@@ -79,7 +79,7 @@ final class FakeTab: NSObject, ClairTab {
     isCrashed: Bool? = nil, indicators: TabIndicators? = nil, isNotSecure: Bool? = nil,
     peekParentID: TabID? = nil, peekID: TabID? = nil, spaceID: SpaceID? = nil, browserID: BrowserID? = nil,
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
-    splitRatio: Double? = nil
+    splitRatio: Double? = nil, infobars: [any ClairInfobar]? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -87,7 +87,8 @@ final class FakeTab: NSObject, ClairTab {
       canGoBack: canGoBack ?? self.canGoBack,
       canGoForward: canGoForward ?? self.canGoForward, isAudible: isAudible ?? self.isAudible,
       isMuted: isMuted ?? self.isMuted, isCrashed: isCrashed ?? self.isCrashed,
-      indicators: indicators ?? self.indicators, infobars: infobars, isNotSecure: isNotSecure ?? self.isNotSecure,
+      indicators: indicators ?? self.indicators, infobars: infobars ?? self.infobars,
+      isNotSecure: isNotSecure ?? self.isNotSecure,
       peekParentID: peekParentID ?? self.peekParentID, peekID: peekID ?? self.peekID,
       spaceID: spaceID ?? self.spaceID, browserID: browserID ?? self.browserID, pinID: pinID ?? self.pinID,
       name: name ?? self.name, splitPartnerID: splitPartnerID ?? self.splitPartnerID,

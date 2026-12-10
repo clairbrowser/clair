@@ -61,8 +61,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// The sidebar's controls, in its root view's coordinates.
   private(set) var controlFrames: [AnchorControl: CGRect] = [:]
   private var extensionPopup: ExtensionPopupWindow?
-  /// Centres a split's divider when it's double-clicked.
-  let splitRatioAnimator = SplitRatioAnimator()
   /// The window's dialogs (add-clair-dialogs D1), for every dialog on it.
   private(set) lazy var dialogs = ClairDialogPresenter(window: browserWindow)
   private lazy var extensionPrompts = ExtensionPromptSheets(dialogs: dialogs) { [weak self] promptID, accepted in
@@ -408,15 +406,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if let flagsMonitor {
       NSEvent.removeMonitor(flagsMonitor)
     }
-    // A window closed while the divider centres suspends the display link
-    // rather than invalidating it, which would keep it and the animator.
-    splitRatioAnimator.stop()
   }
 
   // MARK: Dragging the window from the top of the page
 
   private func setUpWindowDrag() {
-    let strip = pageArea.card.dragStrip
+    let strip = pageArea.dragStrip
     strip.isEnabled = { [weak self] in
       guard let self else { return false }
       return self.dragPreference.isEnabled && !self.model.isPageFullscreen && !self.isWindowFullscreen
@@ -618,7 +613,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     showPages()
     devToolsDidChange()
     model.reloadStop.loadingChanged(model.activeTab?.isLoading == true)
-    pageArea.loadingIndicator.loadingChanged(model.activeTab?.isLoading == true)
   }
 
   private func tabChanged(_ tab: any ClairTab) {
@@ -631,7 +625,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
     if tab.tabID == model.activeTabID {
       model.reloadStop.loadingChanged(tab.isLoading)
-      pageArea.loadingIndicator.loadingChanged(tab.isLoading)
     }
     offerCommandBarIfNew()
     // The command bar a new window opened with gives way to a page that
@@ -672,7 +665,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
     pageArea.card.showStill(model.isShowingStill, image: model.stillImage)
     model.reloadStop.loadingChanged(model.activeTab?.isLoading == true)
-    pageArea.loadingIndicator.loadingChanged(model.activeTab?.isLoading == true)
   }
 
   func activeTabDidChange(_ tabID: TabID) {
@@ -686,7 +678,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     noteShownTab()
     if switched {
       model.reloadStop.tabSwitched(isLoading: model.activeTab?.isLoading == true)
-      pageArea.loadingIndicator.tabSwitched(isLoading: model.activeTab?.isLoading == true)
     }
     showPages()
     devToolsDidChange()
