@@ -54,6 +54,40 @@ final class BrowserWindowModel {
     pins.flatMap { pin in pin.tabs.compactMap { pinTabs[$0.tabID] ?? $0 } }
   }
 
+  /// Each listed tab as last reported, one observable per tab, so a row that
+  /// shows a tab follows that tab alone (adopt-idiomatic-appkit-window D9):
+  /// a change of one tab lays out its own row, where reading `tabs` would
+  /// lay out every row. Kept for the tabs the window lists, its pins' and
+  /// their Peeks; its creation is no change anyone follows.
+  @ObservationIgnored private var rowStates: [TabID: TabRowState] = [:]
+
+  /// The observable of `tab`, which follows its later snapshots.
+  func rowState(of tab: any ClairTab) -> TabRowState {
+    if let state = rowStates[tab.tabID] { return state }
+    let state = TabRowState(tab)
+    rowStates[tab.tabID] = state
+    return state
+  }
+
+  /// Gives each tab's observable its latest snapshot, and forgets the tabs
+  /// the window no longer lists.
+  private func refreshRowStates() {
+    guard !rowStates.isEmpty else { return }
+    var listed: Set<TabID> = []
+    for tab in tabs {
+      listed.insert(tab.tabID)
+      rowStates[tab.tabID]?.update(tab)
+    }
+    for pin in pins + favorites {
+      for tab in pin.tabs {
+        let latest = pinTabs[tab.tabID] ?? tab
+        listed.insert(tab.tabID)
+        rowStates[tab.tabID]?.update(latest)
+      }
+    }
+    rowStates = rowStates.filter { listed.contains($0.key) }
+  }
+
   /// The bound tab of `pin`, as last reported, or nil.
   func tab(ofPin pin: any ClairPin) -> (any ClairTab)? {
     guard pin.tabID != ClairTabIDNone else { return nil }
@@ -365,6 +399,7 @@ final class BrowserWindowModel {
 
   /// Reads the Space's pinned tabs and the profile's favorites again.
   func reloadPins() {
+    defer { refreshRowStates() }
     guard showsPins else {
       pinnedItems = []
       pins = []
@@ -397,12 +432,14 @@ final class BrowserWindowModel {
   func updateTab(_ tab: any ClairTab) {
     if pinTabs[tab.tabID] != nil {
       pinTabs[tab.tabID] = tab
+      rowStates[tab.tabID]?.update(tab)
       return
     }
     guard let index = tabs.firstIndex(where: { $0.tabID == tab.tabID }) else {
       return
     }
     tabs[index] = tab
+    rowStates[tab.tabID]?.update(tab)
   }
 
   /// Whether `tab` is one of the window's: a Today tab of its Space, or an
@@ -434,6 +471,23 @@ final class BrowserWindowModel {
         || progress.fraction != current.fraction
     else { return }
     appDownloadProgress = progress
+  }
+}
+
+/// One tab of the window's, as last reported, which a row of the tab list
+/// reads in its layout so that it follows that tab and no other
+/// (adopt-idiomatic-appkit-window D9).
+@Observable
+final class TabRowState {
+  private(set) var tab: any ClairTab
+
+  init(_ tab: any ClairTab) {
+    self.tab = tab
+  }
+
+  /// Takes `tab`'s latest snapshot, when it's another.
+  func update(_ tab: any ClairTab) {
+    if tab !== self.tab { self.tab = tab }
   }
 }
 

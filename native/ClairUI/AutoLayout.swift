@@ -84,11 +84,14 @@ extension NSTextField {
   ///     catalog, and a name or a page's text is shown as it comes.
   ///   - isElement: whether VoiceOver reads it on its own. A label inside a
   ///     composite element, such as a row VoiceOver reads as one, isn't.
+  ///   - takesClicks: whether a click on it, and VoiceOver's and XCUITest's
+  ///     search for what's under a point, find it. A row's label doesn't:
+  ///     the row does, as a press on the row is the row's.
   static func label(
     _ text: String = "", font: NSFont = .systemFont(ofSize: NSFont.systemFontSize),
-    color: NSColor = .labelColor, isElement: Bool = true
+    color: NSColor = .labelColor, isElement: Bool = true, takesClicks: Bool = true
   ) -> NSTextField {
-    let label = NSTextField(labelWithString: text)
+    let label = takesClicks ? NSTextField(labelWithString: text) : PassiveLabel(labelWithString: text)
     label.font = font
     label.textColor = color
     label.lineBreakMode = .byTruncatingTail
@@ -102,6 +105,11 @@ extension NSTextField {
     if !isElement { label.setAccessibilityElement(false) }
     return label
   }
+}
+
+/// A label that takes no clicks: what's under it is the view it's in's.
+final class PassiveLabel: NSTextField {
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 extension NSImageView {

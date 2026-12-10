@@ -53,6 +53,16 @@ extension Browser {
     item.click()
   }
 
+  /// Drags from `start` to `end` as a person does, with XCUITest's held
+  /// click and drag, at a hand's speed, holding a moment before letting go.
+  /// macOS takes it as the mouse's own events, and the runner needs no
+  /// permission to post events for it, so it runs in the merge queue too;
+  /// XCUITest's `press(forDuration:thenDragTo:)` reaches Clair with no events
+  /// at all.
+  func heldDrag(from start: XCUICoordinate, to end: XCUICoordinate) {
+    start.click(forDuration: 0.4, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)
+  }
+
   /// How many pages are open.
   func pageCount() async throws -> Int {
     try await pageTargets().count
@@ -105,12 +115,9 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A Today tab dropped on the middle of another's row, in the sidebar's
   /// trailing half, makes a split of the two, the dropped tab trailing; on
-  /// the row's top edge, it reorders (migrate-sidebar-to-appkit D9).
+  /// the row's top edge, it reorders (migrate-sidebar-to-appkit D9). With
+  /// XCUITest's own drag, so it runs where the runner may not post events.
   func testDroppingATabOnATabsRow() async throws {
-    // Before launching, so a runner that may not post events skips at once.
-    guard CGPreflightPostEventAccess() else {
-      throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
-    }
     executionTimeAllowance = 240
     let browser = try await startBrowser()
     var pages: [DevToolsSession] = []
@@ -126,7 +133,9 @@ final class SplitViewTests: NativeWindowTestCase {
     // The top edge of the first row: the dragged tab is listed first.
     let first = try XCTUnwrap(browser.tabTitles.first { names.contains($0) })
     let last = try XCTUnwrap(browser.tabTitles.last { names.contains($0) })
-    try browser.drag(try XCTUnwrap(browser.tabRow(last)), onto: try XCTUnwrap(browser.tabRow(first)), topEdge: true)
+    browser.heldDrag(
+      from: try XCTUnwrap(browser.tabRow(last)).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: try XCTUnwrap(browser.tabRow(first)).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
     let reordered = await browser.waitForTabs { $0.first == last }
     XCTAssertTrue(reordered, "The top edge didn't reorder: \(browser.tabTitles)")
     XCTAssertTrue(browser.splitRows.isEmpty, "The top edge made a split: \(browser.splitRows)")
@@ -134,9 +143,9 @@ final class SplitViewTests: NativeWindowTestCase {
     // The middle of a row, in the trailing half: a split, where the row was.
     let target = try XCTUnwrap(browser.tabRow("Counter a"))
     let dragged = try XCTUnwrap(browser.tabRow("Counter b"))
-    try browser.drag(
-      from: CGPoint(x: dragged.frame.midX, y: dragged.frame.midY),
-      to: CGPoint(x: target.frame.minX + target.frame.width * 0.8, y: target.frame.midY))
+    browser.heldDrag(
+      from: dragged.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: target.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
     let split = await browser.waitForSplitRows { $0 == ["Counter a, Counter b"] }
     XCTAssertTrue(split, "The drop made no split of A and B, B trailing: \(browser.splitRows)")
     // The dropped tab's pane is the focused one: its header has the split
@@ -147,6 +156,54 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertFalse(
       browser.element("clair.splitButton", in: browser.element("clair.paneToolbar.0")).exists,
       "The row's pane is focused too")
+  }
+
+  /// A Today tab's row dragged onto the page's trailing half makes a split
+  /// of the page and the tab, the tab trailing (split-view, "Dragging a tab
+  /// onto the page"), from a row that isn't selected and from the selected
+  /// one: a press selects its row (sidebar, "Selecting on the press"), and
+  /// the page then shows the tab shown before in its place. With XCUITest's
+  /// own drag, so it runs where the runner may not post events.
+  func testDraggingARowOntoThePage() async throws {
+    executionTimeAllowance = 240
+    let browser = try await startBrowser()
+    var pages: [DevToolsSession] = []
+    for name in ["a", "b"] {
+      pages.append(try await browser.open(url("counter.html?\(name)")))
+    }
+    defer { pages.forEach { $0.close() } }
+    browser.ui.activate()
+    let names = ["Counter a", "Counter b"]
+    let listed = await browser.waitForTabs { titles in names.allSatisfy(titles.contains) }
+    try require(listed, "The counters didn't open: \(browser.tabTitles)")
+    let shown = await browser.waitForActiveRow("Counter b")
+    try require(shown, "Counter b isn't shown: \(browser.activeRow ?? "none")")
+
+    // A row that isn't selected.
+    let row = try XCTUnwrap(browser.tabRow("Counter a"))
+    browser.heldDrag(
+      from: row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+    var split = await browser.waitForSplitRows { $0 == ["Counter b, Counter a"] }
+    XCTAssertTrue(split, "Dropping a row that isn't selected made no split, it trailing: \(browser.splitRows)")
+    XCTAssertTrue(
+      browser.element("clair.pane.1").waitForExistence(timeout: 10), "Dropping a row on the page shows no second pane")
+
+    // The selected row, after the other was shown.
+    try browser.chooseViewItem("Separate Tabs")
+    let separated = await browser.waitForSplitRows { $0.isEmpty }
+    try require(separated, "Separate Tabs left a split row: \(browser.splitRows)")
+    try XCTUnwrap(browser.tabRow("Counter b")).click()
+    _ = await browser.waitForActiveRow("Counter b")
+    let selected = try XCTUnwrap(browser.tabRow("Counter a"))
+    selected.click()
+    let isSelected = await browser.waitForActiveRow("Counter a")
+    try require(isSelected, "Counter a isn't selected: \(browser.activeRow ?? "none")")
+    browser.heldDrag(
+      from: selected.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+    split = await browser.waitForSplitRows { $0 == ["Counter b, Counter a"] }
+    XCTAssertTrue(split, "Dropping the selected row made no split with the tab shown before: \(browser.splitRows)")
   }
 
   /// A split from the menus: both pages visible, one row, focus by click,

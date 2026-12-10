@@ -158,6 +158,14 @@ struct TabListTable {
       scroll.verticalScroller?.controlSize = .small
       scroll.automaticallyAdjustsContentInsets = false
       scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: TabListTable.slack, right: 0)
+      // The table keeps its frame inside the clip view by an autoresizing
+      // mask, with the slack as its bottom margin, which AppKit sets again
+      // as it tiles the scroll view: no shorter scroll view can hold it. So
+      // the list is at least that tall, just below required: a place too
+      // short for it cuts the list off instead.
+      let leastHeight = scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: TabListTable.slack)
+      leastHeight.priority = .init(999)
+      leastHeight.isActive = true
       table.coordinator = self
       table.dataSource = self
       table.delegate = self
@@ -232,7 +240,7 @@ struct TabListTable {
       // New cells lay their rows out now, so they draw on this frame rather
       // than a frame or two late, as they would sliding in with a Space.
       table.layoutSubtreeIfNeeded()
-      if bandView != nil || line.superview != nil, !isDropTargeted { clearFeedback() }
+      if bandView != nil || line.isShown, !isDropTargeted { clearFeedback() }
       updateHovers()
       reportOverflow()
     }
@@ -402,25 +410,22 @@ struct TabListTable {
           ? tableView.rect(ofRow: gap).minY : (ids.isEmpty ? 0 : tableView.rect(ofRow: ids.count - 1).maxY)
         var isInFolder = false
         if case .folder = target { isInFolder = true }
-        line.place(at: y, inFolder: isInFolder, width: tableView.bounds.width)
-        if line.superview !== tableView { tableView.addSubview(line) }
-        // Above the row views, which the table may have added since.
-        tableView.addSubview(line, positioned: .above, relativeTo: nil)
+        line.show(at: y, inFolder: isInFolder, in: tableView)
       case .intoFolder(let row):
         tableView.setDropRow(row, dropOperation: .on)
-        line.removeFromSuperview()
+        line.hide()
         split = nil
         setBand(row)
       case .split(let row, let side):
         tableView.setDropRow(row, dropOperation: .on)
-        line.removeFromSuperview()
+        line.hide()
         setBand(nil)
         split = Split(id: ids[row], side: side)
       }
     }
 
     func clearFeedback() {
-      line.removeFromSuperview()
+      line.hide()
       setBand(nil)
       split = nil
     }
@@ -657,7 +662,9 @@ final class TabListTableView: NSTableView {
     }
     var view: NSView? = hit
     while let current = view, current !== self {
-      if current is IconButtonView || current is BackToPinnedURLButton || current is RenameField { return hit }
+      if current is IconButton || current is IconButtonView || current is BackToPinnedURLButton || current is RenameField {
+        return hit
+      }
       view = current.superview
     }
     return self
@@ -745,25 +752,53 @@ final class TabListRowView: NSTableRowView {
 /// Where a drop between rows lands (D6): Arc's line, which is AppKit's, 2 pt
 /// in the accent color with a hollow ring about 7 pt across at its leading
 /// end, from 23 pt to 11 pt before the trailing edge, and 16 pt further in
-/// when the place is in a folder.
+/// when the place is in a folder. It joins the table the first time it
+/// shows, placed by constraints whose constants follow the place, and stays
+/// there, hidden while no drop is between rows. Its layer is above the row
+/// views, which the table adds and takes away under it as the list scrolls.
 final class TabListInsertionLine: NSView {
   static let leading: CGFloat = 23
   static let trailing: CGFloat = 11
   static let ring: CGFloat = 7
   static let thickness: CGFloat = 2
 
+  private var leadingPin: NSLayoutConstraint?
+  private var topPin: NSLayoutConstraint?
+
   override var isFlipped: Bool { true }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// Puts the line at `y` in a table `width` wide.
-  func place(at y: CGFloat, inFolder: Bool, width: CGFloat) {
-    let leading = Self.leading + (inFolder ? Metrics.Folder.indent : 0)
-    let height = Self.ring + Self.thickness
-    frame = NSRect(
-      x: leading - Self.thickness / 2, y: max(0, y - height / 2),
-      width: max(0, width - Self.trailing - leading + Self.thickness), height: height)
+  /// Whether it shows.
+  var isShown: Bool { superview != nil && !isHidden }
+
+  /// Shows the line at `y` in `table`, in a folder or not.
+  func show(at y: CGFloat, inFolder: Bool, in table: NSView) {
+    let leading = Self.leading + (inFolder ? Metrics.Folder.indent : 0) - Self.thickness / 2
+    let top = max(0, y - (Self.ring + Self.thickness) / 2)
+    if superview !== table {
+      removeFromSuperview()
+      wantsLayer = true
+      layer?.zPosition = 1
+      table.addSubview(constrained: self)
+      let leadingPin = leadingAnchor.constraint(equalTo: table.leadingAnchor, constant: leading)
+      let topPin = topAnchor.constraint(equalTo: table.topAnchor, constant: top)
+      NSLayoutConstraint.activate([
+        leadingPin, topPin,
+        trailingAnchor.constraint(equalTo: table.trailingAnchor, constant: Self.thickness / 2 - Self.trailing),
+        heightAnchor.constraint(equalToConstant: Self.ring + Self.thickness),
+      ])
+      self.leadingPin = leadingPin
+      self.topPin = topPin
+    }
+    leadingPin?.constant = leading
+    topPin?.constant = top
+    isHidden = false
     needsDisplay = true
+  }
+
+  func hide() {
+    if !isHidden { isHidden = true }
   }
 
   override func draw(_ dirtyRect: NSRect) {

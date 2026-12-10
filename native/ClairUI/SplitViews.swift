@@ -71,6 +71,8 @@ final class PageDropView: NSView {
   /// The zone the drag is over, or nil once it leaves or drops.
   var onTarget: ((SplitLogic.DropZone?) -> Void)?
   var onDrop: ((SidebarDragItem, SplitLogic.DropZone) -> Void)?
+  /// The drag left the page, or ended, without dropping on it.
+  var onLeave: (() -> Void)?
 
   private var item: SidebarDragItem?
   private var current: SplitLogic.DropZone?
@@ -106,6 +108,7 @@ final class PageDropView: NSView {
   override func draggingExited(_ sender: (any NSDraggingInfo)?) {
     if let sender { restore(sender) }
     setZone(nil)
+    onLeave?()
   }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
@@ -119,6 +122,7 @@ final class PageDropView: NSView {
     item = nil
     originals = [:]
     setZone(nil)
+    onLeave?()
   }
 
   private func setZone(_ zone: SplitLogic.DropZone?) {
@@ -333,7 +337,7 @@ enum SplitRows {
     let pages = panes.map { pane in
       SplitChipPage.editable(
         title: SplitLogic.title(of: pane), icon: pane.favicon, tab: pane, pin: model.pin(ofTab: pane.tabID),
-        renaming: model.renaming)
+        renaming: model.renaming, state: model.rowState(of: pane), describe: { (SplitLogic.title(of: $0), $0.favicon) })
     }
     let tabID = tab.tabID
     let focusedIndex = model.shownSplit.flatMap { split in
@@ -375,7 +379,8 @@ enum SplitRows {
       let tab = model.tab(ofPin: pin)
       return SplitChipPage.editable(
         title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin,
-        renaming: model.renaming)
+        renaming: model.renaming, state: tab.map(model.rowState(of:)),
+        describe: { (PinsLogic.title(of: pin, tab: $0), PinsLogic.icon(of: pin, tab: $0)) })
     }
     let isActive = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
     let openTab = pins.first { $0.tabID != ClairTabIDNone }?.tabID

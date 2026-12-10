@@ -18,16 +18,33 @@ struct SplitChipPage {
   var renameRow: RowRename.Row? = nil
   /// The rename in progress in this chip, or nil.
   var rename: RowRename? = nil
+  /// The page's tab as it changes, which a chip reads as it lays out
+  /// (adopt-idiomatic-appkit-window D9), and what the chip shows for it.
+  var state: TabRowState? = nil
+  var describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
 
   /// `page`'s chip, with its rename while `renaming` is its row's.
   static func editable(
-    title: String, icon: NSImage?, tab: (any ClairTab)?, pin: (any ClairPin)?, renaming: RowRename?
+    title: String, icon: NSImage?, tab: (any ClairTab)?, pin: (any ClairPin)?, renaming: RowRename?,
+    state: TabRowState? = nil, describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
   ) -> SplitChipPage {
     let row: RowRename.Row? =
       if let pin { pin.isFavorite ? nil : .pin(pin.pinID) } else { tab.map { .tab($0.tabID) } }
     return SplitChipPage(
       title: title, icon: icon, tab: tab, pin: pin, renameRow: row,
-      rename: row != nil && renaming?.row == row ? renaming : nil)
+      rename: row != nil && renaming?.row == row ? renaming : nil, state: state, describe: describe)
+  }
+
+  /// What the chip shows now: the page's tab as it is, or as the list gave
+  /// it.
+  @MainActor
+  var shown: (title: String, icon: NSImage?, isLoading: Bool) {
+    if let state, let describe {
+      let tab = state.tab
+      let (title, icon) = describe(tab)
+      return (title, icon, tab.isLoading)
+    }
+    return (title, icon, tab?.isLoading == true)
   }
 }
 
@@ -85,42 +102,78 @@ final class SplitCell: TabListCell {
   }
 
   private var content: Content?
+  /// The chips, side by side, and the row's button.
+  private let row = NSStackView()
+  private let chipRow = NSStackView()
   private var chips: [SplitChipView] = []
   private var dividers: [PillView] = []
   private let button = RowButton()
 
   required init(frame: NSRect) {
     super.init(frame: frame)
+    chipRow.orientation = .horizontal
+    chipRow.distribution = .fillEqually
+    chipRow.spacing = Metrics.Split.chipGap
+    chipRow.setHuggingPriority(.init(1), for: .horizontal)
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = Metrics.Split.chipGap
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.Split.inset, bottom: 0, right: Metrics.Split.inset)
+    row.addArrangedSubview(chipRow)
+    row.addArrangedSubview(button)
+    box.addSubview(constrained: row)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: pill.leadingAnchor),
+      row.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
+      row.topAnchor.constraint(equalTo: pill.topAnchor),
+      row.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+    ])
     button.isHidden = true
-    box.addSubview(button)
     box.setAccessibilityIdentifier("clair.splitRow")
   }
 
   override func show(_ content: TabListContent, isSameRow: Bool) {
     guard case .split(let content) = content else { return }
+    let previous = self.content
     self.content = content
+    if !isSameRow || previous?.pages.map(\.state).elementsEqual(content.pages.map(\.state), by: ===) != true {
+      box.needsLayout = true
+    }
     makeChips(content.pages.count)
     for (index, page) in content.pages.enumerated() {
       chips[index].show(page, isActive: content.isActive, onRenameEnd: content.onRenameEnd)
       chips[index].close.onClick = { content.onChipClose?(index) }
       chips[index].close.shortcut = content.focusedIndex == index ? ["⌘", "W"] : []
     }
-    for divider in dividers { divider.isHidden = content.isActive }
+    for divider in dividers { divider.setHidden(content.isActive) }
     if let button = content.button {
       self.button.show(
         button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
       self.button.onClick = content.onButton
     }
-    box.setAccessibilityLabel(content.pages.map(\.title).joined(separator: ", "))
     box.setAccessibilitySelected(content.isActive)
     box.setAccessibilityFocused(content.pages.contains { $0.rename != nil })
     box.onAccessibilityPress = content.onActivate
     hoverChanged()
   }
 
+  /// Reads the chips' tabs as they are now (D9).
+  override func layoutRow() {
+    guard let content else { return }
+    let label = content.pages.map(\.shown.title).joined(separator: ", ")
+    if box.accessibilityLabel() != label { box.setAccessibilityLabel(label) }
+  }
+
+  /// A chip per page, and a line between each two, made again only when
+  /// their number changes.
   private func makeChips(_ count: Int) {
     guard chips.count != count else { return }
-    for view in chips { view.removeFromSuperview() }
+    for view in chips {
+      chipRow.removeArrangedSubview(view)
+      view.removeFromSuperview()
+      view.close.removeFromSuperview()
+    }
     for view in dividers { view.removeFromSuperview() }
     chips = (0..<count).map { SplitChipView(index: $0) }
     dividers = (0..<max(0, count - 1)).map { _ in
@@ -128,49 +181,36 @@ final class SplitCell: TabListCell {
       divider.fill = PinFill.dividerColor
       return divider
     }
-    for divider in dividers { box.addSubview(divider, positioned: .below, relativeTo: button) }
     for chip in chips {
-      box.addSubview(chip, positioned: .below, relativeTo: button)
-      // Beside the chip for VoiceOver, which reads a chip as one element.
-      box.addSubview(chip.close, positioned: .below, relativeTo: button)
+      chipRow.addArrangedSubview(chip)
+      // Over the chip's end, in front of it.
+      box.addSubview(constrained: chip.close)
+      NSLayoutConstraint.activate([
+        chip.close.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -SplitChipView.closeTrailing),
+        chip.close.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+      ])
     }
+    // In the gap without taking room, behind the chips, so the chips stay
+    // as close as Arc's and don't move as it hides while selected.
+    for (index, divider) in dividers.enumerated() {
+      box.addSubview(constrained: divider, positioned: .below, relativeTo: row)
+      NSLayoutConstraint.activate([
+        divider.centerXAnchor.constraint(
+          equalTo: chips[index + 1].leadingAnchor, constant: -Metrics.Split.chipGap / 2),
+        divider.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+        divider.widthAnchor.constraint(equalToConstant: 1),
+        divider.heightAnchor.constraint(equalToConstant: Self.dividerHeight),
+      ])
+    }
+    // VoiceOver reads each chip, then its ×.
+    box.elementOrder = chips.flatMap { [$0, $0.close] } + [button]
   }
 
   override func hoverChanged() {
     guard let content else { return }
     pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
-    button.isHidden = !box.isHovered || content.button == nil
+    button.setHidden(!box.isHovered || content.button == nil)
     for chip in chips { chip.showsClose = box.isHovered && content.onChipClose != nil }
-    box.needsLayout = true
-  }
-
-  override func layoutRow() {
-    super.layoutRow()
-    guard !chips.isEmpty else { return }
-    let gap = Metrics.Split.chipGap
-    let middle = pill.frame.midY
-    var end = box.bounds.width - Metrics.Split.inset
-    if !button.isHidden {
-      let size = Metrics.Row.closeSize
-      button.frame = NSRect(x: end - size, y: middle - size / 2, width: size, height: size)
-      end = button.frame.minX - gap
-    }
-    let count = CGFloat(chips.count)
-    let width = (end - Metrics.Split.inset - gap * (count - 1)) / count
-    for (index, chip) in chips.enumerated() {
-      let x = pixel(Metrics.Split.inset + (width + gap) * CGFloat(index))
-      let height = SplitChipView.height
-      chip.frame = NSRect(x: x, y: middle - height / 2, width: pixel(x + width) - x, height: height)
-      let size = Metrics.Row.closeSize
-      chip.close.frame = NSRect(
-        x: chip.frame.maxX - SplitChipView.closeTrailing - size, y: middle - size / 2, width: size, height: size)
-      if index > 0 {
-        // In the gap without taking room, so the chips stay as close as Arc's
-        // and don't move as it hides while selected.
-        dividers[index - 1].frame = NSRect(
-          x: chip.frame.minX - (gap + 1) / 2, y: middle - Self.dividerHeight / 2, width: 1, height: Self.dividerHeight)
-      }
-    }
   }
 
   private static let dividerHeight: CGFloat = 16
@@ -180,8 +220,7 @@ final class SplitCell: TabListCell {
   /// The chip at `point`, between which and above which the row is the
   /// sidebar's own.
   private func chip(at point: NSPoint) -> Int? {
-    let point = convert(point, to: box)
-    return chips.firstIndex { $0.frame.contains(point) }
+    chips.firstIndex { $0.bounds.contains($0.convert(point, from: self)) }
   }
 
   override func middleClickAction(at point: NSPoint) -> (() -> Void)? {
@@ -207,20 +246,44 @@ final class SplitChipView: ElementView {
   let close = RowButton()
   var showsClose = false {
     didSet {
-      close.isHidden = !showsClose
-      if showsClose != oldValue { needsLayout = true }
+      close.setHidden(!showsClose)
+      // Room for the chip's ×, which then covers the title's end, and the
+      // same gap after the title as before it.
+      row.edgeInsets.right = showsClose ? Metrics.Row.closeSize + Self.inset : Self.inset
     }
   }
 
   private let pill = PillView()
+  private let row = NSStackView()
   private let icon = PageIconView()
-  private let titleLabel = TextLabel(font: Metrics.Row.titleFont, color: .labelColor)
+  private let titleLabel = NSTextField.label(font: Metrics.Row.titleFont, color: .labelColor, takesClicks: false)
   private var field: RenameField?
+  private var page: SplitChipPage?
 
   init(index: Int) {
     super.init(identifier: "clair.splitChip.\(index)")
     pill.cornerRadius = Self.cornerRadius
-    for view in [pill, icon, titleLabel] { addSubview(view) }
+    titleLabel.setContentHuggingPriority(.init(1), for: .horizontal)
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = Self.inset
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Self.inset, bottom: 0, right: Self.inset)
+    row.addArrangedSubview(icon)
+    row.addArrangedSubview(titleLabel)
+    for view in [pill, row] {
+      addSubview(constrained: view)
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+        view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
+    }
+    NSLayoutConstraint.activate([
+      icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+      icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+    ])
+    setContentHuggingPriority(.defaultHigh, for: .vertical)
+    setContentCompressionResistancePriority(.control, for: .vertical)
     close.isHidden = true
     close.show(
       "xmark",
@@ -230,14 +293,22 @@ final class SplitChipView: ElementView {
       identifier: "clair.splitClose.\(index)")
   }
 
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
+
   func show(
     _ page: SplitChipPage, isActive: Bool, onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
   ) {
-    setAccessibilityLabel(page.title)
+    let previous = self.page
+    self.page = page
+    if previous?.state !== page.state
+      || page.state == nil
+        && (previous?.title != page.title || previous?.icon !== page.icon
+          || previous?.tab?.isLoading != page.tab?.isLoading)
+    {
+      needsLayout = true
+    }
     setAccessibilityFocused(page.rename != nil)
     pill.fill = isActive ? SidebarFill.chipColor : nil
-    icon.icon = .pin(page.icon, isLoading: page.tab?.isLoading == true, size: Metrics.Row.faviconSize)
-    titleLabel.stringValue = page.title
     if let rename = page.rename, let row = page.renameRow {
       let content = RenameField.Content(
         rename: rename, text: page.title, placeholder: page.pin?.title ?? page.tab?.title ?? "",
@@ -246,38 +317,35 @@ final class SplitChipView: ElementView {
       if let field, field.content.rename.id == rename.id {
         field.content = content
       } else {
-        field?.removeFromSuperview()
+        removeField()
         let field = RenameField(content)
-        addSubview(field)
+        field.setContentHuggingPriority(.init(1), for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        self.row.insertArrangedSubview(field, at: 1)
         self.field = field
       }
     } else {
-      field?.removeFromSuperview()
-      field = nil
+      removeField()
     }
-    titleLabel.isHidden = field != nil
-    needsLayout = true
+    titleLabel.setHidden(field != nil)
   }
 
+  private func removeField() {
+    guard let field else { return }
+    row.removeArrangedSubview(field)
+    field.removeFromSuperview()
+    self.field = nil
+  }
+
+  /// Reads the page's tab as it is now (D9).
   override func layout() {
+    if let page {
+      let shown = page.shown
+      if titleLabel.stringValue != shown.title { titleLabel.stringValue = shown.title }
+      if accessibilityLabel() != shown.title { setAccessibilityLabel(shown.title) }
+      icon.icon = .pin(shown.icon, isLoading: shown.isLoading, size: Metrics.Row.faviconSize)
+    }
     super.layout()
-    pill.frame = bounds
-    let size = Metrics.Row.iconSize
-    icon.frame = NSRect(x: Self.inset, y: bounds.midY - size / 2, width: size, height: size)
-    // Room for the chip's ×, which then covers the title's end, and the same
-    // gap after the title as before it.
-    let end = bounds.width - (showsClose ? Metrics.Row.closeSize : Self.inset) - Self.inset
-    let start = icon.frame.maxX + Self.inset
-    let height = titleLabel.intrinsicContentSize.height
-    let frame = NSRect(
-      x: start, y: pixel(bounds.midY - height / 2), width: max(0, pixel(end - start)), height: height)
-    titleLabel.frame = frame
-    if let field { field.frame = field.frame(forAlignmentRect: frame) }
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 }
 
@@ -291,15 +359,27 @@ final class TabListSplitPreview: ElementView {
 
   private let accent = PillView()
   private let chip = SplitChipView(index: 0)
-  private var side = SplitSide.leading
+  private let halves = NSStackView()
+  private var side: SplitSide?
 
   init() {
     super.init(identifier: "clair.splitPreview")
     accent.cornerRadius = SplitChipView.cornerRadius
     accent.fill = .accent(opacity: Self.accentOpacity)
     chip.alphaValue = Self.pageOpacity
-    addSubview(accent)
-    addSubview(chip)
+    halves.orientation = .horizontal
+    halves.distribution = .fillEqually
+    halves.spacing = Metrics.Split.chipGap
+    halves.setViews([accent, chip], in: .leading)
+    addSubview(constrained: halves)
+    NSLayoutConstraint.activate([
+      halves.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Split.inset),
+      halves.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Split.inset),
+      halves.topAnchor.constraint(
+        equalTo: topAnchor, constant: Metrics.Row.pillInset + (Metrics.Row.pillHeight - SplitChipView.height) / 2),
+      halves.heightAnchor.constraint(equalToConstant: SplitChipView.height),
+      accent.heightAnchor.constraint(equalToConstant: SplitChipView.height),
+    ])
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -307,18 +387,8 @@ final class TabListSplitPreview: ElementView {
   func show(_ page: SplitChipPage, side: SplitSide) {
     setAccessibilityLabel(page.title)
     chip.show(page, isActive: false, onRenameEnd: nil)
+    guard side != self.side else { return }
     self.side = side
-    needsLayout = true
-  }
-
-  override func layout() {
-    super.layout()
-    let gap = Metrics.Split.chipGap
-    let width = (bounds.width - 2 * Metrics.Split.inset - gap) / 2
-    let y = Metrics.Row.pillInset + (Metrics.Row.pillHeight - SplitChipView.height) / 2
-    let leading = NSRect(x: Metrics.Split.inset, y: y, width: width, height: SplitChipView.height)
-    let trailing = leading.offsetBy(dx: width + gap, dy: 0)
-    accent.frame = side == .leading ? leading : trailing
-    chip.frame = side == .leading ? trailing : leading
+    halves.setViews(side == .leading ? [accent, chip] : [chip, accent], in: .leading)
   }
 }

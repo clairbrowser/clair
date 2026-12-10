@@ -117,7 +117,7 @@ Coordinates are in points from the top-left corner of the app's main window
 | `click x y [mods]` | click, holding `shift`, `cmd`, `opt`, `ctrl` (comma-separated) |
 | `rclick x y`, `hover x y` | right-click, move the pointer |
 | `scroll x y dy` | scroll by `dy` |
-| `drag x1 y1 x2 y2 [hold]` | press, then drag at a hand's speed and hold before letting go, 0.3 s or `hold` seconds |
+| `drag x1 y1 x2 y2 [hold]` | click and hold, then drag at a hand's speed and hold before letting go, 0.3 s or `hold` seconds; Clair takes it as a drag of the mouse |
 | `key <name> [mods]` | a single character, or `return`, `escape`, `tab`, `space`, `delete`, `forwarddelete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown` |
 | `type <text>` | type text |
 | `paste <text>` | put text on the pasteboard and press Cmd+V, for emoji, which `type` doesn't type reliably |
@@ -447,11 +447,13 @@ test settings right by hand. A discarded copy stays beside the lock as
   `key l cmd` and `type` load the URL in the tab that was showing, which
   may be the owner's. Then a closing Cmd+W closes that tab, not yours.
   Check which tab is selected in a screenshot before navigating or closing.
-- **Drags in Clair and Arc**: Arc takes real mouse drags from `build/probe/bin/drag`
-  (a tab dragged onto the page, into a folder), but the probe's `drag`
-  doesn't start one there. On the owner's Mac the probe's `drag` reaches Clair
-  with no events at all, though `click` and `hover` do, so it moves nothing
-  there. Drag with the mouse's own events instead:
+- **Drags in Clair and Arc**: the probe's `drag` is XCUITest's held click and
+  drag (`click(forDuration:thenDragTo:…)`), which Clair takes as the mouse's
+  own drag: a row moved in the list or dropped on the page. XCUITest's
+  `press(forDuration:thenDragTo:)`, which it used before, reached Clair with
+  no events at all. Arc takes real mouse drags from `build/probe/bin/drag`
+  (a tab dragged onto the page, into a folder), and whether it takes the
+  probe's isn't checked. To drag with the mouse's own events:
   `build/probe/bin/drag x1 y1 x2 y2`, in screen points, after `activate`.
   More points after the first two make it pass through each, so a drag can go
   somewhere and back, and an odd last number is how long it holds before

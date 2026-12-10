@@ -260,16 +260,14 @@ final class SpacePageView: NSView {
     }
     // Down to the footer, as in Arc: its empty area below the rows moves the
     // window and opens the sidebar's menu (migrate-sidebar-to-appkit D4).
-    // The scroll view keeps the list's slack at its end, which its table
-    // can't be shorter than: a shorter page cuts the list off instead.
+    // The list holds its own least height, its slack, just below required:
+    // a page shorter than that cuts the list off.
     addSubview(constrained: scroll)
-    let leastList = scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: TabListTable.slack)
-    leastList.priority = .init(999)
     let toBottom = scroll.bottomAnchor.constraint(equalTo: bottomAnchor)
     toBottom.priority = .init(998)
     NSLayoutConstraint.activate([
       scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-      scroll.topAnchor.constraint(equalTo: top), toBottom, leastList,
+      scroll.topAnchor.constraint(equalTo: top), toBottom,
     ])
   }
 
