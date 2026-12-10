@@ -26,6 +26,8 @@ final class PanesViewController: NSSplitViewController {
   /// Slides the divider to the centre on a double-click, a frame at a time
   /// (D4, as built).
   let ratioAnimator = SplitRatioAnimator()
+  /// The panes of the split the divider slides to the centre in.
+  private var centringPanes: [TabID]?
   /// Called with the ratio the user chose, and the split it's for: as a
   /// drag ends, for each step of VoiceOver's splitter, and when a
   /// double-click has centred the divider.
@@ -121,6 +123,12 @@ final class PanesViewController: NSSplitViewController {
       item.isCollapsed = collapsed
     }
     panesView.showsGap = both
+    // A slide to the centre belongs to its split, shown with both panes:
+    // another split, none, or page full screen stops it where it is, and
+    // the new state's ratio applies.
+    if ratioAnimator.isRunning, !both || split?.paneIDs != centringPanes {
+      ratioAnimator.stop()
+    }
     if both, let ratio {
       apply(ratio: ratio)
     } else {
@@ -254,9 +262,12 @@ final class PanesViewController: NSSplitViewController {
       apply(ratio: 0.5)
       return
     }
+    centringPanes = split.paneIDs
+    // Checked again on each frame: the model changes before the placement
+    // that follows it, a turn later.
     ratioAnimator.animate(in: panesView, from: current, to: 0.5) { [weak self] ratio, done in
       guard let self, self.model.shownSplit?.paneIDs == split.paneIDs, self.panesView.showsGap,
-        !self.panesView.isDragging
+        !self.panesView.isDragging, !self.model.isPageFullscreen
       else { return false }
       if done {
         finish()

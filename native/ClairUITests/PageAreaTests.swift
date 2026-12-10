@@ -342,6 +342,51 @@ struct PageAreaTests {
   }
 
   /// A slide left alone ends at the centre, which the engine keeps.
+  /// Another split shown before the slide's next frame takes its own
+  /// ratio, not the one the slide left.
+  @Test func anotherSplitDuringTheSlideShowsItsRatio() throws {
+    makeSplit(ratio: 0.3)
+    let news = browser.addTab(title: "News", url: "https://news.example/", activate: false)
+    let plan = browser.addTab(title: "Plan", url: "https://plan.example/", activate: false)
+    browser.split(tab: news.tabID, with: plan.tabID, side: .trailing)
+    browser.setSplitRatio(0.7, of: news.tabID)
+    browser.setActive(mail.tabID)
+    showWindow()
+    defer { controller.browserWindow.orderOut(nil) }
+    #expect(abs(shownRatio - 0.3) < 0.01)
+    panes.centreDivider()
+    #expect(panes.ratioAnimator.isRunning)
+    browser.setActive(news.tabID)
+    #expect(run(within: 1) { !panes.ratioAnimator.isRunning })
+    settle()
+    #expect(abs(shownRatio - 0.7) < 0.01, "\(shownRatio)")
+    #expect(!browser.commands.contains { $0.hasPrefix("setSplitRatio 0.5") })
+  }
+
+  /// Page full screen starts, and the slide's last frame comes before the
+  /// panes collapse: it stores nothing.
+  @Test func theSlidesLastFrameAfterPageFullScreenStoresNothing() {
+    makeSplit(ratio: 0.3)
+    showWindow()
+    defer { controller.browserWindow.orderOut(nil) }
+    panes.centreDivider()
+    #expect(panes.ratioAnimator.isRunning)
+    controller.model.isPageFullscreen = true
+    panes.ratioAnimator.finishNow()
+    #expect(!browser.commands.contains { $0.hasPrefix("setSplitRatio 0.5") })
+    #expect(controller.model.liveSplitRatio != 0.5)
+  }
+
+  /// A page that crashed and comes back gets its page-top strip back.
+  @Test func theDragStripComesBackWithAPageThatRecovers() async throws {
+    let tab = try #require(browser.host.tab(mail.tabID))
+    #expect(!area.dragStrip.isHidden)
+    browser.change(tab.with(isCrashed: true))
+    #expect(await wait { area.card.crashedView != nil && area.dragStrip.isHidden })
+    browser.change(tab.with(isCrashed: false))
+    #expect(await wait { area.card.crashedView == nil && !area.dragStrip.isHidden })
+  }
+
   @Test func aSlideEndsAtTheCentre() {
     makeSplit(ratio: 0.3)
     showWindow()

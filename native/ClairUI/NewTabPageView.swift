@@ -315,23 +315,31 @@ final class NewTabPageView: NSView {
   }
 
   /// Shows what the page's size has room for, before the column is laid
-  /// out, and puts each row's element where its label and caps are.
+  /// out.
   override func layout() {
     content = NewTabPageLayout(size: bounds.size, listWidth: listWidth, rowCount: shortcuts.count).content
     logoView.isHidden = content == .nothing
     grid.isHidden = content != .shortcuts
     super.layout()
-    let list = convert(grid.bounds, from: grid)
-    for (index, element) in rowElements.enumerated() {
-      let row = convert(labels[index].frame.union(keyCaps[index].frame), from: grid)
-      element.setAccessibilityFrameInParentSpace(
-        row.union(CGRect(x: list.minX, y: row.minY, width: list.width, height: row.height)))
-    }
   }
 
-  /// The rows that show; never the logo (D7).
+  /// Where row `index` is, in the view: its label and its caps, across the
+  /// list's width, from the grid's frames as they are now.
+  func rowFrame(_ index: Int) -> CGRect {
+    let list = convert(grid.bounds, from: grid)
+    let row = convert(labels[index].frame.union(keyCaps[index].frame), from: grid)
+    return row.union(CGRect(x: list.minX, y: row.minY, width: list.width, height: row.height))
+  }
+
+  /// The rows that show, each where it is now; never the logo (D7). A
+  /// row's place is read as VoiceOver asks, outside any layout pass: in the
+  /// view's own `layout()`, the grid hasn't placed its rows yet.
   override func accessibilityChildren() -> [Any]? {
-    content == .shortcuts ? rowElements : []
+    guard content == .shortcuts else { return [] }
+    for (index, element) in rowElements.enumerated() {
+      element.setAccessibilityFrameInParentSpace(rowFrame(index))
+    }
+    return rowElements
   }
 }
 

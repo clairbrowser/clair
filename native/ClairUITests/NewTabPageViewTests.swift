@@ -242,6 +242,24 @@ struct NewTabPageViewTests {
     }
   }
 
+  /// The rows' elements follow the rows as the page resizes, also from a
+  /// page that had room for the logo alone, whose grid wasn't placed yet:
+  /// VoiceOver gets each where it is, not where the last layout began.
+  @Test func eachRowsElementFollowsAResize() throws {
+    let view = makeView(width: 250, height: 700)
+    for size in [CGSize(width: 1000, height: 700), CGSize(width: 1400, height: 900), CGSize(width: 700, height: 500)] {
+      view.frame = CGRect(origin: .zero, size: size)
+      view.layoutSubtreeIfNeeded()
+      let rows = try #require(view.accessibilityChildren() as? [NSAccessibilityElement])
+      for (index, row) in rows.enumerated() {
+        let frame = row.accessibilityFrameInParentSpace()
+        let label = view.convert(view.labels[index].bounds, from: view.labels[index])
+        let caps = view.convert(view.keyCaps[index].bounds, from: view.keyCaps[index])
+        #expect(frame.contains(label) && frame.contains(caps), "row \(index) at \(size): \(frame)")
+      }
+    }
+  }
+
   @Test func theLogoIsNoElement() {
     let view = makeView(width: 1000, height: 700)
     #expect(!view.logoView.isAccessibilityElement())

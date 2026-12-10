@@ -323,6 +323,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
           return (card, shown)
         }
       } ?? [(pageArea.card, model.activeTab), (pageArea.secondCard, nil)]
+    // The page area shows the page-top strip only over a page that hasn't
+    // crashed, which this may change.
+    pageArea.needsLayout = true
     for (card, tab) in paneTabs {
       card.showOverlays(of: tab, actions: self)
       // Clair's new tab page over the tab's empty one

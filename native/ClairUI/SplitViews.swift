@@ -32,6 +32,14 @@ final class SplitRatioAnimator: NSObject {
   /// Whether it's moving the divider.
   var isRunning: Bool { link != nil }
 
+  /// Takes its last step now, as the display link would at the end: for
+  /// tests, which can't time a frame against the run loop's other work.
+  func finishNow() {
+    guard isRunning else { return }
+    _ = onStep?(spring.target, true)
+    stop()
+  }
+
   /// Stops where it is, as when the user drags the divider.
   func stop() {
     link?.invalidate()
