@@ -106,7 +106,7 @@ extension Browser {
 
   /// The native windows on screen.
   var visibleNativeWindowCount: Int {
-    ui.windows.containing(.any, identifier: "clair.sidebar").count
+    ui.nativeWindowQuery.count
   }
 }
 

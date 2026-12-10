@@ -39,7 +39,7 @@ struct PageHeaderTests {
   /// Lets observation updates run, and lays the window out.
   private func settle(_ seconds: TimeInterval = 0.05) {
     RunLoop.main.run(until: .now + seconds)
-    controller.rootView.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 
   /// Two tabs split, the trailing one focused.
@@ -424,8 +424,8 @@ struct PageHeaderTests {
 
   @Test func theToolbarsButtonPresentsIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
     #expect(model.isSiteControlCenterOpen)
@@ -441,8 +441,8 @@ struct PageHeaderTests {
   /// opens it there.
   @Test func hidingTheToolbarClosesIt() throws {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
     controller.setToolbarShown(false)
@@ -462,8 +462,8 @@ struct PageHeaderTests {
 
   @Test func pageFullScreenClosesIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
     controller.pageFullscreenDidChange(true)
@@ -484,8 +484,8 @@ struct PageHeaderTests {
   /// other pane's button.
   @Test func thePaneLosingTheFocusClosesIt() {
     let (mail, _) = split()
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.secondToolbar)
     #expect(controller.secondToolbar.siteControlsAnchor.popover?.isShown == true)
@@ -501,8 +501,8 @@ struct PageHeaderTests {
   /// header focused before never shows it.
   @Test func theOtherPanesButtonPresentsIt() {
     split()
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
     #expect(model.shownSplit?.focusedIndex == 0)
@@ -514,8 +514,8 @@ struct PageHeaderTests {
 
   @Test func closingTheWindowClosesIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)

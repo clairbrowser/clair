@@ -7,9 +7,11 @@ import ClairHost
 import os
 
 /// One native browser window (`ClairWindow`, design D3 and D4). Chromium
-/// creates the `NSWindow` and the browser; this styles the window, fills it,
-/// and keeps `BrowserWindowModel` up to date with what Chromium reports.
-final class BrowserWindowController: NSObject, ClairWindow, WindowActions, OverlayActions, PeekActions,
+/// creates the `NSWindow` and the browser, and keeps the window's delegate;
+/// this window controller styles the window, fills it with its content view
+/// controller (adopt-idiomatic-appkit-window D2), and keeps
+/// `BrowserWindowModel` up to date with what Chromium reports.
+final class BrowserWindowController: NSWindowController, ClairWindow, WindowActions, OverlayActions, PeekActions,
   SpacesModelListener, SidebarToggling
 {
   static let toastDuration: Duration = .seconds(3)
@@ -29,21 +31,26 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   /// The main window's controller, or else a visible window's.
   static var main: BrowserWindowController? {
     let open = all.allObjects.filter { $0.browser != nil }
-    return open.first { $0.window === NSApp.mainWindow } ?? open.first { $0.window.isVisible }
+    return open.first { $0.browserWindow === NSApp.mainWindow } ?? open.first { $0.browserWindow.isVisible }
   }
 
   /// The key window's controller, if a browser window is key.
   static var key: BrowserWindowController? {
-    all.allObjects.first { $0.browser != nil && $0.window === NSApp.keyWindow }
+    all.allObjects.first { $0.browser != nil && $0.browserWindow === NSApp.keyWindow }
   }
 
   /// The browser, until Chromium closes the window.
   private(set) var browser: (any ClairBrowser)?
-  let window: NSWindow
+  /// The engine's window, which the controller's `window` is too.
+  let browserWindow: NSWindow
   let model: BrowserWindowModel
-  let rootView: BrowserRootView
+  /// The window's content (adopt-idiomatic-appkit-window D2).
+  let rootViewController: BrowserRootViewController
   /// The sidebar (migrate-sidebar-to-appkit D22).
   let sidebar: SidebarViewController
+  /// The page's cards, and what shows over the page and the window.
+  var pageArea: PageAreaView { rootViewController.pageArea }
+  var overlays: WindowOverlaysView { rootViewController.overlays }
   /// The toolbar above the page, and the Peek's (add-page-toolbar D2, D3);
   /// the first is the leading pane's header while split, the second the
   /// trailing pane's (add-split-view D9).
@@ -57,7 +64,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   /// Centres a split's divider when it's double-clicked.
   let splitRatioAnimator = SplitRatioAnimator()
   /// The window's dialogs (add-clair-dialogs D1), for every dialog on it.
-  private(set) lazy var dialogs = ClairDialogPresenter(window: window)
+  private(set) lazy var dialogs = ClairDialogPresenter(window: browserWindow)
   private lazy var extensionPrompts = ExtensionPromptSheets(dialogs: dialogs) { [weak self] promptID, accepted in
     self?.browser?.answerExtensionPrompt(promptID, accepted: accepted)
   }
@@ -115,7 +122,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     toolbarPreference: ToolbarPreference = ToolbarPreference()
   ) {
     self.browser = browser
-    self.window = browser.window
+    self.browserWindow = browser.window
     self.preferences = preferences
     self.dragPreference = dragPreference
     self.peekPreference = peekPreference
@@ -132,8 +139,11 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     toolbar = PageHeaderView(model: model, slot: .pane(0))
     secondToolbar = PageHeaderView(model: model, slot: .pane(1))
     peekToolbar = PageHeaderView(model: model, slot: .peek)
-    rootView = BrowserRootView(model: model, sidebar: sidebar.view)
-    super.init()
+    rootViewController = BrowserRootViewController(model: model, sidebar: sidebar, preferences: preferences)
+    // The engine keeps the window's delegate: a window controller doesn't
+    // take it.
+    super.init(window: browser.window)
+    shouldCascadeWindows = false
     Self.all.add(self)
     if !Self.nextOpenWaiters.isEmpty {
       let waiters = Self.nextOpenWaiters
@@ -146,42 +156,41 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     }
     sidebar.start(actions: self)
     for header in [toolbar, secondToolbar, peekToolbar] { header.actions = self }
-    rootView.card.toolbar = toolbar
-    rootView.secondCard.toolbar = secondToolbar
-    rootView.card.peekToolbar = peekToolbar
+    pageArea.card.toolbar = toolbar
+    pageArea.secondCard.toolbar = secondToolbar
+    pageArea.card.peekToolbar = peekToolbar
     setUpSplitView()
-    rootView.onScrimClick = { [weak self] in self?.model.commandBar?.cancel() }
-    rootView.onSidebarPressUnderCommandBar = { [weak self] event in self?.sidebarPressClosesCommandBar(event) }
-    rootView.onCopyURL = { [weak self] in self?.copyURL() }
-    rootView.canCopyURL = { [weak self] in
+    overlays.onScrimClick = { [weak self] in self?.model.commandBar?.cancel() }
+    overlays.onSidebarPressUnderCommandBar = { [weak self] event in self?.sidebarPressClosesCommandBar(event) }
+    rootViewController.onCopyURL = { [weak self] in self?.copyURL() }
+    rootViewController.canCopyURL = { [weak self] in
       guard let tab = self?.model.activeTab else { return false }
       return TabListLogic.link(of: tab) != nil && !tab.isNewTabPage
     }
     // The popup in the card's corner stays; it's empty while nothing shows.
     // The share picker hangs from all of it, its margin included.
-    rootView.noticeView.share = { [weak self] url in
-      guard let view = self?.rootView.noticeView else { return }
+    overlays.noticeView.share = { [weak self] url in
+      guard let view = self?.overlays.noticeView else { return }
       NSSharingServicePicker(items: [url]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
-    }
-    rootView.resizeHandle.currentWidth = { [weak model] in model?.sidebar.width ?? SidebarState.defaultWidth }
-    rootView.resizeHandle.onResize = { [weak self] width, done in
-      guard let self else { return }
-      self.model.sidebar.width = max(width, self.model.windowControls.narrowestSidebar)
-      if done { self.preferences.remember(self.model.sidebar) }
     }
     // The Peek's buttons, and a click beside it, close or expand it
     // (add-peek design D4).
-    rootView.card.peekControls = PeekControlsView(confirm: model.peekConfirm, model: model, actions: self)
-    for card in [rootView.card, rootView.secondCard] {
+    pageArea.card.peekControls = PeekControlsView(confirm: model.peekConfirm, model: model, actions: self)
+    for card in [pageArea.card, pageArea.secondCard] {
       card.peekClickCatcher.onClick = { [weak self] in self?.closePeek() }
       card.onConfirmDirectionChange = { [weak model] towardPeek in
         model?.peekConfirm.growsTowardPeek = towardPeek
       }
     }
-    WindowStyle.apply(to: window, profileKind: browser.profileKind)
-    window.contentView = rootView
-    LayoutCheck.current?.watch(window)
-    model.isWindowKey = window.isKeyWindow
+    WindowStyle.apply(to: browserWindow, profileKind: browser.profileKind)
+    // A window takes its content view controller's fitting size; the engine
+    // has already put it where it was (browser-window, "Window size and
+    // placement restored").
+    let frame = browserWindow.frame
+    browserWindow.contentViewController = rootViewController
+    browserWindow.setFrame(frame, display: false)
+    LayoutCheck.current?.watch(browserWindow)
+    model.isWindowKey = browserWindow.isKeyWindow
     observeWindow()
     observeOverlays()
     setUpWindowDrag()
@@ -216,6 +225,9 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     tabSwitcher.start()
   }
 
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
   /// Reads the toolbar preference again; only a change touches the model.
   func refreshToolbarPreference() {
     let isOn = toolbarPreference.isOn
@@ -228,12 +240,12 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     let center = NotificationCenter.default
     for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
       observers.append(
-        center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+        center.addObserver(forName: name, object: browserWindow, queue: .main) { [weak self] _ in
           MainActor.assumeIsolated {
             guard let self else { return }
-            self.model.isWindowKey = self.window.isKeyWindow
+            self.model.isWindowKey = self.browserWindow.isKeyWindow
             // Another window or app: the switcher closes without switching.
-            if !self.window.isKeyWindow {
+            if !self.browserWindow.isKeyWindow {
               self.tabSwitcher.cancel()
             }
             self.offerCommandBarIfNew()
@@ -241,17 +253,16 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
         })
     }
     observers.append(
-      center.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: .main) { [weak self] _ in
+      center.addObserver(forName: NSWindow.didMoveNotification, object: browserWindow, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.extensionPopup?.dismiss() }
       })
     for name in [NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification,
                  NSWindow.didExitFullScreenNotification] {
       observers.append(
-        center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+        center.addObserver(forName: name, object: browserWindow, queue: .main) { [weak self] _ in
           MainActor.assumeIsolated {
             guard let self else { return }
             self.model.isWindowFullscreen = self.isWindowFullscreen
-            self.rootView.needsLayout = true
             self.extensionPopup?.dismiss()
           }
         })
@@ -273,52 +284,52 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     // changed: the engine gives the page the keyboard after it reports a new
     // active tab, which can open the bar (migrate-window-to-appkit D13).
     if let commandBar = model.commandBar {
-      if rootView.commandBarView?.model !== commandBar {
+      if overlays.commandBarView?.model !== commandBar {
         let panel = CommandBarPanelView(model: commandBar)
-        rootView.commandBarView = panel
-        rootView.layoutSubtreeIfNeeded()
+        overlays.commandBarView = panel
+        rootViewController.view.layoutSubtreeIfNeeded()
         panel.takeKeyboard()
       }
-    } else if rootView.commandBarView != nil {
-      rootView.commandBarView = nil
+    } else if overlays.commandBarView != nil {
+      overlays.commandBarView = nil
     }
     // Find.
     if let find = model.find {
-      if rootView.findView == nil {
+      if overlays.findView == nil {
         let opening = findOpening
         findOpening = FindOpening()
         let view = FindBarView(text: find.text, searches: opening.searches, model: model, actions: self)
-        rootView.findView = view
-        rootView.layoutSubtreeIfNeeded()
+        overlays.findView = view
+        rootViewController.view.layoutSubtreeIfNeeded()
         if opening.takesKeyboard {
           view.show(nil, takesKeyboard: true)
         }
       }
-    } else if rootView.findView != nil {
-      rootView.findView = nil
+    } else if overlays.findView != nil {
+      overlays.findView = nil
     }
     settleSplitRatio()
     // The link status, worded with the modifier keys held (add-split-view
     // D13a).
     reportStatus(model.commandBar == nil ? model.wordedStatus : nil, commandBarOpen: model.commandBar != nil)
     // Toasts.
-    rootView.toast = model.toast?.message
+    overlays.toast = model.toast?.message
     // The active tab's infobars and crashed page, or each pane's while
     // split (add-split-view D3).
     let split = model.shownSplit
     let paneTabs: [(PageCardView, (any ClairTab)?)] =
       split.map { split in
-        [rootView.card, rootView.secondCard].enumerated().map { index, card in
+        [pageArea.card, pageArea.secondCard].enumerated().map { index, card in
           let paneID = split.paneIDs[index]
           let shown = model.shownPeek?.parentID == paneID ? model.peekTab : model.allTabs.first { $0.tabID == paneID }
           return (card, shown)
         }
-      } ?? [(rootView.card, model.activeTab), (rootView.secondCard, nil)]
+      } ?? [(pageArea.card, model.activeTab), (pageArea.secondCard, nil)]
     for (card, tab) in paneTabs {
       card.showOverlays(of: tab, actions: self)
       // Clair's new tab page over the tab's empty one
       // (add-new-tab-page-shortcuts D3).
-      let showsStill = card === rootView.card && model.isShowingStill
+      let showsStill = card === pageArea.card && model.isShowingStill
       if NewTabPageVisibility.shows(tab: tab, profileKind: model.profileKind, showsStill: showsStill) {
         if card.newTabPageView == nil { card.newTabPageView = NewTabPageView() }
       } else if card.newTabPageView != nil {
@@ -346,24 +357,24 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     statusTimer?.cancel()
     statusTimer = nil
     if let text = statusState.shownText {
-      if let capsule = rootView.statusView {
+      if let capsule = overlays.statusView {
         // New text, such as the words Option or Shift add, takes a new
         // width, and the pane holding the link may have changed.
         capsule.text = text
-        rootView.needsLayout = true
+        overlays.needsLayout = true
         fade(capsule, to: 1)
       } else {
         let capsule = CapsuleLabelView(text: text, font: CapsuleLabelView.statusFont, identifier: "clair.status")
         capsule.alphaValue = 0
-        rootView.statusView = capsule
+        overlays.statusView = capsule
         fade(capsule, to: 1)
       }
-    } else if let capsule = rootView.statusView {
+    } else if let capsule = overlays.statusView {
       fade(capsule, to: 0) { [weak self, weak capsule] in
-        guard let self, let capsule, self.statusState.shownText == nil, self.rootView.statusView === capsule else {
+        guard let self, let capsule, self.statusState.shownText == nil, self.overlays.statusView === capsule else {
           return
         }
-        self.rootView.statusView = nil
+        self.overlays.statusView = nil
       }
     }
     if let deadline = statusState.deadline {
@@ -405,13 +416,13 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   // MARK: Dragging the window from the top of the page
 
   private func setUpWindowDrag() {
-    let strip = rootView.card.dragStrip
+    let strip = pageArea.card.dragStrip
     strip.isEnabled = { [weak self] in
       guard let self else { return false }
       return self.dragPreference.isEnabled && !self.model.isPageFullscreen && !self.isWindowFullscreen
     }
     strip.onDragWindow = { [weak self] event in self?.dragWindow(with: event) }
-    rootView.topInset.onDoubleClick = { [weak self] in self?.titleBarDoubleClicked() }
+    pageArea.topInset.onDoubleClick = { [weak self] in self?.titleBarDoubleClicked() }
   }
 
   private func dragWindow(with event: NSEvent) {
@@ -423,13 +434,13 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       let keeps = MainActor.assumeIsolated { self?.keepsFromPage(event) ?? false }
       return keeps ? nil : event
     }
-    window.performDrag(with: event)
+    browserWindow.performDrag(with: event)
   }
 
   /// Keeps the page from a press whose window drag didn't start (design D1,
   /// step 3).
   private func keepsFromPage(_ event: NSEvent) -> Bool {
-    guard event.window === window else { return false }
+    guard event.window === browserWindow else { return false }
     switch event.type {
     case .leftMouseDragged:
       safetyNet.drag(dx: event.deltaX, dy: event.deltaY)
@@ -455,7 +466,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   var pageContainerView: NSView {
     // The Peek's container while a Peek shows, so its dialogs centre on it
     // (add-peek design D4).
-    rootView.card.activeContainer
+    pageArea.card.activeContainer
   }
 
   var opensPeekOnShiftClick: Bool {
@@ -490,7 +501,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       model.sidebar.isHidden = outgoing.model.sidebar.isHidden
       model.sidebar.isRevealed = false
     }
-    if let previousSpaceID, previousSpaceID != spaceID, model.showsSpaces, window.isVisible || swappedIn,
+    if let previousSpaceID, previousSpaceID != spaceID, model.showsSpaces, browserWindow.isVisible || swappedIn,
       let previousSpace = model.spaces.space(previousSpaceID),
       !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     {
@@ -607,7 +618,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     showPages()
     devToolsDidChange()
     model.reloadStop.loadingChanged(model.activeTab?.isLoading == true)
-    rootView.loadingIndicator.loadingChanged(model.activeTab?.isLoading == true)
+    pageArea.loadingIndicator.loadingChanged(model.activeTab?.isLoading == true)
   }
 
   private func tabChanged(_ tab: any ClairTab) {
@@ -620,7 +631,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     }
     if tab.tabID == model.activeTabID {
       model.reloadStop.loadingChanged(tab.isLoading)
-      rootView.loadingIndicator.loadingChanged(tab.isLoading)
+      pageArea.loadingIndicator.loadingChanged(tab.isLoading)
     }
     offerCommandBarIfNew()
     // The command bar a new window opened with gives way to a page that
@@ -640,7 +651,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   /// Opens the command bar once, when the window first shows a single new tab
   /// page, so typing goes straight into it, as in Arc.
   private func offerCommandBarIfNew() {
-    guard offersCommandBar, window.isKeyWindow, let tab = model.activeTab else { return }
+    guard offersCommandBar, browserWindow.isKeyWindow, let tab = model.activeTab else { return }
     // A new tab has no URL until its first navigation starts.
     guard tab.isNewTabPage || !(tab.urlText.isEmpty && (tab.url?.absoluteString ?? "").isEmpty) else { return }
     offersCommandBar = false
@@ -659,9 +670,9 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       // The command bar belonged to the page that left.
       model.commandBar?.cancel()
     }
-    rootView.card.showStill(model.isShowingStill, image: model.stillImage)
+    pageArea.card.showStill(model.isShowingStill, image: model.stillImage)
     model.reloadStop.loadingChanged(model.activeTab?.isLoading == true)
-    rootView.loadingIndicator.loadingChanged(model.activeTab?.isLoading == true)
+    pageArea.loadingIndicator.loadingChanged(model.activeTab?.isLoading == true)
   }
 
   func activeTabDidChange(_ tabID: TabID) {
@@ -675,7 +686,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     noteShownTab()
     if switched {
       model.reloadStop.tabSwitched(isLoading: model.activeTab?.isLoading == true)
-      rootView.loadingIndicator.tabSwitched(isLoading: model.activeTab?.isLoading == true)
+      pageArea.loadingIndicator.tabSwitched(isLoading: model.activeTab?.isLoading == true)
     }
     showPages()
     devToolsDidChange()
@@ -702,7 +713,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       // add-split-view D3: each pane its tab's page, a Peek over its
       // parent's. The card losing a page goes first, so the one taking it
       // keeps it.
-      let cards = [rootView.card, rootView.secondCard]
+      let cards = [pageArea.card, pageArea.secondCard]
       let pages = split.paneIDs.map { paneID -> (NSView?, NSView?) in
         if let shown, shown.parentID == paneID {
           return (browser?.pageView(for: shown.peekID), browser?.pageView(for: paneID))
@@ -719,8 +730,8 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       }
       // The Peek's buttons and toolbar go with its card, which the other
       // card stops holding.
-      let peeking = cards.first { $0.isPeeking } ?? rootView.card
-      if let controls = rootView.card.peekControls ?? rootView.secondCard.peekControls, controls.superview !== peeking {
+      let peeking = cards.first { $0.isPeeking } ?? pageArea.card
+      if let controls = pageArea.card.peekControls ?? pageArea.secondCard.peekControls, controls.superview !== peeking {
         cards.forEach {
           if $0 !== peeking {
             $0.peekControls = nil
@@ -731,20 +742,20 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
         peeking.peekToolbar = peekToolbar
       }
     } else {
-      rootView.secondCard.show(page: nil)
-      if let controls = rootView.secondCard.peekControls {
-        rootView.secondCard.peekControls = nil
-        rootView.secondCard.peekToolbar = nil
-        rootView.card.peekControls = controls
-        rootView.card.peekToolbar = peekToolbar
+      pageArea.secondCard.show(page: nil)
+      if let controls = pageArea.secondCard.peekControls {
+        pageArea.secondCard.peekControls = nil
+        pageArea.secondCard.peekToolbar = nil
+        pageArea.card.peekControls = controls
+        pageArea.card.peekToolbar = peekToolbar
       }
       if let shown {
-        rootView.card.show(page: browser?.pageView(for: shown.peekID), behind: browser?.pageView(for: shown.parentID))
+        pageArea.card.show(page: browser?.pageView(for: shown.peekID), behind: browser?.pageView(for: shown.parentID))
       } else {
-        rootView.card.show(page: browser?.pageView(for: model.activeTabID), behind: nil)
+        pageArea.card.show(page: browser?.pageView(for: model.activeTabID), behind: nil)
       }
     }
-    rootView.needsLayout = true
+    pageArea.needsLayout = true
   }
 
   /// The Peek the card shows, if any.
@@ -765,8 +776,8 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   func devToolsDidChange() {
     guard let browser else { return }
     // The active tab's DevTools docks in its pane (add-split-view D3).
-    let holder = rootView.card(showing: model.activeTabID)
-    let other = holder === rootView.card ? rootView.secondCard : rootView.card
+    let holder = pageArea.card(showing: model.activeTabID)
+    let other = holder === pageArea.card ? pageArea.secondCard : pageArea.card
     other.show(devTools: nil, layout: DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false))
     holder.show(devTools: browser.devToolsView, layout: browser.devToolsLayout)
   }
@@ -842,7 +853,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   /// Does what System Settings says a title bar double-click does.
   func titleBarDoubleClicked() {
     guard !isWindowFullscreen, !model.isPageFullscreen else { return }
-    TitleBarDoubleClickAction.current().perform(on: window)
+    TitleBarDoubleClickAction.current().perform(on: browserWindow)
   }
 
   /// Shows find holding `text`, and gives it the keyboard with `focus`
@@ -856,7 +867,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       // The view is made a turn later, in updateOverlays.
       model.find = FindState(text: text)
       findOpening = FindOpening(takesKeyboard: focus, searches: true)
-    } else if let view = rootView.findView {
+    } else if let view = overlays.findView {
       // Cmd+F again, wherever the keyboard is: the field takes it with its
       // text selected, and keeps what the user typed, which is Chromium's
       // text too (D14).
@@ -877,7 +888,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   /// Whether the find field has the keyboard, which Chromium keeps for the
   /// tab it leaves (D14).
   var findHasKeyboard: Bool {
-    rootView.findView?.hasKeyboard ?? false
+    overlays.findView?.hasKeyboard ?? false
   }
 
   func hideFind() {
@@ -956,7 +967,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   static let zoomNoticeID = "clair.zoomNotice"
 
   func anchor(for kind: AnchorKind, indicator: TabIndicators, extensionID: String?) -> BubbleAnchor {
-    rootView.layoutSubtreeIfNeeded()
+    rootViewController.view.layoutSubtreeIfNeeded()
     return anchorResolver.anchor(for: kind, indicator: indicator, extensionID: extensionID)
   }
 
@@ -972,7 +983,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     return AnchorResolver(
       sidebarInPlace: model.sidebar.isShownInPlace && !model.isPageFullscreen && !isWindowFullscreen,
       controls: controls,
-      card: rootView.convert(rootView.focusedCard.frame, to: nil),
+      card: pageArea.convert(pageArea.focusedCard.frame, to: nil),
       toolbarShown: isToolbarShown, toolbarControls: toolbarControls, prefersSidebar: model.bubblesInSidebar)
   }
 
@@ -988,7 +999,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   }
 
   private var isWindowFullscreen: Bool {
-    window.styleMask.contains(.fullScreen)
+    browserWindow.styleMask.contains(.fullScreen)
   }
 
   func extensionActionsDidChange(_ actions: [any ClairExtensionAction]) {
@@ -1009,7 +1020,7 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
       placement = .topTrailing(NSPoint(x: card.maxX - ExtensionPopupWindow.toolbarInset, y: card.maxY))
     }
     let popup = ExtensionPopupWindow(
-      page: view, size: size, name: name, parent: window, anchor: anchorRect, placement: placement
+      page: view, size: size, name: name, parent: browserWindow, anchor: anchorRect, placement: placement
     ) { [weak self] in
       self?.extensionPopup = nil
       self?.browser?.extensionPopupDidClose()
@@ -1052,12 +1063,12 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
     model.isSiteControlCenterOpen = false
     closeExtensionPopup()
     dialogs.cancelAll()
-    rootView.card.show(page: nil)
-    rootView.secondCard.show(page: nil)
-    rootView.card.showStill(false, image: nil)
+    pageArea.card.show(page: nil)
+    pageArea.secondCard.show(page: nil)
+    pageArea.card.showStill(false, image: nil)
     removeSafetyNet()
     tabSwitcher.stop()
-    rootView.card.show(devTools: nil, layout: DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false))
+    pageArea.card.show(devTools: nil, layout: DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false))
     browser = nil
   }
 
@@ -1346,13 +1357,13 @@ final class BrowserWindowController: NSObject, ClairWindow, WindowActions, Overl
   /// that was being edited, still has it: a field elsewhere, such as find,
   /// keeps it.
   func returnKeyboardToPage() {
-    let editing = (window.firstResponder as? NSTextView)?.delegate as? NSView
+    let editing = (browserWindow.firstResponder as? NSTextView)?.delegate as? NSView
     let edited = editing.flatMap { $0.isDescendant(of: sidebar.view) ? $0 : nil }
     Task { @MainActor [weak self, weak edited] in
       guard let self else { return }
-      let responder = self.window.firstResponder
+      let responder = self.browserWindow.firstResponder
       let isTheEditedField = edited != nil && (responder as? NSTextView)?.delegate === edited
-      guard responder === self.window || isTheEditedField else { return }
+      guard responder === self.browserWindow || isTheEditedField else { return }
       self.browser?.focusPage()
     }
   }

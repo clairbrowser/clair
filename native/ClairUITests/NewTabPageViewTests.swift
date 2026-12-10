@@ -398,7 +398,7 @@ struct NewTabPageWindowTests {
   @Test func aNewTabShowsIt() async {
     let (browser, controller) = makeWindow()
     browser.addTab(title: "New Tab", url: "chrome://newtab/")
-    let card = controller.rootView.card
+    let card = controller.pageArea.card
     await settle { card.newTabPageView != nil }
     #expect(card.newTabPageView is NewTabPageView)
     #expect(card.newTabPageView?.superview === card.activeContainer)
@@ -407,7 +407,7 @@ struct NewTabPageWindowTests {
   @Test func goesWithTheAddressAndComesBack() async {
     let (browser, controller) = makeWindow()
     let tab = browser.addTab(title: "New Tab", url: "chrome://newtab/")
-    let card = controller.rootView.card
+    let card = controller.pageArea.card
     await settle { card.newTabPageView != nil }
     #expect(card.newTabPageView != nil)
     browser.change(tab.with(title: "Example", url: "https://example.com/"))
@@ -423,7 +423,7 @@ struct NewTabPageWindowTests {
     let news = browser.addTab(title: "News", url: "https://news.example/")
     let newTab = browser.addTab(title: "New Tab", url: "chrome://newtab/")
     browser.split(tab: news.tabID, with: newTab.tabID, side: .trailing)
-    let root = controller.rootView
+    let root = controller.pageArea
     await settle { root.secondCard.newTabPageView != nil }
     #expect(root.card.pageView === browser.pageView(for: news.tabID))
     #expect(root.card.newTabPageView == nil)
@@ -433,7 +433,7 @@ struct NewTabPageWindowTests {
   @Test func notInAnIncognitoWindow() async {
     let (browser, controller) = makeWindow(profileKind: .incognito)
     browser.addTab(title: "New Tab", url: "chrome://newtab/")
-    let card = controller.rootView.card
+    let card = controller.pageArea.card
     await settle { card.pageView != nil }
     try? await Task.sleep(for: .milliseconds(100))
     #expect(card.newTabPageView == nil)

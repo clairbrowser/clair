@@ -36,16 +36,12 @@ struct SpringCurveTests {
     #expect(abs(gotVelocity - expectedVelocity) < 1e-12)
   }
 
-  /// Clair's two springs' settling times, stiffness and damping.
-  @Test func clairsSpringsSettle() {
+  /// Clair's spring's settling time, stiffness and damping.
+  @Test func clairsSpringSettles() {
     let sidebar = SpringValue.spring
     #expect(abs(sidebar.settlingDuration - 0.36373859335499803) < 1e-12)
     #expect(abs(sidebar.stiffness - 986.96) < 0.01)
     #expect(abs(sidebar.damping - 56.549) < 0.001)
-    let reveal = SpringValue.revealSpring
-    #expect(abs(reveal.settlingDuration - 0.29289487358856287) < 1e-12)
-    #expect(abs(reveal.stiffness - 2014.20) < 0.01)
-    #expect(abs(reveal.damping - 71.808) < 0.001)
   }
 
   /// Clair's springs, the notice's and a few others agree with SwiftUI's

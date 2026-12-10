@@ -18,7 +18,7 @@ final class NewTabPageTests: NativeWindowTestCase {
 
   /// The windows with a sidebar.
   func nativeWindows(_ browser: Browser) -> XCUIElementQuery {
-    browser.ui.windows.containing(.any, identifier: "clair.sidebar")
+    browser.ui.nativeWindowQuery
   }
 
   /// Opens a window with Cmd+N, or an incognito one with Shift+Cmd+N, and

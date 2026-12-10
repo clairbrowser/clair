@@ -16,6 +16,13 @@ extension NSLayoutConstraint.Priority {
   /// than squeezing one. At `defaultHigh` itself, the tie between a control
   /// and the stack's edges is an ambiguous layout.
   static let control = NSLayoutConstraint.Priority(rawValue: 760)
+  /// The sidebar's chosen width (adopt-idiomatic-appkit-window D3). Below
+  /// the window's own size, which AppKit holds at 500, so the window can be
+  /// made narrower than the sidebar and the page's minimum want, and the
+  /// sidebar gives way; above the split view's holding priorities. What in
+  /// the sidebar may give way, such as the end of the footer's row, does so
+  /// below it, or it would widen the sidebar instead.
+  static let sidebarWidth = NSLayoutConstraint.Priority(rawValue: 400)
 }
 
 extension NSView {

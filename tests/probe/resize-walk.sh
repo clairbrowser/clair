@@ -136,15 +136,12 @@ fault() {
 
 # Elements of the main window with a clair.* identifier that reach past its
 # edges by more than a point, from the probe's tree: not those in a list that
-# scrolls, which clips them, or in the page. A hidden sidebar lies wholly past
-# the window's leading edge, in the tree, until its split view item collapses
-# it (adopt-idiomatic-appkit-window, task group 2): in the hidden state, what
-# of it is wholly outside the window passes.
+# scrolls, which clips them, or in the page. A hidden sidebar leaves the tree
+# with its collapsed split view item.
 check_tree() {
-  local tree outside hidden=0
-  [[ "$state" == hidden ]] && hidden=1
+  local tree outside
   tree="$(probe tree)"
-  outside="$(awk -v hidden="$hidden" '
+  outside="$(awk '
     function frame(line, f,   s) {
       if (!match(line, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/)) return 0
       s = substr(line, RSTART, RLENGTH); gsub(/[{},]/, " ", s); split(s, f, " ")
@@ -160,12 +157,8 @@ check_tree() {
     skip && depth > skipdepth { next }
     { skip = 0 }
     /^ *(ScrollView|WebView|Table|Outline),/ { skip = 1; skipdepth = depth }
-    sidebar && depth <= sbdepth { sidebar = 0 }
-    /identifier: .clair\.sidebar., / { sidebar = 1; sbdepth = depth }
     /identifier: .clair\./ && frame($0, f) && f[3] > 0 && f[4] > 0 {
       if (f[1] < w[1] - 1 || f[2] < w[2] - 1 || f[1] + f[3] > w[1] + w[3] + 1 || f[2] + f[4] > w[2] + w[4] + 1) {
-        away = f[1] + f[3] <= w[1] || f[1] >= w[1] + w[3] || f[2] + f[4] <= w[2] || f[2] >= w[2] + w[4]
-        if (hidden && sidebar && away) next
         sub(/^ */, ""); sub(/, 0x[0-9a-f]+/, ""); print
       }
     }' <<<"$tree")"

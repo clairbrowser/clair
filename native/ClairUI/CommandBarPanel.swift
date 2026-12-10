@@ -196,7 +196,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   }
 
   let model: CommandBarModel
-  /// The height for the rows it shows, which the root view reads.
+  /// The height for the rows it shows, which the window's overlays read.
   private(set) var preferredHeight = CommandBarPanelView.height(rows: 0)
 
   private let fill = CALayer()

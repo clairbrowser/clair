@@ -43,8 +43,36 @@ final class ModelEffect {
     isRunning = false
   }
 
+  /// Runs `body` without the effect that calls it following what it reads:
+  /// an effect that lays views out, whose `layout()` reads the model, would
+  /// otherwise run again for every change of that. A nested tracking doesn't
+  /// keep its reads from the outer one, so `body` runs once the effect has
+  /// returned, in the same turn; called outside an effect, it runs at once.
+  static func untracked(_ body: @escaping () -> Void) {
+    if trackingDepth > 0 {
+      deferred.append(body)
+    } else {
+      body()
+    }
+  }
+
+  /// How many effects are reading the model, one inside another's run.
+  private static var trackingDepth = 0
+  /// What `untracked` was given while they did.
+  private static var deferred: [() -> Void] = []
+
   private func track() {
     let generation = generation
+    Self.trackingDepth += 1
+    defer {
+      Self.trackingDepth -= 1
+      if Self.trackingDepth == 0 {
+        // Each may call `untracked` again, outside any effect now.
+        while !Self.deferred.isEmpty {
+          Self.deferred.removeFirst()()
+        }
+      }
+    }
     withObservationTracking {
       effect()
     } onChange: { [weak self] in

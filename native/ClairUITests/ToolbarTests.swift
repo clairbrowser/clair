@@ -625,7 +625,7 @@ struct LocationBarPickerTests {
       toolbarPreference: preference)
     browser.clairWindow = controller
     RunLoop.main.run(until: .now + 0.05)
-    controller.rootView.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
     return controller
   }
 
