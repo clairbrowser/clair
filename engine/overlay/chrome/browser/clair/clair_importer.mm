@@ -36,7 +36,11 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
+#include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
+#include "chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/bookmarks/bookmark_parent_folder.h"
 #include "chrome/browser/browser_process.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
@@ -693,24 +697,46 @@ class FilterHistoryTask : public history::HistoryDBTask {
 
 // --- Waiting for the bookmarks to load ---
 
-class BookmarksWaiter : public bookmarks::BaseBookmarkModelObserver {
+// Waits for a profile's bookmarks to be ready for writing: its
+// BookmarkMergedSurfaceService loaded, which is after the BookmarkModel has
+// loaded and every one of its observers, the service's ordering trackers
+// included, has heard so. Adding a bookmark before the trackers have heard
+// fails their CHECK, as for a profile the import has just created.
+// `loaded` runs in a task of its own, so it may delete the waiter.
+class BookmarksWaiter : public BookmarkMergedSurfaceServiceObserver {
  public:
-  BookmarksWaiter(bookmarks::BookmarkModel* model, base::OnceClosure loaded)
+  BookmarksWaiter(BookmarkMergedSurfaceService* service,
+                  base::OnceClosure loaded)
       : loaded_(std::move(loaded)) {
-    observation_.Observe(model);
+    observation_.Observe(service);
   }
 
-  void BookmarkModelChanged() override {}
-  void BookmarkModelLoaded(bool) override {
+  void BookmarkMergedSurfaceServiceLoaded() override {
     observation_.Reset();
-    std::move(loaded_).Run();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, std::move(loaded_));
   }
-  void BookmarkModelBeingDeleted() override { observation_.Reset(); }
+  void BookmarkMergedSurfaceServiceBeingDeleted() override {
+    observation_.Reset();
+  }
+  void BookmarkNodeAdded(const BookmarkParentFolder&, size_t) override {}
+  void BookmarkNodesRemoved(
+      const BookmarkParentFolder&,
+      const base::flat_set<const bookmarks::BookmarkNode*>&) override {}
+  void BookmarkNodeMoved(const BookmarkParentFolder&,
+                         size_t,
+                         const BookmarkParentFolder&,
+                         size_t) override {}
+  void BookmarkNodeChanged(const bookmarks::BookmarkNode*) override {}
+  void BookmarkNodeFaviconChanged(const bookmarks::BookmarkNode*) override {}
+  void BookmarkParentFolderChildrenReordered(
+      const BookmarkParentFolder&) override {}
+  void BookmarkAllUserNodesRemoved() override {}
 
  private:
   base::OnceClosure loaded_;
-  base::ScopedObservation<bookmarks::BookmarkModel,
-                          bookmarks::BaseBookmarkModelObserver>
+  base::ScopedObservation<BookmarkMergedSurfaceService,
+                          BookmarkMergedSurfaceServiceObserver>
       observation_{this};
 };
 
@@ -1463,10 +1489,17 @@ class ClairImport {
       return;
     }
     Report("bookmarks");
-    if (!model->loaded()) {
+    BookmarkMergedSurfaceService* surface =
+        BookmarkMergedSurfaceServiceFactory::GetForProfile(profile_.get());
+    if (!model->loaded() || (surface && !surface->loaded())) {
+      if (!surface) {
+        // No service to wait for: the model's load is what there is.
+        BookmarksDone();
+        return;
+      }
       bookmarks_waiter_ = std::make_unique<BookmarksWaiter>(
-          model, base::BindOnce(&ClairImport::WriteBookmarks,
-                                weak_factory_.GetWeakPtr()));
+          surface, base::BindOnce(&ClairImport::WriteBookmarks,
+                                  weak_factory_.GetWeakPtr()));
       return;
     }
     bookmarks_waiter_.reset();
