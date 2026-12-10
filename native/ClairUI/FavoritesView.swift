@@ -13,6 +13,14 @@ import ClairHost
 /// It takes the drags of rows and tiles: over it a drag turns into the tile
 /// it would become, the size of the slot it would take, as in Arc, and the
 /// tiles make room for it. Its tiles' drags start here too.
+///
+/// The tiles are a grid view (adopt-idiomatic-appkit-window D6, rule 1),
+/// whose columns follow how many tiles there are, not the width, so its rows
+/// are built again only when the tiles or the slot a drag makes room for
+/// change. The view is as tall as what it shows, which the sidebar's column
+/// lets it give up, clipped, in a window too short for it. It reads the
+/// model in `updateConstraints()` (D9); the room's opening, an animation,
+/// and what it writes back to the model are effects of the model.
 final class FavoritesView: NSView, NSDraggingSource {
   /// What the favorites show.
   enum Section: Equatable {
@@ -35,7 +43,7 @@ final class FavoritesView: NSView, NSDraggingSource {
       return .dropZone(isOpen: model.favoritesDropZoneOpen)
     }
 
-    /// Whether it takes room in the sidebar's stack, between the URL field
+    /// Whether it takes room in the sidebar's column, between the URL field
     /// and the Space header.
     var isShown: Bool {
       switch self {
@@ -43,51 +51,56 @@ final class FavoritesView: NSView, NSDraggingSource {
       case .none, .dropZone(isOpen: false): false
       }
     }
-
-    /// The room it takes in the sidebar's stack, `width` wide.
-    func stackHeight(width: CGFloat) -> CGFloat {
-      switch self {
-      case .grid(let count, let slot):
-        FavoritesLayout(count: count + (slot == nil ? 0 : 1), width: width).height
-      case .hint, .dropZone(isOpen: true):
-        FavoritesBoxView.sectionHeight(width: max(0, width - 2 * FavoritesLayout.inset))
-      case .none, .dropZone(isOpen: false): 0
-      }
-    }
-
-    /// The view's height below `top`: the drop zone's opener reaches down to
-    /// the Space header while the zone is closed.
-    func viewHeight(width: CGFloat) -> CGFloat {
-      self == .dropZone(isOpen: false) ? FavoritesView.openerGap : stackHeight(width: width)
-    }
   }
 
   /// Under the URL field down to the Space header, where a drag opens the
   /// drop zone too: the room above the list while no favorites show.
   static let openerGap: CGFloat = 9
-  /// How fast the tiles make room: `SpringProgress`'s spring over 0.15 s.
-  static let roomDuration: CGFloat = 0.15
+  /// How long the tiles take to make room, with ease-out, where
+  /// `SpringProgress`'s spring took about as long. Tests lengthen it.
+  static var roomDuration: CGFloat = 0.15
   /// How long a dropped favorite may take to arrive before the zone closes
   /// anyway.
   static let dropWait: TimeInterval = 1
+  /// How firmly the view keeps its content's height: below the list's least
+  /// room, which the sidebar keeps at 999, so the favorites give way before
+  /// it in a window too short for both, clipped rather than in conflict.
+  static let heightPriority = NSLayoutConstraint.Priority(900)
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
   private(set) var section: Section = .none
 
+  /// The tiles' group, which VoiceOver reads, holding the grid.
   private let grid = ElementView(.group, identifier: "clair.favorites")
+  private let tileGrid = NSGridView()
+  /// The empty cell a drag's slot takes among the tiles.
+  private let slotCell = NSView()
   /// The tiles, in order.
   private(set) var tiles: [FavoriteTileView] = []
   private(set) var box: FavoritesBoxView?
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
-  /// The tiles making room for a drag, or closing it again.
-  private lazy var roomSpring = SpringProgress(self, duration: Self.roomDuration) { [weak self] in
-    self?.needsLayout = true
-  }
-  /// Where each tile was as the room last changed, by its item's ID.
-  private var roomStart: [String: CGRect] = [:]
-  /// The slot the tiles last made room for.
-  private var shownSlot: Int?
+  /// What makes the view as tall as what it shows: the grid, the box, or
+  /// nothing; one is on at a time.
+  private var gridHeight: NSLayoutConstraint!
+  private var boxHeight: NSLayoutConstraint?
+  private var noHeight: NSLayoutConstraint!
+  /// What makes each cell as wide as the first, for the rows built.
+  private var equalWidths: [NSLayoutConstraint] = []
+  /// The tiles and the slot the grid's rows were built for.
+  private var built: (tiles: [ObjectIdentifier], slot: Int?)?
+  /// How many times the rows were built, for tests.
+  private(set) var builds = 0
+  /// The slot the tiles make room for, which the room's effect sets as the
+  /// model's changes, so it can animate.
+  private var roomSlot: Int?
+  /// Follows the model for what isn't drawing or layout.
+  private var effect: ModelEffect?
+  /// Whether the effect has run since the view joined its window: the room
+  /// it finds on its first run, in a window that was elsewhere, is where the
+  /// tiles go at once.
+  private var hasFollowed = false
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   /// What a drag over the view carries.
   private var dragItem: SidebarDragItem?
@@ -103,6 +116,29 @@ final class FavoritesView: NSView, NSDraggingSource {
     self.model = model
     self.actions = actions
     super.init(frame: .zero)
+    // In a window too short for them, the favorites are cut at the bottom.
+    clipsToBounds = true
+    tileGrid.rowSpacing = FavoritesLayout.gap
+    tileGrid.columnSpacing = FavoritesLayout.gap
+    tileGrid.xPlacement = .fill
+    tileGrid.yPlacement = .fill
+    slotCell.translatesAutoresizingMaskIntoConstraints = false
+    grid.addSubview(constrained: tileGrid)
+    addSubview(constrained: grid)
+    let inset = FavoritesLayout.inset
+    gridHeight = bottomAnchor.constraint(equalTo: grid.bottomAnchor)
+    gridHeight.priority = Self.heightPriority
+    noHeight = heightAnchor.constraint(equalToConstant: 0)
+    noHeight.priority = Self.heightPriority
+    NSLayoutConstraint.activate([
+      grid.leadingAnchor.constraint(equalTo: leadingAnchor), grid.trailingAnchor.constraint(equalTo: trailingAnchor),
+      grid.topAnchor.constraint(equalTo: topAnchor),
+      tileGrid.leadingAnchor.constraint(equalTo: grid.leadingAnchor, constant: inset),
+      tileGrid.trailingAnchor.constraint(equalTo: grid.trailingAnchor, constant: -inset),
+      tileGrid.topAnchor.constraint(equalTo: grid.topAnchor, constant: inset),
+      tileGrid.bottomAnchor.constraint(equalTo: grid.bottomAnchor, constant: -inset), noHeight,
+    ])
+    grid.isHidden = true
     registerForDraggedTypes([SidebarDragItem.pasteboardType])
     NotificationCenter.default.addObserver(
       self, selector: #selector(sidebarDragEnded), name: SidebarDragItem.dragEnded, object: nil)
@@ -115,57 +151,113 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
-    // As the root's slot: no frames out of a window.
-    if window == nil { roomSpring.finish() }
+    if window == nil {
+      effect = nil
+    } else if effect == nil {
+      hasFollowed = false
+      effect = ModelEffect { [weak self] in self?.followModel() }
+    }
   }
 
   // MARK: The model
 
-  private func update() {
+  /// Shows the section the model says: the tiles, the box or nothing, and
+  /// makes the view as tall as it.
+  override func updateConstraints() {
     let section = Section.of(model)
     self.section = section
-    // The zone closes once a favorite is there, and the room once the grid
-    // goes.
-    var isDropZone = false
-    if case .dropZone = section { isDropZone = true }
-    if model.favoritesDropZoneOpen && !isDropZone {
-      model.favoritesDropZoneOpen = false
-      endDropWait()
-    }
-    if case .grid(_, let slot) = section {
-      showTiles(slot: slot)
+    if case .grid = section {
+      showTiles(model.favoriteItems)
     } else {
-      if model.favoritesDropSlot != nil { model.favoritesDropSlot = nil }
-      showTiles(slot: nil, items: [])
+      showTiles([])
     }
+    // The slot the room effect last set, among the tiles there are.
+    let slot = roomSlot.map { min($0, tiles.count) }
+    let ids = tiles.map(ObjectIdentifier.init)
+    if built?.tiles != ids || built?.slot != slot {
+      build(slot: slot)
+      built = (ids, slot)
+    }
+    grid.isHidden = tiles.isEmpty
     switch section {
     case .hint: showBox(isDropZone: false)
     case .dropZone(isOpen: true): showBox(isDropZone: true)
     case .none, .grid, .dropZone(isOpen: false):
       box?.removeFromSuperview()
       box = nil
+      boxHeight = nil
     }
     box?.isWindowKey = model.isWindowKey
-    invalidateIntrinsicContentSize()
-    needsLayout = true
+    gridHeight.isActive = !tiles.isEmpty
+    boxHeight?.isActive = box != nil && tiles.isEmpty
+    noHeight.isActive = tiles.isEmpty && box == nil
+    super.updateConstraints()
   }
 
-  /// The room it takes in the sidebar's column.
-  override var intrinsicContentSize: NSSize {
-    NSSize(width: NSView.noIntrinsicMetric, height: section.stackHeight(width: bounds.width))
+  /// What isn't drawing or layout: the zone closes once a favorite is there,
+  /// the slot goes with the grid, and the tiles make room for a drag's slot.
+  private func followModel() {
+    let section = Section.of(model)
+    let dropZoneOpen = model.favoritesDropZoneOpen
+    let dropSlot = model.favoritesDropSlot
+    ModelEffect.untracked { [weak self] in
+      guard let self else { return }
+      var isDropZone = false
+      var isGrid = false
+      var slot: Int?
+      switch section {
+      case .dropZone: isDropZone = true
+      case .grid(_, let gridSlot):
+        isGrid = true
+        slot = gridSlot
+      case .none, .hint: break
+      }
+      if dropZoneOpen && !isDropZone {
+        self.model.favoritesDropZoneOpen = false
+        self.endDropWait()
+      }
+      if !isGrid && dropSlot != nil { self.model.favoritesDropSlot = nil }
+      if slot != self.roomSlot { self.moveRoom(to: slot, animated: self.hasFollowed) }
+      self.hasFollowed = true
+    }
+  }
+
+  /// The tiles make room for `slot`, or close it, sliding to their places
+  /// in a window that shows them, unless Reduce Motion is on (D10). The
+  /// views' frames are their new ones at once, so nothing waits for the
+  /// slide to end: a change during it, or the view leaving its window, lays
+  /// them out where the model says.
+  private func moveRoom(to slot: Int?, animated: Bool) {
+    roomSlot = slot
+    needsUpdateConstraints = true
+    guard animated, window?.isVisible == true, !reducesMotion() else { return }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = Self.roomDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.allowsImplicitAnimation = true
+      // The list below moves with the room.
+      (superview ?? self).layoutSubtreeIfNeeded()
+    }
   }
 
   private func showBox(isDropZone: Bool) {
     guard box?.isDropZone != isDropZone else { return }
     box?.removeFromSuperview()
     let box = FavoritesBoxView(isDropZone: isDropZone) { [weak actions] in actions?.dismissFavoritesHint() }
-    addSubview(box)
+    addSubview(constrained: box)
+    let inset = FavoritesLayout.inset
+    let height = bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: FavoritesBoxView.bottomInset)
+    height.priority = Self.heightPriority
+    NSLayoutConstraint.activate([
+      box.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+      box.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+      box.topAnchor.constraint(equalTo: topAnchor, constant: FavoritesBoxView.topInset),
+    ])
     self.box = box
+    boxHeight = height
   }
 
-  private func showTiles(slot: Int?, items: [any ClairPinnedItem]? = nil) {
-    let items = items ?? model.favoriteItems
+  private func showTiles(_ items: [any ClairPinnedItem]) {
     let highlighted = model.highlightedTab
     var old = Dictionary(tiles.compactMap { tile in tile.content.map { ($0.id, tile) } }, uniquingKeysWith: { a, _ in a })
     var shown: [FavoriteTileView] = []
@@ -177,17 +269,32 @@ final class FavoritesView: NSView, NSDraggingSource {
     }
     for tile in old.values { tile.removeFromSuperview() }
     tiles = shown
-    // In order, which VoiceOver reads them in.
-    if !grid.subviews.elementsEqual(shown, by: ===) { grid.subviews = shown }
-    if shown.isEmpty {
-      grid.removeFromSuperview()
-    } else if grid.superview == nil {
-      addSubview(grid, positioned: .below, relativeTo: nil)
+  }
+
+  /// Puts the tiles in rows of as many columns as `FavoritesLayout` gives
+  /// them, with an empty cell at `slot`, in order, which is also VoiceOver's,
+  /// each cell as wide as the first.
+  private func build(slot: Int?) {
+    builds += 1
+    NSLayoutConstraint.deactivate(equalWidths)
+    equalWidths = []
+    while tileGrid.numberOfRows > 0 { tileGrid.removeRow(at: 0) }
+    while tileGrid.numberOfColumns > 0 { tileGrid.removeColumn(at: 0) }
+    var cells: [NSView] = tiles
+    if let slot { cells.insert(slotCell, at: slot) }
+    for view in [slotCell] + tiles where view.superview != nil && !cells.contains(where: { $0 === view }) {
+      view.removeFromSuperview()
     }
-    if slot != shownSlot {
-      shownSlot = slot
-      startRoomChange()
+    let columns = FavoritesLayout(count: cells.count, width: bounds.width).columns
+    guard columns > 0, let first = cells.first else { return }
+    for start in stride(from: 0, to: cells.count, by: columns) {
+      let row = Array(cells[start..<min(start + columns, cells.count)])
+      tileGrid.addRow(with: row + Array(repeating: NSGridCell.emptyContentView, count: columns - row.count))
     }
+    equalWidths = cells.dropFirst().map { $0.widthAnchor.constraint(equalTo: first.widthAnchor) }
+    // The empty cell is a tile's height, as a row of it alone is.
+    equalWidths.append(slotCell.heightAnchor.constraint(equalToConstant: FavoritesLayout.tileHeight))
+    NSLayoutConstraint.activate(equalWidths)
   }
 
   private func makeTile() -> FavoriteTileView {
@@ -237,58 +344,15 @@ final class FavoritesView: NSView, NSDraggingSource {
       open: { [weak actions] in actions?.openPin(pinID) })
   }
 
-  // MARK: Layout
-
-  /// The tiles slide to make room, from wherever they are now.
-  private func startRoomChange() {
-    roomStart = Dictionary(
-      tiles.compactMap { tile in tile.content.map { ($0.id, tile.frame) } }, uniquingKeysWith: { a, _ in a })
-    roomSpring.go(to: 0, animated: false)
-    // A window out of sight may never draw the frames that end it.
-    roomSpring.go(to: 1, animated: window?.isVisible == true)
-  }
-
-  override func layout() {
-    super.layout()
-    let width = bounds.width
-    if case .grid(let count, let slot) = section {
-      let room = slot.map { min($0, count) }
-      let layout = FavoritesLayout(count: count + (room == nil ? 0 : 1), width: width)
-      grid.frame = NSRect(x: 0, y: 0, width: width, height: layout.height)
-      let progress = roomSpring.value
-      for (index, tile) in tiles.enumerated() {
-        let target = layout.frame(of: room.map { index >= $0 ? index + 1 : index } ?? index)
-        var frame = target
-        if progress != 1, let id = tile.content?.id, let start = roomStart[id] {
-          frame = CGRect(
-            x: start.minX + (target.minX - start.minX) * progress, y: start.minY + (target.minY - start.minY) * progress,
-            width: start.width + (target.width - start.width) * progress,
-            height: start.height + (target.height - start.height) * progress)
-        }
-        tile.layoutFrame = frame
-        tile.frame = onPixels(frame)
-      }
-    }
-    box?.frame = NSRect(
-      x: FavoritesLayout.inset, y: FavoritesBoxView.topInset, width: max(0, width - 2 * FavoritesLayout.inset),
-      height: FavoritesBoxView.height(width: max(0, width - 2 * FavoritesLayout.inset)))
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    let widthChanged = newSize.width != frame.width
-    super.setFrameSize(newSize)
-    // The box's height follows its width.
-    if widthChanged { invalidateIntrinsicContentSize() }
-    needsLayout = true
-  }
-
   // MARK: Clicks
 
   /// Only the tiles and the box take clicks: between them, the sidebar
   /// behind moves the window, and above the box, the top row's controls take
   /// them.
   override func hitTest(_ point: NSPoint) -> NSView? {
-    guard let hit = super.hitTest(point), hit !== self, hit !== grid else { return nil }
+    guard let hit = super.hitTest(point), ![self, grid, tileGrid, slotCell].contains(where: { $0 === hit }) else {
+      return nil
+    }
     return hit
   }
 

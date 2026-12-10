@@ -10,22 +10,38 @@ import Testing
 
 /// The favorites' AppKit view: what it shows, where its tiles go, the room
 /// they make for a drag, and the drop zone closing when a drag ends
-/// (migrate-sidebar-to-appkit D19).
+/// (migrate-sidebar-to-appkit D19; adopt-idiomatic-appkit-window D6, D9).
 @MainActor
 @Suite(.serialized)
 struct FavoritesViewTests {
   /// The tests' windows, kept until the end.
   private static var windows: [NSWindow] = []
 
-  private let w = PinWindow(suite: "FavoritesViewTests")
+  /// Each test's own preferences, by its name, which an earlier test's
+  /// window, still finishing, can't write the favorites box's state into.
+  private let suite = "FavoritesViewTests." + (Test.current?.name ?? "")
+  private let w: PinWindow
   private let view: FavoritesView
+  /// The view's width, as the sidebar's column gives it; its height is its
+  /// own, from what it shows.
+  private let width: NSLayoutConstraint
 
   init() {
+    w = PinWindow(suite: suite)
     view = FavoritesView(model: w.model, actions: w.controller)
-    view.frame = NSRect(x: 0, y: 0, width: SidebarState.defaultWidth, height: 200)
-    let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    // Whatever this Mac's Reduce Motion says.
+    view.reducesMotion = { false }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: .borderless, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
-    window.contentView?.addSubview(view)
+    let content = FlippedTestView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+    window.contentView = content
+    content.addSubview(constrained: view)
+    width = view.widthAnchor.constraint(equalToConstant: SidebarState.defaultWidth)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: content.leadingAnchor), view.topAnchor.constraint(equalTo: content.topAnchor),
+      width,
+    ])
     Self.windows.append(window)
     settle()
   }
@@ -33,8 +49,19 @@ struct FavoritesViewTests {
   /// Lets the view follow the model, and lays it out.
   private func settle(for seconds: TimeInterval = 0.05) {
     RunLoop.main.run(until: .now + seconds)
-    view.layoutSubtreeIfNeeded()
+    view.superview?.layoutSubtreeIfNeeded()
   }
+
+  private func addFavorites(_ count: Int) {
+    for index in 0..<count { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
+    settle()
+  }
+
+  /// A tile's frame in the view.
+  private func frame(of tile: NSView) -> CGRect { tile.convert(tile.bounds, to: view) }
+
+  /// One backing pixel, which Auto Layout may round an edge by.
+  private var pixel: CGFloat { 1 / (view.window?.backingScaleFactor ?? 1) }
 
   @Test func itShowsTheBoxThenTheTilesThenNothing() {
     #expect(view.section == .hint)
@@ -53,6 +80,21 @@ struct FavoritesViewTests {
     #expect(view.box == nil)
   }
 
+  /// A favorite added or removed in the model shows after the next layout
+  /// pass, with nothing telling the view (D9).
+  @Test func theTilesFollowTheModel() {
+    addFavorites(1)
+    w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
+    #expect(view.needsUpdateConstraints)
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(view.tiles.map { $0.accessibilityLabel() } == ["0", "Mail"])
+    #expect(view.tiles.allSatisfy { $0.window === view.window })
+    w.controller.removePin(w.model.favorites[0].pinID)
+    #expect(view.needsUpdateConstraints)
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(view.tiles.map { $0.accessibilityLabel() } == ["Mail"])
+  }
+
   @Test func aSplitIsOneTileWithAChipPerPage() {
     w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
     w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)
@@ -68,57 +110,148 @@ struct FavoritesViewTests {
     #expect(view.tiles[0].accessibilityChildren()?.isEmpty == true)
   }
 
-  @Test func tilesSitAsTheLayoutPlacesThemOnWholePixels() {
-    for index in 0..<5 { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
+  /// Five favorites are two rows of three columns, the second holding two
+  /// tiles at its leading edge; the tiles are as wide as each other and
+  /// share the width less 8 pt at the edges and between them, 47 pt tall
+  /// (favorites, "Five favorites").
+  @Test func fiveFavoritesAreTwoRowsOfThree() {
+    addFavorites(5)
+    let frames = view.tiles.map(frame(of:))
+    #expect(frames.count == 5)
+    #expect(Set(frames.map(\.minY)).count == 2)
+    #expect(frames[0].minY == FavoritesLayout.inset)
+    #expect(frames[3].minY == frames[0].maxY + FavoritesLayout.gap)
+    #expect(frames.allSatisfy { $0.height == FavoritesLayout.tileHeight })
+    #expect(frames[0].minX == FavoritesLayout.inset && frames[3].minX == frames[0].minX)
+    #expect(abs(frames[4].minX - frames[1].minX) < pixel)
+    #expect(abs(frames[2].maxX - (view.bounds.width - FavoritesLayout.inset)) < pixel)
+    for (a, b) in zip(frames.prefix(2), frames.dropFirst().prefix(2)) {
+      #expect(abs(b.minX - a.maxX - FavoritesLayout.gap) < pixel)
+    }
+    let widths = frames.map(\.width)
+    #expect((widths.max() ?? 0) - (widths.min() ?? 0) <= pixel)
+    // As tall as its rows and their insets.
+    #expect(view.frame.height == frames[3].maxY + FavoritesLayout.inset)
+  }
+
+  @Test(arguments: [(1, 1, 1), (4, 4, 1), (8, 4, 2), (9, 3, 3)])
+  func theGridsRowsFollowTheCount(count: Int, columns: Int, rows: Int) {
+    addFavorites(count)
+    let frames = view.tiles.map(frame(of:))
+    #expect(Set(frames.map(\.minY)).count == rows)
+    #expect(Set(frames.map { ($0.minX * 2).rounded() }).count == columns)
+  }
+
+  /// The rows are built again only when the favorites or a drag's slot
+  /// change, not as the sidebar's width or a tile's state does.
+  @Test func theGridIsRebuiltOnlyWhenTheFavoritesChange() {
+    addFavorites(3)
+    let builds = view.builds
+    width.constant = 400
     settle()
-    // Three columns of 65⅓ pt, each edge on the window's nearest pixel.
-    let scale = view.window?.backingScaleFactor ?? 2
-    let layout = FavoritesLayout(count: 5, width: SidebarState.defaultWidth)
-    let edges = (0..<5).map { index in
-      let frame = layout.frame(of: index)
-      return (
-        FavoriteTileView.onPixel(frame.minX, offset: 0, scale: scale),
-        FavoriteTileView.onPixel(frame.maxX, offset: 0, scale: scale))
-    }
-    #expect(view.tiles.map(\.frame.minX) == edges.map(\.0))
-    #expect(view.tiles.map(\.frame.width) == edges.map { $0.1 - $0.0 })
-    #expect(view.tiles.map(\.frame.minY) == [8, 8, 8, 63, 63])
-    // On a Retina display, the tiles are 65.5, 65 and 65.5 pt wide.
-    if scale == 2 {
-      #expect(view.tiles.map(\.frame.minX) == [8, 81.5, 154.5, 8, 81.5])
-      #expect(view.tiles.map(\.frame.width) == [65.5, 65, 65.5, 65.5, 65])
-    }
+    width.constant = SidebarState.widthRange.lowerBound
+    settle()
+    #expect(view.builds == builds)
+    w.model.isWindowKey.toggle()
+    settle()
+    #expect(view.builds == builds)
+    w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
+    settle()
+    #expect(view.builds == builds + 1)
+    w.model.favoritesDropSlot = 1
+    settle()
+    #expect(view.builds == builds + 2)
   }
 
   @Test func tilesMakeRoomForADrag() {
-    for index in 0..<2 { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
-    settle()
+    addFavorites(2)
     w.model.favoritesDropSlot = 1
     settle(for: 0.5)
     #expect(view.section == .grid(count: 2, slot: 1))
     // Three slots, the second left empty.
     let layout = FavoritesLayout(count: 3, width: SidebarState.defaultWidth)
-    #expect(abs(view.tiles[0].frame.minX - layout.frame(of: 0).minX) < 0.5)
-    #expect(abs(view.tiles[1].frame.minX - layout.frame(of: 2).minX) < 0.5)
-    #expect(FavoritesView.Section.grid(count: 4, slot: 0).stackHeight(width: SidebarState.defaultWidth) == 118)
+    #expect(abs(frame(of: view.tiles[0]).minX - layout.frame(of: 0).minX) <= pixel)
+    #expect(abs(frame(of: view.tiles[1]).minX - layout.frame(of: 2).minX) <= pixel)
+    w.model.favoritesDropSlot = nil
+    settle(for: 0.5)
+    let two = FavoritesLayout(count: 2, width: SidebarState.defaultWidth)
+    #expect(abs(frame(of: view.tiles[1]).minX - two.frame(of: 1).minX) <= pixel)
+  }
+
+  /// A slot that adds a row makes the view taller: four favorites and a
+  /// slot are two rows.
+  @Test func aSlotThatAddsARowMakesTheViewTaller() {
+    addFavorites(4)
+    #expect(view.frame.height == 63)
+    w.model.favoritesDropSlot = 0
+    settle()
+    #expect(view.frame.height == 118)
+  }
+
+  /// In a window that shows it, the tiles slide to make room; under Reduce
+  /// Motion they're there at once.
+  @Test(arguments: [false, true])
+  func theRoomSlidesUnlessReduceMotionIsOn(reducesMotion: Bool) throws {
+    addFavorites(2)
+    let window = try #require(view.window)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    view.reducesMotion = { reducesMotion }
+    settle()
+    let tile = view.tiles[1]
+    // So slow that it's still under way when the test looks, however slow
+    // the machine; the duration is taken as the room starts to move.
+    let duration = FavoritesView.roomDuration
+    FavoritesView.roomDuration = 5
+    defer { FavoritesView.roomDuration = duration }
+    w.model.favoritesDropSlot = 1
+    settle(for: 0.02)
+    let moving = !(tile.layer?.animationKeys() ?? []).isEmpty
+    #expect(moving == !reducesMotion)
+    // Where it goes either way.
+    let layout = FavoritesLayout(count: 3, width: SidebarState.defaultWidth)
+    #expect(abs(frame(of: tile).minX - layout.frame(of: 2).minX) <= pixel)
   }
 
   /// Out of its window, the view draws no frames, so the tiles go straight
   /// to their new places rather than stopping on the way.
   @Test func tilesLeavingTheirWindowEndTheirMove() throws {
-    for index in 0..<2 { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
-    settle()
+    addFavorites(2)
     let window = try #require(view.window)
     // On screen, so the tiles move a frame at a time.
     window.orderFront(nil)
     defer { window.orderOut(nil) }
+    let superview = try #require(view.superview)
     w.model.favoritesDropSlot = 1
     RunLoop.main.run(until: .now + 0.01)
     view.removeFromSuperview()
-    defer { window.contentView?.addSubview(view) }
+    defer {
+      superview.addSubview(constrained: view)
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+        view.topAnchor.constraint(equalTo: superview.topAnchor), width,
+      ])
+    }
     view.layoutSubtreeIfNeeded()
     let layout = FavoritesLayout(count: 3, width: SidebarState.defaultWidth)
-    #expect(abs(view.tiles[1].frame.minX - layout.frame(of: 2).minX) < 0.5)
+    #expect(abs(view.tiles[1].frame.minX + FavoritesLayout.inset - layout.frame(of: 2).minX) <= pixel)
+  }
+
+  /// Favorites removed while the tiles make room: the room ends with them,
+  /// and the box shows, with no slot left in the model.
+  @Test func favoritesRemovedWhileTheRoomMoves() throws {
+    addFavorites(1)
+    let window = try #require(view.window)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    w.model.favoritesDropSlot = 0
+    settle(for: 0.02)
+    w.controller.removePin(w.model.favorites[0].pinID)
+    settle(for: 0.7)
+    #expect(view.tiles.isEmpty)
+    #expect(w.model.favoritesDropSlot == nil)
+    #expect(view.section == .dropZone(isOpen: false))
+    #expect(view.frame.height == 0)
   }
 
   @Test func aDragEndingClosesTheZoneAndTheRoom() {
@@ -144,27 +277,77 @@ struct FavoritesViewTests {
     #expect(view.section == .grid(count: 1, slot: nil))
   }
 
+  /// The room each section takes in the sidebar's column, from its content:
+  /// the box 8 pt below the URL field and 11.5 pt above the list, a row of
+  /// tiles with its insets, and nothing for a closed zone.
   @Test func theSectionTakesItsRoom() {
-    let width = SidebarState.defaultWidth
-    #expect(FavoritesView.Section.hint.stackHeight(width: width) == 113.5)
-    #expect(FavoritesView.Section.dropZone(isOpen: true).stackHeight(width: width) == 113.5)
-    #expect(FavoritesView.Section.dropZone(isOpen: false).stackHeight(width: width) == 0)
-    // Closed, the zone's opener still reaches down to the Space header.
-    #expect(FavoritesView.Section.dropZone(isOpen: false).viewHeight(width: width) == FavoritesView.openerGap)
-    #expect(!FavoritesView.Section.dropZone(isOpen: false).isShown)
-    #expect(FavoritesView.Section.none.stackHeight(width: width) == 0)
+    #expect(view.section == .hint)
+    #expect(view.frame.height == 113.5)
+    #expect(view.box?.frame.minY == FavoritesBoxView.topInset)
+    w.controller.dismissFavoritesHint()
+    settle()
+    #expect(view.section == .dropZone(isOpen: false))
+    #expect(!view.section.isShown)
+    #expect(view.frame.height == 0)
+    w.model.favoritesDropZoneOpen = true
+    settle()
+    #expect(view.frame.height == 113.5)
+    addFavorites(4)
+    #expect(view.frame.height == 63)
   }
 
-  @Test func theBoxGrowsWhenItsTextNeedsMoreLines() {
+  @Test func theBoxGrowsWhenItsTextNeedsMoreLines() throws {
     // English fits Arc's height at the default width…
-    let boxWidth = SidebarState.defaultWidth - 2 * FavoritesLayout.inset
-    #expect(FavoritesBoxView.height(width: boxWidth) == FavoritesBoxView.minimumHeight)
+    var box = try #require(view.box)
+    #expect(box.frame.height == FavoritesBoxView.minimumHeight)
     // …and narrower, where its message takes more lines, the box grows to
     // show them rather than cutting the text.
-    #expect(FavoritesBoxView.height(width: 100) > FavoritesBoxView.minimumHeight)
-    #expect(FavoritesView.Section.hint.stackHeight(width: 100 + 2 * FavoritesLayout.inset) == FavoritesBoxView.sectionHeight(width: 100))
+    width.constant = 100 + 2 * FavoritesLayout.inset
+    settle()
+    box = try #require(view.box)
+    #expect(box.frame.height > FavoritesBoxView.minimumHeight)
+    #expect(view.frame.height == FavoritesBoxView.topInset + box.frame.height + FavoritesBoxView.bottomInset)
+    let texts = box.subviews.flatMap(\.subviews).compactMap { $0 as? NSTextField }
+    #expect(texts.count == 2)
+    for text in texts {
+      let frame = text.convert(text.alignmentRect(forFrame: text.bounds), to: box)
+      #expect(frame.maxY <= box.bounds.height - FavoritesBoxView.bottomPadding + pixel)
+      #expect(frame.minX >= FavoritesBoxView.horizontalPadding - pixel)
+      #expect(frame.maxX <= box.bounds.width - FavoritesBoxView.horizontalPadding + pixel)
+      #expect(text.intrinsicContentSize.height <= frame.height + pixel)
+    }
   }
 
+  // MARK: Soundness (D12)
+
+  /// At both sidebar limits and in a window too short for them, whatever
+  /// the favorites show.
+  @Test(arguments: [0, 1, 4, 5, 9])
+  func theLayoutIsSound(count: Int) {
+    addFavorites(count)
+    for size in [NSSize(width: 164, height: 300), NSSize(width: 500, height: 300), NSSize(width: 164, height: 40)] {
+      let other = FavoritesView(model: w.model, actions: w.controller)
+      expectSoundLayout(of: other, sizes: [size])
+    }
+  }
+
+  @Test func theLayoutIsSoundWithASplitAndTheZone() {
+    w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)
+    settle()
+    expectSoundLayout(
+      of: FavoritesView(model: w.model, actions: w.controller),
+      sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
+    w.controller.removePin(w.model.favorites[0].pinID)
+    w.controller.dismissFavoritesHint()
+    w.model.favoritesDropZoneOpen = true
+    settle()
+    expectSoundLayout(
+      of: FavoritesView(model: w.model, actions: w.controller),
+      sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
+  }
+
+  /// The icons' and segments' arithmetic: the lifted image draws a split's
+  /// segments, and the tab list's rows round their icons with `onPixel`.
   @Test func iconsAndSegmentsAreRoundedFromWhereTheyAreLaidOut() {
     // A view is rounded from where it was laid out, from the window's edge,
     // half a pixel going up. Five tiles at 228 pt are 65⅓ pt wide, the third laid
@@ -183,3 +366,9 @@ struct FavoritesViewTests {
     #expect(segments.map { FavoriteTileView.onPixel($0.maxX, offset: 0, scale: 2) } == [187, 220])
   }
 }
+
+/// A container whose top is the top, as the sidebar's.
+private final class FlippedTestView: NSView {
+  override var isFlipped: Bool { true }
+}
+
