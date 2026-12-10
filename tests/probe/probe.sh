@@ -102,7 +102,13 @@ start() {
     ((ticks-- > 0)) || die "the probe didn't start in 60 s; approve any macOS prompt on screen, or see $log"
     sleep 0.2
   done
-  send "app $app" "activate" "sleep 1" "frame"
+  # Clair by the test copy's path: the installed Clair in /Applications stays
+  # registered under the same bundle ID, and XCUITest could pick it.
+  if [[ "$app" == "$clair_id" ]]; then
+    send "app-path $(test_clair)" "activate" "sleep 1" "frame"
+  else
+    send "app $app" "activate" "sleep 1" "frame"
+  fi
 }
 
 case "${1-}" in

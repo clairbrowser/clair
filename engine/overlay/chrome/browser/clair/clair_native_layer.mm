@@ -30,6 +30,7 @@
 #include "chrome/browser/clair/clair_importer.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
+#include "chrome/browser/clair/clair_onboarding.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -642,6 +643,13 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
           completionBlock));
 }
 
+// --- Onboarding (add-onboarding design D2) ---
+
+- (void)finishOnboarding {
+  CHECK([NSThread isMainThread]);
+  clair::FinishOnboarding();
+}
+
 @end
 
 namespace clair {
@@ -754,6 +762,17 @@ id<ClairWindow> CreateClairWindow(id<ClairBrowser> browser) {
   return [g_entry_point windowForBrowser:browser];
 }
 
+bool CanShowOnboarding() {
+  return g_entry_point &&
+         [g_entry_point respondsToSelector:@selector(showOnboarding)];
+}
+
+void ShowOnboarding() {
+  CHECK([NSThread isMainThread]);
+  CHECK(CanShowOnboarding());
+  [g_entry_point showOnboarding];
+}
+
 bool ShouldStayInBackground() {
   if (g_stay_in_background_until.is_null()) {
     return false;
@@ -819,6 +838,9 @@ void StartNativeLayer() {
   StartTabAutoClose();
   [g_entry_point startWithHost:g_host];
   clair::InstallNativeWindowMenus();
+  // add-onboarding D1, D2: before StartupBrowserCreator launches, which it
+  // may hold.
+  StartOnboarding();
   LOG(INFO) << "ClairUI: started from " << path;
 }
 

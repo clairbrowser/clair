@@ -5,7 +5,11 @@
 #
 #   launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
 #                   [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
-#                   [--app <path>] [url]...
+#                   [--first-run] [--app <path>] [url]...
+#
+# --first-run launches it as Chromium's first run of its profile (--force-first-run in place of --no-first-run), so
+# onboarding shows (docs/native-window.md, "Onboarding"). --keep-profile alone relaunches it until Get Started;
+# with --first-run as well, the launch is a first run again, which marks onboarding unfinished.
 #
 # --app launches a Clair already packaged under build/probe/ instead of packaging the checkout's. --keep-profile relaunches on the profile the last launch used, as a quit
 # and relaunch would, instead of a fresh one; the packaged app is reused when
@@ -23,6 +27,9 @@
 #
 # Like scripts/run-local.sh, it needs the published engine for the
 # checkout's engine key.
+#
+# For tests only: CLAIR_PROBE_PRINT_ARGUMENTS=1 prints the arguments Clair would
+# get, one per line, and exits before packaging or launching anything.
 
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
@@ -31,7 +38,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # compare.sh or resize-walk.sh, it's under their lock already.
 hold_preferences "$@"
 
-port="" app="" urls=() flags=() envs=(--env CLAIR_LAYOUT_CHECK=1) keep="" languages="en" locale="en_US" double=NO
+port="" app="" urls=() flags=() envs=(--env CLAIR_LAYOUT_CHECK=1) keep="" first_run="" languages="en" locale="en_US" double=NO
 while (($# > 0)); do
   case "$1" in
     --port) port="${2-}"; shift 2 || die "--port needs a number" ;;
@@ -47,18 +54,31 @@ while (($# > 0)); do
       languages="$2" locale="${2%%,*}"; locale="${locale//-/_}"; shift 2 ;;
     --double-strings) double=YES; shift ;;
     --keep-profile) keep=1; shift ;;
+    --first-run) first_run=1; shift ;;
     --app)
       [[ -x "${2-}/Contents/MacOS/Clair" ]] || die "--app needs a packaged Clair.app"
       app="$(cd "$2" && pwd -P)"
       # A test copy is quit by its path, so it's never one the owner runs.
       [[ "$app" == "$(cd "$work" && pwd -P)"/* ]] || die "--app takes a Clair packaged under $work"
       shift 2 ;;
-    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--app/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
+    -h | --help) sed -n '/^#   launch-clair.sh/,/^#  *\[--first-run/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
     *) urls+=("$1"); shift ;;
   esac
 done
 [[ -z "$port" || "$port" =~ ^[0-9]+$ ]] || die "--port needs a number"
 [[ " ${envs[*]} " == *" CLAIR_TEST_FEED_URL="* ]] || envs+=(--env CLAIR_TEST_FEED_URL=http://127.0.0.1:9/appcast.xml)
+
+profile="$work/profile"
+args=(--user-data-dir="$profile" --use-mock-keychain)
+if [[ -n "$first_run" ]]; then args+=(--force-first-run); else args+=(--no-first-run); fi
+args+=(--no-default-browser-check)
+[[ -n "$port" ]] && args+=(--remote-debugging-port="$port")
+((${#flags[@]} > 0)) && args+=("${flags[@]}")
+((${#urls[@]} > 0)) && args+=("${urls[@]}")
+if [[ "${CLAIR_PROBE_PRINT_ARGUMENTS-}" == 1 ]]; then
+  printf '%s\n' "${args[@]}"
+  exit 0
+fi
 
 mkdir -p "$work"
 build_tools
@@ -78,12 +98,7 @@ echo "$app" >"$work/clair-app"
 "$lsregister" -f "$app"
 unregister_other_clairs "$app"
 
-profile="$work/profile"
 [[ -n "$keep" ]] || rm -rf "$profile"
-args=(--user-data-dir="$profile" --use-mock-keychain --no-first-run --no-default-browser-check)
-[[ -n "$port" ]] && args+=(--remote-debugging-port="$port")
-((${#flags[@]} > 0)) && args+=("${flags[@]}")
-((${#urls[@]} > 0)) && args+=("${urls[@]}")
 
 # The language, the region and doubled strings are Clair's preferences for
 # this launch, not arguments, which Chromium would open as tabs

@@ -11,7 +11,7 @@
 # to, as a DMG, which needs dmgbuild, and makes the test appcasts.
 # test starts the local web server and runs the tests, retrying a failed test
 # once. It writes the failing tests to <dir>/failures.txt, and the logs to
-# <dir>/logs. It runs Clair with its layout check on (CLAIR_LAYOUT_CHECK), and
+# <dir>/logs, with the crash reports macOS wrote for Clair meanwhile. It runs Clair with its layout check on (CLAIR_LAYOUT_CHECK), and
 # fails the run when Clair logged a layout fault while the tests drove it:
 # AppKit's report of constraints that can't all hold, or another of its layout
 # errors, or the layout check's report of an ambiguous layout, and also when
@@ -201,6 +201,10 @@ run_tests() {
   log show --last 2h --style compact --info \
     --predicate 'subsystem == "com.clairbrowser.clair" OR subsystem == "org.sparkle-project.Sparkle"' \
     >"$dir/logs/updates.log" 2>/dev/null || true
+  # The crash reports macOS wrote for Clair and its helpers while the tests
+  # ran: a crash otherwise leaves only XCTest's "crashed in main".
+  find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'Clair*' -newer "$pid_file" \
+    -exec cp {} "$dir/logs/" \; 2>/dev/null || true
 
   if ! check_layout "$started" "$dir/logs/layout.log"; then
     echo "==> Clair logged layout faults while the tests ran, or they couldn't be read; see logs/layout.log:" >&2

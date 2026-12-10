@@ -9000,7 +9000,7 @@
       }
     },
     "Continue" : {
-      "comment" : "Button in the import dialog. Goes to the next step.\nImport dialog, first step: the button that goes on to the browser's details.",
+      "comment" : "Button in the import dialog. Goes to the next step.\nImport dialog, first step: the button that goes on to the browser's details.\nOnboarding, import screen: the button under the import's summary that goes on to the next screen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14271,6 +14271,9 @@
         }
       }
     },
+    "Get Started" : {
+      "comment" : "Onboarding, last screen: the button that finishes onboarding and opens Clair's first window."
+    },
     "Go back" : {
       "comment" : "Tooltip of the sidebar's back button.\nTooltip of the toolbar's back button. Goes to the previous page in the tab's history.",
       "localizations" : {
@@ -18823,6 +18826,9 @@
           }
         }
       }
+    },
+    "Next" : {
+      "comment" : "Onboarding, welcome screen: the button that goes on to importing from another browser."
     },
     "Next Space" : {
       "comment" : "Spaces menu item. Shows the next Space in the window.",
@@ -26222,6 +26228,9 @@
         }
       }
     },
+    "Skip" : {
+      "comment" : "Onboarding, import screen: the button that goes on without importing anything."
+    },
     "Something went wrong while showing this page." : {
       "comment" : "Message shown in place of a page that crashed, below its title.",
       "localizations" : {
@@ -29234,6 +29243,12 @@
         }
       }
     },
+    "Welcome" : {
+      "comment" : "Onboarding: the greeting that stands alone on Clair's first screen, below its icon. It shows in each language in turn, so write it as your language greets a new user, with no punctuation."
+    },
+    "Welcome to Clair" : {
+      "comment" : "Onboarding: the window's title, which isn't shown but VoiceOver reads."
+    },
     "What are you organizing?" : {
       "comment" : "Placeholder of the New Folder dialog's name field.",
       "localizations" : {
@@ -29464,6 +29479,12 @@
           }
         }
       }
+    },
+    "Where do you want the location bar?" : {
+      "comment" : "Onboarding, last screen: its title, above the choice between a toolbar and the sidebar."
+    },
+    "You can change this later in Settings." : {
+      "comment" : "Onboarding, last screen: the message under its title."
     },
     "You may lose unsaved work in your tabs." : {
       "comment" : "Message of the dialog Cmd+Q shows while Settings › Warn before quitting is on.",

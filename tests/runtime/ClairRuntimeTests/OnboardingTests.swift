@@ -1,0 +1,207 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import Foundation
+import XCTest
+
+extension Browser {
+  /// Onboarding's window (add-onboarding design D7).
+  var onboardingWindow: XCUIElement {
+    ui.windows.matching(identifier: "clair.onboarding").firstMatch
+  }
+
+  func onboardingElement(_ identifier: String) -> XCUIElement {
+    onboardingWindow.descendants(matching: .any).matching(identifier: identifier).firstMatch
+  }
+
+  /// The title of onboarding's import or location bar screen.
+  var onboardingTitle: String? {
+    let title = onboardingElement("clair.onboarding.title")
+    return title.exists ? (title.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? title.label : nil
+  }
+
+  /// Waits for onboarding's window to show.
+  func waitForOnboarding(seconds: TimeInterval = 60) throws {
+    try require(onboardingWindow.waitForExistence(timeout: seconds), "Onboarding didn't show")
+  }
+
+  /// Clicks the onboarding button with `identifier`.
+  func clickOnboarding(_ identifier: String) throws {
+    let button = onboardingElement(identifier)
+    try require(button.waitForExistence(timeout: 15), "Onboarding has no \(identifier)")
+    button.click()
+  }
+
+  /// Next, Skip, the location bar choice and Get Started, then waits for the
+  /// first browser window's page.
+  func finishOnboarding(sidebar: Bool = false) async throws {
+    try waitForOnboarding()
+    try clickOnboarding("clair.onboarding.next")
+    try clickOnboarding("clair.onboarding.skip")
+    try clickOnboarding(sidebar ? "clair.locationBar.sidebar" : "clair.locationBar.toolbar")
+    try clickOnboarding("clair.onboarding.getStarted")
+    let opened = await Harness.wait(for: 60) { try await !self.pageTargets().isEmpty }
+    try require(opened, "Get Started opened no browser window")
+  }
+
+  /// Whether no browser window or tab opens within `seconds`.
+  func opensNoPage(within seconds: Duration = .seconds(3)) async throws -> Bool {
+    try await Task.sleep(for: seconds)
+    return try await pageTargets().isEmpty
+  }
+}
+
+/// Onboarding on a first run (add-onboarding tasks 5.2 and 5.3): it shows
+/// instead of a browser window, holds windows back until Get Started, shows
+/// again after a quit until then, and keeps an import's Today tabs for the
+/// first window.
+@MainActor
+final class OnboardingTests: NativeWindowTestCase {
+  var home: ImportHome!
+
+  override func setUp() async throws {
+    // An import, and relaunches.
+    executionTimeAllowance = 600
+    try await super.setUp()
+    home = try ImportHome(baseURL: fixture.baseURL)
+  }
+
+  override func tearDown() async throws {
+    home?.remove()
+    try await super.tearDown()
+  }
+
+  /// A first run: onboarding, and no browser window.
+  private func startFirstRun() async throws -> Browser {
+    let browser = try await startBrowser(
+      arguments: ["--force-first-run"], environment: home.environment, waitsForPage: false)
+    try browser.waitForOnboarding()
+    return browser
+  }
+
+  /// The same data folder again, without --force-first-run.
+  private func relaunch(_ browser: Browser, waitsForPage: Bool) async throws {
+    try await browser.quit()
+    try await browser.start(environment: home.environment, waitsForPage: waitsForPage)
+  }
+
+  func testOnboardingHoldsBrowserWindowsBack() async throws {
+    let browser = try await startFirstRun()
+    XCTAssertTrue(browser.onboardingElement("clair.onboarding.welcome").exists, "The welcome word doesn't show")
+    XCTAssertFalse(browser.nativeWindow.exists, "A browser window shows beside onboarding")
+    let noStartupPage = try await browser.opensNoPage(within: .seconds(1))
+    XCTAssertTrue(noStartupPage, "A first run opened a page")
+
+    // Cmd+N, and File › New Window disabled.
+    browser.ui.activate()
+    browser.ui.typeKey("n", modifierFlags: .command)
+    let noNewWindow = try await browser.opensNoPage()
+    XCTAssertTrue(noNewWindow, "Cmd+N opened a window during onboarding")
+    let file = browser.ui.menuBars.menuBarItems["File"]
+    if file.waitForExistence(timeout: 10) {
+      file.click()
+      let newWindow = browser.ui.menuBars.menuItems["New Window"]
+      XCTAssertTrue(newWindow.waitForExistence(timeout: 10), "The File menu has no New Window")
+      XCTAssertFalse(newWindow.isEnabled, "New Window is enabled during onboarding")
+      browser.ui.typeKey(.escape, modifierFlags: [])
+    }
+
+    // Reopening the app, as a Dock click does, brings onboarding forward.
+    _ = try Harness.run("/usr/bin/open", ["-a", browser.appPath.path])
+    let noReopenWindow = try await browser.opensNoPage()
+    XCTAssertTrue(noReopenWindow, "Reopening the app opened a window during onboarding")
+    XCTAssertTrue(browser.onboardingWindow.exists, "Reopening the app closed onboarding")
+
+    // A link from another app opens nothing, and onboarding stays (D4).
+    try await browser.openFromAnotherApp(page)
+    let noLinkWindow = try await browser.opensNoPage()
+    XCTAssertTrue(noLinkWindow, "A link from another app opened a window during onboarding")
+    XCTAssertTrue(browser.onboardingWindow.exists, "A link from another app closed onboarding")
+    XCTAssertTrue(try browser.runningProcessID() != nil, "Clair quit")
+  }
+
+  func testQuittingOnTheImportScreenShowsOnboardingAgain() async throws {
+    let browser = try await startFirstRun()
+    try browser.clickOnboarding("clair.onboarding.next")
+    let importShows = await Harness.wait(for: 15) { browser.onboardingTitle == "Import from your old browser" }
+    try require(importShows, "Next didn't show the import: \(browser.onboardingTitle ?? "no title")")
+
+    try await relaunch(browser, waitsForPage: false)
+    try browser.waitForOnboarding()
+    XCTAssertTrue(
+      browser.onboardingElement("clair.onboarding.welcome").exists, "Onboarding didn't start from the welcome screen")
+    let noPage = try await browser.opensNoPage()
+    XCTAssertTrue(noPage, "A browser window opened beside onboarding after the relaunch")
+  }
+
+  func testGetStartedWithSidebarOpensAWindowWithoutAToolbar() async throws {
+    let browser = try await startFirstRun()
+    try await browser.finishOnboarding(sidebar: true)
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
+    XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding's window stayed open")
+    XCTAssertFalse(browser.element("clair.toolbar").exists, "The window shows a toolbar with Sidebar chosen")
+
+    try await relaunch(browser, waitsForPage: true)
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "The relaunch showed no browser window")
+    XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding showed again after Get Started")
+  }
+
+  // MARK: An import in onboarding (task 5.3)
+
+  private static let todayPages = ["wiki/Africa", "wiki/Asia", "wiki/Dog", "news.ycombinator.com", "weather.com"]
+
+  /// Arc's import on onboarding's import screen, up to its summary's counts.
+  private func importArc(_ browser: Browser) async throws -> String {
+    try browser.clickOnboarding("clair.onboarding.next")
+    let card = browser.onboardingElement("clair.importSource.arc")
+    try require(card.waitForExistence(timeout: 15), "The import screen has no Arc card")
+    card.click()
+    try browser.clickOnboarding("clair.dialogDefault")
+    let details = await Harness.wait(for: 15) { browser.onboardingTitle == "Import from Arc" }
+    try require(details, "Continue didn't show Arc's step: \(browser.onboardingTitle ?? "no title")")
+    if browser.onboardingElement("clair.dialogDefault").label == "Continue" {
+      try browser.clickOnboarding("clair.dialogDefault")
+      let extensions = await Harness.wait(for: 15) { browser.onboardingTitle == "Import your extensions" }
+      try require(extensions, "Continue didn't show the extensions: \(browser.onboardingTitle ?? "no title")")
+    }
+    try browser.clickOnboarding("clair.dialogDefault")
+    let done = await Harness.wait(for: 240) { browser.onboardingTitle == "Import Complete" }
+    try require(done, "The import didn't finish: \(browser.onboardingTitle ?? "no title")")
+    return browser.onboardingWindow.descendants(matching: .any).matching(identifier: "clair.importCount")
+      .allElementsBoundByIndex.map { ($0.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? $0.label }
+      .joined(separator: "\n")
+  }
+
+  private func expectTodayTabs(_ browser: Browser) async throws {
+    let shown = await Harness.wait(for: 30) {
+      let urls = try await browser.pageTargets().map(\.url)
+      return Self.todayPages.allSatisfy { page in urls.contains { $0.contains(page) } }
+    }
+    let urls = try await browser.pageTargets().map(\.url)
+    XCTAssertTrue(shown, "The first window doesn't have Arc's Today tabs: \(urls)")
+  }
+
+  func testAnImportsTodayTabsOpenInTheFirstWindow() async throws {
+    try home.addArc()
+    let browser = try await startFirstRun()
+    let counts = try await importArc(browser)
+    XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
+    try browser.clickOnboarding("clair.onboarding.continue")
+    try browser.clickOnboarding("clair.onboarding.getStarted")
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
+    try await expectTodayTabs(browser)
+  }
+
+  func testTodayTabsKeptAcrossAQuitBeforeGetStarted() async throws {
+    try home.addArc()
+    let browser = try await startFirstRun()
+    let counts = try await importArc(browser)
+    XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
+
+    try await relaunch(browser, waitsForPage: false)
+    try await browser.finishOnboarding()
+    try await expectTodayTabs(browser)
+  }
+}

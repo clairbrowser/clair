@@ -41,27 +41,67 @@ Local State is one file for the whole data folder, beside the profile folders, s
 
 ### D2. The engine holds the startup window back and tells `ClairUI`
 
-A new hook patch, `onboarding.patch`, asks `clair::OnboardingHoldsWindows()` where `StartupBrowserCreator` checks `--no-startup-window`, so a launch with onboarding unfinished is a silent launch: the profile loads and no window opens. Once the startup profile is ready, the overlay calls a new entry point method, `+showOnboarding`, on `ClairUIEntryPoint`, and `ClairUI` shows the window. Chromium checks `respondsToSelector:` first, as it does for `textFor:name:`; an older `ClairUI` that lacks the method gets its window opened as before, with the preference cleared.
+A new hook patch, `onboarding.patch`, holds the launch in `StartupBrowserCreator::LaunchBrowser` (`chrome/browser/ui/startup/startup_browser_creator.cc`), the one function every launch that opens a normal browser window goes through: the first process's startup (`ProcessCmdLineImpl` → `LaunchBrowserForLastProfiles`, or `ProcessLastOpenedProfiles` once per last-opened profile), a second launch handed over by the process singleton (`ProcessCommandLineAlreadyRunning`) and `AppController`'s `LaunchBrowserStartup`. Its window-opening branch, `if (!IsSilentLaunchEnabled(command_line, profile))`, also asks `clair::HoldsStartupLaunch(…)` with the call's arguments. Chromium holds a launch at the same branch for its own first run flow (`FirstRunService::OpenFirstRunIfNeeded`, then `OpenNewWindowForFirstRun`, which calls `LaunchBrowser` again), and the hold copies that pattern. While onboarding is unfinished, the overlay keeps the arguments (the command line, a weak pointer to the profile, the folder, whether it's the process's startup and Chromium's first run) and answers yes. The branch is skipped and the launch ends as a silent one: the profile is loaded and no window is open. `ProfileLaunchObserver::AddLaunched` still runs after the branch.
+
+The places where `StartupBrowserCreator` checks `--no-startup-window` (`IsSilentLaunchEnabled`, `ShouldLoadProfileWithoutWindow` and `ProcessCmdLineImpl`) are left alone. They decide that a launch opens no window at all, which is a "launch that opens no browser window" in this design's terms, and the hold comes after them. `--app`, `--app-id` and `--headless` return from `ProcessCmdLineImpl` before `LaunchBrowser`, and a hidden login item launches with `--no-startup-window`, so none of them is held.
+
+When it first holds a launch, the overlay posts a task that calls a new entry point method, `+showOnboarding`, on `ClairUIEntryPoint`, and `ClairUI` shows the window. The profile `LaunchBrowser` was given is already loaded: `CreateInitialProfile` loads the startup profile before `StartupBrowserCreator::Start`. If the native layer isn't running, or its `ClairUI` lacks `+showOnboarding`, the overlay clears the preference and holds nothing.
+
+The preference is set in `clair::StartNativeLayer`, which runs once the main menu is built. `first_run::IsChromeFirstRun()` is decided and cached earlier, in `PreCreateThreadsImpl`, and stays true for the whole process even after the `First Run` file is written. Chromium checks `respondsToSelector:` first, as it does for `textFor:name:`; an older `ClairUI` that lacks the method gets its window opened as before, with the preference cleared.
 
 The hold applies only to a launch that would open a normal browser window. A launch with `--app`, `--app-id`, `--no-startup-window` or `--headless` leaves the preference as it is and shows no onboarding; the next normal launch does.
 
-Get Started calls a new host method, `-finishOnboarding`. The overlay clears the preference and opens the first window by running the startup launch it held back, so session and startup preferences apply as on any launch.
+Get Started calls a new host method, `-finishOnboarding`. The overlay clears the preference and opens the first window by running each launch it held again, through a new `StartupBrowserCreator` and `LaunchBrowser` with the kept arguments, as `OpenNewWindowForFirstRun` does. It keeps "process startup", which `StartupBrowserCreatorImpl::DetermineBrowserOpenBehavior` needs in order to restore the last session synchronously, so session and startup preferences apply as on any launch. A held launch whose profile has gone is dropped. If none is left, the overlay opens a window for the last used profile.
 
 `native/ClairHost.h` gains exactly these two: `+showOnboarding` on the entry point and `-finishOnboarding` on the host.
 
 ### D3. No browser window while unfinished, refused at creation
 
-The same patch asks `clair::OnboardingHoldsWindows()` in `GetBrowserWindowCreationStatusForProfile`, which then answers that the window can't be created. That is one place for every way to ask: New Window, New Incognito Window, the History and Bookmarks menus, Help's links, About's links, the Dock menu, a link from another app, AppleScript and extensions.
+The same patch asks `clair::OnboardingHoldsWindows()` in `GetBrowserWindowCreationStatusForProfile` (`chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc`), which then answers `kErrorProfileUnsuitable`. No caller tells the error values apart; each one compares with `kOk`, so an existing value works and a new one would add nothing. That is one place for every way to ask: New Window, New Incognito Window, the History and Bookmarks menus, Help's links, About's links, the Dock menu, a link from another app, AppleScript and extensions. `OnboardingHoldsWindows()` is true only from the first held launch until `-finishOnboarding`. A launch that shows no onboarding (D2) refuses nothing, so an `--app` window opens while onboarding is unfinished.
 
-A refused creation must be harmless to its caller. The implementation reads each caller of the creation status in the engine's source and, where one assumes success, has the overlay stop the request earlier. `ClairUI` also disables its own commands and Chromium's window-opening menu items while onboarding shows (D8), so the refusal is the safety net, not what the user meets.
+A refused creation must be harmless to its caller. `Browser::Create` and `CreateBrowserWindow` `CHECK` that the status is `kOk`, so a caller that creates a browser without asking first would crash. These are the callers that ask, and what a refusal does there (Chromium 157 on macOS; ChromeOS, Windows, Linux and test files are left out):
 
-A Dock click reaches `applicationShouldHandleReopen:hasVisibleWindows:`. The patch has it ask the overlay first, which brings the onboarding window forward through `+showOnboarding` and answers that it's handled.
+| Caller | On a refusal |
+|---|---|
+| `AppController`'s `OnProfileLoaded` (`app_controller_mac.mm`), behind `RunInLastProfileSafely` and `RunInProfileSafely` | Runs its callback with no profile. With no window, every `commandDispatch:` command does nothing: New Window, New Incognito Window, Open File, Settings, About, History, Downloads, Extensions, Help, Bookmark Manager, Clear Browsing Data and Import. So do the Dock menu's `commandFromDock:`, links from other apps once startup is done (`OpenStartupTabsInBrowser`) and `-[ClairHost openURL:]`. |
+| `applicationShouldTerminate:` (`app_controller_mac.mm`) | Leaves the profile out of the downloads-in-progress count. Quitting doesn't warn about the import's extension downloads and opens no window to show them. |
+| `chrome::OpenEmptyWindow` (`browser_commands.cc`) | Returns null. |
+| `ScopedTabbedBrowserDisplayer` | Leaves its browser null. |
+| `Navigate()`'s `GetOrCreateBrowser`, and its `NEW_POPUP` and `NEW_WINDOW` cases (`browser_navigator.cc`) | Return no browser, and `NavigateImpl` returns null. |
+| `OmniboxEverywhereService::OpenUrlWithInPlaceWindow` | Opens nothing. |
+| `WebAppLaunchProcess::Run`, `NavigationCapturingProcess`, `LaunchWebApp` (`web_app_launch_utils.cc`) | Return null, or leave the navigation alone. |
+| `OpenApplicationTab` and `OpenApplicationWindow` (`application_launch.cc`) | Return null. |
+| AppleScript's `-[WindowAppleScript initWithProfile:]` | Returns nil. |
+| `AuthenticatorRequestWindow`, `AuthSessionRequest` (`auth_session_request.mm`), `WebAuthFlow::DisplayAuthPageInPopupWindow` | Show no popup, and fail. |
+| `ChromeWebContentsHandler`'s `OpenURLFromTab`, `AddNewContents` and `RunFileChooser` | Open nothing, or cancel. |
+| `StartupBrowserCreatorImpl::OpenTabsInBrowser` | Returns null. It isn't reached while a launch is held (D2). |
+| The captive portal login (`chrome_security_blocking_page_factory.cc`) | Opens no window. |
+| Extensions: `OpenTabHelper`, `ChromeExtensionHostDelegate::CreateTab`, `windows.create`, `tabs.create`, `runtime.openOptionsPage` | Open nothing. The API calls fail with `kBrowserWindowNotAllowed`. |
+| `DevToolsWindow::CreateDevToolsBrowser`, `AppShimManager::OpenAppURLInBrowserWindow` | Open nothing. |
+
+These paths create a browser without asking and can be reached with no window open, so the request is stopped earlier:
+
+| Path | Stop |
+|---|---|
+| Startup and second launches reach `SessionRestore` through `StartupBrowserCreatorImpl::Launch`, and `SessionRestore` creates browsers without asking (`session_restore.cc`). | The hold in `LaunchBrowser` (D2): no launch gets that far while onboarding shows. |
+| A link from another app, from Handoff or at startup that a link rule routes: `openStartupTabsReplacingNTP:` → `clair::RouteLinksFromOtherApps` → `ClairWindowGroup::OpenInSpace`, whose no-window branch calls `CreateBrowserWindow`. `-[ClairHost openURL:inProfile:]` and `HandOverToLastSpace` reach the same branch. | Overlay: `OpenInSpace`'s no-window branch and `ClairWindowGroup::EnsureMember` ask for the status first, and give up as they do for a profile that can't load. |
+| The Bookmarks menu: `openBookmarkMenuItem:` → `DoOpenBookmark` (`bookmark_menu_cocoa_controller.mm`), and `BookmarkRestorer`. They call `CreateBrowserWindow` when there is no tabbed browser. | Patch: `DoOpenBookmark` returns when the status isn't `kOk`. |
+| The History menu's recently closed items, and Reopen Closed Tab with no window: `TabRestorer::RestoreByID` (`app_controller_mac.mm`) → `TabRestoreService::RestoreEntryById` → `BrowserLiveTabContext::Create`, which creates a browser. | Patch: `RestoreByID` returns when the status isn't `kOk`. |
+| A Dock click: `applicationShouldHandleReopen:hasVisibleWindows:` finds no browser window and goes on to `AttemptSessionRestore` or `CreateBrowser`, behind `RunInLastProfileSafely`. The refusal stops it there, but the method's once-only restore is used up. | Patch: the method asks `clair::HandleReopenForOnboarding()` first (below). |
+
+These paths are left as they are, because nothing in Clair reaches them with no window open: `ExtensionInstallUIDesktop::OnInstallSuccess` (the importer installs with `skip_post_install_ui`), a `.crx` download with no page (`download_crx_util.cc`), `BackgroundModeManager`'s status icon menu (Clair shows no status icon), `ShowSingletonTab(Profile*)`, and `BrowserCloseManager`'s downloads page, which needs a window that is closing.
+
+`ClairUI` also disables its own commands and Chromium's window-opening menu items while onboarding shows (D8). The refusal is the safety net, not what the user meets.
+
+A Dock click reaches `applicationShouldHandleReopen:hasVisibleWindows:`. The patch has it call `clair::HandleReopenForOnboarding()` first. While onboarding shows, that call brings the onboarding window forward through `+showOnboarding` and reports the click as handled, and the method returns `NO`.
 
 *Alternatives.* **A hidden browser window** made at startup and shown on Get Started would let the importer write Today tabs unchanged. But Chromium shows and activates windows from many places (a tab activation, a link opening, session restore), and each would reveal it; "the window exists but must not show" can't be enforced at one point. **Letting windows open beside onboarding** needs no refusal, but then onboarding isn't the first thing a new user has to finish. **Disabling menu items only** leaves the Dock menu, AppleScript and Help's links.
 
 ### D4. Links from other apps get no handling of their own
 
 A link another app sends while onboarding shows asks for a browser window as any other request does, and D3 refuses it: nothing opens, and nothing is kept for later. The author decided onboarding doesn't have to handle them. The only work is D3's: the refusal must be harmless on this path too.
+
+The path starts at `-[AppController application:openURLs:]` → `openStartupTabsReplacingNTP:`. Until `applicationDidFinishLaunching:` has run, that method queues the links, then opens them through itself at the end of `applicationDidFinishLaunching:`. A link that a link rule matches goes to `clair::RouteLinksFromOtherApps` → `ClairWindowGroup::OpenInSpace`, whose no-window branch D3 stops. The rest go to `OpenStartupTabsInBrowser` → `RunInLastProfileSafely` → `OnProfileLoaded`, where D3's refusal leaves no profile, so `OpenStartupTabsInBrowserWithProfile` isn't called. Handoff (`application:continueUserActivity:`) takes the same path.
 
 ### D5. Today tabs wait in Local State
 
@@ -89,7 +129,7 @@ Onboarding only goes forward, so one `ImportFlow` is made when Next shows the im
 
 `OnboardingWindowController` owns an `NSWindow` holding an `NSHostingController`, as `AboutWindowController` does: style mask `.titled` and `.fullSizeContentView` only (so no close, minimise or zoom button), a transparent title bar, not resizable, centred, movable by its background, 640 × 520 pt. It is not a browser window, so `BrowserWindowController.main` and the window list ignore it.
 
-`OnboardingModel` (`@Observable`) holds the screen: `.welcome`, `.importing(ImportFlow)` or `.locationBar`. `OnboardingView` draws it. The button row is `ClairDialog`'s row view, so Skip, Back and the default button look and sit as a stepped dialog's (`dialogs`, "Stepped dialogs"), with Esc and Return shown beside their buttons. Screens crossfade; with Reduce Motion they switch.
+`OnboardingModel` (`@Observable`) holds the screen: `.welcome`, `.importing(ImportFlow)` or `.locationBar`. `OnboardingView` draws it. The button row is `ClairDialog`'s row view, so Skip, Back and the default button look and sit as a stepped dialog's (`dialogs`, "Stepped dialogs"), with Esc and Return shown beside their buttons. The welcome screen's Next is the exception: it stands alone in the middle of its row, under the icon and the word. Screens crossfade; with Reduce Motion they switch.
 
 The location bar screen shows `LocationBarPicker` bound to `ToolbarPreference`, about twice Settings' size. The first browser window reads the preference when Get Started makes it.
 
