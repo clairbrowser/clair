@@ -602,7 +602,7 @@ private struct CardStack: Layout {
 }
 
 /// A row button with its key after its title, as in Arc.
-private struct ClairDialogButtonView: View {
+struct ClairDialogButtonView: View {
   let button: ClairDialogButton
   /// The page's leading button or a stepped dialog's Back: no key, no
   /// shortcut, styled as Cancel.

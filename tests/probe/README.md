@@ -45,7 +45,7 @@ tests/probe/serve.sh stop
 
 - `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
   [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
-  [--app <path>] [url]...`
+  [--first-run] [--app <path>] [url]...`
   packages the checkout's ClairUI into `build/probe/clair/` and launches it
   with a fresh throwaway profile and the mock keychain, then prints its
   windows. It runs in English with the United States region, whatever the
@@ -68,6 +68,13 @@ tests/probe/serve.sh stop
   and install it over the test copy as the copy quits. Launching again
   quits the previous test copy, and the probe stops with it: start the probe
   again.
+  `--first-run` launches it as Chromium's first run of its profile, passing
+  `--force-first-run` in place of `--no-first-run`, so onboarding shows
+  instead of a browser window ([`docs/native-window.md`](../../docs/native-window.md),
+  "Onboarding"). Relaunch with `--keep-profile` alone to see it again until
+  Get Started. With `--first-run` as well, the launch is a first run again,
+  which marks onboarding unfinished even after Get Started.
+  `launch-clair.test.sh` checks the arguments each option gives Clair.
   `--app <path>` launches an already packaged Clair, and several URLs open as
   that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches
@@ -105,6 +112,7 @@ Coordinates are in points from the top-left corner of the app's main window
 | Command | Does |
 |---|---|
 | `app <bundle id>` | attach to another app (start it first) |
+| `app-path <path>` | attach to the app at that path, as `probe.sh start` does for the test copy of Clair, since an installed Clair shares its bundle ID |
 | `activate` | bring the app forward; this may switch Spaces |
 | `click x y [mods]` | click, holding `shift`, `cmd`, `opt`, `ctrl` (comma-separated) |
 | `rclick x y`, `hover x y` | right-click, move the pointer |

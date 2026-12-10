@@ -207,7 +207,7 @@ jobs:
             --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
             scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
             scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
-            .claude/skills/clair-review/*.test.sh engine/steps/*.test.sh
+            .claude/skills/clair-review/*.test.sh engine/steps/*.test.sh tests/probe/*.test.sh
 
   # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only

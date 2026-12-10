@@ -29,6 +29,14 @@ bool IsNativeLayerRunning();
 // shows and the quit must stop.
 bool MaybeConfirmKeyboardQuit();
 
+// add-onboarding D2: whether ClairUI runs and can show onboarding
+// (+showOnboarding).
+bool CanShowOnboarding();
+
+// Asks ClairUI to show onboarding's window, or bring it forward. Only valid
+// while CanShowOnboarding().
+void ShowOnboarding();
+
 // Whether Clair was relaunched while another app was active and should stay
 // behind it. Holds until the user brings Clair forward, or for a minute after
 // start-up, by which time the restored windows are showing.

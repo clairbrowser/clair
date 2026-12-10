@@ -29,13 +29,14 @@ class RuntimeTestCase: XCTestCase {
 
   func startBrowser(
     defaultDataDirectory: Bool = false, feed: String? = nil, idleSeconds: Int = 3600,
-    arguments: [String] = [], searchSuggestions: Bool = false, environment: [String: String] = [:]
+    arguments: [String] = [], searchSuggestions: Bool = false, environment: [String: String] = [:],
+    waitsForPage: Bool = true
   ) async throws -> Browser {
     let browser = try Browser(defaultDataDirectory: defaultDataDirectory)
     self.browser = browser
     try await browser.start(
       feed: feed, idleSeconds: idleSeconds, arguments: arguments, searchSuggestions: searchSuggestions,
-      environment: environment)
+      environment: environment, waitsForPage: waitsForPage)
     return browser
   }
 
@@ -58,8 +59,10 @@ final class AppTests: RuntimeTestCase {
   /// page: a first run doesn't open it, and its URL doesn't load
   /// (no-first-run-page.patch).
   func testLaunchWithoutTheFirstRunPage() async throws {
-    // Overrides the harness's --no-first-run.
-    let browser = try await startBrowser(arguments: ["--force-first-run"])
+    // Overrides the harness's --no-first-run. A first run shows onboarding,
+    // and the first window opens on Get Started (add-onboarding).
+    let browser = try await startBrowser(arguments: ["--force-first-run"], waitsForPage: false)
+    try await browser.finishOnboarding()
     XCTAssertTrue(
       browser.ui.menuBars.menuBarItems["View"].waitForExistence(timeout: 30), "Clair shows no menu bar")
     // Chromium opens its first run tabs with the first window.

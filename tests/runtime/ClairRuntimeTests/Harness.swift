@@ -204,10 +204,12 @@ final class Browser {
   /// Starts Clair and waits until it answers over DevTools. Unless
   /// `searchSuggestions` is set, a profile Clair hasn't created yet starts
   /// with search suggestions off, so the command bar's rows don't depend on
-  /// Google (restore-google-search, task 3.1).
+  /// Google (restore-google-search, task 3.1). Unless `waitsForPage` is
+  /// false, it also waits for a page, which a launch that shows onboarding
+  /// has none of (add-onboarding).
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
-    searchSuggestions: Bool = false, environment: [String: String] = [:]
+    searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true
   ) async throws {
     if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
       try FileManager.default.createDirectory(
@@ -232,6 +234,7 @@ final class Browser {
     ui.launch()
     let answered = await Harness.wait(for: 120) {
       _ = try await self.devToolsPort()
+      guard waitsForPage else { return true }
       return try await !self.pageTargets().isEmpty
     }
     try require(answered, "Clair didn't answer over DevTools within two minutes")
