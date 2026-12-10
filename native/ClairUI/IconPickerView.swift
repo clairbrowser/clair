@@ -13,18 +13,12 @@ import AppKit
 final class IconPickerView: NSView, NSTextFieldDelegate {
   /// The icon it shows, or nil for none.
   var icon: String? {
-    didSet {
-      label.stringValue = icon ?? ""
-      needsLayout = true
-    }
+    didSet { label.stringValue = icon ?? "" }
   }
 
   /// The point size of the emoji.
   var size: CGFloat = 18 {
-    didSet {
-      label.font = .systemFont(ofSize: size)
-      needsLayout = true
-    }
+    didSet { label.font = .systemFont(ofSize: size) }
   }
 
   /// The picker chose an emoji, different from `icon`, or Delete removed it.
@@ -56,13 +50,26 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
     input.alignment = .center
     input.delegate = self
     input.setAccessibilityElement(false)
-    addSubview(input)
+    addSubview(constrained: input)
 
     label.font = .systemFont(ofSize: size)
     label.alignment = .center
     label.lineBreakMode = .byClipping
     label.setAccessibilityElement(false)
-    addSubview(label)
+    addSubview(constrained: label)
+    // The field across the view and the icon in its middle, by their
+    // alignment rectangles; neither widens the view, which its container
+    // sizes (adopt-idiomatic-appkit-window D6).
+    for view in [input, label] {
+      view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+      view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+    }
+    NSLayoutConstraint.activate([
+      input.leadingAnchor.constraint(equalTo: leadingAnchor), input.trailingAnchor.constraint(equalTo: trailingAnchor),
+      input.centerYAnchor.constraint(equalTo: centerYAnchor),
+      label.centerXAnchor.constraint(equalTo: centerXAnchor), label.centerYAnchor.constraint(equalTo: centerYAnchor),
+      label.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
+    ])
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
     setAccessibilityLabel(
@@ -82,33 +89,6 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
 
   override func hitTest(_ point: NSPoint) -> NSView? {
     nil
-  }
-
-  /// The field across the view and the icon in its middle, laid out by hand:
-  /// constraints would turn on Auto Layout for the whole window, where a view
-  /// moved twice in one pass asks for another.
-  override func layout() {
-    super.layout()
-    // By their alignment rectangles, as constraints placed them: a text
-    // field's frame reaches past its text.
-    let inputHeight = input.intrinsicContentSize.height
-    input.frame = backingAlignedRect(
-      input.frame(
-        forAlignmentRect: NSRect(
-          x: 0, y: (bounds.height - inputHeight) / 2, width: bounds.width, height: inputHeight)),
-      options: .alignAllEdgesNearest)
-    let size = label.intrinsicContentSize
-    label.frame = backingAlignedRect(
-      label.frame(
-        forAlignmentRect: NSRect(
-          x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width,
-          height: size.height)),
-      options: .alignAllEdgesNearest)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   /// Starts an edit: focuses the invisible field and opens the emoji picker,

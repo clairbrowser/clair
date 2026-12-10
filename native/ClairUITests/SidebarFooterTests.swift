@@ -8,17 +8,6 @@ import Testing
 
 @testable import ClairUI
 
-/// The Space switcher's width: its items at 36 pt, narrowing to 14 pt each
-/// in a smaller room, with the New Space form's dot always 36 pt.
-struct SpaceSwitcherWidthTests {
-  @Test func theNewSpaceDotKeepsItsWidth() {
-    #expect(SpaceSwitcherView.width(items: 1, dot: true, in: 144) == 70)
-    let least: CGFloat = 9 * 14 + 36 - 9 * 2
-    #expect(SpaceSwitcherView.width(items: 9, dot: true, in: 100) == least)
-    #expect(SpaceSwitcherView.width(items: 2, dot: false, in: .greatestFiniteMagnitude) == 70)
-  }
-}
-
 /// The footer's views in a window, with the window's model, laid out by
 /// constraints as the sidebar lays it out (sidebar spec, "Sidebar footer";
 /// adopt-idiomatic-appkit-window D7).
@@ -109,7 +98,8 @@ struct SidebarFooterTests {
     // In the middle, between the buttons, at its items' full width.
     #expect(try downloads.maxX < strip.minX && strip.maxX < plus.minX)
     #expect(try abs(strip.midX - (downloads.maxX + plus.minX) / 2) <= 0.5)
-    #expect(strip.width == SpaceSwitcherView.width(items: 2, dot: false, in: .greatestFiniteMagnitude))
+    // Two 36 pt items, overlapping by 2 pt.
+    #expect(strip.width == 2 * SpaceSwitcherView.itemWidth + SpaceSwitcherView.spacing)
     #expect(abs(strip.midY - footer.bounds.midY) <= 0.5)
     let first = try #require(view("clair.space.1"))
     let second = try #require(view("clair.space.2"))
@@ -129,19 +119,59 @@ struct SidebarFooterTests {
     #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
     #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
-    #expect(strip.width < SpaceSwitcherView.width(items: 3, dot: false, in: .greatestFiniteMagnitude))
+    #expect(strip.width < 3 * SpaceSwitcherView.itemWidth + 2 * SpaceSwitcherView.spacing)
+    // Each item as wide as the others.
+    let widths = try ["clair.space.1", "clair.space.2", "clair.space.3"].map { try frame($0).width }
+    // On whole pixels: alike within one.
+    #expect(widths.allSatisfy { abs($0 - widths[0]) <= 0.5 })
   }
 
-  /// More than the room holds even at 14 pt: the plus button goes out past
-  /// the sidebar's edge, as before.
-  @Test func aStripTooLongPushesThePlusOut() throws {
+  /// The items' frames, left to right.
+  private func items(_ count: Int) throws -> [NSRect] {
+    try (1...count).map { try frame("clair.space.\($0)") }
+  }
+
+  /// Nine Spaces fit between the buttons in the narrowest sidebar, their
+  /// items narrowed alike, none narrower than its least.
+  @Test(arguments: [164, 180] as [CGFloat])
+  func nineSpacesFitBetweenTheButtons(width: CGFloat) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
-    setWidth(180)
+    setWidth(width)
     let strip = try switcher
-    #expect(strip.width == SpaceSwitcherView.width(items: 9, dot: false, in: 0))
+    #expect(try strip.minX - downloads.maxX >= Metrics.Footer.switcherGap)
+    #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherGap)
+    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
+    let items = try items(9)
+    #expect(items.allSatisfy { abs($0.width - items[0].width) <= 0.5 })
+    #expect(items[0].width >= SpaceSwitcherView.minimumItemWidth)
+    #expect(items[0].width < SpaceSwitcherView.itemWidth)
+    #expect(zip(items, items.dropFirst()).allSatisfy { $0.minX < $1.minX })
+  }
+
+  /// More than fit at their narrowest: the plus button goes out past the
+  /// sidebar's edge, rather than an item narrowing further.
+  @Test func moreThanFitPushThePlusOut() throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9", "10", "11")
+    setWidth(SidebarState.widthRange.lowerBound)
+    let strip = try switcher
+    #expect(try items(11).allSatisfy { abs($0.width - SpaceSwitcherView.minimumItemWidth) <= 0.5 })
     #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.maxX > footer.bounds.maxX - Metrics.Footer.inset)
+    #expect(footer.frame.width == SidebarState.widthRange.lowerBound)
+  }
+
+  /// The New Space form's dot after the items keeps its 36 pt, also where
+  /// the items narrow.
+  @Test(arguments: [228, 164] as [CGFloat])
+  func theNewSpaceDotKeepsItsWidth(width: CGFloat) throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7")
+    setWidth(width)
+    w.model.newSpaceForm = NewSpaceFormState()
+    settle()
+    let dot = try frame("clair.space.new")
+    #expect(dot.width == SpaceSwitcherView.itemWidth)
+    #expect(try dot.minX > items(7).last!.minX)
   }
 
   /// The New Space form hides the buttons, which keep their places, and
@@ -171,8 +201,10 @@ struct SidebarFooterTests {
     #expect(elements(footer) == ["clair.downloads", "clair.spaceSwitcher", "clair.space.1", "clair.space.2", "clair.footerNew"])
   }
 
-  @Test func theLayoutIsSoundAtEachSidebarWidth() {
-    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+  /// With one Space, three and nine, at both sidebar limits.
+  @Test(arguments: [1, 3, 9])
+  func theLayoutIsSoundAtEachSidebarWidth(spaces: Int) {
+    if spaces > 1 { _ = w.host.addSpaces(Array((2...spaces).map(String.init))) }
     settle()
     width.isActive = false
     footer.removeFromSuperview()
@@ -571,10 +603,13 @@ struct SpaceSwitcherPressTests {
   private func dragTravelToTheFront(escape: Bool) throws {
     let travel = try #require(items.last)
     let start = travel.frame
+    // Where the item is drawn: its drawing follows the pointer, while its
+    // view keeps its place in the strip.
+    func drawn() -> NSRect { travel.frame.offsetBy(dx: travel.dragOffset, dy: 0) }
     travel.mouseDown(with: try mouse(.leftMouseDown, travel))
     travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
     settle()
-    #expect(travel.frame.minX < start.minX - 60, "The item doesn't follow the pointer")
+    #expect(drawn().minX < start.minX - 60, "The item doesn't follow the pointer")
     if escape {
       // Esc goes no further; other keys do, and so does the repeat of an Esc
       // held since before the drag, which cancels nothing.
@@ -582,14 +617,14 @@ struct SpaceSwitcherPressTests {
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}", isARepeat: true)) != nil)
       #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
       settle()
-      #expect(travel.frame.minX < start.minX - 60, "A repeat cancelled the drag")
+      #expect(drawn().minX < start.minX - 60, "A repeat cancelled the drag")
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
       settle()
-      #expect(travel.frame == start, "Esc didn't put the item back")
+      #expect(drawn() == start, "Esc didn't put the item back")
       // The rest of the press does nothing.
       travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -80))
       settle()
-      #expect(travel.frame == start)
+      #expect(drawn() == start)
     }
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
     settle()
