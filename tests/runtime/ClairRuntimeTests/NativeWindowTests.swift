@@ -333,8 +333,11 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     XCTAssertTrue(resized, "The page's viewport doesn't match the card after a resize")
     // The page starts below the toolbar.
     let height = try await audio.evaluate("innerHeight") as? Double ?? 0
+    let toolbar = Double(browser.element("clair.toolbar").frame.height)
+    XCTAssertGreaterThan(toolbar, 0, "The window shows no toolbar")
     XCTAssertEqual(
-      height, Double(browser.card.frame.height) - 32, accuracy: 2, "The page's viewport doesn't start below the toolbar")
+      height, Double(browser.card.frame.height) - toolbar, accuracy: 2,
+      "The page's viewport doesn't start below the toolbar")
   }
 
   /// With the toolbar off, the sidebar's top row holds the browser controls,
@@ -390,10 +393,14 @@ extension Browser {
     XCTAssertGreaterThanOrEqual(hideSidebar.frame.minX, zoom.frame.maxX, "The hide-sidebar button overlaps the zoom button \(when)")
   }
 
-  /// The toolbar across the card's top, 32 pt tall, with the sidebar toggle,
-  /// back, forward and reload at Arc's places from the card's leading edge,
-  /// the site controls 21 pt from its trailing edge, and the host centred;
-  /// the sidebar keeps only the window controls (add-page-toolbar).
+  /// The toolbar across the card's top, as tall as its controls need, with
+  /// the sidebar toggle, back, forward and reload in that order from its
+  /// leading end and the site controls and the split button at its trailing
+  /// end, each group evenly spaced alike, with the same margin from the
+  /// card's edges, every control centred on the toolbar's centre line, and
+  /// the host centred on the card; the sidebar keeps only the window
+  /// controls (`page-toolbar` delta, "Toolbar placement", "Toolbar
+  /// controls").
   func checkToolbar(_ when: String) {
     checkWindowControls(when)
     let toolbar = element("clair.toolbar")
@@ -402,37 +409,41 @@ extension Browser {
       return
     }
     let card = card.frame
-    XCTAssertEqual(toolbar.frame.minX, card.minX, accuracy: 1, "The toolbar's leading edge \(when)")
-    XCTAssertEqual(toolbar.frame.minY, card.minY, accuracy: 1, "The toolbar's top \(when)")
-    XCTAssertEqual(toolbar.frame.width, card.width, accuracy: 1, "The toolbar's width \(when)")
-    XCTAssertEqual(toolbar.frame.height, 32, accuracy: 1, "The toolbar's height \(when)")
-    for (identifier, x) in [
-      ("clair.hideSidebar", 21.0), ("clair.back", 57.75), ("clair.forward", 94.75), ("clair.reload", 132),
-    ] {
+    let bar = toolbar.frame
+    XCTAssertEqual(bar.minX, card.minX, accuracy: 1, "The toolbar's leading edge \(when)")
+    XCTAssertEqual(bar.minY, card.minY, accuracy: 1, "The toolbar's top \(when)")
+    XCTAssertEqual(bar.width, card.width, accuracy: 1, "The toolbar's width \(when)")
+    var frames: [String: CGRect] = [:]
+    for identifier in ["clair.hideSidebar", "clair.back", "clair.forward", "clair.reload", "clair.siteControls", "clair.splitButton"] {
       let control = element(identifier, in: toolbar)
       guard control.exists else {
         XCTFail("The toolbar has no \(identifier) \(when)")
         continue
       }
-      XCTAssertEqual(control.frame.midX - card.minX, x, accuracy: 1, "\(identifier)'s place in the toolbar \(when)")
-      XCTAssertEqual(control.frame.midY - card.minY, 16, accuracy: 1, "\(identifier) isn't centred in the toolbar \(when)")
+      frames[identifier] = control.frame
+      XCTAssertGreaterThanOrEqual(bar.height, control.frame.height, "\(identifier) is taller than the toolbar \(when)")
+      XCTAssertEqual(control.frame.midY, bar.midY, accuracy: 1, "\(identifier) isn't centred in the toolbar \(when)")
     }
-    // The split button takes the trailing slot, and site controls the next
-    // (add-split-view D9).
-    let splitButton = element("clair.splitButton", in: toolbar)
-    XCTAssertTrue(splitButton.exists, "The toolbar has no split button \(when)")
-    if splitButton.exists {
-      XCTAssertEqual(card.maxX - splitButton.frame.midX, 21, accuracy: 1, "The split button's place \(when)")
+    guard frames.count == 6 else { return }
+    let leading = ["clair.hideSidebar", "clair.back", "clair.forward", "clair.reload"].map { frames[$0]! }
+    let gaps = zip(leading, leading.dropFirst()).map { $1.minX - $0.maxX }
+    for gap in gaps {
+      XCTAssertGreaterThan(gap, -1, "The toolbar's leading controls aren't in order \(when)")
+      XCTAssertEqual(gap, gaps[0], accuracy: 1, "The toolbar's leading controls aren't evenly spaced \(when)")
     }
-    let siteControls = element("clair.siteControls", in: toolbar)
-    XCTAssertTrue(siteControls.exists, "The toolbar has no site controls \(when)")
-    if siteControls.exists {
-      XCTAssertEqual(card.maxX - siteControls.frame.midX, 57, accuracy: 1, "The site controls' place \(when)")
-    }
+    // The split button takes the trailing end, and site controls go before
+    // it (add-split-view D9), spaced as the leading controls.
+    let site = frames["clair.siteControls"]!
+    let split = frames["clair.splitButton"]!
+    XCTAssertEqual(split.minX - site.maxX, gaps[0], accuracy: 1, "The trailing controls' spacing \(when)")
+    XCTAssertEqual(
+      card.maxX - split.maxX, leading[0].minX - card.minX, accuracy: 1,
+      "The split button's margin isn't the toggle's \(when)")
     let host = element("clair.urlField", in: toolbar)
     XCTAssertTrue(host.exists, "The toolbar has no host \(when)")
     if host.exists {
       XCTAssertEqual(host.frame.midX, card.midX, accuracy: 1, "The host isn't centred on the card \(when)")
+      XCTAssertEqual(host.frame.midY, bar.midY, accuracy: 1, "The host isn't centred in the toolbar \(when)")
     }
     XCTAssertFalse(element("clair.urlField", in: sidebar).exists, "The sidebar still has a URL field \(when)")
     XCTAssertFalse(element("clair.hideSidebar", in: sidebar).exists, "The sidebar still has a toggle \(when)")

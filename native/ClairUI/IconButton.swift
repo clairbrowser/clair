@@ -269,7 +269,9 @@ class IconButton: NSButton {
     hover.update()
   }
 
-  private func hoverChanged(_ isHovered: Bool) {
+  /// The pointer came over the button or left it. A subclass that
+  /// overrides it calls `super`.
+  func hoverChanged(_ isHovered: Bool) {
     updateFill(animated: true)
     updateTooltip()
   }

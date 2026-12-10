@@ -20,15 +20,15 @@ enum PageHeaderContent: Equatable {
   /// extensions and indicators.
   case pane(leading: Bool, toggle: Bool, expanded: Bool)
 
-  /// The leading controls that always show before reload.
-  var leadingCount: Int {
+  /// Whether it leads with the sidebar toggle: the tab's toolbar, and the
+  /// leading pane's header while the toolbar preference is on.
+  var showsSidebarToggle: Bool {
     switch self {
-    case .tab: 3
-    case .peek: 2
-    case .pane(_, let toggle, _): toggle ? 3 : 2
+    case .tab: true
+    case .peek: false
+    case .pane(_, let toggle, _): toggle
     }
   }
-  var showsSidebarToggle: Bool { leadingCount == 3 }
   var showsReload: Bool {
     if case .pane(_, _, let expanded) = self { return expanded }
     return true
@@ -48,10 +48,14 @@ enum PageHeaderContent: Equatable {
     if case .pane = self { return true }
     return false
   }
-  /// The trailing controls that always show, from the trailing edge: ×, the
-  /// split button and the site controls, as each shows.
-  var trailingFixedCount: Int {
-    (showsClose ? 1 : 0) + (showsSplitButton ? 1 : 0) + (showsSiteControls ? 1 : 0)
+
+  /// Whether `other` is the same pane's header with its controls expanded
+  /// or collapsed, as its focus or the pointer comes and goes.
+  func isExpansion(of other: PageHeaderContent) -> Bool {
+    guard case .pane(let leading, let toggle, let expanded) = self,
+      case .pane(let otherLeading, let otherToggle, let otherExpanded) = other
+    else { return false }
+    return leading == otherLeading && toggle == otherToggle && expanded != otherExpanded
   }
 
   var identifier: String {
@@ -82,12 +86,6 @@ enum PageHeaderContent: Equatable {
         comment: "VoiceOver label of the toolbar above one page of a split view.")
     }
   }
-
-  /// The trailing slots of the controls that always show, from the edge:
-  /// ×, then the split button, then the site controls (add-split-view D9).
-  var closeSlot: Int { 0 }
-  var splitSlot: Int { showsClose ? 1 : 0 }
-  var siteControlsSlot: Int { splitSlot + (showsSplitButton ? 1 : 0) }
 }
 
 /// Which page header a toolbar shows: a page's, which is a split's pane
@@ -150,8 +148,6 @@ struct PageHeaderState: Equatable {
   /// The host as the URL field shows it, or the placeholder.
   var hostText: String
   var isPlaceholder: Bool
-  /// The host's width as it shows whole.
-  var hostWidth: CGFloat
   var showsNotSecure: Bool
   /// The tab's permission indicators, in the order they show.
   var indicators: [TabIndicators]
@@ -170,17 +166,7 @@ struct PageHeaderState: Equatable {
   init(model: BrowserWindowModel, slot: PageHeaderSlot) {
     self.slot = slot
     let split = model.shownSplit
-    switch slot {
-    case .peek:
-      content = .peek
-    case .pane(let index):
-      content =
-        split.map { split in
-          .pane(
-            leading: index == 0, toggle: model.headerPolicy.togglePane == index,
-            expanded: split.focusedIndex == index || model.hoveredPane == index)
-        } ?? .tab
-    }
+    content = Self.content(model: model, slot: slot)
     paneIDs = split?.paneIDs
     if case .pane(let index) = slot, let split {
       paneTabID = split.paneIDs[index]
@@ -201,7 +187,6 @@ struct PageHeaderState: Equatable {
     let display = URLDisplay.text(for: tab)
     hostText = display ?? URLDisplay.placeholder
     isPlaceholder = display == nil
-    hostWidth = ToolbarArrangement.hostWidth(for: hostText)
     showsNotSecure = URLDisplay.showsNotSecure(for: tab)
     let tabIndicators = tab?.indicators ?? []
     indicators = URLFieldView.indicatorSymbols.map { $0.0 }.filter { tabIndicators.contains($0) }
@@ -218,13 +203,19 @@ struct PageHeaderState: Equatable {
     isSiteControlCenterOpen = model.isSiteControlCenterOpen
   }
 
-  /// What the arrangement places: the indicators and extensions only where
-  /// the content shows them.
-  var layoutContent: ToolbarArrangement.Content {
-    ToolbarArrangement.Content(
-      leadingCount: content.leadingCount, hasReload: content.showsReload, hasLink: !isPlaceholder,
-      hasNotSecure: showsNotSecure, hostWidth: hostWidth, trailingFixedCount: content.trailingFixedCount,
-      extensionCount: content.showsExtensions ? extensionIDs.count : 0,
-      indicatorCount: content.showsIndicators ? indicators.count : 0)
+  /// Which of the toolbar's groups the header in `slot` shows, from the
+  /// little of the model it depends on: the split, the toolbar preference
+  /// and the pane under the pointer.
+  @MainActor
+  static func content(model: BrowserWindowModel, slot: PageHeaderSlot) -> PageHeaderContent {
+    switch slot {
+    case .peek:
+      return .peek
+    case .pane(let index):
+      guard let split = model.shownSplit else { return .tab }
+      return .pane(
+        leading: index == 0, toggle: model.headerPolicy.togglePane == index,
+        expanded: split.focusedIndex == index || model.hoveredPane == index)
+    }
   }
 }

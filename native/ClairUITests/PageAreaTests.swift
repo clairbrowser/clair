@@ -44,20 +44,28 @@ struct PaneCardTests {
     #expect(constraints(naming: page).isEmpty)
   }
 
-  /// With the header shown, the surface starts below it, and the card keeps
-  /// its frame (`page-toolbar`, "Toolbar placement").
+  /// A page header for the card, of a window's model of its own.
+  static func header() -> PageHeaderView {
+    PageHeaderView(model: BrowserWindowModel(profileKind: .regular, sidebar: SidebarState()), slot: .pane(0))
+  }
+
+  /// With the header shown, the surface starts below it, as tall as its
+  /// controls make it, and the card keeps its frame (`page-toolbar`,
+  /// "Toolbar placement").
   @Test func theHeaderTakesTheTopOfTheCard() {
-    let header = NSView()
+    let header = Self.header()
     card.toolbar = header
     card.show(page: page)
     card.showsToolbar = true
     card.layoutSubtreeIfNeeded()
-    #expect(header.frame == CGRect(x: 0, y: 0, width: 800, height: ToolbarArrangement.height))
-    #expect(card.surface.frame == CGRect(x: 0, y: ToolbarArrangement.height, width: 800, height: 600 - ToolbarArrangement.height))
-    #expect(card.contentTop == ToolbarArrangement.height)
+    let height = Metrics.IconButton.toolbarHeight + 2 * Metrics.PageHeader.verticalInset
+    #expect(header.frame == CGRect(x: 0, y: 0, width: 800, height: height))
+    #expect(card.surface.frame == CGRect(x: 0, y: height, width: 800, height: 600 - height))
+    #expect(card.contentTop == height)
     card.isBare = true
     card.layoutSubtreeIfNeeded()
     #expect(header.isHidden && card.surface.frame == card.bounds)
+    #expect(card.contentTop == 0)
   }
 
   /// DevTools takes the surface below the infobars, and the page the part it
@@ -83,7 +91,7 @@ struct PaneCardTests {
     let card = PageCardView()
     card.show(page: NSView())
     if withEverything {
-      card.toolbar = NSView()
+      card.toolbar = Self.header()
       card.showsToolbar = true
       card.showOverlays(
         of: FakeTab(

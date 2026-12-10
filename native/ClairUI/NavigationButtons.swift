@@ -8,7 +8,7 @@ import ClairHost
 /// Back or forward: an icon button whose right click or Control-click opens
 /// the tab's history in that direction under it (arc-navigation-feedback
 /// design D3). The sidebar's top row and the page toolbar both show it.
-final class HistoryButtonView: IconButtonView {
+final class HistoryButtonView: IconButton {
   /// Starts the history menu, or returns nil when the tab can't go that way.
   var makeHistoryMenu: () -> HistoryMenuBuilder? = { nil }
   /// The open menu's session, kept while it shows.
@@ -33,7 +33,8 @@ final class HistoryButtonView: IconButtonView {
   private func showHistoryMenu() {
     guard isEnabled, let builder = makeHistoryMenu() else { return }
     openMenu = builder
-    builder.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.maxY + 4), in: self)
+    let below = isFlipped ? bounds.maxY + 4 : -4
+    builder.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self)
     openMenu = nil
     // The menu took the pointer's events.
     hover.update()
@@ -43,7 +44,7 @@ final class HistoryButtonView: IconButtonView {
 /// Reload, which turns into stop while the page loads: Arc crossfades the
 /// two glyphs in about 100 ms. The sidebar's top row and the page toolbar
 /// both show it.
-final class ReloadButtonView: IconButtonView {
+final class ReloadButtonView: IconButton {
   /// Arc's crossfade.
   static let crossfade: CFTimeInterval = 0.1
 
@@ -68,32 +69,36 @@ final class ReloadButtonView: IconButtonView {
     onHover(isHovered)
   }
 
-  /// The two glyphs, one on top of the other.
+  /// The two glyphs, one on top of the other, in the middle of the button.
   private final class ReloadGlyphs: NSView, TintedGlyph {
-    private let reload = SymbolView()
-    private let stop = SymbolView()
+    private let reload: NSImageView
+    private let stop: NSImageView
 
     var tint = NSColor.secondaryLabelColor {
       didSet {
-        reload.color = tint
-        stop.color = tint
+        reload.contentTintColor = tint
+        stop.contentTintColor = tint
       }
     }
 
     init(size: CGFloat) {
+      reload = .symbol("arrow.clockwise", size: size, weight: .medium)
+      stop = .symbol("xmark", size: size, weight: .medium)
       super.init(frame: .zero)
       wantsLayer = true
-      reload.show("arrow.clockwise", size: size, weight: .medium)
-      stop.show("xmark", size: size, weight: .medium)
       stop.alphaValue = 0
-      addSubview(reload)
-      addSubview(stop)
+      for glyph in [reload, stop] {
+        addSubview(constrained: glyph)
+        NSLayoutConstraint.activate([
+          glyph.centerXAnchor.constraint(equalTo: centerXAnchor),
+          glyph.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+      }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func show(isLoading: Bool, animated: Bool) {
@@ -105,22 +110,6 @@ final class ReloadButtonView: IconButtonView {
         (animates ? stop.animator() : stop).alphaValue = isLoading ? 1 : 0
       }
     }
-
-    override func layout() {
-      super.layout()
-      reload.place(in: bounds)
-      stop.place(in: bounds)
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-      super.setFrameSize(newSize)
-      needsLayout = true
-    }
-
-    override func viewDidChangeBackingProperties() {
-      super.viewDidChangeBackingProperties()
-      needsLayout = true
-    }
   }
 }
 
@@ -129,11 +118,13 @@ final class ReloadButtonView: IconButtonView {
 /// Close This Tab in a pane. Its click opens the menu below it, its trailing
 /// edge at the button's when it's wider, as the button sits at the toolbar's
 /// trailing end.
-final class SplitButtonView: IconButtonView {
+final class SplitButtonView: IconButton {
   static let symbol = "square.split.2x1"
 
-  /// Builds the menu, as it opens.
-  var makeMenu: () -> NSMenu = { NSMenu() }
+  /// Builds the menu, as it opens. Not `IconButton`'s pull-down, which
+  /// VoiceOver reads as a menu button and which opens at the leading edge:
+  /// this one stays a button, as it was.
+  var makeSplitMenu: () -> NSMenu = { NSMenu() }
 
   init() {
     super.init(
@@ -177,9 +168,9 @@ final class SplitButtonView: IconButtonView {
   }
 
   private func openMenu() {
-    let menu = makeMenu()
+    let menu = makeSplitMenu()
     let x = min(0, bounds.width - menu.size.width)
-    menu.popUp(positioning: nil, at: NSPoint(x: x, y: bounds.maxY + 4), in: self)
+    menu.popUp(positioning: nil, at: NSPoint(x: x, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
     // The menu took the pointer's events.
     hover.update()
   }

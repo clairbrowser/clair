@@ -51,21 +51,25 @@ final class PageCardView: NSView {
   let peekClickCatcher = ClickCatcherView()
   /// Arc's line below the toolbar, over the page's top row.
   private let toolbarLine = DynamicFillView(color: ToolbarFill.line)
-  /// The surface's top, below the header while it shows.
-  private var surfaceTop: NSLayoutConstraint?
+  /// The surface's top at the container's, while no header shows.
+  private var surfaceAtTop: NSLayoutConstraint!
+  /// The surface's top at the header's bottom, while it shows.
+  private var surfaceBelowHeader: NSLayoutConstraint?
 
   /// The toolbar across the card's top, while the window shows it
   /// (add-page-toolbar D2): inside the container, so a Peek shrinks and
-  /// washes it with the page (D3). An island until its own phase
-  /// (adopt-idiomatic-appkit-window D7), as tall as `ToolbarArrangement`
-  /// says.
+  /// washes it with the page (D3). As tall as its controls make it
+  /// (adopt-idiomatic-appkit-window D5).
   var toolbar: NSView? {
     didSet {
       guard toolbar !== oldValue else { return }
+      surfaceBelowHeader?.isActive = false
+      surfaceBelowHeader = nil
       if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
       if let toolbar {
         container.addSubview(constrained: toolbar, positioned: .below, relativeTo: toolbarLine)
         NSLayoutConstraint.activate(Self.header(toolbar, in: container))
+        surfaceBelowHeader = surface.topAnchor.constraint(equalTo: toolbar.bottomAnchor)
       }
       updateHeader()
     }
@@ -80,9 +84,10 @@ final class PageCardView: NSView {
     didSet { if showsToolbar != oldValue { updateHeader() } }
   }
 
-  /// Where the page starts in the card: below the toolbar while it shows
-  /// (add-page-toolbar D7). Overlays at the card's top go below it.
-  var contentTop: CGFloat { showsToolbar && !isBare ? ToolbarArrangement.height : 0 }
+  /// Where the page starts in the card, as last laid out: below the
+  /// toolbar while it shows (add-page-toolbar D7). Overlays at the card's
+  /// top go below it.
+  var contentTop: CGFloat { surface.frame.minY }
 
   /// How many buttons the Peek's column holds: Close, Expand and, outside a
   /// split, Open in Split View.
@@ -215,20 +220,21 @@ final class PageCardView: NSView {
     for view in [surface, toolbarLine, wash, peekClickCatcher] {
       container.addSubview(constrained: view)
     }
-    let surfaceTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
-    self.surfaceTop = surfaceTop
-    NSLayoutConstraint.activate(
+    surfaceAtTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
+    let pins: [NSLayoutConstraint] =
       Self.pin(cardScaler, to: self) + Self.pin(container, to: cardScaler) + Self.pin(wash, to: container)
-        + Self.pin(peekClickCatcher, to: container) + [
-          surfaceTop,
-          surface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-          surface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-          surface.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-          toolbarLine.topAnchor.constraint(equalTo: surface.topAnchor),
-          toolbarLine.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-          toolbarLine.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-          toolbarLine.heightAnchor.constraint(equalToConstant: 1),
-        ])
+      + Self.pin(peekClickCatcher, to: container)
+    NSLayoutConstraint.activate(
+      pins + [
+        surfaceAtTop,
+        surface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        surface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        surface.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        toolbarLine.topAnchor.constraint(equalTo: surface.topAnchor),
+        toolbarLine.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        toolbarLine.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        toolbarLine.heightAnchor.constraint(equalToConstant: 1),
+      ])
     updatePeekVisibility()
     updateAppearance()
     updateHeader()
@@ -272,25 +278,39 @@ final class PageCardView: NSView {
     ]
   }
 
-  /// A header across `container`'s top, as tall as the toolbar.
+  /// A header across `container`'s top, as tall as it makes itself.
   static func header(_ view: NSView, in container: NSView) -> [NSLayoutConstraint] {
     [
       view.topAnchor.constraint(equalTo: container.topAnchor),
       view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-      view.heightAnchor.constraint(equalToConstant: ToolbarArrangement.height),
     ]
+  }
+
+  /// Puts a surface's top below its header while it shows, or at its
+  /// container's top: the one turned off first, so the two never hold at
+  /// once.
+  static func place(
+    surfaceAtTop: NSLayoutConstraint, belowHeader: NSLayoutConstraint?, showsHeader: Bool
+  ) {
+    if showsHeader, let belowHeader {
+      surfaceAtTop.isActive = false
+      belowHeader.isActive = true
+    } else {
+      belowHeader?.isActive = false
+      surfaceAtTop.isActive = true
+    }
   }
 
   /// Shows the header and its line, or hides both and gives the page their
   /// room. Hidden, they leave the accessibility tree, so the sidebar's
   /// controls are the only ones it finds.
   private func updateHeader() {
-    let top = contentTop
-    surfaceTop?.constant = top
-    toolbar?.isHidden = top == 0
-    toolbarLine.isHidden = top == 0 || toolbar == nil
-    peek.showsToolbar = top > 0
+    let shows = showsToolbar && !isBare
+    Self.place(surfaceAtTop: surfaceAtTop, belowHeader: surfaceBelowHeader, showsHeader: shows && toolbar != nil)
+    toolbar?.isHidden = !shows
+    toolbarLine.isHidden = !shows || toolbar == nil
+    peek.showsToolbar = shows
   }
 
   override func viewDidChangeEffectiveAppearance() {

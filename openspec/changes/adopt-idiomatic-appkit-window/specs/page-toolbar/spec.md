@@ -3,11 +3,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Toolbar placement
-The toolbar SHALL sit inside the card, across its top, as tall as its controls need at the system's regular control size, with a hairline of about 5% black below it. The page SHALL fill the rest of the card below it. The card's own frame SHALL be the same with the toolbar shown or not. The toolbar's background SHALL be a fixed light grey, Arc's on most pages, not a colour taken from the page. It SHALL show in window full screen and hide while a page is in full screen.
+The toolbar SHALL sit inside the card, across its top, as tall as its controls need at the system's regular control size, with a line of about 5% black at its bottom edge, over the page's top row. The page SHALL fill the card below the toolbar. The card's own frame SHALL be the same with the toolbar shown or not. The toolbar's background SHALL be a fixed light grey, Arc's on most pages, not a colour taken from the page. It SHALL show in window full screen and hide while a page is in full screen.
 
 #### Scenario: Toolbar shown
 - **WHEN** a window shows the toolbar with the sidebar shown
-- **THEN** the card has the frame it has without the toolbar, the toolbar spans its top edge to edge, and the page's viewport starts below the toolbar's line
+- **THEN** the card has the frame it has without the toolbar, the toolbar spans its top edge to edge, and the page's viewport starts at the toolbar's bottom edge, its top row under the toolbar's line
 
 #### Scenario: Page with a coloured header
 - **WHEN** the active page starts with an orange header

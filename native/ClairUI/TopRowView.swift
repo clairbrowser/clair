@@ -113,6 +113,10 @@ final class TopRowView: TitleBarAreaView {
       comment: "Tooltip of the … button at the top of a narrow sidebar, which opens a menu with Hide Sidebar.")
     more.makeMenu = { [weak self] in self?.moreMenu() }
     more.setAccessibilityIdentifier("clair.topRowMenu")
+    // The row is an island until its phase (adopt-idiomatic-appkit-window
+    // D7): it sets its buttons' frames, so those on `IconButton`, which is
+    // made to be placed by constraints, keep their autoresizing masks.
+    for button in [back, forward, reload] { button.translatesAutoresizingMaskIntoConstraints = true }
     // In the order VoiceOver reads them.
     for view in [hideSidebar, back, forward, reload, more] { addSubview(view) }
   }
@@ -157,7 +161,8 @@ final class TopRowView: TitleBarAreaView {
         comment: "Tooltip of the sidebar's stop button, which replaces reload while the page loads.")
       : String(localized: "Reload this page", bundle: #bundle, comment: "Tooltip of the sidebar's reload button.")
     reload.shortcut = isLoading ? ["esc"] : ["⌘", "R"]
-    for button in [hideSidebar, back, forward, reload, more] { button.isWindowKey = isWindowKey }
+    for button in [hideSidebar, more] { button.isWindowKey = isWindowKey }
+    for button in [back, forward, reload] as [IconButton] { button.isWindowKey = isWindowKey }
     let size = kind == .compact ? Metrics.IconButton.small : Metrics.IconButton.regular
     for button in [back, forward] { button.buttonSize = NSSize(width: size, height: size) }
     hideSidebar.isHidden = kind != .full
@@ -231,7 +236,7 @@ final class TopRowView: TitleBarAreaView {
         CGRect(
           x: Self.hideSidebarX(width: model.sidebar.width, controls: controls), y: y, width: size, height: size))
       var x = width - Self.trailing - size
-      for button in [reload, forward, back] as [IconButtonView] {
+      for button in [reload, forward, back] as [NSView] {
         button.frame = onPixels(CGRect(x: x, y: y, width: size, height: size))
         x -= size + Self.gap
       }

@@ -151,10 +151,15 @@ struct LayoutThumbnail: View {
     }
   }
 
+  /// The toolbar's height in the sketch, and where its toggle, back,
+  /// forward and reload are centred from the card's edge: Arc's.
+  static let toolbarHeight: CGFloat = 32
+  static let toolbarCentres: [CGFloat] = [21, 57.75, 94.75, 132]
+
   /// The page's card, with the toolbar across its top in that layout, its
   /// toggle, back, forward and reload at their slots.
   private func page(width: CGFloat, height: CGFloat, showsToolbar: Bool) -> some View {
-    let toolbar = ToolbarArrangement.height
+    let toolbar = Self.toolbarHeight
     let symbols = ["sidebar.left", "arrow.left", "arrow.right", "arrow.clockwise"]
     let contentTop = showsToolbar ? toolbar : 0
     return ZStack(alignment: .topLeading) {
@@ -162,7 +167,7 @@ struct LayoutThumbnail: View {
       if showsToolbar {
         Rectangle().fill(Color(nsColor: ToolbarFill.background)).frame(height: toolbar)
         Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1).offset(y: toolbar)
-        ForEach(Array(zip(symbols, ToolbarArrangement.leadingCentres)), id: \.0) { symbol, x in
+        ForEach(Array(zip(symbols, Self.toolbarCentres)), id: \.0) { symbol, x in
           glyph(symbol, at: CGPoint(x: x, y: toolbar / 2))
         }
       }
