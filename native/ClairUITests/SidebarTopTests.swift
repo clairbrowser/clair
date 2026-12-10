@@ -334,4 +334,39 @@ struct SidebarTopTests {
     content.layoutSubtreeIfNeeded()
     #expect(view.builds == built + 1)
   }
+
+  // MARK: The incognito badge
+
+  /// The badge lays out soundly at the sidebar's limits, and in a row too
+  /// narrow for its text, the text is cut short inside its capsule rather
+  /// than reaching past it.
+  @Test func theIncognitoBadgeTruncatesInsideItsCapsule() throws {
+    let badge = IncognitoBadgeView()
+    expectSoundLayout(of: badge, sizes: [NSSize(width: 164, height: 37), NSSize(width: 500, height: 37)])
+    let faults = expectSoundLayout(of: badge, sizes: [NSSize(width: 90, height: 37)])
+    #expect(faults.isEmpty)
+    // Laid out again where the test can read it.
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 90, height: 37), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    Self.windows.append(window)
+    let content = NSView(frame: NSRect(x: 0, y: 0, width: 90, height: 37))
+    window.contentView = content
+    content.addSubview(constrained: badge)
+    NSLayoutConstraint.activate([
+      badge.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+      badge.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+      badge.topAnchor.constraint(equalTo: content.topAnchor),
+    ])
+    content.layoutSubtreeIfNeeded()
+    func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    let label = try #require(views(in: badge).compactMap { $0 as? NSTextField }.first)
+    let element = try #require(label.superview)
+    #expect(label.frame.width < label.intrinsicContentSize.width)
+    #expect(label.lineBreakMode == .byTruncatingTail)
+    // A label's frame reaches past its text; its alignment rectangle is the
+    // text's room.
+    #expect(label.alignmentRect(forFrame: label.frame).maxX <= element.bounds.maxX - IncognitoBadgeView.trailing + 0.5)
+    #expect(element.convert(element.bounds, to: badge).maxX <= 90 - IncognitoBadgeView.leading + 0.5)
+  }
 }
