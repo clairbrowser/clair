@@ -266,9 +266,9 @@ final class RestoreTests: NativeWindowTestCase {
   }
 
   /// With restoring off, pinned tabs, favorites and names come back with one
-  /// window, on the Space last shown, with the command bar; the second
-  /// window's tabs are in the Space it showed; two profiles show no profile
-  /// picker; and a second relaunch lists one new tab page, not two.
+  /// window, on the Space last shown, on one of its tabs, with no new tab page
+  /// and no command bar; the second window's tabs are in the Space it showed;
+  /// and two profiles show no profile picker.
   func testRelaunchWithRestoringOff() async throws {
     try Harness.setRestoreWindows(false)
     let pinsTitle = "Clair pins page"
@@ -339,9 +339,11 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertFalse(picker, "Chromium's profile picker showed at launch")
     let onHome = await browser.waitForSpace("Home", seconds: 30)
     XCTAssertTrue(onHome, "The window doesn't show the Space last shown: \(browser.spaceName)")
-    XCTAssertTrue(
-      browser.element("clair.commandBarField").waitForExistence(timeout: 10), "The window didn't open the command bar")
-    browser.ui.typeKey(.escape, modifierFlags: [])
+    // Home has open tabs: it shows one of them, as switching to it would.
+    XCTAssertFalse(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
+    let noNewTabPage = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.isEmpty
+    XCTAssertTrue(noNewTabPage, "The launch opened a new tab page in a Space with tabs")
 
     let pins = await browser.waitForPins(60) { $0 == ["Clair pins guide", "Counter closed"] }
     XCTAssertTrue(pins, "The pinned tabs didn't come back in order: \(browser.pinTitles)")
@@ -360,18 +362,6 @@ final class RestoreTests: NativeWindowTestCase {
     browser.ui.typeKey("2", modifierFlags: .control)
     let workBack = await browser.waitForTabs(30) { $0.contains("Counter work") && $0.contains("Counter other") }
     XCTAssertTrue(workBack, "Work doesn't list its tabs: \(browser.tabTitles)")
-
-    // A second launch lists one new tab page, not two.
-    browser.ui.typeKey("1", modifierFlags: .control)
-    try await Task.sleep(for: .seconds(3))
-    try await browser.quit()
-    try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back again")
-    _ = await browser.waitForSpace("Home", seconds: 30)
-    let newTabPages = await Harness.wait(for: 30) {
-      try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.count == 1
-    }
-    XCTAssertTrue(newTabPages, "New tab pages left open at quit came back")
   }
 
   /// A launch with nothing to restore, and a relaunch after quitting on only

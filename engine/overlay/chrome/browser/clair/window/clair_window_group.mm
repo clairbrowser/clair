@@ -998,7 +998,8 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     }
   } else if (!regular.empty()) {
     // Off, as Arc by default: one window, at the frame of the one last
-    // active, on the Space last shown, on a new tab page.
+    // active, on the Space last shown, on its tab last active, or a new tab
+    // page when it has none open.
     ClairBrowserWindow* lead =
         last_active && std::ranges::find(regular, last_active) != regular.end()
             ? last_active
@@ -1032,7 +1033,7 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
                 }
                 group->shown_ = member;
                 [member->ns_window() setFrame:frame display:NO];
-                const bool opened = member->ShowSpaceOnLaunchNewTab(space);
+                const bool opened = member->ShowSpaceAtLaunch(space);
                 member->Show();
                 // On Chromium's new tab page alone, ClairUI opens the command
                 // bar; asking as well would close it.
