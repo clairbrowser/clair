@@ -19,6 +19,10 @@ struct OnboardingView: View {
 
   static let size = CGSize(width: 640, height: 520)
   static let insets = ClairDialogView.insets
+  /// The welcome's: its icon, word and Next stand in the window's middle.
+  static let centeredInsets = EdgeInsets(
+    top: insets.top, leading: (insets.leading + insets.trailing) / 2, bottom: insets.bottom,
+    trailing: (insets.leading + insets.trailing) / 2)
   /// The location bar picker, about twice its size in Settings.
   static let pickerWidth: CGFloat = 460
 
@@ -31,15 +35,24 @@ struct OnboardingView: View {
         .transition(.opacity)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       HStack(spacing: 8) {
-        items(buttons.leading)
-        Spacer(minLength: buttons.leading.isEmpty ? 0 : 16)
-        items(buttons.trailing)
+        if buttons.isCentered {
+          Spacer(minLength: 0)
+          items(buttons.trailing)
+          Spacer(minLength: 0)
+        } else {
+          items(buttons.leading)
+          Spacer(minLength: buttons.leading.isEmpty ? 0 : 16)
+          items(buttons.trailing)
+        }
       }
       .frame(minHeight: 40)
     }
-    .padding(Self.insets)
+    .padding(buttons.isCentered ? Self.centeredInsets : Self.insets)
     .frame(width: Self.size.width, height: Self.size.height)
     .background(ClairDialogView.background(colorScheme))
+    // The insets count from the window's top edge, under the transparent
+    // title bar.
+    .ignoresSafeArea()
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.screen.name)
     .accessibilityElement(children: .contain)
   }

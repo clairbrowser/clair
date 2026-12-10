@@ -183,6 +183,7 @@ struct OnboardingTests {
     #expect(titles(row.trailing) == ["Next"])
     #expect(row.trailing.map(\.button.role) == [.default])
     #expect(row.escape == nil)
+    #expect(row.isCentered)
   }
 
   @Test func eachImportStepHasSkipBackWhereTheDialogHasItAndTheDialogsButton() async {
@@ -244,6 +245,7 @@ struct OnboardingTests {
     #expect(row.leading.isEmpty)
     #expect(titles(row.trailing) == ["Get Started"])
     #expect(row.escape == nil)
+    #expect(!row.isCentered)
     row.trailing[0].press()
     #expect(host.finishOnboardingCount == 1)
   }

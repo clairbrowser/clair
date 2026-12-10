@@ -26,7 +26,9 @@ final class OnboardingWindow: NSWindow {
     identifier = NSUserInterfaceItemIdentifier("clair.onboarding")
     setAccessibilityIdentifier("clair.onboarding")
     contentView = content
-    setContentSize(OnboardingView.size)
+    // The frame, title bar included: the content runs under the transparent
+    // title bar, so the window is the view's size.
+    setFrame(NSRect(origin: .zero, size: OnboardingView.size), display: false)
     center()
   }
 
@@ -85,7 +87,11 @@ final class OnboardingWindowController {
     let view = OnboardingView(
       model: model, icon: NSApplication.shared.applicationIconImage, words: WelcomeWords.current,
       chooseFile: { [weak self] flow in ImportDialog.chooseSafariFile(for: flow, on: self?.window) })
-    let window = OnboardingWindow(content: NSHostingView(rootView: view))
+    let hosting = NSHostingView(rootView: view)
+    // The window's frame is the view's size; the view doesn't add the title
+    // bar's height to it.
+    hosting.sizingOptions = []
+    let window = OnboardingWindow(content: hosting)
     window.title = Self.windowTitle
     window.escape = { [weak self] in self?.pressEscape() }
     self.window = window

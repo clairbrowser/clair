@@ -24,6 +24,9 @@ struct OnboardingButtons {
   var trailing: [Item] = []
   /// What Esc does, if anything.
   var escape: (@MainActor () -> Void)?
+  /// The row's one button stands in the middle, as the welcome's Next does,
+  /// under the icon and the word.
+  var isCentered = false
 
   static var nextTitle: String {
     String(
@@ -51,11 +54,12 @@ struct OnboardingButtons {
   static func of(_ model: OnboardingModel, step: ImportStepContent?) -> OnboardingButtons {
     switch model.screen {
     case .welcome:
-      return OnboardingButtons(trailing: [
-        Item(
-          button: ClairDialogButton(title: nextTitle, role: .default), kind: .keyed,
-          identifier: "clair.onboarding.next", press: { model.next() })
-      ])
+      return OnboardingButtons(
+        trailing: [
+          Item(
+            button: ClairDialogButton(title: nextTitle, role: .default), kind: .keyed,
+            identifier: "clair.onboarding.next", press: { model.next() })
+        ], isCentered: true)
     case .importing:
       guard let step else { return OnboardingButtons() }
       if step.step == .summary {

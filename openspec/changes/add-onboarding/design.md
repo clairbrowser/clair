@@ -129,7 +129,7 @@ Onboarding only goes forward, so one `ImportFlow` is made when Next shows the im
 
 `OnboardingWindowController` owns an `NSWindow` holding an `NSHostingController`, as `AboutWindowController` does: style mask `.titled` and `.fullSizeContentView` only (so no close, minimise or zoom button), a transparent title bar, not resizable, centred, movable by its background, 640 × 520 pt. It is not a browser window, so `BrowserWindowController.main` and the window list ignore it.
 
-`OnboardingModel` (`@Observable`) holds the screen: `.welcome`, `.importing(ImportFlow)` or `.locationBar`. `OnboardingView` draws it. The button row is `ClairDialog`'s row view, so Skip, Back and the default button look and sit as a stepped dialog's (`dialogs`, "Stepped dialogs"), with Esc and Return shown beside their buttons. Screens crossfade; with Reduce Motion they switch.
+`OnboardingModel` (`@Observable`) holds the screen: `.welcome`, `.importing(ImportFlow)` or `.locationBar`. `OnboardingView` draws it. The button row is `ClairDialog`'s row view, so Skip, Back and the default button look and sit as a stepped dialog's (`dialogs`, "Stepped dialogs"), with Esc and Return shown beside their buttons. The welcome screen's Next is the exception: it stands alone in the middle of its row, under the icon and the word. Screens crossfade; with Reduce Motion they switch.
 
 The location bar screen shows `LocationBarPicker` bound to `ToolbarPreference`, about twice Settings' size. The first browser window reads the preference when Get Started makes it.
 
