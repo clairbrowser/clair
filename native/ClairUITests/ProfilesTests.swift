@@ -624,7 +624,7 @@ struct SwapTests {
     controller.manageSpaces()
     let state = try #require(controller.openManageSpaces)
     state.select(work)
-    #expect(!controller.window.isVisible)
+    #expect(!controller.browserWindow.isVisible)
     let member = FakeBrowser(host: host)
     member.showSpace(work)
     let incoming = BrowserWindowController(

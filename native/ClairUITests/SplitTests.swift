@@ -316,7 +316,7 @@ struct SplitWindowTests {
   }
 
   @Test func eachPaneShowsItsPage() {
-    let root = controller.rootView
+    let root = controller.pageArea
     #expect(root.secondCard.isHidden || controller.model.shownSplit == nil)
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     #expect(controller.model.shownSplit == ShownSplit(leadingID: mail.tabID, trailingID: docs.tabID, ratio: 0.5, focusedIndex: 1))
@@ -389,10 +389,9 @@ struct SplitWindowTests {
 
   @Test func theDividerSnapsToEqualPanesAsItMoves() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
-    root.layoutSubtreeIfNeeded()
-    let width = root.pageArea.width
+    let root = controller.pageArea
+    controller.resize(to: NSSize(width: 1400, height: 900))
+    let width = root.paneArea.width
     let divider = root.splitDivider
     divider.onDrag?(width / 2 - 150, false)
     #expect(controller.model.liveSplitRatio != 0.5)
@@ -409,10 +408,9 @@ struct SplitWindowTests {
   /// it back to the pointer.
   @Test func doubleClickingTheDividerCentresIt() throws {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
-    root.layoutSubtreeIfNeeded()
-    let width = root.pageArea.width
+    let root = controller.pageArea
+    controller.resize(to: NSSize(width: 1400, height: 900))
+    let width = root.paneArea.width
     let divider = root.splitDivider
     divider.onDrag?(width / 2 - 150, true)
     #expect((browser.host.tab(mail.tabID)?.splitRatio ?? 0.5) < 0.45)
@@ -432,10 +430,9 @@ struct SplitWindowTests {
 
   @Test func theDividerKeepsTheRatioItsLetGoAt() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
-    root.layoutSubtreeIfNeeded()
-    let width = root.pageArea.width
+    let root = controller.pageArea
+    controller.resize(to: NSSize(width: 1400, height: 900))
+    let width = root.paneArea.width
     root.splitDivider.onDrag?(width / 2 - 150, true)
     let ratio = browser.host.tab(mail.tabID)?.splitRatio ?? 0.5
     #expect(ratio < 0.45)
@@ -461,15 +458,14 @@ struct SplitWindowTests {
 
   @Test func theTrailingPanesPageFillsTheWindowInPageFullScreen() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
+    let root = controller.pageArea
+    controller.resize(to: NSSize(width: 1400, height: 900))
     controller.model.isPageFullscreen = true
-    root.needsLayout = true
-    root.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
     #expect(controller.model.shownSplit?.focusedIndex == 1)
     #expect(root.focusedCard === root.secondCard)
     #expect(!root.secondCard.isHidden && root.card.isHidden)
-    #expect(root.secondCard.frame == root.pageArea)
+    #expect(root.secondCard.frame == root.paneArea)
     #expect(root.secondCard.pageView === browser.pageView(for: docs.tabID))
   }
 
@@ -518,12 +514,11 @@ struct SplitWindowTests {
   }
 
   @Test func theLinkStatusLaysTheWindowOutWhenItsWordsChange() {
-    let root = controller.rootView
+    let root = controller.overlays
     let capsule = CapsuleLabelView(
       text: "https://docs.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
     root.statusView = capsule
-    root.frame = CGRect(x: 0, y: 0, width: 1000, height: 700)
-    root.layoutSubtreeIfNeeded()
+    controller.resize(to: NSSize(width: 1000, height: 700))
     #expect(!root.needsLayout)
     let narrow = capsule.frame.width
     // Option's words make it wider, at the same height, in the same pass.

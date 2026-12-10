@@ -287,10 +287,10 @@ struct FindFromTheEngineTests {
 
   /// Waits for updateOverlays to make the view.
   private func view() async throws -> FindBarView {
-    for _ in 0..<50 where controller.rootView.findView == nil {
+    for _ in 0..<50 where controller.overlays.findView == nil {
       try await Task.sleep(for: .milliseconds(10))
     }
-    return try #require(controller.rootView.findView)
+    return try #require(controller.overlays.findView)
   }
 
   /// The finds sent since `start`, an index into the browser's commands.
@@ -356,7 +356,7 @@ struct FindFromTheEngineTests {
   @Test func aTextBeforeTheViewIsMadeIsntSearched() async throws {
     controller.showFind(text: "clair", focus: true)
     controller.showFind(text: "Counter", focus: false)
-    #expect(controller.rootView.findView == nil)
+    #expect(controller.overlays.findView == nil)
     let bar = try await view()
     let editor = try self.editor(bar)
     #expect(browser.window.firstResponder === editor)
@@ -367,7 +367,7 @@ struct FindFromTheEngineTests {
     // A selection the same as the previous text isn't searched either.
     controller.closeFind()
     try await Task.sleep(for: .milliseconds(50))
-    #expect(controller.rootView.findView == nil)
+    #expect(controller.overlays.findView == nil)
     let start = browser.commands.count
     controller.showFind(text: "Counter", focus: true)
     controller.showFind(text: "Counter", focus: false)

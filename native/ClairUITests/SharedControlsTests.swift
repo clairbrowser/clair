@@ -174,6 +174,34 @@ struct SharedControlsTests {
     withExtendedLifetime(effect) {}
   }
 
+  /// What an effect reads inside `untracked`, as the views it lays out read,
+  /// doesn't run it again.
+  @Test func anEffectDoesntFollowWhatItReadsUntracked() async {
+    let model = Model()
+    var runs = 0
+    var acted = 0
+    let effect = ModelEffect {
+      _ = model.shown
+      runs += 1
+      ModelEffect.untracked {
+        _ = model.other
+        acted += 1
+      }
+    }
+    // In the same turn, once the effect has read the model.
+    #expect(acted == 1)
+    var atOnce = false
+    ModelEffect.untracked { atOnce = true }
+    #expect(atOnce)
+    model.other = 1
+    await turn()
+    #expect(runs == 1)
+    model.shown = 1
+    await turn()
+    #expect(runs == 2)
+    withExtendedLifetime(effect) {}
+  }
+
   @Test func anEffectStopsWhenReleasedOrStopped() async {
     let model = Model()
     var runs = 0

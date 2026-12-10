@@ -53,10 +53,10 @@ extension BrowserWindowController: TabSwitcherHost {
 
   // MARK: TabSwitcherHost
 
-  var switcherWindow: NSWindow { window }
+  var switcherWindow: NSWindow { browserWindow }
 
   var switcherMayAct: Bool {
-    browser != nil && window.isKeyWindow && dialogs.showing == nil && window.attachedSheet == nil
+    browser != nil && browserWindow.isKeyWindow && dialogs.showing == nil && browserWindow.attachedSheet == nil
   }
 
   /// The recents as the rows they are now: a tab that joined a split since

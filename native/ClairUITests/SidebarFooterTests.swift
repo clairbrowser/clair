@@ -353,7 +353,7 @@ struct SpaceSwitcherPressTests {
 
   private func settle() {
     RunLoop.main.run(until: .now + 0.05)
-    controller.rootView.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 
   /// Lets the window's tasks run too, such as the one that shows the command
@@ -368,7 +368,7 @@ struct SpaceSwitcherPressTests {
     func find(in view: NSView) -> [SpaceSwitcherItemView] {
       ((view as? SpaceSwitcherItemView).map { [$0] } ?? []) + view.subviews.flatMap(find)
     }
-    return find(in: controller.rootView).filter { $0.item != nil }.sorted { $0.frame.minX < $1.frame.minX }
+    return find(in: controller.rootViewController.view).filter { $0.item != nil }.sorted { $0.frame.minX < $1.frame.minX }
   }
 
   private var names: [String] { host.spaces.map(\.name) }
@@ -379,7 +379,7 @@ struct SpaceSwitcherPressTests {
     return try #require(
       NSEvent.mouseEvent(
         with: type, location: point, modifierFlags: [], timestamp: 0,
-        windowNumber: controller.window.windowNumber, context: nil, eventNumber: 7, clickCount: 1, pressure: 1))
+        windowNumber: controller.browserWindow.windowNumber, context: nil, eventNumber: 7, clickCount: 1, pressure: 1))
   }
 
   private func key(
@@ -388,7 +388,7 @@ struct SpaceSwitcherPressTests {
     try #require(
       NSEvent.keyEvent(
         with: type, location: .zero, modifierFlags: [], timestamp: 0,
-        windowNumber: controller.window.windowNumber, context: nil, characters: characters,
+        windowNumber: controller.browserWindow.windowNumber, context: nil, characters: characters,
         charactersIgnoringModifiers: characters, isARepeat: isARepeat, keyCode: code))
   }
 
@@ -477,10 +477,10 @@ struct SpaceSwitcherPressTests {
   /// or its release, while other keys reach it.
   @Test func escNeverReachesThePage() throws {
     let recorder = KeyRecorderView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
-    controller.rootView.card.addSubview(recorder)
-    controller.window.makeKeyAndOrderFront(nil)
-    defer { controller.window.orderOut(nil) }
-    controller.window.makeFirstResponder(recorder)
+    controller.pageArea.card.addSubview(recorder)
+    controller.browserWindow.makeKeyAndOrderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    controller.browserWindow.makeFirstResponder(recorder)
     let travel = try #require(items.last)
     travel.mouseDown(with: try mouse(.leftMouseDown, travel))
     travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
@@ -502,20 +502,20 @@ struct SpaceSwitcherPressTests {
   /// scrim doesn't take presses in the sidebar.
   @Test func theFirstClickOnASpaceUnderTheCommandBarSwitches() async throws {
     // On screen, so the press finds its window.
-    controller.window.orderFront(nil)
-    defer { controller.window.orderOut(nil) }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
     controller.showSpace(host.spaces[1].spaceID)
     try await settleTasks()
     #expect(controller.model.commandBar != nil)
-    #expect(controller.rootView.commandBarView != nil)
+    #expect(controller.overlays.commandBarView != nil)
     let travel = try #require(items.last)
     let down = try mouse(.leftMouseDown, travel)
     // The view AppKit gives the press to.
-    let root = controller.rootView
+    let root = controller.rootViewController.view
     let hit = root.hitTest(try #require(root.superview).convert(down.locationInWindow, from: nil))
     #expect(hit === travel)
     // What the window's monitor does before the press reaches the item.
-    root.pressBegan(down)
+    controller.overlays.pressBegan(down)
     #expect(controller.model.commandBar == nil)
     travel.mouseDown(with: down)
     travel.mouseUp(with: try mouse(.leftMouseUp, travel))
@@ -526,10 +526,11 @@ struct SpaceSwitcherPressTests {
   @Test func aPressOnThePageOnlyClosesTheCommandBar() async throws {
     controller.newTab()
     try await settleTasks()
-    #expect(controller.rootView.commandBarView != nil)
-    let root = controller.rootView
-    let point = NSPoint(x: root.card.frame.maxX - 20, y: root.card.frame.maxY - 20)
-    let hit = try #require(root.hitTest(root.convert(point, to: root.superview)))
+    #expect(controller.overlays.commandBarView != nil)
+    let root = controller.rootViewController.view
+    let card = controller.pageArea.card
+    let point = card.convert(NSPoint(x: card.bounds.maxX - 20, y: card.bounds.maxY - 20), to: root.superview)
+    let hit = try #require(root.hitTest(point))
     #expect(hit is ClickCatcherView)
     hit.mouseDown(with: try mouse(.leftMouseDown, hit))
     #expect(controller.model.commandBar == nil)

@@ -10,13 +10,13 @@ extension BrowserWindowController: SplitActions {
   /// Wires the divider, the panes' hover, drops on the page and the
   /// modifier keys the link status reads.
   func setUpSplitView() {
-    rootView.splitDivider.onDrag = { [weak self] x, done in
+    pageArea.splitDivider.onDrag = { [weak self] x, done in
       self?.dividerMoved(to: x, done: done)
     }
-    rootView.splitDivider.onDoubleClick = { [weak self] in
+    pageArea.splitDivider.onDoubleClick = { [weak self] in
       self?.centreDivider()
     }
-    for (index, card) in [rootView.card, rootView.secondCard].enumerated() {
+    for (index, card) in [pageArea.card, pageArea.secondCard].enumerated() {
       card.onHover = { [weak model] inside in
         guard let model else { return }
         if inside {
@@ -26,7 +26,7 @@ extension BrowserWindowController: SplitActions {
         }
       }
     }
-    let drop = rootView.pageDrop
+    let drop = pageArea.pageDrop
     // The drop view keeps these, so they take it weakly.
     drop.zone = { [weak self, weak drop] item, point in
       guard let self, let drop else { return nil }
@@ -69,7 +69,7 @@ extension BrowserWindowController: SplitActions {
     // D13a: the link status follows Option and Shift as they're pressed.
     flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
       MainActor.assumeIsolated {
-        guard let self, event.window === self.window, self.model.statusText != nil else { return }
+        guard let self, event.window === self.browserWindow, self.model.statusText != nil else { return }
         self.model.statusModifiers = event.modifierFlags
       }
       return event
@@ -105,7 +105,7 @@ extension BrowserWindowController: SplitActions {
   private func dividerMoved(to x: CGFloat, done: Bool) {
     splitRatioAnimator.stop()
     guard let split = model.shownSplit else { return }
-    let width = rootView.pageArea.width
+    let width = pageArea.paneArea.width
     let current = model.liveRatio(of: split) ?? split.ratio
     let ratio = SplitLogic.snappedRatio(forDividerAt: x, width: width, current: current)
     if ratio == 0.5, current != 0.5 {
@@ -130,11 +130,11 @@ extension BrowserWindowController: SplitActions {
       self.model.liveSplitRatio = 0.5
       self.browser?.setSplitRatio(0.5, of: split.leadingID)
     }
-    guard rootView.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+    guard pageArea.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
       finish()
       return
     }
-    splitRatioAnimator.animate(in: rootView, from: current, to: 0.5) { [weak self] ratio, done in
+    splitRatioAnimator.animate(in: pageArea, from: current, to: 0.5) { [weak self] ratio, done in
       // Another split, or none, ends it where it is.
       guard let self, self.model.shownSplit?.paneIDs == split.paneIDs else { return false }
       if done {
@@ -144,8 +144,8 @@ extension BrowserWindowController: SplitActions {
         self.model.liveSplitRatio = ratio
       }
       // Lay out now rather than on the next pass, so the pages resize in step.
-      self.rootView.needsLayout = true
-      self.rootView.layoutSubtreeIfNeeded()
+      self.pageArea.needsLayout = true
+      self.rootViewController.view.layoutSubtreeIfNeeded()
       return true
     }
   }

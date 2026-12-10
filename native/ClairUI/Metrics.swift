@@ -138,4 +138,16 @@ enum Metrics {
     /// The permission indicators' red glyphs.
     static let toolbarIndicatorGlyph: CGFloat = 12
   }
+
+  /// The window's own margins, as in Arc (design D12).
+  enum Window {
+    /// The card's inset at the top, trailing and bottom edges with the
+    /// sidebar shown; it touches the sidebar.
+    static let shownInset: CGFloat = 10
+    /// The card's inset on every edge with the sidebar hidden: the same as
+    /// with it shown, as in Arc, so only the card's leading edge moves.
+    static let hiddenInset: CGFloat = 10
+    /// The revealed sidebar's inset from the window's edges.
+    static let revealedInset: CGFloat = 5
+  }
 }

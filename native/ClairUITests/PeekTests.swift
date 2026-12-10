@@ -157,7 +157,7 @@ struct PeekWindowTests {
     #expect(TabListLogic.rows(controller.model.tabs).map(\.title) == ["One", "Two", "Three"])
     #expect(TabListLogic.highlightedRow(activeTabID: controller.model.activeTabID, in: controller.model.tabs)
       == parent.tabID)
-    let card = controller.rootView.card
+    let card = controller.pageArea.card
     #expect(card.isPeeking)
     #expect(card.pageView === browser.pageView(for: peek.tabID))
     #expect(card.parentPageView === browser.pageView(for: parent.tabID))
@@ -178,12 +178,11 @@ struct PeekWindowTests {
   /// place (migrate-window-to-appkit D15).
   @Test func theButtonsSitBesideThePeeksCornerOnEitherSide() async throws {
     _ = openPeek()
-    let root = controller.rootView
+    let root = controller.pageArea
     let card = root.card
     let controls = try #require(card.peekControls)
     for (width, towardPeek) in [(1920.0, false), (900.0, true)] {
-      root.frame = CGRect(x: 0, y: 0, width: width, height: 1000)
-      root.layoutSubtreeIfNeeded()
+      controller.resize(to: NSSize(width: width, height: 1000))
       await settle { controls.growsTowardPeek == towardPeek }
       controls.layoutSubtreeIfNeeded()
       #expect(controls.growsTowardPeek == towardPeek)
@@ -196,15 +195,14 @@ struct PeekWindowTests {
 
   @Test func closeShowsConfirmWhileThePageKeptEscAndGrowsTowardThePeekWithoutRoom() async throws {
     _ = openPeek()
-    let root = controller.rootView
+    let root = controller.pageArea
     let controls = try #require(root.card.peekControls)
     let close = controls.close
     controller.model.peekConfirm.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     #expect(close.accessibilityLabel() == "Close Peek")
     #expect(close.help == "Close" && close.shortcut == ["⌘", "W"] && close.showsTooltip)
     for (width, towardPeek) in [(1920.0, false), (900.0, true)] {
-      root.frame = CGRect(x: 0, y: 0, width: width, height: 1000)
-      root.layoutSubtreeIfNeeded()
+      controller.resize(to: NSSize(width: width, height: 1000))
       await settle { controls.growsTowardPeek == towardPeek }
       let disc = close.frame
       browser.keepEscape(for: 5)
@@ -230,14 +228,14 @@ struct PeekWindowTests {
   @Test func openInSplitViewIsGoneInASplit() async throws {
     let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
     let mail = browser.addTab(title: "Mail", url: "https://mail.example/")
-    let single = try #require(controller.rootView.card.peekControls)
+    let single = try #require(controller.pageArea.card.peekControls)
     browser.openPeek(of: mail.tabID, title: "Peek", url: "https://peek.example/")
     await settle { single.window != nil }
     #expect(!single.split.isHidden)
     controller.closePeek()
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/")
-    let root = controller.rootView
+    let root = controller.pageArea
     let peeking = try #require([root.card, root.secondCard].first { $0.isPeeking })
     let controls = try #require(peeking.peekControls)
     #expect(controls === single)
@@ -263,12 +261,9 @@ struct PeekWindowTests {
 
   @Test func confirmGrowsOverThePeekOnlyWithoutRoomBesideIt() {
     _ = openPeek()
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1920, height: 1050)
-    root.layoutSubtreeIfNeeded()
+    controller.resize(to: NSSize(width: 1920, height: 1050))
     #expect(!controller.model.peekConfirm.growsTowardPeek)
-    root.frame = CGRect(x: 0, y: 0, width: 900, height: 700)
-    root.layoutSubtreeIfNeeded()
+    controller.resize(to: NSSize(width: 900, height: 700))
     #expect(controller.model.peekConfirm.growsTowardPeek)
   }
 
@@ -276,10 +271,10 @@ struct PeekWindowTests {
     let (parent, peek) = openPeek()
     let other = browser.tabs[0].tabID
     controller.activate(tab: other)
-    #expect(!controller.rootView.card.isPeeking)
+    #expect(!controller.pageArea.card.isPeeking)
     controller.activate(tab: parent.tabID)
     #expect(browser.commands.last == "activate \(peek.tabID)")
-    #expect(controller.rootView.card.isPeeking)
+    #expect(controller.pageArea.card.isPeeking)
   }
 
   @Test func thePeekClosesAsSoonAsItsParentIsActive() {
@@ -290,14 +285,14 @@ struct PeekWindowTests {
     browser.beginClosingPeek(of: parent.tabID)
     browser.setActive(parent.tabID)
     #expect(controller.model.tabs.contains { $0.tabID == peek.tabID })
-    #expect(!controller.rootView.card.isPeeking)
+    #expect(!controller.pageArea.card.isPeeking)
   }
 
   @Test func theParentComingBackAnyOtherWayShowsItsPeek() {
     // As when the tab next to it closes: the card shows the pair at once,
     // before the engine activates the Peek, so it doesn't close and reopen.
     let (parent, peek) = openPeek()
-    let card = controller.rootView.card
+    let card = controller.pageArea.card
     let other = browser.tabs[0].tabID
     browser.setActive(other)
     #expect(!card.isPeeking)
@@ -328,11 +323,11 @@ struct PeekWindowTests {
     let (parent, peek) = openPeek()
     controller.closePeek()
     #expect(browser.commands.last == "closePeek \(parent.tabID)")
-    #expect(!controller.rootView.card.isPeeking)
+    #expect(!controller.pageArea.card.isPeeking)
     #expect(controller.model.activeTabID == parent.tabID)
     #expect(!controller.model.tabs.contains { $0.tabID == peek.tabID })
-    #expect(controller.pageContainerView === controller.rootView.card.activeContainer)
-    #expect(controller.pageContainerView !== controller.rootView.card.peekContainer)
+    #expect(controller.pageContainerView === controller.pageArea.card.activeContainer)
+    #expect(controller.pageContainerView !== controller.pageArea.card.peekContainer)
   }
 
   @Test func expandingGivesThePeekARowBelowItsParent() {
@@ -343,7 +338,7 @@ struct PeekWindowTests {
     let parentRow = rows.firstIndex { $0.tabID == parent.tabID }!
     #expect(rows[parentRow + 1].tabID == peek.tabID)
     #expect(controller.model.activeTabID == peek.tabID)
-    let card = controller.rootView.card
+    let card = controller.pageArea.card
     #expect(!card.isPeeking)
     #expect(card.pageView === browser.pageView(for: peek.tabID))
   }

@@ -80,7 +80,7 @@ struct LayoutThumbnail: View {
 
   private var drawing: some View {
     let sidebar = SidebarState.defaultWidth
-    let inset = WindowLayout.shownInset
+    let inset = Metrics.Window.shownInset
     let controls = WindowControlsMetrics.macOS27
     // The card runs off the drawing's right and bottom edges.
     let card = CGRect(x: sidebar, y: inset, width: Self.viewport.width, height: Self.viewport.height)
