@@ -24,16 +24,16 @@ This change touches the engine and `native/ClairHost.h`, so the engine key chang
 ## 3. The import's steps, shared
 
 - [x] 3.1 Add `ImportStepContent` and build `ImportDialog.page(for:)` from it; move the step views out of `private` (D6). Verify in CI: the existing `ImportFlowTests` and `ClairDialogTests` pass unchanged, and a new unit test finds each step's page equal in title, message, buttons and width to what `page(for:)` gave before.
-- [ ] 3.2 Verify by hand that the import dialog from the Clair menu looks and behaves as on `main`, with `tests/probe/compare.sh` for the dialog's states if a group covers them, or screenshots of each step before and after otherwise.
+- [x] 3.2 Verify by hand that the import dialog from the Clair menu looks and behaves as on `main`, with `tests/probe/compare.sh` for the dialog's states if a group covers them, or screenshots of each step before and after otherwise.
 
 ## 4. The onboarding window
 
 - [x] 4.1 Add `OnboardingModel` with its three screens and their transitions (D7). Verify with unit tests in CI: Next; Skip on each import step; no transition from a screen to an earlier one; a completed and a failed import leading to Continue; Get Started calling `finishOnboarding` exactly once.
 - [x] 4.2 Add `WelcomeWords` and the "Welcome" catalog key with its translator comment (D9), and sync the catalog. Verify with unit tests in CI against a fixture bundle: the round from an English, a French and an unshipped starting language; a language without the word left out; no translations giving one word. Verify that `scripts/check-localization.sh` passes.
 - [ ] 4.3 Add `WelcomeWordView` and the welcome screen: the app icon, the cycling word, Next (D9). Verify by hand with `--language fr`: the first word is French's once its translation exists, else "Welcome"; with Reduce Motion the word stays; VoiceOver reads it once and announces no change.
-- [ ] 4.4 Add the import screen, drawing `ImportStepContent` with Skip and Continue, and attaching the access and Safari file panels to the onboarding window (D6). Verify with a unit test in CI that each step before the import runs has Skip, Back only where the dialog has it, and the dialog's default button; that the progress has no button; and that the summary's one button is Continue, with no Skip and no Done. By hand: each step matches the import dialog's content at the same width.
-- [ ] 4.5 Add the location bar screen with `LocationBarPicker`, its title and message, and Get Started as its only button. Verify with a unit test in CI that choosing writes `ToolbarPreference`. By hand: the drawings are sharp at the screen's size in Light and Dark Mode.
-- [ ] 4.6 Add `OnboardingWindowController` and wire `+showOnboarding` and Get Started to it in `NativeLayer` (D2, D7): the window's style, size and place, its accessibility identifiers, and bringing it forward when shown again. Verify by hand that the window has no title bar buttons, doesn't resize, and Cmd+W leaves it open.
+- [x] 4.4 Add the import screen, drawing `ImportStepContent` with Skip and Continue, and attaching the access and Safari file panels to the onboarding window (D6). Verify with a unit test in CI that each step before the import runs has Skip, Back only where the dialog has it, and the dialog's default button; that the progress has no button; and that the summary's one button is Continue, with no Skip and no Done. By hand: each step matches the import dialog's content at the same width.
+- [x] 4.5 Add the location bar screen with `LocationBarPicker`, its title and message, and Get Started as its only button. Verify with a unit test in CI that choosing writes `ToolbarPreference`. By hand: the drawings are sharp at the screen's size in Light and Dark Mode.
+- [x] 4.6 Add `OnboardingWindowController` and wire `+showOnboarding` and Get Started to it in `NativeLayer` (D2, D7): the window's style, size and place, its accessibility identifiers, and bringing it forward when shown again. Verify by hand that the window has no title bar buttons, doesn't resize, and Cmd+W leaves it open.
 - [x] 4.7 Disable the menu items D8 lists while onboarding shows, Chromium's by command tag, and have `UpdateController` refuse a silent relaunch. Verify with unit tests in CI: each of Clair's items validates as disabled with onboarding showing and as before without, and the update controller reports a silent relaunch unsafe.
 - [x] 4.8 Describe onboarding, its files and how to run it by hand in `docs/native-window.md`, and add a Changie fragment (`changie new`). Verify that the doc names files that exist and the fragment is under `.changes/unreleased/`.
 
@@ -47,7 +47,7 @@ Tasks 5.1 to 5.3 ran on hosted runners (`quality.yml` on the branch, run 4843884
 
 ## 6. Integration
 
-- [ ] 6.1 Before queueing, fetch `main` and check whether it changed an engine input since the branch was cut; if so, merge `main` and build that engine first. Verify that the PR's engine check passes for the merged key.
+- [x] 6.1 Before queueing, fetch `main` and check whether it changed an engine input since the branch was cut; if so, merge `main` and build that engine first. Verify that the PR's engine check passes for the merged key.
 - [ ] 6.2 Push, then run CI and `gh workflow run quality.yml --ref <branch>` on the last push. Verify that both pass, compare the three runtime jobs' durations, and move `OnboardingTests` between groups in `.github/scripts/quality/runtime-test-group.sh` if they differ by more than 5 minutes.
 - [ ] 6.3 Check the whole flow by hand: a new data folder through to the first window with Toolbar and with Sidebar; an import from Arc and from Safari's file; Skip; quitting on each screen; Light and Dark Mode; Reduce Motion; VoiceOver; a French system. Verify that each matches `specs/onboarding/spec.md`, and put screenshots of the three screens in the pull request.
 
