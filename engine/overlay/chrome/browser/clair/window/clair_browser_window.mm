@@ -2089,17 +2089,6 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   if (ShowLaunchPage(space)) {
     return false;
   }
-  // A Space with an open tab shows the one last active in it, as switching
-  // to it would.
-  if (space_tabs_ && space_tabs_->is_regular() &&
-      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
-          clair::ClairProfiles::IDOf(browser_->GetProfile())) {
-    if (tabs::TabInterface* target = TabToShowIn(space)) {
-      SetShownSpace(space);
-      ShowTabOfSpace(target);
-      return false;
-    }
-  }
   // With every tab of the session dropped or none to restore, Chromium opens
   // a window on a new tab page (SessionRestoreImpl::FinishedTabCreation),
   // which joined the Space the window shows. Restored tabs are never on one
@@ -2110,6 +2099,17 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
       clair::IsNewTabPageURL(active->GetContents()->GetVisibleURL())) {
     SetShownSpace(space);
     return false;
+  }
+  // A Space with an open tab shows the one last active in it, as switching
+  // to it would.
+  if (space_tabs_ && space_tabs_->is_regular() &&
+      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
+          clair::ClairProfiles::IDOf(browser_->GetProfile())) {
+    if (tabs::TabInterface* target = TabToShowIn(space)) {
+      SetShownSpace(space);
+      ShowTabOfSpace(target);
+      return false;
+    }
   }
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
   return true;
