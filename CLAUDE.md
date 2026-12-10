@@ -50,7 +50,7 @@ Every piece of text `ClairUI` shows is a lookup in its string catalog, `native/C
 
 ## Layout and observation in the browser window
 
-The window is moving to idiomatic AppKit (`adopt-idiomatic-appkit-window`, [ADR 0005](docs/adr/0005-how-the-browser-window-is-laid-out-and-kept-up-to-date.md)); new code in the browser window follows its rules, which don't apply to Clair's other windows, and "AppKit and SwiftUI" in `docs/native-window.md` has them in full, with the traps.
+The window is moving to idiomatic AppKit (`adopt-idiomatic-appkit-window`, [ADR 0005](docs/adr/0005-how-the-browser-window-is-laid-out-and-kept-up-to-date.md)); new code in the browser window follows its rules, and "AppKit and SwiftUI" in `docs/native-window.md` has them in full, with the traps.
 
 - **Containers and anchors.** Lay out with `NSStackView` and `NSGridView`, and write constraints with layout anchors only for what a container can't say (an overlap, a centre, a ratio), made once and turned on with `NSLayoutConstraint.activate`. Add a view with `addSubview(constrained:)`. Don't set frames by hand, but for the engine's views, layers or drawing in a view's own bounds, and animation transforms. A view not yet converted is an island: placed by constraints, it sets its own subviews' frames, once per pass.
 - **Sizes and priorities.** A view's size is its `intrinsicContentSize`, never a size function or `fittingSize`. Text (`NSTextField.label`) truncates first; controls (`IconButton`, `NSImageView.symbol`) resist at `.control`, above a stack view's edge insets. No required constraint may fail at 500 × 300 or at a 164 pt sidebar.
