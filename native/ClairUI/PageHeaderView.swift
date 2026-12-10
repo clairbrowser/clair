@@ -23,10 +23,12 @@ import ClairHost
 ///    extensions, from the first, and reload with the link icon, which are
 ///    one arranged view. A group holding any resists clipping at
 ///    `Priority.optional`, below the host's resistance to being cut;
-/// 2. then the host's text is cut with an ellipsis, and once the host has
-///    no room it hides. While it's cut, the controls of step 1 are held out
-///    on both sides, and they come back only beside a whole host, one at a
-///    time as their group has room for each;
+/// 2. then the host's text is cut with an ellipsis, by the side that has
+///    nothing of step 1 left, and once the host has no room it hides. While
+///    it's cut, the side cutting it, the one with no room to spare, holds
+///    out what step 1 leaves out; the other side keeps its own. They come
+///    back one at a time as their group has room for each, with a point to
+///    spare beside a cut host;
 /// 3. then the rest go, from the host outwards, the outermost last: a group
 ///    holding only those resists clipping at `Priority.core`, above the
 ///    host. While one is out, the host is held at no width, so they come
@@ -72,9 +74,12 @@ final class PageHeaderView: TitleBarAreaView {
   /// outwards.
   private enum Visibility {
     /// Reload with the link icon, and the pinned extensions from the first,
-    /// the farthest from the site controls.
+    /// the farthest from the site controls: however many are pinned, all
+    /// below `core`.
     static let reloadAndLink: Float = 100
-    static func pinnedExtension(_ index: Int) -> Float { 100 + Float(index) }
+    static func pinnedExtension(_ index: Int, of count: Int) -> Float {
+      100 + 99 * Float(index) / Float(max(count, 1))
+    }
     static let core: Float = 200
     /// The leading group, from the host outwards: the lock beside the host
     /// once reload has gone, the link icon without reload, forward, back
@@ -205,8 +210,11 @@ final class PageHeaderView: TitleBarAreaView {
     /// Those they left out for want of room.
     var leftOut = Set<ObjectIdentifier>()
     /// The next control `page-toolbar` leaves out that each group has room
-    /// for, beside a whole host.
+    /// for.
     var fits = Set<ObjectIdentifier>()
+    /// The groups with no room to spare: beside a cut host, the side that
+    /// cuts it.
+    var tight = Set<ObjectIdentifier>()
   }
   /// The controls' frames in the header, as last laid out.
   private var laidOutFrames: [CGRect] = []
@@ -476,7 +484,7 @@ final class PageHeaderView: TitleBarAreaView {
       add(button, Visibility.indicator(index), if: content.showsIndicators)
     }
     for (index, button) in extensions.enumerated() {
-      add(button, Visibility.pinnedExtension(index), if: content.showsExtensions)
+      add(button, Visibility.pinnedExtension(index, of: extensions.count), if: content.showsExtensions)
     }
     add(siteControlsSlot, Visibility.siteControls, if: content.showsSiteControls)
     add(split, Visibility.split, if: content.showsSplitButton)
@@ -504,25 +512,30 @@ final class PageHeaderView: TitleBarAreaView {
     // A group that left out a control `page-toolbar` keeps has the host at
     // no width, so the control comes back before the host does.
     var collapsed = arranged.contains { view, _ in view !== hostNotSecure && isLeftOut(view, base(view)) }
-    // Those `page-toolbar` leaves out show only beside a whole host, and
-    // come back one at a time as their group has room for each: a group
-    // takes a control back where its clipping resistance lets it, and for
-    // the controls `page-toolbar` keeps that's at the host's cost.
-    func mayHold(_ view: NSView) -> Bool {
+    // Those `page-toolbar` leaves out are out on the side that cuts the
+    // host, the one with no room to spare, and come back one at a time as
+    // their group has room for each: a group takes a control back where its
+    // clipping resistance lets it, and for the controls `page-toolbar` keeps
+    // that's at the host's cost. The other side keeps its own.
+    func mayHold(_ view: NSView, in group: NSStackView) -> Bool {
       let id = ObjectIdentifier(view)
-      return !collapsed && hostWasWhole && (laidOut.held.contains(id) || laidOut.fits.contains(id))
+      let cutsHost = !hostWasWhole && laidOut.tight.contains(ObjectIdentifier(group))
+      return !collapsed && !cutsHost && (laidOut.held.contains(id) || laidOut.fits.contains(id))
     }
     // The lock beside the host while reload and the link icon are out, and
     // not once they're coming back, which they do in its place.
     let pair = wanted[ObjectIdentifier(reloadAndLink)]
     let pairShows =
-      pair.map { $0 < Visibility.core ? mayHold(reloadAndLink) : laidOut.held.contains(ObjectIdentifier(reloadAndLink)) }
+      pair.map {
+        $0 < Visibility.core
+          ? mayHold(reloadAndLink, in: leadingGroup) : laidOut.held.contains(ObjectIdentifier(reloadAndLink))
+      }
       ?? false
     let hostLock: Float? = !pairShows && state.showsNotSecure ? Visibility.hostNotSecure : nil
     if isLeftOut(hostNotSecure, hostLock) { collapsed = true }
     for (view, group) in arranged {
       var priority = (view === hostNotSecure ? hostLock : base(view)) ?? 0
-      if priority > 0, priority < Visibility.core, !mayHold(view) { priority = 0 }
+      if priority > 0, priority < Visibility.core, !mayHold(view, in: group) { priority = 0 }
       setVisibility(priority, of: view, in: group)
     }
     reload.isHidden = base(reload) == nil
@@ -573,8 +586,12 @@ final class PageHeaderView: TitleBarAreaView {
       // The room it doesn't use, and the next control `page-toolbar` leaves
       // out to come back to it: the one it would leave out last.
       let spacing = group.spacing
-      let used = held.reduce(0) { $0 + $1.frame.width } + spacing * CGFloat(max(0, held.count - 1))
+      // By the least widths: reload with the link icon stretches over what
+      // its group doesn't use.
+      let used = held.reduce(0) { $0 + $1.fittingSize.width } + spacing * CGFloat(max(0, held.count - 1))
       var room = group.bounds.width - used
+      // Within a point: a pixel or two on the screen.
+      if room < 1 { laidOut.tight.insert(ObjectIdentifier(group)) }
       let next = group.arrangedSubviews
         .filter { view in
           let id = ObjectIdentifier(view)
@@ -589,7 +606,10 @@ final class PageHeaderView: TitleBarAreaView {
         if next === reloadAndLink, laidOut.held.contains(ObjectIdentifier(hostNotSecure)) {
           room += hostNotSecure.frame.width + spacing
         }
-        if room >= next.fittingSize.width + (held.isEmpty ? 0 : spacing) {
+        // Beside a cut host, with a point to spare, so it doesn't leave the
+        // group with none and leave again.
+        let spare: CGFloat = hostWasWhole ? 0 : 1
+        if room >= next.fittingSize.width + (held.isEmpty ? 0 : spacing) + spare {
           laidOut.fits.insert(ObjectIdentifier(next))
         }
       }

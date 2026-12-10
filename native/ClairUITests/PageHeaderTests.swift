@@ -248,21 +248,47 @@ struct PageHeaderTests {
     #expect(abs(frames["host"]!.midX - 350) <= 1)
   }
 
-  /// Sound from the narrowest pane, and narrower, to a full window, in each
-  /// of its places (D12).
-  @Test(arguments: [PageHeaderSlot.pane(0), .pane(1), .peek])
-  func eachSlotLaysOutSoundly(slot: PageHeaderSlot) throws {
-    let tab = browser.addTab(title: "Camera", url: "http://camera.example/")
-    browser.change(tab.with(indicators: [.camera, .microphone], isNotSecure: true))
+  /// Where a header shows: a page's toolbar outside a split, a split's
+  /// pane, or a Peek's.
+  enum Place: CaseIterable, Sendable {
+    case toolbar, leadingPane, trailingPane, peek
+  }
+
+  /// Sound from no room, and the narrowest pane, to a full window, in each
+  /// of its places, holding everything it can: two pinned extensions, a
+  /// page using the camera and the microphone that isn't secure, and a
+  /// pane's header expanded (D12).
+  @Test(arguments: Place.allCases)
+  func eachPlaceLaysOutSoundly(place: Place) throws {
     controller.extensionActionsDidChange([
       FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
     ])
-    if slot == .peek {
-      try #require(browser.openPeek(of: tab.tabID, title: "Peek", url: "http://peek.example/") != nil)
-    } else {
-      split()
+    let slot: PageHeaderSlot
+    switch place {
+    case .toolbar, .peek:
+      let tab = browser.addTab(title: "Camera", url: "http://camera.example/")
+      var read = tab
+      if place == .peek {
+        read = try #require(browser.openPeek(of: tab.tabID, title: "Peek", url: "http://peek.example/"))
+      }
+      browser.change(current(read).with(indicators: [.camera, .microphone], isNotSecure: true))
+      slot = place == .peek ? .peek : .pane(0)
+    case .leadingPane, .trailingPane:
+      let (mail, docs) = split()
+      let index = place == .leadingPane ? 0 : 1
+      let read = index == 0 ? mail : docs
+      browser.change(current(read).with(url: "http://camera.example/", indicators: [.camera, .microphone], isNotSecure: true))
+      // Expanded: the focused pane's header, or the other's under the pointer.
+      model.hoveredPane = index
+      slot = .pane(index)
     }
     settle()
+    let state = PageHeaderState(model: model, slot: slot)
+    #expect(state.showsNotSecure)
+    if place != .peek {
+      #expect(state.indicators == [.camera, .microphone])
+      #expect(state.content.showsIndicators && state.content.showsExtensions && state.content.showsReload)
+    }
     let header = PageHeaderView(model: model, slot: slot)
     expectSoundLayout(
       of: header,
@@ -299,12 +325,55 @@ struct PageHeaderTests {
     #expect(Array(gone.prefix(3)) == ["reload+link", "ext:one", "ext:two"])
     let widening = test.walk(from: 0, to: 600)
     for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
     let back = test.order(ofReturning: widening)
     for side in [["reload+link", "forward", "back", "toggle"], ["ext:one", "ext:two", "site", "split"]] {
       #expect(gone.filter(side.contains) == side)
       #expect(back.filter(side.contains) == side.reversed())
     }
     #expect(widening.last!.names == narrowing.first!.names)
+  }
+
+  /// The trailing side out of room, with three indicators, cuts the host
+  /// while the leading side still has room: reload and the link icon stay
+  /// (`page-toolbar` delta, "Toolbar in a narrow window": controls leave
+  /// on the side that's too close).
+  @Test func theTrailingSideCutsTheHostAndTheLeadingKeepsReload() throws {
+    let tab = browser.addTab(title: "Example", url: "https://example.com/")
+    browser.change(current(tab).with(indicators: [.camera, .microphone, .location]))
+    controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
+    let test = header(width: 600)
+    let narrowing = test.walk(from: 600, to: 0)
+    for step in narrowing { test.expectWhole(step) }
+    let cut = narrowing.filter { $0["host"] != nil && !$0.hostIsWhole }
+    #expect(!cut.isEmpty)
+    #expect(cut.contains { $0["reload"] != nil && $0["link"] != nil })
+    #expect(cut.allSatisfy { $0["ext:one"] == nil })
+    let widening = test.walk(from: 0, to: 600)
+    for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
+  }
+
+  /// The reverse: the leading side, with the lock beside the host once
+  /// reload is out, cuts the host, and the trailing side keeps its pinned
+  /// extension while it has room.
+  @Test func theLeadingSideCutsTheHostAndTheTrailingKeepsItsExtension() throws {
+    let tab = browser.addTab(title: "Example", url: "http://example.com/")
+    browser.change(current(tab).with(isNotSecure: true))
+    controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
+    let test = header(width: 600)
+    let narrowing = test.walk(from: 600, to: 0)
+    for step in narrowing { test.expectWhole(step) }
+    let cut = narrowing.filter { $0["host"] != nil && !$0.hostIsWhole }
+    #expect(!cut.isEmpty)
+    #expect(cut.contains { $0["ext:one"] != nil })
+    #expect(cut.allSatisfy { $0["reload"] == nil })
+    let widening = test.walk(from: 0, to: 600)
+    for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
   }
 
   /// With the sidebar hidden, the card is wide enough again: every control
@@ -324,19 +393,39 @@ struct PageHeaderTests {
   }
 
   /// A pinned extension the toolbar leaves out is in the Site Control
-  /// Center's grid (`page-toolbar` delta, "Left-out extension").
-  @Test func aLeftOutExtensionIsInTheSiteControlCenter() throws {
+  /// Center, opened from the toolbar's button, and its tile runs it
+  /// (`page-toolbar` delta, "Left-out extension").
+  @Test func aLeftOutExtensionRunsFromTheSiteControlCenter() throws {
     browser.addTab(title: "Example", url: "https://example.com/")
     controller.extensionActionsDidChange([
       FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
     ])
-    let test = header(width: 600)
-    let step = try #require(test.walk(from: 600, to: 300).first { $0["ext:one"] == nil && $0["ext:two"] != nil })
-    test.resize(to: step.width)
-    let center = SiteControlCenterViewController(model: model, actions: controller) {}
-    center.loadView()
-    let content = try #require(center.view as? SiteControlCenterView)
-    #expect(content.grid.tiles.map(\.extensionID).contains("one"))
+    let window = controller.browserWindow
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let header = controller.toolbar
+    func button(_ id: String) -> NSView? { header.extensions.first { $0.extensionID == id } }
+    // Narrows the window until the toolbar leaves out the first extension
+    // and keeps the second.
+    var width = window.frame.width
+    while width > window.minSize.width {
+      window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: width, height: window.frame.height)), display: false)
+      window.layoutIfNeeded()
+      if let one = button("one"), let two = button("two"), !header.isShown(one), header.isShown(two) { break }
+      width -= 2
+    }
+    let one = try #require(button("one"))
+    let two = try #require(button("two"))
+    #expect(!header.isShown(one) && header.isShown(two))
+    #expect(header.isShown(header.siteControls))
+    header.siteControls.onClick()
+    #expect(wait { header.siteControlsAnchor.popover?.isShown == true })
+    let popover = try #require(header.siteControlsAnchor.popover)
+    let content = try #require(popover.contentViewController?.view as? SiteControlCenterView)
+    let tile = try #require(content.grid.tiles.first { $0.extensionID == "one" })
+    tile.button.onClick()
+    #expect(browser.commands.last == "runExtension one \(AnchorKind.siteControls.rawValue)")
+    #expect(wait { header.siteControlsAnchor.popover == nil })
   }
 
   /// A pane's header narrowed to nothing (`split-view` delta, "Pane headers
@@ -372,6 +461,8 @@ struct PageHeaderTests {
     }
     let widening = test.walk(from: 0, to: 600)
     for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
     let back = test.order(ofReturning: widening)
     #expect(back.filter(leadingCore.contains) == leadingCore.reversed())
     #expect(back.filter(trailingCore.contains) == trailingCore.reversed())
@@ -969,6 +1060,15 @@ struct HeaderUnderTest {
     changes(in: steps) { $0.names.subtracting($1.names) }
   }
 
+  /// Each control leaves, or comes back, at most once over `steps`: none
+  /// flips between two widths.
+  func expectEachChangesOnce(_ steps: [Step], sourceLocation: SourceLocation = #_sourceLocation) {
+    for changes in [order(ofLeaving: steps), order(ofReturning: steps)] {
+      let twice = Dictionary(grouping: changes, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted()
+      #expect(twice.isEmpty, "\(twice) changed more than once", sourceLocation: sourceLocation)
+    }
+  }
+
   /// The names in the order they came back.
   func order(ofReturning steps: [Step]) -> [String] {
     changes(in: steps) { $1.names.subtracting($0.names) }
@@ -1008,18 +1108,35 @@ struct HeaderUnderTest {
         #expect(overlap.width < 1, "\(name) over \(other) \(at)", sourceLocation: sourceLocation)
       }
     }
+    // The margins hold whenever a control shows beside them.
+    let leadingNames = ["toggle", "back", "forward", "reload", "notSecure", "link", "hostNotSecure"]
+    let trailingNames = step.names.filter { $0.hasPrefix("ind:") || $0.hasPrefix("ext:") } + ["site", "split", "close"]
+    let margin = Metrics.PageHeader.margin
+    if let first = leadingNames.compactMap({ step[$0] }).map(\.minX).min() {
+      #expect(abs(first - margin) <= 1, "the leading margin gave way \(at)", sourceLocation: sourceLocation)
+    }
+    if let last = trailingNames.compactMap({ step[$0] }).map(\.maxX).max() {
+      #expect(abs(step.width - margin - last) <= 1, "the trailing margin gave way \(at)", sourceLocation: sourceLocation)
+    }
     if let host = step["host"] {
       #expect(abs(host.midX - step.width / 2) <= 1, "the host off the centre \(at)", sourceLocation: sourceLocation)
       if !step.hostIsWhole {
-        let leading = shown.filter { $0.0 != "host" && step[$0.0]!.maxX <= host.minX + 1 }.map { step[$0.0]!.maxX }
-        let trailing = shown.filter { $0.0 != "host" && step[$0.0]!.minX >= host.maxX - 1 }.map { step[$0.0]!.minX }
-        let leadingTouches = leading.contains { abs($0 - host.minX) <= 1 }
-        let trailingTouches = trailing.contains { abs($0 - host.maxX) <= 1 }
-        #expect(leadingTouches || trailingTouches, "the host cut with room \(at)", sourceLocation: sourceLocation)
-        if leadingTouches {
+        // The least room each side's controls need, as the header lays
+        // them out: reload with the link icon stretches to the host.
+        let spacing = Metrics.PageHeader.spacing
+        func need(_ names: [String]) -> CGFloat {
+          let frames = names.compactMap { step[$0] }
+          var total = margin + frames.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, frames.count - 1))
+          if step["notSecure"] != nil, step["link"] != nil { total -= spacing - Metrics.PageHeader.notSecureGap }
+          return total
+        }
+        let leadingCuts = host.minX - need(leadingNames) < 1
+        let trailingCuts = step.width - host.maxX - need(trailingNames) < 1
+        #expect(leadingCuts || trailingCuts, "the host cut with room \(at)", sourceLocation: sourceLocation)
+        if leadingCuts {
           #expect(step["reload"] == nil, "the host cut before reload went \(at)", sourceLocation: sourceLocation)
         }
-        if trailingTouches {
+        if trailingCuts {
           #expect(!step.names.contains { $0.hasPrefix("ext:") }, "the host cut before the extensions went \(at)", sourceLocation: sourceLocation)
         }
       }
