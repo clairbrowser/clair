@@ -867,12 +867,20 @@ class TodayWriter {
 // --- Today tabs kept for the first window (add-onboarding design D5) ---
 
 // Local State: the Today items an import made with no window open, each
-// {"space": id, "kind": "tab" or "split", "panes": [{"url", "title",
-// "name"}], "ratio": share}, until the first window's member for the Space's
-// profile writes them.
+// {"space": id, "profile": id, "kind": "tab" or "split", "panes": [{"url",
+// "title", "name"}], "ratio": share}, until the first window's member for
+// the Space's profile writes them. The profile is the one the Space had when
+// the item was kept: an item whose profile has gone is dropped, even when
+// its Space has passed to another profile.
 constexpr char kKeptTodayPref[] = "clair.kept_today";
 
-base::DictValue KeptEntryOf(const std::string& space, const PlanItem& item) {
+struct KeptToday {
+  std::string space;
+  std::string profile;
+  PlanItem item;
+};
+
+base::DictValue KeptEntryOf(const KeptToday& kept) {
   base::ListValue panes;
   auto pane = [](const PlanTab& tab) {
     return base::DictValue()
@@ -880,30 +888,31 @@ base::DictValue KeptEntryOf(const std::string& space, const PlanItem& item) {
         .Set("title", tab.title)
         .Set("name", tab.name);
   };
-  if (item.kind == PlanItem::Kind::kTab) {
-    panes.Append(pane(item.tab));
+  if (kept.item.kind == PlanItem::Kind::kTab) {
+    panes.Append(pane(kept.item.tab));
   } else {
-    panes.Append(pane(item.panes[0]));
-    panes.Append(pane(item.panes[1]));
+    panes.Append(pane(kept.item.panes[0]));
+    panes.Append(pane(kept.item.panes[1]));
   }
   return base::DictValue()
-      .Set("space", space)
-      .Set("kind", item.kind == PlanItem::Kind::kTab ? "tab" : "split")
+      .Set("space", kept.space)
+      .Set("profile", kept.profile)
+      .Set("kind", kept.item.kind == PlanItem::Kind::kTab ? "tab" : "split")
       .Set("panes", std::move(panes))
-      .Set("ratio", item.ratio);
+      .Set("ratio", kept.item.ratio);
 }
 
-// The entry's Space and item, or nullopt for one that doesn't read.
-std::optional<std::pair<std::string, PlanItem>> KeptItemOf(
-    const base::Value& value) {
+// The entry, or nullopt for one that doesn't read.
+std::optional<KeptToday> KeptItemOf(const base::Value& value) {
   const base::DictValue* dict = value.GetIfDict();
   if (!dict) {
     return std::nullopt;
   }
   const std::string* space = dict->FindString("space");
+  const std::string* profile = dict->FindString("profile");
   const std::string* kind = dict->FindString("kind");
   const base::ListValue* panes = dict->FindList("panes");
-  if (!space || !kind || !panes) {
+  if (!space || !profile || !kind || !panes) {
     return std::nullopt;
   }
   std::vector<PlanTab> tabs;
@@ -924,42 +933,63 @@ std::optional<std::pair<std::string, PlanItem>> KeptItemOf(
   } else {
     return std::nullopt;
   }
-  return std::make_pair(*space, std::move(item));
+  return KeptToday{*space, *profile, std::move(item)};
 }
 
-// Whether two items are the same tab, or the same split, for one Space.
-bool IsSameToday(const PlanItem& a, const PlanItem& b) {
-  if (a.kind != b.kind) {
-    return false;
+// An item's identity in its Space: a tab's URL, or a split's two URLs in
+// either order.
+std::string TodayKeyOf(const std::string& space, const PlanItem& item) {
+  if (item.kind == PlanItem::Kind::kTab) {
+    return space + "\ntab\n" + item.tab.url.spec();
   }
-  if (a.kind == PlanItem::Kind::kTab) {
-    return a.tab.url == b.tab.url;
-  }
-  return KeyOf(a.panes[0].url, a.panes[1].url) ==
-         KeyOf(b.panes[0].url, b.panes[1].url);
+  const SplitKey key = KeyOf(item.panes[0].url, item.panes[1].url);
+  return space + "\nsplit\n" + key.first.spec() + "\n" + key.second.spec();
 }
 
 PrefService* KeptTodayState() {
   return g_browser_process ? g_browser_process->local_state() : nullptr;
 }
 
-// Keeps `item` for `space`. False when the list already holds it.
-bool KeepToday(const std::string& space, const PlanItem& item) {
-  PrefService* state = KeptTodayState();
-  if (!state) {
-    return false;
-  }
-  base::ListValue list = state->GetList(kKeptTodayPref).Clone();
-  for (const base::Value& entry : list) {
-    std::optional<std::pair<std::string, PlanItem>> kept = KeptItemOf(entry);
-    if (kept && kept->first == space && IsSameToday(kept->second, item)) {
-      return false;
+// Keeps an import's Today items, reading the list once and writing it once.
+class KeptTodayBatch {
+ public:
+  KeptTodayBatch() : state_(KeptTodayState()) {
+    if (!state_) {
+      return;
+    }
+    list_ = state_->GetList(kKeptTodayPref).Clone();
+    for (const base::Value& entry : list_) {
+      if (std::optional<KeptToday> kept = KeptItemOf(entry)) {
+        keys_.insert(TodayKeyOf(kept->space, kept->item));
+      }
     }
   }
-  list.Append(KeptEntryOf(space, item));
-  state->SetList(kKeptTodayPref, std::move(list));
-  return true;
-}
+
+  // Keeps `item` for `space`, of `profile`. False when the list already
+  // holds it.
+  bool Add(const std::string& space,
+           const std::string& profile,
+           const PlanItem& item) {
+    if (!state_ || !keys_.insert(TodayKeyOf(space, item)).second) {
+      return false;
+    }
+    list_.Append(KeptEntryOf({space, profile, item}));
+    changed_ = true;
+    return true;
+  }
+
+  void Commit() {
+    if (state_ && changed_) {
+      state_->SetList(kKeptTodayPref, std::move(list_));
+    }
+  }
+
+ private:
+  raw_ptr<PrefService> state_;
+  base::ListValue list_;
+  std::set<std::string> keys_;
+  bool changed_ = false;
+};
 
 // Profiles whose kept tabs are being written now.
 std::set<std::string>& KeptInFlight() {
@@ -993,22 +1023,24 @@ void WriteKeptTodayIn(const std::string& profile_id,
   std::map<std::string, TodayWriter> writers;
   base::ListValue remaining;
   for (const base::Value& entry : state->GetList(kKeptTodayPref)) {
-    std::optional<std::pair<std::string, PlanItem>> kept = KeptItemOf(entry);
+    std::optional<KeptToday> kept = KeptItemOf(entry);
     if (!kept) {
       continue;
     }
-    const std::string& space = kept->first;
-    if (!store->Contains(space) || store->ProfileOf(space) != profile_id) {
+    const std::string& space = kept->space;
+    // Another profile's, or one WriteKeptTodayTabs drops: left as it is.
+    if (!store->Contains(space) || store->ProfileOf(space) != profile_id ||
+        !ClairProfiles::Get()->Exists(kept->profile)) {
       remaining.Append(entry.Clone());
       continue;
     }
     std::string invalid;
-    if (!IsWritableToday(kept->second, &invalid)) {
+    if (!IsWritableToday(kept->item, &invalid)) {
       continue;
     }
     auto writer = writers.try_emplace(space, member, space).first;
     int added = 0;
-    if (writer->second.Write(kept->second, &added) ==
+    if (writer->second.Write(kept->item, &added) ==
         TodayWriter::Result::kNotAdded) {
       remaining.Append(entry.Clone());
     }
@@ -1390,6 +1422,7 @@ class ClairImport {
   // imported; one the list already holds counts as already in Clair.
   void KeepTodayForFirstWindow() {
     const PlanProfile& planned = plan_.profiles[index_];
+    KeptTodayBatch batch;
     for (size_t i = 0; i < planned.spaces.size() && i < space_ids_.size();
          ++i) {
       const std::string& space = space_ids_[i];
@@ -1404,13 +1437,14 @@ class ClairImport {
           }
           continue;
         }
-        if (KeepToday(space, item)) {
+        if (batch.Add(space, profile_id_, item)) {
           summary_.imported.today_tabs += TabCountOf(item);
         } else {
           summary_.already.today_tabs += TabCountOf(item);
         }
       }
     }
+    batch.Commit();
   }
 
   void SidebarDone() {
@@ -1865,11 +1899,14 @@ void WriteKeptTodayTabs() {
   std::set<std::string> profiles;
   bool dropped = false;
   for (const base::Value& entry : state->GetList(kKeptTodayPref)) {
-    std::optional<std::pair<std::string, PlanItem>> item = KeptItemOf(entry);
+    std::optional<KeptToday> item = KeptItemOf(entry);
+    // D5: a tab whose Space has gone, or whose profile has, is dropped, even
+    // when its Space has passed to another profile.
     const std::string profile =
-        item && store->Contains(item->first) ? store->ProfileOf(item->first)
+        item && store->Contains(item->space) ? store->ProfileOf(item->space)
                                              : std::string();
-    if (profile.empty() || !ClairProfiles::Get()->Exists(profile)) {
+    if (profile.empty() || !ClairProfiles::Get()->Exists(profile) ||
+        !ClairProfiles::Get()->Exists(item->profile)) {
       dropped = true;
       continue;
     }
