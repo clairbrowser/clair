@@ -55,6 +55,13 @@ enum SpaceHeaderEdit: Equatable {
 /// button opens its menu, as a right-click does. Rename Space… turns the name
 /// into a field, with "Done" where the More button is. A row or tile dropped
 /// on it is pinned last, under Arc's band (D7).
+///
+/// Laid out by constraints (adopt-idiomatic-appkit-window D6): the icon and
+/// the name, or its field, in a row whose start slides aside for the
+/// chevron, the name cut short before the More button. It reads what it
+/// shows in `layout()` (D9); what changes with an animation, or takes the
+/// keyboard, follows the model in a `ModelEffect` and the pointer as it
+/// moves.
 final class SpaceHeaderView: ElementView {
   /// Arc's, recorded at 60 fps: the pill shows and goes at once, while the
   /// name slides aside, and back, in about 85 ms as the chevron fades. The
@@ -65,7 +72,7 @@ final class SpaceHeaderView: ElementView {
   /// The Space sliding out and its pinned items, or nil for the window's.
   private let fixed: (space: (any ClairSpace)?, itemCount: Int)?
   /// The Space it shows: the window's, or the one sliding out.
-  private var space: (any ClairSpace)?
+  private var space: (any ClairSpace)? { fixed.map(\.space) ?? model.shownSpace }
   /// How many pinned items the Space has, pinned tabs and folders.
   private var itemCount = 0
   /// Nil while the header slides out, when it takes no clicks or drops.
@@ -74,16 +81,26 @@ final class SpaceHeaderView: ElementView {
   private let pill = PillView()
   private let band = PillView()
   private let strip = SpaceHeaderStrip()
+  /// The icon and the name, or the name's field.
+  private let titleRow = NSStackView()
+  private let iconBox = NSView()
   private let icon = IconPickerView()
   private let iconFrame = DashedSquareView(cornerRadius: 6, dash: 3, gap: 2)
-  private let nameLabel = TextLabel(font: Metrics.SpaceHeader.nameFont, color: .secondaryLabelColor)
+  private let nameLabel = NSTextField.label(
+    font: Metrics.SpaceHeader.nameFont, color: .secondaryLabelColor, isElement: false)
   private let chevron = ChevronButton()
-  private let more = IconMenuButtonView(
+  private let more = IconButton(
     glyph: .symbol("ellipsis", size: Metrics.SpaceHeader.moreGlyphSize, weight: .bold),
     size: NSSize(width: Metrics.SpaceHeader.moreSize, height: Metrics.SpaceHeader.moreSize))
   private var field: SpaceNameField?
   private var done: TextButton?
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  /// Where the row starts: after the chevron while it shows.
+  private var rowStart: NSLayoutConstraint!
+  /// Where the row ends at most: before the More button while it shows.
+  private var rowEnd: NSLayoutConstraint!
+  /// The field and "Done" while renaming.
+  private var editConstraints: [NSLayoutConstraint] = []
+  private var effect: ModelEffect?
 
   /// What the header last showed, which its changes animate from.
   private var edit: SpaceHeaderEdit?
@@ -96,8 +113,13 @@ final class SpaceHeaderView: ElementView {
     didSet { if isDropTarget != oldValue { updateFills() } }
   }
   private var isShown = false
+  /// Whether the effect has shown a Space, after which a collapse turns the
+  /// chevron.
+  private var hasShown = false
   /// Whether a press on the header may collapse or expand on release.
   private var isTracking = false
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   /// The window's header, or with `fixed`, that of the Space sliding out.
   init(model: BrowserWindowModel, fixed: (space: (any ClairSpace)?, itemCount: Int)?, actions: (any WindowActions)?) {
@@ -114,9 +136,8 @@ final class SpaceHeaderView: ElementView {
     strip.onHover = { [weak self] _ in self?.hoverChanged() }
     icon.setAccessibilityIdentifier("clair.spaceIconField")
     icon.onEnd = { [weak actions] in actions?.endEditingSpaceHeader() }
+    icon.isHidden = true
     iconFrame.isHidden = true
-    nameLabel.setAccessibilityElement(false)
-    strip.addSubview(nameLabel)
     chevron.isHidden = true
     chevron.onClick = { [weak self] in self?.toggle() }
     more.help = String(
@@ -125,52 +146,125 @@ final class SpaceHeaderView: ElementView {
     more.setAccessibilityIdentifier("clair.spaceMore")
     more.makeMenu = { [weak self] in self.map { MenuBuilder.menu($0.menuItems) } }
     more.isHidden = true
-    // Back to front, which is also the order VoiceOver reads them in.
-    for view in [band, pill, icon, iconFrame, strip, chevron, more] { addSubview(view) }
+    makeLayout()
     if actions != nil { registerForDraggedTypes([SidebarDragItem.pasteboardType]) }
+  }
+
+  private func makeLayout() {
+    titleRow.orientation = .horizontal
+    titleRow.alignment = .centerY
+    titleRow.spacing = Metrics.SpaceHeader.nameGap
+    titleRow.detachesHiddenViews = true
+    iconBox.isHidden = true
+    for view in [icon, iconFrame] as [NSView] {
+      iconBox.addSubview(constrained: view)
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: iconBox.leadingAnchor),
+        view.trailingAnchor.constraint(equalTo: iconBox.trailingAnchor),
+        view.topAnchor.constraint(equalTo: iconBox.topAnchor), view.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor),
+      ])
+    }
+    titleRow.addArrangedSubview(iconBox)
+    titleRow.addArrangedSubview(nameLabel)
+    strip.addSubview(constrained: titleRow)
+    // Back to front, which is also the order VoiceOver reads them in.
+    for view in [band, pill, strip, chevron, more] as [NSView] { addSubview(constrained: view) }
+    let height = Metrics.SpaceHeader.height
+    rowStart = titleRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.SpaceHeader.leading)
+    rowEnd = titleRow.trailingAnchor.constraint(
+      lessThanOrEqualTo: trailingAnchor, constant: -(Metrics.SpaceHeader.trailing + Metrics.SpaceHeader.nameGap))
+    // A header narrower than its margins, as a pager not laid out yet, cuts
+    // them short rather than fail.
+    rowEnd.priority = .init(999)
+    let pillEnd = pill.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Row.inset)
+    pillEnd.priority = .init(999)
+    NSLayoutConstraint.activate([
+      band.leadingAnchor.constraint(equalTo: leadingAnchor), band.trailingAnchor.constraint(equalTo: trailingAnchor),
+      band.topAnchor.constraint(equalTo: topAnchor), band.bottomAnchor.constraint(equalTo: bottomAnchor),
+      pill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Row.inset),
+      pillEnd, pill.topAnchor.constraint(equalTo: topAnchor), pill.heightAnchor.constraint(equalToConstant: height),
+      strip.leadingAnchor.constraint(equalTo: leadingAnchor), strip.trailingAnchor.constraint(equalTo: trailingAnchor),
+      strip.topAnchor.constraint(equalTo: topAnchor), strip.heightAnchor.constraint(equalToConstant: height),
+      chevron.leadingAnchor.constraint(equalTo: leadingAnchor, constant: ChevronButton.leading),
+      chevron.topAnchor.constraint(equalTo: topAnchor),
+      more.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.SpaceHeader.moreTrailing),
+      more.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
+      iconBox.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
+      iconBox.heightAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
+      rowStart, rowEnd, titleRow.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
+    ])
+  }
+
+  /// The strip and the room under it before the list.
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: NSView.noIntrinsicMetric, height: Metrics.SpaceHeader.height + Metrics.SpaceHeader.bottomGap)
   }
 
   // MARK: The model
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
+    if window == nil {
+      effect = nil
+    } else if effect == nil {
+      effect = ModelEffect { [weak self] in self?.followModel() }
+    }
   }
 
-  /// Reads what it shows from the model.
-  private func update() {
-    space = fixed.map(\.space) ?? model.shownSpace
-    itemCount = fixed?.itemCount ?? model.pinnedItems.count
-    let isShown = space?.spaceID == model.shownSpaceID
-    let edit = isShown ? model.spaceHeaderEdit : nil
-    let collapsed = isShown ? model.isPinnedSectionCollapsed : false
-    // No chevron or hover pill without pinned tabs or folders, as in Arc.
-    let offersCollapse = PinsLogic.offersCollapse(pinCount: itemCount, collapsed: collapsed)
-    let wasShown = self.isShown
-    let wasCollapsed = pinsCollapsed
-    self.isShown = isShown
-    self.edit = edit
-    self.offersCollapse = offersCollapse
-    pinsCollapsed = collapsed
-    acceptsDrops = actions != nil && isShown && model.showsPins
-    more.isWindowKey = model.isWindowKey
+  /// What the header shows, read where AppKit tracks it: the name, the icon
+  /// and the More button's dimming.
+  override func layout() {
     let name = space?.name ?? ""
     nameLabel.stringValue = name
     strip.setAccessibilityValue(name)
-    showIcon(edit: edit)
-    showField(edit == .renaming)
+    icon.icon = space?.icon
+    more.isWindowKey = model.isWindowKey
+    super.layout()
+  }
+
+  /// What changes with an animation or takes the keyboard: the edit, the
+  /// pinned section's collapse, and with them the chevron and More.
+  private func followModel() {
+    let space = space
+    let itemCount = fixed?.itemCount ?? model.pinnedItems.count
+    let isShown = space?.spaceID == model.shownSpaceID
+    let edit = isShown ? model.spaceHeaderEdit : nil
+    let collapsed = isShown ? model.isPinnedSectionCollapsed : false
+    let acceptsDrops = actions != nil && isShown && model.showsPins
+    ModelEffect.untracked { [weak self] in
+      self?.show(
+        space: space, itemCount: itemCount, isShown: isShown, edit: edit, collapsed: collapsed,
+        acceptsDrops: acceptsDrops)
+    }
+  }
+
+  private func show(
+    space: (any ClairSpace)?, itemCount: Int, isShown: Bool, edit: SpaceHeaderEdit?, collapsed: Bool,
+    acceptsDrops: Bool
+  ) {
+    let wasShown = self.isShown && hasShown
+    let wasCollapsed = pinsCollapsed
+    hasShown = true
+    self.itemCount = itemCount
+    self.isShown = isShown
+    self.edit = edit
+    // No chevron or hover pill without pinned tabs or folders, as in Arc.
+    offersCollapse = PinsLogic.offersCollapse(pinCount: itemCount, collapsed: collapsed)
+    pinsCollapsed = collapsed
+    self.acceptsDrops = acceptsDrops
+    showIcon(space: space, edit: edit)
+    showField(edit == .renaming, name: space?.name ?? "")
     // The chevron turns with a collapse or expansion of the Space it shows,
     // and only then, as in Arc.
     chevron.setCollapsed(collapsed, animated: wasShown && isShown && collapsed != wasCollapsed && animates)
     hoverChanged()
   }
 
-  private var animates: Bool { window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  private var animates: Bool { window != nil && !reducesMotion() }
 
-  private func showIcon(edit: SpaceHeaderEdit?) {
-    let shows = edit == .icon || space?.icon != nil
-    icon.isHidden = !shows
-    icon.icon = space?.icon
+  private func showIcon(space: (any ClairSpace)?, edit: SpaceHeaderEdit?) {
+    iconBox.isHidden = !(edit == .icon || space?.icon != nil)
+    icon.isHidden = iconBox.isHidden
     if let space {
       let spaceID = space.spaceID
       icon.onChange = { [weak actions] icon in actions?.setIcon(icon, forSpace: spaceID) }
@@ -180,13 +274,15 @@ final class SpaceHeaderView: ElementView {
     if edit == .icon { icon.beginPicking() } else { icon.cancelPicking() }
   }
 
-  /// Shows the name's field, with "Done", or the name.
-  private func showField(_ shows: Bool) {
+  /// Shows the name's field, with "Done" where More is, or the name.
+  private func showField(_ shows: Bool, name: String) {
     nameLabel.isHidden = shows
     strip.setAccessibilityElement(!shows)
     guard shows != (field != nil) else { return }
+    NSLayoutConstraint.deactivate(editConstraints)
+    editConstraints = []
     if shows {
-      let field = SpaceNameField(text: space?.name ?? "")
+      let field = SpaceNameField(text: name)
       field.onSubmit = { [weak self] name in self?.commit(name) }
       field.onCancel = { [weak actions] in actions?.endEditingSpaceHeader() }
       field.onTab = { [weak actions] in actions?.returnKeyboardToPage() }
@@ -194,17 +290,27 @@ final class SpaceHeaderView: ElementView {
         String(localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes."),
         font: .systemFont(ofSize: 12, weight: .medium), identifier: "clair.spaceRenameDone")
       done.onClick = { [weak self, weak field] in self?.commit(field?.stringValue ?? "") }
-      addSubview(field, positioned: .below, relativeTo: chevron)
-      addSubview(done, positioned: .below, relativeTo: chevron)
+      // The field takes the room up to Done, and is cut short before it.
+      field.setContentHuggingPriority(.init(1), for: .horizontal)
+      field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+      done.setContentCompressionResistancePriority(.control, for: .horizontal)
+      titleRow.addArrangedSubview(field)
+      addSubview(constrained: done, positioned: .below, relativeTo: chevron)
+      editConstraints = [
+        done.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.SpaceHeader.trailing),
+        done.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
+        titleRow.trailingAnchor.constraint(equalTo: done.leadingAnchor, constant: -Metrics.SpaceHeader.nameGap),
+      ]
+      NSLayoutConstraint.activate(editConstraints)
       self.field = field
       self.done = done
     } else {
+      if let field { titleRow.removeArrangedSubview(field) }
       field?.removeFromSuperview()
       done?.removeFromSuperview()
       field = nil
       done = nil
     }
-    needsLayout = true
   }
 
   /// Keeps `name`, unless it's empty, and ends the edit.
@@ -225,6 +331,8 @@ final class SpaceHeaderView: ElementView {
 
   // MARK: Hover
 
+  /// The chevron and More come and go with the pointer, and the name slides
+  /// aside for the chevron.
   private func hoverChanged() {
     let isHovered = strip.isHovered && actions != nil
     let showsChevron = offersCollapse && edit == nil && (isHovered || pinsCollapsed)
@@ -232,18 +340,33 @@ final class SpaceHeaderView: ElementView {
     updateFills()
     if showsMore != self.showsMore {
       self.showsMore = showsMore
-      fade(more, in: showsMore, duration: IconButtonView.hoverFade, timing: .easeOut)
+      fade(more, in: showsMore, duration: IconButton.hoverFade, timing: .easeOut)
       // Out of VoiceOver's way while it isn't showing; right-clicking the
       // header offers the same menu.
       more.setAccessibilityElement(showsMore)
     }
+    let end = showsMore ? Metrics.SpaceHeader.trailingWithMore : Metrics.SpaceHeader.trailing
+    rowEnd.constant = -(end + Metrics.SpaceHeader.nameGap)
     if showsChevron != self.showsChevron {
       self.showsChevron = showsChevron
       fade(chevron, in: showsChevron, duration: Self.chevronSlide, timing: .easeInEaseOut)
       // The name makes room for the chevron as it fades in.
-      place(slidingOver: Self.chevronSlide)
-    } else {
-      needsLayout = true
+      slideRow(to: showsChevron ? Metrics.SpaceHeader.chevronLeading : Metrics.SpaceHeader.leading)
+    }
+  }
+
+  /// Moves the row's start, sliding the icon and the name there.
+  private func slideRow(to start: CGFloat) {
+    guard animates else {
+      rowStart.constant = start
+      return
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = Self.chevronSlide
+      context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+      context.allowsImplicitAnimation = true
+      rowStart.constant = start
+      layoutSubtreeIfNeeded()
     }
   }
 
@@ -272,84 +395,20 @@ final class SpaceHeaderView: ElementView {
     // Out, it stays out until it's hidden.
     animation.fillMode = .forwards
     animation.isRemovedOnCompletion = shows
-    CATransaction.begin()
-    CATransaction.setCompletionBlock { [weak self, weak view] in
+    layer.add(animation, forKey: "fade")
+    guard !shows else { return }
+    // Hidden once it's out, by the clock: a window out of sight may never
+    // finish the animation (D10).
+    let timer = Timer(timeInterval: duration, repeats: false) { [weak self, weak view] _ in
       MainActor.assumeIsolated {
-        guard let self, let view, !shows else { return }
+        guard let self, let view else { return }
         let isShown = view === self.more ? self.showsMore : self.showsChevron
         guard !isShown else { return }
         view.isHidden = true
         view.layer?.removeAnimation(forKey: "fade")
       }
     }
-    layer.add(animation, forKey: "fade")
-    CATransaction.commit()
-  }
-
-  // MARK: Layout
-
-  override func layout() {
-    super.layout()
-    place(slidingOver: nil)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
-
-  /// Places what the header shows; with a duration, the name and icon slide
-  /// to their places.
-  private func place(slidingOver duration: CFTimeInterval?) {
-    let height = Metrics.SpaceHeader.height
-    let width = bounds.width
-    band.frame = bounds
-    pill.frame = NSRect(x: Metrics.Row.inset, y: 0, width: max(0, width - 2 * Metrics.Row.inset), height: height)
-    strip.frame = NSRect(x: 0, y: 0, width: width, height: height)
-    chevron.frame = NSRect(x: ChevronButton.leading, y: 0, width: ChevronButton.width, height: height)
-    let moreSize = Metrics.SpaceHeader.moreSize
-    more.frame = NSRect(
-      x: width - Metrics.SpaceHeader.moreTrailing - moreSize, y: (height - moreSize) / 2, width: moreSize,
-      height: moreSize)
-    var x = showsChevron ? Metrics.SpaceHeader.chevronLeading : Metrics.SpaceHeader.leading
-    let end = width - (showsMore ? Metrics.SpaceHeader.trailingWithMore : Metrics.SpaceHeader.trailing)
-    let gap = Metrics.SpaceHeader.nameGap
-    var slides: [(NSView, NSPoint)] = []
-    if !icon.isHidden {
-      let size = Metrics.SpaceHeader.iconSize
-      icon.setFrameSize(NSSize(width: size, height: size))
-      iconFrame.setFrameSize(icon.frame.size)
-      let origin = NSPoint(x: x, y: (height - size) / 2)
-      slides += [(icon, origin), (iconFrame, origin)]
-      x += size + gap
-    }
-    if let field, let done {
-      let size = done.intrinsicContentSize
-      done.frame = NSRect(x: end - size.width, y: pixel((height - size.height) / 2), width: size.width, height: size.height)
-      let fieldHeight = field.intrinsicContentSize.height
-      let alignment = field.alignmentRect(forFrame: NSRect(x: 0, y: 0, width: 100, height: fieldHeight))
-      let rect = NSRect(
-        x: x, y: pixel((height - alignment.height) / 2), width: max(0, done.frame.minX - gap - x),
-        height: alignment.height)
-      let frame = field.frame(forAlignmentRect: rect)
-      field.setFrameSize(frame.size)
-      slides.append((field, frame.origin))
-    } else {
-      // The name at its own width, cut where it meets the gap before the
-      // trailing controls.
-      let size = nameLabel.intrinsicContentSize
-      nameLabel.setFrameSize(NSSize(width: max(0, min(size.width, end - gap - x)), height: size.height))
-      slides.append((nameLabel, NSPoint(x: pixel(x), y: pixel((height - size.height) / 2))))
-    }
-    guard let duration, animates else {
-      for (view, origin) in slides { view.setFrameOrigin(origin) }
-      return
-    }
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = duration
-      context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-      for (view, origin) in slides { view.animator().setFrameOrigin(origin) }
-    }
+    RunLoop.main.add(timer, forMode: .common)
   }
 
   // MARK: The mouse
@@ -365,6 +424,12 @@ final class SpaceHeaderView: ElementView {
   /// rest of the sidebar's empty room does; the header waits for the next.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
     event.map(isInGap) ?? false
+  }
+
+  /// A press on the name, the icon or the room between is the header's.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit === titleRow || hit === iconBox || hit === nameLabel ? self : hit
   }
 
   override func mouseDown(with event: NSEvent) {
@@ -482,7 +547,7 @@ final class SpaceHeaderView: ElementView {
 
 /// The header's top 32 pt: what hovers, and what VoiceOver reads as the
 /// Space's name.
-private final class SpaceHeaderStrip: ElementView {
+final class SpaceHeaderStrip: ElementView {
   var onHover: ((Bool) -> Void)?
   /// The icon buttons keep their hover in a window that isn't key, and so
   /// does the header.
@@ -513,7 +578,7 @@ private final class SpaceHeaderStrip: ElementView {
 
 /// The chevron that collapses and expands the pinned section: pointing down,
 /// or sideways while the section is collapsed.
-private final class ChevronButton: IconButtonView {
+private final class ChevronButton: IconButton {
   /// Where it sits in the header, and how wide it is.
   static let leading: CGFloat = 20
   static let width: CGFloat = 12
@@ -524,6 +589,7 @@ private final class ChevronButton: IconButtonView {
 
   init() {
     super.init(glyph: .view(arrow), size: NSSize(width: ChevronButton.width, height: Metrics.SpaceHeader.height))
+    // Its frame is the header's height: no fill, so no corners to show.
     hasHoverBackground = false
     dimsWhenInactive = false
     setAccessibilityIdentifier("clair.pinnedChevron")

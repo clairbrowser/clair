@@ -11,38 +11,43 @@ import ClairHost
 /// leading end, focused, the profile pop-up, and at the bottom "Create
 /// Space", off until a name is typed, and "Cancel". Esc cancels; Return
 /// creates. Its empty room moves the window, as the sidebar's does.
+///
+/// Laid out by constraints (adopt-idiomatic-appkit-window D6): a column down
+/// from the top, the buttons at the bottom, or under the rows when the room
+/// is too short, where the pager cuts them off. It reads the model in
+/// `layout()` (D9).
 final class NewSpaceFormView: ElementView {
   static let rowHeight: CGFloat = 36
   static let buttonHeight: CGFloat = 36
   static let horizontalInset: CGFloat = 14
+  /// Arc's line wraps after "life,": its text is at most 175 pt wide.
+  static let lineWidth: CGFloat = 175
   /// The rows' inset around what's in them, and the gap between those.
-  private static let rowInset: CGFloat = 8
-  private static let rowGap: CGFloat = 6
+  fileprivate static let rowInset: CGFloat = 8
+  fileprivate static let rowGap: CGFloat = 6
 
   private let model: BrowserWindowModel
   private weak var actions: (any SpaceActions)?
 
   private let illustration = NewSpaceIllustration()
-  private let title = TextLabel(
+  private let title = NSTextField.label(
     String(localized: "Create a Space", bundle: #bundle, comment: "Title of the form that makes a Space, in place of the sidebar."),
-    font: .systemFont(ofSize: 17, weight: .semibold), color: .labelColor)
-  private let line = CentredText(
-    String(
+    font: .systemFont(ofSize: 17, weight: .semibold))
+  private let line = NSTextField(
+    wrappingLabelWithString: String(
       localized: "Separate your tabs for life, work, projects, and more.", bundle: #bundle,
-      comment: "Line under the title of the form that makes a Space."),
-    font: .systemFont(ofSize: 13), color: .primary(opacity: 0.85),
-    // Arc's line wraps after "life,".
-    maxWidth: 175)
+      comment: "Line under the title of the form that makes a Space."))
   private let nameRow = FormRowView()
   private let iconButton = NewSpaceIconButton()
   private let nameField = NewSpaceNameField()
   private let profileRow = FormRowView()
+  private let profileStack = NSStackView()
   private let person = SymbolElement("person.crop.circle", size: 13)
-  private let profileLabel = TextLabel(
+  private let profileLabel = NSTextField.label(
     String(localized: "Profile", bundle: #bundle, comment: "The form that makes a Space: the label of its profile menu."),
-    font: .systemFont(ofSize: 13, weight: .medium), color: .labelColor)
-  private let popupCapsule = PillView()
-  private let popup = ProfilePopupButton()
+    font: .systemFont(ofSize: 13, weight: .medium))
+  private let popupBox = PopupCapsuleView()
+  private var popup: ProfilePopupButton { popupBox.popup }
   private let info = SymbolElement("info.circle", size: 13)
   private let create = FormButton(
     String(localized: "Create Space", bundle: #bundle, comment: "Button of the form that makes a Space. Makes it."),
@@ -50,13 +55,11 @@ final class NewSpaceFormView: ElementView {
   private let cancel = FormButton(
     String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
     font: .systemFont(ofSize: 14), identifier: "clair.cancelNewSpace")
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
 
   init(model: BrowserWindowModel, actions: (any SpaceActions)?) {
     self.model = model
     self.actions = actions
     super.init(.group, identifier: "clair.newSpaceForm")
-    profileLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
     let infoHelp = String(
       localized: "Profiles keep a Space's history, logins, cookies, and extensions apart from other Profiles'.",
       bundle: #bundle, comment: "Tooltip of the info button beside the profile menu in the form that makes a Space.")
@@ -66,7 +69,6 @@ final class NewSpaceFormView: ElementView {
       String(
         localized: "About Profiles", bundle: #bundle,
         comment: "What VoiceOver reads for the info button beside the profile menu in the form that makes a Space."))
-    popupCapsule.fill = .primary(opacity: 0.07)
     create.onClick = { [weak self] in self?.createSpace() }
     cancel.onClick = { [weak actions] in actions?.cancelNewSpace() }
     cancel.textColor = .secondaryLabelColor
@@ -83,28 +85,102 @@ final class NewSpaceFormView: ElementView {
     }
     popup.onSelect = { [weak model] profileID in model?.newSpaceForm?.profileID = profileID }
     popup.onNewProfile = { [weak actions] in actions?.newProfileForNewSpace() }
-    nameRow.addSubview(iconButton)
-    nameRow.addSubview(nameField)
-    for view in [person, profileLabel, popupCapsule, popup, info] { profileRow.addSubview(view) }
-    for view in [illustration, title, line, nameRow, profileRow, create, cancel] { addSubview(view) }
+    line.font = .systemFont(ofSize: 13)
+    line.textColor = .primary(opacity: 0.85)
+    line.alignment = .center
+    line.isSelectable = false
+    line.translatesAutoresizingMaskIntoConstraints = false
+    title.alignment = .center
+    makeNameRow()
+    makeProfileRow()
+    for view in [illustration, title, line, nameRow, profileRow, create, cancel] as [NSView] {
+      addSubview(constrained: view)
+    }
+    let inset = Self.horizontalInset
+    // At the bottom, or under the rows when the room is too short.
+    let atBottom = cancel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8)
+    atBottom.priority = .init(999)
+    NSLayoutConstraint.activate([
+      illustration.topAnchor.constraint(equalTo: topAnchor, constant: 40),
+      illustration.centerXAnchor.constraint(equalTo: centerXAnchor),
+      title.topAnchor.constraint(equalTo: illustration.bottomAnchor, constant: 14),
+      title.centerXAnchor.constraint(equalTo: centerXAnchor),
+      title.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * inset),
+      line.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 12),
+      line.centerXAnchor.constraint(equalTo: centerXAnchor),
+      line.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * inset),
+      nameRow.topAnchor.constraint(equalTo: line.bottomAnchor, constant: 36),
+      profileRow.topAnchor.constraint(equalTo: nameRow.bottomAnchor, constant: 8),
+      create.topAnchor.constraint(greaterThanOrEqualTo: profileRow.bottomAnchor, constant: 16),
+      cancel.topAnchor.constraint(equalTo: create.bottomAnchor, constant: 4), atBottom,
+    ])
+    for view in [nameRow, profileRow, create, cancel] as [NSView] {
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+        view.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+        view.heightAnchor.constraint(equalToConstant: view === nameRow || view === profileRow ? Self.rowHeight : Self.buttonHeight),
+      ])
+    }
+  }
+
+  /// The icon button at the field's leading end, and the field.
+  private func makeNameRow() {
+    nameField.setContentHuggingPriority(.init(1), for: .horizontal)
+    nameField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    for view in [iconButton, nameField] as [NSView] { nameRow.addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      iconButton.leadingAnchor.constraint(equalTo: nameRow.leadingAnchor, constant: Self.rowInset),
+      iconButton.centerYAnchor.constraint(equalTo: nameRow.centerYAnchor),
+      nameField.leadingAnchor.constraint(equalTo: iconButton.trailingAnchor, constant: Self.rowGap),
+      nameField.trailingAnchor.constraint(equalTo: nameRow.trailingAnchor, constant: -Self.rowInset),
+      nameField.centerYAnchor.constraint(equalTo: nameRow.centerYAnchor),
+    ])
+  }
+
+  /// The glyph, "Profile", the pop-up in its capsule, and the info glyph at
+  /// the end. A long profile name truncates first, then the label, before
+  /// anything widens the sidebar (adopt-idiomatic-appkit-window D3).
+  private func makeProfileRow() {
+    profileStack.orientation = .horizontal
+    profileStack.alignment = .centerY
+    profileStack.spacing = Self.rowGap
+    profileStack.edgeInsets = NSEdgeInsets(top: 0, left: Self.rowInset, bottom: 0, right: Self.rowInset)
+    profileLabel.setContentCompressionResistancePriority(.sidebarWidth - 50, for: .horizontal)
+    popupBox.setContentCompressionResistancePriority(.sidebarWidth - 200, for: .horizontal)
+    profileStack.addView(person, in: .leading)
+    profileStack.addView(profileLabel, in: .leading)
+    profileStack.addView(popupBox, in: .leading)
+    profileStack.addView(info, in: .trailing)
+    // The gap's room and at least 4 pt between the capsule and the info
+    // glyph.
+    profileStack.setCustomSpacing(Self.rowGap + 4, after: popupBox)
+    profileRow.addSubview(constrained: profileStack)
+    NSLayoutConstraint.activate([
+      profileStack.leadingAnchor.constraint(equalTo: profileRow.leadingAnchor),
+      profileStack.trailingAnchor.constraint(equalTo: profileRow.trailingAnchor),
+      profileStack.topAnchor.constraint(equalTo: profileRow.topAnchor),
+      profileStack.bottomAnchor.constraint(equalTo: profileRow.bottomAnchor),
+      person.widthAnchor.constraint(equalToConstant: 24),
+      person.heightAnchor.constraint(equalTo: profileRow.heightAnchor),
+      info.widthAnchor.constraint(equalToConstant: info.glyphWidth),
+      info.heightAnchor.constraint(equalTo: profileRow.heightAnchor),
+    ])
   }
 
   // MARK: The model
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
-  }
-
   private var form: NewSpaceFormState { model.newSpaceForm ?? NewSpaceFormState() }
 
-  private func update() {
+  /// What the form shows, from the model; the line wraps in the room it has.
+  override func layout() {
     let form = form
     if nameField.stringValue != form.name { nameField.stringValue = form.name }
     iconButton.icon = form.icon
     create.isEnabled = form.canCreate
     popup.show(model.spaces.profiles, selection: form.profileID)
-    needsLayout = true
+    let lineWidth = max(0, min(Self.lineWidth, bounds.width - 2 * Self.horizontalInset))
+    if line.preferredMaxLayoutWidth != lineWidth { line.preferredMaxLayoutWidth = lineWidth }
+    super.layout()
   }
 
   private func createSpace() {
@@ -116,76 +192,6 @@ final class NewSpaceFormView: ElementView {
   /// Esc, wherever in the form the keyboard is.
   override func cancelOperation(_ sender: Any?) {
     actions?.cancelNewSpace()
-  }
-
-  // MARK: Layout
-
-  override func layout() {
-    super.layout()
-    let inset = Self.horizontalInset
-    let width = max(0, bounds.width - 2 * inset)
-    let midX = bounds.midX
-    let cards = NewSpaceIllustration.size
-    illustration.frame = NSRect(x: pixel(midX - cards.width / 2), y: 40, width: cards.width, height: cards.height)
-    let titleSize = title.intrinsicContentSize
-    title.frame = NSRect(
-      x: pixel(midX - titleSize.width / 2), y: illustration.frame.maxY + 14, width: min(titleSize.width, width),
-      height: titleSize.height)
-    let lineSize = line.fittingSize(in: width)
-    line.frame = NSRect(
-      x: pixel(midX - lineSize.width / 2), y: title.frame.maxY + 12, width: lineSize.width, height: lineSize.height)
-    nameRow.frame = NSRect(x: inset, y: line.frame.maxY + 36, width: width, height: Self.rowHeight)
-    profileRow.frame = NSRect(x: inset, y: nameRow.frame.maxY + 8, width: width, height: Self.rowHeight)
-    layoutNameRow()
-    layoutProfileRow()
-    let cancelY = max(bounds.height - 8 - Self.buttonHeight, profileRow.frame.maxY + 16 + Self.buttonHeight + 4)
-    cancel.frame = NSRect(x: inset, y: cancelY, width: width, height: Self.buttonHeight)
-    create.frame = NSRect(x: inset, y: cancelY - 4 - Self.buttonHeight, width: width, height: Self.buttonHeight)
-  }
-
-  private func layoutNameRow() {
-    let height = nameRow.bounds.height
-    let size = NewSpaceIconButton.size
-    iconButton.frame = NSRect(x: Self.rowInset, y: (height - size) / 2, width: size, height: size)
-    let x = iconButton.frame.maxX + Self.rowGap
-    let fieldHeight = nameField.intrinsicContentSize.height
-    let alignment = nameField.alignmentRect(forFrame: NSRect(x: 0, y: 0, width: 100, height: fieldHeight))
-    nameField.frame = nameField.frame(
-      forAlignmentRect: NSRect(
-        x: x, y: pixel((height - alignment.height) / 2), width: max(0, nameRow.bounds.width - Self.rowInset - x),
-        height: alignment.height))
-  }
-
-  /// The glyph, "Profile", the pop-up in its capsule, and the info glyph at
-  /// the end; a long profile name truncates, not the label.
-  private func layoutProfileRow() {
-    let height = profileRow.bounds.height
-    let gap = Self.rowGap
-    let capsulePadding: CGFloat = 8
-    person.frame = NSRect(x: Self.rowInset, y: 0, width: 24, height: height)
-    let labelSize = profileLabel.intrinsicContentSize
-    profileLabel.frame = NSRect(
-      x: person.frame.maxX + gap, y: pixel((height - labelSize.height) / 2), width: labelSize.width,
-      height: labelSize.height)
-    let infoWidth = info.glyphWidth
-    info.frame = NSRect(x: profileRow.bounds.width - Self.rowInset - infoWidth, y: 0, width: infoWidth, height: height)
-    // The spacer between the capsule and the info glyph keeps at least 4 pt,
-    // with the row's gap on each side of it.
-    let room = info.frame.minX - (gap + 4 + gap) - (profileLabel.frame.maxX + gap) - 2 * capsulePadding
-    let popupSize = popup.intrinsicContentSize
-    let popupWidth = max(0, min(popupSize.width, room))
-    popup.frame = popup.frame(
-      forAlignmentRect: NSRect(
-        x: profileLabel.frame.maxX + gap + capsulePadding, y: pixel((height - popupSize.height) / 2),
-        width: popupWidth, height: popupSize.height))
-    let aligned = popup.alignmentRect(forFrame: popup.frame)
-    popupCapsule.frame = aligned.insetBy(dx: -capsulePadding, dy: -2)
-    popupCapsule.cornerRadius = popupCapsule.frame.height / 2
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   // MARK: The mouse
@@ -204,6 +210,13 @@ final class NewSpaceFormView: ElementView {
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
     event.map(isEmpty) ?? false
+  }
+
+  /// The title and the line are text, not controls: a press on them is the
+  /// form's.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit === title || hit === line ? self : hit
   }
 
   override func mouseDown(with event: NSEvent) {
@@ -245,7 +258,11 @@ private final class FormRowView: NSView {
     fill.cornerRadius = 10
     fill.fill = NSColor(name: nil) { $0.isDark ? NSColor(white: 1, alpha: 0.08) : NSColor(white: 1, alpha: 0.75) }
     fill.shadow(color: NSColor(name: nil) { $0.isDark ? .clear : NSColor(white: 0, alpha: 0.05) }, radius: 0.5, y: 0.5)
-    addSubview(fill)
+    addSubview(constrained: fill)
+    NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
   }
 
   @available(*, unavailable)
@@ -253,43 +270,70 @@ private final class FormRowView: NSView {
 
   override var isFlipped: Bool { true }
 
-  override func layout() {
-    super.layout()
-    fill.frame = bounds
+  /// Between its controls is the row's own room, which takes the press.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit is NSStackView ? self : hit
+  }
+}
+
+/// The profile pop-up in its capsule, 8 pt of room each side of the pop-up's
+/// text and 2 pt above and below it.
+private final class PopupCapsuleView: NSView {
+  let popup = ProfilePopupButton()
+  private let capsule = PillView()
+
+  init() {
+    super.init(frame: .zero)
+    capsule.fill = .primary(opacity: 0.07)
+    // A long name truncates, and the pop-up gives its room back first.
+    popup.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+    for view in [capsule, popup] as [NSView] { addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      popup.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+      popup.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+      popup.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+      popup.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+      capsule.leadingAnchor.constraint(equalTo: leadingAnchor), capsule.trailingAnchor.constraint(equalTo: trailingAnchor),
+      capsule.topAnchor.constraint(equalTo: topAnchor), capsule.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
   }
 
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  /// Its own height's capsule, drawn in its own bounds.
+  override func layout() {
+    super.layout()
+    capsule.cornerRadius = bounds.height / 2
   }
 }
 
 /// A symbol in the secondary grey, centred in its frame, read as an image
 /// named by the system's description of the symbol, with a capital.
 private final class SymbolElement: ElementView {
-  private let symbol = SymbolView()
+  private let symbol: NSImageView
   private let size: CGFloat
 
   init(_ name: String, size: CGFloat) {
     self.size = size
+    symbol = NSImageView.symbol(name, size: size)
     super.init(.image, identifier: name)
-    symbol.show(name, size: size)
-    setAccessibilityLabel(symbol.image?.accessibilityDescription.map(capitalisingFirst))
-    addSubview(symbol)
+    setAccessibilityLabel(
+      NSImage(systemSymbolName: name, accessibilityDescription: nil)?.accessibilityDescription.map(capitalisingFirst))
+    addSubview(constrained: symbol)
+    NSLayoutConstraint.activate([
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor), symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
   }
 
   /// The symbol's width as it's laid out: its alignment rectangle's.
   var glyphWidth: CGFloat { symbol.image?.alignmentRect.width ?? 0 }
 
-  override func layout() {
-    super.layout()
-    symbol.place(in: bounds)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
+  /// The symbol is a drawing, not a control of its own.
+  override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
 
   /// A square of the symbol's point size in the middle.
   override func accessibilityFrame() -> NSRect {
@@ -312,7 +356,7 @@ private final class NewSpaceIconButton: ElementView {
   var onEnd: () -> Void = {}
 
   private let square = DashedSquareView(cornerRadius: 4, dash: 2, gap: 2)
-  private let plus = SymbolView()
+  private let plus = NSImageView.symbol("plus", size: 8, weight: .semibold)
   private let picker = IconPickerView()
   private var isEditing = false
   private var isTracking = false
@@ -320,8 +364,8 @@ private final class NewSpaceIconButton: ElementView {
   init() {
     super.init(.button, identifier: "clair.newSpaceIcon")
     wantsLayer = true
-    plus.show("plus", size: 8, weight: .semibold)
-    setAccessibilityLabel(plus.image?.accessibilityDescription.map(capitalisingFirst))
+    setAccessibilityLabel(
+      NSImage(systemSymbolName: "plus", accessibilityDescription: nil)?.accessibilityDescription.map(capitalisingFirst))
     let help = String(
       localized: "Choose an Icon", bundle: #bundle, comment: "Tooltip of the button that picks a Space's emoji icon.")
     toolTip = help
@@ -334,9 +378,19 @@ private final class NewSpaceIconButton: ElementView {
       self?.onEnd()
     }
     onAccessibilityPress = { [weak self] in self?.beginEditing() }
-    for view in [square, plus, picker] { addSubview(view) }
+    for view in [square, plus, picker] as [NSView] { addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      square.centerXAnchor.constraint(equalTo: centerXAnchor), square.centerYAnchor.constraint(equalTo: centerYAnchor),
+      square.widthAnchor.constraint(equalToConstant: Self.squareSize),
+      square.heightAnchor.constraint(equalToConstant: Self.squareSize),
+      plus.centerXAnchor.constraint(equalTo: centerXAnchor), plus.centerYAnchor.constraint(equalTo: centerYAnchor),
+      picker.leadingAnchor.constraint(equalTo: leadingAnchor), picker.trailingAnchor.constraint(equalTo: trailingAnchor),
+      picker.topAnchor.constraint(equalTo: topAnchor), picker.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
     updateLook()
   }
+
+  override var intrinsicContentSize: NSSize { NSSize(width: Self.size, height: Self.size) }
 
   private func beginEditing() {
     isEditing = true
@@ -350,19 +404,6 @@ private final class NewSpaceIconButton: ElementView {
     picker.icon = icon
     square.isHidden = showsIcon
     plus.isHidden = showsIcon
-  }
-
-  override func layout() {
-    super.layout()
-    let inner = bounds.insetBy(dx: (bounds.width - Self.squareSize) / 2, dy: (bounds.height - Self.squareSize) / 2)
-    square.frame = inner
-    plus.place(in: inner)
-    picker.frame = bounds
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   /// The dashed square, or the icon.
@@ -387,6 +428,11 @@ private final class NewSpaceIconButton: ElementView {
     if event.charactersIgnoringModifiers == " " { beginEditing() } else { interpretKeyEvents([event]) }
   }
 
+  /// Its glyphs take no press of their own.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    frame.contains(point) ? self : nil
+  }
+
   // A button: drawn at three quarters while pressed, it acts on the click
   // that brings the window forward too, as the sidebar's other buttons do.
   override var mouseDownCanMoveWindow: Bool { false }
@@ -394,11 +440,11 @@ private final class NewSpaceIconButton: ElementView {
 
   override func mouseDown(with event: NSEvent) {
     isTracking = true
-    alphaValue = IconButtonView.pressedOpacity
+    alphaValue = IconButton.pressedOpacity
   }
 
   override func mouseDragged(with event: NSEvent) {
-    alphaValue = isTracking && contains(event) ? IconButtonView.pressedOpacity : 1
+    alphaValue = isTracking && contains(event) ? IconButton.pressedOpacity : 1
   }
 
   override func mouseUp(with event: NSEvent) {
@@ -493,7 +539,8 @@ private final class NewSpaceNameField: FocusingField, NSTextFieldDelegate {
 /// One of the form's two buttons at its bottom: a label across the form's
 /// width, on a fill or not. The whole of it is drawn at three quarters while
 /// pressed; while off, its fill turns grey and its text is drawn at half,
-/// each on its own.
+/// each on its own. The label is centred, and cut short in a form too narrow
+/// for it.
 private final class FormButton: ElementView {
   var onClick: () -> Void = {}
   var isEnabled = true {
@@ -509,14 +556,14 @@ private final class FormButton: ElementView {
 
   private let background = PillView()
   private let content = NSView()
-  private let label: TextLabel
+  private let label: NSTextField
   private var isTracking = false
   private var isPressed = false {
     didSet { if isPressed != oldValue { updateLook() } }
   }
 
   init(_ title: String, font: NSFont, identifier: String) {
-    label = TextLabel(title, font: font, color: .labelColor)
+    label = NSTextField.label(title, font: font, isElement: false)
     super.init(.button, identifier: identifier)
     setAccessibilityLabel(title)
     onAccessibilityPress = { [weak self] in
@@ -525,15 +572,23 @@ private final class FormButton: ElementView {
     }
     content.wantsLayer = true
     background.cornerRadius = 10
-    content.addSubview(background)
-    content.addSubview(label)
-    addSubview(content)
+    addSubview(constrained: content)
+    for view in [background, label] as [NSView] { content.addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      content.leadingAnchor.constraint(equalTo: leadingAnchor), content.trailingAnchor.constraint(equalTo: trailingAnchor),
+      content.topAnchor.constraint(equalTo: topAnchor), content.bottomAnchor.constraint(equalTo: bottomAnchor),
+      background.leadingAnchor.constraint(equalTo: leadingAnchor),
+      background.trailingAnchor.constraint(equalTo: trailingAnchor),
+      background.topAnchor.constraint(equalTo: topAnchor), background.bottomAnchor.constraint(equalTo: bottomAnchor),
+      label.centerXAnchor.constraint(equalTo: centerXAnchor), label.centerYAnchor.constraint(equalTo: centerYAnchor),
+      label.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
+    ])
   }
 
   private func updateLook() {
     background.fill = fill.map { isEnabled ? $0.enabled : $0.disabled }
     label.textColor = isEnabled ? textColor : faded(textColor)
-    content.alphaValue = isPressed ? IconButtonView.pressedOpacity : 1
+    content.alphaValue = isPressed ? IconButton.pressedOpacity : 1
     setAccessibilityEnabled(isEnabled)
   }
 
@@ -542,23 +597,8 @@ private final class FormButton: ElementView {
     NSColor(name: nil) { appearance in
       var resolved = color
       appearance.performAsCurrentDrawingAppearance { resolved = color.usingColorSpace(.sRGB) ?? color }
-      return resolved.withAlphaComponent(resolved.alphaComponent * IconButtonView.disabledOpacity)
+      return resolved.withAlphaComponent(resolved.alphaComponent * IconButton.disabledOpacity)
     }
-  }
-
-  override func layout() {
-    super.layout()
-    content.frame = bounds
-    background.frame = bounds
-    let size = label.intrinsicContentSize
-    label.frame = NSRect(
-      x: pixel(bounds.midX - size.width / 2), y: pixel(bounds.midY - size.height / 2), width: min(size.width, bounds.width),
-      height: size.height)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
@@ -691,7 +731,9 @@ final class NewSpaceIllustration: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
   override func accessibilityChildren() -> [Any]? { [] }
+  override var intrinsicContentSize: NSSize { Self.size }
 
+  /// The cards' layers, in its own bounds.
   override func layout() {
     super.layout()
     redraw()

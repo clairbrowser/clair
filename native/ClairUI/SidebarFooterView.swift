@@ -8,13 +8,16 @@ import ClairHost
 /// The sidebar's footer, as in Arc: a band at the bottom of the sidebar, with
 /// the downloads button leading, where Arc has its library button, the plus
 /// menu trailing and the Space switcher between them, in one row
-/// (adopt-idiomatic-appkit-window D6, D7). A strip of Spaces too long for the
-/// room pushes the plus button out past the sidebar's edge, as before. The
+/// (adopt-idiomatic-appkit-window D6). The switcher's items narrow so that
+/// nine Spaces fit in the narrowest sidebar; more than fit at their narrowest
+/// push the plus button out past the sidebar's edge. The
 /// line above the footer shows while the list scrolls, unless the update
 /// banner, which has its own, shows.
 ///
-/// It reads the model in `layout()`, which AppKit runs again when what it
-/// read changes (D9). The sidebar's root places it by constraints.
+/// It reads the model in `updateConstraints()`, which AppKit runs again when
+/// what it read changes (D9): the switcher's items change its row's
+/// arrangement, which a layout pass mustn't. The sidebar's root places it by
+/// constraints.
 final class SidebarFooterView: NSView {
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
@@ -82,10 +85,11 @@ final class SidebarFooterView: NSView {
     row.addView(switcher, in: .center)
     row.addView(plus, in: .trailing)
     addSubview(constrained: row)
-    // A strip too long for the sidebar makes the row longer than the
-    // footer, which pushes the plus button out past the sidebar's edge, as
-    // before: the row's end gives way before its margins or its controls,
-    // and before the sidebar's chosen width, which it would otherwise widen.
+    // A strip too long for the sidebar, even at its narrowest items, makes
+    // the row longer than the footer, which pushes the plus button out past
+    // the sidebar's edge: the row's end gives way before its margins or its
+    // controls, and before the sidebar's chosen width, which it would
+    // otherwise widen.
     let end = row.trailingAnchor.constraint(equalTo: trailingAnchor)
     end.priority = .sidebarWidth - 10
     NSLayoutConstraint.activate([
@@ -175,8 +179,12 @@ final class SidebarFooterView: NSView {
 
   // MARK: Layout
 
-  override func layout() {
+  override func updateConstraints() {
     update()
+    super.updateConstraints()
+  }
+
+  override func layout() {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)

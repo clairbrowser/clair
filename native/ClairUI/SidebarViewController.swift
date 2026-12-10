@@ -235,16 +235,12 @@ final class SidebarRootView: NSView {
       view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
     }
     // The list takes the room the others leave, and gives it up first in a
-    // short window; then the favorites, which clip (adopt-idiomatic-appkit-
-    // window D6, rule 6).
+    // short window, down to the Space's header and the list's slack, which
+    // its page holds just below required; then the favorites, which clip
+    // (adopt-idiomatic-appkit-window D6, rule 6).
     pager.setContentHuggingPriority(.init(1), for: .vertical)
     pager.setContentCompressionResistancePriority(.init(1), for: .vertical)
     favorites.setContentCompressionResistancePriority(.init(2), for: .vertical)
-    // Not below the Space's header and the list's slack at its end, which
-    // the list's scroll view can't be shorter than: the favorites give way
-    // first.
-    let leastList = pager.heightAnchor.constraint(greaterThanOrEqualToConstant: SpacePagerView.minimumHeight)
-    leastList.priority = .init(999)
     addSubview(constrained: column)
     // Over the column, where it takes only drags.
     addSubview(constrained: opener)
@@ -252,7 +248,7 @@ final class SidebarRootView: NSView {
     NSLayoutConstraint.activate([
       column.leadingAnchor.constraint(equalTo: leadingAnchor), column.trailingAnchor.constraint(equalTo: trailingAnchor),
       column.topAnchor.constraint(equalTo: topAnchor), column.bottomAnchor.constraint(equalTo: bottomAnchor),
-      slotHeight, leastList, opener.leadingAnchor.constraint(equalTo: leadingAnchor),
+      slotHeight, opener.leadingAnchor.constraint(equalTo: leadingAnchor),
       opener.trailingAnchor.constraint(equalTo: trailingAnchor), opener.topAnchor.constraint(equalTo: topAnchor),
       openerBottom,
     ])
