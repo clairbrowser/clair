@@ -8,17 +8,6 @@ import Testing
 
 @testable import ClairUI
 
-/// The Space switcher's width: its items at 36 pt, narrowing to 14 pt each
-/// in a smaller room, with the New Space form's dot always 36 pt.
-struct SpaceSwitcherWidthTests {
-  @Test func theNewSpaceDotKeepsItsWidth() {
-    #expect(SpaceSwitcherView.width(items: 1, dot: true, in: 144) == 70)
-    let least: CGFloat = 9 * 14 + 36 - 9 * 2
-    #expect(SpaceSwitcherView.width(items: 9, dot: true, in: 100) == least)
-    #expect(SpaceSwitcherView.width(items: 2, dot: false, in: .greatestFiniteMagnitude) == 70)
-  }
-}
-
 /// The footer's views in a window, with the window's model, laid out by
 /// constraints as the sidebar lays it out (sidebar spec, "Sidebar footer";
 /// adopt-idiomatic-appkit-window D7).
@@ -108,9 +97,10 @@ struct SidebarFooterTests {
     #expect(!(try #require(view("clair.spaceSwitcher"))).isHidden)
     // In the middle, between the buttons, at its items' full width.
     #expect(try downloads.maxX < strip.minX && strip.maxX < plus.minX)
-    #expect(try abs(strip.midX - (downloads.maxX + plus.minX) / 2) <= 0.5)
-    #expect(strip.width == SpaceSwitcherView.width(items: 2, dot: false, in: .greatestFiniteMagnitude))
-    #expect(abs(strip.midY - footer.bounds.midY) <= 0.5)
+    #expect(try nearly(strip.midX, (downloads.maxX + plus.minX) / 2, in: footer))
+    // Two 36 pt items, overlapping by 2 pt.
+    #expect(strip.width == 2 * SpaceSwitcherView.itemWidth + SpaceSwitcherView.spacing)
+    #expect(nearly(strip.midY, footer.bounds.midY, in: footer))
     let first = try #require(view("clair.space.1"))
     let second = try #require(view("clair.space.2"))
     #expect(first.frame.width == SpaceSwitcherView.itemWidth)
@@ -129,19 +119,78 @@ struct SidebarFooterTests {
     #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
     #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
-    #expect(strip.width < SpaceSwitcherView.width(items: 3, dot: false, in: .greatestFiniteMagnitude))
+    #expect(strip.width < 3 * SpaceSwitcherView.itemWidth + 2 * SpaceSwitcherView.spacing)
+    // Evenly spaced, each as wide as the others within the backing pixel
+    // their edges are rounded to, inside the strip.
+    try expectEvenlySpaced(items(3), in: strip)
   }
 
-  /// More than the room holds even at 14 pt: the plus button goes out past
-  /// the sidebar's edge, as before.
-  @Test func aStripTooLongPushesThePlusOut() throws {
+  /// The items alike and evenly spaced, each overlapping the next by the
+  /// strip's spacing, within one backing pixel, and none outside the strip
+  /// or the footer.
+  private func expectEvenlySpaced(
+    _ items: [NSRect], in strip: NSRect, sourceLocation: SourceLocation = #_sourceLocation
+  ) throws {
+    let first = try #require(items.first, sourceLocation: sourceLocation)
+    for item in items {
+      #expect(nearly(item.width, first.width, in: footer), "\(items)", sourceLocation: sourceLocation)
+      #expect(item.minX >= strip.minX && item.maxX <= strip.maxX, "\(items) in \(strip)", sourceLocation: sourceLocation)
+      #expect(item.maxX <= footer.bounds.maxX, sourceLocation: sourceLocation)
+    }
+    for (item, next) in zip(items, items.dropFirst()) {
+      #expect(
+        nearly(next.minX - item.maxX, SpaceSwitcherView.spacing, in: footer), "\(items)", sourceLocation: sourceLocation)
+    }
+  }
+
+  /// The items' frames, left to right.
+  private func items(_ count: Int) throws -> [NSRect] {
+    try (1...count).map { try frame("clair.space.\($0)") }
+  }
+
+  /// Nine Spaces fit between the buttons in the narrowest sidebar, their
+  /// items narrowed alike, none narrower than its least.
+  @Test(arguments: [164, 180] as [CGFloat])
+  func nineSpacesFitBetweenTheButtons(width: CGFloat) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
-    setWidth(180)
+    setWidth(width)
     let strip = try switcher
-    #expect(strip.width == SpaceSwitcherView.width(items: 9, dot: false, in: 0))
+    #expect(try strip.minX - downloads.maxX >= Metrics.Footer.switcherGap)
+    #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherGap)
+    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
+    let items = try items(9)
+    try expectEvenlySpaced(items, in: strip)
+    // The plus stays inside the sidebar.
+    #expect(try plus.maxX <= footer.bounds.maxX - Metrics.Footer.inset)
+    #expect(items[0].width >= SpaceSwitcherView.minimumItemWidth)
+    #expect(items[0].width < SpaceSwitcherView.itemWidth)
+    #expect(zip(items, items.dropFirst()).allSatisfy { $0.minX < $1.minX })
+  }
+
+  /// More than fit at their narrowest: the plus button goes out past the
+  /// sidebar's edge, rather than an item narrowing further.
+  @Test func moreThanFitPushThePlusOut() throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9", "10", "11")
+    setWidth(SidebarState.widthRange.lowerBound)
+    let strip = try switcher
+    #expect(try items(11).allSatisfy { nearly($0.width, SpaceSwitcherView.minimumItemWidth, in: footer) })
     #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.maxX > footer.bounds.maxX - Metrics.Footer.inset)
+    #expect(footer.frame.width == SidebarState.widthRange.lowerBound)
+  }
+
+  /// The New Space form's dot after the items keeps its 36 pt, also where
+  /// the items narrow.
+  @Test(arguments: [228, 164] as [CGFloat])
+  func theNewSpaceDotKeepsItsWidth(width: CGFloat) throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7")
+    setWidth(width)
+    w.model.newSpaceForm = NewSpaceFormState()
+    settle()
+    let dot = try frame("clair.space.new")
+    #expect(dot.width == SpaceSwitcherView.itemWidth)
+    #expect(try dot.minX > items(7).last!.minX)
   }
 
   /// The New Space form hides the buttons, which keep their places, and
@@ -171,8 +220,10 @@ struct SidebarFooterTests {
     #expect(elements(footer) == ["clair.downloads", "clair.spaceSwitcher", "clair.space.1", "clair.space.2", "clair.footerNew"])
   }
 
-  @Test func theLayoutIsSoundAtEachSidebarWidth() {
-    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+  /// With one Space, three and nine, at both sidebar limits.
+  @Test(arguments: [1, 3, 9])
+  func theLayoutIsSoundAtEachSidebarWidth(spaces: Int) {
+    if spaces > 1 { _ = w.host.addSpaces(Array((2...spaces).map(String.init))) }
     settle()
     width.isActive = false
     footer.removeFromSuperview()
@@ -243,17 +294,16 @@ struct SidebarFooterTests {
   }
 
   /// The downloads button's frame, which Chromium's bubbles may hang from,
-  /// once it's laid out.
-  @Test func reportsTheDownloadsButtonsFrame() throws {
+  /// as it's laid out when asked.
+  @Test func answersTheDownloadsButtonsFrame() throws {
     let other = SidebarFooterView(model: w.model, actions: w.controller)
-    var reported: [AnchorControl: CGRect] = [:]
-    other.onControlFrames = { reported = $0 }
     other.frame = NSRect(x: 0, y: 0, width: 300, height: Metrics.Footer.height)
     window.contentView?.addSubview(other)
     settle()
     let button = try #require(other.subviews.lazy.compactMap { $0.firstSubview(identifier: "clair.downloads") }.first)
-    #expect(reported[.downloads] == button.convert(button.bounds, to: other))
-    #expect(reported[.downloads]?.minX == Metrics.Footer.inset)
+    let frames = other.controlFrames()
+    #expect(frames[.downloads] == button.convert(button.bounds, to: other))
+    #expect(frames[.downloads]?.minX == Metrics.Footer.inset)
   }
 }
 
@@ -328,11 +378,186 @@ struct UpdateBannerViewTests {
 
   @Test func theCompleteCardHasWhatsNewOnlyForAReleasedVersion() throws {
     banner.show(.complete(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
     let card = try #require(banner.subviews.first)
     #expect(card.frame.height == 59)
     banner.show(.complete(version: "dev"))
     banner.layoutSubtreeIfNeeded()
     #expect(card.frame.height == 24)
+    #expect(card.frame.maxY == UpdateBannerView.height - UpdateBannerView.inset)
+  }
+
+  /// The cards stand on the slot's pill, 8 pt in from each side, as wide as
+  /// the sidebar leaves them.
+  @Test(arguments: [164, 228, 500] as [CGFloat])
+  func theCardsStandOnTheSlot(width: CGFloat) throws {
+    sidebar.frame.size.width = width
+    banner.frame = sidebar.bounds
+    for shown in [UpdateBanner.waiting(version: "1.2.3"), .complete(version: "1.2.3")] {
+      banner.show(shown)
+      banner.layoutSubtreeIfNeeded()
+      let card = try #require(banner.shownCard)
+      #expect(card.frame.minX == UpdateBannerView.inset)
+      #expect(card.frame.maxX == width - UpdateBannerView.inset)
+      #expect(card.frame.maxY == UpdateBannerView.height - UpdateBannerView.inset)
+    }
+  }
+
+  /// In the narrowest sidebar the pill is 148 pt wide: its title shrinks to
+  /// 85% and is then cut short with an ellipsis, inside its room, rather
+  /// than clipped by the card; in the default sidebar it's whole.
+  @Test func theTitleIsCutWithAnEllipsisInTheNarrowestSidebar() throws {
+    sidebar.frame.size.width = SidebarState.widthRange.lowerBound
+    banner.frame = sidebar.bounds
+    banner.show(.waiting(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
+    let card = try #require(banner.shownCard as? WaitingCardView)
+    #expect(card.frame.width == 148)
+    let title = card.titleText
+    #expect(title.stringValue == WaitingCardView.title)
+    #expect(title.lineBreakMode == .byTruncatingTail)
+    #expect(abs((title.font?.pointSize ?? 0) - 13 * 0.85) < 0.01)
+    // Its text, the label's alignment rectangle, is inside its room.
+    let text = title.alignmentRect(forFrame: title.frame)
+    #expect(text.minX >= WaitingCardView.titleInset)
+    #expect(text.maxX <= card.bounds.width - WaitingCardView.titleInset)
+    // Narrower than its text, so cut short.
+    #expect(title.frame.width < title.intrinsicContentSize.width)
+    #expect(text.width > 0)
+    // On the pill, in the card's bottom row.
+    #expect(nearly(title.frame.midY, card.bounds.height - UpdateBannerView.pillHeight / 2, in: card))
+
+    sidebar.frame.size.width = SidebarState.defaultWidth
+    banner.frame = sidebar.bounds
+    banner.layoutSubtreeIfNeeded()
+    banner.layoutSubtreeIfNeeded()
+    #expect(title.frame.width >= title.intrinsicContentSize.width)
+    #expect(nearly(title.frame.midX, card.bounds.midX, in: card))
+  }
+
+  /// "Update Complete!" keeps clear of its ×, and is cut short before it.
+  @Test func theCompleteTitleKeepsClearOfItsCloseButton() throws {
+    sidebar.frame.size.width = SidebarState.widthRange.lowerBound
+    banner.frame = sidebar.bounds
+    banner.show(.complete(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
+    let card = try #require(banner.shownCard as? CompleteCardView)
+    let close = try #require(card.subviews.first { $0.accessibilityIdentifier() == "clair.updateComplete.close" })
+    #expect(card.titleText.alignmentRect(forFrame: card.titleText.frame).maxX <= close.frame.minX)
+    #expect(close.frame.maxX == card.bounds.width - 2)
+  }
+}
+
+/// The banner's cards laid out by constraints, in a window, at the
+/// narrowest and the widest sidebar (adopt-idiomatic-appkit-window D12).
+@MainActor
+@Suite(.serialized)
+struct UpdateBannerLayoutTests {
+  private static let sizes = [
+    NSSize(width: SidebarState.widthRange.lowerBound, height: UpdateBannerView.height),
+    NSSize(width: SidebarState.widthRange.upperBound, height: UpdateBannerView.height),
+  ]
+
+  /// A banner showing `shown`, with the Reduce Motion the test gives.
+  private func banner(_ shown: UpdateBanner, reducesMotion: Bool = false) -> UpdateBannerView {
+    let banner = UpdateBannerView(actions: nil)
+    banner.reducesMotion = { reducesMotion }
+    banner.show(shown)
+    return banner
+  }
+
+  @Test func theClosedPill() {
+    expectSoundLayout(of: banner(.waiting(version: "1.2.3")), sizes: Self.sizes)
+  }
+
+  @Test func theCompleteCardWithWhatsNew() {
+    expectSoundLayout(of: banner(.complete(version: "1.2.3")), sizes: Self.sizes)
+  }
+
+  @Test func theCompleteCardWithoutWhatsNew() {
+    expectSoundLayout(of: banner(.complete(version: "dev")), sizes: Self.sizes)
+  }
+
+  /// The pointer resting on the pill opens the card, as the hover does, and
+  /// it lays out soundly open, with and without Reduce Motion; its Restart
+  /// and Update shows then. In a window out of sight it opens and closes at
+  /// once, as nothing draws the frames that would end it.
+  @Test(arguments: [false, true])
+  func theOpenCard(reducesMotion: Bool) async throws {
+    let banner = banner(.waiting(version: "1.2.3"), reducesMotion: reducesMotion)
+    let card = try #require(banner.shownCard as? WaitingCardView)
+    card.region.hover.pointerIsOverForTests = { true }
+    expectSoundLayout(of: banner, sizes: Self.sizes)
+    // Open again, in a window that stays for the opening to finish.
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: Self.sizes[1]), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = banner
+    defer { window.contentView = nil }
+    banner.layoutSubtreeIfNeeded()
+    #expect(card.isOpen)
+    let restart = try #require(card.subviews.first { $0.accessibilityIdentifier() == "clair.updateBanner.restart" })
+    let deadline = Date.now + 3
+    while restart.alphaValue < 1 && Date.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+      banner.layoutSubtreeIfNeeded()
+    }
+    #expect(restart.alphaValue == 1 && !restart.isHidden)
+    #expect(card.accessibilityChildren()?.count == 2)
+    #expect(restart.frame.minX == 8 && restart.frame.maxX == card.bounds.width - 8)
+    // Its title on the card's top row, whichever way it got there.
+    let title = reducesMotion ? card.openTitleText : card.titleText
+    #expect(nearly(title.frame.midY, UpdateBannerView.pillHeight / 2, in: card))
+    // The pointer leaves: it closes, and the button hides once it has.
+    card.region.hover.pointerIsOverForTests = { false }
+    card.region.hover.update()
+    #expect(!card.isOpen)
+    let closing = Date.now + 3
+    while !restart.isHidden && Date.now < closing {
+      try await Task.sleep(for: .milliseconds(20))
+      banner.layoutSubtreeIfNeeded()
+    }
+    #expect(restart.isHidden)
+  }
+
+  /// A card that leaves its window as it opens loses the pointer: it ends
+  /// closed at once, with nothing left moving and its button hidden.
+  @Test func aCardLeavingItsWindowAsItOpensEndsClosed() throws {
+    let banner = banner(.waiting(version: "1.2.3"))
+    let card = try #require(banner.shownCard as? WaitingCardView)
+    card.region.hover.pointerIsOverForTests = { true }
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: Self.sizes[0]), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = banner
+    banner.layoutSubtreeIfNeeded()
+    #expect(card.isOpen)
+    window.contentView = nil
+    banner.layoutSubtreeIfNeeded()
+    #expect(!card.isOpen)
+    let restart = try #require(card.subviews.first { $0.accessibilityIdentifier() == "clair.updateBanner.restart" })
+    #expect(restart.isHidden && restart.alphaValue == 0)
+  }
+
+  /// A banner replaced while the last one fades out keeps only the new card
+  /// once the swap ends.
+  @Test func aCardReplacedMidSwapLeavesOnlyTheNewOne() async throws {
+    let banner = banner(.waiting(version: "1.2.3"))
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: Self.sizes[1]), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = banner
+    defer { window.contentView = nil }
+    banner.layoutSubtreeIfNeeded()
+    banner.show(.complete(version: "1.2.3"))
+    banner.show(.none)
+    banner.show(.complete(version: "dev"))
+    let deadline = Date.now + 3
+    while banner.subviews.count > 1 && Date.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(banner.subviews.map { $0.accessibilityIdentifier() } == ["clair.updateComplete"])
+    #expect(banner.shownCard === banner.subviews.first)
   }
 }
 
@@ -397,10 +622,13 @@ struct SpaceSwitcherPressTests {
   private func dragTravelToTheFront(escape: Bool) throws {
     let travel = try #require(items.last)
     let start = travel.frame
+    // Where the item is drawn: its drawing follows the pointer, while its
+    // view keeps its place in the strip.
+    func drawn() -> NSRect { travel.frame.offsetBy(dx: travel.dragOffset, dy: 0) }
     travel.mouseDown(with: try mouse(.leftMouseDown, travel))
     travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -70))
     settle()
-    #expect(travel.frame.minX < start.minX - 60, "The item doesn't follow the pointer")
+    #expect(drawn().minX < start.minX - 60, "The item doesn't follow the pointer")
     if escape {
       // Esc goes no further; other keys do, and so does the repeat of an Esc
       // held since before the drag, which cancels nothing.
@@ -408,14 +636,14 @@ struct SpaceSwitcherPressTests {
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}", isARepeat: true)) != nil)
       #expect(travel.handleKey(try key(.keyUp, code: 53, "\u{1B}")) != nil)
       settle()
-      #expect(travel.frame.minX < start.minX - 60, "A repeat cancelled the drag")
+      #expect(drawn().minX < start.minX - 60, "A repeat cancelled the drag")
       #expect(travel.handleKey(try key(.keyDown, code: 53, "\u{1B}")) == nil)
       settle()
-      #expect(travel.frame == start, "Esc didn't put the item back")
+      #expect(drawn() == start, "Esc didn't put the item back")
       // The rest of the press does nothing.
       travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -80))
       settle()
-      #expect(travel.frame == start)
+      #expect(drawn() == start)
     }
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -70))
     settle()

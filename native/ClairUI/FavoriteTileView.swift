@@ -14,6 +14,11 @@ import ClairHost
 ///
 /// A click opens it, a right-click opens its menu (a split's, the page's
 /// under the pointer), and a drag moves it, which `FavoritesView` starts.
+///
+/// Its pages' segments are layout guides side by side, a 1 pt line apart,
+/// each with its icon in the middle, by constraints
+/// (adopt-idiomatic-appkit-window D6); the grid makes it as wide as its
+/// column, and it's a favorite tile's height.
 final class FavoriteTileView: ElementView {
   /// One page of the tile: a favorite's, or a pane of a favorited split.
   struct Page {
@@ -60,6 +65,10 @@ final class FavoriteTileView: ElementView {
   private var icons: [PageIconView] = []
   private var dividers: [NSView] = []
   private var chips: [ChipElement] = []
+  /// Each page's share of the tile, and what places the pages' views in
+  /// them, for the number of pages shown.
+  private var segments: [NSLayoutGuide] = []
+  private var segmentConstraints: [NSLayoutConstraint] = []
   private let badge = PeekBadgeView()
   private lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateFill(animated: true) }
   /// Where the press that may click or drag began, in the window.
@@ -73,10 +82,23 @@ final class FavoriteTileView: ElementView {
     fill.cornerCurve = .continuous
     layer?.addSublayer(fill)
     ring.isHidden = true
-    addSubview(ring)
+    addSubview(constrained: ring)
     badge.isHidden = true
     badge.wantsLayer = true
-    addSubview(badge)
+    addSubview(constrained: badge)
+    // A row's badge, drawn smaller about its middle, its middle 6 pt in from
+    // the tile's top-trailing corner.
+    let size = Metrics.PeekBadge.size
+    NSLayoutConstraint.activate([
+      ring.leadingAnchor.constraint(equalTo: leadingAnchor), ring.trailingAnchor.constraint(equalTo: trailingAnchor),
+      ring.topAnchor.constraint(equalTo: topAnchor), ring.bottomAnchor.constraint(equalTo: bottomAnchor),
+      badge.centerXAnchor.constraint(equalTo: trailingAnchor, constant: Self.badgeInset - size / 2),
+      badge.centerYAnchor.constraint(equalTo: topAnchor, constant: size / 2 - Self.badgeInset),
+      badge.widthAnchor.constraint(equalToConstant: size), badge.heightAnchor.constraint(equalToConstant: size),
+      // A favorite tile's height, whatever room its grid has; its width is
+      // its column's.
+      heightAnchor.constraint(equalToConstant: FavoritesLayout.tileHeight),
+    ])
   }
 
   // MARK: What it shows
@@ -93,37 +115,76 @@ final class FavoriteTileView: ElementView {
     badge.isHidden = content.peek == nil
     if let peek = content.peek { badge.show(peek) }
     updateFill(animated: false)
-    needsLayout = true
   }
 
   private func showPages(_ content: Content) {
     let count = content.pages.count
-    while icons.count < count {
-      let icon = PageIconView()
-      icon.faviconSize = Metrics.FavoriteTile.iconSize
-      addSubview(icon, positioned: .below, relativeTo: ring)
-      icons.append(icon)
-    }
-    while icons.count > count { icons.removeLast().removeFromSuperview() }
+    let chipCount = content.isSplit ? count : 0
+    if count != icons.count || chipCount != chips.count { makePages(count: count, chips: chipCount) }
     for (icon, page) in zip(icons, content.pages) {
       icon.icon = .pin(
         page.icon, isLoading: content.isLoading && !content.isSplit, size: Metrics.FavoriteTile.iconSize)
     }
-    while dividers.count < count - 1 {
-      let divider = DividerView()
-      addSubview(divider, positioned: .below, relativeTo: ring)
-      dividers.append(divider)
-    }
-    while dividers.count > max(count - 1, 0) { dividers.removeLast().removeFromSuperview() }
-    // A split's pages are elements of their own, each with its menu.
-    let chipCount = content.isSplit ? count : 0
-    while chips.count < chipCount {
-      let chip = ChipElement(identifier: "clair.splitChip.\(chips.count)")
-      addSubview(chip)
-      chips.append(chip)
-    }
-    while chips.count > chipCount { chips.removeLast().removeFromSuperview() }
     for (chip, page) in zip(chips, content.pages) { chip.setAccessibilityLabel(page.title) }
+  }
+
+  /// Makes the views of `count` pages, a line between each two, and, for a
+  /// split, an element per page, each with its menu: which a tile has
+  /// changes only when a favorite becomes a split or stops being one.
+  private func makePages(count: Int, chips chipCount: Int) {
+    NSLayoutConstraint.deactivate(segmentConstraints)
+    segmentConstraints = []
+    for view in icons + dividers + chips as [NSView] { view.removeFromSuperview() }
+    for guide in segments { removeLayoutGuide(guide) }
+    icons = []
+    dividers = []
+    chips = []
+    segments = (0..<count).map { _ in NSLayoutGuide() }
+    var constraints: [NSLayoutConstraint] = []
+    for (index, segment) in segments.enumerated() {
+      addLayoutGuide(segment)
+      constraints += [
+        segment.topAnchor.constraint(equalTo: topAnchor), segment.bottomAnchor.constraint(equalTo: bottomAnchor),
+        index == 0
+          ? segment.leadingAnchor.constraint(equalTo: leadingAnchor)
+          : segment.leadingAnchor.constraint(equalTo: segments[index - 1].trailingAnchor, constant: 1),
+      ]
+      if index > 0 {
+        constraints.append(segment.widthAnchor.constraint(equalTo: segments[0].widthAnchor))
+        let divider = DividerView()
+        addSubview(constrained: divider, positioned: .below, relativeTo: ring)
+        dividers.append(divider)
+        constraints += [
+          divider.leadingAnchor.constraint(equalTo: segments[index - 1].trailingAnchor),
+          divider.trailingAnchor.constraint(equalTo: segment.leadingAnchor),
+          divider.topAnchor.constraint(equalTo: topAnchor, constant: Self.dividerInset),
+          divider.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.dividerInset),
+        ]
+      }
+      // The icon fills its segment and draws in the middle of it.
+      let icon = PageIconView()
+      icon.faviconSize = Metrics.FavoriteTile.iconSize
+      addSubview(constrained: icon, positioned: .below, relativeTo: ring)
+      icons.append(icon)
+      constraints += [
+        icon.leadingAnchor.constraint(equalTo: segment.leadingAnchor),
+        icon.trailingAnchor.constraint(equalTo: segment.trailingAnchor),
+        icon.topAnchor.constraint(equalTo: segment.topAnchor), icon.bottomAnchor.constraint(equalTo: segment.bottomAnchor),
+      ]
+      if index < chipCount {
+        let chip = ChipElement(identifier: "clair.splitChip.\(index)")
+        addSubview(constrained: chip)
+        chips.append(chip)
+        constraints += [
+          chip.leadingAnchor.constraint(equalTo: segment.leadingAnchor),
+          chip.trailingAnchor.constraint(equalTo: segment.trailingAnchor),
+          chip.topAnchor.constraint(equalTo: segment.topAnchor), chip.bottomAnchor.constraint(equalTo: segment.bottomAnchor),
+        ]
+      }
+    }
+    if let last = segments.last { constraints.append(last.trailingAnchor.constraint(equalTo: trailingAnchor)) }
+    segmentConstraints = constraints
+    NSLayoutConstraint.activate(constraints)
   }
 
   // MARK: Look
@@ -134,13 +195,13 @@ final class FavoriteTileView: ElementView {
   }
 
   /// The tile's tint, white while shown, darker under the pointer; the hover
-  /// fades over `IconButtonView.hoverFade`, as the sidebar's other hovers do.
+  /// fades over `IconButton.hoverFade`, as the sidebar's other hovers do.
   private func updateFill(animated: Bool) {
     let color = PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false)
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       if animated {
-        CATransaction.setAnimationDuration(IconButtonView.hoverFade)
+        CATransaction.setAnimationDuration(IconButton.hoverFade)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
       } else {
         CATransaction.setDisableActions(true)
@@ -150,77 +211,18 @@ final class FavoriteTileView: ElementView {
     }
   }
 
+  /// The fill in the tile's bounds, and the badge drawn at a row's
+  /// badge's three quarters.
   override func layout() {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.frame = bounds
     CATransaction.commit()
-    ring.frame = bounds
-    let pixels = pixelGrid()
-    let segments = laidOutSegments(pixels)
-    for (icon, segment) in zip(icons, segments.laidOut) {
-      let size = icon.contentSize
-      icon.frame = NSRect(
-        x: pixels.x(segment.midX - size.width / 2), y: pixels.y(segment.midY - size.height / 2), width: size.width,
-        height: size.height)
-    }
-    for (chip, segment) in zip(chips, segments.drawn) { chip.frame = segment }
-    for (index, divider) in dividers.enumerated() {
-      let minX = segments.drawn[index].maxX, maxX = segments.drawn[index + 1].minX
-      divider.frame = NSRect(
-        x: minX, y: Self.dividerInset, width: maxX - minX, height: max(0, bounds.height - 2 * Self.dividerInset))
-    }
-    // A row's badge, drawn smaller about its middle.
     let size = Metrics.PeekBadge.size
-    badge.frame = NSRect(
-      x: bounds.maxX + Self.badgeInset - size, y: -Self.badgeInset, width: size, height: size)
     if let layer = badge.layer {
       layer.sublayerTransform = layer.scaling(Self.badgeScale, about: NSPoint(x: size / 2, y: size / 2))
     }
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
-
-  override func viewDidChangeBackingProperties() {
-    super.viewDidChangeBackingProperties()
-    needsLayout = true
-  }
-
-  /// Where the tile was laid out before it was put on whole pixels, which
-  /// `FavoritesView` says: what's inside it is placed from there, so each
-  /// piece lands on its own nearest pixel (migrate-sidebar-to-appkit D19).
-  var layoutFrame: CGRect?
-
-  /// Rounds a point of the tile onto the pixel grid
-  /// (migrate-sidebar-to-appkit D19): the position as laid out,
-  /// from the window's top-leading corner, to the nearest pixel, half a pixel
-  /// going down or to the trailing side.
-  private func pixelGrid() -> (x: (CGFloat) -> CGFloat, y: (CGFloat) -> CGFloat) {
-    let scale = window?.backingScaleFactor ?? 2
-    let corner = convert(NSPoint.zero, to: nil)
-    let top = (window?.frame.height ?? 0) - corner.y
-    return ({ Self.onPixel($0, offset: corner.x, scale: scale) }, { Self.onPixel($0, offset: top, scale: scale) })
-  }
-
-  /// The pages' segments as laid out, from the tile's drawn corner, and as
-  /// drawn, on whole pixels.
-  private func laidOutSegments(_ pixels: (x: (CGFloat) -> CGFloat, y: (CGFloat) -> CGFloat))
-    -> (laidOut: [CGRect], drawn: [CGRect])
-  {
-    let laidOut = layoutFrame.map {
-      CGRect(x: $0.minX - frame.minX, y: $0.minY - frame.minY, width: $0.width, height: $0.height)
-    } ?? bounds
-    let segments = Self.segments(count: icons.count, in: laidOut)
-    let drawn = segments.map { segment in
-      CGRect(
-        x: pixels.x(segment.minX), y: bounds.minY, width: pixels.x(segment.maxX) - pixels.x(segment.minX),
-        height: bounds.height)
-    }
-    return (segments, drawn)
   }
 
   /// Each page's share of a tile `bounds` wide, with a 1 pt line between
@@ -235,7 +237,9 @@ final class FavoriteTileView: ElementView {
 
   /// `value`, a coordinate `offset` from the window's top-leading corner, on
   /// the window's nearest pixel, so edges and glyphs stay sharp
-  /// (migrate-sidebar-to-appkit D19): half a pixel goes up the axis.
+  /// (migrate-sidebar-to-appkit D19): half a pixel goes up the axis. The tab
+  /// list's rows round their icons with it until their phase
+  /// (adopt-idiomatic-appkit-window D7).
   static func onPixel(_ value: CGFloat, offset: CGFloat, scale: CGFloat) -> CGFloat {
     (((offset + value) * scale) + 0.5).rounded(.down) / scale - offset
   }
@@ -250,7 +254,6 @@ final class FavoriteTileView: ElementView {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     hover.update()
-    needsLayout = true
   }
 
   override func viewDidHide() {
@@ -309,9 +312,8 @@ final class FavoriteTileView: ElementView {
   override func menu(for event: NSEvent) -> NSMenu? {
     guard let content else { return nil }
     let point = convert(event.locationInWindow, from: nil)
-    let segments = laidOutSegments(pixelGrid()).drawn
     // A split's page is its segment, and the line goes with the trailing one.
-    let index = min(segments.lastIndex { $0.minX - 1 <= point.x } ?? 0, content.pages.count - 1)
+    let index = min(segments.lastIndex { $0.frame.minX - 1 <= point.x } ?? 0, content.pages.count - 1)
     return MenuBuilder.menu(content.pages[index].menu())
   }
 

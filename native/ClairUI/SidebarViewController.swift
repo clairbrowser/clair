@@ -45,6 +45,7 @@ final class SidebarViewController: NSViewController {
   override func viewDidLayout() {
     super.viewDidLayout()
     placeWindowControls()
+    readWindowControls()
   }
 
   // MARK: The window controls (place-traffic-lights-with-appkit D3)
@@ -53,6 +54,21 @@ final class SidebarViewController: NSViewController {
   /// leading edge, while the item holds the sidebar; nil while it floats.
   var itemEdgeInWindow: (() -> CGFloat?)?
 
+  /// The sidebar's frame from the window's top-leading corner, wherever it
+  /// is: while the split view collapses or expands the sidebar's item, it
+  /// lays out the page beside it on every frame but not the sidebar, which
+  /// it slides, so the item's edge, where the page starts, says where it is.
+  private func frameInWindow() -> (window: NSWindow, frame: CGRect)? {
+    guard isViewLoaded, let window = view.window, let content = window.contentView else { return nil }
+    let frame = content.convert(view.bounds, from: view)
+    let minX = itemEdgeInWindow?().map { $0 - frame.width } ?? frame.minX
+    // From the content view's top-leading corner, which is the window's.
+    let sidebar = CGRect(
+      x: minX, y: content.isFlipped ? frame.minY : content.bounds.height - frame.maxY, width: frame.width,
+      height: frame.height)
+    return (window, sidebar)
+  }
+
   /// Puts the window controls at the sidebar's top-leading corner, wherever
   /// the sidebar is, docked, sliding or floating, and hides them while it's
   /// out of the window or a page is in full screen (`browser-window`,
@@ -60,35 +76,24 @@ final class SidebarViewController: NSViewController {
   /// laid out, and the floating panel's parent, as the sidebar moves with
   /// them without a layout of its own.
   func placeWindowControls() {
-    guard isViewLoaded, let window = view.window, let controls = window as? any ClairWindowControls,
-      let content = window.contentView
-    else { return }
-    let frame = content.convert(view.bounds, from: view)
-    // While the split view collapses or expands the sidebar's item, it lays
-    // out the page beside it on every frame but not the sidebar, which it
-    // slides: the item's edge, where the page starts, says where it is.
-    let minX = itemEdgeInWindow?().map { $0 - frame.width } ?? frame.minX
-    // From the content view's top-leading corner, which is the window's.
-    let sidebar = CGRect(
-      x: minX, y: content.isFlipped ? frame.minY : content.bounds.height - frame.maxY, width: frame.width,
-      height: frame.height)
+    guard let (window, sidebar) = frameInWindow(), let controls = window as? any ClairWindowControls else { return }
     let hidden = view.isHiddenOrHasHiddenAncestor
-    let placement = WindowControlsPlacement(sidebar: sidebar, isHidden: model.isPageFullscreen || hidden)
-    placement.apply(to: controls)
-    // Hidden buttons say nothing of where the sidebar's are.
-    if !placement.isHidden {
-      readWindowControls(window: window, sidebar: sidebar)
-    }
+    WindowControlsPlacement(sidebar: sidebar, isHidden: model.isPageFullscreen || hidden).apply(to: controls)
   }
 
   /// Reads where AppKit put the close and zoom buttons, as accessibility
-  /// reports them, so the top row lines up with them. Re-tiling is
-  /// synchronous, so they're already at the place just set; hidden ones are
-  /// left alone until they show.
-  private func readWindowControls(window: NSWindow, sidebar: CGRect) {
-    // In full screen the buttons live in the title bar's own window, so
-    // their frames say nothing about this one.
-    guard !model.isPageFullscreen, !window.styleMask.contains(.fullScreen),
+  /// reports them, so the top row's guide lines up with them
+  /// (`browser-window`, "Top row follows the window controls"). Only as the
+  /// sidebar is laid out, at rest: while it slides, the buttons may not yet
+  /// be where the sidebar is, and a read then measured them from the wrong
+  /// corner, which once asked for a sidebar wider than its maximum. Hidden
+  /// buttons say nothing, and are read once they show.
+  private func readWindowControls() {
+    guard let (window, sidebar) = frameInWindow(), window is any ClairWindowControls,
+      !WindowControlsPlacement(sidebar: sidebar, isHidden: model.isPageFullscreen).isHidden,
+      // In full screen the buttons live in the title bar's own window, so
+      // their frames say nothing about this one.
+      !model.isPageFullscreen, !window.styleMask.contains(.fullScreen),
       let close = window.standardWindowButton(.closeButton),
       let zoom = window.standardWindowButton(.zoomButton),
       !close.isHidden, !zoom.isHidden
@@ -102,11 +107,14 @@ final class SidebarViewController: NSViewController {
     guard closeFrame.width > 0, zoomFrame.width > 0 else { return }
     let read = WindowControlsMetrics(
       centreY: closeFrame.midY - sidebar.minY, trailingX: zoomFrame.maxX - sidebar.minX)
-    if read.differs(from: model.windowControls) {
-      model.windowControls = read
-      if model.sidebar.width < read.narrowestSidebar {
-        model.sidebar.width = read.narrowestSidebar
-      }
+    // Controls that would leave no room for the compact row in the widest
+    // sidebar weren't read where the sidebar is.
+    guard read.trailingX > 0, read.narrowestSidebar <= SidebarState.widthRange.upperBound,
+      read.differs(from: model.windowControls)
+    else { return }
+    model.windowControls = read
+    if model.sidebar.width < read.narrowestSidebar {
+      model.sidebar.width = read.narrowestSidebar
     }
   }
 }
@@ -142,54 +150,60 @@ struct WindowControlsPlacement: Equatable {
   }
 }
 
-/// The sidebar's root, as in Arc: the top row, the URL field and the
-/// extensions (`SidebarTopView`), the favorites, the Space's header and tabs
-/// or the New Space form (`SpacePagerView`), the update banner's slot and the
-/// footer, stacked down the sidebar with no gaps but the list's top padding.
+/// The sidebar's root, as in Arc: one column (adopt-idiomatic-appkit-window
+/// D6) of the top row, the URL field and the extensions (`SidebarTopView`),
+/// the favorites, the Space's header and tabs or the New Space form
+/// (`SpacePagerView`), which take the room the others leave, the update
+/// banner's slot and the footer, with no gaps but the list's top padding.
 ///
 /// It also holds what lies between them: the pointer being over the sidebar,
 /// which shows the URL field's buttons and Clear; the window drag from its
-/// empty areas; the favorites' drop zone above the Space header; the
-/// controls' frames for Chromium's bubbles; and the banner's slot sliding in
-/// and out.
+/// empty areas; the favorites' drop zone's opener above the Space header; the
+/// banner, which reaches up over the list from its slot, sliding in and out;
+/// and the controls' frames for Chromium's bubbles, which the window asks
+/// for when it needs one.
+///
+/// It reads the model in `updateConstraints()`, which AppKit runs again when
+/// what it read changes (D9); the banner's slide is an effect of the model.
 final class SidebarRootView: NSView {
   /// The pill shows, and the complete card closes, by sliding 15 pt down
   /// and fading, with ease-in over 0.12 s, as the list makes and takes back
   /// its room (add-update-banners D5).
-  static let slotDuration: CGFloat = 0.12
+  static var slotDuration: TimeInterval = 0.12
   static let slotSlide: CGFloat = 15
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
+  private let column = NSStackView()
   private var top: SidebarTopView?
   private var favorites: FavoritesView?
+  /// Where a drag above the Space header opens the favorites' drop zone,
+  /// over the top, while the zone may open (show-favorites-drop-zone D1).
+  private var opener: FavoritesOpenerView?
+  private var openerBottom: NSLayoutConstraint?
   private var pager: SpacePagerView?
   private var footer: SidebarFooterView?
+  /// The banner's slot, between the list and the footer: as tall as the
+  /// pill's slot while a banner shows, and no height without one.
+  private let slot = NSView()
+  private lazy var slotHeight = slot.heightAnchor.constraint(equalToConstant: 0)
   /// The banner's view, while its slot shows or slides out. It keeps the
-  /// last banner as it slides out.
+  /// last banner as it slides out, and reaches up over the list from the
+  /// slot's bottom, where its cards grow from.
   private var banner: UpdateBannerView?
-  /// How far the banner's slot is in, from 0 to 1.
-  private lazy var slot = EasedProgress(self, duration: Self.slotDuration, curve: .easeIn) { [weak self] in
-    self?.slotMoved()
-  }
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  private var bannerBottom: NSLayoutConstraint?
+  private var bannerEffect: ModelEffect?
+  /// Counts the slot's slides, so an earlier one's end doesn't end a later
+  /// one.
+  private var slotMotion = 0
+  /// Whether the banner's effect has run once, after which the slot slides.
+  private var hasShownBanner = false
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// The pointer anywhere over the sidebar, even when its window isn't key,
   /// so what shows on the sidebar's hover shows in a window behind another
   /// too.
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.hoverChanged($0) }
-
-  // What the layout depends on, read from the model.
-  private var topShape: SidebarTopView.Shape?
-  private var section: FavoritesView.Section = .none
-  /// Whether the update has drawn the sidebar once, after which the banner's
-  /// slot animates.
-  private var hasUpdated = false
-
-  /// Each section's controls, in its own coordinates.
-  private var topFrames: [AnchorControl: CGRect] = [:]
-  private var footerFrames: [AnchorControl: CGRect] = [:]
-  /// What `controlFramesChanged` last got, in the sidebar's coordinates.
-  private(set) var controlFrames: [AnchorControl: CGRect] = [:]
 
   init(model: BrowserWindowModel) {
     self.model = model
@@ -201,49 +215,64 @@ final class SidebarRootView: NSView {
 
   override var isFlipped: Bool { true }
 
-  /// Builds the sections, in the order VoiceOver reads them. The favorites
-  /// follow the top so that they lie over it while the drop zone's opener
-  /// reaches up there.
+  /// Builds the sections, in the order VoiceOver reads them.
   func start(actions: any WindowActions) {
     guard top == nil else { return }
     self.actions = actions
     let top = SidebarTopView(model: model, actions: actions)
     let favorites = FavoritesView(model: model, actions: actions)
+    let opener = FavoritesOpenerView(favorites: favorites)
     let pager = SpacePagerView(model: model, actions: actions)
     let footer = SidebarFooterView(model: model, actions: actions)
-    top.onControlFrames = { [weak self] frames in
-      self?.topFrames = frames
-      self?.reportFrames()
+    column.orientation = .vertical
+    column.alignment = .leading
+    column.distribution = .fill
+    column.spacing = 0
+    // Hidden favorites keep their place, with no height.
+    column.detachesHiddenViews = false
+    for view in [top, favorites, pager, slot, footer] as [NSView] {
+      column.addArrangedSubview(view)
+      view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
     }
-    footer.onControlFrames = { [weak self] frames in
-      self?.footerFrames = frames
-      self?.reportFrames()
-    }
-    for view in [top, favorites, pager] as [NSView] { addSubview(view) }
-    // The footer is laid out by constraints, across the sidebar's bottom
-    // (adopt-idiomatic-appkit-window D7); the other sections set frames
-    // until their phase.
-    addSubview(constrained: footer)
+    // The list takes the room the others leave, and gives it up first in a
+    // short window, down to the Space's header and the list's slack, which
+    // its page holds just below required; then the favorites, whose height
+    // is theirs at `FavoritesView.heightPriority`, clip
+    // (adopt-idiomatic-appkit-window D6, rule 6).
+    pager.setContentHuggingPriority(.init(1), for: .vertical)
+    pager.setContentCompressionResistancePriority(.init(1), for: .vertical)
+    addSubview(constrained: column)
+    // Over the column, where it takes only drags.
+    addSubview(constrained: opener)
+    let openerBottom = opener.bottomAnchor.constraint(equalTo: favorites.bottomAnchor)
     NSLayoutConstraint.activate([
-      footer.leadingAnchor.constraint(equalTo: leadingAnchor), footer.trailingAnchor.constraint(equalTo: trailingAnchor),
-      footer.bottomAnchor.constraint(equalTo: bottomAnchor),
+      column.leadingAnchor.constraint(equalTo: leadingAnchor), column.trailingAnchor.constraint(equalTo: trailingAnchor),
+      column.topAnchor.constraint(equalTo: topAnchor), column.bottomAnchor.constraint(equalTo: bottomAnchor),
+      slotHeight, opener.leadingAnchor.constraint(equalTo: leadingAnchor),
+      opener.trailingAnchor.constraint(equalTo: trailingAnchor), opener.topAnchor.constraint(equalTo: topAnchor),
+      openerBottom,
     ])
     self.top = top
     self.favorites = favorites
+    self.opener = opener
+    self.openerBottom = openerBottom
     self.pager = pager
     self.footer = footer
     hoverChanged(hover.isHovered)
-    if window != nil { observation.viewDidMoveToWindow() }
-    needsLayout = true
+    if window != nil { startBannerEffect() }
+    needsUpdateConstraints = true
   }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     hover.update()
-    if top != nil { observation.viewDidMoveToWindow() }
-    // A view out of its window draws no frames, so its display link would
-    // never end the slide, and it and the slide would keep each other.
-    if window == nil { slot.finish() }
+    if window == nil {
+      // Out of its window, the slot draws no frames: a slide ends at once.
+      bannerEffect = nil
+      endSlotMotion()
+    } else if top != nil {
+      startBannerEffect()
+    }
   }
 
   override func updateTrackingAreas() {
@@ -253,65 +282,24 @@ final class SidebarRootView: NSView {
 
   // MARK: The model
 
-  private func update() {
-    topShape = SidebarTopView.Shape(model)
-    section = FavoritesView.Section.of(model)
-    // Nothing shows there: no view for VoiceOver or a drag either.
-    favorites?.isHidden = section == .none
-    showBanner(model.updateBanner.banner)
-    banner?.showsLine = model.tabListOverflows
-    hasUpdated = true
-    needsLayout = true
-  }
-
-  /// Shows `banner` in its slot, or slides the slot out, keeping the last
-  /// banner as it goes.
-  private func showBanner(_ shown: UpdateBanner) {
-    let animated = hasUpdated && window?.isVisible == true
-    if shown != .none {
-      if banner == nil || banner?.isLeaving == true {
-        // A new view in a new slot: no card fades from the last one.
-        banner?.removeFromSuperview()
-        let view = UpdateBannerView(actions: actions)
-        if let footer {
-          addSubview(view, positioned: .below, relativeTo: footer)
-        } else {
-          addSubview(view)
-        }
-        banner = view
-      }
-      banner?.show(shown)
-      slot.go(to: 1, animated: animated)
-    } else if let banner, !banner.isLeaving {
-      banner.isLeaving = true
-      // Under the others while it leaves, so the list's rows show over the
-      // card as they take its room back. Setting the order moves no view out
-      // of the window.
-      if let pager { subviews = subviews.filter { $0 !== banner }.flatMap { $0 === pager ? [banner, pager] : [$0] } }
-      slot.go(to: 0, animated: animated)
-      if !slot.isMoving { slotMoved() }
+  override func updateConstraints() {
+    if let favorites, let opener {
+      let section = FavoritesView.Section.of(model)
+      // Nothing shows there: no view for VoiceOver or a drag either.
+      favorites.isHidden = section == .none
+      // The opener reaches down past the closed zone to the Space header.
+      var isDropZone = false
+      if case .dropZone = section { isDropZone = true }
+      opener.isHidden = !isDropZone
+      openerBottom?.constant = section == .dropZone(isOpen: false) ? FavoritesView.openerGap : 0
+      let padding = listTopPadding(section)
+      if column.customSpacing(after: favorites) != padding { column.setCustomSpacing(padding, after: favorites) }
     }
+    super.updateConstraints()
   }
-
-  private func slotMoved() {
-    if slot.value == 0, let banner, banner.isLeaving {
-      banner.removeFromSuperview()
-      self.banner = nil
-    }
-    needsLayout = true
-  }
-
-  // MARK: Hover
-
-  private func hoverChanged(_ isHovered: Bool) {
-    top?.isSidebarHovered = isHovered
-    pager?.isSidebarHovered = isHovered
-  }
-
-  // MARK: Layout
 
   /// The room between the URL field, or the favorites, and the Space header.
-  private var listTopPadding: CGFloat {
+  private func listTopPadding(_ section: FavoritesView.Section) -> CGFloat {
     switch model.profileKind {
     case .incognito: 0
     // Under the URL field or the pinned extensions, the Space name's text
@@ -323,70 +311,142 @@ final class SidebarRootView: NSView {
     }
   }
 
-  override func layout() {
-    super.layout()
-    guard let top, let favorites, let pager, let topShape else { return }
-    let width = max(0, bounds.width)
-    let topHeight = topShape.height(width: width)
-    top.frame = onPixels(CGRect(x: 0, y: 0, width: width, height: topHeight))
-    var y = topHeight
-    switch section {
-    case .grid, .hint:
-      let height = section.viewHeight(width: width)
-      favorites.top = 0
-      favorites.frame = onPixels(CGRect(x: 0, y: y, width: width, height: height))
-      y += height
-    case .dropZone:
-      // Over the top too: a drag anywhere above the Space header opens the
-      // zone, as in Arc (show-favorites-drop-zone D1). An open zone takes
-      // its room in the stack.
-      favorites.top = topHeight
-      favorites.frame = onPixels(CGRect(x: 0, y: 0, width: width, height: topHeight + section.viewHeight(width: width)))
-      y += section.stackHeight(width: width)
-    case .none:
-      favorites.top = 0
-      favorites.frame = onPixels(CGRect(x: 0, y: y, width: width, height: 0))
-    }
-    y += listTopPadding
-    let footerTop = bounds.height - Metrics.Footer.height
-    // The list gives the slot its room as the slot slides in, and takes it
-    // back as it slides out.
-    let slotTop = footerTop - UpdateBannerView.slotHeight
-    pager.frame = onPixels(
-      CGRect(x: 0, y: y, width: width, height: max(0, footerTop - UpdateBannerView.slotHeight * slot.value - y)))
-    if let banner {
-      let slide = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : Self.slotSlide * (1 - slot.value)
-      // The view reaches up over the list from the slot's bottom, where its
-      // cards grow from.
-      banner.frame = onPixels(
-        CGRect(
-          x: 0, y: slotTop + UpdateBannerView.slotHeight - UpdateBannerView.height + slide, width: width,
-          height: UpdateBannerView.height))
-      banner.alphaValue = slot.value
-    }
-    reportFrames()
+  // MARK: The banner
+
+  private func startBannerEffect() {
+    guard bannerEffect == nil else { return }
+    bannerEffect = ModelEffect { [weak self] in self?.followBanner() }
   }
 
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
+  /// Shows the banner in its slot, or slides the slot out, keeping the last
+  /// banner as it goes. A slide is an animation, so it starts here rather
+  /// than in a layout pass (D9).
+  private func followBanner() {
+    let shown = model.updateBanner.banner
+    let showsLine = model.tabListOverflows
+    let animated = hasShownBanner && window?.isVisible == true
+    hasShownBanner = true
+    ModelEffect.untracked { [weak self] in
+      guard let self else { return }
+      self.showBanner(shown, animated: animated)
+      self.banner?.showsLine = showsLine
+    }
+  }
+
+  private func showBanner(_ shown: UpdateBanner, animated: Bool) {
+    if shown != .none {
+      let isNew = banner == nil || banner?.isLeaving == true
+      if isNew {
+        // A new view in a new slot: no card fades from the last one.
+        banner?.removeFromSuperview()
+        let view = UpdateBannerView(actions: actions)
+        addBanner(view)
+        banner = view
+      }
+      banner?.show(shown)
+      if isNew { moveSlot(in: true, animated: animated) }
+    } else if let banner, !banner.isLeaving {
+      banner.isLeaving = true
+      // Under the list while it leaves, so the list's rows show over the
+      // card as they take its room back.
+      if let pager {
+        var order = column.subviews.filter { $0 !== banner }
+        order.insert(banner, at: order.firstIndex(of: pager) ?? 0)
+        column.orderSubviews(order)
+      }
+      moveSlot(in: false, animated: animated)
+    }
+  }
+
+  /// Adds the banner's view over the list, at the slot's bottom, slid down
+  /// and clear, from where it slides in. It's the column's, outside its
+  /// arrangement, just below the footer: VoiceOver reads it after the list
+  /// and before the footer, and the footer draws over it as it slides.
+  private func addBanner(_ view: UpdateBannerView) {
+    column.addSubview(constrained: view, positioned: .below, relativeTo: footer)
+    let bottom = view.bottomAnchor.constraint(equalTo: slot.bottomAnchor, constant: slide(isIn: false))
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+      view.heightAnchor.constraint(equalToConstant: UpdateBannerView.height), bottom,
+    ])
+    bannerBottom = bottom
+    view.alphaValue = 0
+    layoutSubtreeIfNeeded()
+  }
+
+  /// How far below its place the banner is: 15 pt out, unless Reduce
+  /// Motion is on, when it only fades.
+  private func slide(isIn: Bool) -> CGFloat {
+    isIn || reducesMotion() ? 0 : Self.slotSlide
+  }
+
+  /// Gives the slot its room, sliding the banner in and fading it, or takes
+  /// the room back, sliding the banner out and taking it away.
+  private func moveSlot(in isIn: Bool, animated: Bool) {
+    slotMotion += 1
+    let motion = slotMotion
+    let changes = { [self] in
+      slotHeight.constant = isIn ? UpdateBannerView.slotHeight : 0
+      bannerBottom?.constant = slide(isIn: isIn)
+    }
+    guard animated else {
+      changes()
+      banner?.alphaValue = isIn ? 1 : 0
+      endSlotMotion()
+      return
+    }
+    WindowMotion.run({ [self] context in
+      context.duration = Self.slotDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+      context.allowsImplicitAnimation = true
+      changes()
+      banner?.animator().alphaValue = isIn ? 1 : 0
+      layoutSubtreeIfNeeded()
+    }) { [weak self] in
+      guard let self, self.slotMotion == motion else { return }
+      self.endSlotMotion()
+    }
+  }
+
+  /// Ends a slide where it was going: a banner that left goes.
+  private func endSlotMotion() {
+    slotMotion += 1
+    guard let banner, banner.isLeaving else { return }
+    banner.removeFromSuperview()
+    self.banner = nil
+    bannerBottom = nil
+    slotHeight.constant = 0
+  }
+
+  // MARK: Hover
+
+  private func hoverChanged(_ isHovered: Bool) {
+    top?.isSidebarHovered = isHovered
+    pager?.isSidebarHovered = isHovered
   }
 
   // MARK: The controls' frames
 
-  /// Tells the window where the controls are, in the sidebar's coordinates,
-  /// for Chromium's bubbles and the popups that hang from them.
-  private func reportFrames() {
-    guard let top, let footer else { return }
+  /// Where the controls Chromium's bubbles hang from are, in the sidebar's
+  /// coordinates: the URL field's, the pinned extensions' and the downloads
+  /// button's. The window asks when it needs an anchor, so the sidebar lays
+  /// itself out first, which reads the model as it is.
+  func controlFrames() -> [AnchorControl: CGRect] {
+    if let window { window.layoutIfNeeded() } else { layoutSubtreeIfNeeded() }
+    guard let top, let footer else { return [:] }
     var frames: [AnchorControl: CGRect] = [:]
-    for (control, frame) in topFrames { frames[control] = top.convert(frame, to: self) }
-    for (control, frame) in footerFrames { frames[control] = footer.convert(frame, to: self) }
-    guard frames != controlFrames else { return }
-    controlFrames = frames
-    actions?.controlFramesChanged(frames)
+    for (control, frame) in top.controlFrames() { frames[control] = top.convert(frame, to: self) }
+    for (control, frame) in footer.controlFrames() { frames[control] = footer.convert(frame, to: self) }
+    return frames
   }
 
   // MARK: The window drag
+
+  /// A press on the column's own room, between the sections, is the root's.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit === column || hit === slot ? self : hit
+  }
 
   /// The empty areas move the window, as in Arc, also on the click that
   /// brings the window forward.

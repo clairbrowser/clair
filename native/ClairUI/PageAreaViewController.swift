@@ -420,26 +420,6 @@ final class PageAreaView: NSView {
     var order = subviews.filter { $0 !== view }
     guard let index = order.firstIndex(where: { $0 === other }) else { return }
     order.insert(view, at: inFront ? index + 1 : index)
-    let ranks = Ranks(order)
-    withExtendedLifetime(ranks) {
-      sortSubviews(
-        { first, second, context in
-          let ranks = Unmanaged<Ranks>.fromOpaque(context!).takeUnretainedValue()
-          let a = ranks.rank(of: first)
-          let b = ranks.rank(of: second)
-          return a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame
-        }, context: Unmanaged.passUnretained(ranks).toOpaque())
-    }
-  }
-
-  /// Each subview's place in an order, for `sortSubviews`.
-  private final class Ranks {
-    private let ranks: [ObjectIdentifier: Int]
-
-    init(_ order: [NSView]) {
-      ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { (ObjectIdentifier($1), $0) })
-    }
-
-    func rank(of view: NSView) -> Int { ranks[ObjectIdentifier(view)] ?? Int.max }
+    orderSubviews(order)
   }
 }

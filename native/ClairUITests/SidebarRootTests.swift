@@ -34,9 +34,14 @@ struct SidebarRootTests {
     settle()
   }
 
+  /// Turns for the model's effects, each followed by a layout pass, until
+  /// nothing asks for another: a grid builds its rows in one pass and lays
+  /// them out in the next.
   private func settle() {
-    RunLoop.main.run(until: .now + 0.05)
-    controller.rootViewController.view.layoutSubtreeIfNeeded()
+    for _ in 0..<3 {
+      RunLoop.main.run(until: .now + 0.05)
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+    }
   }
 
   private var sidebar: NSView { controller.sidebar.view }
@@ -52,8 +57,15 @@ struct SidebarRootTests {
 
   /// The Space's header and list: the section between the top and the
   /// footer.
-  private var pager: NSView? { sidebar.subviews.first { $0 is SpacePagerView } }
-  private var footer: NSView? { sidebar.subviews.first { $0 is SidebarFooterView } }
+  private var pager: NSView? { first(SpacePagerView.self) }
+  private var footer: NSView? { first(SidebarFooterView.self) }
+
+  private func first<View: NSView>(_ type: View.Type, in view: NSView? = nil) -> View? {
+    for child in (view ?? sidebar).subviews {
+      if let found = child as? View ?? first(type, in: child) { return found }
+    }
+    return nil
+  }
 
   private func frame(of view: NSView?) -> CGRect? {
     view.map { $0.convert($0.bounds, to: sidebar) }
@@ -127,6 +139,186 @@ struct SidebarRootTests {
     #expect(view("clair.updateBanner") == nil)
     let back = try #require(frame(of: pager))
     #expect(back.maxY == footer.minY)
+  }
+
+  /// A banner that comes back while its slot slides out is a new banner in
+  /// its slot, and the one that left goes; one dismissed while it slides in
+  /// goes once its slot has slid out. Each slide is made long enough to
+  /// still be under way, however slow the machine.
+  @Test func theBannersSlotFollowsChangesWhileItSlides() throws {
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    let duration = SidebarRootView.slotDuration
+    let deadline = WindowMotion.deadline
+    SidebarRootView.slotDuration = 3
+    WindowMotion.deadline = 10
+    defer {
+      SidebarRootView.slotDuration = duration
+      WindowMotion.deadline = deadline
+    }
+    func banners() -> [UpdateBannerView] {
+      func find(in view: NSView) -> [UpdateBannerView] {
+        (view as? UpdateBannerView).map { [$0] } ?? view.subviews.flatMap(find)
+      }
+      return find(in: sidebar)
+    }
+    banner.banner = .waiting(version: "9.9")
+    settle()
+    #expect(banners().count == 1)
+    banner.banner = .none
+    settle()
+    #expect(banners().first?.isLeaving == true)
+    banner.banner = .waiting(version: "9.9")
+    settle()
+    // The leaving one went at once; the new one isn't leaving.
+    #expect(banners().count == 1)
+    #expect(banners().first?.isLeaving == false)
+    // Gone from its window, the slide ends where it was going.
+    banner.banner = .none
+    settle()
+    let superview = try #require(sidebar.superview)
+    sidebar.removeFromSuperview()
+    #expect(banners().isEmpty)
+    superview.addSubview(sidebar)
+    settle()
+    let footer = try #require(frame(of: self.footer))
+    #expect(try #require(frame(of: pager)).maxY == footer.minY)
+  }
+
+  /// The window controls are read only as the sidebar is laid out at rest:
+  /// a read while the revealed sidebar slid in measured the buttons, which
+  /// hadn't moved, from the moving sidebar's corner, and asked the split
+  /// view for a sidebar wider than its maximum, which AppKit then reported as
+  /// constraints it couldn't satisfy.
+  @Test func theWindowControlsAreReadOnlyAtRest() throws {
+    let root = controller.rootViewController
+    root.reducesMotion = { false }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    settle()
+    let start = Date().addingTimeInterval(-0.05)
+    let docked = controller.model.windowControls
+    func waitForMotions() {
+      RunLoop.main.run(until: .now + WindowMotion.deadline + 0.2)
+      settle()
+    }
+    controller.toggleSidebar()
+    waitForMotions()
+    controller.model.sidebar.isRevealed = true
+    waitForMotions()
+    controller.model.sidebar.isRevealed = false
+    waitForMotions()
+    controller.toggleSidebar()
+    waitForMotions()
+    #expect(controller.model.windowControls == docked)
+    #expect(controller.model.windowControls.narrowestSidebar <= SidebarState.widthRange.upperBound)
+    let faults = try appKitLayoutErrors(since: start)
+    #expect(faults.isEmpty, "\(faults.map(\.message))")
+  }
+
+  /// The sidebar lays out soundly at its narrowest and its widest, at the
+  /// window's least height and a tall one, with and without favorites, a
+  /// banner and pinned extensions (adopt-idiomatic-appkit-window D12).
+  @Test(arguments: [false, true])
+  func theSidebarLaysOutSoundly(full: Bool) {
+    if full {
+      for index in 0..<9 { host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
+      controller.extensionActionsDidChange((0..<11).map { FakeExtensionAction(id: "ext\($0)", name: "\($0)") })
+      banner.banner = .waiting(version: "9.9")
+      for index in 0..<20 { _ = browser.addTab(title: "Tab \(index)") }
+    }
+    settle()
+    for width in [SidebarState.widthRange.lowerBound, SidebarState.widthRange.upperBound] {
+      controller.model.sidebar.width = width
+      settle()
+      expectSoundLayout(
+        of: controller.rootViewController.view,
+        sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 300), NSSize(width: 2000, height: 1400)])
+    }
+  }
+
+  // MARK: What VoiceOver reads (adopt-idiomatic-appkit-window D11)
+
+  /// The identifiers of the elements under the sidebar, in the order
+  /// VoiceOver reads them.
+  private func readingOrder() -> [String] {
+    func walk(_ element: Any) -> [String] {
+      // A control's cell stands for it among its parent's children: the
+      // control is read, and holds nothing more.
+      if let cell = element as? NSCell {
+        guard let control = cell.controlView, !control.isHiddenOrHasHiddenAncestor else { return [] }
+        return [control.accessibilityIdentifier()]
+      }
+      var found: [String] = []
+      if let view = element as? NSView, view.isAccessibilityElement() || view is NSControl,
+        !view.isHiddenOrHasHiddenAncestor
+      {
+        found.append(view.accessibilityIdentifier())
+      }
+      let children = (element as? NSView)?.accessibilityChildren() ?? []
+      return found + children.flatMap(walk)
+    }
+    return walk(sidebar).filter { !$0.isEmpty }
+  }
+
+  /// The banner reads after the list and before the footer, as it did while
+  /// it was the root's own subview below the footer.
+  @Test func theBannerReadsBetweenTheListAndTheFooter() throws {
+    banner.banner = .waiting(version: "9.9")
+    settle()
+    let order = readingOrder()
+    let banner = try #require(order.firstIndex(of: "clair.updateBanner"), "\(order)")
+    #expect(banner > (order.firstIndex(of: "clair.spaceHeader") ?? .max))
+    #expect(banner < (order.firstIndex(of: "clair.downloads") ?? -1))
+  }
+
+  /// The Space header reads its icon and, while renaming, its field, which
+  /// lie beside the strip that reads the name.
+  @Test func theHeaderReadsItsIconAndItsField() throws {
+    let spaceID = controller.model.shownSpaceID
+    controller.setIcon("💼", forSpace: spaceID)
+    settle()
+    var order = readingOrder()
+    let header = try #require(order.firstIndex(of: "clair.spaceHeader"), "\(order)")
+    #expect(order.firstIndex(of: "clair.spaceIconField") == header + 1, "\(order)")
+    // The name is read once, by the strip, not by its label as well.
+    let name = controller.model.shownSpace?.name ?? ""
+    func texts(_ element: Any) -> [String] {
+      if let cell = element as? NSCell {
+        let reads = cell.isAccessibilityElement() && cell.accessibilityRole() == .staticText
+        return reads ? [cell.accessibilityValue() as? String ?? ""] : []
+      }
+      guard let view = element as? NSView else { return [] }
+      var found: [String] = []
+      if view.isAccessibilityElement(), view.accessibilityRole() == .staticText,
+        let value = view.accessibilityValue() as? String
+      {
+        found.append(value)
+      }
+      return found + (view.accessibilityChildren() ?? []).flatMap(texts)
+    }
+    let headerView = try #require(view("clair.spaceHeader"))
+    #expect(texts(headerView).filter { $0 == name }.count == 1, "\(texts(headerView))")
+    controller.beginRenamingSpace()
+    settle()
+    order = readingOrder()
+    let field = try #require(order.firstIndex(of: "clair.spaceNameField"), "\(order)")
+    #expect(field < (order.firstIndex(of: "clair.spaceRenameDone") ?? -1))
+    controller.endEditingSpaceHeader()
+    settle()
+  }
+
+  /// The New Space form's dot reads after the Spaces in the switcher.
+  @Test func theNewSpaceDotReadsLast() throws {
+    _ = host.addSpaces("Work")
+    settle()
+    controller.beginNewSpace()
+    settle()
+    let order = readingOrder().filter { $0.hasPrefix("clair.space.") }
+    #expect(order.last == "clair.space.new", "\(order)")
+    #expect(order.count >= 3)
+    controller.cancelNewSpace()
+    settle()
   }
 
   /// Out of its window, the sidebar draws no frames, so a slot sliding out
@@ -211,35 +403,5 @@ struct ContinuousRoundedRectTests {
     for (a, b) in zip(ours, swiftUI) {
       #expect(a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 0.0001 }, "\(a) isn't \(b)")
     }
-  }
-}
-
-/// A slide drawn a frame at a time (`EasedProgress`).
-@MainActor
-@Suite(.serialized)
-struct EasedProgressTests {
-  /// A slide turned back before its first frame ends where it began, and
-  /// still says it ended: the sidebar takes a banner away then.
-  @Test func aSlideTurnedBackStillEnds() {
-    let view = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
-    let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
-    window.isReleasedWhenClosed = false
-    window.contentView?.addSubview(view)
-    var changes = 0
-    let progress = EasedProgress(view, duration: 0.12, curve: .easeIn) { changes += 1 }
-    progress.go(to: 1, animated: true)
-    progress.go(to: 0, animated: true)
-    #expect(progress.isMoving)
-    progress.finish()
-    #expect(progress.value == 0)
-    #expect(!progress.isMoving)
-    #expect(changes == 1)
-  }
-
-  /// Ease-in starts slowly and ends where it's going.
-  @Test func easeIn() {
-    #expect(UnitBezier.easeIn.value(at: 0) == 0)
-    #expect(UnitBezier.easeIn.value(at: 1) == 1)
-    #expect(UnitBezier.easeIn.value(at: 0.5) < 0.5)
   }
 }

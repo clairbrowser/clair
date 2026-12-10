@@ -50,8 +50,6 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func discardDownload(_ downloadID: String)
   func downloadsListOpened()
   func openDownloadsPage()
-  // Where the controls are, for Chromium's bubbles.
-  func controlFramesChanged(_ frames: [AnchorControl: CGRect])
   /// Shows or hides the toolbar in every window (add-page-toolbar D8).
   func setToolbarShown(_ shown: Bool)
   // The update banner (add-update-banners).

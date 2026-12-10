@@ -11,45 +11,60 @@ import ClairHost
 /// Space; dragging one along the strip moves it there, and Esc during the
 /// drag puts it back (spaces spec, "Reordering Spaces").
 ///
-/// Until its own phase (adopt-idiomatic-appkit-window, task group 5) it's an
-/// island (D7): the footer places it by constraints, at the width its size
-/// function gives, and it sets its items' frames in `layout()`.
+/// A row of its items (adopt-idiomatic-appkit-window D6), overlapping by
+/// 2 pt as Arc's: each as wide as the others, 36 pt where the footer has
+/// room, narrowing down to 10 pt each before anything else in the footer
+/// gives way, so nine Spaces fit beside the buttons in the narrowest
+/// sidebar. The New Space form's dot after them is always 36 pt.
 final class SpaceSwitcherView: ElementView {
   static let itemWidth: CGFloat = 36
   static let itemHeight: CGFloat = 34
   /// Arc's items overlap by 2 pt: a 34 pt pitch, narrowing with every Space
   /// once they no longer fit.
   static let spacing: CGFloat = -2
-  /// Items narrow down to this as Spaces are added; past it, the strip
-  /// pushes the plus button out.
-  static let minimumItemWidth: CGFloat = 14
+  /// Items narrow down to this as Spaces are added: nine of them, 2 pt
+  /// apart, fit in the 80 pt the narrowest sidebar's footer leaves between
+  /// its buttons. Past it, the strip pushes the plus button out.
+  static let minimumItemWidth: CGFloat = 10
   static let dotSize: CGFloat = 8
   static let iconSize: CGFloat = 15
 
   private weak var actions: (any SpaceActions)?
   private var items: [SpacesLogic.SwitcherItem] = []
   private var views: [SpaceSwitcherItemView] = []
+  private let strip = NSStackView()
+  /// Every item's width: as wide as each other, as wide as the room lets
+  /// them be up to their own 36 pt.
+  private let itemGuide = NSLayoutGuide()
   /// The dot for the Space the New Space form makes, after the items.
   private let newSpaceDot = SpaceSwitcherItemView(item: nil)
-  /// The item being dragged, and how far along.
+  /// The item being dragged.
   private var dragged: SpaceID?
-  private var dragOffset: CGFloat = 0
-  /// The distance between the items' centres, as laid out.
-  private var pitch: CGFloat = itemWidth + spacing
-  /// The strip is never narrower than its items at their narrowest.
-  private lazy var leastWidth = widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
 
   var isWindowKey = true
 
   init(actions: (any SpaceActions)?) {
     self.actions = actions
     super.init(.group, identifier: "clair.spaceSwitcher")
+    strip.orientation = .horizontal
+    strip.alignment = .centerY
+    strip.spacing = Self.spacing
+    strip.detachesHiddenViews = true
+    // As wide as its items, which the footer's room doesn't stretch.
+    strip.distribution = .fill
+    strip.setHuggingPriority(.control, for: .horizontal)
     newSpaceDot.isHidden = true
-    addSubview(newSpaceDot)
-    // Its items narrow, down to their least, before anything else gives way.
-    setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    setContentHuggingPriority(.defaultHigh, for: .horizontal)
-    leastWidth.isActive = true
+    // The dot doesn't narrow.
+    newSpaceDot.setContentCompressionResistancePriority(.control, for: .horizontal)
+    strip.addArrangedSubview(newSpaceDot)
+    addSubview(constrained: strip)
+    addLayoutGuide(itemGuide)
+    NSLayoutConstraint.activate([
+      strip.leadingAnchor.constraint(equalTo: leadingAnchor), strip.trailingAnchor.constraint(equalTo: trailingAnchor),
+      strip.topAnchor.constraint(equalTo: topAnchor), strip.bottomAnchor.constraint(equalTo: bottomAnchor),
+      itemGuide.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumItemWidth),
+      itemGuide.widthAnchor.constraint(lessThanOrEqualToConstant: Self.itemWidth),
+    ])
   }
 
   @available(*, unavailable)
@@ -57,7 +72,6 @@ final class SpaceSwitcherView: ElementView {
 
   /// Shows `items`, and the New Space form's dot after them.
   func show(_ items: [SpacesLogic.SwitcherItem], newSpaceDot shows: Bool) {
-    let layoutChanged = items.map(\.spaceID) != self.items.map(\.spaceID) || shows == newSpaceDot.isHidden
     self.items = items
     // Each Space keeps its view, so a press on it survives an update.
     var reused: [SpaceID: SpaceSwitcherItemView] = [:]
@@ -67,25 +81,41 @@ final class SpaceSwitcherView: ElementView {
       view.item = item
       return view
     }
-    for view in reused.values { view.removeFromSuperview() }
-    // Back to front as laid out, the dot last, and only when the order
-    // changes: a view taken out of its window loses the press it tracks.
+    for view in reused.values {
+      strip.removeArrangedSubview(view)
+      view.removeFromSuperview()
+    }
+    // In order, the dot last, and only when the order changes: a view taken
+    // out of its window loses the press it tracks, and arranging a view
+    // again keeps it in its window.
     let order = views + [newSpaceDot]
-    if subviews != order {
-      for view in order where view.superview == nil { addSubview(view) }
-      subviews = order
+    if strip.arrangedSubviews != order {
+      for (index, view) in order.enumerated() where strip.arrangedSubviews.firstIndex(of: view) != index {
+        if view.superview === strip { strip.removeArrangedSubview(view) }
+        strip.insertArrangedSubview(view, at: index)
+      }
+    }
+    // VoiceOver reads the items in the subviews' order, which arranging
+    // doesn't change: the dot, the first view added, would come first.
+    if strip.subviews != order { strip.orderSubviews(order) }
+    // Each item as wide as the others, once it's in the strip.
+    for view in views where view.widthToGuide == nil {
+      let width = view.widthAnchor.constraint(equalTo: itemGuide.widthAnchor)
+      width.isActive = true
+      view.widthToGuide = width
     }
     newSpaceDot.isHidden = !shows
     if dragged.map({ id in !items.contains { $0.spaceID == id } }) ?? false { endDrag() }
-    if layoutChanged {
-      leastWidth.constant = Self.width(items: items.count, dot: shows, in: 0)
-      invalidateIntrinsicContentSize()
-      needsLayout = true
-    }
   }
 
   private func makeItemView(_ item: SpacesLogic.SwitcherItem) -> SpaceSwitcherItemView {
     let view = SpaceSwitcherItemView(item: item)
+    // Narrower before anything else in the footer gives way, and before the
+    // end of its row and the sidebar's chosen width (adopt-idiomatic-appkit-
+    // window D3); above what centres the footer's middle, which would
+    // otherwise tie with it.
+    view.setContentCompressionResistancePriority(.sidebarWidth - 100, for: .horizontal)
+    view.translatesAutoresizingMaskIntoConstraints = false
     view.onClick = { [weak self, weak view] in
       guard let self, let id = view?.item?.spaceID else { return }
       self.actions?.showSpace(id)
@@ -102,58 +132,24 @@ final class SpaceSwitcherView: ElementView {
     return view
   }
 
-  // MARK: Layout
-
-  /// The strip's width in `room`: as wide as its items at 36 pt, or as many
-  /// narrower ones as fit, down to 14 pt each. The dot is always 36 pt.
-  static func width(items count: Int, dot: Bool, in room: CGFloat) -> CGFloat {
-    let gaps = CGFloat(count + (dot ? 1 : 0) - 1) * spacing
-    let fixed = dot ? itemWidth : 0
-    let ideal = CGFloat(count) * itemWidth + fixed + gaps
-    let least = CGFloat(count) * minimumItemWidth + fixed + gaps
-    return min(max(room, least), ideal)
-  }
-
-  /// As wide as its items at 36 pt; narrower, down to 14 pt each, where its
-  /// row has less room.
-  override var intrinsicContentSize: NSSize {
-    NSSize(
-      width: Self.width(items: items.count, dot: !newSpaceDot.isHidden, in: .greatestFiniteMagnitude),
-      height: Self.itemHeight)
-  }
-
-  /// Lays the items out across the strip, each on the pixels nearest where
-  /// it's laid out, so its edges stay sharp (migrate-sidebar-to-appkit D19).
-  override func layout() {
-    super.layout()
-    let dot = !newSpaceDot.isHidden
-    let count = CGFloat(max(items.count, 1))
-    let fixed = dot ? Self.itemWidth + Self.spacing : 0
-    let itemWidth = min(
-      Self.itemWidth, max(Self.minimumItemWidth, (bounds.width - fixed - Self.spacing * (count - 1)) / count))
-    pitch = itemWidth + Self.spacing
-    for (index, view) in views.enumerated() {
-      var item = CGRect(x: CGFloat(index) * pitch, y: 0, width: itemWidth, height: Self.itemHeight)
-      if view.item?.spaceID == dragged { item.origin.x += dragOffset }
-      let rounded = onPixels(item)
-      view.layoutX = item.minX - rounded.minX
-      view.layoutWidth = itemWidth
-      view.frame = rounded
-    }
-    let last = CGRect(x: CGFloat(views.count) * pitch, y: 0, width: Self.itemWidth, height: Self.itemHeight)
-    newSpaceDot.frame = onPixels(last)
+  /// The distance between the items' centres, as laid out.
+  private var pitch: CGFloat {
+    (views.first?.bounds.width ?? Self.itemWidth) + Self.spacing
   }
 
   // MARK: The reorder drag
 
   /// The item follows the pointer along the strip, above the others.
   private func drag(_ spaceID: SpaceID, by translation: CGFloat) {
-    // Above the others while it moves. Its layer goes up, not the view: a
-    // view taken out of its window, even for a moment, loses the press.
-    for view in views { view.layer?.zPosition = view.item?.spaceID == spaceID ? 1 : 0 }
+    // Above the others while it moves. Its layer goes up and its drawing
+    // moves, not the view: a view taken out of its window, even for a
+    // moment, loses the press, and the strip places its views.
+    for view in views {
+      let isDragged = view.item?.spaceID == spaceID
+      view.layer?.zPosition = isDragged ? 1 : 0
+      view.dragOffset = isDragged ? translation : 0
+    }
     dragged = spaceID
-    dragOffset = translation
-    needsLayout = true
   }
 
   /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`).
@@ -162,6 +158,7 @@ final class SpaceSwitcherView: ElementView {
     // changed the Spaces since the last one.
     layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
+    let pitch = pitch
     endDrag()
     guard let from = order.firstIndex(of: spaceID) else { return }
     let to = SpacesLogic.dragTarget(from: from, translation: translation, pitch: pitch, count: order.count)
@@ -171,9 +168,10 @@ final class SpaceSwitcherView: ElementView {
   private func endDrag() {
     guard dragged != nil else { return }
     dragged = nil
-    dragOffset = 0
-    for view in views { view.layer?.zPosition = 0 }
-    needsLayout = true
+    for view in views {
+      view.layer?.zPosition = 0
+      view.dragOffset = 0
+    }
     // Every sidebar drag says when it ends, which closes the favorites' drop
     // zone if one opened.
     SidebarDragItem.endDrag()
@@ -197,14 +195,12 @@ final class SpaceSwitcherItemView: NSView {
   var item: SpacesLogic.SwitcherItem? {
     didSet { if item != oldValue { itemChanged(from: oldValue) } }
   }
-  /// Where the item starts and how wide it is before rounding, in its own
-  /// coordinates: its dot or icon is placed from there, so it lands on its
-  /// own nearest pixel (migrate-sidebar-to-appkit D19).
-  var layoutX: CGFloat = 0 {
-    didSet { if layoutX != oldValue { needsLayout = true } }
-  }
-  var layoutWidth = SpaceSwitcherView.itemWidth {
-    didSet { if layoutWidth != oldValue { needsLayout = true } }
+  /// Makes it as wide as the switcher's other items.
+  var widthToGuide: NSLayoutConstraint?
+  /// How far along the strip a drag has moved it: its drawing follows the
+  /// pointer, while the view keeps its place in the strip.
+  var dragOffset: CGFloat = 0 {
+    didSet { if dragOffset != oldValue { placeLayers() } }
   }
   var onClick: () -> Void = {}
   var onDrag: (CGFloat) -> Void = { _ in }
@@ -252,6 +248,11 @@ final class SpaceSwitcherItemView: NSView {
   override var mouseDownCanMoveWindow: Bool { false }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+  /// 36 × 34 pt, or narrower where the strip has less room.
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: SpaceSwitcherView.itemWidth, height: SpaceSwitcherView.itemHeight)
+  }
+
   /// The New Space form's dot takes no clicks.
   override func hitTest(_ point: NSPoint) -> NSView? {
     item == nil ? nil : super.hitTest(point)
@@ -269,18 +270,18 @@ final class SpaceSwitcherItemView: NSView {
 
   override func layout() {
     super.layout()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    fill.frame = bounds
-    content.frame = bounds
-    CATransaction.commit()
+    placeLayers()
     updateContent()
   }
 
-  override func setFrameSize(_ newSize: NSSize) {
-    let changed = newSize != frame.size
-    super.setFrameSize(newSize)
-    if changed { needsLayout = true }
+  /// The fill and the drawing in the item's bounds, where a drag has moved
+  /// them.
+  private func placeLayers() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fill.frame = bounds.offsetBy(dx: dragOffset, dy: 0)
+    content.frame = bounds.offsetBy(dx: dragOffset, dy: 0)
+    CATransaction.commit()
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -306,7 +307,7 @@ final class SpaceSwitcherItemView: NSView {
   /// A pressed item dims its fill and its icon each on its own; an icon of a
   /// Space that isn't current shows less of itself.
   private func updateOpacities() {
-    let pressed = isPressed ? IconButtonView.pressedOpacity : 1
+    let pressed = isPressed ? IconButton.pressedOpacity : 1
     let icon = item?.icon != nil && !isCurrent ? Self.otherOpacity : 1
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -319,10 +320,10 @@ final class SpaceSwitcherItemView: NSView {
     let scale = window?.backingScaleFactor ?? 2
     let size = bounds.size
     guard size.width > 0, size.height > 0 else { return }
-    // Where a box `width` wide goes: in the middle of the item as it was laid
-    // out, on the window's nearest pixel.
+    // Where a box `width` wide goes: in the middle of the item, which Auto
+    // Layout puts on whole pixels, on the nearest pixel.
     func left(_ width: CGFloat) -> CGFloat {
-      onPixels(CGRect(x: layoutX + (layoutWidth - width) / 2, y: 0, width: width, height: 1)).minX
+      (((size.width - width) / 2) * scale).rounded() / scale
     }
     var image: CGImage?
     effectiveAppearance.performAsCurrentDrawingAppearance {

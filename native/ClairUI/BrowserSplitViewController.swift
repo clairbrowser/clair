@@ -101,7 +101,9 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// The chosen width, and the narrowest the top row allows after the
   /// window controls.
   private func followWidth() {
-    let narrowest = model.windowControls.narrowestSidebar
+    // Never past the widest, which would ask the split view for a width no
+    // constraint can hold.
+    let narrowest = min(model.windowControls.narrowestSidebar, SidebarState.widthRange.upperBound)
     if sidebarItem.minimumThickness != narrowest {
       sidebarItem.minimumThickness = narrowest
     }
