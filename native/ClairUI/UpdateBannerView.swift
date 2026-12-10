@@ -13,6 +13,11 @@ import AppKit
 /// inset 8 pt from each side as in Arc. The cards grow upward from there over
 /// the tab list, in the room the view has above the slot; only the cards take
 /// clicks. The line above the slot shows while the list scrolls.
+///
+/// The cards are placed by constraints from the slot's bottom
+/// (adopt-idiomatic-appkit-window D6); the waiting card's own animation
+/// driver, which draws its opening a frame at a time, moves its layers and
+/// its title's constraint, outside any layout pass (D10).
 final class UpdateBannerView: NSView {
   static let pillHeight: CGFloat = 24
   static let inset: CGFloat = 8
@@ -25,6 +30,9 @@ final class UpdateBannerView: NSView {
   static let swapDuration: CFTimeInterval = 0.12
 
   weak var actions: (any WindowActions)?
+  /// The system's Reduce Motion, as the waiting card opens and closes; tests
+  /// set it.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   private let line = CALayer()
   private var card: NSView?
@@ -52,6 +60,9 @@ final class UpdateBannerView: NSView {
 
   override var isFlipped: Bool { true }
 
+  /// The card that shows now, for tests.
+  var shownCard: NSView? { card }
+
   /// Shows `banner`'s card. A card that gives way to another fades out as the
   /// other fades in, unless nothing showed yet.
   func show(_ banner: UpdateBanner) {
@@ -60,55 +71,59 @@ final class UpdateBannerView: NSView {
     self.banner = banner
     if case .complete(let version) = banner, case .complete = old, let card = card as? CompleteCardView {
       card.showsWhatsNew = UpdateBanner.releaseURL(forVersion: version) != nil
-      needsLayout = true
       return
     }
     if case .waiting = banner, case .waiting = old { return }
     let new: NSView? =
       switch banner {
-      case .waiting: WaitingCardView(actions: actions)
+      case .waiting: WaitingCardView(actions: actions, reducesMotion: { [weak self] in self?.reducesMotion() ?? false })
       case .complete(let version):
         CompleteCardView(showsWhatsNew: UpdateBanner.releaseURL(forVersion: version) != nil, actions: actions)
       case .none: nil
       }
     let previous = card
     card = new
-    if let new { addSubview(new) }
-    needsLayout = true
-    layoutSubtreeIfNeeded()
+    if let new { place(new) }
     guard previous != nil, window != nil else {
       previous?.removeFromSuperview()
       return
     }
     new?.alphaValue = 0
-    NSAnimationContext.runAnimationGroup { context in
+    // Ends with the group or at the window's motions' deadline, whichever
+    // comes first: a window out of sight may never end the group (D10).
+    WindowMotion.run({ context in
       context.duration = Self.swapDuration
       context.timingFunction = CAMediaTimingFunction(name: .easeIn)
       new?.animator().alphaValue = 1
       previous?.animator().alphaValue = 0
-    } completionHandler: {
-      MainActor.assumeIsolated { previous?.removeFromSuperview() }
+    }) {
+      previous?.removeFromSuperview()
+      // A card that showed again meanwhile is whole.
+      if let new, new === self.card { new.alphaValue = 1 }
     }
+  }
+
+  /// Puts `card` on the slot's pill: 8 pt above the bottom and in from each
+  /// side, as tall as it says. The trailing inset gives way below the
+  /// sidebar's chosen width, so a banner with no width leaves its card none,
+  /// rather than one less than none.
+  private func place(_ card: NSView) {
+    addSubview(constrained: card)
+    let trailing = card.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.inset)
+    trailing.priority = .sidebarWidth - 10
+    NSLayoutConstraint.activate([
+      card.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.inset), trailing,
+      card.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+      card.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.inset),
+    ])
   }
 
   override func layout() {
     super.layout()
-    let slotTop = bounds.height - Self.slotHeight
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    line.frame = CGRect(x: 0, y: slotTop, width: bounds.width, height: 1)
+    line.frame = CGRect(x: 0, y: bounds.height - Self.slotHeight, width: bounds.width, height: 1)
     CATransaction.commit()
-    let width = max(0, bounds.width - 2 * Self.inset)
-    let bottom = bounds.height - Self.inset
-    for case let view as BannerCard in subviews {
-      let height = view.frameHeight
-      view.frame = onPixels(CGRect(x: Self.inset, y: bottom - height, width: width, height: height))
-    }
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -135,18 +150,12 @@ final class UpdateBannerView: NSView {
   }
 }
 
-/// A card of the banner, which its view lays out from the bottom.
-@MainActor
-private protocol BannerCard: NSView {
-  /// The height of the card's frame, which holds it however far it's open.
-  var frameHeight: CGFloat { get }
-}
-
 // MARK: - The cards' parts
 
 /// The card's look (D4): a pill with a faint fill and border while closed, or
 /// a raised card while open. Its corners and the two looks change with
-/// `openness`, from 0 for the pill to 1 for the card.
+/// `openness`, from 0 for the pill to 1 for the card. Its layers lie in the
+/// card's own bounds.
 private final class CardBackground {
   static let cardRadius: CGFloat = 10
 
@@ -198,22 +207,24 @@ private final class CardBackground {
 }
 
 /// The cards' lines of text: the system font at 13 pt, centred in their
-/// room, made smaller down to 85% before they truncate, so a translation
-/// fits: at the 164 pt minimum the pill is 148 pt wide (D4).
+/// room, made smaller down to 85% before they truncate with an ellipsis, so a
+/// translation fits: at the 164 pt minimum the pill is 148 pt wide (D4).
 @MainActor
 private enum CardText {
   static let fontSize: CGFloat = 13
   static let minimumScale: CGFloat = 0.85
+  /// What gives way inside a card too narrow for its insets: below the
+  /// card's own trailing inset, so a card with no room has no width, rather
+  /// than the width its insets add up to; and below the sidebar's chosen
+  /// width, which it would otherwise widen.
+  static let innerPriority = NSLayoutConstraint.Priority.sidebarWidth - 20
 
-  static func label(_ text: String, color: NSColor) -> TextLabel {
-    let label = TextLabel(text, font: .systemFont(ofSize: fontSize), color: color)
-    // VoiceOver reads the card's `TextElement` in its place.
-    label.setAccessibilityElement(false)
-    return label
+  /// A line, which VoiceOver doesn't read: the card's element does.
+  static func label(_ text: String, color: NSColor) -> NSTextField {
+    NSTextField.label(text, font: .systemFont(ofSize: fontSize), color: color, isElement: false)
   }
 
-  /// What VoiceOver reads for a line of text, where `unrounded(_:in:)`
-  /// places it.
+  /// What VoiceOver reads for a line of text, laid over it.
   static func element(_ text: String) -> ElementView {
     let element = TextElement(.staticText, identifier: "")
     element.setAccessibilityValue(text)
@@ -224,36 +235,45 @@ private enum CardText {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
 
-  /// Sets `label`'s font to the largest size that fits `room`: it tries
+  /// Sets `label`'s font to the largest size that fits `width`: it tries
   /// 13 pt, then 1% smaller each time, down to 85%; past that, the text
   /// truncates. A smaller size isn't just a smaller drawing: its letters sit
-  /// further apart, so each size is measured.
-  static func fit(_ label: TextLabel, in room: CGRect) {
-    func width(_ size: CGFloat) -> CGFloat {
+  /// further apart, so each size is measured. Called from a view's
+  /// `layout()`, before its subviews are laid out, as its width is known.
+  static func fit(_ label: NSTextField, in width: CGFloat) {
+    func textWidth(_ size: CGFloat) -> CGFloat {
       NSAttributedString(string: label.stringValue, attributes: [.font: NSFont.systemFont(ofSize: size)]).size().width
     }
     var percent = 100
-    while percent > Int(minimumScale * 100), width(fontSize * CGFloat(percent) / 100) > room.width {
+    while percent > Int(minimumScale * 100), textWidth(fontSize * CGFloat(percent) / 100) > width {
       percent -= 1
     }
-    label.font = .systemFont(ofSize: fontSize * CGFloat(percent) / 100)
+    let font = NSFont.systemFont(ofSize: fontSize * CGFloat(percent) / 100)
+    if label.font != font { label.font = font }
   }
 
-  /// Where `label` shows, its font fitted to `room`: centred in `room`,
-  /// before rounding to pixels, which is where VoiceOver reads it.
-  static func unrounded(_ label: TextLabel, in room: CGRect) -> CGRect {
-    fit(label, in: room)
-    let size = label.intrinsicContentSize
-    let width = max(0, min(size.width, room.width))
-    return CGRect(
-      x: room.minX + (room.width - width) / 2, y: room.minY + (room.height - size.height) / 2, width: width,
-      height: size.height)
+  /// Centres `label` across `view`, `inset` clear of each side, which it may
+  /// not reach past: it's cut short there, with an ellipsis, and has no
+  /// width in a room with none. Its row is the caller's.
+  static func centre(_ label: NSTextField, in view: NSView, inset: CGFloat) -> [NSLayoutConstraint] {
+    let leading = label.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: inset)
+    let trailing = label.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -inset)
+    for edge in [leading, trailing] { edge.priority = innerPriority }
+    return [
+      label.centerXAnchor.constraint(equalTo: view.centerXAnchor), leading, trailing,
+      label.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+    ]
   }
 
-  /// Places `label` centred in `room`, on its pixels, in `view`'s
-  /// coordinates, in the font that fits.
-  static func place(_ label: TextLabel, in room: CGRect, of view: NSView) {
-    label.frame = view.onPixels(unrounded(label, in: room))
+  /// Pins `view` across `container`, `inset` in from each side; the
+  /// trailing inset gives way in a container too narrow for both.
+  static func across(_ view: NSView, in container: NSView, inset: CGFloat) -> [NSLayoutConstraint] {
+    let trailing = view.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -inset)
+    trailing.priority = innerPriority
+    return [
+      view.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: inset), trailing,
+      view.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+    ]
   }
 }
 
@@ -270,6 +290,8 @@ private final class Hairline: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 1) }
+
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     updateColor()
@@ -282,7 +304,9 @@ private final class Hairline: NSView {
   }
 }
 
-/// A plain button whose fill and label dim separately while it's pressed.
+/// A plain button whose fill and label dim separately while it's pressed: a
+/// drawn fill under a label, which no system button draws the same on macOS
+/// 15 and 27.
 private class PlainButtonView: NSView {
   var onClick: () -> Void = {}
   private var isTracking = false
@@ -361,7 +385,12 @@ private class PlainButtonView: NSView {
 /// and Update while the pointer is over it (D4, D5). Whether it's open is the
 /// window's own. It grows upward, its bottom edge fixed; with Reduce Motion
 /// the pill and the card cross-fade in place.
-private final class WaitingCardView: ElementView, BannerCard {
+///
+/// Its frame is the open card's; what's laid out in it is the pill or the
+/// open card (`region`). The opening, drawn a frame at a time by
+/// `BannerAnimation`, moves the background's layers and the title's row
+/// constraint from the driver, never from a layout pass (D10).
+final class WaitingCardView: ElementView {
   static let title = String(
     localized: "New Clair Version Available", bundle: #bundle,
     comment: "Sidebar update banner: the pill shown while a downloaded update waits for a restart.")
@@ -375,41 +404,68 @@ private final class WaitingCardView: ElementView, BannerCard {
   static let openDamping: CGFloat = 0.8
   static let closeDuration: CGFloat = 0.15
   static let reducedMotionDuration: CGFloat = 0.15
+  /// The title's room: 10 pt clear of each side.
+  static let titleInset: CGFloat = 10
 
   weak var actions: (any WindowActions)?
+  private let systemReducesMotion: () -> Bool
   private let background: CardBackground
-  private let titleText = CardText.label(WaitingCardView.title, color: .labelColor)
+  let titleText = CardText.label(WaitingCardView.title, color: .labelColor)
   /// The title as VoiceOver reads it, framed as the whole card.
   private let titleElement = CardText.element(WaitingCardView.title)
   /// The open card's title while the two cross-fade, with Reduce Motion.
-  private let openTitleText = CardText.label(WaitingCardView.title, color: .labelColor)
+  let openTitleText = CardText.label(WaitingCardView.title, color: .labelColor)
   private let hairline = Hairline()
   private let restart = RestartButton()
   /// The part of the card the pointer opens or keeps open: the pill while
   /// it's closed, and the whole card while it's open.
-  private let region = HoverRegion()
-  private lazy var progress = BannerAnimation(self) { [weak self] in self?.needsLayout = true }
+  let region = HoverRegion()
+  private lazy var progress = BannerAnimation(self) { [weak self] in self?.opennessChanged() }
+  private var regionHeight: NSLayoutConstraint!
+  /// The title's row: its centre's distance above the card's bottom.
+  private var titleRow: NSLayoutConstraint!
 
   private(set) var isOpen = false
   /// How it opens and closes, set as it starts to.
-  private var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+  private var reducesMotion: Bool
 
   /// The card's height as it's laid out: the open card's while the pointer
   /// is over it.
   private var layoutHeight: CGFloat { isOpen ? Self.openHeight : UpdateBannerView.pillHeight }
-  var frameHeight: CGFloat { Self.openHeight }
 
-  init(actions: (any WindowActions)?) {
+  init(actions: (any WindowActions)?, reducesMotion: @escaping () -> Bool) {
     self.actions = actions
+    systemReducesMotion = reducesMotion
+    self.reducesMotion = reducesMotion()
     background = CardBackground()
     super.init(.group, identifier: "clair.updateBanner")
     wantsLayer = true
     for shape in [background.pill, background.card] { layer?.addSublayer(shape) }
     restart.onClick = { [weak actions] in actions?.restartToUpdate() }
     region.onHover = { [weak self] in self?.setOpen($0) }
-    for view in [region, titleText, openTitleText, hairline, restart, titleElement] { addSubview(view) }
+    for view in [region, titleText, openTitleText, hairline, restart, titleElement] { addSubview(constrained: view) }
+    regionHeight = region.heightAnchor.constraint(equalToConstant: UpdateBannerView.pillHeight)
+    titleRow = titleText.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -UpdateBannerView.pillHeight / 2)
+    let pill = UpdateBannerView.pillHeight
+    NSLayoutConstraint.activate(
+      [
+        heightAnchor.constraint(equalToConstant: Self.openHeight),
+        region.leadingAnchor.constraint(equalTo: leadingAnchor), region.trailingAnchor.constraint(equalTo: trailingAnchor),
+        region.bottomAnchor.constraint(equalTo: bottomAnchor), regionHeight,
+        titleElement.leadingAnchor.constraint(equalTo: region.leadingAnchor),
+        titleElement.trailingAnchor.constraint(equalTo: region.trailingAnchor),
+        titleElement.topAnchor.constraint(equalTo: region.topAnchor),
+        titleElement.bottomAnchor.constraint(equalTo: region.bottomAnchor), titleRow,
+        hairline.leadingAnchor.constraint(equalTo: leadingAnchor), hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
+        hairline.topAnchor.constraint(equalTo: topAnchor, constant: pill),
+        restart.topAnchor.constraint(equalTo: hairline.bottomAnchor, constant: 8),
+        // The open title's row is the card's top one.
+        openTitleText.centerYAnchor.constraint(equalTo: topAnchor, constant: pill / 2),
+      ] + CardText.centre(titleText, in: self, inset: Self.titleInset)
+        + CardText.centre(openTitleText, in: self, inset: Self.titleInset)
+        + CardText.across(restart, in: self, inset: 8))
     updateColors()
-    show(openness: 0)
+    opennessChanged()
   }
 
   @available(*, unavailable)
@@ -434,68 +490,67 @@ private final class WaitingCardView: ElementView, BannerCard {
   private func setOpen(_ open: Bool) {
     guard open != isOpen else { return }
     isOpen = open
-    reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    reducesMotion = systemReducesMotion()
+    regionHeight.constant = layoutHeight
     let curve: BannerAnimation.Curve =
       reducesMotion
       ? .easeInOut(Self.reducedMotionDuration)
       : open ? .spring(response: Self.openResponse, damping: Self.openDamping) : .easeOut(Self.closeDuration)
-    progress.go(to: open ? 1 : 0, curve: curve, animated: window != nil)
-    needsLayout = true
+    // A window out of sight may never draw the frames that end it.
+    progress.go(to: open ? 1 : 0, curve: curve, animated: window?.isVisible == true)
+    opennessChanged()
     NSAccessibility.post(element: self, notification: .layoutChanged)
   }
 
-  override func layout() {
-    super.layout()
-    show(openness: progress.value)
+  /// The opening moved: the title's row follows the card's top edge, or,
+  /// with Reduce Motion, stays on the pill while the open title fades in
+  /// over the card's top row. The driver calls it a frame at a time, outside
+  /// layout; the layers and opacities follow in `layout()`.
+  private func opennessChanged() {
+    let pill = UpdateBannerView.pillHeight
+    let height = reducesMotion ? pill : pill + (Self.openHeight - pill) * progress.value
+    let constant = -(height - pill / 2)
+    if titleRow.constant != constant { titleRow.constant = constant }
+    needsLayout = true
   }
 
-  /// Lays the card out `openness` of the way from the pill to the open card,
-  /// from the bottom of its frame, which is as tall as it's laid out.
-  private func show(openness: CGFloat) {
-    let width = bounds.width
-    let bottom = bounds.height
-    let pill = UpdateBannerView.pillHeight
-    region.frame = CGRect(x: 0, y: bottom - layoutHeight, width: width, height: layoutHeight)
-    titleElement.frame = region.frame
+  override func layout() {
+    // The titles' font fits their room, as the card's width is known.
+    for text in [titleText, openTitleText] { CardText.fit(text, in: bounds.width - 2 * Self.titleInset) }
+    let openness = progress.value
     let contentOpacity = min(max(openness, 0), 1)
-    let contentTop = bottom - Self.openHeight + pill
-    hairline.frame = CGRect(x: 0, y: contentTop, width: width, height: 1)
-    restart.frame = onPixels(CGRect(x: 8, y: contentTop + 1 + 8, width: width - 16, height: RestartButton.height))
     for view in [hairline, restart] {
       view.alphaValue = contentOpacity
       view.isHidden = !isOpen && openness <= 0
     }
     if reducesMotion {
+      titleText.alphaValue = 1 - contentOpacity
+      openTitleText.isHidden = false
+      openTitleText.alphaValue = contentOpacity
+    } else {
+      titleText.alphaValue = 1
+      openTitleText.isHidden = true
+    }
+    super.layout()
+    // The pill and the card, drawn in the card's own bounds from its bottom.
+    let width = bounds.width
+    let bottom = bounds.height
+    let pill = UpdateBannerView.pillHeight
+    if reducesMotion {
       // The pill and the card cross-fade, each at its own height.
       background.show(
         in: CGRect(x: 0, y: bottom - pill, width: width, height: pill), openness: 0, pillOpacity: 1 - contentOpacity,
         cardOpacity: 0)
-      let card = CGRect(x: 0, y: bottom - Self.openHeight, width: width, height: Self.openHeight)
-      background.card.frame = card
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      background.card.frame = CGRect(x: 0, y: bottom - Self.openHeight, width: width, height: Self.openHeight)
       background.card.cornerRadius = CardBackground.cardRadius
       background.card.opacity = Float(contentOpacity)
-      place(titleText, row: bottom - pill, width: width)
-      titleText.alphaValue = 1 - contentOpacity
-      openTitleText.isHidden = false
-      place(openTitleText, row: card.minY, width: width)
-      openTitleText.alphaValue = contentOpacity
+      CATransaction.commit()
     } else {
       let height = pill + (Self.openHeight - pill) * openness
       background.show(in: CGRect(x: 0, y: bottom - height, width: width, height: height), openness: openness)
-      place(titleText, row: bottom - height, width: width)
-      titleText.alphaValue = 1
-      openTitleText.isHidden = true
     }
-  }
-
-  /// The title in its 24 pt row, 10 pt clear of each side.
-  private func place(_ text: TextLabel, row top: CGFloat, width: CGFloat) {
-    CardText.place(text, in: CGRect(x: 10, y: top, width: width - 20, height: UpdateBannerView.pillHeight), of: self)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -518,9 +573,9 @@ private final class WaitingCardView: ElementView, BannerCard {
   }
 
   /// Where the pointer opens the card: the pill, or the open card.
-  private final class HoverRegion: NSView {
+  final class HoverRegion: NSView {
     var onHover: (Bool) -> Void = { _ in }
-    private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.onHover($0) }
+    private(set) lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.onHover($0) }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
       frame.contains(point) ? self : nil
@@ -565,8 +620,9 @@ private final class RestartButton: PlainButtonView {
     fill.cornerRadius = 6
     fill.cornerCurve = .continuous
     layer?.addSublayer(fill)
-    text.setAccessibilityElement(false)
-    addSubview(text)
+    addSubview(constrained: text)
+    NSLayoutConstraint.activate(
+      CardText.centre(text, in: self, inset: 6) + [text.centerYAnchor.constraint(equalTo: centerYAnchor)])
     setAccessibilityIdentifier("clair.updateBanner.restart")
     updateColors()
   }
@@ -574,24 +630,21 @@ private final class RestartButton: PlainButtonView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
+
   override func accessibilityLabel() -> String? { text.stringValue }
 
   override func layout() {
+    CardText.fit(text, in: bounds.width - 12)
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.frame = bounds
     CATransaction.commit()
-    CardText.place(text, in: bounds.insetBy(dx: 6, dy: 0), of: self)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   override func pressChanged() {
-    let opacity = isPressed ? IconButtonView.pressedOpacity : 1
+    let opacity = isPressed ? IconButton.pressedOpacity : 1
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.opacity = Float(opacity)
@@ -617,8 +670,9 @@ private final class RestartButton: PlainButtonView {
 // MARK: - The update that's complete
 
 /// "Update Complete!", open without hover, with a close button and See What's
-/// New (D4). Nothing on it animates while it sits open.
-private final class CompleteCardView: ElementView, BannerCard {
+/// New (D4). Nothing on it animates while it sits open. It's as tall as what
+/// it shows.
+final class CompleteCardView: ElementView {
   /// The close button's size.
   static let closeSize: CGFloat = 20
 
@@ -627,26 +681,29 @@ private final class CompleteCardView: ElementView, BannerCard {
       if showsWhatsNew != oldValue {
         hairline.isHidden = !showsWhatsNew
         whatsNew.isHidden = !showsWhatsNew
-        superview?.needsLayout = true
+        invalidateIntrinsicContentSize()
       }
     }
   }
 
   private let background: CardBackground
-  private let titleText = CardText.label(
+  let titleText = CardText.label(
     String(
       localized: "Update Complete!", bundle: #bundle,
       comment: "Sidebar update banner: the card shown after Clair restarted into an update."),
     color: .labelColor)
   private lazy var titleElement = CardText.element(titleText.stringValue)
-  private let close = IconButtonView(
+  private let close = IconButton(
     glyph: .symbol("xmark", size: 11, weight: .semibold),
     size: NSSize(width: CompleteCardView.closeSize, height: CompleteCardView.closeSize))
   private let hairline = Hairline()
   private let whatsNew = WhatsNewButton()
 
-  var frameHeight: CGFloat {
-    UpdateBannerView.pillHeight + (showsWhatsNew ? 1 + 6 + WhatsNewButton.height + 6 : 0)
+  /// Its height: the title row, and below it the line and See What's New.
+  override var intrinsicContentSize: NSSize {
+    NSSize(
+      width: NSView.noIntrinsicMetric,
+      height: UpdateBannerView.pillHeight + (showsWhatsNew ? 1 + 6 + WhatsNewButton.height + 6 : 0))
   }
 
   init(showsWhatsNew: Bool, actions: (any WindowActions)?) {
@@ -664,7 +721,22 @@ private final class CompleteCardView: ElementView, BannerCard {
     whatsNew.onClick = { [weak actions] in actions?.updateWhatsNewChosen() }
     hairline.isHidden = !showsWhatsNew
     whatsNew.isHidden = !showsWhatsNew
-    for view in [titleText, titleElement, close, hairline, whatsNew] { addSubview(view) }
+    for view in [titleText, titleElement, close, hairline, whatsNew] { addSubview(constrained: view) }
+    let pill = UpdateBannerView.pillHeight
+    NSLayoutConstraint.activate(
+      // The title in the room the × leaves each side, read where it shows.
+      CardText.centre(titleText, in: self, inset: Self.closeSize + 6) + [
+        titleText.centerYAnchor.constraint(equalTo: topAnchor, constant: pill / 2),
+        titleElement.leadingAnchor.constraint(equalTo: titleText.leadingAnchor),
+        titleElement.trailingAnchor.constraint(equalTo: titleText.trailingAnchor),
+        titleElement.topAnchor.constraint(equalTo: titleText.topAnchor),
+        titleElement.bottomAnchor.constraint(equalTo: titleText.bottomAnchor),
+        close.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+        close.centerYAnchor.constraint(equalTo: topAnchor, constant: pill / 2),
+        hairline.leadingAnchor.constraint(equalTo: leadingAnchor), hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
+        hairline.topAnchor.constraint(equalTo: topAnchor, constant: pill),
+        whatsNew.topAnchor.constraint(equalTo: hairline.bottomAnchor, constant: 6),
+      ] + CardText.across(whatsNew, in: self, inset: 4))
     background.updateColors(for: effectiveAppearance)
   }
 
@@ -676,25 +748,9 @@ private final class CompleteCardView: ElementView, BannerCard {
   override func mouseDown(with event: NSEvent) {}
 
   override func layout() {
+    CardText.fit(titleText, in: bounds.width - 2 * (Self.closeSize + 6))
     super.layout()
-    let width = bounds.width
     background.show(in: bounds, openness: 1)
-    let side = Self.closeSize + 6
-    let room = CGRect(x: side, y: 0, width: width - 2 * side, height: UpdateBannerView.pillHeight)
-    CardText.place(titleText, in: room, of: self)
-    titleElement.frame = CardText.unrounded(titleText, in: room)
-    close.frame = onPixels(
-      CGRect(
-        x: width - 2 - Self.closeSize, y: (UpdateBannerView.pillHeight - Self.closeSize) / 2, width: Self.closeSize,
-        height: Self.closeSize))
-    hairline.frame = CGRect(x: 0, y: UpdateBannerView.pillHeight, width: width, height: 1)
-    whatsNew.frame = onPixels(
-      CGRect(x: 4, y: UpdateBannerView.pillHeight + 1 + 6, width: max(0, width - 8), height: WhatsNewButton.height))
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -708,26 +764,35 @@ private final class CompleteCardView: ElementView, BannerCard {
 }
 
 /// "See What's New" with a heart, in plain accent colour, and a hover
-/// highlight (D4).
+/// highlight (D4): the heart 8 pt from the card's leading edge, with the
+/// row's 4 pt inset, and the text 6 pt after it, cut short at the row's end.
 private final class WhatsNewButton: PlainButtonView {
   static let height: CGFloat = 22
 
   private let fill = FadingFillView(cornerRadius: 5)
-  private let heart = SymbolView()
-  private let text = TextLabel(
+  private let heart = NSImageView.symbol("heart.circle.fill", size: 14, color: .controlAccentColor)
+  private let text = NSTextField.label(
     String(
       localized: "See What's New", bundle: #bundle,
       comment: "Sidebar update banner: the link that opens the release notes of the update just installed."),
-    font: .systemFont(ofSize: 13), color: .controlAccentColor)
+    font: .systemFont(ofSize: 13), color: .controlAccentColor, isElement: false)
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.updateFill(animated: true) }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
-    heart.show("heart.circle.fill", size: 14)
-    heart.color = .controlAccentColor
-    text.setAccessibilityElement(false)
-    for view in [fill, heart, text] { addSubview(view) }
+    for view in [fill, heart, text] { addSubview(constrained: view) }
+    let end = text.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4)
+    end.priority = CardText.innerPriority
+    NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+      heart.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+      heart.centerYAnchor.constraint(equalTo: centerYAnchor),
+      text.leadingAnchor.constraint(equalTo: heart.trailingAnchor, constant: 6),
+      text.centerYAnchor.constraint(equalTo: centerYAnchor), end,
+      text.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+    ])
     setAccessibilityIdentifier("clair.updateComplete.whatsNew")
     updateFill(animated: false)
   }
@@ -735,29 +800,9 @@ private final class WhatsNewButton: PlainButtonView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
+
   override func accessibilityLabel() -> String? { text.stringValue }
-
-  override func layout() {
-    super.layout()
-    fill.frame = bounds
-    // 8 pt from the card's leading edge, with the row's 4 pt inset, and the
-    // text 6 pt after the heart.
-    if let image = heart.image {
-      let box = CGRect(x: 4, y: 0, width: image.alignmentRect.width, height: bounds.height)
-      heart.place(in: box)
-      let size = text.intrinsicContentSize
-      let start = box.maxX + 6
-      text.frame = onPixels(
-        CGRect(
-          x: start, y: (bounds.height - size.height) / 2, width: max(0, min(size.width, bounds.width - 4 - start)),
-          height: size.height))
-    }
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
 
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
@@ -775,7 +820,7 @@ private final class WhatsNewButton: PlainButtonView {
   }
 
   override func pressChanged() {
-    let opacity = isPressed ? IconButtonView.pressedOpacity : 1
+    let opacity = isPressed ? IconButton.pressedOpacity : 1
     fill.alphaValue = opacity
     heart.alphaValue = opacity
     text.alphaValue = opacity

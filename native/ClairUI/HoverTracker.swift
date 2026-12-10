@@ -77,8 +77,13 @@ final class HoverTracker: NSObject {
     return (window.isKeyWindow || staysWithoutKey) && !view.isHiddenOrHasHiddenAncestor
   }
 
+  /// Whether a test's pointer rests over the view, in place of the real
+  /// pointer, which a test can't place.
+  var pointerIsOverForTests: (() -> Bool)?
+
   /// Whether the pointer is over the part of the view that shows.
   private var isPointerOver: Bool {
+    if let pointerIsOverForTests { return canBeHovered && pointerIsOverForTests() }
     guard canBeHovered, let view, let window = view.window,
       trackedRect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil))
     else { return false }
