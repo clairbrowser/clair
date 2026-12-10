@@ -137,9 +137,12 @@ final class PeekView: NSView {
   /// The Peek's page, its DevTools, infobars and crashed view.
   let surface = PageSurfaceView()
   private let toolbarLine = DynamicFillView(color: ToolbarFill.line)
-  private var surfaceTop: NSLayoutConstraint?
-  /// The toolbar's place, while it's here.
+  /// The surface's top at the container's, while no toolbar shows.
+  private var surfaceAtTop: NSLayoutConstraint!
+  /// The toolbar's place, and the surface's top at its bottom, while it's
+  /// here.
   private var toolbarPlace: [NSLayoutConstraint] = []
+  private var surfaceBelowHeader: NSLayoutConstraint?
   /// The buttons' place: beside the card, or ending where Close does while
   /// Confirm grows over the Peek.
   private var beside: [NSLayoutConstraint] = []
@@ -157,19 +160,23 @@ final class PeekView: NSView {
     }
   }
 
-  /// The Peek's toolbar, across the top of its card (add-page-toolbar D3):
-  /// an island until its own phase (D7).
+  /// The Peek's toolbar, across the top of its card (add-page-toolbar D3),
+  /// as tall as its controls make it (adopt-idiomatic-appkit-window D5).
   var toolbar: NSView? {
     didSet {
       guard toolbar !== oldValue else { return }
-      // Its own height goes with it to another Peek: this one's goes here.
+      // It goes to another Peek with its own constraints; this one's place
+      // for it goes here.
+      surfaceBelowHeader?.isActive = false
       NSLayoutConstraint.deactivate(toolbarPlace)
       toolbarPlace = []
+      surfaceBelowHeader = nil
       if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
       if let toolbar {
         container.addSubview(constrained: toolbar, positioned: .below, relativeTo: toolbarLine)
         toolbarPlace = PageCardView.header(toolbar, in: container)
         NSLayoutConstraint.activate(toolbarPlace)
+        surfaceBelowHeader = surface.topAnchor.constraint(equalTo: toolbar.bottomAnchor)
       }
       updateHeader()
     }
@@ -250,8 +257,7 @@ final class PeekView: NSView {
     card.addSubview(constrained: container)
     container.addSubview(constrained: surface)
     container.addSubview(constrained: toolbarLine)
-    let surfaceTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
-    self.surfaceTop = surfaceTop
+    surfaceAtTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
     let inset = PeekLayout.verticalInset
     // Below the sidebar's chosen width: above it, the Peek would rather
     // widen the page area than narrow, and push the sidebar.
@@ -269,7 +275,7 @@ final class PeekView: NSView {
         card.topAnchor.constraint(equalTo: topAnchor, constant: inset),
         card.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
         width, room,
-        surfaceTop,
+        surfaceAtTop,
         surface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
         surface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         surface.bottomAnchor.constraint(equalTo: container.bottomAnchor),
@@ -296,7 +302,7 @@ final class PeekView: NSView {
   /// crashed view, or neither.
   private func updateHeader() {
     let shows = showsToolbar && toolbar != nil
-    surfaceTop?.constant = shows ? ToolbarArrangement.height : 0
+    PageCardView.place(surfaceAtTop: surfaceAtTop, belowHeader: surfaceBelowHeader, showsHeader: shows)
     toolbar?.isHidden = !shows
     toolbarLine.isHidden = !shows
   }

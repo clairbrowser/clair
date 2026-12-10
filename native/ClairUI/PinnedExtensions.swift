@@ -255,19 +255,17 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 
 /// A pinned extension's button (migrate-sidebar-to-appkit D20): in the
 /// sidebar, a tile with the URL field's fill, darker under the pointer, which
-/// shares the row with the others; in the page toolbar, an icon button with
-/// Arc's 16 pt icon (add-page-toolbar D4). In the Site Control Center, any
+/// shares the row with the others. In the Site Control Center, any
 /// extension's 48 × 32 pt tile, without its badge's text, whose fill darkens
 /// with the pointer over the tile's view, badge included
 /// (migrate-window-to-appkit D5). A left click does nothing while the action
 /// is off for the tab, but its highlight and menu still work. A right click
-/// or a Control-click opens the extension's menu.
+/// or a Control-click opens the extension's menu. The page header's is
+/// `ToolbarExtensionButton`.
 final class ExtensionButtonView: IconButtonView {
   enum Style {
     /// The sidebar's tile.
     case tile
-    /// The page toolbar's button.
-    case toolbar
     /// The Site Control Center's tile.
     case grid
   }
@@ -297,25 +295,18 @@ final class ExtensionButtonView: IconButtonView {
     case .tile:
       glyphView = ExtensionGlyphView(iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.tileHeight)
       size = NSSize(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight)
-    case .toolbar:
-      glyphView = ExtensionGlyphView(
-        iconSize: Metrics.IconButton.toolbarExtensionGlyph, boxSize: Metrics.IconButton.toolbarHeight)
-      size = NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
     case .grid:
       // The icon alone, in an 18 pt box in the middle of the tile.
       glyphView = ExtensionGlyphView(
         iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
       size = NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight)
     }
-    let hasFill = style != .toolbar
-    super.init(glyph: .view(hasFill ? TileContent(fill: tileFill, glyph: glyphView) : glyphView), size: size)
-    if hasFill {
-      // While pressed, the fill and the icon each dim on their own, not as
-      // one layer.
-      hasHoverBackground = false
-      dimsWhenPressed = false
-      updateTileFill(animated: false)
-    }
+    super.init(glyph: .view(TileContent(fill: tileFill, glyph: glyphView)), size: size)
+    // While pressed, the fill and the icon each dim on their own, not as one
+    // layer.
+    hasHoverBackground = false
+    dimsWhenPressed = false
+    updateTileFill(animated: false)
     onClick = { [weak self] in
       guard let self, self.isActionEnabled else { return }
       self.run()
@@ -361,7 +352,6 @@ final class ExtensionButtonView: IconButtonView {
 
   override var isPressed: Bool {
     didSet {
-      guard style != .toolbar else { return }
       tileFill.alphaValue = isPressed ? IconButtonView.pressedOpacity : 1
       glyphView.isPressed = isPressed
     }
@@ -428,6 +418,59 @@ final class ExtensionButtonView: IconButtonView {
 
   /// The badge's text, which the Site Control Center's tile doesn't show.
   override func accessibilityValue() -> Any? { style == .grid ? nil : badgeText }
+}
+
+/// A pinned extension's button in a page header (add-page-toolbar D4): an
+/// icon button with Arc's 16 pt icon and the action's badge, on `IconButton`
+/// (adopt-idiomatic-appkit-window D8). A left click does nothing while the
+/// action is off for the tab, but its highlight and menu still work. A right
+/// click or a Control-click opens the extension's menu.
+final class ToolbarExtensionButton: IconButton {
+  let extensionID: String
+  private let glyphView = ExtensionGlyphView(
+    iconSize: Metrics.IconButton.toolbarExtensionGlyph, boxSize: Metrics.IconButton.toolbarHeight)
+  /// The extension's menu.
+  var contextMenu: () -> NSMenu? = { nil }
+  /// Runs the action.
+  var run: () -> Void = {}
+  private var isActionEnabled = true
+  private var badgeText = ""
+
+  init(extensionID: String) {
+    self.extensionID = extensionID
+    super.init(
+      glyph: .view(glyphView), size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight))
+    onClick = { [weak self] in
+      guard let self, self.isActionEnabled else { return }
+      self.run()
+    }
+    setAccessibilityIdentifier("clair.extensionAction")
+  }
+
+  /// Shows the action as it is for the tab.
+  func show(_ action: any ClairExtensionAction) {
+    isActionEnabled = action.isEnabled
+    badgeText = action.badgeText
+    help = action.title
+    glyphView.show(action)
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
+
+  override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) {
+      if let menu = contextMenu() { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+    } else {
+      super.mouseDown(with: event)
+    }
+  }
+
+  /// A middle click does nothing, rather than reach what's behind.
+  override func otherMouseDown(with event: NSEvent) {}
+  override func otherMouseUp(with event: NSEvent) {}
+
+  /// The badge's text.
+  override func accessibilityValue() -> Any? { badgeText }
 }
 
 /// The sidebar's pinned extensions, shown while any is pinned

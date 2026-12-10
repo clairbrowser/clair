@@ -96,135 +96,6 @@ struct ToolbarPreferenceTests {
   }
 }
 
-/// Where the toolbar's controls go (add-page-toolbar D4).
-struct ToolbarArrangementTests {
-  /// "example.com" in the host's font, with its background: about Arc's.
-  let host = ToolbarArrangement.hostWidth(for: "example.com")
-
-  func clair(extensions: Int = 0, indicators: Int = 0) -> ToolbarArrangement.Content {
-    ToolbarArrangement.Content(
-      leadingCount: 3, hostWidth: host, trailingFixedCount: 1, extensionCount: extensions, indicatorCount: indicators)
-  }
-
-  /// Arc's toolbar with the sidebar shown, as in its narrow captures: back
-  /// and forward before reload, and split view after the site controls.
-  func arc(extensions: Int) -> ToolbarArrangement.Content {
-    ToolbarArrangement.Content(leadingCount: 2, hostWidth: host, trailingFixedCount: 2, extensionCount: extensions)
-  }
-
-  @Test func theHostIsAboutArcs() {
-    // Arc's "example.com" is 81–82 pt, with 6.5 pt of background each side.
-    #expect(abs(host - 13 - 82) <= 1)
-  }
-
-  @Test func leadingControlsAtArcsPlaces() {
-    let layout = ToolbarArrangement(width: 962, content: clair())
-    #expect(layout.leading == [21, 57.75, 94.75])
-    #expect(layout.reload == 132)
-  }
-
-  @Test func trailingControlsOnArcsPitch() {
-    let width: CGFloat = 962
-    let layout = ToolbarArrangement(width: width, content: clair(extensions: 2, indicators: 1))
-    #expect(layout.trailingFixed.map { width - $0 } == [21])
-    // The first pinned is leftmost.
-    #expect(layout.extensions.map { $0.map { width - $0 } } == [93, 57])
-    #expect(layout.indicators.map { width - $0 } == [129])
-  }
-
-  @Test func theHostIsCentredWithItsLinkBefore() throws {
-    let layout = ToolbarArrangement(width: 962, content: clair())
-    #expect(layout.hostWidth == host)
-    #expect(layout.hostMinX + layout.hostWidth / 2 == 481)
-    // Arc's link glyph is centred 16 pt before the text.
-    let link = try #require(layout.link)
-    #expect(layout.hostMinX + ToolbarArrangement.hostPadding - link == 16)
-  }
-
-  /// toolbar-narrow-620.jpg: Arc's card is 382 pt; uBlock, farther from the
-  /// site controls, is left out, and the rest stays.
-  @Test func arcAt620LeavesOutTheFartherExtension() {
-    let layout = ToolbarArrangement(width: 382, content: arc(extensions: 2))
-    #expect(layout.extensions[0] == nil)
-    #expect(layout.extensions[1] == CGFloat(382 - 93))
-    #expect(layout.reload != nil && layout.link != nil)
-    #expect(layout.hostWidth == host)
-  }
-
-  /// toolbar-narrow-520.jpg: at 282 pt, both extensions, reload and the link
-  /// icon are out, and the host is whole and centred.
-  @Test func arcAt520LeavesOutExtensionsReloadAndLink() {
-    let layout = ToolbarArrangement(width: 282, content: arc(extensions: 2))
-    #expect(layout.extensions == [nil, nil])
-    #expect(layout.reload == nil && layout.link == nil)
-    #expect(layout.hostWidth == host)
-    #expect(layout.hostMinX + layout.hostWidth / 2 == 141)
-  }
-
-  /// Clair's toolbar has the sidebar toggle before back, and nothing after
-  /// the site controls, so its leading side runs out of room first: in the
-  /// same 382 pt card, reload and the link go and both extensions stay.
-  @Test func clairAt620KeepsBothExtensions() {
-    let layout = ToolbarArrangement(width: 382, content: clair(extensions: 2))
-    #expect(layout.extensions == [CGFloat(289), CGFloat(325)])
-    #expect(layout.reload == nil && layout.link == nil)
-    #expect(layout.hostWidth == host)
-  }
-
-  /// With the sidebar shown in a 560 pt window (a 322 pt card), the farther
-  /// extension goes, and the host keeps its centre.
-  @Test func clairLeavesOutTheFartherExtensionFirst() {
-    let layout = ToolbarArrangement(width: 322, content: clair(extensions: 2))
-    #expect(layout.extensions[0] == nil)
-    #expect(layout.extensions[1] == CGFloat(322 - 57))
-    #expect(layout.hostMinX + layout.hostWidth / 2 == 161)
-  }
-
-  /// A 520 pt window with the sidebar hidden: a 500 pt card keeps everything.
-  @Test func clairWithTheSidebarHiddenKeepsEverything() {
-    let layout = ToolbarArrangement(width: 500, content: clair(extensions: 2))
-    #expect(layout.extensions == [CGFloat(407), CGFloat(443)])
-    #expect(layout.reload != nil && layout.link != nil)
-    #expect(layout.hostWidth == host)
-  }
-
-  @Test func aLongHostTruncatesAroundTheCentre() {
-    let long = ToolbarArrangement.hostWidth(for: "a-very-long-subdomain.of-an-example-host.example.com")
-    let content = ToolbarArrangement.Content(leadingCount: 3, hostWidth: long, extensionCount: 1)
-    let layout = ToolbarArrangement(width: 500, content: content)
-    #expect(layout.extensions == [nil])
-    #expect(layout.reload == nil && layout.link == nil)
-    #expect(layout.hostWidth < long)
-    #expect(layout.hostMinX + layout.hostWidth / 2 == 250)
-    // Clear of forward and of the site controls.
-    #expect(layout.hostMinX >= 94.75 + 16 + ToolbarArrangement.clearance)
-    #expect(layout.hostMinX + layout.hostWidth <= 500 - 21 - 16 - ToolbarArrangement.clearance)
-  }
-
-  @Test func tenExtensionsKeepWhatFits() throws {
-    let width: CGFloat = 962
-    let layout = ToolbarArrangement(width: width, content: clair(extensions: 10))
-    let kept = layout.extensions.compactMap { $0 }
-    // From the last pinned, nearest the site controls, on the pitch.
-    #expect(kept.count == 10)
-    #expect(layout.extensions.last == width - 57)
-    let narrow = ToolbarArrangement(width: 700, content: clair(extensions: 10))
-    #expect(narrow.extensions.prefix(while: { $0 == nil }).count == narrow.extensions.filter { $0 == nil }.count)
-    let leftmost = try #require(narrow.extensions.compactMap { $0 }.min())
-    #expect(leftmost - 16 - ToolbarArrangement.clearance >= narrow.hostMinX + narrow.hostWidth)
-    #expect(narrow.hostWidth == host)
-  }
-
-  @Test func aPeekHasNoTrailingControls() {
-    let peek = ToolbarArrangement.Content(leadingCount: 2, hostWidth: host, trailingFixedCount: 0)
-    let layout = ToolbarArrangement(width: 700, content: peek)
-    #expect(layout.leading == [21, 57.75])
-    #expect(layout.reload == 94.75)
-    #expect(layout.trailingFixed.isEmpty && layout.extensions.isEmpty && layout.indicators.isEmpty)
-    #expect(layout.hostMinX + layout.hostWidth / 2 == 350)
-  }
-}
-
 /// What each page header holds (add-page-toolbar D3, D4).
 struct PageHeaderContentTests {
   @Test func aPeekHasNoToggleExtensionsIndicatorsOrSiteControls() {
@@ -233,14 +104,15 @@ struct PageHeaderContentTests {
     #expect(!peek.showsExtensions)
     #expect(!peek.showsIndicators)
     #expect(!peek.showsSiteControls)
-    #expect(peek.leadingCount == 2)
+    #expect(!peek.showsSplitButton && !peek.showsClose)
+    #expect(peek.showsReload)
     #expect(peek.identifier == "clair.peekToolbar")
   }
 
   @Test func theTabsToolbarHasEverything() {
     let tab = PageHeaderContent.tab
     #expect(tab.showsSidebarToggle && tab.showsExtensions && tab.showsIndicators && tab.showsSiteControls)
-    #expect(tab.leadingCount == 3)
+    #expect(tab.showsReload && tab.showsSplitButton && !tab.showsClose)
     #expect(tab.identifier == "clair.toolbar")
   }
 }

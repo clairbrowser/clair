@@ -130,13 +130,13 @@ struct SplitLogicTests {
   @Test func paneHeadersExpandWhileFocusedOrHovered() {
     let leading = PageHeaderContent.pane(leading: true, toggle: true, expanded: false)
     #expect(leading.showsSidebarToggle && !leading.showsReload && !leading.showsSplitButton && leading.showsClose)
-    #expect(leading.trailingFixedCount == 1)
+    #expect(!leading.showsSiteControls && !leading.showsExtensions && !leading.showsIndicators)
     // With the toolbar off, the sidebar keeps the toggle.
     let untoggled = PageHeaderContent.pane(leading: true, toggle: false, expanded: false)
-    #expect(!untoggled.showsSidebarToggle && untoggled.leadingCount == 2)
+    #expect(!untoggled.showsSidebarToggle)
     let trailing = PageHeaderContent.pane(leading: false, toggle: false, expanded: true)
     #expect(!trailing.showsSidebarToggle && trailing.showsReload && trailing.showsSplitButton)
-    #expect(trailing.trailingFixedCount == 3)
+    #expect(trailing.showsSiteControls && trailing.showsClose)
     #expect(trailing.identifier == "clair.paneToolbar.1")
     #expect(PageHeaderContent.tab.showsSplitButton && !PageHeaderContent.tab.showsClose)
     #expect(!PageHeaderContent.peek.showsSplitButton)

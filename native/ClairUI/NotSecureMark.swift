@@ -6,21 +6,21 @@ import AppKit
 
 /// The red crossed-out lock of a page without HTTPS, with its tooltip: at
 /// the start of the sidebar's URL field, and before the toolbar's host
-/// (migrate-window-to-appkit D11).
+/// (migrate-window-to-appkit D11). Its size is the symbol's box, its
+/// alignment rectangle's width by the image's height, and the symbol is an
+/// image view placed by constraints (adopt-idiomatic-appkit-window D8).
 final class NotSecureMark: ElementView {
   /// Where the symbol goes in the mark.
   enum Placement {
-    /// At the mark's leading edge, the mark being the symbol's box: the URL
-    /// field's.
+    /// At the mark's leading edge: the URL field's, which makes the mark
+    /// the symbol's box.
     case leading
-    /// In the middle of the mark, the toolbar's 16 × 24
-    /// (migrate-window-to-appkit D11).
+    /// In the middle of the mark: the toolbar's.
     case centred
   }
 
   private let text: String
-  private let placement: Placement
-  private let symbol = SymbolView()
+  private let symbol = NSImageView.symbol("lock.slash.fill", size: 11, color: .systemRed)
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] isOver in
     guard let self else { return }
     TooltipCenter.shared.pointer(isOver: isOver, self, tooltip: Tooltip(text: self.text))
@@ -30,57 +30,39 @@ final class NotSecureMark: ElementView {
   /// with its own comment for translators.
   init(text: String, placement: Placement = .leading) {
     self.text = text
-    self.placement = placement
     super.init(.image, identifier: "clair.notSecure")
     setAccessibilityLabel(text)
-    symbol.show("lock.slash.fill", size: 11)
-    symbol.color = .systemRed
-    addSubview(symbol)
+    addSubview(constrained: symbol)
+    NSLayoutConstraint.activate([
+      symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+      placement == .leading
+        ? symbol.leadingAnchor.constraint(equalTo: leadingAnchor)
+        : symbol.centerXAnchor.constraint(equalTo: centerXAnchor),
+    ])
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
   }
 
   /// A press on it is its container's: the toolbar's moves the window.
   override var mouseDownCanMoveWindow: Bool { false }
 
   /// The symbol's box: its alignment rectangle's width, by which a symbol is
-  /// centred (`SymbolView.place(in:)`).
+  /// centred, and the image's height.
   var size: CGSize {
     guard let image = symbol.image else { return .zero }
     return CGSize(width: image.alignmentRect.width, height: image.size.height)
   }
 
-  /// Where the symbol is drawn: its alignment rectangle at the box's leading
-  /// edge or in its middle, which for this symbol is half a point in from
-  /// the image's own edge.
-  private var drawnFrame: CGRect {
-    guard let image = symbol.image else { return .zero }
-    let alignment = image.alignmentRect
-    let x =
-      switch placement {
-      case .leading: bounds.minX - alignment.minX
-      case .centred: bounds.midX - alignment.width / 2 - alignment.minX
-      }
-    return CGRect(
-      x: pixel(x), y: pixel((bounds.height - image.size.height) / 2), width: image.size.width,
-      height: image.size.height)
-  }
-
-  override func layout() {
-    super.layout()
-    symbol.frame = drawnFrame
-    hover.update()
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
+  override var intrinsicContentSize: NSSize { size }
 
   /// The image's box, 1 pt in at its top and bottom and half a point in at
   /// its trailing side, around the lock's ink. VoiceOver outlines it, and the
   /// probe hovers its middle.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
-    let drawn = drawnFrame
+    let drawn = symbol.frame
     let reported = CGRect(x: drawn.minX, y: drawn.minY + 1, width: drawn.width - 0.5, height: drawn.height - 2)
     return window.convertToScreen(convert(reported, to: nil))
   }

@@ -139,6 +139,27 @@ enum Metrics {
     static let toolbarIndicatorGlyph: CGFloat = 12
   }
 
+  /// A page header: the toolbar, a split's pane header or the Peek's
+  /// (add-page-toolbar D4, adopt-idiomatic-appkit-window D5). Its height is
+  /// its controls' (`IconButton.toolbarHeight`) and `verticalInset` above
+  /// and below them, Arc's 32 pt.
+  enum PageHeader {
+    /// Between a group's outermost control and the card's edge: Arc's
+    /// buttons are centred 21 pt from it.
+    static let margin: CGFloat = 5
+    /// Between two controls of a group: Arc's are 36 pt apart.
+    static let spacing: CGFloat = 4
+    static let verticalInset: CGFloat = 4
+    /// The link icon's button, which ends where the host's background
+    /// starts, and the gap between it and the not-secure lock.
+    static let linkWidth: CGFloat = 22
+    static let notSecureGap: CGFloat = 2
+    /// The host's text, and the rounded background it shows under the
+    /// pointer, which reaches 6.5 pt past the text on each side in Arc.
+    static let hostFont = NSFont.systemFont(ofSize: 13, weight: .medium)
+    static let hostPadding: CGFloat = 6.5
+  }
+
   /// The window's own margins, as in Arc (design D12).
   enum Window {
     /// The card's inset at the top, trailing and bottom edges with the
