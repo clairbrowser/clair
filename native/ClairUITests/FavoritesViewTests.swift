@@ -123,10 +123,10 @@ struct FavoritesViewTests {
     #expect(frames[3].minY == frames[0].maxY + FavoritesLayout.gap)
     #expect(frames.allSatisfy { $0.height == FavoritesLayout.tileHeight })
     #expect(frames[0].minX == FavoritesLayout.inset && frames[3].minX == frames[0].minX)
-    #expect(abs(frames[4].minX - frames[1].minX) < pixel)
-    #expect(abs(frames[2].maxX - (view.bounds.width - FavoritesLayout.inset)) < pixel)
+    #expect(nearly(frames[4].minX, frames[1].minX, in: view))
+    #expect(nearly(frames[2].maxX, view.bounds.width - FavoritesLayout.inset, in: view))
     for (a, b) in zip(frames.prefix(2), frames.dropFirst().prefix(2)) {
-      #expect(abs(b.minX - a.maxX - FavoritesLayout.gap) < pixel)
+      #expect(nearly(b.minX - a.maxX, FavoritesLayout.gap, in: view))
     }
     let widths = frames.map(\.width)
     #expect((widths.max() ?? 0) - (widths.min() ?? 0) <= pixel)
@@ -280,10 +280,12 @@ struct FavoritesViewTests {
   /// The room each section takes in the sidebar's column, from its content:
   /// the box 8 pt below the URL field and 11.5 pt above the list, a row of
   /// tiles with its insets, and nothing for a closed zone.
-  @Test func theSectionTakesItsRoom() {
+  @Test func theSectionTakesItsRoom() throws {
     #expect(view.section == .hint)
-    #expect(view.frame.height == 113.5)
+    // 113.5 pt, on the window's pixels, with the whole box inside.
+    #expect(nearly(view.frame.height, 113.5, in: view))
     #expect(view.box?.frame.minY == FavoritesBoxView.topInset)
+    #expect(try #require(view.box).frame.maxY <= view.bounds.height)
     w.controller.dismissFavoritesHint()
     settle()
     #expect(view.section == .dropZone(isOpen: false))
@@ -291,7 +293,8 @@ struct FavoritesViewTests {
     #expect(view.frame.height == 0)
     w.model.favoritesDropZoneOpen = true
     settle()
-    #expect(view.frame.height == 113.5)
+    #expect(nearly(view.frame.height, 113.5, in: view))
+    #expect(try #require(view.box).frame.maxY <= view.bounds.height)
     addFavorites(4)
     #expect(view.frame.height == 63)
   }
@@ -306,7 +309,10 @@ struct FavoritesViewTests {
     settle()
     box = try #require(view.box)
     #expect(box.frame.height > FavoritesBoxView.minimumHeight)
-    #expect(view.frame.height == FavoritesBoxView.topInset + box.frame.height + FavoritesBoxView.bottomInset)
+    #expect(
+      nearly(view.frame.height, FavoritesBoxView.topInset + box.frame.height + FavoritesBoxView.bottomInset, in: view))
+    // Nothing of the box cut off by the rounding.
+    #expect(box.frame.maxY <= view.bounds.height)
     let texts = box.subviews.flatMap(\.subviews).compactMap { $0 as? NSTextField }
     #expect(texts.count == 2)
     for text in texts {

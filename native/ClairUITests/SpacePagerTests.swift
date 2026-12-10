@@ -157,7 +157,8 @@ struct SpacePagerTests {
         }
         let frame = view.convert(view.bounds, to: pager)
         // One backing pixel either way.
-        if frame.minX < -0.5 || frame.maxX > width + 0.5 || frame.width <= 0 {
+        let pixel = onePixel(of: pager)
+        if frame.minX < -pixel || frame.maxX > width + pixel || frame.width <= 0 {
           Issue.record("\(identifier) is at \(frame) in a pager \(width) wide", sourceLocation: sourceLocation)
         }
       }

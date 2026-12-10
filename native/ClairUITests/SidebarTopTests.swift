@@ -115,7 +115,7 @@ struct SidebarTopTests {
     #expect(hide.minX == controls.trailingX + WindowControlsMetrics.topRowGap)
     for identifier in ["clair.hideSidebar", "clair.back", "clair.forward", "clair.reload"] {
       #expect(shows(identifier), "\(identifier)")
-      #expect(abs(try frame(identifier).midY - controls.centreY) <= 0.5, "\(identifier)")
+      #expect(nearly(try frame(identifier).midY, controls.centreY, in: top), "\(identifier)")
     }
     // Back, forward and reload at the trailing edge, in that order.
     let back = try frame("clair.back"), forward = try frame("clair.forward"), reload = try frame("clair.reload")
@@ -136,7 +136,7 @@ struct SidebarTopTests {
     #expect(!shows("clair.hideSidebar") && !shows("clair.reload"))
     let back = try frame("clair.back")
     #expect(back.minX >= controls.trailingX)
-    #expect(abs(back.midY - controls.centreY) <= 0.5)
+    #expect(nearly(back.midY, controls.centreY, in: top))
     #expect(try frame("clair.topRowMenu").maxX == controls.narrowestSidebar - TopRowView.trailing)
   }
 
@@ -182,9 +182,10 @@ struct SidebarTopTests {
     for identifier in ["clair.hideSidebar", "clair.back", "clair.forward", "clair.reload", "clair.topRowMenu"] {
       #expect(!shows(identifier), "\(identifier)")
     }
-    // The room the window controls need, and Arc's height below the toolbar.
+    // The room the window controls need, and Arc's height below the toolbar,
+    // on the window's pixels.
     let controls = model.windowControls
-    #expect(top.topRow.frame.height == max(TopRowView.strippedHeight, controls.centreY + 11.5))
+    #expect(nearly(top.topRow.frame.height, max(TopRowView.strippedHeight, controls.centreY + 11.5), in: top))
     #expect(!shows("clair.urlField"))
     controller.setToolbarShown(false)
     settle()
@@ -198,7 +199,7 @@ struct SidebarTopTests {
     model.windowControls = Self.controls[1]
     settle()
     #expect(try frame("clair.hideSidebar").minX == Self.controls[1].trailingX + WindowControlsMetrics.topRowGap)
-    #expect(abs(try frame("clair.back").midY - Self.controls[1].centreY) <= 0.5)
+    #expect(nearly(try frame("clair.back").midY, Self.controls[1].centreY, in: top))
     let back = try #require(view("clair.back") as? IconButton)
     browser.change(tab.with(canGoBack: true))
     settle()
@@ -287,7 +288,7 @@ struct SidebarTopTests {
     #expect(frames.prefix(grid.columns).last?.maxX == 228 - SidebarTopView.inset)
     #expect(frames.first?.minX == SidebarTopView.inset)
     for frame in frames {
-      #expect(abs(frame.width - grid.tileWidth) <= 0.5)
+      #expect(nearly(frame.width, grid.tileWidth, in: top))
       #expect(frame.height == PinnedExtensionsGrid.tileHeight)
     }
     // The window finds each where it is.
@@ -366,7 +367,9 @@ struct SidebarTopTests {
     #expect(label.lineBreakMode == .byTruncatingTail)
     // A label's frame reaches past its text; its alignment rectangle is the
     // text's room.
-    #expect(label.alignmentRect(forFrame: label.frame).maxX <= element.bounds.maxX - IncognitoBadgeView.trailing + 0.5)
-    #expect(element.convert(element.bounds, to: badge).maxX <= 90 - IncognitoBadgeView.leading + 0.5)
+    #expect(
+      label.alignmentRect(forFrame: label.frame).maxX
+        <= element.bounds.maxX - IncognitoBadgeView.trailing + onePixel(of: badge))
+    #expect(element.convert(element.bounds, to: badge).maxX <= 90 - IncognitoBadgeView.leading + onePixel(of: badge))
   }
 }

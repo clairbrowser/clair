@@ -97,10 +97,10 @@ struct SidebarFooterTests {
     #expect(!(try #require(view("clair.spaceSwitcher"))).isHidden)
     // In the middle, between the buttons, at its items' full width.
     #expect(try downloads.maxX < strip.minX && strip.maxX < plus.minX)
-    #expect(try abs(strip.midX - (downloads.maxX + plus.minX) / 2) <= 0.5)
+    #expect(try nearly(strip.midX, (downloads.maxX + plus.minX) / 2, in: footer))
     // Two 36 pt items, overlapping by 2 pt.
     #expect(strip.width == 2 * SpaceSwitcherView.itemWidth + SpaceSwitcherView.spacing)
-    #expect(abs(strip.midY - footer.bounds.midY) <= 0.5)
+    #expect(nearly(strip.midY, footer.bounds.midY, in: footer))
     let first = try #require(view("clair.space.1"))
     let second = try #require(view("clair.space.2"))
     #expect(first.frame.width == SpaceSwitcherView.itemWidth)
@@ -120,10 +120,27 @@ struct SidebarFooterTests {
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
     #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
     #expect(strip.width < 3 * SpaceSwitcherView.itemWidth + 2 * SpaceSwitcherView.spacing)
-    // Each item as wide as the others.
-    let widths = try ["clair.space.1", "clair.space.2", "clair.space.3"].map { try frame($0).width }
-    // On whole pixels: alike within one.
-    #expect(widths.allSatisfy { abs($0 - widths[0]) <= 0.5 })
+    // Evenly spaced, each as wide as the others within the backing pixel
+    // their edges are rounded to, inside the strip.
+    try expectEvenlySpaced(items(3), in: strip)
+  }
+
+  /// The items alike and evenly spaced, each overlapping the next by the
+  /// strip's spacing, within one backing pixel, and none outside the strip
+  /// or the footer.
+  private func expectEvenlySpaced(
+    _ items: [NSRect], in strip: NSRect, sourceLocation: SourceLocation = #_sourceLocation
+  ) throws {
+    let first = try #require(items.first, sourceLocation: sourceLocation)
+    for item in items {
+      #expect(nearly(item.width, first.width, in: footer), "\(items)", sourceLocation: sourceLocation)
+      #expect(item.minX >= strip.minX && item.maxX <= strip.maxX, "\(items) in \(strip)", sourceLocation: sourceLocation)
+      #expect(item.maxX <= footer.bounds.maxX, sourceLocation: sourceLocation)
+    }
+    for (item, next) in zip(items, items.dropFirst()) {
+      #expect(
+        nearly(next.minX - item.maxX, SpaceSwitcherView.spacing, in: footer), "\(items)", sourceLocation: sourceLocation)
+    }
   }
 
   /// The items' frames, left to right.
@@ -142,7 +159,9 @@ struct SidebarFooterTests {
     #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherGap)
     #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
     let items = try items(9)
-    #expect(items.allSatisfy { abs($0.width - items[0].width) <= 0.5 })
+    try expectEvenlySpaced(items, in: strip)
+    // The plus stays inside the sidebar.
+    #expect(try plus.maxX <= footer.bounds.maxX - Metrics.Footer.inset)
     #expect(items[0].width >= SpaceSwitcherView.minimumItemWidth)
     #expect(items[0].width < SpaceSwitcherView.itemWidth)
     #expect(zip(items, items.dropFirst()).allSatisfy { $0.minX < $1.minX })
@@ -154,7 +173,7 @@ struct SidebarFooterTests {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9", "10", "11")
     setWidth(SidebarState.widthRange.lowerBound)
     let strip = try switcher
-    #expect(try items(11).allSatisfy { abs($0.width - SpaceSwitcherView.minimumItemWidth) <= 0.5 })
+    #expect(try items(11).allSatisfy { nearly($0.width, SpaceSwitcherView.minimumItemWidth, in: footer) })
     #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
     #expect(try plus.maxX > footer.bounds.maxX - Metrics.Footer.inset)
@@ -406,14 +425,14 @@ struct UpdateBannerViewTests {
     #expect(title.frame.width < title.intrinsicContentSize.width)
     #expect(text.width > 0)
     // On the pill, in the card's bottom row.
-    #expect(abs(title.frame.midY - (card.bounds.height - UpdateBannerView.pillHeight / 2)) <= 0.5)
+    #expect(nearly(title.frame.midY, card.bounds.height - UpdateBannerView.pillHeight / 2, in: card))
 
     sidebar.frame.size.width = SidebarState.defaultWidth
     banner.frame = sidebar.bounds
     banner.layoutSubtreeIfNeeded()
     banner.layoutSubtreeIfNeeded()
     #expect(title.frame.width >= title.intrinsicContentSize.width)
-    #expect(abs(title.frame.midX - card.bounds.midX) <= 0.5)
+    #expect(nearly(title.frame.midX, card.bounds.midX, in: card))
   }
 
   /// "Update Complete!" keeps clear of its ×, and is cut short before it.
@@ -488,7 +507,7 @@ struct UpdateBannerLayoutTests {
     #expect(restart.frame.minX == 8 && restart.frame.maxX == card.bounds.width - 8)
     // Its title on the card's top row, whichever way it got there.
     let title = reducesMotion ? card.openTitleText : card.titleText
-    #expect(abs(title.frame.midY - UpdateBannerView.pillHeight / 2) <= 0.5)
+    #expect(nearly(title.frame.midY, UpdateBannerView.pillHeight / 2, in: card))
     // The pointer leaves: it closes, and the button hides once it has.
     card.region.hover.pointerIsOverForTests = { false }
     card.region.hover.update()
