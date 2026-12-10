@@ -174,13 +174,24 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
     host.relaunch()
   }
 
+  /// Whether ClairUI itself holds silent relaunches back: while onboarding
+  /// shows (add-onboarding D8). Beside the host's blockers, so
+  /// `ClairRelaunchBlockers` stays Chromium's.
+  var holdsSilentRelaunch: () -> Bool = { false }
+
+  /// Whether relaunching now, without asking, would interrupt nothing.
+  var isSilentRelaunchSafe: Bool {
+    !holdsSilentRelaunch() && host.silentRelaunchBlockers().isEmpty
+  }
+
   /// The user has been away long enough. Installs the waiting update unless
   /// that would interrupt something, and if so tries again later. Chromium's
   /// relauncher keeps Clair in the background if another app was active.
   func installWhileIdle() {
-    let blockers = host.silentRelaunchBlockers()
-    guard blockers.isEmpty else {
-      Self.logger.info("Not installing the update while idle: blockers \(blockers.rawValue)")
+    guard isSilentRelaunchSafe else {
+      Self.logger.info(
+        "Not installing the update while idle: blockers \(self.host.silentRelaunchBlockers().rawValue), onboarding \(self.holdsSilentRelaunch())"
+      )
       return
     }
     Self.logger.info("Installing the update while idle")

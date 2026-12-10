@@ -35,7 +35,7 @@ This change touches the engine and `native/ClairHost.h`, so the engine key chang
 - [ ] 4.5 Add the location bar screen with `LocationBarPicker`, its title and message, and Get Started as its only button. Verify with a unit test in CI that choosing writes `ToolbarPreference`. By hand: the drawings are sharp at the screen's size in Light and Dark Mode.
 - [ ] 4.6 Add `OnboardingWindowController` and wire `+showOnboarding` and Get Started to it in `NativeLayer` (D2, D7): the window's style, size and place, its accessibility identifiers, and bringing it forward when shown again. Verify by hand that the window has no title bar buttons, doesn't resize, and Cmd+W leaves it open.
 - [ ] 4.7 Disable the menu items D8 lists while onboarding shows, Chromium's by command tag, and have `UpdateController` refuse a silent relaunch. Verify with unit tests in CI: each of Clair's items validates as disabled with onboarding showing and as before without, and the update controller reports a silent relaunch unsafe.
-- [ ] 4.8 Describe onboarding, its files and how to run it by hand in `docs/native-window.md`, and add a Changie fragment (`changie new`). Verify that the doc names files that exist and the fragment is under `.changes/unreleased/`.
+- [x] 4.8 Describe onboarding, its files and how to run it by hand in `docs/native-window.md`, and add a Changie fragment (`changie new`). Verify that the doc names files that exist and the fragment is under `.changes/unreleased/`.
 
 ## 5. Runtime suite
 

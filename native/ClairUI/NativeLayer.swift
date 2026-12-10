@@ -52,9 +52,15 @@ final class NativeLayer {
   /// Clair › Import from Another Browser… (add-browser-import D9).
   private(set) var importMenu: ImportMenu?
 
+  /// Onboarding's window, which the engine asks for on a first run
+  /// (add-onboarding D2, D7).
+  let onboarding: OnboardingWindowController
+
   init(host: any ClairHost) {
     self.host = host
     spaces = SpacesModel(host: host)
+    onboarding = OnboardingWindowController(host: host)
+    onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
   }
 
   /// Runs what only makes sense inside the app: not in a unit test's process,
@@ -105,16 +111,29 @@ final class NativeLayer {
     self.helpMenu = helpMenu
 
     let updates = UpdateController(host: host, configuration: .current)
+    updates.holdsSilentRelaunch = { [onboarding] in onboarding.isShowing }
     updates.start()
     self.updates = updates
   }
 
+  /// What the menu bar holds back while onboarding shows (add-onboarding D8).
+  let onboardingMenus = OnboardingMenuGuard()
+
   /// Shows onboarding's window, or brings it forward (add-onboarding D2).
   func showOnboarding() {
-    // Wired to the onboarding window in add-onboarding task 4.6. Until then,
-    // finishing at once opens the first browser window as before.
-    host.finishOnboarding()
+    if !onboarding.isShowing {
+      var items = Array((helpMenu?.items ?? [:]).values)
+      if let importMenu {
+        items.append(importMenu.item)
+      }
+      onboardingMenus.begin(in: NSApp.mainMenu, items: items)
+    }
+    onboarding.show()
   }
+
+  /// Whether onboarding shows, so menus and silent relaunches hold back
+  /// (add-onboarding D8).
+  var isOnboardingShowing: Bool { onboarding.isShowing }
 
   /// Starts the native layer with Chromium's host. A second call keeps the
   /// first layer and its host.

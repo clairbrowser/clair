@@ -167,6 +167,14 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
+  /// Waits until an import has sent its plan, which it does once it has read
+  /// its source, so `finishImport()` has one to complete.
+  func waitForImport() async {
+    for _ in 0..<500 where pendingImport == nil {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+  }
+
   /// Completes the import waiting, when `importsAtOnce` is off.
   func finishImport() {
     let finish = pendingImport

@@ -574,7 +574,7 @@ struct ImportDialogTests {
 
     host.importsAtOnce = false
     flow.startImport()
-    try await Task.sleep(for: .milliseconds(50))
+    await host.waitForImport()
     #expect(page() == PageShape(title: flow.title, message: nil, buttons: [], back: nil))
     host.finishImport()
     await flow.importTask?.value
