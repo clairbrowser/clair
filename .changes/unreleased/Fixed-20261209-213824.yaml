@@ -1,3 +1,0 @@
-kind: Fixed
-body: Importing from another browser no longer sometimes makes Clair quit unexpectedly while it adds bookmarks to a profile the import has just created.
-time: 2026-12-09T21:38:24.77124-05:00

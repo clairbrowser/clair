@@ -1,3 +1,0 @@
-kind: Fixed
-body: When a dialog opens, its default button has the keyboard focus right away, instead of Cancel or another button holding it for a moment first.
-time: 2026-12-09T12:21:52.385552-05:00

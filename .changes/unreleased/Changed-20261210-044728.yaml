@@ -1,3 +1,0 @@
-kind: Changed
-body: The toolbar's buttons are spaced evenly in each group, and a toolbar or a split's pane header too narrow for everything leaves out pinned extensions and reload first, then shortens the site's name, and in a very narrow pane its other buttons, × last, all by what fits.
-time: 2026-12-10T04:47:28.007659-05:00

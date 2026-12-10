@@ -1,3 +1,0 @@
-kind: Changed
-body: Hiding and showing the sidebar now uses the system's animation for a collapsing pane, and in a window too narrow for the sidebar beside the page, the sidebar narrows to make room and takes its width back as the window widens.
-time: 2026-12-09T07:32:44.384876-05:00

@@ -8,6 +8,54 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>402</sparkle:version>
+      <sparkle:shortVersionString>0.5.0 (402)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.5.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Thu, 10 Dec 2026 20:42:21 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-0.5.0-arm64.dmg"
+        sparkle:edSignature="9EnpMGTYfD2dGc7/8arCWkoiDIyN7ZMcCcERS9y0eabaSo0elKsFZgWWgccV0aPoVutXab+pGgzLB4NPztzgBQ=="
+        length="174716231"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-387-402.delta"
+          sparkle:deltaFrom="387"
+          sparkle:edSignature="DSG5X5Wyf5tltwx2ilpDNxu32eGIfyBfUettYSrG8IPV3UXVtaNGidbrg7c2QsoDt4ZpsM0CTcVligVKfMQUAw=="
+          length="9681506"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-334-402.delta"
+          sparkle:deltaFrom="334"
+          sparkle:edSignature="xUcju7npJTAdQkhnAafEZS/vmDJGo8U/4iLmhusPVkLwbuDkSqtVeVY+Kd/cPp55N+9Bpc1nyurvZZAgyDZPAA=="
+          length="11016358"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-228-402.delta"
+          sparkle:deltaFrom="228"
+          sparkle:edSignature="2nI9sDr97kLC2MWRtke2u8YPN9/kjUhR3iHTu+olPtizZov7H9ikrK5Xe0kOxxGEv5uC4Bjw22SWpYTS8a9JDQ=="
+          length="17363850"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: A new Clair greets you on its first launch: it offers to import your Spaces, tabs and bookmarks from your old browser, and asks where you want the location bar, before the first window opens.</li>
+      <li>Changed: Hiding and showing the sidebar now uses the system's animation for a collapsing pane, and in a window too narrow for the sidebar beside the page, the sidebar narrows to make room and takes its width back as the window widens.</li>
+      <li>Changed: The new tab page's logo is the same grey as its key caps.</li>
+      <li>Changed: In a small window, a Peek narrows so that the buttons beside it stay inside the window.</li>
+      <li>Changed: The toolbar's buttons are spaced evenly in each group, and a toolbar or a split's pane header too narrow for everything leaves out pinned extensions and reload first, then shortens the site's name, and in a very narrow pane its other buttons, × last, all by what fits.</li>
+      <li>Fixed: When a dialog opens, its default button has the keyboard focus right away, instead of Cancel or another button holding it for a moment first.</li>
+      <li>Fixed: Importing from another browser no longer sometimes makes Clair quit unexpectedly while it adds bookmarks to a profile the import has just created.</li>
+      <li>Fixed: Opening Clair shows the tab you were last on in the Space it opens to, instead of adding a new tab page; a new tab page opens only when that Space has no tabs open.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>387</sparkle:version>
       <sparkle:shortVersionString>0.4.0 (387)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

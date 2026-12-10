@@ -1,3 +1,0 @@
-kind: Fixed
-body: Opening Clair shows the tab you were last on in the Space it opens to, instead of adding a new tab page; a new tab page opens only when that Space has no tabs open.
-time: 2026-12-09T22:22:41.737606-05:00
