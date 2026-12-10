@@ -2084,7 +2084,7 @@ bool ClairBrowserWindow::ShowLaunchPage(const std::string& space) {
   return true;
 }
 
-bool ClairBrowserWindow::ShowSpaceOnLaunchNewTab(const std::string& space) {
+bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // A page the launch opens shows, as in Arc, with no new tab page.
   if (ShowLaunchPage(space)) {
     return false;
@@ -2099,6 +2099,17 @@ bool ClairBrowserWindow::ShowSpaceOnLaunchNewTab(const std::string& space) {
       clair::IsNewTabPageURL(active->GetContents()->GetVisibleURL())) {
     SetShownSpace(space);
     return false;
+  }
+  // A Space with an open tab shows the one last active in it, as switching
+  // to it would.
+  if (space_tabs_ && space_tabs_->is_regular() &&
+      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
+          clair::ClairProfiles::IDOf(browser_->GetProfile())) {
+    if (tabs::TabInterface* target = TabToShowIn(space)) {
+      SetShownSpace(space);
+      ShowTabOfSpace(target);
+      return false;
+    }
   }
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
   return true;
@@ -2287,6 +2298,17 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
       return;
     }
   }
+  tabs::TabInterface* target = TabToShowIn(space);
+  // ClairUI hears of the Space before the tab that shows it.
+  SetShownSpace(space);
+  if (!target) {
+    OpenNewTabPage(/*show_command_bar=*/true);
+    return;
+  }
+  ShowTabOfSpace(target);
+}
+
+tabs::TabInterface* ClairBrowserWindow::TabToShowIn(const std::string& space) {
   // share-tabs-across-windows D3: the tab last active in the Space here,
   // unless another window shows it; else the Space's most recently active row
   // that no window shows, from any window.
@@ -2318,12 +2340,10 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
       }
     }
   }
-  // ClairUI hears of the Space before the tab that shows it.
-  SetShownSpace(space);
-  if (!target) {
-    OpenNewTabPage(/*show_command_bar=*/true);
-    return;
-  }
+  return target;
+}
+
+void ClairBrowserWindow::ShowTabOfSpace(tabs::TabInterface* target) {
   if (RowOf(target) == target) {
     ActivateRow(target);
   } else {

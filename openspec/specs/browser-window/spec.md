@@ -495,11 +495,15 @@ The loading indicator SHALL NOT show for frames loading on their own, same-docum
 - **THEN** the indicator shows straight away
 
 ### Requirement: Windows restored at launch
-With "When opening Clair, restore windows from previous session" (`settings-window`) off, as it is by default and in Arc, Clair SHALL launch with one window, showing the Space last shown, on a new tab page with the command bar open. With it on, Clair SHALL reopen each window that was open, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
+With "When opening Clair, restore windows from previous session" (`settings-window`) off, as it is by default and in Arc, Clair SHALL launch with one window, showing the Space last shown on its tab last active, or, when it has no open tab, on a new tab page with the command bar open. With it on, Clair SHALL reopen each window that was open, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
 
 #### Scenario: Off, two windows
 - **WHEN** the setting is off, and the user quits with one window showing "Work" and, last active, another showing "Travel", and relaunches
-- **THEN** one window opens, showing "Travel" on a new tab page with the command bar open, and "Work" and "Travel" list the tabs they had
+- **THEN** one window opens, showing "Travel" on the tab last active in it, with no new tab page and the command bar closed, and "Work" and "Travel" list the tabs they had
+
+#### Scenario: Off, an empty Space
+- **WHEN** the setting is off, and the user quits with the window showing "Travel", which has no open tab, and relaunches
+- **THEN** one window opens, showing "Travel" on a new tab page with the command bar open
 
 #### Scenario: On, two windows
 - **WHEN** the setting is on, and the user quits with one window showing the tab "Docs" in "Work" and another showing "Maps" in "Travel", and relaunches
@@ -521,10 +525,10 @@ A launch that opens a page, such as a link from another app while Clair isn't ru
 - **THEN** Clair launches showing that page, with "Docs" still listed
 
 ### Requirement: New tab pages aren't restored
-A tab showing the new tab page when Clair quits SHALL NOT come back at the next launch, so the new tab page a launch opens is the only one it adds. A restored window that showed one SHALL show a new tab page in its Space, and a window that held nothing else SHALL NOT come back.
+A tab showing the new tab page when Clair quits SHALL NOT come back at the next launch, so a launch adds no new tab page but the one it may open itself. A restored window that showed one SHALL show a new tab page in its Space, and a window that held nothing else SHALL NOT come back.
 
 #### Scenario: Two launches
-- **WHEN** restoring windows is off, and the user launches Clair, quits without using the new tab page it opened, and launches again
+- **WHEN** restoring windows is off, and the user launches Clair with no tabs, quits without using the new tab page it opened, and launches again
 - **THEN** the Space lists one new tab page, not two
 
 #### Scenario: New tab pages left around
