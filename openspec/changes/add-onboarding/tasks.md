@@ -48,15 +48,15 @@ Tasks 5.1 to 5.3 ran on hosted runners (`quality.yml` on the branch, run 4843884
 ## 6. Integration
 
 - [x] 6.1 Before queueing, fetch `main` and check whether it changed an engine input since the branch was cut; if so, merge `main` and build that engine first. Verify that the PR's engine check passes for the merged key.
-- [ ] 6.2 Push, then run CI and `gh workflow run quality.yml --ref <branch>` on the last push. Verify that both pass, compare the three runtime jobs' durations, and move `OnboardingTests` between groups in `.github/scripts/quality/runtime-test-group.sh` if they differ by more than 5 minutes.
+- [x] 6.2 Push, then run CI and `gh workflow run quality.yml --ref <branch>` on the last push. Verify that both pass, compare the three runtime jobs' durations, and move `OnboardingTests` between groups in `.github/scripts/quality/runtime-test-group.sh` if they differ by more than 5 minutes.
 - [ ] 6.3 Check the whole flow by hand: a new data folder through to the first window with Toolbar and with Sidebar; an import from Arc and from Safari's file; Skip; quitting on each screen; Light and Dark Mode; Reduce Motion; VoiceOver; a French system. Verify that each matches `specs/onboarding/spec.md`, and put screenshots of the three screens in the pull request.
 
 ## 7. Translations
 
 These follow the implementation PR's merge: Crowdin takes translations only for strings whose English it already has.
 
-- [ ] 7.1 Translate "Welcome" and onboarding's other new strings into the 12 shipped languages (`export_languages` in `crowdin.yml`), each in the wording its language's existing translations in the catalog use for the same terms (Skip, Back, Continue, location bar, toolbar, sidebar, Settings). Verify that every new key has a translation in each of the 12 languages, with no placeholder or English left in place.
-- [ ] 7.2 Once the merge's English strings are in the Crowdin project, upload the translations as `docs/native-window.md`'s "Translations made outside Crowdin" says: in a clean worktree of `main`, put them in `native/ClairUI/Localizable.xcstrings`, run `crowdin upload translations -l <Crowdin id> --import-eq-suggestions` for each language (with `--dryrun` first), then `git restore` the catalog. Verify in Crowdin that each new string shows the uploaded translation in all 12 languages, and that `git status` shows the catalog clean.
+- [x] 7.1 Translate "Welcome" and onboarding's other new strings into the 12 shipped languages (`export_languages` in `crowdin.yml`), each in the wording its language's existing translations in the catalog use for the same terms (Skip, Back, Continue, location bar, toolbar, sidebar, Settings). Verify that every new key has a translation in each of the 12 languages, with no placeholder or English left in place.
+- [x] 7.2 Once the merge's English strings are in the Crowdin project, upload the translations as `docs/native-window.md`'s "Translations made outside Crowdin" says: in a clean worktree of `main`, put them in `native/ClairUI/Localizable.xcstrings`, run `crowdin upload translations -l <Crowdin id> --import-eq-suggestions` for each language (with `--dryrun` first), then `git restore` the catalog. Verify in Crowdin that each new string shows the uploaded translation in all 12 languages, and that `git status` shows the catalog clean.
 - [ ] 7.3 Verify that the next `l10n_crowdin` pull request brings the translations into the catalog, and after it merges, by hand with `--first-run`: the welcome round shows 13 words, starting with the system language's. If the pull request leaves them out because they are unapproved, ask the author before approving them in Crowdin.
 
 ## Workflow follow-up
