@@ -110,6 +110,7 @@ Coordinates are in points from the top-left corner of the app's main window
 | Command | Does |
 |---|---|
 | `app <bundle id>` | attach to another app (start it first) |
+| `app-path <path>` | attach to the app at that path, as `probe.sh start` does for the test copy of Clair, since an installed Clair shares its bundle ID |
 | `activate` | bring the app forward; this may switch Spaces |
 | `click x y [mods]` | click, holding `shift`, `cmd`, `opt`, `ctrl` (comma-separated) |
 | `rclick x y`, `hover x y` | right-click, move the pointer |

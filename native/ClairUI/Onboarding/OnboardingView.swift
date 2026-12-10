@@ -82,7 +82,7 @@ struct OnboardingView: View {
             .frame(width: ImportDialog.contentWidth, alignment: .leading)
             .padding(.top, 9)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
       }
     case .locationBar:
       VStack(alignment: .leading, spacing: 0) {

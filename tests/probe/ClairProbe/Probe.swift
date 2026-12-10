@@ -83,6 +83,12 @@ final class Probe: XCTestCase {
     case "app":
       guard !rest.isEmpty else { throw ProbeError.usage("app <bundle id>") }
       app = XCUIApplication(bundleIdentifier: rest)
+    case "app-path":
+      // By its path: with several copies of one app registered, as an
+      // installed Clair beside the test copy, the bundle ID can name the
+      // one that isn't running.
+      guard !rest.isEmpty else { throw ProbeError.usage("app-path <path to .app>") }
+      app = XCUIApplication(url: URL(fileURLWithPath: rest))
     case "activate":
       app.activate()
     case "click":
