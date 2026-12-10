@@ -323,6 +323,22 @@ struct PageHeaderTests {
     #expect(step.hostIsWhole)
   }
 
+  /// A pinned extension the toolbar leaves out is in the Site Control
+  /// Center's grid (`page-toolbar` delta, "Left-out extension").
+  @Test func aLeftOutExtensionIsInTheSiteControlCenter() throws {
+    browser.addTab(title: "Example", url: "https://example.com/")
+    controller.extensionActionsDidChange([
+      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
+    ])
+    let test = header(width: 600)
+    let step = try #require(test.walk(from: 600, to: 300).first { $0["ext:one"] == nil && $0["ext:two"] != nil })
+    test.resize(to: step.width)
+    let center = SiteControlCenterViewController(model: model, actions: controller) {}
+    center.loadView()
+    let content = try #require(center.view as? SiteControlCenterView)
+    #expect(content.grid.tiles.map(\.extensionID).contains("one"))
+  }
+
   /// A pane's header narrowed to nothing (`split-view` delta, "Pane headers
   /// in a narrow pane"): once its host is cut to nothing and hidden, its
   /// buttons go from the host outwards, × last, each whole or not at all;

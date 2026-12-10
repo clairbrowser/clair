@@ -63,8 +63,9 @@ final class PageCardView: NSView {
   var toolbar: NSView? {
     didSet {
       guard toolbar !== oldValue else { return }
-      if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
+      surfaceBelowHeader?.isActive = false
       surfaceBelowHeader = nil
+      if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
       if let toolbar {
         container.addSubview(constrained: toolbar, positioned: .below, relativeTo: toolbarLine)
         NSLayoutConstraint.activate(Self.header(toolbar, in: container))
