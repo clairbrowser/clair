@@ -10,10 +10,13 @@ import AppKit
 /// (show-favorites-drop-zone D3), it has no ×, a fainter border and a faint
 /// white fill, and under the drag a solid border and faded contents, as in
 /// Arc (migrate-sidebar-to-appkit D19).
+///
+/// Laid out by constraints (adopt-idiomatic-appkit-window D6): the title and
+/// the message wrap in the box's width, and the box grows taller than Arc's
+/// when they need more lines, in a longer language or a narrow sidebar.
 final class FavoritesBoxView: ElementView {
   /// The box as drawn, 8 pt below the URL field and 30 pt above the Space
-  /// name's centre, as in Arc. It grows when its title and message need
-  /// more lines than English's, in a longer language or a narrow sidebar.
+  /// name's centre, as in Arc, at least.
   static let minimumHeight: CGFloat = 94
   static let topInset: CGFloat = 8
   static let bottomInset: CGFloat = 11.5
@@ -22,27 +25,6 @@ final class FavoritesBoxView: ElementView {
   static let bottomPadding: CGFloat = 11
   static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
   static let messageFont = NSFont.systemFont(ofSize: 12)
-
-  /// The box's height `width` wide: Arc's, or as tall as its title and
-  /// message need on all their lines.
-  static func height(width: CGFloat) -> CGFloat {
-    let room = max(0, width - 2 * horizontalPadding)
-    let needed =
-      starTop + starSize + titleGap + textHeight(title, font: titleFont, width: room) + messageGap
-      + textHeight(message, font: messageFont, width: room) + bottomPadding
-    return max(minimumHeight, (needed * 2).rounded(.up) / 2)
-  }
-
-  /// The room the box takes in the sidebar `width` wide, with its insets.
-  static func sectionHeight(width: CGFloat) -> CGFloat { topInset + height(width: width) + bottomInset }
-
-  /// The height of `string` wrapped in `width`, as `CentredText` measures it.
-  private static func textHeight(_ string: String, font: NSFont, width: CGFloat) -> CGFloat {
-    let height = NSAttributedString(string: string, attributes: [.font: font]).boundingRect(
-      with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]
-    ).height
-    return (height * 2).rounded(.up) / 2
-  }
   /// How far above the drop zone a drag still counts as over it, as in
   /// Arc, so the zone is targeted the moment it opens
   /// (migrate-sidebar-to-appkit D13).
@@ -89,19 +71,33 @@ final class FavoritesBoxView: ElementView {
   private let contents = ContentsView()
   private let starCircle = CircleView()
   private let star = StarElement()
-  private let titleText = CentredText(
-    FavoritesBoxView.title, font: FavoritesBoxView.titleFont, color: .labelColor, maxWidth: .greatestFiniteMagnitude)
-  private let messageText = CentredText(
-    FavoritesBoxView.message, font: FavoritesBoxView.messageFont, color: .secondaryLabelColor,
-    maxWidth: .greatestFiniteMagnitude)
-  private let dismiss: IconButtonView?
+  private let titleText = FavoritesBoxView.text(FavoritesBoxView.title, font: FavoritesBoxView.titleFont, color: .labelColor)
+  private let messageText = FavoritesBoxView.text(
+    FavoritesBoxView.message, font: FavoritesBoxView.messageFont, color: .secondaryLabelColor)
+  private let dismiss: IconButton?
+
+  /// A centred line of text that wraps in the box, which VoiceOver reads as
+  /// text. It gives way to the box's width rather than widen the sidebar
+  /// (adopt-idiomatic-appkit-window D3), and wraps there in the next pass.
+  private static func text(_ string: String, font: NSFont, color: NSColor) -> NSTextField {
+    let text = NSTextField(wrappingLabelWithString: string)
+    text.font = font
+    text.textColor = color
+    text.alignment = .center
+    text.isSelectable = false
+    text.setAccessibilityIdentifier("")
+    text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    text.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    text.setContentCompressionResistancePriority(.required, for: .vertical)
+    return text
+  }
 
   init(isDropZone: Bool, onDismiss: @escaping () -> Void) {
     self.isDropZone = isDropZone
     if isDropZone {
       dismiss = nil
     } else {
-      let button = IconButtonView(
+      let button = IconButton(
         glyph: .symbol("xmark", size: 9, weight: .bold),
         size: NSSize(width: Self.dismissSize, height: Self.dismissSize))
       button.help = String(
@@ -117,10 +113,49 @@ final class FavoritesBoxView: ElementView {
     fill.cornerCurve = .continuous
     layer?.addSublayer(fill)
     contents.wantsLayer = true
-    for view in [starCircle, star, titleText, messageText] as [NSView] { contents.addSubview(view) }
-    addSubview(contents)
-    addSubview(border)
-    if let dismiss { addSubview(dismiss) }
+    for view in [starCircle, star, titleText, messageText] as [NSView] { contents.addSubview(constrained: view) }
+    addSubview(constrained: contents)
+    addSubview(constrained: border)
+    var constraints: [NSLayoutConstraint] = []
+    for view in [contents, border] as [NSView] {
+      constraints += [
+        view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+        view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ]
+    }
+    for view in [starCircle, star] as [NSView] {
+      constraints += [
+        view.centerXAnchor.constraint(equalTo: centerXAnchor),
+        view.topAnchor.constraint(equalTo: topAnchor, constant: Self.starTop),
+        view.widthAnchor.constraint(equalToConstant: Self.starSize),
+        view.heightAnchor.constraint(equalToConstant: Self.starSize),
+      ]
+    }
+    // As tall as Arc's box, or as its title and message need on all their
+    // lines.
+    let short = heightAnchor.constraint(equalToConstant: Self.minimumHeight)
+    short.priority = .defaultLow
+    constraints += [
+      titleText.topAnchor.constraint(equalTo: star.bottomAnchor, constant: Self.titleGap),
+      messageText.topAnchor.constraint(equalTo: titleText.bottomAnchor, constant: Self.messageGap),
+      heightAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumHeight),
+      bottomAnchor.constraint(greaterThanOrEqualTo: messageText.bottomAnchor, constant: Self.bottomPadding), short,
+    ]
+    for text in [titleText, messageText] {
+      constraints += [
+        text.centerXAnchor.constraint(equalTo: centerXAnchor),
+        text.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Self.horizontalPadding),
+        text.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.horizontalPadding),
+      ]
+    }
+    if let dismiss {
+      addSubview(constrained: dismiss)
+      constraints += [
+        dismiss.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.dismissInset),
+        dismiss.topAnchor.constraint(equalTo: topAnchor, constant: Self.dismissInset),
+      ]
+    }
+    NSLayoutConstraint.activate(constraints)
     updateLook()
   }
 
@@ -129,7 +164,8 @@ final class FavoritesBoxView: ElementView {
   /// The box takes the clicks on it, which do nothing, but for its ×.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard frame.contains(point) else { return nil }
-    return super.hitTest(point) ?? self
+    let hit = super.hitTest(point)
+    return hit === dismiss ? hit : self
   }
 
   override func mouseDown(with event: NSEvent) {}
@@ -159,42 +195,18 @@ final class FavoritesBoxView: ElementView {
 
   // MARK: Layout
 
+  /// The fill in the box's bounds, and the text wrapping in its room, which
+  /// takes another pass when the width changed.
   override func layout() {
+    let room = max(0, bounds.width - 2 * Self.horizontalPadding)
+    for text in [titleText, messageText] where text.preferredMaxLayoutWidth != room {
+      text.preferredMaxLayoutWidth = room
+    }
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.frame = bounds
-    contents.frame = bounds
-    border.frame = bounds
-    let starFrame = NSRect(
-      x: pixel((bounds.width - Self.starSize) / 2), y: Self.starTop, width: Self.starSize, height: Self.starSize)
     CATransaction.commit()
-    starCircle.frame = starFrame
-    star.frame = starFrame
-    let room = max(0, bounds.width - 2 * Self.horizontalPadding)
-    // On as many lines as they need: the box is as tall as they are.
-    let titleSize = titleText.fittingSize(in: room)
-    titleText.frame = NSRect(
-      x: pixel((bounds.width - titleSize.width) / 2), y: starFrame.maxY + Self.titleGap, width: titleSize.width,
-      height: titleSize.height)
-    let messageTop = titleText.frame.maxY + Self.messageGap
-    let messageSize = messageText.fittingSize(in: room, height: bounds.height - messageTop)
-    messageText.frame = NSRect(
-      x: pixel((bounds.width - messageSize.width) / 2), y: messageTop, width: messageSize.width,
-      height: messageSize.height)
-    dismiss?.frame = NSRect(
-      x: bounds.width - Self.dismissInset - Self.dismissSize, y: Self.dismissInset, width: Self.dismissSize,
-      height: Self.dismissSize)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
-
-  override func viewDidChangeBackingProperties() {
-    super.viewDidChangeBackingProperties()
-    needsLayout = true
   }
 
   /// The box's contents, which take no clicks.
@@ -205,40 +217,22 @@ final class FavoritesBoxView: ElementView {
 }
 
 /// The star in its accent circle, which VoiceOver reads as the symbol's
-/// image.
+/// image, with the system's name for it.
 private final class StarElement: ElementView {
-  private let symbol = SymbolView()
+  private let symbol = NSImageView.symbol("star.fill", size: 8, weight: .bold, color: .white)
 
   init() {
     super.init(.image, identifier: "star.fill")
-    symbol.show("star.fill", size: 8, weight: .bold)
-    symbol.color = .white
-    addSubview(symbol)
+    addSubview(constrained: symbol)
+    NSLayoutConstraint.activate([
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor), symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
     // The system's own name for the symbol, with a capital.
-    let name = symbol.image?.accessibilityDescription ?? ""
+    let name = NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil)?.accessibilityDescription ?? ""
     setAccessibilityLabel(name.prefix(1).localizedUppercase + name.dropFirst())
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func layout() {
-    super.layout()
-    symbol.place(in: bounds)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
-
-  /// The symbol's ink, where VoiceOver outlines what's drawn.
-  override func accessibilityFrame() -> NSRect {
-    guard let window, let image = symbol.image else { return .zero }
-    let scale = window.backingScaleFactor
-    let drawn = SymbolView.frame(of: image, in: bounds, scale: scale)
-    let ink = SymbolView.inkBox(of: image, scale: scale)
-    return window.convertToScreen(convert(ink.offsetBy(dx: drawn.minX, dy: drawn.minY), to: nil))
-  }
 }
 
 /// The accent circle behind the star.
