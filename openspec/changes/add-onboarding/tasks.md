@@ -19,7 +19,7 @@ This change touches the engine and `native/ClairHost.h`, so the engine key chang
 - [ ] 2.4 Add `engine/patches/clair/onboarding.patch`, listed in `engine/patches/series`, with the hooks 2.1 recorded: the startup hold, the creation refusal and the Dock reopen (D2, D3). Each hunk only calls the overlay. Verify that the patch check applies the series with no fuzz, and that each hunk meets `chromium-engine`'s "The onboarding hook".
 - [ ] 2.5 Keep an import's Today tabs in Local State when no window group is open and onboarding is unfinished, write them when the first window group opens, check each as `WriteTodayIn` does before keeping or counting it, count the kept ones as imported, skip one already kept, remove one from the list once it's written or found already in its Space, after the member's restored tabs are in place, keep and retry a profile's tabs whose member can't be made, and drop one whose profile or Space is gone (D5). Verify by task 5.3's runtime test.
 - [x] 2.6 Describe the hook, the preference and the two contract calls in `docs/native-window.md` and, for the patch, in `docs/building.md`'s list of Clair's patches if it has one. Verify that the docs name files that exist.
-- [ ] 2.7 Push the branch and start the engine build. Verify that it passes and `chromium-engine-<key>` is published in `clairbrowser/engine`.
+- [x] 2.7 Push the branch and start the engine build. Verify that it passes and `chromium-engine-<key>` is published in `clairbrowser/engine`.
 
 ## 3. The import's steps, shared
 
