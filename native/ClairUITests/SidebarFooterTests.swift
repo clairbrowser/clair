@@ -327,11 +327,186 @@ struct UpdateBannerViewTests {
 
   @Test func theCompleteCardHasWhatsNewOnlyForAReleasedVersion() throws {
     banner.show(.complete(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
     let card = try #require(banner.subviews.first)
     #expect(card.frame.height == 59)
     banner.show(.complete(version: "dev"))
     banner.layoutSubtreeIfNeeded()
     #expect(card.frame.height == 24)
+    #expect(card.frame.maxY == UpdateBannerView.height - UpdateBannerView.inset)
+  }
+
+  /// The cards stand on the slot's pill, 8 pt in from each side, as wide as
+  /// the sidebar leaves them.
+  @Test(arguments: [164, 228, 500] as [CGFloat])
+  func theCardsStandOnTheSlot(width: CGFloat) throws {
+    sidebar.frame.size.width = width
+    banner.frame = sidebar.bounds
+    for shown in [UpdateBanner.waiting(version: "1.2.3"), .complete(version: "1.2.3")] {
+      banner.show(shown)
+      banner.layoutSubtreeIfNeeded()
+      let card = try #require(banner.shownCard)
+      #expect(card.frame.minX == UpdateBannerView.inset)
+      #expect(card.frame.maxX == width - UpdateBannerView.inset)
+      #expect(card.frame.maxY == UpdateBannerView.height - UpdateBannerView.inset)
+    }
+  }
+
+  /// In the narrowest sidebar the pill is 148 pt wide: its title shrinks to
+  /// 85% and is then cut short with an ellipsis, inside its room, rather
+  /// than clipped by the card; in the default sidebar it's whole.
+  @Test func theTitleIsCutWithAnEllipsisInTheNarrowestSidebar() throws {
+    sidebar.frame.size.width = SidebarState.widthRange.lowerBound
+    banner.frame = sidebar.bounds
+    banner.show(.waiting(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
+    let card = try #require(banner.shownCard as? WaitingCardView)
+    #expect(card.frame.width == 148)
+    let title = card.titleText
+    #expect(title.stringValue == WaitingCardView.title)
+    #expect(title.lineBreakMode == .byTruncatingTail)
+    #expect(abs((title.font?.pointSize ?? 0) - 13 * 0.85) < 0.01)
+    // Its text, the label's alignment rectangle, is inside its room.
+    let text = title.alignmentRect(forFrame: title.frame)
+    #expect(text.minX >= WaitingCardView.titleInset)
+    #expect(text.maxX <= card.bounds.width - WaitingCardView.titleInset)
+    // Narrower than its text, so cut short.
+    #expect(title.frame.width < title.intrinsicContentSize.width)
+    #expect(text.width > 0)
+    // On the pill, in the card's bottom row.
+    #expect(abs(title.frame.midY - (card.bounds.height - UpdateBannerView.pillHeight / 2)) <= 0.5)
+
+    sidebar.frame.size.width = SidebarState.defaultWidth
+    banner.frame = sidebar.bounds
+    banner.layoutSubtreeIfNeeded()
+    banner.layoutSubtreeIfNeeded()
+    #expect(title.frame.width >= title.intrinsicContentSize.width)
+    #expect(abs(title.frame.midX - card.bounds.midX) <= 0.5)
+  }
+
+  /// "Update Complete!" keeps clear of its ×, and is cut short before it.
+  @Test func theCompleteTitleKeepsClearOfItsCloseButton() throws {
+    sidebar.frame.size.width = SidebarState.widthRange.lowerBound
+    banner.frame = sidebar.bounds
+    banner.show(.complete(version: "1.2.3"))
+    banner.layoutSubtreeIfNeeded()
+    let card = try #require(banner.shownCard as? CompleteCardView)
+    let close = try #require(card.subviews.first { $0.accessibilityIdentifier() == "clair.updateComplete.close" })
+    #expect(card.titleText.alignmentRect(forFrame: card.titleText.frame).maxX <= close.frame.minX)
+    #expect(close.frame.maxX == card.bounds.width - 2)
+  }
+}
+
+/// The banner's cards laid out by constraints, in a window, at the
+/// narrowest and the widest sidebar (adopt-idiomatic-appkit-window D12).
+@MainActor
+@Suite(.serialized)
+struct UpdateBannerLayoutTests {
+  private static let sizes = [
+    NSSize(width: SidebarState.widthRange.lowerBound, height: UpdateBannerView.height),
+    NSSize(width: SidebarState.widthRange.upperBound, height: UpdateBannerView.height),
+  ]
+
+  /// A banner showing `shown`, with the Reduce Motion the test gives.
+  private func banner(_ shown: UpdateBanner, reducesMotion: Bool = false) -> UpdateBannerView {
+    let banner = UpdateBannerView(actions: nil)
+    banner.reducesMotion = { reducesMotion }
+    banner.show(shown)
+    return banner
+  }
+
+  @Test func theClosedPill() {
+    expectSoundLayout(of: banner(.waiting(version: "1.2.3")), sizes: Self.sizes)
+  }
+
+  @Test func theCompleteCardWithWhatsNew() {
+    expectSoundLayout(of: banner(.complete(version: "1.2.3")), sizes: Self.sizes)
+  }
+
+  @Test func theCompleteCardWithoutWhatsNew() {
+    expectSoundLayout(of: banner(.complete(version: "dev")), sizes: Self.sizes)
+  }
+
+  /// The pointer resting on the pill opens the card, as the hover does, and
+  /// it lays out soundly open, with and without Reduce Motion; its Restart
+  /// and Update shows then. In a window out of sight it opens and closes at
+  /// once, as nothing draws the frames that would end it.
+  @Test(arguments: [false, true])
+  func theOpenCard(reducesMotion: Bool) async throws {
+    let banner = banner(.waiting(version: "1.2.3"), reducesMotion: reducesMotion)
+    let card = try #require(banner.shownCard as? WaitingCardView)
+    card.region.hover.pointerIsOverForTests = { true }
+    expectSoundLayout(of: banner, sizes: Self.sizes)
+    // Open again, in a window that stays for the opening to finish.
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: Self.sizes[1]), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = banner
+    defer { window.contentView = nil }
+    banner.layoutSubtreeIfNeeded()
+    #expect(card.isOpen)
+    let restart = try #require(card.subviews.first { $0.accessibilityIdentifier() == "clair.updateBanner.restart" })
+    let deadline = Date.now + 3
+    while restart.alphaValue < 1 && Date.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+      banner.layoutSubtreeIfNeeded()
+    }
+    #expect(restart.alphaValue == 1 && !restart.isHidden)
+    #expect(card.accessibilityChildren()?.count == 2)
+    #expect(restart.frame.minX == 8 && restart.frame.maxX == card.bounds.width - 8)
+    // Its title on the card's top row, whichever way it got there.
+    let title = reducesMotion ? card.openTitleText : card.titleText
+    #expect(abs(title.frame.midY - UpdateBannerView.pillHeight / 2) <= 0.5)
+    // The pointer leaves: it closes, and the button hides once it has.
+    card.region.hover.pointerIsOverForTests = { false }
+    card.region.hover.update()
+    #expect(!card.isOpen)
+    let closing = Date.now + 3
+    while !restart.isHidden && Date.now < closing {
+      try await Task.sleep(for: .milliseconds(20))
+      banner.layoutSubtreeIfNeeded()
+    }
+    #expect(restart.isHidden)
+  }
+
+  /// A card that leaves its window as it opens loses the pointer: it ends
+  /// closed at once, with nothing left moving and its button hidden.
+  @Test func aCardLeavingItsWindowAsItOpensEndsClosed() throws {
+    let banner = banner(.waiting(version: "1.2.3"))
+    let card = try #require(banner.shownCard as? WaitingCardView)
+    card.region.hover.pointerIsOverForTests = { true }
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: Self.sizes[0]), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = banner
+    banner.layoutSubtreeIfNeeded()
+    #expect(card.isOpen)
+    window.contentView = nil
+    banner.layoutSubtreeIfNeeded()
+    #expect(!card.isOpen)
+    let restart = try #require(card.subviews.first { $0.accessibilityIdentifier() == "clair.updateBanner.restart" })
+    #expect(restart.isHidden && restart.alphaValue == 0)
+  }
+
+  /// A banner replaced while the last one fades out keeps only the new card
+  /// once the swap ends.
+  @Test func aCardReplacedMidSwapLeavesOnlyTheNewOne() async throws {
+    let banner = banner(.waiting(version: "1.2.3"))
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: Self.sizes[1]), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = banner
+    defer { window.contentView = nil }
+    banner.layoutSubtreeIfNeeded()
+    banner.show(.complete(version: "1.2.3"))
+    banner.show(.none)
+    banner.show(.complete(version: "dev"))
+    let deadline = Date.now + 3
+    while banner.subviews.count > 1 && Date.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(banner.subviews.map { $0.accessibilityIdentifier() } == ["clair.updateComplete"])
+    #expect(banner.shownCard === banner.subviews.first)
   }
 }
 
