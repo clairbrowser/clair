@@ -865,7 +865,7 @@ struct PageHeaderTests {
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
     #expect(!model.isSiteControlCenterOpen)
     let sidebarButton = try #require(
-      Self.find("clair.siteControls", in: controller.sidebar.view) as? IconButtonView)
+      Self.find("clair.siteControls", in: controller.sidebar.view) as? IconButton)
     sidebarButton.onClick()
     settle()
     #expect(model.isSiteControlCenterOpen && model.siteControlCenterPlace == .sidebar)

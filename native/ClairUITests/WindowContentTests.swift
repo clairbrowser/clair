@@ -78,10 +78,9 @@ struct WindowContentTests {
 
 /// The window controls' metrics the top row is laid out from.
 struct WindowControlsMetricsTests {
-  @Test func compactTopRowBelowArcsThreshold() {
-    #expect(WindowControlsMetrics.macOS27.hasCompactTopRow(width: 217))
-    #expect(!WindowControlsMetrics.macOS27.hasCompactTopRow(width: 218))
+  @Test func theNarrowestSidebarClearsTheControls() {
     #expect(WindowControlsMetrics.macOS27.narrowestSidebar == 164)
+    #expect(WindowControlsMetrics(centreY: 24, trailingX: 100).narrowestSidebar == 190)
   }
 
   @Test func hideSidebarButtonMakesRoomInANarrowRow() {

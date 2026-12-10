@@ -243,17 +243,16 @@ struct SidebarFooterTests {
   }
 
   /// The downloads button's frame, which Chromium's bubbles may hang from,
-  /// once it's laid out.
-  @Test func reportsTheDownloadsButtonsFrame() throws {
+  /// as it's laid out when asked.
+  @Test func answersTheDownloadsButtonsFrame() throws {
     let other = SidebarFooterView(model: w.model, actions: w.controller)
-    var reported: [AnchorControl: CGRect] = [:]
-    other.onControlFrames = { reported = $0 }
     other.frame = NSRect(x: 0, y: 0, width: 300, height: Metrics.Footer.height)
     window.contentView?.addSubview(other)
     settle()
     let button = try #require(other.subviews.lazy.compactMap { $0.firstSubview(identifier: "clair.downloads") }.first)
-    #expect(reported[.downloads] == button.convert(button.bounds, to: other))
-    #expect(reported[.downloads]?.minX == Metrics.Footer.inset)
+    let frames = other.controlFrames()
+    #expect(frames[.downloads] == button.convert(button.bounds, to: other))
+    #expect(frames[.downloads]?.minX == Metrics.Footer.inset)
   }
 }
 

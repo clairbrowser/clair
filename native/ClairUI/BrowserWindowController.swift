@@ -58,8 +58,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   let secondToolbar: PageHeaderView
   let peekToolbar: PageHeaderView
   private let preferences: SidebarPreferences
-  /// The sidebar's controls, in its root view's coordinates.
-  private(set) var controlFrames: [AnchorControl: CGRect] = [:]
+  /// The sidebar's controls, in its root view's coordinates, as it lays
+  /// them out now (migrate-window-to-appkit D11).
+  var controlFrames: [AnchorControl: CGRect] { sidebar.sidebarView.controlFrames() }
   private var extensionPopup: ExtensionPopupWindow?
   /// The window's dialogs (add-clair-dialogs D1), for every dialog on it.
   private(set) lazy var dialogs = ClairDialogPresenter(window: browserWindow)
@@ -966,8 +967,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   /// The controls' frames, each source's in window coordinates, and where
-  /// the window shows them now: the toolbar's from the focused pane's
-  /// header, asked now (migrate-window-to-appkit D11).
+  /// the window shows them now: the sidebar's and the focused pane's
+  /// header's, asked now (migrate-window-to-appkit D11).
   var anchorResolver: AnchorResolver {
     var controls: [AnchorControl: CGRect] = [:]
     for (control, frame) in controlFrames {
@@ -1258,10 +1259,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if let url = URL(string: "chrome://downloads/") {
       browser?.open(url, disposition: .newForegroundTab)
     }
-  }
-
-  func controlFramesChanged(_ frames: [AnchorControl: CGRect]) {
-    controlFrames = frames
   }
 
   func setToolbarShown(_ shown: Bool) {

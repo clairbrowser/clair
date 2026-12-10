@@ -44,6 +44,33 @@ extension NSView {
       addSubview(view)
     }
   }
+
+  /// Puts the subviews in `order`, back to front, without taking any out of
+  /// the view, which would drop its constraints; one `order` doesn't name
+  /// goes in front.
+  func orderSubviews(_ order: [NSView]) {
+    let ranks = SubviewRanks(order)
+    withExtendedLifetime(ranks) {
+      sortSubviews(
+        { first, second, context in
+          let ranks = Unmanaged<SubviewRanks>.fromOpaque(context!).takeUnretainedValue()
+          let a = ranks.rank(of: first)
+          let b = ranks.rank(of: second)
+          return a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame
+        }, context: Unmanaged.passUnretained(ranks).toOpaque())
+    }
+  }
+}
+
+/// Each subview's place in an order, for `sortSubviews`.
+private final class SubviewRanks {
+  private let ranks: [ObjectIdentifier: Int]
+
+  init(_ order: [NSView]) {
+    ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { (ObjectIdentifier($1), $0) })
+  }
+
+  func rank(of view: NSView) -> Int { ranks[ObjectIdentifier(view)] ?? Int.max }
 }
 
 extension NSTextField {

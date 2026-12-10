@@ -460,7 +460,7 @@ final class SiteControlCenterTileView: NSView {
 
   init(extensionID: String) {
     self.extensionID = extensionID
-    button = ExtensionButtonView(extensionID: extensionID, style: .grid)
+    button = ExtensionButtonView(extensionID: extensionID)
     super.init(frame: .zero)
     badge.isHidden = true
     badge.alphaValue = 0

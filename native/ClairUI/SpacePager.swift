@@ -14,6 +14,9 @@ final class SpacePagerView: NSView {
   /// critically damped spring of 0.08 s is 90% there at 50 ms and settled by
   /// 85 ms.
   static let slideResponse: CGFloat = 0.08
+  /// The least room it needs: the Space's header and the list's slack at
+  /// its end, which the list's scroll view can't be shorter than.
+  static let minimumHeight = Metrics.SpaceHeader.height + Metrics.SpaceHeader.bottomGap + TabListTable.slack
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?

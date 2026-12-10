@@ -79,17 +79,17 @@ enum ExtensionBadgeColors {
 /// bottom-trailing corner, and dimmed while its action is off for the tab
 /// (migrate-sidebar-to-appkit D20). The sidebar's tile, the toolbar's button
 /// and the Site Control Center's tile draw it, the last without the badge.
-/// Without an icon it shows a puzzle piece in the button's grey.
+/// Without an icon it shows a puzzle piece in the button's grey. Its pieces
+/// are placed by constraints around the box, in the middle of the glyph
+/// (adopt-idiomatic-appkit-window D6).
 final class ExtensionGlyphView: NSView, TintedGlyph {
-  private let iconSize: CGFloat
-  private let boxSize: CGFloat
   private let icon = ImageView()
-  private let puzzle = SymbolView()
+  private let puzzle = NSImageView.symbol("puzzlepiece", size: 13)
   private let badge = BadgeView()
   private let showsBadge: Bool
 
   var tint = NSColor.secondaryLabelColor {
-    didSet { puzzle.color = tint }
+    didSet { puzzle.contentTintColor = tint }
   }
   /// Whether its button is pressed, which dims it: each piece on its own, not
   /// as one layer, which looks different where the badge overlaps the icon.
@@ -98,23 +98,23 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
   }
   private var isActionEnabled = true
 
-  /// How far the room the glyph is centred in was laid out from the view's
-  /// corner, before it was put on whole pixels, and its size: what's inside
-  /// it is placed from there, so each piece lands on its own nearest pixel
-  /// (migrate-sidebar-to-appkit D19).
-  var layoutFrame: CGRect? {
-    didSet { if layoutFrame != oldValue { needsLayout = true } }
-  }
-
   init(iconSize: CGFloat, boxSize: CGFloat, showsBadge: Bool = true) {
-    self.iconSize = iconSize
-    self.boxSize = boxSize
     self.showsBadge = showsBadge
     super.init(frame: .zero)
     wantsLayer = true
-    // The body font's size, 13 pt.
-    puzzle.show("puzzlepiece", size: 13)
-    for view in [icon, puzzle, badge] { addSubview(view) }
+    puzzle.contentTintColor = tint
+    let box = NSLayoutGuide()
+    addLayoutGuide(box)
+    for view in [icon, puzzle, badge] as [NSView] { addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      box.centerXAnchor.constraint(equalTo: centerXAnchor), box.centerYAnchor.constraint(equalTo: centerYAnchor),
+      box.widthAnchor.constraint(equalToConstant: boxSize), box.heightAnchor.constraint(equalToConstant: boxSize),
+      icon.centerXAnchor.constraint(equalTo: centerXAnchor), icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+      icon.widthAnchor.constraint(equalToConstant: iconSize), icon.heightAnchor.constraint(equalToConstant: iconSize),
+      puzzle.centerXAnchor.constraint(equalTo: centerXAnchor), puzzle.centerYAnchor.constraint(equalTo: centerYAnchor),
+      badge.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+      badge.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+    ])
   }
 
   @available(*, unavailable)
@@ -133,39 +133,11 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
       foreground: ExtensionBadgeColors.text(action.badgeTextColor, background: action.badgeBackgroundColor))
     isActionEnabled = action.isEnabled
     updateOpacity()
-    needsLayout = true
   }
 
   private func updateOpacity() {
-    let opacity = (isActionEnabled ? 1 : 0.4) * (isPressed ? IconButtonView.pressedOpacity : 1)
+    let opacity = (isActionEnabled ? 1 : 0.4) * (isPressed ? IconButton.pressedOpacity : 1)
     for view in [icon, puzzle, badge] as [NSView] { view.alphaValue = opacity }
-  }
-
-  override func layout() {
-    super.layout()
-    // The box in the middle of the room, and the icon in the middle of the
-    // box, each placed from where the one around it was laid out.
-    let room = layoutFrame ?? bounds
-    let box = CGRect(
-      x: room.minX + (room.width - boxSize) / 2, y: room.minY + (room.height - boxSize) / 2, width: boxSize,
-      height: boxSize)
-    let iconRect = CGRect(
-      x: box.minX + (boxSize - iconSize) / 2, y: box.minY + (boxSize - iconSize) / 2, width: iconSize, height: iconSize)
-    icon.frame = onPixels(iconRect)
-    puzzle.place(in: onPixels(iconRect))
-    let size = badge.size
-    badge.frame = onPixels(
-      CGRect(x: box.maxX - size.width, y: box.maxY - size.height, width: size.width, height: size.height))
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
-
-  override func viewDidChangeBackingProperties() {
-    super.viewDidChangeBackingProperties()
-    needsLayout = true
   }
 
   /// An image drawn at the size it's given, scaled smoothly.
@@ -198,12 +170,13 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     }
   }
 
-  /// The badge: its text in a capsule, 3 pt each side of it.
+  /// The badge: its text in a capsule, 3 pt each side of it, and nothing
+  /// without text.
   private final class BadgeView: NSView {
     static let font = NSFont.systemFont(ofSize: 8)
     static let padding: CGFloat = 3
 
-    private let label = TextLabel(font: BadgeView.font, color: .black)
+    private let label = NSTextField.label(font: BadgeView.font, color: .black, isElement: false)
     private var background = NSColor.white
 
     override init(frame: NSRect) {
@@ -211,7 +184,14 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
       wantsLayer = true
       // Continuous, as the window's other capsules.
       layer?.cornerCurve = .continuous
-      addSubview(label)
+      // The badge's text is whole: it's a few characters at most.
+      label.setContentCompressionResistancePriority(.control, for: .horizontal)
+      addSubview(constrained: label)
+      NSLayoutConstraint.activate([
+        label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
+        label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
+        label.topAnchor.constraint(equalTo: topAnchor), label.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
     }
 
     @available(*, unavailable)
@@ -220,25 +200,16 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// Its size: nothing without text.
-    var size: CGSize {
-      guard !label.stringValue.isEmpty else { return .zero }
-      let text = label.intrinsicContentSize
-      return CGSize(width: text.width + 2 * Self.padding, height: text.height)
-    }
-
     func show(text: String, background: NSColor, foreground: NSColor) {
       label.stringValue = text
       label.textColor = foreground
       self.background = background
       isHidden = text.isEmpty
       updateColors()
-      needsLayout = true
     }
 
     override func layout() {
       super.layout()
-      label.frame = CGRect(x: Self.padding, y: 0, width: max(0, bounds.width - 2 * Self.padding), height: bounds.height)
       layer?.cornerRadius = bounds.height / 2
     }
 
@@ -253,28 +224,18 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
   }
 }
 
-/// A pinned extension's button (migrate-sidebar-to-appkit D20): in the
-/// sidebar, a tile with the URL field's fill, darker under the pointer, which
-/// shares the row with the others. In the Site Control Center, any
-/// extension's 48 × 32 pt tile, without its badge's text, whose fill darkens
-/// with the pointer over the tile's view, badge included
-/// (migrate-window-to-appkit D5). A left click does nothing while the action
-/// is off for the tab, but its highlight and menu still work. A right click
-/// or a Control-click opens the extension's menu. The page header's is
-/// `ToolbarExtensionButton`.
+/// Any extension's tile in the Site Control Center (migrate-sidebar-to-appkit
+/// D20): 48 × 32 pt, without its badge's text, whose fill darkens with the
+/// pointer over the tile's view, badge included (migrate-window-to-appkit
+/// D5). A left click does nothing while the action is off for the tab, but
+/// its highlight and menu still work. A right click or a Control-click opens
+/// the extension's menu. The sidebar's is `PinnedExtensionTile`, the page
+/// header's `ToolbarExtensionButton`.
 final class ExtensionButtonView: IconButtonView {
-  enum Style {
-    /// The sidebar's tile.
-    case tile
-    /// The Site Control Center's tile.
-    case grid
-  }
-
   /// The tile's corners.
   static let tileCornerRadius: CGFloat = 8
 
   let extensionID: String
-  private let style: Style
   private let glyphView: ExtensionGlyphView
   private let tileFill = FadingFillView(cornerRadius: ExtensionButtonView.tileCornerRadius)
   /// The extension's menu.
@@ -282,26 +243,18 @@ final class ExtensionButtonView: IconButtonView {
   /// Runs the action.
   var run: () -> Void = {}
   private var isActionEnabled = true
-  private var badgeText = ""
   /// Whether the pointer is over the grid's tile's view, which darkens its
   /// fill.
   private var isFieldHovered = false
 
-  init(extensionID: String, style: Style) {
+  init(extensionID: String) {
     self.extensionID = extensionID
-    self.style = style
-    let size: NSSize
-    switch style {
-    case .tile:
-      glyphView = ExtensionGlyphView(iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.tileHeight)
-      size = NSSize(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight)
-    case .grid:
-      // The icon alone, in an 18 pt box in the middle of the tile.
-      glyphView = ExtensionGlyphView(
-        iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
-      size = NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight)
-    }
-    super.init(glyph: .view(TileContent(fill: tileFill, glyph: glyphView)), size: size)
+    // The icon alone, in an 18 pt box in the middle of the tile.
+    glyphView = ExtensionGlyphView(
+      iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
+    super.init(
+      glyph: .view(ExtensionTileContent(fill: tileFill, glyph: glyphView)),
+      size: NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight))
     // While pressed, the fill and the icon each dim on their own, not as one
     // layer.
     hasHoverBackground = false
@@ -311,35 +264,17 @@ final class ExtensionButtonView: IconButtonView {
       guard let self, self.isActionEnabled else { return }
       self.run()
     }
-    if style == .grid {
-      // A puzzle piece in the label's colour, whether or not the window is
-      // key, which nothing tells the popover.
-      foreground = .labelColor
-      setAccessibilityIdentifier("clair.siteControlsExtension")
-    } else {
-      setAccessibilityIdentifier("clair.extensionAction")
-    }
+    // A puzzle piece in the label's colour, whether or not the window is
+    // key, which nothing tells the popover.
+    foreground = .labelColor
+    setAccessibilityIdentifier("clair.siteControlsExtension")
   }
 
   /// Shows the action as it is for the tab.
   func show(_ action: any ClairExtensionAction) {
     isActionEnabled = action.isEnabled
-    badgeText = action.badgeText
     help = action.title
     glyphView.show(action)
-  }
-
-  /// Where the tile was laid out before it was put on whole pixels: what's in
-  /// it is placed from there, so each piece lands on its own nearest pixel
-  /// (migrate-sidebar-to-appkit D19).
-  var layoutFrame: CGRect? {
-    get { glyphView.layoutFrame }
-    set { glyphView.layoutFrame = newValue }
-  }
-
-  override func hoverChanged(_ isHovered: Bool) {
-    super.hoverChanged(isHovered)
-    if style == .tile { updateTileFill(animated: true) }
   }
 
   /// Darkens the grid's tile's fill, or lightens it again, for the pointer
@@ -358,32 +293,7 @@ final class ExtensionButtonView: IconButtonView {
   }
 
   private func updateTileFill(animated: Bool) {
-    tileFill.show(SidebarFill.fieldColor(hovered: style == .grid ? isFieldHovered : hover.isHovered), animated: animated)
-  }
-
-  /// The tile: its fill, under the glyph.
-  private final class TileContent: NSView, TintedGlyph {
-    private let glyph: ExtensionGlyphView
-
-    var tint: NSColor {
-      get { glyph.tint }
-      set { glyph.tint = newValue }
-    }
-
-    init(fill: FadingFillView, glyph: ExtensionGlyphView) {
-      self.glyph = glyph
-      super.init(frame: .zero)
-      for view in [fill, glyph] {
-        view.autoresizingMask = [.width, .height]
-        addSubview(view)
-      }
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    tileFill.show(SidebarFill.fieldColor(hovered: isFieldHovered), animated: animated)
   }
 
   // MARK: The menu
@@ -404,20 +314,128 @@ final class ExtensionButtonView: IconButtonView {
 
   // MARK: Accessibility
 
-  /// The Site Control Center's tile's ring follows its rounded corners.
+  /// The tile's ring follows its rounded corners.
   override func drawFocusRingMask() {
-    guard style == .grid else { return super.drawFocusRingMask() }
     NSBezierPath(roundedRect: bounds, xRadius: Self.tileCornerRadius, yRadius: Self.tileCornerRadius).fill()
   }
 
-  /// Whether the Site Control Center's tile has the keyboard, which VoiceOver
-  /// and XCUITest read (migrate-window-to-appkit D5).
-  override func isAccessibilityFocused() -> Bool {
-    style == .grid ? window?.firstResponder === self : super.isAccessibilityFocused()
+  /// Whether the tile has the keyboard, which VoiceOver and XCUITest read
+  /// (migrate-window-to-appkit D5).
+  override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
+
+  /// No value: the tile doesn't show the badge's text.
+  override func accessibilityValue() -> Any? { nil }
+}
+
+/// A tile's fill, under its glyph, each filling the tile.
+private final class ExtensionTileContent: NSView, TintedGlyph {
+  private let glyph: ExtensionGlyphView
+
+  var tint: NSColor {
+    get { glyph.tint }
+    set { glyph.tint = newValue }
   }
 
-  /// The badge's text, which the Site Control Center's tile doesn't show.
-  override func accessibilityValue() -> Any? { style == .grid ? nil : badgeText }
+  init(fill: FadingFillView, glyph: ExtensionGlyphView) {
+    self.glyph = glyph
+    super.init(frame: .zero)
+    for view in [fill, glyph] {
+      addSubview(constrained: view)
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+        view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
+    }
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// A pinned extension's tile in the sidebar (migrate-sidebar-to-appkit D20):
+/// the URL field's fill, darker under the pointer, under the extension's
+/// icon and badge, sharing its row with the others; on `IconButton`
+/// (adopt-idiomatic-appkit-window D8), as wide as its grid's column. A left
+/// click does nothing while the action is off for the tab, but its highlight
+/// and menu still work. A right click or a Control-click opens the
+/// extension's menu.
+final class PinnedExtensionTile: IconButton {
+  let extensionID: String
+  private let glyphView = ExtensionGlyphView(
+    iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.tileHeight)
+  private let tileFill = FadingFillView(cornerRadius: ExtensionButtonView.tileCornerRadius)
+  /// The extension's menu.
+  var contextMenu: () -> NSMenu? = { nil }
+  /// Runs the action.
+  var run: () -> Void = {}
+  private var isActionEnabled = true
+  private var badgeText = ""
+
+  init(extensionID: String) {
+    self.extensionID = extensionID
+    super.init(
+      glyph: .view(ExtensionTileContent(fill: tileFill, glyph: glyphView)),
+      size: NSSize(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight))
+    // The tile is as wide as its column: the grid makes the columns as wide
+    // as each other. A column count from a wider sidebar, until the next
+    // layout counts again, squeezes the tiles rather than widen the sidebar
+    // (adopt-idiomatic-appkit-window D3).
+    setContentHuggingPriority(.init(1), for: .horizontal)
+    setContentCompressionResistancePriority(.sidebarWidth - 10, for: .horizontal)
+    // While pressed, the fill and the icon each dim on their own, not as one
+    // layer.
+    hasHoverBackground = false
+    dimsWhenPressed = false
+    cornerRadius = ExtensionButtonView.tileCornerRadius
+    updateTileFill(animated: false)
+    onClick = { [weak self] in
+      guard let self, self.isActionEnabled else { return }
+      self.run()
+    }
+    setAccessibilityIdentifier("clair.extensionAction")
+  }
+
+  /// Shows the action as it is for the tab.
+  func show(_ action: any ClairExtensionAction) {
+    isActionEnabled = action.isEnabled
+    badgeText = action.badgeText
+    help = action.title
+    glyphView.show(action)
+  }
+
+  override func hoverChanged(_ isHovered: Bool) {
+    super.hoverChanged(isHovered)
+    updateTileFill(animated: true)
+  }
+
+  override func pressChanged() {
+    tileFill.alphaValue = isPressed ? IconButton.pressedOpacity : 1
+    glyphView.isPressed = isPressed
+  }
+
+  private func updateTileFill(animated: Bool) {
+    tileFill.show(SidebarFill.fieldColor(hovered: hover.isHovered), animated: animated)
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
+
+  override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) {
+      if let menu = contextMenu() { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+    } else {
+      super.mouseDown(with: event)
+    }
+  }
+
+  /// A middle click does nothing, rather than reach what's behind.
+  override func otherMouseDown(with event: NSEvent) {}
+  override func otherMouseUp(with event: NSEvent) {}
+
+  /// The badge's text.
+  override func accessibilityValue() -> Any? { badgeText }
 }
 
 /// A pinned extension's button in a page header (add-page-toolbar D4): an
@@ -478,20 +496,45 @@ final class ToolbarExtensionButton: IconButton {
 /// then as few columns as those rows allow, a shorter last row staying at the
 /// leading edge with tiles of the same width (arc-site-control-center design
 /// D1).
+///
+/// A grid view (adopt-idiomatic-appkit-window D6, rule 1): it doesn't wrap,
+/// so `layout()` takes the column count from `PinnedExtensionsGrid` for its
+/// width, before its views are laid out, and builds the rows again only when
+/// the count or the tiles change, which settles in one more pass.
 final class PinnedExtensionsView: NSView {
   /// Runs an action from its tile.
   var run: (String) -> Void = { _ in }
   /// An extension's menu.
   var contextMenu: (String) -> NSMenu? = { _ in nil }
-  /// Runs once the tiles have their frames, which the anchors for
-  /// Chromium's bubbles read.
-  var onLayout: () -> Void = {}
   /// Whether the window is key, which dims a puzzle piece.
   var isWindowKey = true {
     didSet { for tile in tiles { tile.isWindowKey = isWindowKey } }
   }
 
-  private(set) var tiles: [ExtensionButtonView] = []
+  private(set) var tiles: [PinnedExtensionTile] = []
+  private let grid = NSGridView()
+  /// The column count and the tiles the grid's rows were built for.
+  private var built: (columns: Int, tiles: [ObjectIdentifier])?
+  /// How many times the rows were built, for tests.
+  private(set) var builds = 0
+  /// What makes each tile as wide as the first, for the rows built.
+  private var equalWidths: [NSLayoutConstraint] = []
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    grid.rowSpacing = PinnedExtensionsGrid.spacing
+    grid.columnSpacing = PinnedExtensionsGrid.spacing
+    grid.xPlacement = .fill
+    grid.yPlacement = .fill
+    addSubview(constrained: grid)
+    NSLayoutConstraint.activate([
+      grid.leadingAnchor.constraint(equalTo: leadingAnchor), grid.trailingAnchor.constraint(equalTo: trailingAnchor),
+      grid.topAnchor.constraint(equalTo: topAnchor), grid.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override var isFlipped: Bool { true }
 
@@ -500,52 +543,59 @@ final class PinnedExtensionsView: NSView {
     PinnedExtensionsGrid(count: count, width: width).height
   }
 
+  /// Between the tiles is the sidebar's empty room, which moves the window.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit === self || hit === grid ? nil : hit
+  }
+
   /// Shows the pinned actions, keeping each one's tile.
   func show(_ actions: [any ClairExtensionAction]) {
-    var kept: [String: ExtensionButtonView] = [:]
+    var kept: [String: PinnedExtensionTile] = [:]
     for tile in tiles { kept[tile.extensionID] = tile }
-    var shown: [ExtensionButtonView] = []
+    var shown: [PinnedExtensionTile] = []
     for action in actions {
       let id = action.extensionID
-      let tile = kept.removeValue(forKey: id) ?? ExtensionButtonView(extensionID: id, style: .tile)
+      let tile = kept.removeValue(forKey: id) ?? PinnedExtensionTile(extensionID: id)
       tile.isWindowKey = isWindowKey
       tile.run = { [weak self] in self?.run(id) }
       tile.contextMenu = { [weak self] in self?.contextMenu(id) }
       tile.show(action)
       shown.append(tile)
     }
-    for tile in kept.values { tile.removeFromSuperview() }
-    // In order, which is also VoiceOver's, and only when that changed: a
-    // tile taken out of its window, even for a moment, loses the press it's
-    // tracking, as when the window becomes key on the press that clicks it.
-    if shown.map(ObjectIdentifier.init) != subviews.map(ObjectIdentifier.init) {
-      for tile in shown where tile.superview != nil { tile.removeFromSuperview() }
-      for tile in shown { addSubview(tile) }
-    }
     tiles = shown
-    needsLayout = true
+    // Rebuilt in the next layout only if the tiles changed: a tile taken out
+    // of its window, even for a moment, loses the press it's tracking, as
+    // when the window becomes key on the press that clicks it.
+    if built?.tiles != shown.map(ObjectIdentifier.init) { needsLayout = true }
   }
 
   override func layout() {
-    super.layout()
-    let grid = PinnedExtensionsGrid(count: tiles.count, width: bounds.width)
-    for (index, tile) in tiles.enumerated() {
-      let column = CGFloat(index % grid.columns)
-      let row = CGFloat(index / grid.columns)
-      let laidOut = CGRect(
-        x: column * (grid.tileWidth + PinnedExtensionsGrid.spacing),
-        y: row * (PinnedExtensionsGrid.tileHeight + PinnedExtensionsGrid.spacing), width: grid.tileWidth,
-        height: PinnedExtensionsGrid.tileHeight)
-      let frame = onPixels(laidOut)
-      tile.buttonSize = frame.size
-      tile.frame = frame
-      tile.layoutFrame = laidOut.offsetBy(dx: -frame.minX, dy: -frame.minY)
+    let columns = PinnedExtensionsGrid(count: tiles.count, width: bounds.width).columns
+    let ids = tiles.map(ObjectIdentifier.init)
+    if built?.columns != columns || built?.tiles != ids {
+      build(columns: columns)
+      built = (columns, ids)
     }
-    onLayout()
+    super.layout()
   }
 
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
+  /// Puts the tiles in rows of `columns`, in order, which is also VoiceOver's,
+  /// each as wide as the first.
+  private func build(columns: Int) {
+    builds += 1
+    NSLayoutConstraint.deactivate(equalWidths)
+    while grid.numberOfRows > 0 { grid.removeRow(at: 0) }
+    while grid.numberOfColumns > 0 { grid.removeColumn(at: 0) }
+    for tile in tiles where tile.superview != nil && tile.superview !== grid { tile.removeFromSuperview() }
+    guard columns > 0 else { return }
+    for start in stride(from: 0, to: tiles.count, by: columns) {
+      let row = Array(tiles[start..<min(start + columns, tiles.count)])
+      grid.addRow(with: row + Array(repeating: NSGridCell.emptyContentView, count: columns - row.count))
+    }
+    if let first = tiles.first {
+      equalWidths = tiles.dropFirst().map { $0.widthAnchor.constraint(equalTo: first.widthAnchor) }
+      NSLayoutConstraint.activate(equalWidths)
+    }
   }
 }

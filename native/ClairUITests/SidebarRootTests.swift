@@ -52,8 +52,15 @@ struct SidebarRootTests {
 
   /// The Space's header and list: the section between the top and the
   /// footer.
-  private var pager: NSView? { sidebar.subviews.first { $0 is SpacePagerView } }
-  private var footer: NSView? { sidebar.subviews.first { $0 is SidebarFooterView } }
+  private var pager: NSView? { first(SpacePagerView.self) }
+  private var footer: NSView? { first(SidebarFooterView.self) }
+
+  private func first<View: NSView>(_ type: View.Type, in view: NSView? = nil) -> View? {
+    for child in (view ?? sidebar).subviews {
+      if let found = child as? View ?? first(type, in: child) { return found }
+    }
+    return nil
+  }
 
   private func frame(of view: NSView?) -> CGRect? {
     view.map { $0.convert($0.bounds, to: sidebar) }

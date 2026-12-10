@@ -522,15 +522,9 @@ struct WindowControlsMetrics: Equatable {
   /// Where the top row's first button may start. 81 on macOS 27.
   var topRowLeading: CGFloat { trailingX + Self.topRowGap }
 
-  /// Below this sidebar width the top row is compact, as in Arc: back,
-  /// forward and a menu holding reload and Hide Sidebar. 218 on macOS 27.
-  var compactBelow: CGFloat { topRowLeading + 137 }
-
   /// The narrowest sidebar, where the compact row's back button (90 pt from
   /// the trailing edge) starts at the zoom button's edge. 164 on macOS 27.
   var narrowestSidebar: CGFloat { max(SidebarState.widthRange.lowerBound, trailingX + 90) }
-
-  func hasCompactTopRow(width: CGFloat) -> Bool { width < compactBelow }
 
   /// Whether `other` differs by half a point or more.
   func differs(from other: WindowControlsMetrics) -> Bool {

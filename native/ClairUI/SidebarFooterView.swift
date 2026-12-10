@@ -34,9 +34,6 @@ final class SidebarFooterView: NSView {
   /// The downloads list, while it shows.
   var popover: NSPopover? { anchor.popover }
 
-  /// The controls' frames changed, in the footer's coordinates.
-  var onControlFrames: ([AnchorControl: CGRect]) -> Void = { _ in }
-
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
@@ -65,7 +62,6 @@ final class SidebarFooterView: NSView {
 
     // The button and its anchor are one place in the row, in the order
     // VoiceOver reads them.
-    downloadsSlot.onLayout = { [weak self] in self?.reportFrames() }
     downloadsSlot.addSubview(constrained: downloads)
     downloadsSlot.addSubview(constrained: anchor)
     for view in [downloads, anchor] {
@@ -188,10 +184,10 @@ final class SidebarFooterView: NSView {
     CATransaction.commit()
   }
 
-  /// Tells the sidebar where the downloads button is, once the row has laid
-  /// it out: the row lays its views out after the footer's own `layout()`.
-  private func reportFrames() {
-    onControlFrames([.downloads: downloads.convert(downloads.bounds, to: self)])
+  /// Where the downloads button is, in the footer's coordinates, for the
+  /// popups that hang from it; the window asks when it needs one.
+  func controlFrames() -> [AnchorControl: CGRect] {
+    [.downloads: downloads.convert(downloads.bounds, to: self)]
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -216,15 +212,8 @@ final class SidebarFooterView: NSView {
 }
 
 /// The downloads button's place in the footer's row, with the popover's
-/// anchor over the button. It says when it has laid them out.
-private final class DownloadsSlot: NSView {
-  var onLayout: () -> Void = {}
-
-  override func layout() {
-    super.layout()
-    onLayout()
-  }
-}
+/// anchor over the button.
+private final class DownloadsSlot: NSView {}
 
 /// The downloads button, 32 pt as in Arc's footer, with the running
 /// downloads' progress on the glyph's circle and a dot for unseen downloads.

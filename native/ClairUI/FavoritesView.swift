@@ -73,10 +73,6 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
-  /// How far down the section starts.
-  var top: CGFloat = 0 {
-    didSet { if top != oldValue { needsLayout = true } }
-  }
   private(set) var section: Section = .none
 
   private let grid = ElementView(.group, identifier: "clair.favorites")
@@ -151,7 +147,13 @@ final class FavoritesView: NSView, NSDraggingSource {
       box = nil
     }
     box?.isWindowKey = model.isWindowKey
+    invalidateIntrinsicContentSize()
     needsLayout = true
+  }
+
+  /// The room it takes in the sidebar's column.
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: NSView.noIntrinsicMetric, height: section.stackHeight(width: bounds.width))
   }
 
   private func showBox(isDropZone: Bool) {
@@ -252,7 +254,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     if case .grid(let count, let slot) = section {
       let room = slot.map { min($0, count) }
       let layout = FavoritesLayout(count: count + (room == nil ? 0 : 1), width: width)
-      grid.frame = NSRect(x: 0, y: top, width: width, height: layout.height)
+      grid.frame = NSRect(x: 0, y: 0, width: width, height: layout.height)
       let progress = roomSpring.value
       for (index, tile) in tiles.enumerated() {
         let target = layout.frame(of: room.map { index >= $0 ? index + 1 : index } ?? index)
@@ -268,12 +270,15 @@ final class FavoritesView: NSView, NSDraggingSource {
       }
     }
     box?.frame = NSRect(
-      x: FavoritesLayout.inset, y: top + FavoritesBoxView.topInset, width: max(0, width - 2 * FavoritesLayout.inset),
+      x: FavoritesLayout.inset, y: FavoritesBoxView.topInset, width: max(0, width - 2 * FavoritesLayout.inset),
       height: FavoritesBoxView.height(width: max(0, width - 2 * FavoritesLayout.inset)))
   }
 
   override func setFrameSize(_ newSize: NSSize) {
+    let widthChanged = newSize.width != frame.width
     super.setFrameSize(newSize)
+    // The box's height follows its width.
+    if widthChanged { invalidateIntrinsicContentSize() }
     needsLayout = true
   }
 
@@ -316,8 +321,8 @@ final class FavoritesView: NSView, NSDraggingSource {
           .offsetBy(dx: box.frame.minX, dy: box.frame.minY)
         if area.contains(point) { return .box }
       }
-      let end =
-        isOpen ? top + FavoritesBoxView.topInset - FavoritesBoxView.dropZoneOvershoot : top + Self.openerGap
+      // Above the view too, where its opener reaches up over the top.
+      let end = isOpen ? FavoritesBoxView.topInset - FavoritesBoxView.dropZoneOvershoot : Self.openerGap
       return point.y < end ? .opener : nil
     case .none:
       return nil
@@ -500,6 +505,48 @@ final class FavoritesView: NSView, NSDraggingSource {
   func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
     SidebarDragItem.endDrag()
     for tile in tiles { tile.updateHover() }
+  }
+}
+
+/// Where a drag above the Space header opens the favorites' drop zone, as in
+/// Arc (show-favorites-drop-zone D1): over the sidebar's top, down to the
+/// favorites' bottom, and past the closed zone's room to the Space header.
+/// It takes only drags, which the favorites handle as their own, and lets
+/// every click through.
+final class FavoritesOpenerView: NSView {
+  private weak var favorites: FavoritesView?
+
+  init(favorites: FavoritesView) {
+    self.favorites = favorites
+    super.init(frame: .zero)
+    registerForDraggedTypes([SidebarDragItem.pasteboardType])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func isAccessibilityElement() -> Bool { false }
+
+  override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    favorites?.draggingEntered(sender) ?? []
+  }
+
+  override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    favorites?.draggingUpdated(sender) ?? []
+  }
+
+  override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+    favorites?.draggingExited(sender)
+  }
+
+  override func draggingEnded(_ sender: any NSDraggingInfo) {
+    favorites?.draggingEnded(sender)
+  }
+
+  override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+    favorites?.performDragOperation(sender) ?? false
   }
 }
 

@@ -95,8 +95,16 @@ class IconButton: NSButton {
   /// Whether the button is drawn pressed: while the press that began on it
   /// is over it, or its menu is open.
   private(set) var isPressed = false {
-    didSet { if isPressed != oldValue { updateLook() } }
+    didSet {
+      guard isPressed != oldValue else { return }
+      updateLook()
+      pressChanged()
+    }
   }
+
+  /// Called as the button is drawn pressed or not, for a subclass that dims
+  /// its parts on their own (`dimsWhenPressed` false).
+  func pressChanged() {}
 
   init(glyph: Glyph, size: NSSize) {
     self.glyph = glyph

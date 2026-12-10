@@ -11,6 +11,11 @@ import ClairHost
 /// over the key window's sidebar, copy and site-controls buttons at its
 /// trailing end, which fade in. A click on the text opens the command bar on
 /// the current URL. Arc's flat fill darkens under the pointer (design D18).
+///
+/// One row (adopt-idiomatic-appkit-window D6) whose text takes the room the
+/// rest leave and truncates; it reads the model in `updateConstraints()`
+/// and `layout()` (D9), and the buttons' fade, an animation, is an effect of
+/// the model and the sidebar's hover.
 final class URLFieldView: NSView {
   static let height: CGFloat = 36
   static let cornerRadius: CGFloat = 10
@@ -78,22 +83,21 @@ final class URLFieldView: NSView {
   /// Whether the pointer is over the sidebar, which shows the buttons while
   /// the window is key.
   var isSidebarHovered = false {
-    didSet { if isSidebarHovered != oldValue { update() } }
+    didSet { if isSidebarHovered != oldValue { buttonsEffect?.start() } }
   }
-  /// The controls' frames changed, in the field's coordinates: the
-  /// indicators' and where the Site Control Center hangs.
-  var onControlFrames: ([AnchorControl: CGRect]) -> Void = { _ in }
 
   private let fill = FadingFillView(cornerRadius: URLFieldView.cornerRadius)
+  private let row = NSStackView()
   private let notSecureMark = NotSecureMark(text: URLFieldView.notSecure)
   private let magnifier = MagnifierElement()
-  private let text = ElementView(.button, identifier: "clair.urlField")
-  private let label = TextLabel(font: .systemFont(ofSize: 13), color: .labelColor)
-  private var indicators: [(TabIndicators, IconButtonView)] = []
-  private let copy = IconButtonView(
+  private let text = TextElement(.button, identifier: "clair.urlField")
+  private let label = NSTextField.label(font: .systemFont(ofSize: 13), isElement: false)
+  private var labelLeading: NSLayoutConstraint!
+  private var indicators: [(TabIndicators, IconButton)] = []
+  private let copy = IconButton(
     glyph: .symbol("link", size: URLFieldView.linkGlyphSize, weight: .medium),
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
-  private let siteControls = IconButtonView(
+  private let siteControls = IconButton(
     glyph: .symbol("slider.horizontal.2.square", size: URLFieldView.siteControlsGlyphSize, weight: .regular),
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
   /// Where the Site Control Center hangs, below the field, where the
@@ -104,17 +108,13 @@ final class URLFieldView: NSView {
   /// (migrate-window-to-appkit D12).
   private let anchor: PopoverAnchorView
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  /// Fades the buttons in and out as the sidebar's hover, the window's key
+  /// state and the page change.
+  private var buttonsEffect: ModelEffect?
 
   /// What the field last showed.
   private var display: String?
-  private var showsNotSecure = false
-  private var shownIndicators: TabIndicators = []
-  /// Whether the tab has any indicator, also one the field doesn't draw,
-  /// such as a blocked permission: the trailing room is the buttons' then.
-  private var hasIndicators = false
-  /// Whether the buttons show, whichever of them applies.
-  private var showsButtons = false
+  /// Whether the buttons show, as they last faded.
   private var showsCopy = false
   private var showsSiteControls = false
   /// Whether a press that began on the text may still open the command bar.
@@ -134,7 +134,6 @@ final class URLFieldView: NSView {
       closed: { [weak model] in model?.isSiteControlCenterOpen = false })
     super.init(frame: .zero)
     wantsLayer = true
-    label.setAccessibilityElement(false)
     text.onAccessibilityPress = { [weak actions] in actions?.editURL() }
     text.addSubview(label)
     copy.help = Self.copyURL
@@ -157,8 +156,42 @@ final class URLFieldView: NSView {
       button.alphaValue = 0
       button.isHidden = true
     }
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.spacing = 0
+    row.detachesHiddenViews = true
+    // The text takes the room the rest leave, and is cut short first.
+    text.setContentHuggingPriority(.init(1), for: .horizontal)
+    text.setContentCompressionResistancePriority(.init(1), for: .horizontal)
     // In the order VoiceOver reads them.
-    for view in [fill, notSecureMark, magnifier, text, copy, siteControls, anchor] { addSubview(view) }
+    for view in [notSecureMark, magnifier, text, copy, siteControls] { row.addArrangedSubview(view) }
+    addSubview(constrained: fill)
+    addSubview(constrained: row)
+    addSubview(constrained: anchor)
+    labelLeading = label.leadingAnchor.constraint(equalTo: text.leadingAnchor, constant: Self.textLeading)
+    // Every indicator and both buttons in the narrowest sidebar make the row
+    // longer than the field: its end gives way, past the field's edge, before
+    // the controls or the sidebar's chosen width, which it would otherwise
+    // widen (adopt-idiomatic-appkit-window D3).
+    let rowEnd = row.trailingAnchor.constraint(equalTo: trailingAnchor)
+    rowEnd.priority = .sidebarWidth - 10
+    NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor), rowEnd,
+      row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      // The text and the magnifier's room are the field's height, which the
+      // command bar opens from.
+      text.heightAnchor.constraint(equalTo: heightAnchor), magnifier.heightAnchor.constraint(equalTo: heightAnchor),
+      labelLeading, label.trailingAnchor.constraint(lessThanOrEqualTo: text.trailingAnchor),
+      label.centerYAnchor.constraint(equalTo: text.centerYAnchor),
+      // The anchor stays where the site-controls button shows on hover,
+      // whether or not it shows now.
+      anchor.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.trailingWithButtons),
+      anchor.centerYAnchor.constraint(equalTo: centerYAnchor),
+      anchor.widthAnchor.constraint(equalToConstant: Self.buttonSize),
+      anchor.heightAnchor.constraint(equalToConstant: Self.buttonSize),
+    ])
     fill.show(SidebarFill.fieldColor(hovered: false), animated: false)
   }
 
@@ -168,73 +201,111 @@ final class URLFieldView: NSView {
   override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
 
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
+
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     hover.update()
-    observation.viewDidMoveToWindow()
+    if window == nil {
+      buttonsEffect = nil
+    } else if buttonsEffect == nil {
+      buttonsEffect = ModelEffect { [weak self] in self?.followButtons() }
+    }
   }
 
   // MARK: The model
 
-  private func update() {
+  /// Shows the page's address, its marks and its indicators.
+  override func updateConstraints() {
     let tab = model.activeTab
     let display = model.urlFieldText
-    let isWindowKey = model.isWindowKey
-    let siteControlCenterShown = model.isSiteControlCenterOpen && model.siteControlCenterPlace == .sidebar
-    let showsButtons = (isSidebarHovered && isWindowKey) || siteControlCenterShown
     self.display = display
-    showsNotSecure = URLDisplay.showsNotSecure(for: tab)
+    let showsNotSecure = URLDisplay.showsNotSecure(for: tab)
     notSecureMark.isHidden = !showsNotSecure
     magnifier.isHidden = display != nil
     label.stringValue = display ?? URLDisplay.placeholder
     label.textColor = display == nil ? .secondaryLabelColor : .primary(opacity: 0.85)
     text.setAccessibilityLabel(display ?? URLDisplay.placeholder)
     showIndicators(tab?.indicators ?? [])
-    hasIndicators = tab?.indicators.isEmpty == false
-    self.showsButtons = showsButtons
+    // The text's room starts after the mark, or the magnifier's room, which
+    // follows the mark.
+    labelLeading.constant = display == nil ? 0 : (showsNotSecure ? Self.notSecureGap : Self.textLeading)
+    // A tab with any indicator, also one the field doesn't draw, such as a
+    // blocked permission, has the buttons' trailing room.
+    let showsButtons = self.showsButtons || tab?.indicators.isEmpty == false
+    row.edgeInsets = NSEdgeInsets(
+      top: 0, left: showsNotSecure ? Self.textLeading : 0, bottom: 0,
+      right: showsButtons ? Self.trailingWithButtons : Self.trailing)
+    super.updateConstraints()
+  }
+
+  override func layout() {
+    let isWindowKey = model.isWindowKey
     for button in [copy, siteControls] + indicators.map(\.1) { button.isWindowKey = isWindowKey }
-    let showsCopy = showsButtons && display != nil
-    let showsSiteControls = showsButtons && tab != nil
-    if showsCopy != self.showsCopy {
-      self.showsCopy = showsCopy
-      fade(copy, in: showsCopy)
-    }
-    if showsSiteControls != self.showsSiteControls {
-      self.showsSiteControls = showsSiteControls
-      fade(siteControls, in: showsSiteControls)
-    }
     // A click while the popover is open only closes it: the transient
     // popover takes the press, and the button must not then open it again
     // (arc-site-control-center design D2).
     siteControls.ignoresClicks = model.isSiteControlCenterOpen
-    needsLayout = true
+    super.layout()
+  }
+
+  /// Whether the buttons show, whichever of them applies: under the
+  /// pointer in the key window, and while the Site Control Center hangs
+  /// from the field.
+  private var showsButtons: Bool {
+    let siteControlCenterShown = model.isSiteControlCenterOpen && model.siteControlCenterPlace == .sidebar
+    return (isSidebarHovered && model.isWindowKey) || siteControlCenterShown
+  }
+
+  /// Fades the buttons in or out as they come and go.
+  private func followButtons() {
+    let showsButtons = showsButtons
+    let showsCopy = showsButtons && model.urlFieldText != nil
+    let showsSiteControls = showsButtons && model.activeTab != nil
+    ModelEffect.untracked { [weak self] in
+      guard let self else { return }
+      // The trailing room follows the hover too.
+      self.needsUpdateConstraints = true
+      if showsCopy != self.showsCopy {
+        self.showsCopy = showsCopy
+        self.fade(self.copy, in: showsCopy)
+      }
+      if showsSiteControls != self.showsSiteControls {
+        self.showsSiteControls = showsSiteControls
+        self.fade(self.siteControls, in: showsSiteControls)
+      }
+    }
   }
 
   /// Shows a button for each indicator the page has, keeping those it shows.
   private func showIndicators(_ shown: TabIndicators) {
-    guard shown != shownIndicators else { return }
-    shownIndicators = shown
-    for (_, button) in indicators { button.removeFromSuperview() }
+    let kinds = Self.indicatorSymbols.map(\.0).filter { shown.contains($0) }
+    guard kinds != indicators.map(\.0) else { return }
+    for (_, button) in indicators { row.removeView(button) }
     indicators = Self.indicatorSymbols.filter { shown.contains($0.0) }.map { indicator, symbol, tooltip in
-      let button = IconButtonView(
+      let button = IconButton(
         glyph: .symbol(symbol, size: 11, weight: .regular),
         size: NSSize(width: Self.indicatorWidth, height: Self.buttonSize))
       button.hasHoverBackground = false
       button.foreground = .systemRed
       button.help = tooltip
+      button.isWindowKey = model.isWindowKey
       button.onClick = { [weak self] in
         self?.model.usedSidebarControls = true
         self?.actions?.showSiteControls(indicator: indicator)
       }
-      addSubview(button, positioned: .below, relativeTo: copy)
       return (indicator, button)
+    }
+    // In order, after the text and before the buttons.
+    for (_, button) in indicators {
+      row.insertArrangedSubview(button, at: row.arrangedSubviews.firstIndex(of: copy) ?? row.arrangedSubviews.count)
     }
   }
 
   /// Fades a trailing button in or out with the sidebar's hover, over
-  /// `IconButtonView.hoverFade`. Once it's out, it's hidden, which also
-  /// takes it out of VoiceOver's way, unless it came back meanwhile.
-  private func fade(_ button: IconButtonView, in shows: Bool) {
+  /// `IconButton.hoverFade`. Once it's out, it's hidden, which also takes it
+  /// out of the row and of VoiceOver's way, unless it came back meanwhile.
+  private func fade(_ button: IconButton, in shows: Bool) {
     if shows { button.isHidden = false }
     guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
       button.alphaValue = shows ? 1 : 0
@@ -242,7 +313,7 @@ final class URLFieldView: NSView {
       return
     }
     NSAnimationContext.runAnimationGroup { context in
-      context.duration = IconButtonView.hoverFade
+      context.duration = IconButton.hoverFade
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       button.animator().alphaValue = shows ? 1 : 0
     } completionHandler: { [weak self, weak button] in
@@ -257,68 +328,16 @@ final class URLFieldView: NSView {
     fill.show(SidebarFill.fieldColor(hovered: hover.isHovered), animated: true)
   }
 
-  // MARK: Layout
+  // MARK: The controls' frames
 
-  override func layout() {
-    super.layout()
-    let width = bounds.width
-    let height = Self.height
-    fill.frame = bounds
-    var x: CGFloat = 0
-    if showsNotSecure {
-      let size = notSecureMark.size
-      x = Self.textLeading
-      notSecureMark.frame = onPixels(CGRect(x: x, y: (height - size.height) / 2, width: size.width, height: size.height))
-      x += size.width
+  /// The controls' frames, in the field's coordinates: where the Site
+  /// Control Center hangs, and each indicator's.
+  func controlFrames() -> [AnchorControl: CGRect] {
+    var frames: [AnchorControl: CGRect] = [.siteControls: anchor.frame]
+    for (indicator, button) in indicators where !button.isHidden {
+      frames[.indicator(indicator.rawValue)] = button.convert(button.bounds, to: self)
     }
-    if display == nil {
-      // The element is the magnifier's room, which VoiceOver outlines, and
-      // the symbol is in the middle of its box.
-      let room = CGRect(
-        x: x, y: 0, width: Self.magnifierLeading + Self.magnifierSize + Self.magnifierTrailing, height: height)
-      magnifier.frame = onPixels(room)
-      let box = CGRect(
-        x: x + Self.magnifierLeading, y: (height - Self.magnifierSize) / 2, width: Self.magnifierSize,
-        height: Self.magnifierSize)
-      magnifier.placeSymbol(in: onPixels(box).offsetBy(dx: -magnifier.frame.minX, dy: -magnifier.frame.minY))
-      x = room.maxX
-    }
-    // From the trailing edge: the buttons, then the indicators.
-    let buttonY = (height - Self.buttonSize) / 2
-    var end = width - (showsButtons || hasIndicators ? Self.trailingWithButtons : Self.trailing)
-    // The anchor stays where the site-controls button shows on hover,
-    // whether or not it shows now.
-    let anchor = CGRect(
-      x: width - Self.trailingWithButtons - Self.buttonSize, y: buttonY, width: Self.buttonSize, height: Self.buttonSize)
-    for (shows, button) in [(showsSiteControls, siteControls), (showsCopy, copy)] where shows {
-      end -= Self.buttonSize
-      button.frame = onPixels(CGRect(x: end, y: buttonY, width: Self.buttonSize, height: Self.buttonSize))
-    }
-    self.anchor.frame = onPixels(anchor)
-    var frames: [AnchorControl: CGRect] = [.siteControls: self.anchor.frame]
-    for (indicator, button) in indicators.reversed() {
-      end -= Self.indicatorWidth
-      button.frame = onPixels(CGRect(x: end, y: buttonY, width: Self.indicatorWidth, height: Self.buttonSize))
-      frames[.indicator(indicator.rawValue)] = button.frame
-    }
-    // The text takes the room between, from its leading room on.
-    let leading = display == nil ? 0 : (showsNotSecure ? Self.notSecureGap : Self.textLeading)
-    text.frame = onPixels(CGRect(x: x, y: 0, width: max(0, end - x), height: height))
-    let size = label.intrinsicContentSize
-    label.frame = CGRect(
-      x: pixel(x + leading) - text.frame.minX, y: pixel((height - size.height) / 2),
-      width: max(0, min(size.width, end - x - leading)), height: size.height)
-    onControlFrames(frames)
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
-  }
-
-  override func viewDidChangeBackingProperties() {
-    super.viewDidChangeBackingProperties()
-    needsLayout = true
+    return frames
   }
 
   // MARK: Hover
@@ -338,7 +357,6 @@ final class URLFieldView: NSView {
   override func viewDidUnhide() {
     super.viewDidUnhide()
     hover.update()
-    update()
   }
 
   // MARK: The mouse
@@ -346,7 +364,8 @@ final class URLFieldView: NSView {
   /// The text, and the magnifier on a new tab page, open the command bar.
   private func opensCommandBar(_ event: NSEvent) -> Bool {
     let point = convert(event.locationInWindow, from: nil)
-    return text.frame.contains(point) || (display == nil && magnifier.frame.contains(point))
+    func contains(_ view: NSView) -> Bool { !view.isHidden && convert(view.bounds, from: view).contains(point) }
+    return contains(text) || (display == nil && contains(magnifier))
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
@@ -354,7 +373,7 @@ final class URLFieldView: NSView {
     // for a press (`pressBeingHandled(at:)`): VoiceOver and the runtime suite
     // find the field's text.
     let hit = super.hitTest(point)
-    guard let hit, !(hit is IconButtonView), pressBeingHandled(at: point) != nil else { return hit }
+    guard let hit, !(hit is IconButton), pressBeingHandled(at: point) != nil else { return hit }
     return self
   }
 
@@ -390,22 +409,32 @@ final class URLFieldView: NSView {
     return MenuBuilder.menu(entries)
   }
 
+  /// The text, which VoiceOver and XCUITest find under its middle, and a
+  /// press finds, rather than the label it holds.
+  private final class TextElement: ElementView {
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+  }
+
   /// The magnifier on a new tab page, which VoiceOver reads as the symbol's
-  /// image: its room, with the system's name for it.
+  /// image: its room, with the system's name for it, and the symbol in the
+  /// middle of its box.
   private final class MagnifierElement: ElementView {
-    private let symbol = SymbolView()
+    private let symbol = NSImageView.symbol("magnifyingglass", size: 13, weight: .medium)
 
     init() {
       super.init(.image, identifier: "magnifyingglass")
-      symbol.show("magnifyingglass", size: 13, weight: .medium)
-      symbol.color = .secondaryLabelColor
-      addSubview(symbol)
-      let name = symbol.image?.accessibilityDescription ?? ""
+      addSubview(constrained: symbol)
+      NSLayoutConstraint.activate([
+        widthAnchor.constraint(
+          equalToConstant: URLFieldView.magnifierLeading + URLFieldView.magnifierSize + URLFieldView.magnifierTrailing),
+        symbol.centerXAnchor.constraint(
+          equalTo: leadingAnchor, constant: URLFieldView.magnifierLeading + URLFieldView.magnifierSize / 2),
+        symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+      ])
+      let name =
+        NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?.accessibilityDescription ?? ""
       setAccessibilityLabel(name.prefix(1).localizedUppercase + name.dropFirst())
-    }
-
-    func placeSymbol(in box: CGRect) {
-      symbol.place(in: box)
     }
   }
 }
