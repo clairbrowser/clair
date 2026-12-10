@@ -347,17 +347,23 @@ final class SidebarRootView: NSView {
       if isNew { moveSlot(in: true, animated: animated) }
     } else if let banner, !banner.isLeaving {
       banner.isLeaving = true
-      // Under the column while it leaves, so the list's rows show over the
+      // Under the list while it leaves, so the list's rows show over the
       // card as they take its room back.
-      orderSubviews([banner] + subviews.filter { $0 !== banner })
+      if let pager {
+        var order = column.subviews.filter { $0 !== banner }
+        order.insert(banner, at: order.firstIndex(of: pager) ?? 0)
+        column.orderSubviews(order)
+      }
       moveSlot(in: false, animated: animated)
     }
   }
 
   /// Adds the banner's view over the list, at the slot's bottom, slid down
-  /// and clear, from where it slides in.
+  /// and clear, from where it slides in. It's the column's, outside its
+  /// arrangement, just below the footer: VoiceOver reads it after the list
+  /// and before the footer, and the footer draws over it as it slides.
   private func addBanner(_ view: UpdateBannerView) {
-    addSubview(constrained: view, positioned: .above, relativeTo: column)
+    column.addSubview(constrained: view, positioned: .below, relativeTo: footer)
     let bottom = view.bottomAnchor.constraint(equalTo: slot.bottomAnchor, constant: slide(isIn: false))
     NSLayoutConstraint.activate([
       view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),

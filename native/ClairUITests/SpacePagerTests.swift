@@ -186,7 +186,8 @@ struct SpacePagerTests {
     expectSound(["clair.pinnedChevron", "clair.spaceMore"])
     let chevron = try #require(find(NSView.self, "clair.pinnedChevron"))
     let more = try #require(find(NSView.self, "clair.spaceMore"))
-    let name = try #require(strip.subviews.first { $0 is NSStackView }).frame
+    // The icon and the name's row, beside the strip.
+    let name = try #require(strip.superview?.subviews.first { $0 is NSStackView }).frame
     #expect(name.minX > chevron.frame.maxX)
     #expect(name.maxX <= more.frame.minX)
     strip.hover.mouseExited(with: try enterExit(.mouseExited))

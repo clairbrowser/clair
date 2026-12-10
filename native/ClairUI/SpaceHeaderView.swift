@@ -166,9 +166,11 @@ final class SpaceHeaderView: ElementView {
     }
     titleRow.addArrangedSubview(iconBox)
     titleRow.addArrangedSubview(nameLabel)
-    strip.addSubview(constrained: titleRow)
-    // Back to front, which is also the order VoiceOver reads them in.
-    for view in [band, pill, strip, chevron, more] as [NSView] { addSubview(constrained: view) }
+    // Back to front, which is also the order VoiceOver reads them in: the
+    // icon and the name's field before the strip, which reads the name and
+    // shows none of the views inside it to VoiceOver, so the row isn't one
+    // of them. The strip takes no presses, so the row under it gets them.
+    for view in [band, pill, titleRow, strip, chevron, more] as [NSView] { addSubview(constrained: view) }
     let height = Metrics.SpaceHeader.height
     rowStart = titleRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.SpaceHeader.leading)
     rowEnd = titleRow.trailingAnchor.constraint(

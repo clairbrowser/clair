@@ -237,6 +237,72 @@ struct SidebarRootTests {
     }
   }
 
+  // MARK: What VoiceOver reads (adopt-idiomatic-appkit-window D11)
+
+  /// The identifiers of the elements under the sidebar, in the order
+  /// VoiceOver reads them.
+  private func readingOrder() -> [String] {
+    func walk(_ element: Any) -> [String] {
+      // A control's cell stands for it among its parent's children: the
+      // control is read, and holds nothing more.
+      if let cell = element as? NSCell {
+        guard let control = cell.controlView, !control.isHiddenOrHasHiddenAncestor else { return [] }
+        return [control.accessibilityIdentifier()]
+      }
+      var found: [String] = []
+      if let view = element as? NSView, view.isAccessibilityElement() || view is NSControl,
+        !view.isHiddenOrHasHiddenAncestor
+      {
+        found.append(view.accessibilityIdentifier())
+      }
+      let children = (element as? NSView)?.accessibilityChildren() ?? []
+      return found + children.flatMap(walk)
+    }
+    return walk(sidebar).filter { !$0.isEmpty }
+  }
+
+  /// The banner reads after the list and before the footer, as it did while
+  /// it was the root's own subview below the footer.
+  @Test func theBannerReadsBetweenTheListAndTheFooter() throws {
+    banner.banner = .waiting(version: "9.9")
+    settle()
+    let order = readingOrder()
+    let banner = try #require(order.firstIndex(of: "clair.updateBanner"), "\(order)")
+    #expect(banner > (order.firstIndex(of: "clair.spaceHeader") ?? .max))
+    #expect(banner < (order.firstIndex(of: "clair.downloads") ?? -1))
+  }
+
+  /// The Space header reads its icon and, while renaming, its field, which
+  /// lie beside the strip that reads the name.
+  @Test func theHeaderReadsItsIconAndItsField() throws {
+    let spaceID = controller.model.shownSpaceID
+    controller.setIcon("💼", forSpace: spaceID)
+    settle()
+    var order = readingOrder()
+    let header = try #require(order.firstIndex(of: "clair.spaceHeader"), "\(order)")
+    #expect(order.firstIndex(of: "clair.spaceIconField") == header + 1, "\(order)")
+    controller.beginRenamingSpace()
+    settle()
+    order = readingOrder()
+    let field = try #require(order.firstIndex(of: "clair.spaceNameField"), "\(order)")
+    #expect(field < (order.firstIndex(of: "clair.spaceRenameDone") ?? -1))
+    controller.endEditingSpaceHeader()
+    settle()
+  }
+
+  /// The New Space form's dot reads after the Spaces in the switcher.
+  @Test func theNewSpaceDotReadsLast() throws {
+    _ = host.addSpaces("Work")
+    settle()
+    controller.beginNewSpace()
+    settle()
+    let order = readingOrder().filter { $0.hasPrefix("clair.space.") }
+    #expect(order.last == "clair.space.new", "\(order)")
+    #expect(order.count >= 3)
+    controller.cancelNewSpace()
+    settle()
+  }
+
   /// Out of its window, the sidebar draws no frames, so a slot sliding out
   /// ends at once and takes its banner with it, rather than keeping both.
   @Test func theBannersSlotEndsWhenTheSidebarLeavesItsWindow() throws {

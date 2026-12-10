@@ -95,6 +95,9 @@ final class SpaceSwitcherView: ElementView {
         strip.insertArrangedSubview(view, at: index)
       }
     }
+    // VoiceOver reads the items in the subviews' order, which arranging
+    // doesn't change: the dot, the first view added, would come first.
+    if strip.subviews != order { strip.orderSubviews(order) }
     // Each item as wide as the others, once it's in the strip.
     for view in views where view.widthToGuide == nil {
       let width = view.widthAnchor.constraint(equalTo: itemGuide.widthAnchor)
