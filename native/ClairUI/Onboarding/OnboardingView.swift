@@ -78,11 +78,18 @@ struct OnboardingView: View {
           if let message = step.message {
             self.message(message)
           }
-          step.content
-            .frame(width: ImportDialog.contentWidth, alignment: .leading)
-            .padding(.top, 9)
+          // The window doesn't grow as the dialog's card does: a step taller
+          // than the room above the buttons, as one with many profiles,
+          // scrolls.
+          ScrollView(.vertical) {
+            step.content
+              .frame(width: ImportDialog.contentWidth, alignment: .leading)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .scrollBounceBehavior(.basedOnSize)
+          .padding(.top, 9)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
     case .locationBar:
       VStack(alignment: .leading, spacing: 0) {

@@ -167,12 +167,19 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
+  struct NoImportError: Error, CustomStringConvertible {
+    var description: String { "No import sent its plan within 5 seconds" }
+  }
+
   /// Waits until an import has sent its plan, which it does once it has read
-  /// its source, so `finishImport()` has one to complete.
-  func waitForImport() async {
+  /// its source, so `finishImport()` has one to complete. Throws after 5
+  /// seconds without one, so a test fails rather than waiting on an import
+  /// nothing completes.
+  func waitForImport() async throws {
     for _ in 0..<500 where pendingImport == nil {
-      try? await Task.sleep(for: .milliseconds(10))
+      try await Task.sleep(for: .milliseconds(10))
     }
+    guard pendingImport != nil else { throw NoImportError() }
   }
 
   /// Completes the import waiting, when `importsAtOnce` is off.

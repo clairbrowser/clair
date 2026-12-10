@@ -113,7 +113,7 @@ struct OnboardingTests {
     #expect(host.finishOnboardingCount == 0)
   }
 
-  @Test func noSkipWhileTheImportRunsOrOnItsSummary() async {
+  @Test func noSkipWhileTheImportRunsOrOnItsSummary() async throws {
     defer { fixture.remove() }
     host.importsAtOnce = false
     let model = model()
@@ -121,7 +121,7 @@ struct OnboardingTests {
     let flow = try! #require(model.flow)
     toExtensions(flow)
     flow.startImport()
-    await host.waitForImport()
+    try await host.waitForImport()
     #expect(flow.step == .importing)
     model.skip()
     #expect(model.screen.name == "import")
@@ -186,7 +186,7 @@ struct OnboardingTests {
     #expect(row.isCentered)
   }
 
-  @Test func eachImportStepHasSkipBackWhereTheDialogHasItAndTheDialogsButton() async {
+  @Test func eachImportStepHasSkipBackWhereTheDialogHasItAndTheDialogsButton() async throws {
     defer { fixture.remove() }
     host.importsAtOnce = false
     let model = model()
@@ -220,7 +220,7 @@ struct OnboardingTests {
     #expect(steps == [.choose, .details, .extensions])
 
     flow.startImport()
-    await host.waitForImport()
+    try await host.waitForImport()
     let progress = buttons(model)
     #expect(progress.leading.isEmpty && progress.trailing.isEmpty)
     #expect(progress.escape == nil)

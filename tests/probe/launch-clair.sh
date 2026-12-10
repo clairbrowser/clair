@@ -8,7 +8,8 @@
 #                   [--first-run] [--app <path>] [url]...
 #
 # --first-run launches it as Chromium's first run of its profile (--force-first-run in place of --no-first-run), so
-# onboarding shows (docs/native-window.md, "Onboarding"); with --keep-profile, it shows again while unfinished.
+# onboarding shows (docs/native-window.md, "Onboarding"). --keep-profile alone relaunches it until Get Started;
+# with --first-run as well, the launch is a first run again, which marks onboarding unfinished.
 #
 # --app launches a Clair already packaged under build/probe/ instead of packaging the checkout's. --keep-profile relaunches on the profile the last launch used, as a quit
 # and relaunch would, instead of a fresh one; the packaged app is reused when

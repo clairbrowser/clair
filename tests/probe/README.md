@@ -71,7 +71,9 @@ tests/probe/serve.sh stop
   `--first-run` launches it as Chromium's first run of its profile, passing
   `--force-first-run` in place of `--no-first-run`, so onboarding shows
   instead of a browser window ([`docs/native-window.md`](../../docs/native-window.md),
-  "Onboarding"); with `--keep-profile` it shows again until Get Started.
+  "Onboarding"). Relaunch with `--keep-profile` alone to see it again until
+  Get Started. With `--first-run` as well, the launch is a first run again,
+  which marks onboarding unfinished even after Get Started.
   `launch-clair.test.sh` checks the arguments each option gives Clair.
   `--app <path>` launches an already packaged Clair, and several URLs open as
   that many tabs.
