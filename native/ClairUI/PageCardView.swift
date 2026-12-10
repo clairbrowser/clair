@@ -248,15 +248,18 @@ final class PageCardView: NSView {
 
   override var isFlipped: Bool { true }
 
-  /// The panes' split view wraps each pane's card in a view of its own,
-  /// which clips: the card's shadow, which falls into the gap and the
-  /// page area's margins as on `main`, would end at the card's edge. The
-  /// split view turns the clipping back on as a pane expands (seen in a unit
-  /// test), so each layout turns it off.
+  /// The panes' split view wraps each pane in a view of its own, which
+  /// clips: the card's shadow, which falls into the gap and the page area's
+  /// margins as on `main`, would end at the pane's edge. The split view
+  /// turns the clipping back on as a pane expands (seen in a unit test), so
+  /// each layout turns it off: the pane's view and the split view's
+  /// wrapper around it.
   private func unclipWrapper() {
-    guard let wrapper = superview, !(wrapper is NSSplitView) else { return }
-    if wrapper.clipsToBounds { wrapper.clipsToBounds = false }
-    if wrapper.layer?.masksToBounds == true { wrapper.layer?.masksToBounds = false }
+    guard let pane = superview, let wrapper = pane.superview, wrapper.superview is NSSplitView else { return }
+    for view in [pane, wrapper] {
+      if view.clipsToBounds { view.clipsToBounds = false }
+      if view.layer?.masksToBounds == true { view.layer?.masksToBounds = false }
+    }
   }
 
   /// `view` pinned to `container`'s edges.

@@ -396,8 +396,9 @@ struct SplitWindowTests {
     #expect(controller.model.shownSplit == nil)
   }
 
-  /// The divider's leading edge for its centre at `x` in the panes.
-  private func position(centredAt x: CGFloat) -> CGFloat { x - SplitLogic.gap / 2 }
+  /// The divider's position for its centre at `x` in the panes: the
+  /// divider takes no room, and the gap is centred on it.
+  private func position(centredAt x: CGFloat) -> CGFloat { x }
 
   @Test func theDividerSnapsToEqualPanesAsItMoves() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)

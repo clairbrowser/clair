@@ -203,14 +203,19 @@ struct PeekWindowTests {
       let peek = card.peek
       // Over the card, which the Peek's view covers outside a split.
       #expect(root.convert(peek.bounds, from: peek) == root.convert(card.bounds, from: card))
+      // Auto Layout puts each edge on the backing's pixels: half a point
+      // on a 2x display, a whole point on a 1x one.
+      let pixel = 1 / max(1, controller.browserWindow.backingScaleFactor)
       let frame = peek.card.frame
-      #expect(abs(frame.midX - peek.bounds.midX) <= 0.5, "at \(width) pt")
-      #expect(abs(frame.width - peek.bounds.width * PeekLayout.widthFraction) <= 0.5, "at \(width) pt")
-      #expect(frame.minY == PeekLayout.verticalInset && frame.maxY == peek.bounds.maxY - PeekLayout.verticalInset)
+      #expect(abs(frame.midX - peek.bounds.midX) <= pixel, "at \(width) pt")
+      #expect(abs(frame.width - peek.bounds.width * PeekLayout.widthFraction) <= 2 * pixel, "at \(width) pt")
+      #expect(abs(frame.minY - PeekLayout.verticalInset) <= pixel)
+      #expect(abs(frame.maxY - (peek.bounds.maxY - PeekLayout.verticalInset)) <= pixel)
       let buttons = [controls.close, controls.expand, controls.split].map { controls.convert($0.frame, to: peek) }
       for (index, button) in buttons.enumerated() {
-        #expect(abs(button.minX - (frame.maxX + PeekLayout.buttonGap)) <= 0.5, "at \(width) pt")
-        #expect(button.minY == frame.minY + PeekLayout.buttonTop + CGFloat(index) * PeekLayout.buttonPitch)
+        #expect(abs(button.minX - (frame.maxX + PeekLayout.buttonGap)) <= pixel, "at \(width) pt")
+        let top = frame.minY + PeekLayout.buttonTop + CGFloat(index) * PeekLayout.buttonPitch
+        #expect(abs(button.minY - top) <= pixel, "at \(width) pt")
         #expect(button.size == PeekLayout.buttonSize)
       }
       #expect(controls.superview === peek && peek.subviews.last === controls)

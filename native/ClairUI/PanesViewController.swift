@@ -113,7 +113,7 @@ final class PanesViewController: NSSplitViewController {
     // collapsed, above the window's own size, which would widen a window
     // made narrower meanwhile (measured in a unit test).
     if !items[0].isCollapsed, !items[1].isCollapsed, leadingCollapsed || trailingCollapsed {
-      setPosition(leadingCollapsed ? 0 : panesView.bounds.width - panesView.dividerThickness)
+      setPosition(leadingCollapsed ? 0 : panesView.bounds.width)
     }
     // The one expanding first, so both are never collapsed at once.
     for (item, collapsed) in [(items[0], leadingCollapsed), (items[1], trailingCollapsed)].sorted(by: { !$0.1 && $1.1 })
@@ -148,9 +148,10 @@ final class PanesViewController: NSSplitViewController {
   }
 
   /// Where the divider goes for `ratio` in a split view `width` wide: the
-  /// leading pane's width, as `SplitLogic.paneFrames` gives it.
+  /// gap's centre, after the leading page `SplitLogic.paneFrames` gives,
+  /// since each pane holds its half of the gap.
   static func position(of ratio: Double, width: CGFloat) -> CGFloat {
-    (max(0, width - SplitLogic.gap) * CGFloat(min(max(ratio, 0), 1))).rounded()
+    (max(0, width - SplitLogic.gap) * CGFloat(min(max(ratio, 0), 1))).rounded() + SplitLogic.gap / 2
   }
 
   /// Moves the divider without the delegate taking it for the user's choice.
@@ -178,6 +179,17 @@ final class PanesViewController: NSSplitViewController {
 
   // MARK: The divider (D4)
 
+  /// The divider takes no room: its grip is the gap, which the panes hold
+  /// half each, for the resize pointer and the drag. None while one page
+  /// shows, or while a Peek covers it.
+  override func splitView(
+    _ splitView: NSSplitView, effectiveRect proposedEffectiveRect: NSRect, forDrawnRect drawnRect: NSRect,
+    ofDividerAt dividerIndex: Int
+  ) -> NSRect {
+    guard panesView.showsGap, !panesView.isCovered else { return .zero }
+    return drawnRect.insetBy(dx: -SplitLogic.gap / 2, dy: 0)
+  }
+
   /// No drag collapses a pane; only the model does.
   override func splitView(_ splitView: NSSplitView, canCollapseSubview subview: NSView) -> Bool {
     false
@@ -203,8 +215,7 @@ final class PanesViewController: NSSplitViewController {
     ratioAnimator.stop()
     let width = splitView.bounds.width
     let current = model.liveRatio(of: split) ?? split.ratio
-    let ratio = SplitLogic.snappedRatio(
-      forDividerAt: proposedPosition + SplitLogic.gap / 2, width: width, current: current)
+    let ratio = SplitLogic.snappedRatio(forDividerAt: proposedPosition, width: width, current: current)
     if ratio == 0.5, current != 0.5 {
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
@@ -272,11 +283,11 @@ final class PanesViewController: NSSplitViewController {
   }
 }
 
-/// The split view of the panes: the gap between a split's panes is its
-/// divider, about 10 points, with a grabber that stays faint until the
-/// pointer is over it or drags it (add-split-view D3). No gap while one page
-/// shows: a collapsed item would otherwise leave its divider beside the
-/// page.
+/// The split view of the panes: the gap between a split's panes, about 10
+/// points, is where its divider is, with a grabber that stays faint until
+/// the pointer is over it or drags it (add-split-view D3). The divider
+/// itself takes no room, as the window's does: each pane holds half the gap
+/// beside its card (`PaneViewController`), and the gap is the divider's grip.
 final class PanesSplitView: NSSplitView {
   /// The grabber's colour; it rests at about the colour it always had, and
   /// darkens more under the pointer.
@@ -292,13 +303,9 @@ final class PanesSplitView: NSSplitView {
   var showsGap = false {
     didSet {
       guard showsGap != oldValue else { return }
-      // The split view reads its divider's thickness again only when its
-      // style changes (measured in a unit test).
-      let style = dividerStyle
-      dividerStyle = style == .thin ? .thick : .thin
-      dividerStyle = style
       grabber.isHidden = !showsGap || isCovered
       needsLayout = true
+      window?.invalidateCursorRects(for: self)
     }
   }
   /// Whether a Peek covers the divider, which then neither shows, takes a
@@ -341,15 +348,15 @@ final class PanesSplitView: NSSplitView {
 
   override var isFlipped: Bool { true }
 
-  override var dividerThickness: CGFloat { showsGap ? SplitLogic.gap : 0 }
+  override var dividerThickness: CGFloat { 0 }
 
   /// The grabber is a layer of its own, which fades.
   override func drawDivider(in rect: NSRect) {}
 
-  /// The gap's rectangle, between the panes, or none.
+  /// The gap's rectangle, between the cards, or none.
   var dividerRect: CGRect {
     guard showsGap, let leading = arrangedSubviews.first else { return .zero }
-    return CGRect(x: leading.frame.maxX, y: 0, width: dividerThickness, height: bounds.height)
+    return CGRect(x: leading.frame.maxX - SplitLogic.gap / 2, y: 0, width: SplitLogic.gap, height: bounds.height)
   }
 
   /// The grabber's opacity now, for tests.
@@ -471,15 +478,19 @@ final class PanesSplitView: NSSplitView {
     comment: "VoiceOver label of the bar between the pages of a split view, which you drag to resize them.")
 }
 
-/// A pane of the page area (adopt-idiomatic-appkit-window D4): its view is
-/// the card, which it keeps up to date with the model. It reads the model
-/// in `viewWillLayout()`, which AppKit runs again when what it read changes
+/// A pane of the page area (adopt-idiomatic-appkit-window D4): the card,
+/// and beside it, while a split shows, its half of the gap between the
+/// panes. It keeps the card up to date with the model, which it reads in
+/// `viewWillLayout()`, which AppKit runs again when what it read changes
 /// (D9): the focused pane's ring, the header, page full screen's bare card,
 /// the pane's identifier and the Peek's buttons.
 final class PaneViewController: NSViewController {
   let index: Int
   let card = PageCardView()
   private let model: BrowserWindowModel
+  /// The card's edge toward the other pane: half the gap in from the
+  /// pane's while a split shows.
+  private var innerEdge: NSLayoutConstraint?
 
   init(index: Int, model: BrowserWindowModel) {
     self.index = index
@@ -491,7 +502,23 @@ final class PaneViewController: NSViewController {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override func loadView() {
-    view = card
+    let pane = FlippedView()
+    pane.addSubview(constrained: card)
+    let inner =
+      index == 0
+      ? card.trailingAnchor.constraint(equalTo: pane.trailingAnchor)
+      : card.leadingAnchor.constraint(equalTo: pane.leadingAnchor)
+    let outer =
+      index == 0
+      ? card.leadingAnchor.constraint(equalTo: pane.leadingAnchor)
+      : card.trailingAnchor.constraint(equalTo: pane.trailingAnchor)
+    NSLayoutConstraint.activate([
+      inner, outer,
+      card.topAnchor.constraint(equalTo: pane.topAnchor),
+      card.bottomAnchor.constraint(equalTo: pane.bottomAnchor),
+    ])
+    innerEdge = inner
+    view = pane
   }
 
   override func viewWillLayout() {
@@ -499,6 +526,8 @@ final class PaneViewController: NSViewController {
     let split = model.shownSplit
     let fullScreen = model.isPageFullscreen
     let inSplit = split != nil && !fullScreen
+    let half = inSplit ? SplitLogic.gap / 2 : 0
+    innerEdge?.constant = index == 0 ? -half : half
     card.isBare = fullScreen
     card.showsToolbar = model.showsPageHeader
     card.showsFocusRing = inSplit && split?.focusedIndex == index

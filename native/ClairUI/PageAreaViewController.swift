@@ -217,8 +217,16 @@ final class PageAreaView: NSView {
       cardGuide.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
       cardGuide.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset)
     )
+    // Just below required: a slid page's pin is the half of the width the
+    // page area had at its last layout, which a window made narrower since
+    // can't hold until the next one sets it again; then the pin gives way
+    // for that pass, where a required one would conflict with the panes'
+    // own widths (seen on a hosted runner).
     leadingPin = panesRoot.leadingAnchor.constraint(equalTo: cardGuide.leadingAnchor)
     trailingPin = panesRoot.trailingAnchor.constraint(equalTo: cardGuide.trailingAnchor)
+    for pin in [leadingPin!, trailingPin!] {
+      pin.priority = .init(NSLayoutConstraint.Priority.required.rawValue - 1)
+    }
     func half(_ side: SplitSide) -> [NSLayoutConstraint] {
       [
         side == .leading

@@ -155,10 +155,10 @@ struct PageAreaTests {
     area.convert(view.bounds, from: view)
   }
 
-  /// The leading pane's width over the room beside the gap.
+  /// The leading page's width over the room beside the gap.
   var shownRatio: CGFloat {
     let width = panes.panesView.bounds.width
-    return (panes.panesView.arrangedSubviews.first?.frame.width ?? 0) / (width - SplitLogic.gap)
+    return area.card.frame.width / (width - SplitLogic.gap)
   }
 
   func makeSplit(ratio: Double? = nil) {
@@ -206,9 +206,9 @@ struct PageAreaTests {
   /// (`split-view`, "Resizing the panes").
   @Test func aDragStopsAt210Points() {
     makeSplit()
-    panes.dragDivider(to: 40)
+    panes.dragDivider(to: 45)
     #expect(frame(of: area.card).width == SplitLogic.minimumPageWidth)
-    panes.dragDivider(to: panes.panesView.bounds.width - 40)
+    panes.dragDivider(to: panes.panesView.bounds.width - 45)
     #expect(frame(of: area.secondCard).width == SplitLogic.minimumPageWidth)
     #expect(browser.host.tab(mail.tabID).map { $0.splitRatio > 0.5 } == true)
   }
@@ -217,9 +217,9 @@ struct PageAreaTests {
   @Test func theDividerSnapsWithin20PointsOfTheCentre() {
     makeSplit(ratio: 0.3)
     let width = panes.panesView.bounds.width
-    panes.dragDivider(to: width / 2 + 19 - SplitLogic.gap / 2)
+    panes.dragDivider(to: width / 2 + 19)
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
-    panes.dragDivider(to: width / 2 + 25 - SplitLogic.gap / 2)
+    panes.dragDivider(to: width / 2 + 25)
     #expect(browser.host.tab(mail.tabID)?.splitRatio != 0.5)
   }
 
@@ -496,7 +496,9 @@ struct PageAreaTests {
     browser.separateSplit(of: docs.tabID)
     controller.model.pageDrop = .half(.leading)
     settle()
-    expectSoundLayout(of: root, sizes: sizes)
+    // Widest first: the page slid to a half then keeps to it as the window
+    // narrows, with nothing left from the wider window.
+    expectSoundLayout(of: root, sizes: sizes.reversed())
     controller.model.pageDrop = nil
     controller.model.isPageFullscreen = true
     settle()
