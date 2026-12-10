@@ -26,7 +26,7 @@ Clair SHALL show onboarding when it launches with onboarding unfinished, except 
 - **THEN** onboarding doesn't show
 
 ### Requirement: Launches that open no browser window
-A launch that wouldn't open a normal browser window, one with `--app`, `--app-id`, `--no-startup-window` or `--headless`, SHALL show no onboarding and SHALL leave onboarding as it was, finished or unfinished. The next launch that would open a normal browser window SHALL show onboarding if it's unfinished.
+A launch that wouldn't open a normal browser window, one with `--app`, `--app-id`, `--no-startup-window` or `--headless`, SHALL show no onboarding and SHALL leave onboarding as it was, finished or unfinished, except that the first launch of a new data folder SHALL make it unfinished whether or not it opens a window. The next launch that would open a normal browser window SHALL show onboarding if it's unfinished.
 
 #### Scenario: A headless first run
 - **WHEN** Clair's first launch on a new data folder is with `--headless`, and its second is a normal launch
@@ -37,7 +37,7 @@ A launch that wouldn't open a normal browser window, one with `--app`, `--app-id
 - **THEN** the app window opens, no onboarding shows, and onboarding stays unfinished
 
 ### Requirement: Only Get Started finishes onboarding
-Onboarding SHALL stay unfinished until the user clicks Get Started on its last screen. Leaving Clair before that, however far the user went, SHALL leave it unfinished, and the next launch SHALL show onboarding again from the welcome screen. What the user did in it before leaving, an import or a location bar choice, SHALL stay done.
+Onboarding SHALL stay unfinished until the user clicks Get Started on its last screen, except as "A ClairUI that can't show onboarding" says. Leaving Clair before that, however far the user went, SHALL leave it unfinished, and the next launch SHALL show onboarding again from the welcome screen. What the user did in it before leaving, an import or a location bar choice, SHALL stay done.
 
 #### Scenario: Quitting on the import screen
 - **WHEN** the user quits Clair while onboarding shows its import screen, and launches Clair again
@@ -50,6 +50,13 @@ Onboarding SHALL stay unfinished until the user clicks Get Started on its last s
 #### Scenario: Finished
 - **WHEN** the user clicks Get Started, quits Clair and launches it again
 - **THEN** browser windows open as usual and onboarding doesn't show
+
+### Requirement: A ClairUI that can't show onboarding
+When the ClairUI Clair loads can't show onboarding, Clair SHALL mark onboarding finished at launch, hold no browser window, and open windows as usual. A later launch with a ClairUI that can show it SHALL NOT show it for that data folder.
+
+#### Scenario: A ClairUI without onboarding
+- **WHEN** onboarding is unfinished and Clair launches with a ClairUI that can't show onboarding, then later with one that can
+- **THEN** the first launch opens browser windows as usual, and the later one shows no onboarding
 
 ### Requirement: The onboarding window
 Onboarding SHALL show in one window of its own, centred on the screen, with no title, no close, minimise or zoom button, and a size the user can't change and that stays the same from screen to screen. The window SHALL NOT be a browser window and SHALL show no sidebar, tabs or page.

@@ -420,7 +420,7 @@ When an import runs while no browser window is open, as in onboarding (`onboardi
 A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported. One that fails a check SHALL NOT be kept or counted, and the summary SHALL NOT list it, as "Importing and its summary" says of what wasn't imported. When a counted tab shows is for "Kept Today tabs that can't be added yet" to say.
 
 #### Scenario: Kept tabs are counted
-- **WHEN** an import in onboarding brings a Space with 20 Today tabs Clair can open
+- **WHEN** an import in onboarding brings a Space with 20 Today tabs Clair can open, each with its own URL
 - **THEN** the summary counts 20 Today tabs
 
 #### Scenario: A tab Clair can't open
