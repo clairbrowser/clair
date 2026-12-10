@@ -281,6 +281,24 @@ struct SidebarRootTests {
     var order = readingOrder()
     let header = try #require(order.firstIndex(of: "clair.spaceHeader"), "\(order)")
     #expect(order.firstIndex(of: "clair.spaceIconField") == header + 1, "\(order)")
+    // The name is read once, by the strip, not by its label as well.
+    let name = controller.model.shownSpace?.name ?? ""
+    func texts(_ element: Any) -> [String] {
+      if let cell = element as? NSCell {
+        let reads = cell.isAccessibilityElement() && cell.accessibilityRole() == .staticText
+        return reads ? [cell.accessibilityValue() as? String ?? ""] : []
+      }
+      guard let view = element as? NSView else { return [] }
+      var found: [String] = []
+      if view.isAccessibilityElement(), view.accessibilityRole() == .staticText,
+        let value = view.accessibilityValue() as? String
+      {
+        found.append(value)
+      }
+      return found + (view.accessibilityChildren() ?? []).flatMap(texts)
+    }
+    let headerView = try #require(view("clair.spaceHeader"))
+    #expect(texts(headerView).filter { $0 == name }.count == 1, "\(texts(headerView))")
     controller.beginRenamingSpace()
     settle()
     order = readingOrder()

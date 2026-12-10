@@ -166,6 +166,9 @@ final class SpaceHeaderView: ElementView {
     }
     titleRow.addArrangedSubview(iconBox)
     titleRow.addArrangedSubview(nameLabel)
+    // The strip reads the name: a label's cell is an element of its own
+    // even when the label isn't one.
+    nameLabel.cell?.setAccessibilityElement(false)
     // Back to front, which is also the order VoiceOver reads them in: the
     // icon and the name's field before the strip, which reads the name and
     // shows none of the views inside it to VoiceOver, so the row isn't one
