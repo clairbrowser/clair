@@ -119,6 +119,8 @@ final class URLFieldView: NSView {
   private var showsSiteControls = false
   /// Whether a press that began on the text may still open the command bar.
   private var isTracking = false
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
@@ -233,9 +235,10 @@ final class URLFieldView: NSView {
     // A tab with any indicator, also one the field doesn't draw, such as a
     // blocked permission, has the buttons' trailing room.
     let showsButtons = self.showsButtons || tab?.indicators.isEmpty == false
-    row.edgeInsets = NSEdgeInsets(
+    let insets = NSEdgeInsets(
       top: 0, left: showsNotSecure ? Self.textLeading : 0, bottom: 0,
       right: showsButtons ? Self.trailingWithButtons : Self.trailing)
+    if insets.left != row.edgeInsets.left || insets.right != row.edgeInsets.right { row.edgeInsets = insets }
     super.updateConstraints()
   }
 
@@ -305,22 +308,21 @@ final class URLFieldView: NSView {
   /// Fades a trailing button in or out with the sidebar's hover, over
   /// `IconButton.hoverFade`. Once it's out, it's hidden, which also takes it
   /// out of the row and of VoiceOver's way, unless it came back meanwhile.
+  /// Out of sight, or under Reduce Motion, it shows or goes at once.
   private func fade(_ button: IconButton, in shows: Bool) {
     if shows { button.isHidden = false }
-    guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+    guard window?.isVisible == true, !reducesMotion() else {
       button.alphaValue = shows ? 1 : 0
       button.isHidden = !shows
       return
     }
-    NSAnimationContext.runAnimationGroup { context in
+    WindowMotion.run({ context in
       context.duration = IconButton.hoverFade
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       button.animator().alphaValue = shows ? 1 : 0
-    } completionHandler: { [weak self, weak button] in
-      MainActor.assumeIsolated {
-        guard let self, let button, !shows else { return }
-        if !(button === self.copy ? self.showsCopy : self.showsSiteControls) { button.isHidden = true }
-      }
+    }) { [weak self, weak button] in
+      guard let self, let button, !shows else { return }
+      if !(button === self.copy ? self.showsCopy : self.showsSiteControls) { button.isHidden = true }
     }
   }
 

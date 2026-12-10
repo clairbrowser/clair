@@ -99,7 +99,8 @@ final class SidebarTopView: NSView {
     fieldRow.isHidden = !showsField
     extensionsRow.isHidden = !showsField || model.pinnedExtensionActions.isEmpty
     badge.isHidden = !(model.profileKind == .incognito && model.newSpaceForm == nil)
-    column.setCustomSpacing(showsField ? Self.fieldTop : Self.badgeTop, after: topRow)
+    let spacing = showsField ? Self.fieldTop : Self.badgeTop
+    if column.customSpacing(after: topRow) != spacing { column.setCustomSpacing(spacing, after: topRow) }
     super.updateConstraints()
   }
 

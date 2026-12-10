@@ -169,7 +169,7 @@ final class SidebarRootView: NSView {
   /// The pill shows, and the complete card closes, by sliding 15 pt down
   /// and fading, with ease-in over 0.12 s, as the list makes and takes back
   /// its room (add-update-banners D5).
-  static let slotDuration: CGFloat = 0.12
+  static var slotDuration: TimeInterval = 0.12
   static let slotSlide: CGFloat = 15
 
   private let model: BrowserWindowModel
@@ -296,7 +296,8 @@ final class SidebarRootView: NSView {
       if case .dropZone = section { isDropZone = true }
       opener.isHidden = !isDropZone
       openerBottom?.constant = section == .dropZone(isOpen: false) ? FavoritesView.openerGap : 0
-      column.setCustomSpacing(listTopPadding(section), after: favorites)
+      let padding = listTopPadding(section)
+      if column.customSpacing(after: favorites) != padding { column.setCustomSpacing(padding, after: favorites) }
     }
     super.updateConstraints()
   }

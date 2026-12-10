@@ -215,7 +215,8 @@ final class TopRowView: TitleBarAreaView {
     showsNavigation = model.sidebarShowsNavigation
     let size = kind == .compact ? Metrics.IconButton.small : Metrics.IconButton.regular
     for button in [back, forward] { button.buttonSize = NSSize(width: size, height: size) }
-    buttons.spacing = kind == .compact ? 0 : Self.gap
+    let spacing = kind == .compact ? 0 : Self.gap
+    if buttons.spacing != spacing { buttons.spacing = spacing }
     hideSidebar.isHidden = kind != .full
     back.isHidden = kind == .stripped || !showsNavigation
     forward.isHidden = back.isHidden

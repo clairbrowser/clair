@@ -136,6 +136,102 @@ struct SidebarRootTests {
     #expect(back.maxY == footer.minY)
   }
 
+  /// A banner that comes back while its slot slides out is a new banner in
+  /// its slot, and the one that left goes; one dismissed while it slides in
+  /// goes once its slot has slid out. Each slide is made long enough to
+  /// still be under way, however slow the machine.
+  @Test func theBannersSlotFollowsChangesWhileItSlides() throws {
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    let duration = SidebarRootView.slotDuration
+    let deadline = WindowMotion.deadline
+    SidebarRootView.slotDuration = 3
+    WindowMotion.deadline = 10
+    defer {
+      SidebarRootView.slotDuration = duration
+      WindowMotion.deadline = deadline
+    }
+    func banners() -> [UpdateBannerView] {
+      func find(in view: NSView) -> [UpdateBannerView] {
+        (view as? UpdateBannerView).map { [$0] } ?? view.subviews.flatMap(find)
+      }
+      return find(in: sidebar)
+    }
+    banner.banner = .waiting(version: "9.9")
+    settle()
+    #expect(banners().count == 1)
+    banner.banner = .none
+    settle()
+    #expect(banners().first?.isLeaving == true)
+    banner.banner = .waiting(version: "9.9")
+    settle()
+    // The leaving one went at once; the new one isn't leaving.
+    #expect(banners().count == 1)
+    #expect(banners().first?.isLeaving == false)
+    // Gone from its window, the slide ends where it was going.
+    banner.banner = .none
+    settle()
+    let superview = try #require(sidebar.superview)
+    sidebar.removeFromSuperview()
+    #expect(banners().isEmpty)
+    superview.addSubview(sidebar)
+    settle()
+    let footer = try #require(frame(of: self.footer))
+    #expect(try #require(frame(of: pager)).maxY == footer.minY)
+  }
+
+  /// The window controls are read only as the sidebar is laid out at rest:
+  /// a read while the revealed sidebar slid in measured the buttons, which
+  /// hadn't moved, from the moving sidebar's corner, and asked the split
+  /// view for a sidebar wider than its maximum, which AppKit then reported as
+  /// constraints it couldn't satisfy.
+  @Test func theWindowControlsAreReadOnlyAtRest() throws {
+    let root = controller.rootViewController
+    root.reducesMotion = { false }
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    settle()
+    let start = Date().addingTimeInterval(-0.05)
+    let docked = controller.model.windowControls
+    func waitForMotions() {
+      RunLoop.main.run(until: .now + WindowMotion.deadline + 0.2)
+      settle()
+    }
+    controller.toggleSidebar()
+    waitForMotions()
+    controller.model.sidebar.isRevealed = true
+    waitForMotions()
+    controller.model.sidebar.isRevealed = false
+    waitForMotions()
+    controller.toggleSidebar()
+    waitForMotions()
+    #expect(controller.model.windowControls == docked)
+    #expect(controller.model.windowControls.narrowestSidebar <= SidebarState.widthRange.upperBound)
+    let faults = try appKitLayoutErrors(since: start)
+    #expect(faults.isEmpty, "\(faults.map(\.message))")
+  }
+
+  /// The sidebar lays out soundly at its narrowest and its widest, at the
+  /// window's least height and a tall one, with and without favorites, a
+  /// banner and pinned extensions (adopt-idiomatic-appkit-window D12).
+  @Test(arguments: [false, true])
+  func theSidebarLaysOutSoundly(full: Bool) {
+    if full {
+      for index in 0..<9 { host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
+      controller.extensionActionsDidChange((0..<11).map { FakeExtensionAction(id: "ext\($0)", name: "\($0)") })
+      banner.banner = .waiting(version: "9.9")
+      for index in 0..<20 { _ = browser.addTab(title: "Tab \(index)") }
+    }
+    settle()
+    for width in [SidebarState.widthRange.lowerBound, SidebarState.widthRange.upperBound] {
+      controller.model.sidebar.width = width
+      settle()
+      expectSoundLayout(
+        of: controller.rootViewController.view,
+        sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 300), NSSize(width: 2000, height: 1400)])
+    }
+  }
+
   /// Out of its window, the sidebar draws no frames, so a slot sliding out
   /// ends at once and takes its banner with it, rather than keeping both.
   @Test func theBannersSlotEndsWhenTheSidebarLeavesItsWindow() throws {
@@ -218,35 +314,5 @@ struct ContinuousRoundedRectTests {
     for (a, b) in zip(ours, swiftUI) {
       #expect(a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 0.0001 }, "\(a) isn't \(b)")
     }
-  }
-}
-
-/// A slide drawn a frame at a time (`EasedProgress`).
-@MainActor
-@Suite(.serialized)
-struct EasedProgressTests {
-  /// A slide turned back before its first frame ends where it began, and
-  /// still says it ended: the sidebar takes a banner away then.
-  @Test func aSlideTurnedBackStillEnds() {
-    let view = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
-    let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
-    window.isReleasedWhenClosed = false
-    window.contentView?.addSubview(view)
-    var changes = 0
-    let progress = EasedProgress(view, duration: 0.12, curve: .easeIn) { changes += 1 }
-    progress.go(to: 1, animated: true)
-    progress.go(to: 0, animated: true)
-    #expect(progress.isMoving)
-    progress.finish()
-    #expect(progress.value == 0)
-    #expect(!progress.isMoving)
-    #expect(changes == 1)
-  }
-
-  /// Ease-in starts slowly and ends where it's going.
-  @Test func easeIn() {
-    #expect(UnitBezier.easeIn.value(at: 0) == 0)
-    #expect(UnitBezier.easeIn.value(at: 1) == 1)
-    #expect(UnitBezier.easeIn.value(at: 0.5) < 0.5)
   }
 }
