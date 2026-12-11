@@ -293,7 +293,7 @@ struct TabListCellTests {
   }
 
   /// A quick spring: at rest at each end, with a little overshoot.
-  @Test func theSpeakersSpring() {
+  @Test func aQuickSpring() {
     #expect(SpringProgress.progress(at: 0) == 0)
     #expect(SpringProgress.progress(at: 0.05) > 0.2)
     #expect(SpringProgress.progress(at: SpringProgress.duration) > 0.95)

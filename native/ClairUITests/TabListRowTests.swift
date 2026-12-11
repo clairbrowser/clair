@@ -130,6 +130,35 @@ struct TabListRowLayoutTests {
     #expect(title.lineBreakMode == .byTruncatingTail)
   }
 
+  /// A line under the title, as a pinned tab's "Back to Pinned URL", comes
+  /// and goes without the two ends of the title's block ever holding at
+  /// once.
+  @Test func aLineUnderTheTitleComesAndGoesSoundly() throws {
+    let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = cell
+    cell.show(.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Away"), isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    let line = NSTextField.label("Back to Pinned URL", font: .systemFont(ofSize: 11))
+    line.isHidden = true
+    let end = cell.addLine(line)
+    cell.layoutSubtreeIfNeeded()
+    let start = Date().addingTimeInterval(-0.05)
+    let before = try appKitLayoutErrors(since: start)
+    for shows in [true, false, true, false] {
+      cell.showLine(line, endingBlock: end, shows)
+      cell.layoutSubtreeIfNeeded()
+      if shows {
+        // Under the title, in the cell's flipped coordinates.
+        let lineFrame = cell.convert(line.frame, from: line.superview)
+        let titleFrame = cell.convert(cell.titleLabel.frame, from: cell.titleLabel.superview)
+        #expect(lineFrame.minY > titleFrame.maxY - 1)
+      }
+    }
+    #expect(try appKitLayoutErrors(since: start).count == before.count)
+  }
+
   /// A reused cell shows its new row at once, and keeps nothing of the one
   /// before: its speaker, its rename field, its press, its preview, and the
   /// tab it read.

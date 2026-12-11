@@ -133,8 +133,10 @@ class TabListTitleCell: TabListCell {
   final func showLine(_ line: NSView, endingBlock: NSLayoutConstraint, _ shows: Bool) {
     guard line.isHidden == shows else { return }
     line.isHidden = !shows
-    titleToBottom.isActive = !shows
-    endingBlock.isActive = shows
+    // Off first, so the two ends never hold at once.
+    let (off, on) = shows ? (titleToBottom!, endingBlock) : (endingBlock, titleToBottom!)
+    off.isActive = false
+    on.isActive = true
   }
 
   /// Shows the field that edits the title while `rename` is the row's, or
