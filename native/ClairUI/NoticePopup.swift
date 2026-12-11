@@ -77,9 +77,11 @@ final class NoticeState {
 /// text 14 pt semibold 13 pt in, and a 31 pt share button 8 pt from the end.
 /// Arc tints it with the Space's colour; Clair with the accent colour.
 ///
-/// It stays in the window, empty and without a size, while no notice shows,
-/// so that it keeps observing the state (migrate-window-to-appkit D15). A
-/// margin around the popup, for its shadow, takes no clicks.
+/// It stays in the window, empty and without a size, while no notice shows
+/// (migrate-window-to-appkit D15). A margin around the popup, for its shadow,
+/// takes no clicks. The popup comes and goes, and springs in and out, from a
+/// `ModelEffect` on the state (adopt-idiomatic-appkit-window D9): adding a
+/// view and starting an animation aren't layout.
 final class NoticePopupView: ElementView {
   /// Room around the popup for its shadow.
   static let margin: CGFloat = 12
@@ -88,7 +90,7 @@ final class NoticePopupView: ElementView {
   /// Shares the notice's URL, from the share button.
   var share: ((URL) -> Void)?
 
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  private var effect: ModelEffect?
   private(set) var bubble: NoticeBubbleView?
   /// Whether the bubble was last shown or sent away.
   private var bubbleIsShown = false
@@ -96,62 +98,70 @@ final class NoticePopupView: ElementView {
   init(state: NoticeState) {
     self.state = state
     super.init(.group, identifier: "")
+    translatesAutoresizingMaskIntoConstraints = false
     // A group for VoiceOver only while it holds the popup.
     setAccessibilityElement(false)
-  }
-
-  /// The view's size: the popup's and its margin, or none without a notice.
-  func size() -> CGSize {
-    guard let bubble else { return .zero }
-    let size = bubble.size
-    return CGSize(width: size.width + 2 * Self.margin, height: size.height + 2 * Self.margin)
+    // No size without a popup; the popup and its margin otherwise.
+    for anchor in [widthAnchor, heightAnchor] {
+      let none = anchor.constraint(equalToConstant: 0)
+      none.priority = .fittingSizeCompression
+      none.isActive = true
+    }
   }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
+    if window == nil {
+      effect?.stop()
+    } else if let effect {
+      effect.start()
+    } else {
+      effect = ModelEffect { [weak self] in self?.follow() }
+    }
   }
 
-  private func update() {
+  /// Follows the state a turn after it changes.
+  private func follow() {
     let notice = state.notice, isShown = state.isShown
+    ModelEffect.untracked { [weak self] in self?.show(notice, isShown: isShown) }
+  }
+
+  private func show(_ notice: Notice?, isShown: Bool) {
     guard let notice else {
       bubble?.removeFromSuperview()
       bubble = nil
       bubbleIsShown = false
       setAccessibilityElement(false)
-      superview?.needsLayout = true
       return
     }
     if let bubble {
       if bubble.notice.id != notice.id {
         bubble.notice = notice
-        superview?.needsLayout = true
       }
     } else {
       let bubble = NoticeBubbleView(notice: notice)
       bubble.onShare = { [weak self] url in self?.share?(url) }
-      addSubview(bubble)
+      addSubview(constrained: bubble)
+      let margin = Self.margin
+      NSLayoutConstraint.activate([
+        bubble.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
+        bubble.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
+        bubble.topAnchor.constraint(equalTo: topAnchor, constant: margin),
+        bubble.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin),
+      ])
       setAccessibilityElement(true)
       self.bubble = bubble
       bubbleIsShown = false
-      superview?.needsLayout = true
     }
     guard let bubble, isShown != bubbleIsShown else { return }
     bubbleIsShown = isShown
     // The popup's place, before it springs from its top centre.
-    superview?.layoutSubtreeIfNeeded()
-    layoutSubtreeIfNeeded()
+    (window?.contentView ?? superview ?? self).layoutSubtreeIfNeeded()
     if isShown {
       bubble.springIn()
     } else {
       bubble.shrinkAway()
     }
-  }
-
-  override func layout() {
-    super.layout()
-    guard let bubble else { return }
-    bubble.frame = CGRect(origin: CGPoint(x: Self.margin, y: Self.margin), size: bubble.size)
   }
 
   /// The margin takes no clicks; the popup takes them all.
@@ -187,8 +197,9 @@ final class NoticePopupView: ElementView {
   }
 }
 
-/// The popup itself: its tinted gradient with a hairline and a shadow, the
-/// message and the share button.
+/// The popup itself: its tinted gradient with a hairline and a shadow, and a
+/// row of the message, its words and its keys, and the share button
+/// (adopt-idiomatic-appkit-window D6). Its width is its content's.
 final class NoticeBubbleView: ElementView {
   enum Metrics {
     static let height: CGFloat = 46
@@ -218,9 +229,11 @@ final class NoticeBubbleView: ElementView {
   private let shadowLayer = CALayer()
   private let gradient = CAGradientLayer()
   private let stroke = CALayer()
+  private let row = NSStackView()
   /// The message, which VoiceOver reads as one text.
   private let message = ElementView(.staticText, identifier: "")
-  private var parts: [NSView] = []
+  /// Its words and its keys.
+  private let parts = NSStackView()
   private let shareButton = NoticeShareButton()
 
   init(notice: Notice) {
@@ -243,61 +256,71 @@ final class NoticeBubbleView: ElementView {
     stroke.borderWidth = Metrics.borderWidth
     layer?.addSublayer(gradient)
     layer?.addSublayer(stroke)
-    addSubview(message)
+    parts.orientation = .horizontal
+    parts.alignment = .centerY
+    parts.distribution = .fill
+    parts.hugsItsViewsAcross()
+    message.addSubview(constrained: parts)
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.detachesHiddenViews = true
+    row.spacing = Metrics.spacing
+    row.addArrangedSubview(message)
+    row.addArrangedSubview(shareButton)
+    addSubview(constrained: row)
+    NSLayoutConstraint.activate([
+      parts.leadingAnchor.constraint(equalTo: message.leadingAnchor),
+      parts.trailingAnchor.constraint(equalTo: message.trailingAnchor),
+      parts.topAnchor.constraint(equalTo: message.topAnchor),
+      parts.bottomAnchor.constraint(equalTo: message.bottomAnchor),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor),
+      row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      heightAnchor.constraint(equalToConstant: Metrics.height),
+    ])
     shareButton.onClick = { [weak self] in
       guard let self, let url = self.notice.shareURL else { return }
       self.onShare?(url)
     }
-    addSubview(shareButton)
     showContent()
     updateColors()
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
 
-  /// The popup's size, for its notice.
-  var size: CGSize { Self.size(of: notice, scale: window?.backingScaleFactor ?? 2) }
-
-  static func size(of notice: Notice, scale: CGFloat = 2) -> CGSize {
-    let message = messageSize(NoticePopupView.parts(of: notice.text), scale: scale)
-    let end =
-      notice.shareURL == nil
-      ? Metrics.trailing : Metrics.spacing + NoticeShareButton.size.width + Metrics.shareTrailing
-    return CGSize(width: Metrics.leading + message.width + end, height: Metrics.height)
-  }
-
-  private static func partSize(_ part: NoticePopupView.Part, scale: CGFloat) -> CGSize {
-    switch part {
-    case .text(let words): TextSize.of(words, font: Metrics.font, scale: scale)
-    case .key(let key): KeyCapView.size(for: key, scale: scale)
-    }
-  }
-
-  private static func messageSize(_ parts: [NoticePopupView.Part], scale: CGFloat) -> CGSize {
-    let sizes = parts.map { partSize($0, scale: scale) }
-    let width = sizes.map(\.width).reduce(0, +) + Metrics.partSpacing * CGFloat(max(0, sizes.count - 1))
-    return CGSize(width: width, height: sizes.map(\.height).max() ?? 0)
-  }
-
+  /// The message's words and keys, and the share button while the notice
+  /// has a URL.
   private func showContent() {
-    parts.forEach { $0.removeFromSuperview() }
-    parts = NoticePopupView.parts(of: notice.text).map { part in
-      switch part {
+    parts.arrangedSubviews.forEach { $0.removeFromSuperview() }
+    let pieces = NoticePopupView.parts(of: notice.text)
+    for piece in pieces {
+      switch piece {
       case .text(let words):
-        let label = TextLabel(words, font: Metrics.font, color: Self.textColor)
-        label.setAccessibilityElement(false)
-        return label
+        let label = NSTextField.label(words, font: Metrics.font, color: Self.textColor, isElement: false)
+        label.setContentCompressionResistancePriority(.control, for: .horizontal)
+        parts.addArrangedSubview(label)
+        parts.holds(label)
       case .key(let key):
-        return KeyCapView(key: key)
+        let cap = KeyCapView(key: key)
+        for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+          cap.setContentHuggingPriority(.defaultHigh, for: orientation)
+          cap.setContentCompressionResistancePriority(.control, for: orientation)
+        }
+        parts.addArrangedSubview(cap)
+        parts.holds(cap)
       }
     }
-    parts.forEach(message.addSubview)
+    parts.spacing = Metrics.partSpacing
+    let hasShare = notice.shareURL != nil
+    row.edgeInsets = NSEdgeInsets(
+      top: 0, left: Metrics.leading, bottom: 0, right: hasShare ? Metrics.shareTrailing : Metrics.trailing)
     message.setAccessibilityIdentifier(notice.identifier)
     message.setAccessibilityValue(notice.text.replacingOccurrences(of: "|", with: ""))
     // A press on Share for the notice before doesn't share this one's page.
     shareButton.cancelPress()
-    shareButton.isHidden = notice.shareURL == nil
-    needsLayout = true
+    shareButton.isHidden = !hasShare
   }
 
   /// White in Dark Mode, the label colour in Light Mode.
@@ -329,6 +352,7 @@ final class NoticeBubbleView: ElementView {
     }
   }
 
+  /// The popup's layers, in its own bounds (D6, rule 7).
   override func layout() {
     super.layout()
     CATransaction.begin()
@@ -338,31 +362,7 @@ final class NoticeBubbleView: ElementView {
     shadowLayer.frame = bounds
     shadowLayer.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: Metrics.cornerRadius)
     CATransaction.commit()
-    let scale = window?.backingScaleFactor ?? 2
-    let partSizes = NoticePopupView.parts(of: notice.text).map { Self.partSize($0, scale: scale) }
-    let messageSize = Self.messageSize(NoticePopupView.parts(of: notice.text), scale: scale)
-    // Each placed on its own on the window's pixels, from where the row puts
-    // it, so its edges and glyphs stay on the pixel grid.
-    let messageRect = CGRect(
-      x: Metrics.leading, y: (Metrics.height - messageSize.height) / 2, width: messageSize.width,
-      height: messageSize.height)
-    message.frame = onPixels(messageRect)
-    var x: CGFloat = 0
-    for (view, size) in zip(parts, partSizes) {
-      let rect = CGRect(
-        x: messageRect.minX + x, y: messageRect.minY + (messageSize.height - size.height) / 2, width: size.width,
-        height: size.height)
-      let placed = onPixels(rect)
-      view.frame = placed.offsetBy(dx: -message.frame.minX, dy: -message.frame.minY)
-      x += size.width + Metrics.partSpacing
-    }
-    let button = NoticeShareButton.size
-    shareButton.frame = onPixels(
-      CGRect(
-        x: messageRect.maxX + Metrics.spacing, y: (Metrics.height - button.height) / 2, width: button.width,
-        height: button.height))
   }
-
   // MARK: Animation (migrate-window-to-appkit D6)
 
   /// The transform that shrinks the popup to `scale` about its top centre.
@@ -426,7 +426,8 @@ final class NoticeBubbleView: ElementView {
 
 /// The share button: a key cap of its own, as Arc draws it, with the share
 /// glyph a point above the middle of its face. A press dims all of it, as
-/// the window's other plain buttons do.
+/// the window's other plain buttons do. Clair's own (adopt-idiomatic-appkit-
+/// window D8): no system button is drawn as a raised key.
 final class NoticeShareButton: NSView {
   static let size = CGSize(width: 31, height: 31)
   /// The face, above the key's 2 pt depth.
@@ -440,11 +441,11 @@ final class NoticeShareButton: NSView {
   private let content = FlippedView()
   private let depthLayer = CALayer()
   private let faceLayer = CALayer()
-  private let glyph = SymbolView()
+  private let glyph = NSImageView.symbol("square.and.arrow.up", size: 14, weight: .medium)
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.updateTooltip() }
   private var isTracking = false
   private var isPressed = false {
-    didSet { content.alphaValue = isPressed ? IconButtonView.pressedOpacity : 1 }
+    didSet { content.alphaValue = isPressed ? IconButton.pressedOpacity : 1 }
   }
 
   /// The tooltip, and what VoiceOver reads.
@@ -464,9 +465,23 @@ final class NoticeShareButton: NSView {
       content.layer?.addSublayer(shape)
     }
     faceLayer.borderWidth = 0.5
-    glyph.show("square.and.arrow.up", size: 14, weight: .medium)
-    content.addSubview(glyph)
-    addSubview(content)
+    translatesAutoresizingMaskIntoConstraints = false
+    addSubview(constrained: content)
+    content.addSubview(constrained: glyph)
+    // The arrow makes the glyph look low when it's centred; Arc sets it
+    // about 1 pt above the middle of the key's face.
+    NSLayoutConstraint.activate([
+      content.leadingAnchor.constraint(equalTo: leadingAnchor),
+      content.trailingAnchor.constraint(equalTo: trailingAnchor),
+      content.topAnchor.constraint(equalTo: topAnchor),
+      content.bottomAnchor.constraint(equalTo: bottomAnchor),
+      glyph.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+      glyph.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Self.faceHeight / 2 - 1),
+    ])
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
     updateColors()
   }
 
@@ -475,6 +490,7 @@ final class NoticeShareButton: NSView {
 
   override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
+  override var intrinsicContentSize: NSSize { Self.size }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -484,7 +500,7 @@ final class NoticeShareButton: NSView {
   /// In Dark Mode, Arc's translucent light key with a white glyph.
   private func updateColors() {
     let isDark = effectiveAppearance.isDark
-    glyph.color = isDark ? .white : .labelColor
+    glyph.contentTintColor = isDark ? .white : .labelColor
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
@@ -498,18 +514,15 @@ final class NoticeShareButton: NSView {
     }
   }
 
+  /// The key's layers, in its own bounds (D6, rule 7).
   override func layout() {
     super.layout()
-    content.frame = bounds
     let face = CGRect(x: 0, y: 0, width: bounds.width, height: Self.faceHeight)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     faceLayer.frame = face
     depthLayer.frame = face.offsetBy(dx: 0, dy: Self.depth)
     CATransaction.commit()
-    // The arrow makes the glyph look low when it's centred; Arc sets it
-    // about 1 pt above the middle of the key's face.
-    glyph.place(in: face.offsetBy(dx: 0, dy: -1))
   }
 
   // MARK: Hover and the tooltip

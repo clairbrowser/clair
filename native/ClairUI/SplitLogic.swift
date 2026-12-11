@@ -232,16 +232,6 @@ enum SplitLogic {
     }
     return url
   }
-
-  // MARK: The command bar's place (D13b)
-
-  /// The command bar's horizontal place: centred on `pane` while split, or
-  /// on the window, and kept inside `bounds`, the window's content.
-  static func commandBarMinX(width: CGFloat, pane: CGRect?, bounds: CGRect) -> CGFloat {
-    let centre = pane?.midX ?? bounds.midX
-    let x = centre - width / 2
-    return min(max(x, bounds.minX), max(bounds.minX, bounds.maxX - width))
-  }
 }
 
 /// The actions split view takes in the window (add-split-view design D2).

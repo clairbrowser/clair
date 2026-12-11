@@ -84,11 +84,6 @@ final class PageCardView: NSView {
     didSet { if showsToolbar != oldValue { updateHeader() } }
   }
 
-  /// Where the page starts in the card, as last laid out: below the
-  /// toolbar while it shows (add-page-toolbar D7). Overlays at the card's
-  /// top go below it.
-  var contentTop: CGFloat { surface.frame.minY }
-
   /// How many buttons the Peek's column holds: Close, Expand and, outside a
   /// split, Open in Split View.
   var peekButtonCount: Int {
@@ -125,11 +120,6 @@ final class PageCardView: NSView {
   /// where Chromium's tab-modal dialogs centre: the Peek's while a Peek
   /// shows.
   var activeContainer: PageSurfaceView { isPeeking ? peek.surface : surface }
-
-  /// The Peek's frame in the card's coordinates, or the card's bounds
-  /// without a Peek; the link status shows at its bottom-leading corner
-  /// (add-peek design D11).
-  var activePageFrame: CGRect { isPeeking ? convert(peek.card.frame, from: peek) : bounds }
 
   /// The tab's infobars, above the page, while it has any.
   private(set) var infobarView: InfobarsView? {
@@ -681,9 +671,10 @@ final class PageCardView: NSView {
 /// The engine's views keep their autoresizing masks: Clair never adds a
 /// constraint to a view the engine made, and sets their frames here, in
 /// `layout()` (D6, rule 7). Clair's own views are placed by constraints: the
-/// infobars against the top, the crashed view against the room below them,
-/// and the new tab page against `pageGuide`, the page's frame, which
-/// `layout()` sets from DevTools' placement before the views are laid out.
+/// infobars against the top, as tall as they make themselves, the crashed
+/// view against the room below them, and the new tab page against
+/// `pageGuide`, the page's frame, which `layout()` sets from DevTools'
+/// placement in that room before the views are laid out.
 final class PageSurfaceView: NSView {
   /// The page's frame: the room below the infobars, or the part of it
   /// docked DevTools leaves.
@@ -696,8 +687,8 @@ final class PageSurfaceView: NSView {
   private(set) var infobarView: InfobarsView?
   private(set) var crashedView: CrashedPageView?
   private(set) var newTabPageView: NSView?
-  /// The infobars' height, from their own size function until their phase
-  /// (D7).
+  /// The room's top at the surface's, while no infobars show; the
+  /// infobars' bottom otherwise.
   private var contentTop: NSLayoutConstraint!
   private var pageConstraints: (leading: NSLayoutConstraint, top: NSLayoutConstraint, width: NSLayoutConstraint,
     height: NSLayoutConstraint)!
@@ -787,7 +778,12 @@ final class PageSurfaceView: NSView {
     if view !== infobarView, let old = infobarView, old.superview === self { old.removeFromSuperview() }
     infobarView = view
     needsLayout = true
-    guard let view, view.superview !== self else { return }
+    guard let view else {
+      contentTop.isActive = true
+      return
+    }
+    guard view.superview !== self else { return }
+    contentTop.isActive = false
     if let crashedView, crashedView.superview === self {
       addSubview(constrained: view, positioned: .below, relativeTo: crashedView)
     } else {
@@ -816,18 +812,17 @@ final class PageSurfaceView: NSView {
     ])
   }
 
-  /// The infobars' height and the page's frame are known from the surface's
-  /// size, before its views are laid out; the engine's views take their
-  /// frames after.
+  /// The page's frame is known from the room below the infobars, as the
+  /// window's constraints have it, before the views are laid out; the
+  /// engine's views take their frames after.
   override func layout() {
-    let infobars = infobarView?.height(forWidth: bounds.width) ?? 0
-    if contentTop.constant != infobars { contentTop.constant = infobars }
-    let content = CGRect(x: 0, y: infobars, width: bounds.width, height: max(0, bounds.height - infobars))
+    let room = contentGuide.frame
+    let content = CGRect(x: 0, y: room.minY, width: bounds.width, height: max(0, room.height))
     let frame: CGRect? =
       devTools == nil
       ? content
-      : DevToolsPlacement.pageFrame(in: content.size, layout: devToolsLayout)?.offsetBy(dx: 0, dy: infobars)
-    let guide = frame ?? CGRect(x: 0, y: infobars, width: 0, height: 0)
+      : DevToolsPlacement.pageFrame(in: content.size, layout: devToolsLayout)?.offsetBy(dx: 0, dy: content.minY)
+    let guide = frame ?? CGRect(x: 0, y: content.minY, width: 0, height: 0)
     for (constraint, value) in [
       (pageConstraints.leading, guide.minX), (pageConstraints.top, guide.minY),
       (pageConstraints.width, guide.width), (pageConstraints.height, guide.height),

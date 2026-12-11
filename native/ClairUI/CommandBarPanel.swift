@@ -151,8 +151,12 @@ enum CommandBarKey: Equatable {
 }
 
 /// The command bar's panel (design D11, migrate-window-to-appkit D13): the
-/// field and up to five rows, floating over the window, with frames set by
-/// hand. It shows one `CommandBarModel`, and is made anew for the next.
+/// field and up to five rows, floating over the window, in a column
+/// (adopt-idiomatic-appkit-window D6): the field's row, the line under it and
+/// a column of the rows, whose hidden ones it leaves out, so its height is
+/// its content's and it grows downwards from its top. It shows one
+/// `CommandBarModel`, which it reads as it updates its constraints (D9), and
+/// is made anew for the next.
 final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   enum Metrics {
     static let width: CGFloat = 764
@@ -172,38 +176,30 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     static let cornerRadius: CGFloat = 14
     static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.25, 30, 12)
     static let fieldFont = NSFont.systemFont(ofSize: 19, weight: .medium)
-    /// The field's frame: 2 pt beyond its room each side, and 22 pt high,
-    /// which VoiceOver reads a point larger each way (D13).
-    static let fieldOutset: CGFloat = 2
+    /// The field's height. Its frame is 2 pt beyond its room each side,
+    /// where its alignment rectangle, which the row places, ends; VoiceOver
+    /// reads it a point larger each way (D13).
     static let fieldFrameHeight: CGFloat = 22
     static let chipFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
     static let chipPadding = CGSize(width: 8, height: 3)
     static let hintFont = NSFont.systemFont(ofSize: 13)
     static let hintSpacing: CGFloat = 7
-  }
-
-  /// The panel's height for `rows` rows: 64, or 77 + 50 for each row.
-  static func height(rows: Int) -> CGFloat {
-    rows == 0
-      ? Metrics.fieldHeight
-      : Metrics.fieldHeight + Metrics.dividerHeight + Metrics.rowsTop + Metrics.rowHeight * CGFloat(rows)
-        + Metrics.rowsBottom
-  }
-
-  /// The panel's top, about a third of the way down the window, as in Arc.
-  static func top(inWindowHeight height: CGFloat) -> CGFloat {
-    (height * 0.34).rounded()
+    /// The panel's top, as a share of the window's height: about a third of
+    /// the way down, as in Arc.
+    static let topShare: CGFloat = 0.34
   }
 
   let model: CommandBarModel
-  /// The height for the rows it shows, which the window's overlays read.
-  private(set) var preferredHeight = CommandBarPanelView.height(rows: 0)
 
   private let fill = CALayer()
   private let border = CALayer()
   /// Dark Mode's second, lighter line, inside the first.
   private let innerBorder = CALayer()
-  private let magnifier = SymbolElementView()
+  private let column = NSStackView()
+  private let fieldRow = NSStackView()
+  /// The magnifier, or the engine's icon in its place.
+  private let iconSlot = NSView()
+  private let magnifier = SymbolElementView("magnifyingglass", size: 16, color: .labelColor)
   private let engineIcon = EngineIconView()
   private let chip = KeywordChipView()
   let field = OverlayTextField()
@@ -215,8 +211,25 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     color: NSColor(name: nil) { appearance in
       appearance.isDark ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.1) : .separatorColor
     })
+  /// The line's room, as wide as the panel.
+  private let dividerRow = NSView()
+  /// The rows, in a column that leaves out the hidden ones.
+  private let rowsColumn = NSStackView()
   private(set) var rows: [SuggestionRowView] = []
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  /// Writes the model's text into the field when it changes elsewhere, which
+  /// isn't layout (D9).
+  private var textEffect: ModelEffect?
+  /// The field's placeholders, worded once: a lookup in the catalog isn't
+  /// for a layout pass.
+  private let placeholder = String(
+    localized: "Search or Enter URL…", bundle: #bundle,
+    comment: """
+      Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web \
+      address there.
+      """)
+  private let keywordPlaceholder = String(
+    localized: "Search…", bundle: #bundle,
+    comment: "Placeholder of the command bar's field while it searches with one search engine (keyword mode).")
   /// The key event whose arrow last moved the selection: a key bound to two
   /// commands, as Option+Down is, moves it once.
   private var arrowEvent: (timestamp: TimeInterval, keyCode: UInt16)?
@@ -241,24 +254,104 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     border.cornerRadius = Metrics.cornerRadius
     innerBorder.cornerRadius = Metrics.cornerRadius - 0.5
     layer?.addSublayer(fill)
-    magnifier.show("magnifyingglass", size: 16, color: .labelColor)
     field.font = Metrics.fieldFont
     field.stringValue = model.text
+    field.placeholderString = placeholder
     field.delegate = self
     field.setAccessibilityIdentifier("clair.commandBarField")
-    for view in [magnifier, engineIcon, chip, field, hint, divider] as [NSView] { addSubview(view) }
+    makeFieldRow()
+    makeRows()
+    column.orientation = .vertical
+    column.alignment = .leading
+    column.distribution = .fill
+    column.detachesHiddenViews = true
+    column.spacing = 0
+    // Its width is the window's to give (`WindowOverlaysView`), below what
+    // a stack hugs its views with: so are its rows'.
+    column.setHuggingPriority(.init(1), for: .horizontal)
+    for view in [fieldRow, dividerRow, rowsColumn] { column.addArrangedSubview(view) }
+    addSubview(constrained: column)
+    NSLayoutConstraint.activate(
+      [
+        column.leadingAnchor.constraint(equalTo: leadingAnchor),
+        column.trailingAnchor.constraint(equalTo: trailingAnchor),
+        column.topAnchor.constraint(equalTo: topAnchor),
+        column.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ] + [fieldRow, dividerRow, rowsColumn].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor) })
     // Above the views, so the rows' fills don't cover the border.
     layer?.addSublayer(border)
     layer?.addSublayer(innerBorder)
+    updateColors()
+  }
+
+  /// The icon, the chip, the field and the hint, 12 pt apart, each in the
+  /// middle of the 64 pt row.
+  private func makeFieldRow() {
+    iconSlot.translatesAutoresizingMaskIntoConstraints = false
+    for icon in [magnifier, engineIcon] as [NSView] {
+      iconSlot.addSubview(constrained: icon)
+      NSLayoutConstraint.activate([
+        icon.centerXAnchor.constraint(equalTo: iconSlot.centerXAnchor),
+        icon.centerYAnchor.constraint(equalTo: iconSlot.centerYAnchor),
+      ])
+    }
+    engineIcon.isHidden = true
+    NSLayoutConstraint.activate([
+      iconSlot.widthAnchor.constraint(equalToConstant: Metrics.iconSize),
+      iconSlot.heightAnchor.constraint(equalToConstant: Metrics.iconSize),
+      engineIcon.widthAnchor.constraint(equalToConstant: Metrics.iconSize),
+      engineIcon.heightAnchor.constraint(equalToConstant: Metrics.iconSize),
+      field.heightAnchor.constraint(equalToConstant: Metrics.fieldFrameHeight),
+      field.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+    ])
+    chip.isHidden = true
+    hint.isHidden = true
+    fieldRow.orientation = .horizontal
+    fieldRow.alignment = .centerY
+    fieldRow.distribution = .fill
+    fieldRow.detachesHiddenViews = true
+    fieldRow.setHuggingPriority(.init(1), for: .horizontal)
+    fieldRow.spacing = Metrics.spacing
+    fieldRow.edgeInsets = NSEdgeInsets(
+      top: 0, left: Metrics.horizontalPadding, bottom: 0, right: Metrics.horizontalPadding)
+    for view in [iconSlot, chip, field, hint] as [NSView] { fieldRow.addArrangedSubview(view) }
+    fieldRow.heightAnchor.constraint(equalToConstant: Metrics.fieldHeight).isActive = true
+  }
+
+  /// The line, and the rows' column: 4 pt above the rows, 8 below and 10 at
+  /// each side, the rows 50 pt each.
+  private func makeRows() {
+    dividerRow.translatesAutoresizingMaskIntoConstraints = false
+    dividerRow.addSubview(constrained: divider)
+    NSLayoutConstraint.activate([
+      divider.leadingAnchor.constraint(equalTo: dividerRow.leadingAnchor, constant: Metrics.dividerInset),
+      divider.trailingAnchor.constraint(equalTo: dividerRow.trailingAnchor, constant: -Metrics.dividerInset),
+      divider.topAnchor.constraint(equalTo: dividerRow.topAnchor),
+      divider.bottomAnchor.constraint(equalTo: dividerRow.bottomAnchor),
+      dividerRow.heightAnchor.constraint(equalToConstant: Metrics.dividerHeight),
+    ])
+    dividerRow.isHidden = true
+    rowsColumn.orientation = .vertical
+    rowsColumn.alignment = .leading
+    rowsColumn.distribution = .fill
+    rowsColumn.detachesHiddenViews = true
+    rowsColumn.setHuggingPriority(.init(1), for: .horizontal)
+    rowsColumn.spacing = 0
+    rowsColumn.edgeInsets = NSEdgeInsets(
+      top: Metrics.rowsTop, left: Metrics.rowsInset, bottom: Metrics.rowsBottom, right: Metrics.rowsInset)
+    rowsColumn.isHidden = true
     for index in 0..<CommandBarModel.maxRows {
       let row = SuggestionRowView(index: index)
       row.isHidden = true
       row.onClick = { [weak self] index, suggestionID in self?.click(row: index, showing: suggestionID) }
       row.onDelete = { [weak self] suggestionID in self?.delete(suggestionID) ?? false }
       rows.append(row)
-      addSubview(row)
+      rowsColumn.addArrangedSubview(row)
+      NSLayoutConstraint.activate([
+        row.heightAnchor.constraint(equalToConstant: Metrics.rowHeight),
+        row.widthAnchor.constraint(equalTo: rowsColumn.widthAnchor, constant: -2 * Metrics.rowsInset),
+      ])
     }
-    updateColors()
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
@@ -270,40 +363,49 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
+    if window == nil {
+      textEffect?.stop()
+    } else if let textEffect {
+      textEffect.start()
+    } else {
+      textEffect = ModelEffect { [weak self] in self?.followText() }
+    }
   }
 
   // MARK: The model
 
-  private func update() {
+  /// The rows, the keyword's chip and hint, from the model: what the panel
+  /// holds, which changes its column, so here and not in `layout()` (D9).
+  override func updateConstraints() {
     let suggestions = model.suggestions
     let selection = model.selection
     for (index, row) in rows.enumerated() {
       if index < suggestions.count {
         row.show(suggestions[index], isSelected: index == selection)
         row.isHidden = false
-      } else {
+      } else if !row.isHidden || row.suggestion != nil {
         row.hide()
       }
     }
-    divider.isHidden = suggestions.isEmpty
+    dividerRow.isHidden = suggestions.isEmpty
+    rowsColumn.isHidden = suggestions.isEmpty
     showKeyword(name: model.keywordName, icon: model.fieldIcon, offered: model.offeredKeywordName)
-    // A backstop: Tab and Delete write the field at once (writeModelText).
-    if !field.hasMarkedText, field.text != model.text {
-      writeModelText()
+    super.updateConstraints()
+  }
+
+  /// A backstop for the field's text: Tab and Delete write it at once
+  /// (`writeModelText`), and anything else that changes the model's text
+  /// writes it here, a turn later, never over marked text.
+  private func followText() {
+    let text = model.text
+    ModelEffect.untracked { [weak self] in
+      guard let self, !self.field.hasMarkedText, self.field.text != text, self.model.text == text else { return }
+      self.writeModelText()
     }
-    let height = Self.height(rows: suggestions.count)
-    if height != preferredHeight {
-      preferredHeight = height
-      // In the same pass as the content, so the panel keeps its top and
-      // grows downwards (design D18).
-      superview?.needsLayout = true
-    }
-    needsLayout = true
   }
 
   private func showKeyword(name: String?, icon: NSImage?, offered: String?) {
-    engineIcon.image = icon
+    if engineIcon.image !== icon { engineIcon.image = icon }
     engineIcon.isHidden = icon == nil
     magnifier.isHidden = icon != nil
     chip.text = name
@@ -311,17 +413,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     hint.engine = offered
     hint.isHidden = offered == nil
     // In keyword mode the field only searches that engine.
-    field.placeholderString =
-      name == nil
-      ? String(
-        localized: "Search or Enter URL…", bundle: #bundle,
-        comment: """
-          Placeholder of the command bar's field and of the URL field when it's empty. Type a search or a web \
-          address there.
-          """)
-      : String(
-        localized: "Search…", bundle: #bundle,
-        comment: "Placeholder of the command bar's field while it searches with one search engine (keyword mode).")
+    let placeholder = name == nil ? self.placeholder : keywordPlaceholder
+    if field.placeholderString != placeholder { field.placeholderString = placeholder }
   }
 
   /// Writes the model's text into the field, with the caret at its end,
@@ -464,6 +557,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     }
   }
 
+  /// The panel's layers, in its own bounds (D6, rule 7).
   override func layout() {
     super.layout()
     CATransaction.begin()
@@ -473,43 +567,6 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     border.frame = bounds
     innerBorder.frame = bounds.insetBy(dx: 0.5, dy: 0.5)
     CATransaction.commit()
-    layoutFieldRow()
-    divider.frame = CGRect(
-      x: Metrics.dividerInset, y: Metrics.fieldHeight, width: bounds.width - 2 * Metrics.dividerInset,
-      height: Metrics.dividerHeight)
-    let rowsTop = Metrics.fieldHeight + Metrics.dividerHeight + Metrics.rowsTop
-    for (index, row) in rows.enumerated() {
-      row.frame = CGRect(
-        x: Metrics.rowsInset, y: rowsTop + CGFloat(index) * Metrics.rowHeight,
-        width: bounds.width - 2 * Metrics.rowsInset, height: Metrics.rowHeight)
-    }
-  }
-
-  /// The icon, the chip, the field and the hint, 12 pt apart, each in the
-  /// middle of the 64 pt row.
-  private func layoutFieldRow() {
-    let middle = Metrics.fieldHeight / 2
-    var x = Metrics.horizontalPadding
-    let iconRoom = CGRect(x: x, y: middle - Metrics.iconSize / 2, width: Metrics.iconSize, height: Metrics.iconSize)
-    magnifier.frame = iconRoom
-    magnifier.placeSymbol()
-    engineIcon.frame = iconRoom
-    x += Metrics.iconSize + Metrics.spacing
-    if !chip.isHidden {
-      let size = chip.size
-      chip.frame = CGRect(x: x, y: middle - size.height / 2, width: size.width, height: size.height)
-      x += size.width + Metrics.spacing
-    }
-    var end = bounds.width - Metrics.horizontalPadding
-    if !hint.isHidden {
-      let size = hint.size
-      hint.frame = CGRect(x: end - size.width, y: middle - size.height / 2, width: size.width, height: size.height)
-      end -= size.width + Metrics.spacing
-    }
-    let height = Metrics.fieldFrameHeight
-    field.frame = CGRect(
-      x: x - Metrics.fieldOutset, y: middle - height / 2, width: max(0, end - x) + 2 * Metrics.fieldOutset,
-      height: height)
   }
 }
 
@@ -518,6 +575,11 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
 final class OverlayTextField: NSTextField {
   init() {
     super.init(frame: .zero)
+    translatesAutoresizingMaskIntoConstraints = false
+    // Its room is the row's to give: it takes what the row leaves, and gives
+    // it up first.
+    setContentHuggingPriority(.init(1), for: .horizontal)
+    setContentCompressionResistancePriority(.overlayText, for: .horizontal)
     isBordered = false
     drawsBackground = false
     focusRingType = .none
@@ -572,9 +634,10 @@ private final class EngineIconView: NSView {
 }
 
 /// The search engine's name in keyword mode: 13 pt semibold in a capsule of
-/// the accent at 18%.
+/// the accent at 18%, as wide as its text.
 private final class KeywordChipView: ElementView {
-  private let label = TextLabel(font: CommandBarPanelView.Metrics.chipFont, color: .labelColor)
+  private let label = NSTextField.label(
+    font: CommandBarPanelView.Metrics.chipFont, color: .labelColor, isElement: false, takesClicks: false)
   private let capsule = CALayer()
 
   var text: String? {
@@ -582,28 +645,28 @@ private final class KeywordChipView: ElementView {
       guard text != oldValue else { return }
       label.stringValue = text ?? ""
       setAccessibilityValue(text)
-      needsLayout = true
     }
   }
 
   init() {
     super.init(.staticText, identifier: "clair.commandBarKeyword")
+    translatesAutoresizingMaskIntoConstraints = false
     wantsLayer = true
     capsule.cornerCurve = .continuous
     layer?.addSublayer(capsule)
-    label.setAccessibilityElement(false)
-    addSubview(label)
+    label.setContentCompressionResistancePriority(.control, for: .horizontal)
+    addSubview(constrained: label)
+    let padding = CommandBarPanelView.Metrics.chipPadding
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding.width),
+      label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding.width),
+      label.topAnchor.constraint(equalTo: topAnchor, constant: padding.height),
+      label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -padding.height),
+    ])
     updateColors()
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  /// The text and its padding.
-  var size: CGSize {
-    let text = label.intrinsicContentSize
-    let padding = CommandBarPanelView.Metrics.chipPadding
-    return CGSize(width: text.width + 2 * padding.width, height: text.height + 2 * padding.height)
-  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -626,11 +689,6 @@ private final class KeywordChipView: ElementView {
     capsule.frame = bounds
     capsule.cornerRadius = bounds.height / 2
     CATransaction.commit()
-    let padding = CommandBarPanelView.Metrics.chipPadding
-    label.frame = onPixels(
-      CGRect(
-        x: padding.width, y: padding.height, width: bounds.width - 2 * padding.width,
-        height: bounds.height - 2 * padding.height))
   }
 }
 
@@ -647,10 +705,12 @@ private final class KeywordHintView: ElementView {
     static let cornerRadius: CGFloat = 6
   }
 
-  private let label = TextLabel(font: CommandBarPanelView.Metrics.hintFont, color: .primary(opacity: 0.39))
+  private let label = NSTextField.label(
+    font: CommandBarPanelView.Metrics.hintFont, color: .primary(opacity: 0.39), isElement: false, takesClicks: false)
   /// "Tab" is a key's name, as the tooltips' keys are, not a lookup.
-  private let keyLabel = TextLabel("Tab", font: CommandBarPanelView.Metrics.hintFont, color: .labelColor)
-  private let keyFill = CALayer()
+  private let keyLabel = NSTextField.label(
+    "Tab", font: CommandBarPanelView.Metrics.hintFont, color: .labelColor, isElement: false, takesClicks: false)
+  private let key = NSView()
 
   var engine: String? {
     didSet {
@@ -662,36 +722,47 @@ private final class KeywordHintView: ElementView {
           the search engine's name, such as Google.
           """)
       setAccessibilityValue("\(label.stringValue), \(keyLabel.stringValue)")
-      needsLayout = true
     }
   }
 
   init() {
     super.init(.staticText, identifier: "")
-    wantsLayer = true
-    keyFill.cornerCurve = .continuous
-    keyFill.cornerRadius = Key.cornerRadius
-    layer?.addSublayer(keyFill)
+    translatesAutoresizingMaskIntoConstraints = false
+    key.wantsLayer = true
+    key.layer?.cornerCurve = .continuous
+    key.layer?.cornerRadius = Key.cornerRadius
     for text in [label, keyLabel] {
-      text.setAccessibilityElement(false)
-      addSubview(text)
+      text.setContentCompressionResistancePriority(.control, for: .horizontal)
+    }
+    addSubview(constrained: label)
+    addSubview(constrained: key)
+    key.addSubview(constrained: keyLabel)
+    let spacing = CommandBarPanelView.Metrics.hintSpacing
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: leadingAnchor),
+      label.centerYAnchor.constraint(equalTo: centerYAnchor),
+      label.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+      key.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: spacing),
+      key.trailingAnchor.constraint(equalTo: trailingAnchor),
+      key.topAnchor.constraint(equalTo: topAnchor),
+      key.bottomAnchor.constraint(equalTo: bottomAnchor),
+      key.widthAnchor.constraint(greaterThanOrEqualToConstant: Key.minimumSize.width),
+      key.heightAnchor.constraint(greaterThanOrEqualToConstant: Key.minimumSize.height),
+      keyLabel.centerXAnchor.constraint(equalTo: key.centerXAnchor),
+      keyLabel.centerYAnchor.constraint(equalTo: key.centerYAnchor),
+      keyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: key.leadingAnchor, constant: Key.padding),
+      keyLabel.topAnchor.constraint(greaterThanOrEqualTo: key.topAnchor),
+    ])
+    // As small as its content lets it be.
+    for (anchor, priority) in [(key.widthAnchor, NSLayoutConstraint.Priority.defaultLow), (key.heightAnchor, .defaultLow)] {
+      let least = anchor.constraint(equalToConstant: 0)
+      least.priority = priority
+      least.isActive = true
     }
     updateColors()
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  private var keySize: CGSize {
-    let text = keyLabel.intrinsicContentSize
-    return CGSize(
-      width: max(Key.minimumSize.width, text.width + 2 * Key.padding), height: max(Key.minimumSize.height, text.height))
-  }
-
-  var size: CGSize {
-    let text = label.intrinsicContentSize, key = keySize
-    return CGSize(
-      width: text.width + CommandBarPanelView.Metrics.hintSpacing + key.width, height: max(text.height, key.height))
-  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -704,33 +775,19 @@ private final class KeywordHintView: ElementView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      keyFill.backgroundColor = NSColor.primary(opacity: isDark ? 0.07 : 0.04).cgColor
+      key.layer?.backgroundColor = NSColor.primary(opacity: isDark ? 0.07 : 0.04).cgColor
       CATransaction.commit()
     }
-  }
-
-  override func layout() {
-    super.layout()
-    let text = label.intrinsicContentSize, key = keySize
-    label.frame = onPixels(CGRect(x: 0, y: (bounds.height - text.height) / 2, width: text.width, height: text.height))
-    let keyFrame = onPixels(
-      CGRect(
-        x: bounds.width - key.width, y: (bounds.height - key.height) / 2, width: key.width, height: key.height))
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    keyFill.frame = keyFrame
-    CATransaction.commit()
-    let keyText = keyLabel.intrinsicContentSize
-    keyLabel.frame = onPixels(
-      CGRect(
-        x: keyFrame.midX - keyText.width / 2, y: keyFrame.midY - keyText.height / 2, width: keyText.width,
-        height: keyText.height))
   }
 }
 
 /// One of the command bar's five rows: 50 pt that take the pointer, with a
 /// 46 pt fill in the middle (design D11). Hover tints it and never moves the
 /// selection, as in Arc; a click opens it. VoiceOver reads it as one element.
+///
+/// A row of its icon, its title, a gap that takes the rest, and at its end the
+/// "Switch to Tab" tag and the ×, 12 pt apart (adopt-idiomatic-appkit-window
+/// D6); the title is cut short in its middle first.
 final class SuggestionRowView: ElementView {
   enum Metrics {
     static let fillInset: CGFloat = 2
@@ -758,8 +815,11 @@ final class SuggestionRowView: ElementView {
   private(set) var suggestion: (any ClairSuggestion)?
   private(set) var isSelected = false
   private let fill = CALayer()
+  private let row = NSStackView()
   private let icon = RowIconView()
-  let title = TextLabel(font: Metrics.font, color: .labelColor)
+  let title = NSTextField.label(font: Metrics.font, color: .labelColor, isElement: false, takesClicks: false)
+  /// The room between the title and the end, which takes the rest.
+  private let gap = NSView()
   private let tabTag = TabTagView()
   let deleteButton = SuggestionDeleteButton()
   private(set) lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateLook() }
@@ -774,9 +834,30 @@ final class SuggestionRowView: ElementView {
     fill.cornerCurve = .continuous
     fill.cornerRadius = Metrics.cornerRadius
     layer?.addSublayer(fill)
-    title.setAccessibilityElement(false)
     title.lineBreakMode = .byTruncatingMiddle
-    for view in [icon, title, tabTag, deleteButton] as [NSView] { addSubview(view) }
+    title.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
+    gap.translatesAutoresizingMaskIntoConstraints = false
+    gap.setContentHuggingPriority(.init(1), for: .horizontal)
+    NSLayoutConstraint.activate([
+      gap.widthAnchor.constraint(greaterThanOrEqualToConstant: 0), gap.heightAnchor.constraint(equalToConstant: 0),
+    ])
+    tabTag.isHidden = true
+    deleteButton.isHidden = true
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.detachesHiddenViews = true
+    row.setHuggingPriority(.init(1), for: .horizontal)
+    row.spacing = Metrics.spacing
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.padding, bottom: 0, right: Metrics.padding)
+    for view in [icon, title, gap, tabTag, deleteButton] as [NSView] { row.addArrangedSubview(view) }
+    addSubview(constrained: row)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor),
+      row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
     deleteButton.onPress = { [weak self] in self?.pressedDeleteID = self?.suggestion?.suggestionID }
     // The release deletes the suggestion the press began on, and nothing if
     // the row shows another by then, as a row's click opens.
@@ -855,13 +936,18 @@ final class SuggestionRowView: ElementView {
 
   private func updateLook() {
     guard let suggestion else { return }
-    title.attributedStringValue = Self.text(of: suggestion, isSelected: isSelected)
+    let text = Self.text(of: suggestion, isSelected: isSelected)
+    if title.attributedStringValue != text { title.attributedStringValue = text }
     icon.isSelected = isSelected
     tabTag.isSelected = isSelected
     deleteButton.isOnSelectedRow = isSelected
-    deleteButton.isHidden = !showsDelete
+    let showsDelete = self.showsDelete
+    if deleteButton.isHidden == showsDelete {
+      deleteButton.isHidden = !showsDelete
+      // The × ends 4 pt further in than the row's other ends.
+      row.edgeInsets.right = Metrics.padding + (showsDelete ? Metrics.deleteTrailing : 0)
+    }
     updateFill()
-    needsLayout = true
   }
 
   /// The accent when selected, and when hovered Arc's (242) on its (251)
@@ -885,39 +971,13 @@ final class SuggestionRowView: ElementView {
     updateFill()
   }
 
+  /// The fill, 46 pt in the middle of the row, in its own bounds.
   override func layout() {
     super.layout()
-    let room = bounds.insetBy(dx: 0, dy: Metrics.fillInset)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    fill.frame = room
+    fill.frame = bounds.insetBy(dx: 0, dy: Metrics.fillInset)
     CATransaction.commit()
-    var x = Metrics.padding
-    icon.frame = onPixels(
-      CGRect(x: x, y: room.midY - Metrics.iconSize / 2, width: Metrics.iconSize, height: Metrics.iconSize))
-    icon.needsLayout = true
-    x += Metrics.iconSize + Metrics.spacing
-    // From the trailing end: the ×, then the tag, each 12 pt after what's
-    // before it, and the gap that fills the rest, an item too.
-    var end = room.width - Metrics.padding
-    if showsDelete {
-      end -= Metrics.deleteTrailing
-      deleteButton.frame = onPixels(
-        CGRect(
-          x: end - Metrics.deleteSize, y: room.midY - Metrics.deleteSize / 2, width: Metrics.deleteSize,
-          height: Metrics.deleteSize))
-      end -= Metrics.deleteSize + Metrics.spacing
-    }
-    if !tabTag.isHidden {
-      let size = tabTag.size
-      tabTag.frame = onPixels(
-        CGRect(x: end - size.width, y: room.midY - size.height / 2, width: size.width, height: size.height))
-      end -= size.width + Metrics.spacing
-    }
-    end -= Metrics.spacing
-    let text = title.intrinsicContentSize
-    title.frame = onPixels(
-      CGRect(x: x, y: room.midY - text.height / 2, width: min(text.width, max(0, end - x)), height: text.height))
   }
 
   // MARK: The pointer
@@ -948,7 +1008,10 @@ final class SuggestionRowView: ElementView {
   /// the ×, which takes its own.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard !isHidden, frame.contains(point) else { return nil }
-    if !deleteButton.isHidden, let hit = deleteButton.hitTest(convert(point, from: superview)) { return hit }
+    let local = convert(point, from: superview)
+    if !deleteButton.isHidden, let hit = deleteButton.hitTest(deleteButton.superview?.convert(local, from: self) ?? local) {
+      return hit
+    }
     return self
   }
 
@@ -966,16 +1029,20 @@ final class SuggestionRowView: ElementView {
 /// A row's favicon stretched to 16 pt, or the symbol of its kind, grey, or
 /// white on the selected row.
 private final class RowIconView: NSView {
-  private let symbol = SymbolView()
+  private let symbol = NSImageView.symbol("globe", size: 13, color: OverlayStyle.secondaryColor)
   private var image: NSImage?
   var isSelected = false {
-    didSet { if isSelected != oldValue { symbol.color = isSelected ? .white : OverlayStyle.secondaryColor } }
+    didSet { if isSelected != oldValue { symbol.contentTintColor = isSelected ? .white : OverlayStyle.secondaryColor } }
   }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    symbol.color = OverlayStyle.secondaryColor
-    addSubview(symbol)
+    translatesAutoresizingMaskIntoConstraints = false
+    addSubview(constrained: symbol)
+    NSLayoutConstraint.activate([
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor),
+      symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
   }
 
   @available(*, unavailable)
@@ -983,19 +1050,16 @@ private final class RowIconView: NSView {
 
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: SuggestionRowView.Metrics.iconSize, height: SuggestionRowView.Metrics.iconSize)
+  }
 
+  /// The favicon, or the symbol `name` at the body font's size, 13 pt.
   func show(_ image: NSImage?, symbol name: String) {
     self.image = image
     symbol.isHidden = image != nil
-    // The body font's size, 13 pt.
-    if image == nil { symbol.show(name, size: 13) }
+    if image == nil { symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil) }
     needsDisplay = true
-    needsLayout = true
-  }
-
-  override func layout() {
-    super.layout()
-    symbol.place(in: bounds)
   }
 
   override func draw(_ dirtyRect: NSRect) {
@@ -1008,8 +1072,9 @@ private final class RowIconView: NSView {
 /// "Switch to Tab", in a capsule of the label colour at 15%, or white at 15%
 /// on the selected row.
 private final class TabTagView: NSView {
-  private let label = TextLabel(
-    SuggestionDisplay.switchToTab, font: SuggestionRowView.Metrics.tagFont, color: .labelColor)
+  private let label = NSTextField.label(
+    SuggestionDisplay.switchToTab, font: SuggestionRowView.Metrics.tagFont, color: .labelColor, isElement: false,
+    takesClicks: false)
   private let capsule = CALayer()
   var isSelected = false {
     didSet { if isSelected != oldValue { updateColors() } }
@@ -1017,11 +1082,19 @@ private final class TabTagView: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
+    translatesAutoresizingMaskIntoConstraints = false
     wantsLayer = true
     capsule.cornerCurve = .continuous
     layer?.addSublayer(capsule)
-    label.setAccessibilityElement(false)
-    addSubview(label)
+    label.setContentCompressionResistancePriority(.control, for: .horizontal)
+    addSubview(constrained: label)
+    let padding = SuggestionRowView.Metrics.tagPadding
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding.width),
+      label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding.width),
+      label.topAnchor.constraint(equalTo: topAnchor, constant: padding.height),
+      label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -padding.height),
+    ])
     setAccessibilityElement(false)
     updateColors()
   }
@@ -1031,12 +1104,6 @@ private final class TabTagView: NSView {
 
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  var size: CGSize {
-    let text = label.intrinsicContentSize
-    let padding = SuggestionRowView.Metrics.tagPadding
-    return CGSize(width: text.width + 2 * padding.width, height: text.height + 2 * padding.height)
-  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -1060,8 +1127,6 @@ private final class TabTagView: NSView {
     capsule.frame = bounds
     capsule.cornerRadius = bounds.height / 2
     CATransaction.commit()
-    let padding = SuggestionRowView.Metrics.tagPadding
-    label.frame = onPixels(bounds.insetBy(dx: padding.width, dy: padding.height))
   }
 }
 
@@ -1079,7 +1144,7 @@ final class SuggestionDeleteButton: NSControl {
   }
 
   private let chrome = CALayer()
-  private let symbol = SymbolView()
+  private let symbol = NSImageView.symbol("xmark", size: 12)
   private(set) lazy var hover = HoverTracker(self) { [weak self] _ in self?.hoverChanged() }
   private var isTracking = false
   private var isPressed = false {
@@ -1088,12 +1153,20 @@ final class SuggestionDeleteButton: NSControl {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
+    translatesAutoresizingMaskIntoConstraints = false
     wantsLayer = true
     chrome.cornerCurve = .continuous
     chrome.cornerRadius = 6
     layer?.addSublayer(chrome)
-    symbol.show("xmark", size: 12)
-    addSubview(symbol)
+    addSubview(constrained: symbol)
+    NSLayoutConstraint.activate([
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor),
+      symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
     updateLook()
   }
 
@@ -1102,11 +1175,14 @@ final class SuggestionDeleteButton: NSControl {
 
   override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: SuggestionRowView.Metrics.deleteSize, height: SuggestionRowView.Metrics.deleteSize)
+  }
   override func isAccessibilityElement() -> Bool { false }
   override var acceptsFirstResponder: Bool { false }
 
   private func updateLook() {
-    symbol.color = isOnSelectedRow ? .white : OverlayStyle.secondaryColor
+    symbol.contentTintColor = isOnSelectedRow ? .white : OverlayStyle.secondaryColor
     let isDark = effectiveAppearance.isDark
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
@@ -1130,13 +1206,13 @@ final class SuggestionDeleteButton: NSControl {
     updateLook()
   }
 
+  /// The hover fill, in its own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     chrome.frame = bounds
     CATransaction.commit()
-    symbol.place(in: bounds)
   }
 
   override func updateTrackingAreas() {

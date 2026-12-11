@@ -123,13 +123,27 @@ struct OverlaySizeTests {
     #expect(KeyCapView(key: "esc").frame.size == KeyCapView.size(for: "esc"))
   }
 
+  /// The capsule's size is its text's and its padding, 12 pt each side
+  /// and 6 above and below, and in a narrower room its text is cut short.
   @Test func aCapsuleIsItsTextAndPaddingAtMostItsRoom() {
     let capsule = CapsuleLabelView(text: "Copied Link", font: CapsuleLabelView.toastFont, identifier: "clair.toast")
     let text = TextSize.of("Copied Link", font: CapsuleLabelView.toastFont)
-    #expect(capsule.size(maxWidth: 1000) == CGSize(width: text.width + 24, height: 28))
-    #expect(capsule.size(maxWidth: 40) == CGSize(width: 40, height: 28))
+    let room = CapsuleRoom(capsule)
+    defer { room.close() }
+    #expect(abs(capsule.frame.width - (text.width + 24)) <= 1, "\(capsule.frame) for \(text)")
+    #expect(capsule.frame.height == 28)
+    // A label's alignment rectangle is its text's.
+    let textFrame = capsule.label.alignmentRect(forFrame: capsule.label.frame)
+    #expect(abs(textFrame.minX - 12) <= 0.5 && abs(capsule.bounds.maxX - textFrame.maxX - 12) <= 0.5)
+    room.maxWidth = 40
+    #expect(capsule.frame.width == 40)
+    #expect(capsule.frame.height == 28)
     let status = CapsuleLabelView(text: "https://a.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
-    #expect(status.size(maxWidth: 1000).height == 27)
+    let statusRoom = CapsuleRoom(status)
+    defer { statusRoom.close() }
+    #expect(status.frame.height == 27)
+    expectSoundLayout(of: CapsuleLabelView(text: "Copied Link", font: CapsuleLabelView.toastFont, identifier: "x"),
+      sizes: [NSSize(width: 30, height: 28), NSSize(width: 2000, height: 28)])
   }
 
   @Test func aCapsuleIsAStaticTextThatTruncatesInItsMiddle() throws {
@@ -152,21 +166,18 @@ struct OverlaySizeTests {
     #expect(capsule.label.stringValue == "Image copied")
   }
 
+  /// New words, as the ones Option adds to the link status, widen the
+  /// capsule in the next layout, at the same height.
   @Test func newWordsLayTheWindowOutAgain() {
-    let superview = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
     let capsule = CapsuleLabelView(
       text: "https://docs.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
-    superview.addSubview(capsule)
-    capsule.frame = CGRect(origin: .zero, size: capsule.size(maxWidth: 400))
-    superview.layoutSubtreeIfNeeded()
-    #expect(!superview.needsLayout)
-    let before = capsule.size(maxWidth: 400)
-    // Option's words make it wider, at the same height.
+    let room = CapsuleRoom(capsule, maxWidth: 400)
+    defer { room.close() }
+    let before = capsule.frame.size
     capsule.text = "Option-click to open in split view: https://docs.example/"
-    #expect(superview.needsLayout)
-    let after = capsule.size(maxWidth: 400)
-    #expect(after.width > before.width)
-    #expect(after.height == before.height)
+    room.layOut()
+    #expect(capsule.frame.width > before.width)
+    #expect(capsule.frame.height == before.height)
   }
 
   @Test func tooltipSizes() {
@@ -233,4 +244,41 @@ struct DraggedPageCardTests {
     var rect3 = CGRect(origin: .zero, size: three.size)
     #expect(three.cgImage(forProposedRect: &rect3, context: nil, hints: nil)?.width == 648)
   }
+}
+
+/// A capsule in a window, at the top-leading corner of a room it may be no
+/// wider than, as the overlays place it.
+@MainActor
+private final class CapsuleRoom {
+  let window = NSWindow(
+    contentRect: NSRect(x: 0, y: 0, width: 800, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
+  let content = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 200))
+  private let cap: NSLayoutConstraint
+
+  var maxWidth: CGFloat {
+    get { cap.constant }
+    set {
+      cap.constant = newValue
+      layOut()
+    }
+  }
+
+  init(_ capsule: NSView, maxWidth: CGFloat = 1000) {
+    window.isReleasedWhenClosed = false
+    window.contentView = content
+    content.addSubview(constrained: capsule)
+    cap = capsule.widthAnchor.constraint(lessThanOrEqualToConstant: maxWidth)
+    cap.priority = .overlayFit
+    NSLayoutConstraint.activate([
+      capsule.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+      capsule.topAnchor.constraint(equalTo: content.topAnchor), cap,
+    ])
+    layOut()
+  }
+
+  func layOut() {
+    for _ in 0..<3 { content.layoutSubtreeIfNeeded() }
+  }
+
+  func close() { window.close() }
 }

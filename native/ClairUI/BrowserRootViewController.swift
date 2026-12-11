@@ -15,6 +15,10 @@ import ClairHost
 /// `ModelEffect` reads the model and collapses or expands the item, slides
 /// the panel in and out, and moves the sidebar between the two, never in a
 /// layout pass (D9).
+///
+/// Its view has the layout guides the overlays pin to (D6, rule 3): where
+/// the cards go, and the focused pane's page, which it moves to the pane
+/// the model focuses as it updates its constraints.
 final class BrowserRootViewController: NSViewController {
   let model: BrowserWindowModel
   let sidebar: SidebarViewController
@@ -45,6 +49,10 @@ final class BrowserRootViewController: NSViewController {
   /// Whether a page was in full screen when the sidebar was last placed:
   /// leaving it shows the sidebar at once, as `main` did.
   private var wasPageFullscreen = false
+  /// The focused pane's guide on each pane's page, below its header, made
+  /// once the cards are in the window's content.
+  private var focusedPanePins: [[NSLayoutConstraint]] = []
+  private var focusedPane: Int?
 
   /// Edit > Copy URL (Shift+Cmd+C), which reaches the window through the
   /// responder chain (design D18).
@@ -52,6 +60,12 @@ final class BrowserRootViewController: NSViewController {
   var canCopyURL: () -> Bool = { false }
 
   var pageArea: PageAreaView { split.pageArea.pageArea }
+  /// Where the cards go: the page area's `cardGuide`, on the root, for what
+  /// shows over the page area, as the toast.
+  let pageAreaGuide = NSLayoutGuide()
+  /// The focused pane's page: its card below the header, or the single
+  /// page's, for what shows in its corner, as find and the notice.
+  let focusedPaneGuide = NSLayoutGuide()
 
   init(model: BrowserWindowModel, sidebar: SidebarViewController, preferences: SidebarPreferences) {
     self.model = model
@@ -59,7 +73,9 @@ final class BrowserRootViewController: NSViewController {
     let pageArea = PageAreaViewController(model: model)
     split = BrowserSplitViewController(
       model: model, sidebar: sidebar, pageArea: pageArea, preferences: preferences)
-    overlays = WindowOverlaysView(model: model, pageArea: pageArea.pageArea, sidebar: sidebar.view)
+    overlays = WindowOverlaysView(
+      model: model, pageArea: pageArea.pageArea, sidebar: sidebar.view, pageAreaGuide: pageAreaGuide,
+      focusedPaneGuide: focusedPaneGuide)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -69,6 +85,8 @@ final class BrowserRootViewController: NSViewController {
   override func loadView() {
     let root = WindowRootView()
     view = root
+    root.addLayoutGuide(pageAreaGuide)
+    root.addLayoutGuide(focusedPaneGuide)
     background.material = .sidebar
     background.blendingMode = .behindWindow
     background.state = .followsWindowActiveState
@@ -109,7 +127,6 @@ final class BrowserRootViewController: NSViewController {
     revealedPanel.isHidden = true
     leading.constant = awayConstant
     pageArea.onLayout = { [weak self] in self?.pageAreaDidLayOut() }
-    pageArea.onContentLayout = { [weak self] in self?.overlays.needsLayout = true }
     sidebar.itemEdgeInWindow = { [weak self] in
       guard let self, self.split.sidebarHost.holdsSidebar else { return nil }
       return self.pageArea.convert(NSPoint.zero, to: nil).x
@@ -126,15 +143,56 @@ final class BrowserRootViewController: NSViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    view.needsUpdateConstraints = true
     appearanceEffect = ModelEffect { [weak self] in self?.updateMaterial() }
     sidebarEffect = ModelEffect { [weak self] in self?.updateSidebar() }
   }
 
-  /// The overlays follow the cards, and the window controls the sidebar's
-  /// item, whose edge the page area starts at.
+  /// The window controls follow the sidebar's item, whose edge the page
+  /// area starts at.
   private func pageAreaDidLayOut() {
-    overlays.needsLayout = true
     if split.sidebarHost.holdsSidebar { sidebar.placeWindowControls() }
+  }
+
+  // MARK: The overlays' guides (D6, rule 3)
+
+  /// The page area's guide, and the focused pane's on the pane the model
+  /// focuses: the leading one, but in a split whose trailing pane has the
+  /// focus, which is also the one a page in full screen from it fills.
+  override func updateViewConstraints() {
+    let focused = model.shownSplit?.focusedIndex == 1 ? 1 : 0
+    pinGuides()
+    if focused != focusedPane, focusedPanePins.count == 2 {
+      if let focusedPane { NSLayoutConstraint.deactivate(focusedPanePins[focusedPane]) }
+      NSLayoutConstraint.activate(focusedPanePins[focused])
+      focusedPane = focused
+    }
+    super.updateViewConstraints()
+  }
+
+  /// Makes the guides' constraints once the cards are in the root view.
+  private func pinGuides() {
+    let area = pageArea
+    guard focusedPanePins.isEmpty, area.card.isDescendant(of: view), area.secondCard.isDescendant(of: view) else {
+      return
+    }
+    func pin(_ guide: NSLayoutGuide, to other: NSLayoutGuide) -> [NSLayoutConstraint] {
+      [
+        guide.leadingAnchor.constraint(equalTo: other.leadingAnchor),
+        guide.trailingAnchor.constraint(equalTo: other.trailingAnchor),
+        guide.topAnchor.constraint(equalTo: other.topAnchor),
+        guide.bottomAnchor.constraint(equalTo: other.bottomAnchor),
+      ]
+    }
+    NSLayoutConstraint.activate(pin(pageAreaGuide, to: area.cardGuide))
+    focusedPanePins = [area.card, area.secondCard].map { card in
+      [
+        focusedPaneGuide.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+        focusedPaneGuide.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+        focusedPaneGuide.topAnchor.constraint(equalTo: card.surface.topAnchor),
+        focusedPaneGuide.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+      ]
+    }
   }
 
   override func viewDidLayout() {

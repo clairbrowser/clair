@@ -235,9 +235,6 @@ final class PeekView: NSView {
   /// Whether Confirm grows over the Peek, as in a window too narrow for it
   /// beside the buttons.
   private(set) var growsTowardPeek = false
-  /// Called after each layout, which places the card the link status
-  /// follows.
-  var onLayout: (() -> Void)?
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -335,7 +332,6 @@ final class PeekView: NSView {
       }
     }
     super.layout()
-    onLayout?()
   }
 
   /// The card and the buttons take presses; nothing else does.

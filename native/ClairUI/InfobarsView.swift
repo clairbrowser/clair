@@ -6,9 +6,11 @@ import AppKit
 import ClairHost
 
 /// The tab's infobars at the top of the card (design D8), stacked with no
-/// gap. Each updates in place as the tab's infobars change, so a press on
+/// gap in a column, as tall as they make it (adopt-idiomatic-appkit-window
+/// D6). Each updates in place as the tab's infobars change, so a press on
 /// one of its buttons outlasts an update (migrate-window-to-appkit D15).
 final class InfobarsView: NSView {
+  private let column = NSStackView()
   private(set) var bars: [InfobarView] = []
   private(set) var tabID: TabID = ClairTabIDNone
   weak var actions: (any OverlayActions)?
@@ -16,6 +18,19 @@ final class InfobarsView: NSView {
   init(actions: (any OverlayActions)?) {
     self.actions = actions
     super.init(frame: .zero)
+    translatesAutoresizingMaskIntoConstraints = false
+    column.orientation = .vertical
+    column.alignment = .leading
+    column.distribution = .fill
+    column.spacing = 0
+    column.detachesHiddenViews = true
+    addSubview(constrained: column)
+    NSLayoutConstraint.activate([
+      column.leadingAnchor.constraint(equalTo: leadingAnchor),
+      column.trailingAnchor.constraint(equalTo: trailingAnchor),
+      column.topAnchor.constraint(equalTo: topAnchor),
+      column.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
   }
 
   @available(*, unavailable)
@@ -23,7 +38,8 @@ final class InfobarsView: NSView {
 
   override var isFlipped: Bool { true }
 
-  /// Shows `infobars`, those of `tabID`: a bar still listed keeps its view.
+  /// Shows `infobars`, those of `tabID`: a bar still listed keeps its view,
+  /// and its place in the window, so a press on it goes on.
   func show(_ infobars: [any ClairInfobar], of tabID: TabID) {
     self.tabID = tabID
     var kept: [Int: InfobarView] = [:]
@@ -38,33 +54,27 @@ final class InfobarsView: NSView {
       return bar
     }
     kept.values.forEach { $0.removeFromSuperview() }
-    for bar in shown where bar.superview !== self { addSubview(bar) }
-    if shown.map(ObjectIdentifier.init) != bars.map(ObjectIdentifier.init) {
-      bars = shown
-      superview?.needsLayout = true
+    for (index, bar) in shown.enumerated() where column.arrangedSubviews.firstIndex(of: bar) != index {
+      if bar.superview === column {
+        column.removeArrangedSubview(bar)
+        column.insertArrangedSubview(bar, at: index)
+      } else {
+        column.insertArrangedSubview(bar, at: index)
+        bar.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
+      }
     }
-    needsLayout = true
-  }
-
-  /// The bars' height in `width`.
-  func height(forWidth width: CGFloat) -> CGFloat {
-    bars.map { $0.height(forWidth: width) }.reduce(0, +)
-  }
-
-  override func layout() {
-    super.layout()
-    var y: CGFloat = 0
-    for bar in bars {
-      let height = bar.height(forWidth: bounds.width)
-      bar.frame = CGRect(x: 0, y: y, width: bounds.width, height: height)
-      y += height
-    }
+    bars = shown
   }
 }
 
 /// One infobar, as Chromium describes it: its icon, its message, its link,
 /// its two buttons and ×, in a row 10 pt apart and 12 pt from each end, over
-/// the window's background with a line along its bottom.
+/// the window's background with a line along its bottom, 40 pt high or as
+/// its content needs (adopt-idiomatic-appkit-window D6).
+///
+/// In a pane too narrow for it, the message wraps and is cut short first,
+/// and then the row reaches past the bar's end: nothing in it holds above
+/// `.overlayFit`, so a bar never widens its pane.
 final class InfobarView: ElementView {
   enum Metrics {
     static let minimumHeight: CGFloat = 40
@@ -73,9 +83,6 @@ final class InfobarView: ElementView {
     static let iconSize: CGFloat = 16
     static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
     static let maximumLines = 2
-    /// The room ×'s button takes, 12 pt square, with the glyph's ink at its
-    /// leading edge and in the middle of its height.
-    static let dismissRoom: CGFloat = 12
   }
 
   private(set) var infobarID = 0
@@ -87,12 +94,23 @@ final class InfobarView: ElementView {
   /// The line along the bar's bottom: a tenth of black in Light Mode and of
   /// white in Dark Mode, fainter there than `separatorColor`.
   static let dividerColor = NSColor(name: nil) { $0.isDark ? .sRGBGrey(1, alpha: 0.1) : .sRGBGrey(0, alpha: 0.1) }
+  private let row = NSStackView()
   private let icon = NSImageView()
-  private let message = WrappingLabel(font: Metrics.font, maximumLines: Metrics.maximumLines)
+  private let message = WrappingLabel.make(font: Metrics.font, maximumLines: Metrics.maximumLines)
   private let link = NSButton(title: "", target: nil, action: nil)
+  /// The room between the link and the buttons, which takes the rest.
+  private let gap = NSView()
   private let cancel = OverlayPushButton(title: "", target: nil, action: nil)
   private let ok = OverlayPushButton(title: "", target: nil, action: nil)
-  private let dismiss = InkButtonView(glyph: .symbol("xmark", size: NSFont.systemFontSize, weight: .regular), size: .zero)
+  private let dismiss = IconButton(
+    glyph: .symbol("xmark", size: NSFont.systemFontSize, weight: .regular), size: InfobarView.dismissSize)
+
+  /// The ×'s size: its symbol's.
+  private static let dismissSize: NSSize = {
+    let image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize, weight: .regular))
+    return image?.size ?? NSSize(width: 12, height: 12)
+  }()
 
   init() {
     super.init(.group, identifier: "clair.infobar")
@@ -103,6 +121,7 @@ final class InfobarView: ElementView {
     for button in [link, cancel, ok] {
       button.target = self
       button.action = #selector(choose(_:))
+      button.setContentCompressionResistancePriority(.control, for: .horizontal)
     }
     // The default button: Return presses it (migrate-window-to-appkit D15).
     ok.keyEquivalent = "\r"
@@ -116,7 +135,50 @@ final class InfobarView: ElementView {
     // Named after its symbol, which is the identifier the accessibility tree
     // reads for it (migrate-window-to-appkit D10).
     dismiss.setAccessibilityIdentifier("xmark")
-    for view in [background, line, icon, message, link, cancel, ok, dismiss] as [NSView] { addSubview(view) }
+    message.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
+    gap.translatesAutoresizingMaskIntoConstraints = false
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.detachesHiddenViews = true
+    row.spacing = Metrics.spacing
+    // The row reaches the bar's end, its gap taking the room, rather than
+    // hug what it holds.
+    row.setHuggingPriority(.init(1), for: .horizontal)
+    for view in [icon, message, link, gap, cancel, ok, dismiss] as [NSView] {
+      row.addArrangedSubview(view)
+      row.holds(view)
+    }
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.padding, bottom: 0, right: Metrics.padding)
+    for view in [background, line, row] as [NSView] { addSubview(constrained: view) }
+    // The row's end at the bar's, unless the bar is too narrow for it.
+    let end = row.trailingAnchor.constraint(equalTo: trailingAnchor)
+    end.priority = .overlayFit
+    NSLayoutConstraint.activate([
+      background.leadingAnchor.constraint(equalTo: leadingAnchor),
+      background.trailingAnchor.constraint(equalTo: trailingAnchor),
+      background.topAnchor.constraint(equalTo: topAnchor),
+      background.bottomAnchor.constraint(equalTo: bottomAnchor),
+      line.leadingAnchor.constraint(equalTo: leadingAnchor),
+      line.trailingAnchor.constraint(equalTo: trailingAnchor),
+      line.bottomAnchor.constraint(equalTo: bottomAnchor),
+      line.heightAnchor.constraint(equalToConstant: 1),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor),
+      end,
+      row.topAnchor.constraint(equalTo: topAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      heightAnchor.constraint(greaterThanOrEqualToConstant: Metrics.minimumHeight),
+      // 40 pt, or as tall as what's in it.
+      {
+        let least = heightAnchor.constraint(equalToConstant: 0)
+        least.priority = .fittingSizeCompression
+        return least
+      }(),
+      icon.widthAnchor.constraint(equalToConstant: Metrics.iconSize),
+      icon.heightAnchor.constraint(equalToConstant: Metrics.iconSize),
+      gap.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+      gap.heightAnchor.constraint(equalToConstant: 0),
+    ])
   }
 
   /// A bar at the card's top, under the title bar's height, doesn't move
@@ -128,11 +190,11 @@ final class InfobarView: ElementView {
     infobarID = infobar.infobarID
     icon.image = infobar.icon
     icon.isHidden = infobar.icon == nil
-    message.text = infobar.message
+    message.stringValue = infobar.message
+    message.setAccessibilityValue(infobar.message)
     Self.setTitle(infobar.linkText, of: link, isLink: true)
     Self.setTitle(infobar.cancelButtonLabel, of: cancel)
     Self.setTitle(infobar.okButtonLabel, of: ok)
-    needsLayout = true
   }
 
   private static func setTitle(_ title: String?, of button: NSButton, isLink: Bool = false) {
@@ -145,7 +207,6 @@ final class InfobarView: ElementView {
     } else if button.title != title {
       button.title = title
     }
-    button.sizeToFit()
   }
 
   @objc private func choose(_ sender: NSButton) {
@@ -155,164 +216,65 @@ final class InfobarView: ElementView {
   private func chose(_ action: InfobarAction) {
     onChoose?(infobarID, action)
   }
-
-  /// A push button's size as the bar lays it out: its bezel's, without the
-  /// room AppKit leaves around it.
-  private static func bezel(_ button: NSButton) -> CGSize {
-    button.alignmentRect(forFrame: button.frame).size
-  }
-
-  /// The controls at the trailing end, as they're laid out, and the gap
-  /// before them.
-  private var trailingWidth: CGFloat {
-    let widths = [cancel, ok].filter { !$0.isHidden }.map { Self.bezel($0).width } + [Metrics.dismissRoom]
-    return widths.reduce(0, +) + Metrics.spacing * CGFloat(widths.count)
-  }
-
-  private var leadingWidth: CGFloat {
-    icon.isHidden ? 0 : Metrics.iconSize + Metrics.spacing
-  }
-
-  private func messageWidth(in width: CGFloat) -> CGFloat {
-    let linkWidth = link.isHidden ? 0 : link.frame.width + Metrics.spacing
-    let room = width - 2 * Metrics.padding - leadingWidth - trailingWidth - linkWidth
-    return max(0, min(message.size(maxWidth: WrappingLabel.unlimited).width, room))
-  }
-
-  /// The bar's height in `width`: 40 pt, or what its content needs.
-  func height(forWidth width: CGFloat) -> CGFloat {
-    let buttons = [ok, cancel].filter { !$0.isHidden }.map { Self.bezel($0).height }
-    let content = [message.size(maxWidth: messageWidth(in: width)).height] + buttons
-    return max(Metrics.minimumHeight, content.max() ?? 0)
-  }
-
-  override func layout() {
-    super.layout()
-    background.frame = bounds
-    line.frame = CGRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1)
-    func centred(_ x: CGFloat, _ size: CGSize) -> CGRect {
-      onPixels(CGRect(x: x, y: (bounds.height - size.height) / 2, width: size.width, height: size.height))
-    }
-    var x = Metrics.padding
-    if !icon.isHidden {
-      icon.frame = centred(x, CGSize(width: Metrics.iconSize, height: Metrics.iconSize))
-      x += Metrics.iconSize + Metrics.spacing
-    }
-    let width = messageWidth(in: bounds.width)
-    message.frame = centred(x, message.size(maxWidth: width))
-    x += width + Metrics.spacing
-    if !link.isHidden {
-      link.frame = centred(x, link.frame.size)
-    }
-    // From the trailing end: ×, then OK, then the other button.
-    var end = bounds.width - Metrics.padding - Metrics.dismissRoom
-    let room = centred(end, CGSize(width: Metrics.dismissRoom, height: Metrics.dismissRoom))
-    dismiss.placeInk(in: room, scale: window?.backingScaleFactor ?? 2)
-    end -= Metrics.spacing
-    for button in [ok, cancel] where !button.isHidden {
-      let size = Self.bezel(button)
-      end -= size.width
-      button.frame = button.frame(forAlignmentRect: centred(end, size))
-      end -= Metrics.spacing
-    }
-  }
 }
 
-/// A plain button whose glyph is placed and measured for VoiceOver by its
-/// ink, as the infobar's × is: no hover background, the label colour, and a
-/// frame for VoiceOver that's the glyph's ink.
-final class InkButtonView: IconButtonView {
-  /// The glyph's image and its ink in it, from its top-leading corner.
-  private var image: NSImage? {
-    guard case .symbol(let name, let size, let weight) = glyph else { return nil }
-    return NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
-  }
-  private var ink: CGRect = .zero
-
-  /// Puts the glyph's ink at the leading edge of `room` and in the middle of
-  /// its height, on the window's pixels, in the superview's coordinates: the
-  /// button is the glyph's image, which the button centres in itself.
-  func placeInk(in room: CGRect, scale: CGFloat) {
-    guard let image else { return }
-    ink = SymbolView.inkBox(of: image, scale: scale)
-    let origin = CGPoint(x: room.minX - ink.minX, y: room.midY - ink.height / 2 - ink.minY)
-    let size = CGSize(width: image.alignmentRect.width, height: image.size.height)
-    frame = superview?.onPixels(CGRect(origin: origin, size: size)) ?? CGRect(origin: origin, size: size)
-  }
-
-  override func accessibilityFrame() -> NSRect {
-    guard let window else { return .zero }
-    return window.convertToScreen(convert(ink, to: nil))
-  }
-}
-
-/// Text that wraps onto as many lines as it's allowed and truncates the
-/// last, or, with no limit, wraps onto as many as it needs. VoiceOver reads it as a static text whose value is
-/// the text.
-final class WrappingLabel: ElementView {
+/// Text that wraps in the width it's given, onto as many lines as it's
+/// allowed, the last cut short, or with no limit onto as many as it needs.
+/// VoiceOver reads it as a static text whose value is the text.
+///
+/// Its intrinsic width is its text on one line, which a row narrower than
+/// that squeezes by its compression resistance; its intrinsic height is the
+/// text wrapped at the width it was last laid out at, which it works out
+/// again in the next pass when that changes.
+final class WrappingLabel: NSTextField {
   /// A width no line reaches: a text container as wide as the greatest
   /// finite number lays nothing out.
   static let unlimited: CGFloat = 100_000
 
-  var text = "" {
-    didSet {
-      guard text != oldValue else { return }
-      setAccessibilityValue(text)
-      needsDisplay = true
-    }
-  }
-  private let font: NSFont
-  /// How many lines it may take, or 0 for as many as it needs.
-  private let maximumLines: Int
-  private let alignment: NSTextAlignment
-  var color = NSColor.labelColor {
-    didSet { needsDisplay = true }
+  /// The width its height was last worked out for.
+  private var measuredWidth: CGFloat = 0
+
+  static func make(
+    _ text: String = "", font: NSFont, maximumLines: Int, alignment: NSTextAlignment = .left,
+    color: NSColor = .labelColor
+  ) -> WrappingLabel {
+    let label = WrappingLabel(wrappingLabelWithString: text)
+    label.font = font
+    label.textColor = color
+    label.alignment = alignment
+    label.isSelectable = false
+    label.maximumNumberOfLines = maximumLines
+    label.lineBreakMode = .byWordWrapping
+    label.cell?.truncatesLastVisibleLine = true
+    label.translatesAutoresizingMaskIntoConstraints = false
+    label.setAccessibilityRole(.staticText)
+    label.setAccessibilityIdentifier("")
+    label.setAccessibilityValue(text)
+    label.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+    label.setContentHuggingPriority(.defaultHigh, for: .vertical)
+    label.setContentCompressionResistancePriority(.required, for: .vertical)
+    return label
   }
 
-  init(font: NSFont, maximumLines: Int, alignment: NSTextAlignment = .left) {
-    self.font = font
-    self.maximumLines = maximumLines
-    self.alignment = alignment
-    super.init(.staticText, identifier: "")
+  override var stringValue: String {
+    didSet { if stringValue != oldValue { invalidateIntrinsicContentSize() } }
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The text, its lines aligned as asked, or from the leading edge on one
-  /// line, which is as wide as the view: as `TextLabel` draws it, so its
-  /// glyphs fall where the window's other text puts them.
-  private func attributed(aligned: Bool = true) -> NSAttributedString {
-    let paragraph = NSMutableParagraphStyle()
-    paragraph.alignment = aligned ? alignment : .left
-    paragraph.lineBreakMode = .byWordWrapping
-    return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
+  override var intrinsicContentSize: NSSize {
+    guard let cell else { return super.intrinsicContentSize }
+    let line = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: Self.unlimited, height: Self.unlimited))
+    let width = measuredWidth > 0 && measuredWidth < line.width ? measuredWidth : line.width
+    let wrapped = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: Self.unlimited))
+    return NSSize(width: line.width.rounded(.up), height: wrapped.height.rounded(.up))
   }
 
-  private var attributed: NSAttributedString { attributed() }
-
-  /// Its size in `maxWidth` at most, in whole pixels: as many lines as it
-  /// needs, up to its limit. Measured and drawn as `TextLabel` draws, so its
-  /// glyphs fall where the window's other text puts them.
-  func size(maxWidth: CGFloat) -> CGSize {
-    let used = attributed.boundingRect(
-      with: NSSize(width: min(maxWidth, Self.unlimited), height: Self.unlimited), options: [.usesLineFragmentOrigin]
-    ).size
-    var height = used.height
-    if maximumLines > 0 {
-      height = min(height, NSLayoutManager().defaultLineHeight(for: font) * CGFloat(maximumLines))
+  override func layout() {
+    super.layout()
+    if bounds.width != measuredWidth {
+      measuredWidth = bounds.width
+      invalidateIntrinsicContentSize()
     }
-    // Never wider than its room, which a word longer than the room is broken
-    // to fit, and drawing stays inside the view.
-    let scale = window?.backingScaleFactor ?? 2
-    return CGSize(
-      width: min((used.width * scale).rounded(.up) / scale, max(0, maxWidth)),
-      height: (height * scale).rounded(.up) / scale)
-  }
-
-  override func draw(_ dirtyRect: NSRect) {
-    let oneLine = bounds.height <= NSLayoutManager().defaultLineHeight(for: font) + 0.5
-    attributed(aligned: !oneLine).draw(
-      with: bounds, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
   }
 }

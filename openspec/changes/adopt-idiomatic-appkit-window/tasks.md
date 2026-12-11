@@ -72,7 +72,7 @@ In every group, "the checks" means D13's list: `ClairUI` builds with no new warn
 - [x] 6.3 Read each row's tab in tracked methods so a row follows its own tab only (D9), and drop any `ViewObservation` left in the list. Verify observation tests for a title, a favicon, a loading state, audio and selection, and a test that a change to one tab's title lays out that row and no other.
 - [x] 6.4 Measure the list with 300 tabs while several pages load: time to scroll its length and layout passes per second, on `main` and on the branch, with Instruments or signposts. Verify the branch is no slower than `main` by more than a tenth, or fix what is; write the numbers in the pull request.
 - [x] 6.5 Update `docs/native-window.md` for the list's cells. Verify the paragraph describes the cells as built.
-- [ ] 6.6 Run the checks, plus the runtime `FoldersTests`, `PinsTests`, `SplitViewTests`, `SharedTabsTests` and `TabAutoCloseTests` locally; attach `compare.sh`'s report for the list's states; add a Changie fragment if a person can see a difference. Verify the pull request's checks and the merge queue's quality checks pass.
+- [x] 6.6 Run the checks, plus the runtime `FoldersTests`, `PinsTests`, `SplitViewTests`, `SharedTabsTests` and `TabAutoCloseTests` locally; attach `compare.sh`'s report for the list's states; add a Changie fragment if a person can see a difference. Verify the pull request's checks and the merge queue's quality checks pass.
 
 ## 7. Over the page and the window
 
