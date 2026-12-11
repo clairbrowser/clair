@@ -106,6 +106,10 @@ struct TabListCellTests {
     let field = try #require(element("clair.renameField", in: cell) as? RenameField)
     #expect(field.stringValue == "News")
     #expect(element("clair.tabTitle", in: cell) == nil)
+    // VoiceOver, and the runtime suite, find the field among the row's own.
+    let elements = try #require(cell.box.accessibilityChildren() as? [NSObject])
+    #expect(elements.contains { $0 === field || $0 === field.cell })
+    #expect(!elements.contains { $0 === cell.titleLabel || $0 === cell.titleLabel.cell })
     // It stays through updates, and another rename makes another field.
     field.stringValue = "Draft"
     cell.show(tab(FakeTab(id: 1, title: "News 2"), rename: rename), id: "row", indent: 0)

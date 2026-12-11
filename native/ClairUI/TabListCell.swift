@@ -211,9 +211,9 @@ final class TabListRowBox: ElementView {
     makeTooltip = make
     if hover.isHovered { updateTooltip() }
   }
-  /// The elements VoiceOver reads inside the row, in order; those hidden, or
-  /// in a hidden view, are left out.
-  var elementOrder: [NSView] = []
+  /// The elements VoiceOver reads inside the row, in order, as the row
+  /// holds them now; those hidden, or in a hidden view, are left out.
+  var elementOrder: (() -> [NSView?])?
 
   private(set) lazy var hover = HoverTracker(self) { [weak self] isHovered in
     self?.onHover?(isHovered)
@@ -256,14 +256,16 @@ final class TabListRowBox: ElementView {
   }
 
   override func accessibilityChildren() -> [Any]? {
-    guard !elementOrder.isEmpty else { return super.accessibilityChildren() }
-    return elementOrder.filter { view in
+    guard let elementOrder else { return super.accessibilityChildren() }
+    return elementOrder().compactMap { view -> Any? in
+      guard let view else { return nil }
       var current: NSView? = view
       while let shown = current, shown !== self {
-        if shown.isHidden { return false }
+        if shown.isHidden { return nil }
         current = shown.superview
       }
-      return current === self && view.isAccessibilityElement()
+      // A control whose cell stands for it gives its cell.
+      return current === self ? NSAccessibility.unignoredDescendant(of: view) : nil
     }
   }
 

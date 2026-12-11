@@ -203,7 +203,7 @@ final class SplitCell: TabListCell {
       ])
     }
     // VoiceOver reads each chip, then its ×.
-    box.elementOrder = chips.flatMap { [$0, $0.close] } + [button]
+    box.elementOrder = { [unowned self] in chips.flatMap { [$0, $0.close] } + [button] }
   }
 
   override func hoverChanged() {

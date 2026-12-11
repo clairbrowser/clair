@@ -287,15 +287,11 @@ final class TabCell: TabListTitleCell {
     placeLeading(icon, gap: Self.roomWithoutSpeaker)
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.tabRow")
-    updateElementOrder()
+    box.elementOrder = { [unowned self] in [icon, speakerView, field, titleLabel, peekBadgeView, button] }
     button.show(
       "xmark",
       help: String(localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
       shortcut: ["⌘", "W"], identifier: "clair.tabClose")
-  }
-
-  private func updateElementOrder() {
-    box.elementOrder = [icon, speakerView, titleLabel, peekBadgeView, button].compactMap { $0 }
   }
 
   /// The speaker, in the room after the favicon.
@@ -309,7 +305,6 @@ final class TabCell: TabListTitleCell {
       speaker.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
     speakerView = speaker
-    updateElementOrder()
     return speaker
   }
 
@@ -320,7 +315,6 @@ final class TabCell: TabListTitleCell {
     badge.isHidden = true
     placeBadge(badge)
     peekBadgeView = badge
-    updateElementOrder()
     return badge
   }
 
@@ -624,7 +618,7 @@ final class PinCell: TabListTitleCell {
     ])
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.pinRow")
-    box.elementOrder = [icon, slash, titleLabel, backLabel, backButton, peekBadge, button]
+    box.elementOrder = { [unowned self] in [icon, slash, field, titleLabel, backLabel, backButton, peekBadge, button] }
     peekBadge.isHidden = true
     slash.isHidden = true
     backButton.isHidden = true

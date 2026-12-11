@@ -30,7 +30,7 @@ final class FolderCell: TabListTitleCell {
     placeLeading(icon, inset: Metrics.Row.horizontalPadding - overhang, gap: Metrics.Row.titleGap - overhang)
     titleLabel.setAccessibilityIdentifier("clair.folderName")
     box.setAccessibilityIdentifier("clair.folderRow")
-    box.elementOrder = [icon, titleLabel, button]
+    box.elementOrder = { [unowned self] in [icon, field, titleLabel, button] }
     button.show("minus", help: PinsLogic.closeFolderHelp, identifier: "clair.folderClose")
   }
 
