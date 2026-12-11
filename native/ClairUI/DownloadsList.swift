@@ -316,7 +316,8 @@ final class DownloadRowView: NSView {
     bar.maxValue = 1
     bar.translatesAutoresizingMaskIntoConstraints = false
     for view in [name, status, bar] as [NSView] { column.addArrangedSubview(view) }
-    column.hugsItsViewsAcross()
+    // As wide as its widest text, or with a bar as wide as the row lets it
+    // be: its hugging, set as it shows a download, is the gap's rival.
     for view in [name, status, bar] as [NSView] { column.holds(view) }
     // A spacer, with 8 pt each side of it: it takes the room the text
     // leaves, but none from a bar, which fills the text's room.

@@ -426,18 +426,6 @@ extension NSView {
     return (value * scale).rounded() / scale
   }
 
-  /// `rect`, in the view's flipped coordinates, with its edges on the
-  /// window's pixels, so they stay sharp (`FavoriteTileView.onPixel`,
-  /// migrate-window-to-appkit D5).
-  func onPixels(_ rect: CGRect) -> CGRect {
-    let scale = window?.backingScaleFactor ?? 2
-    let corner = convert(NSPoint.zero, to: nil)
-    let top = (window?.frame.height ?? 0) - corner.y
-    func x(_ value: CGFloat) -> CGFloat { FavoriteTileView.onPixel(value, offset: corner.x, scale: scale) }
-    func y(_ value: CGFloat) -> CGFloat { FavoriteTileView.onPixel(value, offset: top, scale: scale) }
-    return CGRect(x: x(rect.minX), y: y(rect.minY), width: x(rect.maxX) - x(rect.minX), height: y(rect.maxY) - y(rect.minY))
-  }
-
   /// Sets `isHidden` only when it changes: a stack view lays out again on
   /// every set of an arranged view's hidden state, the same or not.
   func setHidden(_ hidden: Bool) {
