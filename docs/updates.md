@@ -1,21 +1,13 @@
 # Updates
 
-Clair updates itself with Sparkle 2, from `ClairUI`. It shows no Sparkle windows and has no update settings. The required behaviour is in the `software-updates` spec, and the reasoning is in design D4.
+Clair updates itself with Sparkle 2, from `ClairUI`. It shows no Sparkle windows and has no update settings. What Clair must do (the feed, how often it checks, when an update installs, the menu item, the sidebar banner and card, which updates it accepts) is in the spec, [`openspec/specs/software-updates/spec.md`](../openspec/specs/software-updates/spec.md), and the reasoning is in design D4 of [`openspec/changes/archive/2026-11-05-ship-plain-ungoogled-build/design.md`](../openspec/changes/archive/2026-11-05-ship-plain-ungoogled-build/design.md). This page covers how that's built, the keys, and how to test it.
 
-## How an update reaches a user
+## How it's built
 
-1. Sparkle checks `https://github.com/clairbrowser/clair/raw/main/.sparkle/appcast.xml` soon after the first launch, then every 6 hours. It asks no permission, because `package.sh` sets `SUEnableAutomaticChecks`, `SUAutomaticallyUpdate` and `SUScheduledCheckInterval` in `Info.plist`.
-2. It downloads the delta for the running build if the appcast has one, and otherwise the full DMG, with no window. If a delta fails to apply, it downloads the full DMG.
-3. Sparkle's `Autoupdate` tool checks the update's EdDSA signature against `SUPublicEDKey`, unpacks it, and waits for Clair to quit. An update that fails the check is dropped, and the menu doesn't change.
-4. The Clair menu's "Check for Updates…" item now reads "Update Available…" with a "1 update" badge.
-5. The update installs in one of three ways:
-   - **Restart and Update**, from the item's alert
-   - **Quitting**: `Autoupdate` replaces the app, and the next launch runs the new version
-   - **Being away**: after 30 minutes without input, Clair relaunches on its own, unless Chromium's own restart check says that would interrupt something: a download is in progress, an incognito, guest or web app window is open, audio is playing, or a page the user has interacted with would ask "Leave site?". If something blocks it, it tries again after every further 30 minutes, and starts over once there's input.
-
-Clair always reopens through Chromium's relaunch, never Sparkle's, so the app reopens once with its windows and tabs restored. It stays in the background if another app was active. Chromium's relauncher waits for `Autoupdate` to replace the app, for up to a minute (`engine/patches/clair/update-relaunch-hook.patch`). If an install fails, the old version reopens.
-
-A site with a "Leave site?" prompt holds an idle install without asking, until its tab is closed or leaves the page. It can still stop Restart and Update: its dialog asks, and if the user stays, the update installs on the next quit.
+- **Checking and downloading.** `package.sh` writes `SUFeedURL`, `SUEnableAutomaticChecks`, `SUAutomaticallyUpdate` and `SUScheduledCheckInterval` into `Info.plist`, so Sparkle checks and downloads on its own schedule without asking. Change the interval there, and in the spec.
+- **Verifying.** Sparkle's `Autoupdate` tool checks the update's EdDSA signature against `SUPublicEDKey`, unpacks it, and waits for Clair to quit. An update that fails the check is dropped before Clair hears of it.
+- **Installing while idle.** `IdleInstaller` ([`native/ClairUI/IdleInstaller.swift`](../native/ClairUI/IdleInstaller.swift)) owns the idle threshold, and asks Chromium's own restart check whether relaunching would interrupt something. When something blocks it, it tries again after each further threshold, and starts over once there's input. A site with a "Leave site?" prompt holds an idle install without asking; it can still stop Restart and Update through its own dialog, and then the update installs on the next quit.
+- **Relaunching.** Clair always reopens through Chromium's relaunch, never Sparkle's, so the app reopens once with its windows and tabs restored. Chromium's relauncher waits for `Autoupdate` to replace the app, for up to a minute ([`engine/patches/clair/update-relaunch-hook.patch`](../engine/patches/clair/update-relaunch-hook.patch)). If an install fails, the old version reopens.
 
 ## Keys
 
@@ -40,7 +32,7 @@ Sparkle never installs a build number lower than the running one, so a release c
 Everything below uses packages signed ad hoc. `package.sh` marks those as non-official, which is the only kind that reads these environment variables:
 
 - `CLAIR_TEST_FEED_URL`: the appcast to use instead of `SUFeedURL`
-- `CLAIR_TEST_UPDATE_IDLE_SECONDS`: the idle time to use instead of 30 minutes
+- `CLAIR_TEST_UPDATE_IDLE_SECONDS`: the idle time to use instead of `IdleInstaller`'s default threshold
 
 The environment doesn't survive a relaunch, because Launch Services starts the new process. That doesn't matter here: the new version has nothing further to install.
 
@@ -78,7 +70,7 @@ The rest of Sparkle's state is outside those flags, under the real bundle ID: `~
      --user-data-dir="$work/data" --use-mock-keychain --no-first-run
    ```
 
-   Within a few seconds of a first launch, the server logs requests for the appcast and the DMG, and the Clair menu reads "Update Available…". If an earlier test has already checked, Sparkle waits out the 6 hours: choose "Check for Updates…" instead, or run `defaults delete com.clairbrowser.clair SULastCheckTime` first.
+   Within a few seconds of a first launch, the server logs requests for the appcast and the DMG, and the Clair menu reads "Update Available…". If an earlier test has already checked, Sparkle waits out the check interval: choose "Check for Updates…" instead, or run `defaults delete com.clairbrowser.clair SULastCheckTime` first.
 
 4. Choose "Update Available…", then "Restart and Update". Clair reopens as 0.1.1, with the same windows and tabs.
 
