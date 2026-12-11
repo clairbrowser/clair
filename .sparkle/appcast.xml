@@ -8,6 +8,51 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>407</sparkle:version>
+      <sparkle:shortVersionString>0.5.1 (407)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.5.1</sparkle:fullReleaseNotesLink>
+      <pubDate>Fri, 11 Dec 2026 13:39:01 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-0.5.1-arm64.dmg"
+        sparkle:edSignature="9ogqhFCCzRWjYtX9lqCshOvO+FlJDd4xSpmoIIOptr5x5AoWRDnyI7ve6AATLt7Dib09iV/+GsY68An0CyGtAA=="
+        length="174775110"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-402-407.delta"
+          sparkle:deltaFrom="402"
+          sparkle:edSignature="sTwZwfLW6nIwusvIUsx/9K2zN9VxlkVHeDuwirpUHWU6R+a9ruadicZNhM2IzSb8mH4ErV+fobJ3a5dra9DtCQ=="
+          length="1281190"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-387-407.delta"
+          sparkle:deltaFrom="387"
+          sparkle:edSignature="jv2W16dicyO6UNfCwwKCo95zOOOJ3YnSsfdeZvIYmQcmd++h0yQG4QiN3ALDitmezWPt0If9g9ruZrUVGQPPCQ=="
+          length="9968990"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-334-407.delta"
+          sparkle:deltaFrom="334"
+          sparkle:edSignature="Uu0yXbaDlMrBGsXtLlyuvuNu716Gui8QbjTQ23YgwrS1na0+zw7yqr2KukE1b3xPKcfSqdDe92I5js8lfMnnCw=="
+          length="11205070"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Changed: In the narrowest sidebar, nine Spaces now fit beside the footer's buttons, and the sidebar's controls and text keep inside it in a longer language, shortening text with an ellipsis where it doesn't fit.</li>
+      <li>Changed: Clair now checks for updates every 6 hours instead of once a day, so new versions arrive sooner.</li>
+      <li>Changed: In the sidebar, a tab's speaker fades in and out as its title slides to make room for it, and a long &quot;New Tab&quot; in a narrow sidebar ends with an ellipsis instead of being cut off.</li>
+      <li>Changed: When a page crashes, its warning, title, message and Reload button sit a little closer together.</li>
+      <li>Fixed: Dragging a tab, pinned tab or favorite from the sidebar onto the page makes a split view again, also when it's the tab the page shows: the page shows the tab you were on before beside the drop zone.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>402</sparkle:version>
       <sparkle:shortVersionString>0.5.0 (402)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
