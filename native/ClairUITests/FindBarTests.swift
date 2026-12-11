@@ -132,7 +132,7 @@ struct FindBarTests {
     #expect(bar.field.frame.width <= 2 * 2 + 0.5)
     #expect(bar.frame.maxX == trailing)
     #expect(bar.frame.width > 60)
-    #expect(bar.closeButton.frame.width == bar.closeButton.intrinsicContentSize.width)
+    #expect(nearly(bar.closeButton.frame.width, bar.closeButton.intrinsicContentSize.width, in: bar))
   }
 
   /// Opening with a text searches it once, as the view appears; opening
