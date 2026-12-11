@@ -551,7 +551,11 @@ struct TabSwitcherContentTests {
       #expect(nearly(text.minX - iconFrame.maxX, 6, in: view), "\(iconFrame) \(text)")
       #expect(nearly((iconFrame.minX + text.maxX) / 2, view.bounds.midX, in: view))
       #expect(iconFrame.minX >= view.preview.frame.minX - 0.5 && text.maxX <= view.preview.frame.maxX + 0.5)
-      #expect(nearly(iconFrame.midY, view.preview.frame.maxY + 14.25, in: view))
+      // In the middle of the 28.5 pt below the preview: the row is placed on
+      // the window's pixels, and the icon in it again, so at 1x the two
+      // roundings can put it more than a pixel from the quarter point.
+      let room = view.preview.frame.maxY + SwitcherLayout.labelHeight / 2
+      #expect(abs(iconFrame.midY - room) <= 2 * onePixel(of: view) + 0.001, "\(iconFrame.midY) for \(room)")
     }
     #expect(content.cardViews[1].title.lineBreakMode == .byTruncatingTail)
   }
