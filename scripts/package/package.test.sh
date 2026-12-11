@@ -199,7 +199,7 @@ fi
 if [[ "$(plist_value "$info" SUFeedURL)" == "https://github.com/clairbrowser/clair/raw/main/.sparkle/appcast.xml" \
     && "$(plist_value "$info" SUEnableAutomaticChecks)" == true \
     && "$(plist_value "$info" SUAutomaticallyUpdate)" == true \
-    && "$(plist_value "$info" SUScheduledCheckInterval)" == 86400 \
+    && "$(plist_value "$info" SUScheduledCheckInterval)" == 21600 \
     && "$(plist_value "$info" SUPublicEDKey)" == "pfIShU4dEXqPd5ObYNfDBiQWcXozk7estwzTnF9BamQ=" ]]; then
   check "writes SUFeedURL, the automatic update keys and SUPublicEDKey" pass
 else
