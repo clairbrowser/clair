@@ -447,3 +447,78 @@ struct TabListObservationTests {
     #expect(others.allSatisfy { counter.count(of: $0.box) == 0 }, "\(others.map { counter.count(of: $0.box) })")
   }
 }
+
+/// A page's icon: drawn in its own bounds, with the spinner centred by
+/// constraints, and as big as what it shows (adopt-idiomatic-appkit-window
+/// D6, as built (phase 9)). What a row shows of its tab is
+/// `TabListObservationTests`'.
+@MainActor
+struct PageIconViewTests {
+  @Test func itsSizeIsWhatItShows() throws {
+    let icon = PageIconView()
+    icon.faviconSize = 16
+    let favicon = NSImage(size: NSSize(width: 32, height: 32))
+    icon.icon = .favicon(favicon)
+    #expect(icon.intrinsicContentSize == NSSize(width: 16, height: 16))
+    icon.faviconSize = 24
+    #expect(icon.intrinsicContentSize == NSSize(width: 24, height: 24))
+    icon.icon = .globe(size: PageIconView.symbolSize)
+    let globe = try #require(
+      NSImage(systemSymbolName: "globe", accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: PageIconView.symbolSize, weight: .regular)))
+    #expect(icon.intrinsicContentSize == globe.size)
+    icon.icon = nil
+    #expect(icon.intrinsicContentSize == NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric))
+    #expect(icon.subviews.isEmpty)
+  }
+
+  /// The spinner is a subview only while the page loads, in the middle of
+  /// whatever room the icon has, and the layout is sound in a row's 18 pt
+  /// and a switcher card's 16 pt.
+  @Test func theSpinnerIsCentredByConstraints() throws {
+    let icon = PageIconView()
+    icon.icon = .spinner
+    let spinner = try #require(icon.subviews.first as? NSProgressIndicator)
+    #expect(!spinner.translatesAutoresizingMaskIntoConstraints)
+    expectSoundLayout(of: icon, sizes: [NSSize(width: 16, height: 16), NSSize(width: 18, height: 18)])
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let content = NSView(frame: NSRect(x: 0, y: 0, width: 40, height: 40))
+    window.contentView = content
+    content.addSubview(constrained: icon)
+    NSLayoutConstraint.activate([
+      icon.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 4),
+      icon.topAnchor.constraint(equalTo: content.topAnchor, constant: 4),
+      icon.widthAnchor.constraint(equalToConstant: 18), icon.heightAnchor.constraint(equalToConstant: 18),
+    ])
+    content.layoutSubtreeIfNeeded()
+    #expect(nearly(spinner.frame.midX, icon.bounds.midX, in: icon))
+    #expect(nearly(spinner.frame.midY, icon.bounds.midY, in: icon))
+    icon.icon = .globe(size: PageIconView.symbolSize)
+    #expect(icon.subviews.isEmpty)
+  }
+
+  /// It draws the favicon at its size in its middle, and nothing for none.
+  @Test func itDrawsTheFaviconInItsMiddle() throws {
+    let icon = PageIconView()
+    icon.frame = NSRect(x: 0, y: 0, width: 18, height: 18)
+    icon.faviconSize = 10
+    let red = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+      NSColor.red.setFill()
+      rect.fill()
+      return true
+    }
+    func alpha(at x: Int, _ y: Int) throws -> CGFloat {
+      let bitmap = try #require(icon.bitmapImageRepForCachingDisplay(in: icon.bounds))
+      icon.cacheDisplay(in: icon.bounds, to: bitmap)
+      let scale = CGFloat(bitmap.pixelsWide) / icon.bounds.width
+      return bitmap.colorAt(x: Int(CGFloat(x) * scale), y: Int(CGFloat(y) * scale))?.alphaComponent ?? 0
+    }
+    icon.icon = .favicon(red)
+    #expect(try alpha(at: 9, 9) > 0.9)
+    #expect(try alpha(at: 2, 2) < 0.1)
+    icon.icon = nil
+    #expect(try alpha(at: 9, 9) < 0.1)
+  }
+}
