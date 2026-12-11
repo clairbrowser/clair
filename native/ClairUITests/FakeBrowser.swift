@@ -336,7 +336,7 @@ final class FakeDownload: NSObject, ClairDownload {
 
   init(
     id: String, fileName: String, state: DownloadState = .inProgress, received: Int64 = 0, total: Int64 = 0,
-    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false
+    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false, warning: String? = nil
   ) {
     downloadID = id
     self.fileName = fileName
@@ -344,7 +344,7 @@ final class FakeDownload: NSObject, ClairDownload {
     receivedBytes = received
     totalBytes = total
     self.needsDecision = needsDecision
-    warningText = needsDecision ? "This file may be dangerous" : nil
+    warningText = warning ?? (needsDecision ? "This file may be dangerous" : nil)
     self.canResume = canResume
     isSeen = seen
   }

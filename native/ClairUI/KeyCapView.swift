@@ -6,7 +6,9 @@ import AppKit
 
 /// One key of a shortcut, drawn as a key cap with a deeper bottom edge, in the
 /// tooltip and the notice popup (migrate-window-to-appkit D15). In Dark Mode
-/// the key stays light, with a deep glyph, as Arc's does.
+/// the key stays light, with a deep glyph, as Arc's does. Its size is its
+/// key's name's, at least a square face, and the name is centred on the face
+/// by constraints (adopt-idiomatic-appkit-window D6).
 final class KeyCapView: NSView {
   /// The key's face: at least 18 pt square, 4 pt each side of a key's name
   /// longer than one character.
@@ -18,22 +20,16 @@ final class KeyCapView: NSView {
   static let cornerRadius: CGFloat = 5
   static let font = NSFont.systemFont(ofSize: 11, weight: .bold)
 
-  /// The key cap's size, depth included, for the key named `key`.
-  static func size(for key: String, scale: CGFloat = 2) -> CGSize {
-    let text = TextSize.of(key, font: font, scale: scale)
-    let width = max(minimumWidth, text.width + (key.count > 1 ? 2 * padding : 0))
-    return CGSize(width: width, height: faceHeight + depth)
-  }
-
   let key: String
   private let depthLayer = CALayer()
   private let faceLayer = CALayer()
-  private let label: TextLabel
+  private let label: NSTextField
 
   init(key: String) {
     self.key = key
-    label = TextLabel(key, font: Self.font, color: .clear)
-    super.init(frame: CGRect(origin: .zero, size: Self.size(for: key)))
+    label = NSTextField.label(key, font: Self.font, color: .clear, isElement: false, takesClicks: false)
+    super.init(frame: .zero)
+    translatesAutoresizingMaskIntoConstraints = false
     wantsLayer = true
     layer?.masksToBounds = false
     for shape in [depthLayer, faceLayer] {
@@ -42,8 +38,13 @@ final class KeyCapView: NSView {
       layer?.addSublayer(shape)
     }
     faceLayer.borderWidth = 1
-    label.setAccessibilityElement(false)
-    addSubview(label)
+    // The name is whole: a key's name is a few characters at most.
+    label.setContentCompressionResistancePriority(.required, for: .horizontal)
+    addSubview(constrained: label)
+    NSLayoutConstraint.activate([
+      label.centerXAnchor.constraint(equalTo: centerXAnchor),
+      label.centerYAnchor.constraint(equalTo: topAnchor, constant: Self.faceHeight / 2),
+    ])
     setAccessibilityElement(false)
     updateColors()
   }
@@ -53,20 +54,18 @@ final class KeyCapView: NSView {
 
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-  /// Its size where a container places it by constraints, as the notice
-  /// does: an island until the tooltip's phase (adopt-idiomatic-appkit-window
-  /// D7), whose size function feeds it.
-  override var intrinsicContentSize: NSSize { Self.size(for: key, scale: window?.backingScaleFactor ?? 2) }
+
+  /// The face around the key's name, and the depth below it.
+  override var intrinsicContentSize: NSSize {
+    // A label's intrinsic size is its alignment rectangle's, its text's.
+    let text = label.intrinsicContentSize.width
+    let width = max(Self.minimumWidth, text + (key.count > 1 ? 2 * Self.padding : 0))
+    return NSSize(width: width, height: Self.faceHeight + Self.depth)
+  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     updateColors()
-  }
-
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    invalidateIntrinsicContentSize()
-    needsLayout = true
   }
 
   /// The key's colours, for the appearance it's in.
@@ -86,6 +85,7 @@ final class KeyCapView: NSView {
     }
   }
 
+  /// The face and its depth are layers in the view's own bounds.
   override func layout() {
     super.layout()
     let face = CGRect(x: 0, y: 0, width: bounds.width, height: Self.faceHeight)
@@ -94,25 +94,6 @@ final class KeyCapView: NSView {
     faceLayer.frame = face
     depthLayer.frame = face.offsetBy(dx: 0, dy: Self.depth)
     CATransaction.commit()
-    // The key's name in the middle of its face, on whole pixels, so it stays
-    // sharp: half a pixel goes back along the line.
-    let text = label.intrinsicContentSize
-    let placed = onPixels(
-      CGRect(
-        x: (face.width - text.width) / 2, y: (face.height - text.height) / 2, width: text.width, height: text.height))
-    let scale = window?.backingScaleFactor ?? 2
-    let exact = convert(CGPoint(x: (face.width - text.width) / 2, y: 0), to: nil).x * scale
-    let back: CGFloat = exact - exact.rounded(.down) == 0.5 ? 1 / scale : 0
-    label.frame = placed.offsetBy(dx: -back, dy: 0)
-  }
-}
-
-/// The size of one line of text: its width rounded up to a whole pixel and
-/// its height to a whole point, as `TextLabel` measures it.
-enum TextSize {
-  static func of(_ text: String, font: NSFont, scale: CGFloat = 2) -> CGSize {
-    let size = NSAttributedString(string: text, attributes: [.font: font]).size()
-    return CGSize(width: (size.width * scale).rounded(.up) / scale, height: size.height.rounded(.up))
   }
 }
 

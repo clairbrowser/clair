@@ -115,12 +115,26 @@ struct OverlayColorTests {
 /// The key caps and capsules' sizes (migrate-window-to-appkit D15).
 @MainActor
 struct OverlaySizeTests {
+  /// A key cap is its name and 4 pt each side, at least 18 pt wide, and its
+  /// 18 pt face and 1.5 pt depth high, its name in the middle of its face
+  /// (adopt-idiomatic-appkit-window D6).
   @Test func aKeyCapIsAtLeast18PointsWideAnd19AndAHalfHigh() {
-    let one = KeyCapView.size(for: "⌘")
-    #expect(one == CGSize(width: 18, height: 19.5))
+    #expect(KeyCapView(key: "⌘").intrinsicContentSize == CGSize(width: 18, height: 19.5))
     let text = TextSize.of("esc", font: KeyCapView.font)
-    #expect(KeyCapView.size(for: "esc") == CGSize(width: text.width + 8, height: 19.5))
-    #expect(KeyCapView(key: "esc").frame.size == KeyCapView.size(for: "esc"))
+    let esc = KeyCapView(key: "esc").intrinsicContentSize
+    #expect(abs(esc.width - (text.width + 8)) <= 0.5, "\(esc) for \(text)")
+    #expect(esc.height == 19.5)
+    for key in ["⌘", "esc"] {
+      let cap = KeyCapView(key: key)
+      expectSoundLayout(of: cap, sizes: [cap.intrinsicContentSize])
+    }
+    // Its name is centred on its face.
+    let cap = KeyCapView(key: "esc")
+    let room = CapsuleRoom(cap)
+    defer { room.close() }
+    let label = cap.subviews.compactMap { $0 as? NSTextField }.first
+    let text2 = label.map { cap.convert($0.alignmentRect(forFrame: $0.frame), from: $0.superview) } ?? .zero
+    #expect(abs(text2.midX - cap.bounds.midX) <= 0.5 && abs(text2.midY - 9) <= 0.5, "\(text2)")
   }
 
   /// The capsule's size is its text's and its padding, 12 pt each side
@@ -180,21 +194,41 @@ struct OverlaySizeTests {
     #expect(capsule.frame.height == before.height)
   }
 
+  /// The tooltip's capsule is its text and 10 pt each side, 28 pt high for
+  /// a line, with the keys 6 pt after the text and 3 pt apart; two lines are
+  /// 6 pt above and below and 1 pt apart; the view is 14 pt larger each
+  /// side, for the shadow (adopt-idiomatic-appkit-window D6).
   @Test func tooltipSizes() {
     let margin = TooltipContentView.margin
+    let content = TooltipContentView()
     let text = TextSize.of("Downloads", font: TooltipContentView.Metrics.font)
-    #expect(
-      TooltipContentView.size(of: Tooltip(text: "Downloads"))
-        == CGSize(width: text.width + 20 + 2 * margin, height: 28 + 2 * margin))
-    let keys = KeyCapView.size(for: "⌘").width + 3 + KeyCapView.size(for: "S").width
-    #expect(
-      TooltipContentView.size(of: Tooltip(text: "Downloads", shortcut: ["⌘", "S"]))
-        == CGSize(width: text.width + 6 + keys + 20 + 2 * margin, height: 28 + 2 * margin))
+    let plain = content.show(Tooltip(text: "Downloads"))
+    #expect(abs(plain.width - (text.width + 20 + 2 * margin)) <= 1, "\(plain)")
+    #expect(plain.height == 28 + 2 * margin)
+    let keys = KeyCapView(key: "⌘").intrinsicContentSize.width + 3 + KeyCapView(key: "S").intrinsicContentSize.width
+    let keyed = content.show(Tooltip(text: "Downloads", shortcut: ["⌘", "S"]))
+    #expect(abs(keyed.width - (text.width + 6 + keys + 20 + 2 * margin)) <= 1, "\(keyed)")
+    #expect(keyed.height == 28 + 2 * margin)
     // Two lines: 6 pt above and below, 1 pt between.
-    let two = TooltipContentView.size(of: Tooltip(text: "Counter\nDouble-click to rename"))
-    #expect(two.height == 6 + 15 + 1 + 15 + 6 + 2 * margin)
+    let two = content.show(Tooltip(text: "Counter\nDouble-click to rename"))
+    let title = TextSize.of("Counter", font: TooltipContentView.Metrics.titleFont)
     let hint = TextSize.of("Double-click to rename", font: TooltipContentView.Metrics.hintFont)
-    #expect(two.width == hint.width + 20 + 2 * margin)
+    #expect(abs(two.height - (6 + title.height + 1 + hint.height + 6 + 2 * margin)) <= 1, "\(two)")
+    #expect(abs(two.width - (hint.width + 20 + 2 * margin)) <= 1, "\(two)")
+    // One line again, after two.
+    #expect(content.show(Tooltip(text: "Downloads")) == plain)
+  }
+
+  /// Its layout holds for a line, keys and two lines
+  /// (adopt-idiomatic-appkit-window D12).
+  @Test(arguments: [
+    Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
+    Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Reload this page", shortcut: ["⌘", "R"]),
+  ])
+  func tooltipLayoutIsSound(_ tooltip: Tooltip) {
+    let content = TooltipContentView()
+    let size = content.show(tooltip)
+    expectSoundLayout(of: content, sizes: [size])
   }
 
   @Test func tooltipContentIsHiddenFromVoiceOver() {
@@ -202,7 +236,9 @@ struct OverlaySizeTests {
     _ = content.show(Tooltip(text: "Reload", shortcut: ["⌘", "R"]))
     #expect(!content.isAccessibilityElement())
     #expect(content.accessibilityChildren()?.isEmpty == true)
-    #expect(content.subviews.count == 3)
+    #expect(content.keys.map(\.key) == ["⌘", "R"])
+    _ = content.show(Tooltip(text: "Reload"))
+    #expect(content.keys.isEmpty)
   }
 }
 

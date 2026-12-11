@@ -156,60 +156,6 @@ struct SiteControlCenterLogicTests {
   }
 }
 
-/// Where everything in the Site Control Center goes (migrate-window-to-appkit
-/// D5).
-struct SiteControlCenterLayoutTests {
-  /// The popover's height for that many extensions, the + tile besides.
-  @Test(arguments: [(0, 132.0, false), (3, 132.0, false), (4, 172.0, false), (31, 412.0, false), (32, 412.0, true)])
-  func theHeightFollowsTheRows(extensions: Int, height: CGFloat, scrolls: Bool) {
-    let layout = SiteControlCenterLayout(tileCount: extensions + 1)
-    #expect(layout.size == CGSize(width: 236, height: height))
-    #expect(layout.scrolls == scrolls)
-  }
-
-  @Test func thePiecesAreWhereArcHasThem() {
-    let layout = SiteControlCenterLayout(tileCount: 4)
-    #expect(layout.headingFrame(textSize: CGSize(width: 73.5, height: 16)) == CGRect(x: 10, y: 10.5, width: 73.5, height: 16))
-    #expect(layout.gridFrame == CGRect(x: 10, y: 37, width: 216, height: 32))
-    #expect(layout.dividerFrame == CGRect(x: 10, y: 79, width: 216, height: 1))
-    #expect(layout.pillFrame(textWidth: 51.5) == CGRect(x: 10, y: 90, width: 75.5, height: 32))
-    #expect(layout.moreFrame == CGRect(x: 194, y: 90, width: 32, height: 32))
-  }
-
-  /// Tiles on a 56 × 40 pitch, four to a row, in a scroll view 3 pt larger
-  /// each side than the grid, so that the badges aren't cut off.
-  @Test func theTilesAreOnAGrid() {
-    let layout = SiteControlCenterLayout(tileCount: 6)
-    #expect(layout.scrollFrame == CGRect(x: 7, y: 34, width: 222, height: 78))
-    #expect(layout.documentSize == CGSize(width: 222, height: 78))
-    #expect(layout.tileFrame(0) == CGRect(x: 3, y: 3, width: 51, height: 35))
-    #expect(layout.tileFrame(3) == CGRect(x: 171, y: 3, width: 51, height: 35))
-    #expect(layout.tileFrame(5) == CGRect(x: 59, y: 43, width: 51, height: 35))
-  }
-
-  /// With scrollers that always show: the column, 17 pt wider, centred in
-  /// the content.
-  @Test func aScrollerThatTakesRoomWidensTheColumn() {
-    let layout = SiteControlCenterLayout(tileCount: 40, scrollerWidth: 17)
-    #expect(layout.headingFrame(textSize: CGSize(width: 73.5, height: 16)).minX == 1.5)
-    #expect(layout.gridFrame == CGRect(x: 1.5, y: 37, width: 216, height: 312))
-    #expect(layout.scrollFrame == CGRect(x: -1.5, y: 34, width: 239, height: 318))
-    #expect(layout.documentSize.width == 222)
-    #expect(layout.dividerFrame == CGRect(x: 1.5, y: 359, width: 216, height: 1))
-    #expect(layout.pillFrame(textWidth: 51.5).minX == 1.5)
-    #expect(layout.moreFrame.minX == 185.5)
-    // Without scrolling, the scroller takes nothing.
-    #expect(SiteControlCenterLayout(tileCount: 4, scrollerWidth: 17).gridFrame.minX == 10)
-  }
-
-  @Test func pastEightRowsTheGridScrolls() {
-    let layout = SiteControlCenterLayout(tileCount: 40)
-    #expect(layout.gridFrame.height == 312)
-    #expect(layout.scrollFrame.height == 318)
-    #expect(layout.documentSize.height == CGFloat(10 * 32 + 9 * 8 + 6))
-  }
-}
-
 /// The Site Control Center's content on the window's model.
 @MainActor
 @Suite(.serialized)
@@ -264,9 +210,11 @@ struct SiteControlCenterViewTests {
 
   @Test func itListsThePinnedFirstThenAToZ() {
     let elements = elements()
-    #expect(elements.first is TextLabel)
-    #expect((elements.first as? TextLabel)?.stringValue == "Extensions")
-    let buttons = elements.dropFirst().map { "\($0.accessibilityIdentifier()) \($0.accessibilityLabel() ?? $0.accessibilityTitle() ?? "")" }
+    #expect((elements.first as? NSTextField)?.stringValue == "Extensions")
+    let buttons = elements.dropFirst().map {
+      let label = $0.accessibilityLabel() ?? ""
+      return "\($0.accessibilityIdentifier()) \(label.isEmpty ? $0.accessibilityTitle() ?? "" : label)"
+    }
     #expect(
       buttons == [
         "clair.siteControlsExtension Pinned", "pin.fill Unpin", "clair.siteControlsExtension Off",
@@ -278,12 +226,83 @@ struct SiteControlCenterViewTests {
     #expect(tiles.allSatisfy { $0.button.accessibilityValue() == nil })
   }
 
+  /// 236 pt wide, and a row taller for each four tiles, the + tile among
+  /// them, up to eight rows, past which the grid scrolls.
   @Test func itsSizeFollowsTheExtensions() {
-    #expect(controller.preferredContentSize == CGSize(width: 236, height: 132))
+    let one = controller.preferredContentSize
+    #expect(one.width == 236)
     w.browser.setExtensionActions((0..<4).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
     settle()
-    #expect(controller.preferredContentSize == CGSize(width: 236, height: 172))
-    #expect(content.grid.addTile.frame == CGRect(x: 3, y: 43, width: 48, height: 32))
+    #expect(controller.preferredContentSize == CGSize(width: 236, height: one.height + 40))
+    let add = content.grid.addTile
+    #expect(content.grid.convert(add.bounds, from: add).origin == CGPoint(x: 3, y: 43))
+    w.browser.setExtensionActions((0..<31).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
+    settle()
+    #expect(controller.preferredContentSize.height == one.height + 7 * 40)
+    #expect(!content.scrollView.hasVerticalScroller)
+    w.browser.setExtensionActions((0..<40).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
+    settle()
+    #expect(controller.preferredContentSize.height == one.height + 7 * 40)
+    #expect(content.scrollView.hasVerticalScroller)
+    // Every row scrolls, with the badges' room above and below.
+    #expect(content.grid.frame.height == CGFloat(11 * 40 - 2))
+  }
+
+  /// Arc's places: the heading, the grid and the footer 10 pt in, 10 pt
+  /// apart with the line between, the pill around its text, "…" at the
+  /// trailing end, the tiles on a 56 × 40 pt pitch, four to a row.
+  @Test func thePiecesAreWhereArcHasThem() throws {
+    w.browser.setExtensionActions((0..<5).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
+    settle()
+    func frame(_ view: NSView) -> CGRect { content.convert(view.bounds, from: view) }
+    let heading = content.convert(
+      content.headingLabel.alignmentRect(forFrame: content.headingLabel.bounds), from: content.headingLabel)
+    #expect(heading.minX == 10 && heading.minY >= 10)
+    let first = frame(tiles[0].button), fifth = frame(tiles[4].button), second = frame(tiles[1].button)
+    #expect(first.minX == 10 && first.size == CGSize(width: 48, height: 32))
+    #expect(nearly(first.minY - heading.maxY, 10, in: content))
+    #expect(second.minX - first.minX == 56 && fifth.minY - first.minY == 40 && fifth.minX == first.minX)
+    let add = frame(content.grid.addTile)
+    #expect(add.minX == first.minX + 56 && add.minY == fifth.minY)
+    let pill = frame(content.siteInfo), more = frame(content.more)
+    #expect(pill.minX == 10 && pill.height == 32 && pill.minY == add.maxY + 21)
+    let text = content.siteInfo.label.intrinsicContentSize.width
+    #expect(abs(pill.width - (text + 24)) <= 0.5, "\(pill) for \(text)")
+    #expect(more.maxX == 226 && more.size == CGSize(width: 32, height: 32) && more.midY == pill.midY)
+    #expect(content.bounds.maxY - pill.maxY == 10)
+    // The badge at the tile's bottom-trailing corner, 3 pt past it.
+    let badge = frame(tiles[0].badge)
+    #expect(badge == CGRect(x: first.minX + 37, y: first.minY + 21, width: 14, height: 14))
+  }
+
+  /// With no extension, and with more rows than show, which scroll
+  /// (adopt-idiomatic-appkit-window D12).
+  @Test(arguments: [0, 3, 40])
+  func itsLayoutIsSound(extensions: Int) {
+    w.browser.setExtensionActions(
+      (0..<extensions).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: $0 == 1) })
+    let view = SiteControlCenterView(model: w.model, actions: nil) {}
+    let size = view.contentSize()
+    expectSoundLayout(of: view, sizes: [size])
+  }
+
+  /// The tiles and Site Info follow the model with nothing telling them, in
+  /// the next layout pass (adopt-idiomatic-appkit-window D9).
+  @Test func itFollowsTheModel() throws {
+    let view = SiteControlCenterView(model: w.model, actions: nil) {}
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.contentSize()), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    defer { window.close() }
+    view.layoutSubtreeIfNeeded()
+    #expect(view.grid.tiles.map(\.extensionID) == ["p", "off", "z"])
+    w.browser.setExtensionActions([FakeExtensionAction(id: "n", name: "New", pinned: false)])
+    view.layoutSubtreeIfNeeded()
+    #expect(view.grid.tiles.map(\.extensionID) == ["n"])
+    #expect(!view.siteInfo.isHidden)
+    w.browser.addTab(title: "Settings", url: "chrome://settings/")
+    view.layoutSubtreeIfNeeded()
+    #expect(view.siteInfo.isHidden)
   }
 
   @Test func aTileKeepsItsViewAsTheActionsChange() throws {
@@ -302,6 +321,7 @@ struct SiteControlCenterViewTests {
   @Test func aTileThatMovesStaysInItsWindow() throws {
     let zebra = try #require(tiles.first { $0.extensionID == "z" })
     try hover(zebra, true)
+    let builds = content.grid.builds
     w.browser.setExtensionActions([
       FakeExtensionAction(id: "z", name: "Zebra", pinned: true),
       FakeExtensionAction(id: "p", name: "Pinned", pinned: true),
@@ -309,9 +329,22 @@ struct SiteControlCenterViewTests {
     ])
     settle()
     #expect(tiles.map(\.extensionID) == ["z", "p", "off"])
-    #expect(content.grid.subviews.map(ObjectIdentifier.init) == (tiles + [content.grid.addTile]).map(ObjectIdentifier.init))
+    #expect(content.grid.builds == builds + 1)
+    #expect(
+      content.grid.gridView.subviews.map(ObjectIdentifier.init)
+        == (tiles + [content.grid.addTile]).map(ObjectIdentifier.init))
     #expect(zebra.isHovered)
     #expect(!zebra.badge.isHidden)
+    #expect(content.convert(zebra.bounds, from: zebra).minX == 10)
+    // A change that keeps the order builds nothing.
+    w.browser.setExtensionActions([
+      FakeExtensionAction(id: "z", name: "Zebra", title: "Zebra!", pinned: true),
+      FakeExtensionAction(id: "p", name: "Pinned", pinned: true),
+      FakeExtensionAction(id: "off", name: "Off", pinned: false, enabled: false),
+    ])
+    settle()
+    #expect(content.grid.builds == builds + 1)
+    #expect(zebra.button.help == "Zebra!")
   }
 
   @Test func aTileRunsItsActionFromTheSiteControlsAndCloses() throws {
@@ -355,7 +388,7 @@ struct SiteControlCenterViewTests {
 
   @Test func theAddTileAndTheMenuOpenPagesAndClose() throws {
     content.grid.addTile.onClick()
-    let menu = try #require(content.more.makeMenu())
+    let menu = try #require(content.more.makeMenu?())
     #expect(menu.items.map(\.title) == ["Manage Extensions…", "Add Extension…", "", "All Site Settings…"])
     for item in menu.items where !item.isSeparatorItem {
       menu.performActionForItem(at: menu.index(of: item))
@@ -373,7 +406,6 @@ struct SiteControlCenterViewTests {
     content.siteInfo.onClick()
     #expect(w.browser.commands.last == "pageInfo \(AnchorKind.siteControls.rawValue) 0")
     #expect(log.dismissed == 1)
-    #expect(content.siteInfo.frame == CGRect(x: 10, y: 90, width: content.siteInfo.textWidth + 24, height: 32))
   }
 
   @Test func siteInfoHidesOnAnInternalPage() {

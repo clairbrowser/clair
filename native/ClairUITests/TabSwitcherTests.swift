@@ -357,17 +357,18 @@ struct TabSwitcherKeyTests {
     #expect(host.shown.isEmpty)
   }
 
-  @Test func clickingACardShowsItsTab() {
+  @Test func clickingACardShowsItsTab() throws {
     switcher.handle(key(48, .control))
     switcher.handle(key(48, .control))
-    let card = SwitcherLayout.cardFrame(3)
-    // From the panel's bottom left.
-    #expect(switcher.click(at: CGPoint(x: card.midX, y: SwitcherLayout.height - card.midY)))
+    let card = try #require(switcher.panel.content.cardViews.last)
+    // In the panel's window, from its bottom left.
+    let middle = card.convert(NSPoint(x: card.bounds.midX, y: card.bounds.midY), to: nil)
+    #expect(switcher.click(at: middle))
     #expect(host.shown == [4])
     // Releasing Ctrl then changes nothing.
     switcher.handle(flags([]))
     #expect(host.shown == [4])
-    #expect(!switcher.click(at: CGPoint(x: card.midX, y: 10)))
+    #expect(!switcher.click(at: CGPoint(x: middle.x, y: 5)))
   }
 
   /// A key held down before the switcher opened keeps its release: the
@@ -400,27 +401,16 @@ struct TabSwitcherKeyTests {
   }
 }
 
-// MARK: The panel's layout (design D3)
+// MARK: The panel's place (design D3)
 
 struct SwitcherLayoutTests {
   /// tab-switcher, "Five cards": about 938 by 189 points.
-  @Test(arguments: [(1, 211.5), (2, 393.0), (3, 574.5), (4, 756.0), (5, 937.5)])
-  func thePanelFitsItsCards(cards: Int, width: Double) {
-    #expect(SwitcherLayout.panelSize(cards: cards) == CGSize(width: width, height: 189))
-  }
-
-  @Test func eachCardsHighlightIsTwelvePointsAroundItsPreview() {
-    #expect(SwitcherLayout.cardFrame(0) == CGRect(x: 15, y: 15, width: 181.5, height: 157.5))
-    #expect(SwitcherLayout.cardFrame(2).minX == 15 + 2 * 181.5)
-    #expect(SwitcherLayout.card(at: CGPoint(x: 20, y: 100), cards: 5) == 0)
-    #expect(SwitcherLayout.card(at: CGPoint(x: 200, y: 100), cards: 5) == 1)
-    #expect(SwitcherLayout.card(at: CGPoint(x: 5, y: 100), cards: 5) == nil)
-    #expect(SwitcherLayout.card(at: CGPoint(x: 200, y: 180), cards: 5) == nil)
-  }
+  static let fiveCards = CGSize(width: 937.5, height: 189)
 
   @Test func itsCentredOnTheWindow() {
     let window = CGRect(x: 0, y: 30, width: 1400, height: 976)
-    let frame = SwitcherLayout.panelFrame(cards: 5, window: window, visible: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+    let frame = SwitcherLayout.panelFrame(
+      size: Self.fiveCards, window: window, visible: CGRect(x: 0, y: 0, width: 1920, height: 1080))
     #expect(frame.midX == window.midX && frame.midY == window.midY)
   }
 
@@ -428,22 +418,24 @@ struct SwitcherLayoutTests {
   /// edge moves inside the visible frame, 40 from its sides, as Arc's does.
   @Test func itStaysOnScreen() {
     let visible = CGRect(x: 0, y: 0, width: 1920, height: 1050)
+    let five = Self.fiveCards
     // Arc's probe window: 40 from the left, so about 29 right of centre.
-    let left = SwitcherLayout.panelFrame(cards: 5, window: CGRect(x: 0, y: 30, width: 963, height: 976), visible: visible)
+    let left = SwitcherLayout.panelFrame(size: five, window: CGRect(x: 0, y: 30, width: 963, height: 976), visible: visible)
     #expect(left.minX == 40)
     #expect(left.midY == 518)
     // Centred while it stays 40 from the edge.
-    let near = SwitcherLayout.panelFrame(cards: 5, window: CGRect(x: 30, y: 30, width: 964, height: 976), visible: visible)
+    let near = SwitcherLayout.panelFrame(size: five, window: CGRect(x: 30, y: 30, width: 964, height: 976), visible: visible)
     #expect(near.midX == 512)
     let right = SwitcherLayout.panelFrame(
-      cards: 5, window: CGRect(x: 1500, y: 0, width: 420, height: 300), visible: visible)
+      size: five, window: CGRect(x: 1500, y: 0, width: 420, height: 300), visible: visible)
     #expect(right.maxX == 1880)
     #expect(right.midY == 150)
-    let low = SwitcherLayout.panelFrame(cards: 2, window: CGRect(x: 0, y: -50, width: 600, height: 100), visible: visible)
+    let low = SwitcherLayout.panelFrame(
+      size: CGSize(width: 393, height: 189), window: CGRect(x: 0, y: -50, width: 600, height: 100), visible: visible)
     #expect(low.minY == 0)
     // Wider than the screen: its leading edge stays on it.
     let narrow = SwitcherLayout.panelFrame(
-      cards: 5, window: CGRect(x: 0, y: 0, width: 800, height: 600), visible: CGRect(x: 0, y: 0, width: 800, height: 600))
+      size: five, window: CGRect(x: 0, y: 0, width: 800, height: 600), visible: CGRect(x: 0, y: 0, width: 800, height: 600))
     #expect(narrow.minX == 40)
   }
 }
@@ -468,7 +460,7 @@ struct SwitcherCardTests {
   }
 }
 
-// MARK: The panel's content (migrate-window-to-appkit D15)
+// MARK: The panel's content (adopt-idiomatic-appkit-window D6)
 
 /// The cards the panel draws from `TabSwitcherPanelModel`.
 @MainActor
@@ -480,43 +472,60 @@ struct TabSwitcherContentTests {
     panel = TabSwitcherPanel(model: model)
   }
 
-  private var content: TabSwitcherContentView? { panel.contentView as? TabSwitcherContentView }
+  private var content: TabSwitcherContentView { panel.content }
 
   private func card(_ id: TabID, _ title: String, panes: [TabID]? = nil) -> SwitcherCard {
     let panes = panes ?? [id]
     return SwitcherCard(id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title)
   }
 
-  /// Shows `cards` with `selection`, as the switcher does, and lays them
-  /// out at the panel's size.
-  private func show(_ cards: [SwitcherCard], selection: Int) async throws -> TabSwitcherContentView {
-    let content = try #require(content)
+  /// Shows `cards` with `selection`, as the switcher does, with the panel
+  /// at the size its content asks for.
+  @discardableResult
+  private func show(_ cards: [SwitcherCard], selection: Int) -> TabSwitcherContentView {
     model.cards = cards
     model.selection = selection
-    for _ in 0..<100 where content.cardViews.count != cards.count {
-      await Task.yield()
-    }
-    panel.setFrame(CGRect(origin: .zero, size: SwitcherLayout.panelSize(cards: cards.count)), display: false)
+    panel.setFrame(CGRect(origin: .zero, size: content.panelSize()), display: false)
     content.layoutSubtreeIfNeeded()
     return content
   }
 
-  @Test func eachCardIsAButtonAtItsFrameWithItsLabelAndSelection() async throws {
-    let content = try await show([card(1, "One"), card(2, "Two"), card(3, "Three")], selection: 1)
+  /// tab-switcher, "Switcher panel": cards about 157 points wide with about
+  /// 24 between them and 27 of padding each side, 189 points high; "Five
+  /// cards" is about 938 by 189.
+  @Test(arguments: [(1, 211.5), (2, 393.0), (3, 574.5), (4, 756.0), (5, 937.5)])
+  func thePanelIsAsBigAsItsCards(cards: Int, width: Double) {
+    let content = show((1...cards).map { card(TabID($0), "Tab \($0)") }, selection: 0)
+    let size = content.panelSize()
+    #expect(nearly(size.width, width, in: content) && nearly(size.height, 189, in: content), "\(size)")
+    #expect(nearly(panel.frame.width, width, in: content))
+  }
+
+  /// Each card is its preview with the highlight's 12 pt around it and the
+  /// label's room below, the cards side by side from 15 pt in, so the
+  /// previews are 27 pt from the panel's edge and 24 pt apart.
+  @Test func eachCardsHighlightIsTwelvePointsAroundItsPreview() {
+    let content = show([card(1, "One"), card(2, "Two"), card(3, "Three")], selection: 1)
+    let cards = content.cardViews
+    for (index, view) in cards.enumerated() {
+      let frame = content.convert(view.bounds, from: view)
+      let preview = content.convert(view.preview.bounds, from: view.preview)
+      #expect(nearly(frame.minX, 15 + CGFloat(index) * 181.5, in: content), "\(frame)")
+      #expect(nearly(frame.minY, 15, in: content) && nearly(frame.height, 157.5, in: content), "\(frame)")
+      #expect(nearly(preview.minX - frame.minX, 12, in: content) && nearly(frame.maxX - preview.maxX, 12, in: content))
+      #expect(nearly(preview.minY - frame.minY, 12, in: content))
+      #expect(nearly(preview.width, 157.5, in: content) && nearly(preview.height, 105, in: content))
+    }
+    #expect(content.card(at: content.convert(NSPoint(x: 20, y: 100), to: nil)) == 0)
+    #expect(content.card(at: content.convert(NSPoint(x: 200, y: 100), to: nil)) == 1)
+    #expect(content.card(at: content.convert(NSPoint(x: 5, y: 100), to: nil)) == nil)
+    #expect(content.card(at: content.convert(NSPoint(x: 200, y: 180), to: nil)) == nil)
+  }
+
+  @Test func eachCardIsAButtonWithItsLabelAndSelection() {
+    let content = show([card(1, "One"), card(2, "Two"), card(3, "Three")], selection: 1)
     #expect(content.accessibilityIdentifier() == "clair.tabSwitcher")
     #expect(content.accessibilityRole() == .group)
-    // The panel's shape, in the middle of a window on whole points, and each
-    // card where the layout puts it, on the screen's pixels.
-    let pixel = 1 / (panel.backingScaleFactor > 0 ? panel.backingScaleFactor : 1)
-    func near(_ a: CGRect, _ b: CGRect) -> Bool {
-      [a.minX - b.minX, a.minY - b.minY, a.maxX - b.maxX, a.maxY - b.maxY].allSatisfy { abs($0) <= pixel }
-    }
-    let shape = content.contentFrame
-    let laidOut = CGRect(origin: .zero, size: SwitcherLayout.panelSize(cards: 3))
-    #expect(near(shape, laidOut.offsetBy(dx: (content.bounds.width - laidOut.width) / 2, dy: 0)))
-    for (index, card) in content.cardViews.enumerated() {
-      #expect(near(card.frame, SwitcherLayout.cardFrame(index).offsetBy(dx: shape.minX, dy: 0)))
-    }
     #expect(content.cardViews.map { $0.accessibilityLabel() } == ["One", "Two", "Three"])
     #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [false, true, false])
     for card in content.cardViews {
@@ -530,37 +539,79 @@ struct TabSwitcherContentTests {
     #expect(content.cardViews[0].title.textColor == .secondaryLabelColor)
   }
 
-  @Test func theCardsAreKeptAsTheSelectionMoves() async throws {
-    let content = try await show([card(1, "One"), card(2, "Two")], selection: 1)
-    let views = content.cardViews
-    model.selection = 0
-    for _ in 0..<100 where content.cardViews.first?.isSelected != true {
-      await Task.yield()
+  /// The favicon and the title are centred under the preview, 6 pt apart; a
+  /// long title is cut short with an ellipsis inside the preview's width.
+  @Test func theLabelIsCentredAndALongTitleIsCutShort() throws {
+    let long = String(repeating: "A long title ", count: 8)
+    let content = show([card(1, "One"), card(2, long)], selection: 0)
+    for view in content.cardViews {
+      let icon = try #require(view.icons.first)
+      let iconFrame = view.convert(icon.bounds, from: icon)
+      let text = view.convert(view.title.alignmentRect(forFrame: view.title.bounds), from: view.title)
+      #expect(nearly(text.minX - iconFrame.maxX, 6, in: view), "\(iconFrame) \(text)")
+      #expect(nearly((iconFrame.minX + text.maxX) / 2, view.bounds.midX, in: view))
+      #expect(iconFrame.minX >= view.preview.frame.minX - 0.5 && text.maxX <= view.preview.frame.maxX + 0.5)
+      // In the middle of the 28.5 pt below the preview: the row is placed on
+      // the window's pixels, and the icon in it again, so at 1x the two
+      // roundings can put it more than a pixel from the quarter point.
+      let room = view.preview.frame.maxY + SwitcherLayout.labelHeight / 2
+      #expect(abs(iconFrame.midY - room) <= 2 * onePixel(of: view) + 0.001, "\(iconFrame.midY) for \(room)")
     }
-    #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [true, false])
-    #expect(zip(content.cardViews, views).allSatisfy { $0 === $1 })
+    #expect(content.cardViews[1].title.lineBreakMode == .byTruncatingTail)
   }
 
-  @Test func aPreviewReplacesThePlaceholderInPlace() async throws {
-    let content = try await show([card(1, "One"), card(2, "Two")], selection: 1)
+  /// A view laid out by constraints with one card to the most the switcher
+  /// shows (adopt-idiomatic-appkit-window D12).
+  @Test(arguments: 1...5)
+  func itsLayoutIsSound(cards: Int) {
+    #expect(SwitcherState.maxCards == 5)
+    let model = TabSwitcherPanelModel()
+    model.cards = (1...cards).map { card(TabID($0), $0 == 2 ? "" : "Tab \($0)", panes: $0 == 2 ? [2, 3] : nil) }
+    let content = TabSwitcherContentView(model: model)
+    let size = content.panelSize()
+    expectSoundLayout(of: content, sizes: [size])
+  }
+
+  /// The cards follow the model with nothing telling them, in the next
+  /// layout pass (adopt-idiomatic-appkit-window D9).
+  @Test func theCardsFollowTheModel() {
+    let content = show([card(1, "One"), card(2, "Two")], selection: 1)
+    let views = content.cardViews
+    model.selection = 0
+    content.layoutSubtreeIfNeeded()
+    #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [true, false])
+    #expect(content.cardViews[0].title.textColor == .labelColor)
+    // The cards are kept as the selection moves.
+    #expect(zip(content.cardViews, views).allSatisfy { $0 === $1 })
+    model.cards = [card(1, "One"), card(2, "Second"), card(3, "Three")]
+    content.layoutSubtreeIfNeeded()
+    #expect(content.cardViews.count == 3)
+    #expect(content.cardViews[1].title.stringValue == "Second")
+    #expect(content.cardViews[1] === views[1])
+  }
+
+  @Test func aPreviewReplacesThePlaceholderInPlace() throws {
+    let content = show([card(1, "One"), card(2, "Two")], selection: 1)
     let page = try #require(content.cardViews[1].preview.pages.first)
     #expect(page.preview == nil && !page.icon.isHidden)
     #expect(page.icon.icon == .globe(size: 24 * PageIconView.pinGlobeShare))
     let image = NSImage(size: NSSize(width: 157.5, height: 105))
     model.previews[2] = image
-    for _ in 0..<100 where page.preview == nil {
-      await Task.yield()
-    }
+    content.layoutSubtreeIfNeeded()
     #expect(content.cardViews[1].preview.pages.first === page)
     #expect(page.preview === image && page.icon.isHidden)
   }
 
-  @Test func aSplitsCardShowsItsTwoPagesAndFavicons() async throws {
-    let content = try await show([card(1, "One"), card(2, "", panes: [2, 3])], selection: 1)
+  @Test func aSplitsCardShowsItsTwoPagesAndFavicons() throws {
+    let content = show([card(1, "One"), card(2, "", panes: [2, 3])], selection: 1)
     let split = content.cardViews[1]
     #expect(split.preview.pages.count == 2)
     #expect(split.icons.count == 2)
     #expect(split.title.isHidden)
+    // The two pages share the preview, 1 pt apart.
+    let first = try #require(split.preview.pages.first), second = try #require(split.preview.pages.last)
+    #expect(nearly(second.frame.minX - first.frame.maxX, 1, in: split))
+    #expect(nearly(first.frame.minX, 0, in: split) && nearly(second.frame.maxX, 157.5, in: split))
   }
 
   /// The pages for these previews: each is offered an even share of what's
