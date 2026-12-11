@@ -119,7 +119,8 @@ launch() {
     probe "key n cmd,shift" "sleep 2.5" >/dev/null
     # Its sidebar's badge, read as its text, where a normal window shows
     # its Space.
-    grep -q "'Incognito'" <<<"$(probe tree)" || die "the incognito window didn't open: no Incognito badge in the tree"
+    grep -qE "StaticText,.*value: Incognito(,|$)" <<<"$(probe tree)" ||
+      die "the incognito window didn't open: no Incognito badge in the tree"
   fi
 }
 
@@ -267,6 +268,20 @@ expect() {
   grep -q "identifier: '$1'" <<<"$(probe tree)" || die "$state: the state wasn't reached: nothing is identified as $1"
 }
 
+# Shift+clicks the page's link titled `$1` in its middle, wherever the page
+# is in the window (the toolbar, the sidebar's width): a Peek.
+shift_click_link() {
+  local window link
+  window="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $1, $2 }')"
+  link="$(probe tree | awk -v title="title: '$1'" 'index($0, title) && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+    s = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", s); split(s, f, " ")
+    printf "%d %d", f[1] + f[3] / 2, f[2] + f[4] / 2; exit }')"
+  [[ -n "$link" ]] || die "$state: the page has no link titled $1"
+  read -r wx wy <<<"$window"
+  read -r lx ly <<<"$link"
+  probe "click $((lx - wx)) $((ly - wy)) shift" >/dev/null
+}
+
 # Each sets its state up, walks, and puts the window back as it was.
 run_state() {
   case "$state" in
@@ -299,8 +314,12 @@ run_state() {
       click clair.tabRow left 4
       probe "sleep 1" >/dev/null ;;
     peek)
-      probe "key l cmd" "sleep 0.8" "type localhost:8765/colour.html" "key return" "sleep 2" \
-        "click 496 332 shift" "sleep 2" >/dev/null
+      # An incognito window's new tab page keeps the keyboard from Cmd+L
+      # until it's clicked.
+      [[ -z "$incognito" ]] || probe "click 700 600" "sleep 0.5" >/dev/null
+      probe "key l cmd" "sleep 1.2" "type localhost:8765/colour.html" "key return" "sleep 2" >/dev/null
+      shift_click_link "peek link A"
+      probe "sleep 2" >/dev/null
       expect clair.peek
       walk
       probe "key escape" "sleep 1.2" "key [ cmd" "sleep 1.5" >/dev/null ;;

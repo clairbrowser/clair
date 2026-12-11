@@ -151,8 +151,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
   with real mouse events, in screen points), `mouse` (a real pointer move, click, double-click or
   middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
-  across steps, as for holding Esc to leave full screen, letters and Return
-  that an input method sees, and screenshots between them), `cdp` (DevTools
+  across steps, as for holding Esc to leave full screen, letters, Return, Tab and
+  Delete that an input method sees, and screenshots between them), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:
@@ -202,8 +202,8 @@ These come from the add-peek change (its design.md has the numbers):
   probe can tell whether a search moved to a match.
 - **Input methods.** The probe's `type` inserts text past an input method.
   To compose, select the input source and type with `build/probe/bin/keys
-  letters:kana`, then `keys return` or `keys esc`, which the input method
-  sees as typing.
+  letters:kana`, then `keys return`, `keys esc`, `keys tab` or `keys delete`,
+  which the input method sees as typing.
 - **Where new tabs go.** `links.html` is titled by the name in its query
   (`root` without one) and links to three children named after it (`A`, `B`
   and `C` from root, `A1`, `A2` and `A3` from A), so the sidebar's order, read
