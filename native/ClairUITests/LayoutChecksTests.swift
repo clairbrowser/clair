@@ -84,17 +84,15 @@ struct LayoutCheckTests {
 
   /// A view of the system's private frameworks isn't Clair's to lay out: the
   /// input source's indicator, a remote view in a child window, said it was
-  /// ambiguous while an input method was chosen (task 9.10).
+  /// ambiguous while an input method was chosen (task 9.10). Made outside
+  /// its view service, such a view throws, so the bundle's rule is tested.
   @Test func leavesOutTheSystemsPrivateViews() throws {
-    let remote = try #require(NSClassFromString("NSRemoteView") as? NSView.Type)
-    let view = remote.init(frame: .zero)
-    #expect(LayoutCheck.isPrivateSystemView(view))
+    let remote: AnyClass = try #require(NSClassFromString("NSRemoteView"))
+    #expect(LayoutCheck.isPrivateSystemBundle(Bundle(for: remote).bundlePath))
+    #expect(LayoutCheck.isPrivateSystemBundle("/System/Library/PrivateFrameworks/ViewBridge.framework"))
+    #expect(!LayoutCheck.isPrivateSystemBundle(Bundle(for: NSTextField.self).bundlePath))
     #expect(!LayoutCheck.isPrivateSystemView(Widthless()))
     #expect(!LayoutCheck.isPrivateSystemView(NSTextField()))
-    let window = Self.window(holding: view, sound: false)
-    window.orderFront(nil)
-    defer { window.orderOut(nil) }
-    #expect(LayoutCheck.ambiguousViews(in: window).isEmpty)
   }
 
   /// A popover's window and a child panel, such as the tab switcher's, are

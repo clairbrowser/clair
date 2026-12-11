@@ -449,6 +449,8 @@ Phase 1 builds these, and every phase after runs them.
 
 **As built (phase 9): the system's private views are left out.** While an input method was chosen in the command bar (task 9.10), the check reported `NSRemoteView`, the remote view that shows the input source's indicator in a child window of the browser window, as ambiguous. A view whose class is in one of the system's private frameworks is AppKit's to lay out, like a private `_NS…` view, and the check leaves it out with what it holds (`LayoutCheck.isPrivateSystemView`); a unit test makes one.
 
+**As built (phase 9): the tools for the last checks.** `resize-walk.sh` takes `--appearance light|dark`, which switches the Mac for the walk and back, and `--incognito`, which walks an incognito window opened after each launch (it has no Spaces, so the split state is skipped there); its Peek opens from the link's frame in the tree rather than a fixed point. `compare.sh`'s `with_split` focuses the leading pane with a click on its page after showing the split, since which pane a relaunch restores focused varied between runs, and each capture reads the tree while its second capture waits rather than after, so a toast is still there. The probe's `keys` tool presses Delete and Space, for an input method's checks (Ctrl+Space selects the previous input source in the app that has the keyboard, where selecting one from another process didn't always reach Clair's fields).
+
 ### D13. Phases, and who does them
 
 One lead agent runs the change and writes no implementation. For each phase, in order, it starts one sub-agent (the `Agent` tool, model `opus`, effort `high`), hands it that phase only, verifies its work, merges its pull request, and only then starts the next.

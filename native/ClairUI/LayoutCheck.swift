@@ -144,7 +144,13 @@ final class LayoutCheck {
 
   /// Whether `view`'s class is one of the system's private frameworks'.
   static func isPrivateSystemView(_ view: NSView) -> Bool {
-    Bundle(for: type(of: view)).bundlePath.hasPrefix("/System/Library/PrivateFrameworks/")
+    isPrivateSystemBundle(Bundle(for: type(of: view)).bundlePath)
+  }
+
+  /// Whether a class from the bundle at `path` is one of the system's private
+  /// frameworks'.
+  static func isPrivateSystemBundle(_ path: String) -> Bool {
+    path.hasPrefix("/System/Library/PrivateFrameworks/")
   }
 
   /// What the error says of `view`: its class, its identifier, its frame and
