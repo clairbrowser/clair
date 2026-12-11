@@ -69,7 +69,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   private let fill = CALayer()
   private let border = CALayer()
   private let row = NSStackView()
-  private let magnifier = SymbolElementView("magnifyingglass", size: Metrics.symbolSize, color: .labelColor)
+  private let magnifier = SymbolElementView("magnifyingglass", size: Metrics.symbolSize)
   let field = OverlayTextField()
   let result = FindResultView()
   let previousButton: FindButton
