@@ -52,7 +52,7 @@ struct TabListPerformanceTests {
     var scrollTimes: [Double] = []
     let views = LayoutCounter(NSView.self)
     defer { views.remove() }
-    for _ in 0..<3 {
+    for _ in 0..<(ProcessInfo.processInfo.environment["CLAIR_PERF_PASSES"].flatMap(Int.init) ?? 3) {
       scroll.contentView.scroll(to: .zero)
       scroll.reflectScrolledClipView(scroll.contentView)
       turn()

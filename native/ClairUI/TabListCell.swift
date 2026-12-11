@@ -199,8 +199,17 @@ final class TabListRowBox: ElementView {
   var onLayout: (() -> Void)?
   var onHover: ((Bool) -> Void)?
   /// The row's full title, once the pointer has rested on it.
-  var tooltip: String? {
-    didSet { if tooltip != oldValue { updateTooltip() } }
+  var tooltip: String? { makeTooltip?() }
+  /// Words the tooltip, which happens only as the pointer comes over the
+  /// row: a lookup in the catalog costs more than the rest of a row's
+  /// layout, and a list that scrolls shows many rows the pointer never rests
+  /// on.
+  private var makeTooltip: (() -> String?)?
+
+  /// Gives the row its tooltip's wording.
+  func setTooltip(_ make: (() -> String?)?) {
+    makeTooltip = make
+    if hover.isHovered { updateTooltip() }
   }
   /// The elements VoiceOver reads inside the row, in order; those hidden, or
   /// in a hidden view, are left out.
@@ -260,7 +269,8 @@ final class TabListRowBox: ElementView {
 
   private func updateTooltip() {
     TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: tooltip.map { Tooltip(text: $0) }, delay: Metrics.Row.titleTooltipDelay)
+      isOver: hover.isHovered, self, tooltip: hover.isHovered ? tooltip.map { Tooltip(text: $0) } : nil,
+      delay: Metrics.Row.titleTooltipDelay)
   }
 }
 

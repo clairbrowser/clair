@@ -7,72 +7,134 @@ import ClairHost
 
 // The rows of the tab list (migrate-sidebar-to-appkit D17): a Today tab, a
 // pinned tab, and the divider with "New Tab". A folder's is in
-// `FolderCell.swift`, a split's in `SplitCell.swift`. Each is a row of
-// stacked views inside its pill (adopt-idiomatic-appkit-window D6): an icon,
-// the title, which takes the room the others leave and is cut short first,
-// and the buttons at its trailing end.
+// `FolderCell.swift`, a split's in `SplitCell.swift`. Each is a row inside
+// its pill, placed by constraints (adopt-idiomatic-appkit-window D6): an
+// icon, the title, which takes the room the others leave and is cut short
+// first, and what stands at the trailing end. Not a stack view: a table adds
+// and takes away its rows' views as the list scrolls, which moves all their
+// constraints in and out of the window's, and a stack's own made scrolling
+// half again as slow (D6, as built (phase 6)).
 
 /// A row with a title, which a rename turns into a field, and what stands at
 /// its trailing end: a button while the pointer is over it, and for a tab, its
 /// Peek's badge.
 class TabListTitleCell: TabListCell {
-  /// The row's content, from the pill's leading edge to its trailing edge.
-  let row = NSStackView()
-  /// The title, or the field that edits it, and what a row shows under it.
-  let column = NSStackView()
+  /// The title, or the field that edits it in its place, and what a row
+  /// shows under it: the room between the row's leading views and its
+  /// trailing ones, as tall as the pill.
+  let column = NSView()
+  /// The title and the line under it, as one block in the column's middle.
+  private let block = NSLayoutGuide()
+  private var titleToBottom: NSLayoutConstraint!
   let titleLabel: NSTextField
   let button = RowButton()
   private(set) var field: RenameField?
-  /// The badge at the trailing end, if the row has one.
-  var badge: NSView? { nil }
+  /// Where the title starts, after the row's leading view.
+  private(set) var titleStart: NSLayoutConstraint!
+  /// The title's end and the badge's, by what shows after them.
+  private var titleEnds: [Trailing: NSLayoutConstraint] = [:]
+  private var badgeEnds: (beforeButton: NSLayoutConstraint, atEdge: NSLayoutConstraint)?
+  /// The badge at the trailing end, if the row has one by now.
+  private(set) var badge: NSView?
+
+  /// What the title ends before.
+  private enum Trailing { case badge, button, edge }
 
   required init(frame: NSRect) {
     titleLabel = .label(font: Metrics.Row.titleFont, color: .labelColor, takesClicks: false)
     super.init(frame: frame)
     titleLabel.setContentHuggingPriority(.init(1), for: .horizontal)
-    column.orientation = .vertical
-    column.alignment = .leading
-    column.distribution = .fill
-    column.spacing = Self.lineGap
-    column.setHuggingPriority(.init(1), for: .horizontal)
-    addToColumn(titleLabel)
-    row.orientation = .horizontal
-    row.alignment = .centerY
-    row.distribution = .fill
-    row.spacing = Metrics.Row.titleGap
-    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.Row.horizontalPadding, bottom: 0, right: 0)
-    box.addSubview(constrained: row)
+    box.addSubview(constrained: column)
+    column.addSubview(constrained: titleLabel)
+    column.addLayoutGuide(block)
+    box.addSubview(constrained: button)
+    titleToBottom = titleLabel.bottomAnchor.constraint(equalTo: block.bottomAnchor)
+    titleEnds[.button] = column.trailingAnchor.constraint(
+      equalTo: button.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
+    titleEnds[.edge] = column.trailingAnchor.constraint(
+      equalTo: pill.trailingAnchor, constant: -(Metrics.Row.horizontalPadding + Metrics.Row.titleGap))
     NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: pill.leadingAnchor),
-      row.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
-      row.topAnchor.constraint(equalTo: pill.topAnchor),
-      row.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+      column.topAnchor.constraint(equalTo: pill.topAnchor), column.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+      block.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+      titleLabel.topAnchor.constraint(equalTo: block.topAnchor), titleToBottom,
+      titleLabel.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+      titleLabel.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+      button.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.Row.closeTrailing),
+      button.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
     button.isHidden = true
+    updateTrailing()
   }
 
   /// Between the title and a line under it.
   static let lineGap: CGFloat = 1
 
-  /// Puts `views` in the row, in order: the icon and what's before the
-  /// title, the title's column, then `trailing`.
-  final func arrange(leading: [NSView], trailing: [NSView]) {
-    for view in leading + [column] + trailing { row.addArrangedSubview(view) }
-    // From the title to what follows it, and between the badge and the
-    // button.
-    row.setCustomSpacing(2 * Metrics.Row.titleGap, after: column)
-    if let badge { row.setCustomSpacing(Metrics.Row.titleGap, after: badge) }
+  /// Places the row's leading view, its icon, `inset` from the pill's
+  /// leading edge, in its middle, and the title `gap` after it.
+  final func placeLeading(_ view: NSView, inset: CGFloat = Metrics.Row.horizontalPadding, gap: CGFloat) {
+    box.addSubview(constrained: view, positioned: .below, relativeTo: column)
+    titleStart = column.leadingAnchor.constraint(equalTo: view.trailingAnchor, constant: gap)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: inset),
+      view.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titleStart,
+    ])
+  }
+
+  /// Puts `badge` between the title and the button, 8 points before the
+  /// button, or 6 from the pill's end while the button is hidden.
+  final func placeBadge(_ badge: NSView) {
+    box.addSubview(constrained: badge, positioned: .below, relativeTo: button)
+    let ends = (
+      beforeButton: badge.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -Metrics.Row.titleGap),
+      atEdge: badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.PeekBadge.trailing)
+    )
+    badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor).isActive = true
+    titleEnds[.badge] = column.trailingAnchor.constraint(
+      equalTo: badge.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
+    badgeEnds = ends
+    self.badge = badge
     updateTrailing()
   }
 
-  /// Adds a view to the title's column, as wide as the column.
-  final func addToColumn(_ view: NSView, at index: Int? = nil) {
-    if let index {
-      column.insertArrangedSubview(view, at: index)
-    } else {
-      column.addArrangedSubview(view)
+  /// Ends the title, and the badge, before what shows after them: the badge
+  /// and the button 16 points after the title, the badge 8 before the
+  /// button, and with neither, the title 17 points before the pill's end
+  /// (Arc's).
+  final func updateTrailing() {
+    let showsButton = !button.isHidden
+    let showsBadge = badge.map { !$0.isHidden } ?? false
+    let titleEnd: Trailing = showsBadge ? .badge : showsButton ? .button : .edge
+    // Off first, so no two hold at once.
+    for (trailing, constraint) in titleEnds where trailing != titleEnd && constraint.isActive {
+      constraint.isActive = false
     }
-    view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
+    if let (beforeButton, atEdge) = badgeEnds {
+      let (off, on) = showsButton ? (atEdge, beforeButton) : (beforeButton, atEdge)
+      if off.isActive { off.isActive = false }
+      if !on.isActive { on.isActive = true }
+    }
+    if titleEnds[titleEnd]?.isActive == false { titleEnds[titleEnd]?.isActive = true }
+  }
+
+  /// Puts `line` under the title, as wide as the column; while it shows,
+  /// the title and the line are centred in the row together. Returns the
+  /// constraint that ends the block at the line, for `showLine`.
+  final func addLine(_ line: NSView) -> NSLayoutConstraint {
+    column.addSubview(constrained: line)
+    NSLayoutConstraint.activate([
+      line.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: Self.lineGap),
+      line.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+      line.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+    ])
+    return line.bottomAnchor.constraint(equalTo: block.bottomAnchor)
+  }
+
+  /// Shows the line under the title, or not.
+  final func showLine(_ line: NSView, endingBlock: NSLayoutConstraint, _ shows: Bool) {
+    guard line.isHidden == shows else { return }
+    line.isHidden = !shows
+    titleToBottom.isActive = !shows
+    endingBlock.isActive = shows
   }
 
   /// Shows the field that edits the title while `rename` is the row's, or
@@ -82,15 +144,20 @@ class TabListTitleCell: TabListCell {
       field.content = rename
     } else {
       if let field {
-        column.removeArrangedSubview(field)
         field.removeFromSuperview()
         self.field = nil
       }
       if let rename {
+        // Over the title, which it hides, its text where the title's was.
         let field = RenameField(rename)
         field.setContentHuggingPriority(.init(1), for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        addToColumn(field, at: 0)
+        column.addSubview(constrained: field, positioned: .below, relativeTo: titleLabel)
+        NSLayoutConstraint.activate([
+          field.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+          field.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+          field.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+        ])
         self.field = field
       }
     }
@@ -101,16 +168,6 @@ class TabListTitleCell: TabListCell {
   /// Sets the title's text, when it changes.
   final func showTitle(_ title: String) {
     if titleLabel.stringValue != title { titleLabel.stringValue = title }
-  }
-
-  /// The room after the last thing shown at the trailing end: the button's,
-  /// the badge's, or the title's own (Arc's).
-  final func updateTrailing() {
-    let room =
-      !button.isHidden
-      ? Metrics.Row.closeTrailing
-      : badge.map { !$0.isHidden } == true ? Metrics.PeekBadge.trailing : Metrics.Row.horizontalPadding + Metrics.Row.titleGap
-    if row.edgeInsets.right != room { row.edgeInsets.right = room }
   }
 
   /// Shows or hides the button at the trailing end.
@@ -125,6 +182,13 @@ class TabListTitleCell: TabListCell {
     let text = titleLabel.alignmentRect(forFrame: titleLabel.frame)
     return convert(point, to: titleLabel.superview).x - text.minX
   }
+}
+
+/// What a row's tooltip is worded from.
+struct TooltipKey: Equatable {
+  let title: String
+  let name: String?
+  let canPin: Bool
 }
 
 /// The × or − at a row's trailing end: 26 pt with a small bold glyph, as in
@@ -197,12 +261,13 @@ final class TabCell: TabListTitleCell {
   static let roomWithoutSpeaker = Metrics.Row.titleGap
 
   private var content: Content?
+  /// What the row's tooltip was last worded from.
+  private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
-  /// The room between the favicon and the title, which holds the speaker.
-  private let speakerSlot = NSView()
-  private let speaker = SpeakerButtonView()
-  private var slotWidth: NSLayoutConstraint!
-  private let peekBadge = PeekBadgeView()
+  /// The speaker and the Peek's badge, made the first time a row needs
+  /// them: most rows show neither.
+  private var speakerView: SpeakerButtonView?
+  private var peekBadgeView: PeekBadgeView?
   private(set) var showsSpeaker = false
   /// Counts the speaker's changes, so an animation that ends after another
   /// change leaves it alone.
@@ -210,34 +275,53 @@ final class TabCell: TabListTitleCell {
   /// Whether animations are left out, as under Reduce Motion; tests say.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-  override var badge: NSView? { peekBadge }
-
   /// The room between the favicon and the title now.
-  var speakerRoom: CGFloat { slotWidth.constant }
+  var speakerRoom: CGFloat { titleStart.constant }
 
   required init(frame: NSRect) {
     super.init(frame: frame)
-    speakerSlot.addSubview(constrained: speaker)
-    slotWidth = speakerSlot.widthAnchor.constraint(equalToConstant: Self.roomWithoutSpeaker)
     NSLayoutConstraint.activate([
       icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
       icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
-      slotWidth, speakerSlot.heightAnchor.constraint(equalToConstant: Metrics.Row.closeSize),
-      speaker.leadingAnchor.constraint(equalTo: speakerSlot.leadingAnchor, constant: Metrics.Row.speakerLeading),
-      speaker.centerYAnchor.constraint(equalTo: speakerSlot.centerYAnchor),
     ])
-    arrange(leading: [icon, speakerSlot], trailing: [peekBadge, button])
-    row.setCustomSpacing(0, after: icon)
-    row.setCustomSpacing(0, after: speakerSlot)
+    placeLeading(icon, gap: Self.roomWithoutSpeaker)
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.tabRow")
-    box.elementOrder = [icon, speaker, titleLabel, peekBadge, button]
-    speaker.isHidden = true
-    peekBadge.isHidden = true
+    updateElementOrder()
     button.show(
       "xmark",
       help: String(localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
       shortcut: ["⌘", "W"], identifier: "clair.tabClose")
+  }
+
+  private func updateElementOrder() {
+    box.elementOrder = [icon, speakerView, titleLabel, peekBadgeView, button].compactMap { $0 }
+  }
+
+  /// The speaker, in the room after the favicon.
+  private var speaker: SpeakerButtonView {
+    if let speakerView { return speakerView }
+    let speaker = SpeakerButtonView()
+    speaker.isHidden = true
+    box.addSubview(constrained: speaker, positioned: .above, relativeTo: column)
+    NSLayoutConstraint.activate([
+      speaker.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.Row.speakerLeading),
+      speaker.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+    ])
+    speakerView = speaker
+    updateElementOrder()
+    return speaker
+  }
+
+  /// The Peek's badge, at the trailing end.
+  private var peekBadge: PeekBadgeView {
+    if let peekBadgeView { return peekBadgeView }
+    let badge = PeekBadgeView()
+    badge.isHidden = true
+    placeBadge(badge)
+    peekBadgeView = badge
+    updateElementOrder()
+    return badge
   }
 
   override func show(_ content: TabListContent, isSameRow: Bool) {
@@ -267,10 +351,16 @@ final class TabCell: TabListTitleCell {
     // Animated only for the same row in a window that shows: a cell given
     // another row's content shows it as it is.
     let animates = isSameRow && window?.isVisible == true
-    setShowsSpeaker(tab.isAudible || tab.isMuted, animated: animates && !reducesMotion())
-    speaker.setMuted(tab.isMuted, animated: animates)
-    speaker.onClick = { [weak actions] in actions?.setMuted(!tab.isMuted, tab: tabID) }
-    peekBadge.setHidden(content.peek == nil)
+    let showsSpeaker = tab.isAudible || tab.isMuted
+    if showsSpeaker || speakerView != nil {
+      setShowsSpeaker(showsSpeaker, animated: animates && !reducesMotion())
+      speaker.setMuted(tab.isMuted, animated: animates)
+      speaker.onClick = { [weak actions] in actions?.setMuted(!tab.isMuted, tab: tabID) }
+    }
+    if content.peek != nil || peekBadgeView != nil {
+      peekBadge.setHidden(content.peek == nil)
+      updateTrailing()
+    }
     button.onClick = { [weak actions] in actions?.close(tab: tabID) }
     box.setAccessibilitySelected(content.isActive)
     box.onAccessibilityPress = { [weak actions] in actions?.activate(tab: tabID) }
@@ -294,11 +384,21 @@ final class TabCell: TabListTitleCell {
       }
     let title = Content.shownTitle(of: tab)
     showTitle(title)
-    // The name, or the full title and the hint (design D18, tab-names spec).
-    box.tooltip =
-      content.canPin ? PinsLogic.tooltip(title: tab.title, name: tab.name) : (tab.title.isEmpty ? nil : tab.title)
+    // The name, or the full title and the hint (design D18, tab-names spec),
+    // worded again only when they change: a lookup in the catalog costs
+    // more than the rest of the row's layout.
+    let tooltipKey = TooltipKey(title: tab.title, name: tab.name, canPin: content.canPin)
+    if tooltipKey != self.tooltipKey {
+      self.tooltipKey = tooltipKey
+      box.setTooltip {
+        tooltipKey.canPin
+          ? PinsLogic.tooltip(title: tooltipKey.title, name: tooltipKey.name)
+          : (tooltipKey.title.isEmpty ? nil : tooltipKey.title)
+      }
+    }
     if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
-    if let peek = content.currentPeek { peekBadge.show(peek) }
+    // The badge is made as the row's content needs it, never in a layout.
+    if let peek = content.currentPeek { peekBadgeView?.show(peek) }
   }
 
   override func hoverChanged() {
@@ -319,7 +419,7 @@ final class TabCell: TabListTitleCell {
     let change = speakerChange
     let room = shows ? Self.roomWithSpeaker : Self.roomWithoutSpeaker
     guard animated else {
-      slotWidth.constant = room
+      titleStart.constant = room
       speaker.alphaValue = 1
       speaker.isHidden = !shows
       return
@@ -332,7 +432,7 @@ final class TabCell: TabListTitleCell {
       context.duration = Self.speakerDuration
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       context.allowsImplicitAnimation = true
-      slotWidth.animator().constant = room
+      titleStart.animator().constant = room
       speaker.animator().alphaValue = shows ? 1 : 0
       box.layoutSubtreeIfNeeded()
     }) { [weak self] in
@@ -477,39 +577,40 @@ final class PinCell: TabListTitleCell {
   }
 
   private var content: Content?
+  /// What the row's tooltips were last worded from.
+  private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
-  /// The "/" in its 10 pt, which stays while Back to Pinned URL covers it.
-  private let slashSlot = NSView()
+  /// The "/" after the icon, while navigated away.
   private let slash = NSTextField.label("/", font: Metrics.Row.titleFont, color: .tertiaryLabelColor, takesClicks: false)
   private let backLabel = NSTextField.label(
     String(
       localized: "Back to Pinned URL", bundle: #bundle,
       comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page."),
     font: .systemFont(ofSize: 11), color: .secondaryLabelColor, takesClicks: false)
+  private var backLabelEnd: NSLayoutConstraint!
   private let backFill = PillView()
   private let backButton = BackToPinnedURLButton()
   private let peekBadge = PeekBadgeView()
 
-  override var badge: NSView? { peekBadge }
-
   required init(frame: NSRect) {
     super.init(frame: frame)
     backFill.cornerRadius = 8
-    // Behind the icon, which the button covers to take its presses.
-    box.addSubview(constrained: backFill, positioned: .below, relativeTo: row)
-    slashSlot.addSubview(constrained: slash)
-    addToColumn(backLabel)
-    arrange(leading: [icon, slashSlot], trailing: [peekBadge, button])
-    row.setCustomSpacing(0, after: slashSlot)
-    box.addSubview(constrained: backButton)
-    let backSize = Metrics.PinnedRow.backButtonSize
     NSLayoutConstraint.activate([
       icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
       icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
-      slashSlot.widthAnchor.constraint(equalToConstant: Metrics.PinnedRow.slashWidth),
-      slashSlot.heightAnchor.constraint(equalTo: slash.heightAnchor),
-      slash.centerXAnchor.constraint(equalTo: slashSlot.centerXAnchor),
-      slash.centerYAnchor.constraint(equalTo: slashSlot.centerYAnchor),
+    ])
+    placeLeading(icon, gap: Metrics.Row.titleGap)
+    placeBadge(peekBadge)
+    // Behind the icon, which the button covers to take its presses.
+    box.addSubview(constrained: backFill, positioned: .below, relativeTo: icon)
+    box.addSubview(constrained: slash)
+    backLabelEnd = addLine(backLabel)
+    box.addSubview(constrained: backButton)
+    let backSize = Metrics.PinnedRow.backButtonSize
+    NSLayoutConstraint.activate([
+      // The "/" in the middle of its 10 points after the icon.
+      slash.centerXAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.slashWidth / 2),
+      slash.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
       // Arc's 38 pt button, from 10 pt before the icon to the title.
       backButton.leadingAnchor.constraint(
         equalTo: icon.leadingAnchor, constant: -Metrics.PinnedRow.backButtonLeading),
@@ -525,7 +626,7 @@ final class PinCell: TabListTitleCell {
     box.setAccessibilityIdentifier("clair.pinRow")
     box.elementOrder = [icon, slash, titleLabel, backLabel, backButton, peekBadge, button]
     peekBadge.isHidden = true
-    slashSlot.isHidden = true
+    slash.isHidden = true
     backButton.isHidden = true
     backLabel.isHidden = true
     backButton.onHover = { [weak self] in self?.hoverChanged() }
@@ -555,12 +656,12 @@ final class PinCell: TabListTitleCell {
     }
     let navigated = PinsLogic.isNavigatedAway(pin)
     backButton.setHidden(!navigated)
-    slashSlot.setHidden(!navigated)
-    // Without the "/", the title is the gap from the icon.
-    let afterIcon = navigated ? 0 : Metrics.Row.titleGap
-    if row.customSpacing(after: icon) != afterIcon { row.setCustomSpacing(afterIcon, after: icon) }
+    // The title after the "/", or the gap from the icon.
+    let afterIcon = navigated ? Metrics.PinnedRow.slashWidth : Metrics.Row.titleGap
+    if titleStart.constant != afterIcon { titleStart.constant = afterIcon }
     backButton.onClick = { [weak actions] in actions?.returnToPinnedURL(pinID) }
     peekBadge.setHidden(content.peek == nil)
+    updateTrailing()
     let button = PinsLogic.rowButton(isSelected: content.isActive)
     self.button.show(
       button.systemImage, help: button.help, shortcut: button.shortcut,
@@ -584,10 +685,21 @@ final class PinCell: TabListTitleCell {
     let title = PinsLogic.title(of: pin, tab: tab)
     icon.icon = .pin(PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
     showTitle(title)
+    // Worded again only when they change, as a tab's row's.
+    let tooltipKey = TooltipKey(title: title, name: pin.name, canPin: true)
+    if tooltipKey != self.tooltipKey {
+      self.tooltipKey = tooltipKey
+      setTooltips(title: title, name: pin.name)
+    }
+    if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
+    if let peek = content.currentPeek { peekBadge.show(peek) }
+  }
+
+  private func setTooltips(title: String, name: String?) {
     // A renamed pin's says where the icon goes; any other's is the row's own
     // (tab-names spec).
     backButton.tooltip =
-      pin.name.flatMap { name in
+      name.flatMap { name in
         name.isEmpty
           ? nil
           : String(
@@ -597,9 +709,7 @@ final class PinCell: TabListTitleCell {
               lines. The placeholder is the name the user gave the pinned tab; keep the line break.
               """)
       } ?? PinsLogic.tooltip(title: title, name: nil)
-    box.tooltip = PinsLogic.tooltip(title: title, name: pin.name)
-    if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
-    if let peek = content.currentPeek { peekBadge.show(peek) }
+    box.setTooltip { PinsLogic.tooltip(title: title, name: name) }
   }
 
   private var isBackHovered: Bool { !backButton.isHidden && backButton.isHovered }
@@ -613,8 +723,9 @@ final class PinCell: TabListTitleCell {
     // D6: the icon turns into Back to Pinned URL under the pointer, covering
     // the "/", and the title moves up for a line under it.
     backFill.fill = isBackHovered ? PinFill.backButtonColor : nil
-    slash.setHidden(isBackHovered)
-    backLabel.setHidden(!isBackHovered)
+    // The "/" shows while navigated away, but under Back to Pinned URL.
+    slash.setHidden(backButton.isHidden || isBackHovered)
+    showLine(backLabel, endingBlock: backLabelEnd, isBackHovered)
   }
 
   // MARK: Clicks
