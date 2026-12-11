@@ -211,7 +211,7 @@ plist_set CFBundleVersion string "$build"
 plist_set SUFeedURL string "$feed_url"
 plist_set SUEnableAutomaticChecks bool true
 plist_set SUAutomaticallyUpdate bool true
-plist_set SUScheduledCheckInterval integer 86400
+plist_set SUScheduledCheckInterval integer 21600
 if [[ -n "$public_key" ]]; then
   plist_set SUPublicEDKey string "$public_key"
 fi
