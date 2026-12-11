@@ -61,11 +61,9 @@ struct PaneCardTests {
     let height = Metrics.IconButton.toolbarHeight + 2 * Metrics.PageHeader.verticalInset
     #expect(header.frame == CGRect(x: 0, y: 0, width: 800, height: height))
     #expect(card.surface.frame == CGRect(x: 0, y: height, width: 800, height: 600 - height))
-    #expect(card.contentTop == height)
     card.isBare = true
     card.layoutSubtreeIfNeeded()
     #expect(header.isHidden && card.surface.frame == card.bounds)
-    #expect(card.contentTop == 0)
   }
 
   /// DevTools takes the surface below the infobars, and the page the part it
@@ -631,4 +629,9 @@ struct PageAreaTests {
     makeSplit()
     #expect(abs(frame(of: area.loadingIndicator).midX - frame(of: area.secondCard).midX) <= 0.5)
   }
+}
+
+extension PageAreaView {
+  /// Where the cards go, as the last layout placed it.
+  var paneArea: CGRect { cardGuide.frame }
 }

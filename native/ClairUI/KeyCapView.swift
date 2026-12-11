@@ -53,6 +53,10 @@ final class KeyCapView: NSView {
 
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  /// Its size where a container places it by constraints, as the notice
+  /// does: an island until the tooltip's phase (adopt-idiomatic-appkit-window
+  /// D7), whose size function feeds it.
+  override var intrinsicContentSize: NSSize { Self.size(for: key, scale: window?.backingScaleFactor ?? 2) }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -61,6 +65,7 @@ final class KeyCapView: NSView {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
+    invalidateIntrinsicContentSize()
     needsLayout = true
   }
 

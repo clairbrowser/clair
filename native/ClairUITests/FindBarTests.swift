@@ -43,45 +43,96 @@ struct FindBarTests {
   /// Stands in for the page, which had the keyboard.
   private let page = PageStandIn(frame: NSRect(x: 0, y: 100, width: 100, height: 50))
 
-  private func open(_ text: String = "") throws -> FindBarView {
+  /// The bar's room, which the window gives it at `.overlayFit`.
+  private let room = NSLayoutGuide()
+
+  /// The room's width.
+  private var roomWidth: NSLayoutConstraint? {
+    window.contentView?.constraints.first { $0.firstItem === room && $0.firstAttribute == .width }
+  }
+
+  /// Opens the bar at the top-trailing corner of a room as wide as the
+  /// window less its margins, as the window places it in a pane.
+  private func open(_ text: String = "", roomWidth width: CGFloat = 780) throws -> FindBarView {
     model.find = FindState(text: text)
     let bar = FindBarView(text: text, model: model, actions: log)
-    let size = bar.size(maxWidth: 780)
-    bar.frame = CGRect(origin: CGPoint(x: 10, y: 10), size: size)
-    window.contentView?.addSubview(page)
-    window.contentView?.addSubview(bar)
-    bar.layoutSubtreeIfNeeded()
+    let content = try #require(window.contentView)
+    content.addSubview(page)
+    content.addLayoutGuide(room)
+    content.addSubview(constrained: bar)
+    let roomWidth = room.widthAnchor.constraint(equalToConstant: width)
+    let fits = bar.widthAnchor.constraint(lessThanOrEqualTo: room.widthAnchor)
+    fits.priority = .overlayFit
+    NSLayoutConstraint.activate([
+      room.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10), roomWidth,
+      room.topAnchor.constraint(equalTo: content.topAnchor), room.heightAnchor.constraint(equalToConstant: 100),
+      bar.trailingAnchor.constraint(equalTo: room.trailingAnchor),
+      bar.topAnchor.constraint(equalTo: room.topAnchor, constant: 10), fits,
+    ])
+    layOut(bar)
     return bar
+  }
+
+  private func layOut(_ bar: FindBarView) {
+    for _ in 0..<3 { window.contentView?.layoutSubtreeIfNeeded() }
+  }
+
+  /// `view`'s frame in the bar's coordinates.
+  private func frame(of view: NSView, in bar: FindBarView) -> CGRect {
+    bar.convert(view.bounds, from: view)
   }
 
   private func editor(_ bar: FindBarView) throws -> NSTextView {
     try #require(bar.field.currentEditor() as? NSTextView)
   }
 
-  /// The bar's width: its padding, its symbols' rooms, the 180 pt field and
-  /// the result's 44 pt, 6 pt apart: 10 + 15.5 + 6 + 180 + 6 + 44 + 6 + 14.5
-  /// + 6 + 14.5 + 6 + 13.5 + 10 = 332 on macOS 27.2. The symbols' rooms vary
-  /// between macOS versions, as the hosted runners' show.
-  @Test func itsWidthGrowsWithALongResult() {
-    let symbols = ["magnifyingglass", "chevron.up", "chevron.down", "xmark"].map(FindBarView.symbolWidth)
-    let fixed: CGFloat = 10 + 6 + 180 + 6 + 44 + 6 * 3 + 10
-    let base = fixed + symbols.reduce(0, +)
-    #expect(FindBarView.size(resultText: "", maxWidth: 1000) == CGSize(width: base, height: 36))
-    #expect(FindBarView.size(resultText: "1 of 3", maxWidth: 1000).width == base)
-    let long = FindBarView.size(resultText: "123 of 4567", maxWidth: 1000).width
-    #expect(long > base)
-    #expect(long == base - 44 + TextSize.of("123 of 4567", font: FindBarView.Metrics.resultFont).width)
-    #expect(FindBarView.size(resultText: "", maxWidth: 200).width == 200)
+  /// The bar is a row of its magnifier, the 180 pt field, the result's
+  /// 44 pt and its three buttons, 6 pt apart and 10 pt from its ends, 36 pt
+  /// high; a result longer than 44 pt widens it, the room the window gives it
+  /// read from the model as it lays out.
+  @Test func itsWidthGrowsWithALongResult() throws {
+    let bar = try open()
+    #expect(bar.frame.height == 36)
+    let parts: [NSView] = [bar.field, bar.result, bar.previousButton, bar.nextButton, bar.closeButton]
+    let frames = parts.map { frame(of: $0, in: bar) }
+    #expect(nearly(frames[0].width, 180 + 2 * 2, in: bar), "The field's frame: \(frames[0])")
+    #expect(nearly(frames[1].width, 44, in: bar))
+    #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.maxX <= $1.minX })
+    #expect(nearly(frames[4].maxX, bar.bounds.width - 10, in: bar))
+    #expect(frames.allSatisfy { $0.midY == 18 })
+    let base = bar.frame.width
+    model.find = FindState(text: "clair", result: FindResult(activeMatch: 123, matchCount: 4567, finished: true))
+    layOut(bar)
+    let long = try #require(model.find?.resultText)
+    #expect(bar.result.text == long)
+    #expect(bar.frame.width > base)
+    let text = TextSize.of(long, font: FindBarView.Metrics.resultFont).width
+    #expect(abs(bar.frame.width - (base - 44 + text)) <= 1, "\(bar.frame.width), from \(base)")
+    expectSoundLayout(
+      of: FindBarView(text: "clair", model: model, actions: nil),
+      sizes: [NSSize(width: 200, height: 36), NSSize(width: 1200, height: 36)])
   }
 
+  /// In a pane too narrow for the bar, the field gives up its width first,
+  /// and the bar keeps to the pane's trailing edge; past the field's width
+  /// it reaches beyond its room rather than squeeze a button.
   @Test func theFieldGivesUpItsWidthInANarrowPane() throws {
     let bar = try open()
     let full = bar.frame.width
-    bar.frame.size.width = full - 32
-    bar.layoutSubtreeIfNeeded()
+    let trailing = bar.frame.maxX
+    roomWidth?.constant = full - 32
+    layOut(bar)
+    #expect(nearly(bar.frame.width, full - 32, in: bar))
+    #expect(bar.frame.maxX == trailing)
     // 32 pt too narrow: the field is 148 pt, its frame 2 pt wider each side.
-    #expect(bar.field.frame.width == 152)
-    #expect(bar.closeButton.frame.maxX == full - 32 - 10)
+    #expect(nearly(bar.field.frame.width, 152, in: bar))
+    #expect(nearly(frame(of: bar.closeButton, in: bar).maxX, full - 32 - 10, in: bar))
+    roomWidth?.constant = 60
+    layOut(bar)
+    #expect(bar.field.frame.width <= 2 * 2 + 0.5)
+    #expect(bar.frame.maxX == trailing)
+    #expect(bar.frame.width > 60)
+    #expect(nearly(bar.closeButton.frame.width, bar.closeButton.intrinsicContentSize.width, in: bar))
   }
 
   /// Opening with a text searches it once, as the view appears; opening
@@ -155,9 +206,12 @@ struct FindBarTests {
   @Test func theResultReadsAsAStaticTextOnceItHasOne() async throws {
     let bar = try open()
     #expect(!bar.result.isAccessibilityElement())
+    // Read as the bar lays out, with nothing telling it.
     model.find = FindState(text: "clair", result: FindResult(activeMatch: 2, matchCount: 3, finished: true))
+    #expect(bar.needsLayout)
     for _ in 0..<50 where bar.result.text.isEmpty {
       try await Task.sleep(for: .milliseconds(10))
+      layOut(bar)
     }
     #expect(bar.result.text == "2 of 3")
     #expect(bar.result.isAccessibilityElement())

@@ -9,16 +9,25 @@ import ClairHost
 /// D2): find, the link status, the toast, the notice, and the command bar
 /// with its scrim, above the sidebar.
 ///
-/// An island until the overlays' own phase (D7): the root view controller
-/// pins it to the window's edges, and it sets its overlays' frames in
-/// `layout()`, from the cards the page area last placed, which lays it out
-/// again after each of its own layouts. It takes no clicks itself: a press
-/// where no overlay shows goes to the window below it.
+/// Pinned to the window's edges, it places its overlays by constraints to
+/// the root's layout guides (D6, rule 3): find and the notice at the focused
+/// pane's top-trailing corner, below its header; the toast at the bottom of
+/// the page area; the link status at the bottom-leading corner of the page
+/// that holds the link, or its Peek; the command bar a third of the way down
+/// the window, centred on it, or on the focused pane while split. Each is as
+/// big as its content, and no bigger than its room, which it holds to at
+/// `.overlayFit`, so none moves the page or the window. Which pane or Peek
+/// the link status follows is read from the model as the constraints update
+/// (D9). It takes no clicks itself: a press where no overlay shows goes to
+/// the window below it.
 final class WindowOverlaysView: NSView {
   private let model: BrowserWindowModel
   private let pageArea: PageAreaView
   /// The sidebar, docked or revealed, which the scrim leaves its presses.
   private let sidebar: NSView
+  /// The root's guides: where the cards go, and the focused pane's page.
+  private let pageAreaGuide: NSLayoutGuide
+  private let focusedPaneGuide: NSLayoutGuide
 
   var findView: FindBarView? { didSet { replace(oldValue, with: findView) } }
   /// The link status, while it shows or fades.
@@ -31,7 +40,6 @@ final class WindowOverlaysView: NSView {
       if let toast {
         if let toastView {
           toastView.text = toast
-          needsLayout = true
         } else {
           let view = CapsuleLabelView(text: toast, font: CapsuleLabelView.toastFont, identifier: "clair.toast")
           view.clickOutset = Self.toastClickOutset
@@ -48,7 +56,7 @@ final class WindowOverlaysView: NSView {
   /// The popup in the focused pane's top-trailing corner, always in the
   /// window and above every other overlay; empty without a notice.
   let noticeView: NoticePopupView
-  var commandBarView: CommandBarPanelView? { didSet { replace(oldValue, with: commandBarView, scrim: true) } }
+  var commandBarView: CommandBarPanelView? { didSet { replace(oldValue, with: commandBarView) } }
   private let commandBarScrim = ClickCatcherView()
   /// Called when the scrim behind the command bar is clicked.
   var onScrimClick: (() -> Void)? {
@@ -63,20 +71,60 @@ final class WindowOverlaysView: NSView {
   /// Watches for those presses while the command bar shows.
   private let commandBarMonitors = EventMonitors()
 
+  /// Where the link status goes: the page holding the link, which is a
+  /// split's pane, a Peek, or the page area.
+  private let statusGuide = NSLayoutGuide()
+  private var statusPlaces: [StatusPlace: [NSLayoutConstraint]] = [:]
+  private var statusPlace: StatusPlace?
+  /// The command bar's top, a third of the way down the window.
+  private let commandBarTopGuide = NSLayoutGuide()
+  /// The command bar's centre: the window's, or the focused pane's while
+  /// split. Made once a command bar shows, and switched as the split comes
+  /// and goes.
+  private var commandBarCentres: (window: NSLayoutConstraint, pane: NSLayoutConstraint)?
+
   /// The toast's bottom edge above the page area's, and how far above and
   /// below the toast its clicks reach (migrate-window-to-appkit D15).
   static let toastBottom: CGFloat = 36
   static let toastClickOutset: CGFloat = 20
+  /// Find's and the notice's inset from the focused pane's top-trailing
+  /// corner, below its header, as in Arc; the link status's from its page's
+  /// bottom-leading corner.
+  static let findInset: CGFloat = 10
+  static let noticeInset: CGFloat = 8
+  static let statusInset: CGFloat = 8
+  /// The toast's and the command bar's least margin to their room's edges.
+  static let toastMargin: CGFloat = 20
+  static let commandBarMargin: CGFloat = 20
 
-  init(model: BrowserWindowModel, pageArea: PageAreaView, sidebar: NSView) {
+  init(
+    model: BrowserWindowModel, pageArea: PageAreaView, sidebar: NSView, pageAreaGuide: NSLayoutGuide,
+    focusedPaneGuide: NSLayoutGuide
+  ) {
     self.model = model
     self.pageArea = pageArea
     self.sidebar = sidebar
+    self.pageAreaGuide = pageAreaGuide
+    self.focusedPaneGuide = focusedPaneGuide
     noticeView = NoticePopupView(state: model.notice)
     super.init(frame: .zero)
+    addLayoutGuide(statusGuide)
+    addLayoutGuide(commandBarTopGuide)
     commandBarScrim.isHidden = true
     commandBarScrim.passesThrough = { [weak self] point in self?.sidebarTakesPress(at: point) ?? false }
-    addSubview(noticeView)
+    addSubview(constrained: commandBarScrim)
+    addSubview(constrained: noticeView)
+    NSLayoutConstraint.activate([
+      commandBarScrim.leadingAnchor.constraint(equalTo: leadingAnchor),
+      commandBarScrim.trailingAnchor.constraint(equalTo: trailingAnchor),
+      commandBarScrim.topAnchor.constraint(equalTo: topAnchor),
+      commandBarScrim.bottomAnchor.constraint(equalTo: bottomAnchor),
+      commandBarTopGuide.topAnchor.constraint(equalTo: topAnchor),
+      commandBarTopGuide.leadingAnchor.constraint(equalTo: leadingAnchor),
+      commandBarTopGuide.widthAnchor.constraint(equalToConstant: 0),
+      commandBarTopGuide.heightAnchor.constraint(
+        equalTo: heightAnchor, multiplier: CommandBarPanelView.Metrics.topShare),
+    ])
   }
 
   @available(*, unavailable)
@@ -90,19 +138,177 @@ final class WindowOverlaysView: NSView {
     return hit === self ? nil : hit
   }
 
-  private func replace(_ old: NSView?, with new: NSView?, scrim: Bool = false) {
+  /// Pins what's in the guides' hierarchy, once it's the root's: the
+  /// notice, and the link status's places.
+  override func viewDidMoveToSuperview() {
+    super.viewDidMoveToSuperview()
+    needsUpdateConstraints = true
+  }
+
+  /// Puts `new` in place of `old`: an overlay below the scrim, but for the
+  /// command bar above it, and all below the notice; and pins it to its
+  /// room.
+  private func replace(_ old: NSView?, with new: NSView?) {
     old?.removeFromSuperview()
     if let new {
-      if scrim {
-        addSubview(commandBarScrim)
-      }
-      addSubview(new)
-    } else if scrim {
-      commandBarScrim.removeFromSuperview()
+      addSubview(constrained: new, positioned: .below, relativeTo: new === commandBarView ? noticeView : commandBarScrim)
+      NSLayoutConstraint.activate(constraints(placing: new))
     }
     commandBarScrim.isHidden = commandBarView == nil
+    if commandBarView == nil { commandBarCentres = nil }
+    updateCommandBarCentre()
     updateCommandBarMonitoring()
-    needsLayout = true
+    needsUpdateConstraints = true
+  }
+
+  /// The constraints that place an overlay, made as it's added.
+  private func constraints(placing view: NSView) -> [NSLayoutConstraint] {
+    func fitting(_ constraint: NSLayoutConstraint) -> NSLayoutConstraint {
+      constraint.priority = .overlayFit
+      return constraint
+    }
+    let pane = focusedPaneGuide
+    switch view {
+    case findView:
+      return [
+        view.trailingAnchor.constraint(equalTo: pane.trailingAnchor, constant: -Self.findInset),
+        view.topAnchor.constraint(equalTo: pane.topAnchor, constant: Self.findInset),
+        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: pane.widthAnchor, constant: -2 * Self.findInset)),
+      ]
+    case statusView:
+      // At most half its page's width.
+      return [
+        view.leadingAnchor.constraint(equalTo: statusGuide.leadingAnchor, constant: Self.statusInset),
+        view.bottomAnchor.constraint(equalTo: statusGuide.bottomAnchor, constant: -Self.statusInset),
+        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: statusGuide.widthAnchor, multiplier: 0.5)),
+      ]
+    case toastView:
+      let area = pageAreaGuide
+      return [
+        view.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+        view.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -Self.toastBottom),
+        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -2 * Self.toastMargin)),
+      ]
+    case commandBarView:
+      // Arc's width, but in the window; centred, but inside it. Its width
+      // holds above the text it cuts short, so a long row's title doesn't
+      // widen it. Whole points, so its hairline border stays one crisp
+      // pixel, which Auto Layout gives it.
+      let width = view.widthAnchor.constraint(equalToConstant: CommandBarPanelView.Metrics.width)
+      width.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - 5)
+      let window = view.centerXAnchor.constraint(equalTo: centerXAnchor)
+      let pane = view.centerXAnchor.constraint(equalTo: pane.centerXAnchor)
+      for centre in [window, pane] { centre.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - 20) }
+      commandBarCentres = (window, pane)
+      return [
+        view.topAnchor.constraint(equalTo: commandBarTopGuide.bottomAnchor),
+        width,
+        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Self.commandBarMargin)),
+        fitting(view.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor)),
+        fitting(view.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)),
+      ]
+    default:
+      return []
+    }
+  }
+
+  // MARK: Following the model (D9)
+
+  /// The link status's page: a pane's card, its Peek's card, or the page
+  /// area.
+  private enum StatusPlace: Hashable {
+    case pageArea
+    case pane(Int)
+    case peek(Int)
+  }
+
+  /// Where the link status goes: at the Peek's corner while a Peek shows
+  /// (add-peek design D11), or at the corner of the pane holding the link
+  /// (add-split-view D13a), or of the page area.
+  private func readStatusPlace() -> StatusPlace {
+    let shown = model.shownSplit
+    let split = model.isPageFullscreen ? nil : shown
+    let peek = model.shownPeek
+    let tabID = model.statusTabID
+    let inPeek = peek != nil && peek?.peekID == tabID
+    func pane(of tabID: TabID) -> Int { shown?.index(of: tabID) == 1 ? 1 : 0 }
+    let holder = pane(of: inPeek ? peek?.parentID ?? tabID : tabID)
+    // The Peek covers its parent's page: a link in it is the Peek's, and
+    // outside a split the Peek is the only page that shows.
+    if let peek, pane(of: peek.parentID) == holder, split == nil || inPeek {
+      return .peek(holder)
+    }
+    return split == nil ? .pageArea : .pane(holder)
+  }
+
+  /// The view a place is a page of.
+  private func view(of place: StatusPlace) -> NSView? {
+    let cards = [pageArea.card, pageArea.secondCard]
+    switch place {
+    case .pageArea: return nil
+    case .pane(let index): return cards[index]
+    case .peek(let index): return cards[index].peek.card
+    }
+  }
+
+  override func updateConstraints() {
+    pinNotice()
+    let place = readStatusPlace()
+    if place != statusPlace, superview != nil {
+      if let statusPlace { NSLayoutConstraint.deactivate(statusPlaces[statusPlace] ?? []) }
+      let constraints = statusPlaces[place] ?? makeStatusPlace(place)
+      statusPlaces[place] = constraints
+      NSLayoutConstraint.activate(constraints)
+      statusPlace = place
+    }
+    updateCommandBarCentre()
+    super.updateConstraints()
+  }
+
+  /// Centres the command bar on the window, or on the focused pane while
+  /// split (add-split-view D13b): the one turned off first, so the two never
+  /// hold at once.
+  private func updateCommandBarCentre() {
+    guard let centres = commandBarCentres else { return }
+    let split = !model.isPageFullscreen && model.shownSplit != nil
+    let (off, on) = split ? (centres.window, centres.pane) : (centres.pane, centres.window)
+    off.isActive = false
+    on.isActive = true
+  }
+
+  /// The guide on the page `place` names, made the first time it's needed.
+  private func makeStatusPlace(_ place: StatusPlace) -> [NSLayoutConstraint] {
+    let guide = statusGuide
+    if let view = view(of: place) {
+      return [
+        guide.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        guide.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        guide.topAnchor.constraint(equalTo: view.topAnchor),
+        guide.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      ]
+    }
+    return [
+      guide.leadingAnchor.constraint(equalTo: pageAreaGuide.leadingAnchor),
+      guide.trailingAnchor.constraint(equalTo: pageAreaGuide.trailingAnchor),
+      guide.topAnchor.constraint(equalTo: pageAreaGuide.topAnchor),
+      guide.bottomAnchor.constraint(equalTo: pageAreaGuide.bottomAnchor),
+    ]
+  }
+
+  /// The notice, 8 pt inside the focused pane's top-trailing corner, below
+  /// its header, as in Arc; the view has a margin around the popup for its
+  /// shadow.
+  private var noticePinned = false
+
+  private func pinNotice() {
+    guard !noticePinned, superview != nil else { return }
+    noticePinned = true
+    let margin = NoticePopupView.margin
+    NSLayoutConstraint.activate([
+      noticeView.trailingAnchor.constraint(
+        equalTo: focusedPaneGuide.trailingAnchor, constant: margin - Self.noticeInset),
+      noticeView.topAnchor.constraint(equalTo: focusedPaneGuide.topAnchor, constant: Self.noticeInset - margin),
+    ])
   }
 
   // MARK: Presses in the sidebar while the command bar shows
@@ -138,73 +344,5 @@ final class WindowOverlaysView: NSView {
     let point = frame.convert(event.locationInWindow, from: nil)
     guard let hit = content.hitTest(point), hit.isDescendant(of: sidebar) else { return }
     onSidebarPressUnderCommandBar?(event)
-  }
-
-  // MARK: Layout
-
-  override func layout() {
-    super.layout()
-    layoutOverlays()
-  }
-
-  /// The split the window lays out, if any.
-  private var split: ShownSplit? {
-    model.isPageFullscreen ? nil : model.shownSplit
-  }
-
-  private func layoutOverlays() {
-    // The page area's cards, in this view's coordinates.
-    let card = convert(pageArea.paneArea, from: pageArea)
-    // add-split-view D3: find, the notice and the command bar follow the
-    // focused pane; the toasts the page area.
-    let focused = pageArea.focusedCard
-    let pane = split == nil ? card : convert(focused.bounds, from: focused)
-    if let findView {
-      let size = findView.size(maxWidth: pane.width - 20)
-      // Below the toolbar while it shows (add-page-toolbar D7).
-      findView.frame = CGRect(
-        x: pane.maxX - size.width - 10, y: pane.minY + focused.contentTop + 10, width: size.width,
-        height: size.height)
-    }
-    if let statusView {
-      // At the Peek's corner while a Peek shows (add-peek design D11), or at
-      // the corner of the pane holding the link (add-split-view D13a).
-      let holder = pageArea.card(showing: model.statusTabID)
-      let holderFrame = split == nil ? card : convert(holder.bounds, from: holder)
-      let inPeek = holder.isPeeking && model.allTabs.contains {
-        $0.tabID == model.statusTabID && $0.peekParentID != ClairTabIDNone
-      }
-      let page = holder.isPeeking && (split == nil || inPeek) ? convert(holder.activePageFrame, from: holder) : holderFrame
-      let size = statusView.size(maxWidth: page.width / 2)
-      statusView.frame = CGRect(x: page.minX + 8, y: page.maxY - size.height - 8, width: size.width, height: size.height)
-    }
-    if let toastView {
-      let size = toastView.size(maxWidth: card.width - 40)
-      toastView.frame = CGRect(
-        x: card.midX - size.width / 2, y: card.maxY - size.height - Self.toastBottom, width: size.width,
-        height: size.height)
-    }
-    // 8 pt inside the card's top-trailing corner, as in Arc; the view has a
-    // margin around the popup for its shadow.
-    let noticeSize = noticeView.size()
-    let margin = NoticePopupView.margin
-    noticeView.frame = CGRect(
-      x: pane.maxX - 8 + margin - noticeSize.width, y: pane.minY + focused.contentTop + 8 - margin,
-      width: noticeSize.width, height: noticeSize.height)
-    if noticeView !== subviews.last {
-      addSubview(noticeView)
-    }
-    if let commandBarView {
-      commandBarScrim.frame = bounds
-      let width = min(CommandBarPanelView.Metrics.width, bounds.width - 40)
-      // Its rows' height, which grows downwards from its top (design D18).
-      let height = commandBarView.preferredHeight
-      // Whole points, so its hairline border stays one crisp pixel.
-      // Centred on the focused pane while split, inside the window (D13b).
-      let minX = SplitLogic.commandBarMinX(width: width, pane: split == nil ? nil : pane, bounds: bounds)
-      commandBarView.frame = CGRect(
-        x: minX.rounded(), y: CommandBarPanelView.top(inWindowHeight: bounds.height),
-        width: width.rounded(), height: height)
-    }
   }
 }

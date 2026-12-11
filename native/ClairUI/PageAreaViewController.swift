@@ -166,9 +166,6 @@ final class PageAreaView: NSView {
   let loadingIndicator = LoadingIndicatorView()
   /// Called after each layout of the page area, which places the panes.
   var onLayout: (() -> Void)?
-  /// Called after each layout of what the panes and the Peek hold, which
-  /// the overlays follow.
-  var onContentLayout: (() -> Void)?
 
   private let model: BrowserWindowModel
   private var insets: (
@@ -261,10 +258,6 @@ final class PageAreaView: NSView {
     for view in [panesRoot, panesView] as [NSView] {
       view.clipsToBounds = false
       view.layer?.masksToBounds = false
-    }
-    panesView.onLayout = { [weak self] in self?.onContentLayout?() }
-    for peek in [card.peek, secondCard.peek] {
-      peek.onLayout = { [weak self] in self?.onContentLayout?() }
     }
   }
 
@@ -363,9 +356,6 @@ final class PageAreaView: NSView {
     let paneID = model.allTabs.first { $0.tabID == tabID }.map { $0.peekParentID != ClairTabIDNone ? $0.peekParentID : $0.tabID }
     return split.index(of: paneID ?? tabID) == 1 ? secondCard : card
   }
-
-  /// Where the cards go, as the last layout placed it.
-  var paneArea: CGRect { cardGuide.frame }
 
   /// The divider's centre in `view`'s coordinates, where the panes meet
   /// now, or nil without a split.

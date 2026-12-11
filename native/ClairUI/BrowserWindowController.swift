@@ -103,6 +103,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// it's active.
   var opensCommandBarOnNewPane = false
   private var statusTimer: Task<Void, Never>?
+  /// Shows and hides the overlays as the model changes (D9).
+  private var overlaysEffect: ModelEffect?
   /// How the find view opens, once updateOverlays makes it (D14).
   private struct FindOpening {
     /// Whether the field takes the keyboard.
@@ -194,7 +196,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     LayoutCheck.current?.watch(browserWindow)
     model.isWindowKey = browserWindow.isKeyWindow
     observeWindow()
-    observeOverlays()
+    overlaysEffect = ModelEffect { [weak self] in self?.updateOverlays() }
     setUpWindowDrag()
     spaces.addListener(self)
     model.reloadTabs()
@@ -271,15 +273,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
   }
 
-  /// Shows and hides the overlays as the model changes.
-  private func observeOverlays() {
-    withObservationTracking {
-      updateOverlays()
-    } onChange: { [weak self] in
-      Task { @MainActor in self?.observeOverlays() }
-    }
-  }
-
+  /// Shows and hides the overlays, a turn after the model changes, and gives
+  /// the keyboard to the one that takes it: adding a view and moving the
+  /// keyboard aren't layout (adopt-idiomatic-appkit-window D9).
   private func updateOverlays() {
     let model = self.model
     // The command bar, which takes the keyboard here, a turn after the model
@@ -289,8 +285,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       if overlays.commandBarView?.model !== commandBar {
         let panel = CommandBarPanelView(model: commandBar)
         overlays.commandBarView = panel
-        rootViewController.view.layoutSubtreeIfNeeded()
-        panel.takeKeyboard()
+        // Laid out and given the keyboard without this effect following what
+        // the window's views read as they lay out.
+        ModelEffect.untracked { [weak self] in
+          self?.rootViewController.view.layoutSubtreeIfNeeded()
+          panel.takeKeyboard()
+        }
       }
     } else if overlays.commandBarView != nil {
       overlays.commandBarView = nil
@@ -302,9 +302,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         findOpening = FindOpening()
         let view = FindBarView(text: find.text, searches: opening.searches, model: model, actions: self)
         overlays.findView = view
-        rootViewController.view.layoutSubtreeIfNeeded()
-        if opening.takesKeyboard {
-          view.show(nil, takesKeyboard: true)
+        ModelEffect.untracked { [weak self] in
+          self?.rootViewController.view.layoutSubtreeIfNeeded()
+          if opening.takesKeyboard {
+            view.show(nil, takesKeyboard: true)
+          }
         }
       }
     } else if overlays.findView != nil {
@@ -364,9 +366,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if let text = statusState.shownText {
       if let capsule = overlays.statusView {
         // New text, such as the words Option or Shift add, takes a new
-        // width, and the pane holding the link may have changed.
+        // width, in the same pass.
         capsule.text = text
-        overlays.needsLayout = true
         fade(capsule, to: 1)
       } else {
         let capsule = CapsuleLabelView(text: text, font: CapsuleLabelView.statusFont, identifier: "clair.status")

@@ -168,7 +168,6 @@ struct CommandBarPanelTests {
   /// The panel is 64 pt with no rows, then 77 + 50 for each, and keeps its
   /// top as rows come and go (design D18).
   @Test func theHeightFollowsTheRows() async throws {
-    #expect((0...5).map { CommandBarPanelView.height(rows: $0) } == [64, 127, 177, 227, 277, 327])
     let panel = try await open()
     #expect(panel.frame.height == 64)
     let top = panel.frame.minY
@@ -288,7 +287,7 @@ struct CommandBarPanelTests {
     #expect(rows[0].accessibilityCustomActions() == nil)
     #expect(rows[1].accessibilityCustomActions()?.map(\.name) == ["Delete Suggestion"])
     // The full 50 pt, from the rows' leading edge.
-    #expect(rows[1].frame == CGRect(x: 10, y: 119, width: 744, height: 50))
+    #expect(panel.convert(rows[1].bounds, from: rows[1]) == CGRect(x: 10, y: 119, width: 744, height: 50))
     model?.moveSelection(by: 1)
     try await settle()
     #expect(rows[1].isAccessibilitySelected())
@@ -364,10 +363,13 @@ struct CommandBarPanelTests {
     #expect(!deletable.deleteButton.isHidden)
     #expect(model?.selection == 0)
     // Its 24 pt, 15 pt inside the row's end.
-    #expect(deletable.deleteButton.frame == CGRect(x: 744 - 15 - 24, y: 13, width: 24, height: 24))
-    #expect(!deletable.deleteButton.isAccessibilityElement())
     let button = deletable.deleteButton
-    let centre = deletable.convert(NSPoint(x: button.frame.midX, y: button.frame.midY), to: panel)
+    #expect(deletable.convert(button.bounds, from: button) == CGRect(x: 744 - 15 - 24, y: 13, width: 24, height: 24))
+    #expect(!button.isAccessibilityElement())
+    // A view's hit test takes a point in its superview's coordinates: the
+    // rows' column's.
+    let column = try #require(deletable.superview)
+    let centre = column.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
     #expect(deletable.hitTest(centre) === button)
     button.mouseDown(with: try mouse(.leftMouseDown, in: button))
     button.mouseUp(with: try mouse(.leftMouseUp, in: button))
@@ -422,18 +424,22 @@ struct CommandBarPanelTests {
     session?.post(suggestions)
     model?.moveSelection(by: 2)
     try await settle()
-    let hint = try #require(panel.subviews.first { $0.accessibilityValue() as? String == "Search Wikipedia, Tab" })
+    let hint = try #require(panel.subviewsOfType(NSView.self).first { $0.accessibilityValue() as? String == "Search Wikipedia, Tab" })
     #expect(!hint.isHidden)
-    #expect(hint.frame.maxX == 744)
-    #expect(panel.field.frame.maxX == hint.frame.minX - 12 + 2)
+    // The hint 20 pt from the end, the field's frame 2 pt into the 12 before
+    // it.
+    let frame = { (view: NSView) in panel.convert(view.bounds, from: view) }
+    #expect(frame(hint).maxX == 744)
+    #expect(frame(panel.field).maxX == frame(hint).minX - 12 + 2)
     _ = panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.insertTab(_:)))
     try await settle()
     #expect(hint.isHidden)
-    let chip = try #require(panel.subviews.first { $0.accessibilityIdentifier() == "clair.commandBarKeyword" })
+    let chip = try #require(panel.subviewsOfType(NSView.self).first { $0.accessibilityIdentifier() == "clair.commandBarKeyword" })
     #expect(!chip.isHidden)
     #expect(chip.accessibilityValue() as? String == "Wikipedia")
-    #expect(chip.frame.minX == 50)
-    #expect(panel.field.frame.minX == chip.frame.maxX + 12 - 2)
+    // After the 18 pt icon, 20 pt from the start, and 12 pt before the field.
+    #expect(frame(chip).minX == 50)
+    #expect(frame(panel.field).minX == frame(chip).maxX + 12 - 2)
     #expect(panel.field.placeholderString == "Search…")
   }
 }

@@ -28,6 +28,18 @@ extension NSLayoutConstraint.Priority {
   /// would rather grow than give way, and push the sidebar or the window;
   /// above the split views' holding priorities.
   static let pageContent = NSLayoutConstraint.Priority(rawValue: 300)
+  /// How hard an overlay over the page or the window (the toast, the link
+  /// status, find, the command bar) holds to the room it's given there, as
+  /// at most the pane's width less its margins (D6, rule 3). Below the
+  /// panes' holding priority (250) and everything else the page and the
+  /// window hold to, so an overlay never moves a split's divider, the
+  /// sidebar or the window's edge: one whose controls can't fit reaches
+  /// past its room instead.
+  static let overlayFit = NSLayoutConstraint.Priority(rawValue: 200)
+  /// How hard what an overlay cuts short to fit its room, such as its text,
+  /// resists that: below `.overlayFit`, so it's cut before the overlay
+  /// reaches past its room.
+  static let overlayText = NSLayoutConstraint.Priority(rawValue: 190)
 }
 
 extension NSView {
@@ -71,6 +83,33 @@ private final class SubviewRanks {
   }
 
   func rank(of view: NSView) -> Int { ranks[ObjectIdentifier(view)] ?? Int.max }
+}
+
+extension NSStackView {
+  /// Makes the stack as small across its direction as its views allow: a
+  /// row as tall as its tallest view, a column as wide as its widest
+  /// (adopt-idiomatic-appkit-window D6). `NSStackView` holds its views'
+  /// alignment, such as a row's centres, at 260 and sets nothing on its own
+  /// size across them, so a stack nothing else sizes that way has an
+  /// ambiguous layout. Call `holds(_:)` for each view it arranges.
+  func hugsItsViewsAcross() {
+    let across: NSLayoutConstraint.Orientation = orientation == .horizontal ? .vertical : .horizontal
+    // Its own hugging, at 250 by default, would rather squeeze a view that
+    // gives way below it.
+    setHuggingPriority(.init(1), for: across)
+    let size = (orientation == .horizontal ? heightAnchor : widthAnchor).constraint(equalToConstant: 0)
+    size.priority = .fittingSizeCompression
+    size.isActive = true
+  }
+
+  /// Keeps `view`, one of the stack's, inside it across its direction.
+  func holds(_ view: NSView) {
+    let within =
+      orientation == .horizontal
+      ? view.heightAnchor.constraint(lessThanOrEqualTo: heightAnchor)
+      : view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor)
+    within.isActive = true
+  }
 }
 
 extension NSTextField {

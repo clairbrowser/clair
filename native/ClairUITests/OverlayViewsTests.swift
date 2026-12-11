@@ -30,8 +30,31 @@ private func window(for view: NSView, size: CGSize = CGSize(width: 800, height: 
   window.isReleasedWhenClosed = false
   window.contentView = view
   view.frame = CGRect(origin: .zero, size: size)
-  view.layoutSubtreeIfNeeded()
+  layOut(view)
   return window
+}
+
+/// Lays `view` out until it settles: text that wraps works its height out
+/// in the pass after its width changes.
+@MainActor
+private func layOut(_ view: NSView) {
+  for _ in 0..<4 { view.layoutSubtreeIfNeeded() }
+}
+
+extension NSView {
+  /// The first view inside this one, at any depth, that `matches`.
+  fileprivate func firstDescendant(where matches: (NSView) -> Bool) -> NSView? {
+    for view in subviews {
+      if matches(view) { return view }
+      if let found = view.firstDescendant(where: matches) { return found }
+    }
+    return nil
+  }
+
+  /// `view`'s frame in this view's coordinates.
+  fileprivate func frame(of view: NSView) -> CGRect {
+    convert(view.bounds, from: view)
+  }
 }
 
 /// The infobars and the crashed page (migrate-window-to-appkit D15).
@@ -47,7 +70,13 @@ struct InfobarAndCrashedPageTests {
   private func bars(_ view: InfobarsView?) -> [InfobarView] { view?.bars ?? [] }
 
   private func button(_ bar: InfobarView, titled title: String) throws -> NSButton {
-    try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.title == title || $0.attributedTitle.string == title })
+    try #require(
+      bar.firstDescendant { ($0 as? NSButton).map { $0.title == title || $0.attributedTitle.string == title } ?? false }
+        as? NSButton)
+  }
+
+  private func message(_ bar: InfobarView) throws -> WrappingLabel {
+    try #require(bar.firstDescendant { $0 is WrappingLabel } as? WrappingLabel)
   }
 
   @Test func eachBarIs40PointsHighAndAGroup() throws {
@@ -55,21 +84,60 @@ struct InfobarAndCrashedPageTests {
     let window = window(for: card)
     defer { window.close() }
     card.showOverlays(of: tab(7, infobars: infobars), actions: log)
-    card.layoutSubtreeIfNeeded()
+    layOut(card)
     let view = try #require(card.infobarView)
-    #expect(view.height(forWidth: 800) == 80)
     #expect(view.frame.height == 80)
     let rows = bars(view)
     #expect(rows.count == 2)
     #expect(rows.allSatisfy { $0.accessibilityIdentifier() == "clair.infobar" && $0.accessibilityRole() == .group })
-    #expect(rows.map(\.frame.minY) == [0, 40])
-    // The message, 12 pt in and in the middle of the bar's height.
-    let message = try #require(rows[0].subviews.compactMap { $0 as? WrappingLabel }.first)
+    #expect(rows.map { view.frame(of: $0).minY } == [0, 40])
+    // The message's text 12 pt in, its frame 2 pt wider, and in the middle
+    // of the bar's height.
+    let message = try message(rows[0])
+    // A label's alignment rectangle is its text's.
+    let frame = rows[0].convert(message.alignmentRect(forFrame: message.frame), from: message.superview)
     let size = TextSize.of("One", font: InfobarView.Metrics.font)
-    #expect(message.frame.minX == 12)
-    #expect(message.frame.width >= size.width - 0.5)
-    #expect(message.frame.height == size.height)
-    #expect(message.frame.midY == 20)
+    #expect(nearly(frame.minX, 12, in: message))
+    #expect(frame.width >= size.width - 0.5)
+    #expect(nearly(frame.midY, 20, in: message))
+  }
+
+  /// A message too long for its room wraps onto two lines, and the bar grows
+  /// with it; the room of a wider window takes it back onto one.
+  @Test func aLongMessageWrapsOntoTwoLines() throws {
+    let text = String(repeating: "Something long to say about this page. ", count: 6)
+    let window = window(for: card, size: CGSize(width: 600, height: 400))
+    defer { window.close() }
+    card.showOverlays(of: tab(7, infobars: [FakeInfobar(id: 1, message: text, ok: "OK")]), actions: log)
+    layOut(card)
+    let bar = try #require(bars(card.infobarView).first)
+    let message = try message(bar)
+    let line = NSLayoutManager().defaultLineHeight(for: InfobarView.Metrics.font)
+    #expect(message.frame.height > line * 1.5, "\(message.frame)")
+    #expect(message.frame.height < line * 2.5, "More than two lines: \(message.frame)")
+    #expect(bar.frame.height >= message.frame.height)
+    #expect(bar.frame(of: message).maxX <= bar.frame(of: try button(bar, titled: "OK")).minX)
+    window.setContentSize(CGSize(width: 4000, height: 400))
+    card.frame.size = CGSize(width: 4000, height: 400)
+    layOut(card)
+    #expect(message.frame.height < line * 1.5, "\(message.frame)")
+    #expect(bar.frame.height == InfobarView.Metrics.minimumHeight)
+  }
+
+  /// The infobars and the crashed page in a card from a 120-point pane to a
+  /// full window, with and without a header (D12).
+  @Test func theInfobarsAndTheCrashedPageLayOutSoundly() {
+    let header = PaneCardTests.header()
+    let card = PageCardView()
+    card.toolbar = header
+    card.showsToolbar = true
+    card.showOverlays(
+      of: tab(
+        3, infobars: [FakeInfobar(id: 1, message: "Save password?", linkText: "Learn more", ok: "Save", cancel: "Never")],
+        isCrashed: true), actions: log)
+    expectSoundLayout(of: card, sizes: [NSSize(width: 120, height: 200), NSSize(width: 2000, height: 1400)])
+    card.showOverlays(of: tab(3, infobars: [FakeInfobar(id: 1, message: "One"), FakeInfobar(id: 2, message: "Two")]), actions: log)
+    expectSoundLayout(of: card, sizes: [NSSize(width: 120, height: 200), NSSize(width: 2000, height: 1400)])
   }
 
   @Test func eachButtonSendsItsActionForTheTab() throws {
@@ -81,7 +149,7 @@ struct InfobarAndCrashedPageTests {
     try button(bar, titled: "Save").performClick(nil)
     try button(bar, titled: "Never").performClick(nil)
     try button(bar, titled: "Learn more").performClick(nil)
-    let dismiss = try #require(bar.subviews.compactMap { $0 as? IconButtonView }.first)
+    let dismiss = try #require(bar.firstDescendant { $0 is IconButton } as? IconButton)
     #expect(dismiss.accessibilityLabel() == "Dismiss")
     _ = dismiss.accessibilityPerformPress()
     #expect(
@@ -90,8 +158,7 @@ struct InfobarAndCrashedPageTests {
         "infobar 3 9 \(InfobarAction.link.rawValue)", "infobar 3 9 \(InfobarAction.dismiss.rawValue)",
       ])
     #expect(try button(bar, titled: "Save").keyEquivalent == "\r")
-    let message = try #require(bar.subviews.compactMap { $0 as? WrappingLabel }.first)
-    #expect(message.accessibilityValue() as? String == "Save password?")
+    #expect(try message(bar).accessibilityValue() == "Save password?")
   }
 
   /// A message with a word longer than its room stays in its room, before
@@ -102,14 +169,39 @@ struct InfobarAndCrashedPageTests {
     let window = window(for: card, size: CGSize(width: 600, height: 400))
     defer { window.close() }
     card.showOverlays(of: tab(9, infobars: [infobar]), actions: log)
-    card.layoutSubtreeIfNeeded()
+    layOut(card)
     let bar = try #require(bars(card.infobarView).first)
-    let message = try #require(bar.subviews.compactMap { $0 as? WrappingLabel }.first)
-    let link = try button(bar, titled: "Learn more")
+    let message = bar.frame(of: try message(bar))
+    let link = bar.frame(of: try button(bar, titled: "Learn more"))
     let cancel = try button(bar, titled: "Never")
-    #expect(message.frame.maxX <= link.frame.minX, "\(message.frame) runs under \(link.frame)")
-    #expect(link.frame.maxX <= cancel.alignmentRect(forFrame: cancel.frame).minX)
-    #expect(message.frame.width <= message.size(maxWidth: message.frame.width).width)
+    #expect(message.maxX <= link.minX, "\(message) runs under \(link)")
+    #expect(link.maxX <= bar.convert(cancel.alignmentRect(forFrame: cancel.frame), from: cancel.superview).minX)
+    #expect(message.minX >= 0)
+  }
+
+  /// A press on an infobar's × outlasts an update: the bar, and its ×, stay
+  /// the same views, in the window and in place, as the infobars change
+  /// around them.
+  @Test func anUpdateKeepsTheBarsXWhereItIs() throws {
+    let window = window(for: card)
+    defer { window.close() }
+    card.showOverlays(of: tab(1, infobars: [FakeInfobar(id: 1, message: "One")]), actions: log)
+    layOut(card)
+    let bar = try #require(bars(card.infobarView).first)
+    let dismiss = try #require(bar.firstDescendant { $0 is IconButton })
+    let frame = card.frame(of: dismiss)
+    card.showOverlays(of: tab(1, infobars: [FakeInfobar(id: 1, message: "One, again")]), actions: log)
+    layOut(card)
+    #expect(bars(card.infobarView).first === bar)
+    #expect(bar.firstDescendant { $0 is IconButton } === dismiss)
+    #expect(dismiss.window === window)
+    #expect(card.frame(of: dismiss) == frame)
+    // A bar shown after it leaves it where it is too.
+    card.showOverlays(
+      of: tab(1, infobars: [FakeInfobar(id: 1, message: "One, again"), FakeInfobar(id: 2, message: "Two")]), actions: log)
+    layOut(card)
+    #expect(bars(card.infobarView).first === bar)
+    #expect(dismiss.window === window && card.frame(of: dismiss) == frame)
   }
 
   @Test func anUpdateKeepsTheBarsItStillShows() throws {
@@ -146,19 +238,28 @@ struct InfobarAndCrashedPageTests {
     #expect(crashed.superview == nil)
   }
 
-  /// Its message wraps in a pane too narrow for it, inside the pane.
+  /// Its message wraps in a pane too narrow for it, inside the pane, in a
+  /// column in the middle of the pane: the warning, the title, the message
+  /// and Reload, which Return presses.
   @Test func theMessageWrapsInANarrowPane() throws {
     let crashed = CrashedPageView(tabID: 1, actions: log)
     let window = window(for: crashed, size: CGSize(width: 200, height: 600))
     defer { window.close() }
-    let message = try #require(crashed.subviews.compactMap { $0 as? WrappingLabel }.first)
-    #expect(message.accessibilityValue() as? String == "Something went wrong while showing this page.")
-    #expect(message.frame.minX >= 0)
-    #expect(message.frame.maxX <= 200)
-    #expect(message.frame.height > 16, "The message didn't wrap: \(message.frame)")
+    let message = try #require(crashed.firstDescendant { $0 is WrappingLabel })
+    #expect((message as? NSTextField)?.accessibilityValue() == "Something went wrong while showing this page.")
+    // Its text, its alignment rectangle, in the pane.
+    let frame = crashed.convert(message.alignmentRect(forFrame: message.frame), from: message.superview)
+    #expect(frame.minX >= 0)
+    #expect(frame.maxX <= 200)
+    #expect(frame.height > 16, "The message didn't wrap: \(frame)")
     crashed.frame.size.width = 800
-    crashed.layoutSubtreeIfNeeded()
+    layOut(crashed)
     #expect(message.frame.height == 16)
+    let symbol = try #require(crashed.firstDescendant { $0.accessibilityIdentifier() == "exclamationmark.triangle" })
+    let order = [symbol, message, crashed.reloadButton].map { crashed.frame(of: $0) }
+    #expect(order[0].maxY < order[1].minY && order[1].maxY < order[2].minY)
+    #expect(order.allSatisfy { nearly($0.midX, 400, in: crashed) })
+    #expect(crashed.reloadButton.keyEquivalent == "\r")
   }
 }
 
@@ -184,35 +285,69 @@ struct NoticePopupViewTests {
     #expect(NoticePopupView.parts(of: "Press Esc to show your cursor") == [.text("Press"), .key("esc"), .text("to show your cursor")])
   }
 
+  /// The popup's size, laid out: its text 13 pt from each end, or the share
+  /// button 13 pt after it and 8 pt from the end, 46 pt high; a key 4 pt
+  /// after the words.
   @Test func thePopupsSizeWithAndWithoutTheShareButton() {
+    func laidOut(_ notice: Notice) -> CGSize {
+      let bubble = NoticeBubbleView(notice: notice)
+      let holder = FlippedView()
+      holder.addSubview(constrained: bubble)
+      NSLayoutConstraint.activate([
+        bubble.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
+        bubble.topAnchor.constraint(equalTo: holder.topAnchor),
+      ])
+      let window = window(for: holder)
+      defer { window.close() }
+      return bubble.frame.size
+    }
     let text = TextSize.of("Copied Current URL", font: NoticeBubbleView.Metrics.font)
-    let plain = NoticeBubbleView.size(of: Notice(text: "Copied Current URL", identifier: "clair.copiedURL"))
-    #expect(plain == CGSize(width: 13 + text.width + 13, height: 46))
-    let shared = NoticeBubbleView.size(
-      of: Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
-    #expect(shared == CGSize(width: 13 + text.width + 13 + 31 + 8, height: 46))
+    let plain = laidOut(Notice(text: "Copied Current URL", identifier: "clair.copiedURL"))
+    #expect(abs(plain.width - (13 + text.width + 13)) <= 1, "\(plain)")
+    #expect(plain.height == 46)
+    let shared = laidOut(
+      Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
+    #expect(abs(shared.width - (13 + text.width + 13 + 31 + 8)) <= 1, "\(shared)")
     let key = KeyCapView.size(for: "esc")
     let words = TextSize.of("Press", font: NoticeBubbleView.Metrics.font)
-    #expect(NoticeBubbleView.size(of: Notice(text: "Press |esc|", identifier: "x")).width == 13 + words.width + 4 + key.width + 13)
+    let keyed = laidOut(Notice(text: "Press |esc|", identifier: "x"))
+    #expect(abs(keyed.width - (13 + words.width + 4 + key.width + 13)) <= 1, "\(keyed)")
+  }
+
+  /// Puts `view` at (100, 100) in the root, by constraints, as the overlays
+  /// pin it to the pane's corner.
+  private func place(_ view: NSView) {
+    root.addSubview(constrained: view)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 100),
+      view.topAnchor.constraint(equalTo: root.topAnchor, constant: 100),
+    ])
+  }
+
+  /// The view's message element: a static text, among the popup's views.
+  private func message(in bubble: NoticeBubbleView) throws -> NSView {
+    try #require(bubble.firstDescendant { $0.accessibilityRole() == .staticText && $0.isAccessibilityElement() })
   }
 
   @Test func theViewStaysInTheWindowAndHoldsThePopupOnlyWhileANoticeShows() async throws {
     let view = NoticePopupView(state: state)
-    root.addSubview(view)
+    place(view)
     let window = window(for: root)
     defer { window.close() }
-    #expect(view.size() == .zero)
+    #expect(view.frame.size == .zero)
     #expect(!view.isAccessibilityElement(), "The empty popup is a group for VoiceOver")
     state.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
     await settle { view.bubble != nil }
     let bubble = try #require(view.bubble)
+    layOut(root)
     #expect(view.isAccessibilityElement())
-    #expect(view.size() == CGSize(width: bubble.size.width + 24, height: 70))
-    let message = try #require(bubble.subviews.compactMap { $0 as? ElementView }.first { $0.accessibilityRole() == .staticText })
+    #expect(view.frame.size == CGSize(width: bubble.frame.width + 24, height: 70))
+    #expect(bubble.frame.origin == CGPoint(x: 12, y: 12))
+    let message = try message(in: bubble)
     #expect(message.accessibilityIdentifier() == "clair.copiedURL")
     #expect(message.accessibilityValue() as? String == "Copied Current URL")
-    let share = try #require(bubble.subviews.compactMap { $0 as? NoticeShareButton }.first)
+    let share = try #require(bubble.firstDescendant { $0 is NoticeShareButton } as? NoticeShareButton)
     #expect(!share.isHidden)
     #expect(share.accessibilityLabel() == "Share")
     #expect(share.accessibilityIdentifier().isEmpty)
@@ -229,7 +364,8 @@ struct NoticePopupViewTests {
     #expect(view.bubble == nil)
     #expect(bubble.superview == nil)
     #expect(view.superview === root, "The empty popup left the window, and stopped observing")
-    #expect(view.size() == .zero)
+    layOut(root)
+    #expect(view.frame.size == .zero)
     #expect(!view.isAccessibilityElement())
   }
 
@@ -240,10 +376,9 @@ struct NoticePopupViewTests {
     // The animations as they're added: a window that isn't on screen runs
     // them to their end at once.
     let bubble = NoticeBubbleView(notice: Notice(text: "110%", identifier: "clair.zoomNotice"))
-    root.addSubview(bubble)
+    place(bubble)
     let window = window(for: root)
     defer { window.close() }
-    bubble.frame = CGRect(origin: CGPoint(x: 100, y: 12), size: bubble.size)
     let layer = try #require(bubble.layer)
     bubble.springIn()
     let spring = try #require(layer.animation(forKey: "noticeIn.transform") as? CASpringAnimation)
@@ -275,15 +410,15 @@ struct NoticePopupViewTests {
 
   @Test func theMarginTakesNoClicks() async throws {
     let view = NoticePopupView(state: state)
-    root.addSubview(view)
+    place(view)
     let window = window(for: root)
     defer { window.close() }
     state.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     #expect(view.hitTest(NSPoint(x: 5, y: 5)) == nil)
     state.show(Notice(text: "110%", identifier: "clair.zoomNotice"))
     await settle { view.bubble != nil }
-    view.frame = CGRect(origin: CGPoint(x: 100, y: 100), size: view.size())
-    view.layoutSubtreeIfNeeded()
+    layOut(root)
+    #expect(view.frame.origin == CGPoint(x: 100, y: 100))
     // In the superview's coordinates: the margin, then the popup.
     #expect(view.hitTest(NSPoint(x: 105, y: 105)) == nil)
     #expect(view.hitTest(NSPoint(x: 100 + view.frame.width - 6, y: 130)) == nil)
@@ -292,7 +427,7 @@ struct NoticePopupViewTests {
 
   @Test func theShareButtonSharesTheNoticesURL() async throws {
     let view = NoticePopupView(state: state)
-    root.addSubview(view)
+    place(view)
     let window = window(for: root)
     defer { window.close() }
     var shared: [URL] = []
@@ -301,7 +436,7 @@ struct NoticePopupViewTests {
     let url = try #require(URL(string: "https://a.example/"))
     state.show(Notice(text: "Copied Current URL", shareURL: url, identifier: "clair.copiedURL"))
     await settle { view.bubble != nil }
-    let share = try #require(view.bubble?.subviews.compactMap { $0 as? NoticeShareButton }.first)
+    let share = try #require(view.bubble?.firstDescendant { $0 is NoticeShareButton } as? NoticeShareButton)
     _ = share.accessibilityPerformPress()
     #expect(shared == [url])
     // Space presses it, for full keyboard access.
@@ -317,7 +452,7 @@ struct NoticePopupViewTests {
   /// ends: it began on another page's notice.
   @Test func aNewNoticeCancelsAPressOnShare() async throws {
     let view = NoticePopupView(state: state)
-    root.addSubview(view)
+    place(view)
     let window = window(for: root)
     defer { window.close() }
     var shared: [URL] = []
@@ -325,9 +460,8 @@ struct NoticePopupViewTests {
     state.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
     await settle { view.bubble != nil }
-    view.frame = CGRect(origin: .zero, size: view.size())
-    view.layoutSubtreeIfNeeded()
-    let share = try #require(view.bubble?.subviews.compactMap { $0 as? NoticeShareButton }.first)
+    layOut(root)
+    let share = try #require(view.bubble?.firstDescendant { $0 is NoticeShareButton } as? NoticeShareButton)
     let centre = share.convert(CGPoint(x: share.bounds.midX, y: share.bounds.midY), to: nil)
     func mouse(_ type: NSEvent.EventType) -> NSEvent? {
       NSEvent.mouseEvent(

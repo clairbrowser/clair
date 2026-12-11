@@ -95,14 +95,6 @@ struct SplitLogicTests {
     #expect(SplitLogic.linkStatus(url: url, modifiers: [.option, .command], opensPeekOnShiftClick: true, inPeek: false) == url)
   }
 
-  @Test func theCommandBarCentresOnThePaneInsideTheWindow() {
-    let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
-    #expect(SplitLogic.commandBarMinX(width: 600, pane: nil, bounds: bounds) == 300)
-    #expect(SplitLogic.commandBarMinX(width: 400, pane: CGRect(x: 700, y: 0, width: 500, height: 800), bounds: bounds) == 750)
-    // Narrower than the bar: kept inside the window.
-    #expect(SplitLogic.commandBarMinX(width: 600, pane: CGRect(x: 900, y: 0, width: 300, height: 800), bounds: bounds) == 600)
-  }
-
   /// D9: a pinned tab or favorite whose page is in a split can't make
   /// another.
   @MainActor
@@ -533,12 +525,10 @@ struct SplitWindowTests {
       text: "https://docs.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
     root.statusView = capsule
     controller.resize(to: NSSize(width: 1000, height: 700))
-    #expect(!root.needsLayout)
     let narrow = capsule.frame.width
-    // Option's words make it wider, at the same height, in the same pass.
+    // Option's words make it wider, at the same height, in the next pass.
     capsule.text = "Option-click to open in split view: https://docs.example/"
-    #expect(root.needsLayout)
-    root.layoutSubtreeIfNeeded()
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
     #expect(capsule.frame.width > narrow)
     #expect(capsule.frame.height == 27)
   }

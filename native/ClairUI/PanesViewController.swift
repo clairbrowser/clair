@@ -335,8 +335,6 @@ final class PanesSplitView: NSSplitView {
   private(set) var isInLayout = false
   var onDragEnded: (() -> Void)?
   var onDoubleClick: (() -> Void)?
-  /// Called after each layout, which places the panes.
-  var onLayout: (() -> Void)?
   /// Whether Reduce Motion is on, which stops the grabber's fade.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -412,7 +410,6 @@ final class PanesSplitView: NSSplitView {
       width: Self.grabberSize.width, height: Self.grabberSize.height)
     CATransaction.commit()
     trackHover(in: rect)
-    onLayout?()
   }
 
   /// The pointer over the gap, which moves with the divider rather than

@@ -36,18 +36,22 @@ enum FindKey: Equatable {
 
 /// The find field at the focused pane's top-trailing corner (design D8,
 /// migrate-window-to-appkit D13, D14): a magnifier, the field, the result and
-/// three buttons, with frames set by hand. The field holds what the user
-/// typed; the model gives it only the result.
+/// three buttons, in a row (adopt-idiomatic-appkit-window D6). The field holds
+/// what the user typed; the model gives it only the result, which the bar
+/// reads as it lays out (D9).
+///
+/// Its size is its content's. In a pane too narrow for it, which the window
+/// says at `.overlayFit`, the field gives up its width first; past that the
+/// bar reaches beyond its room rather than squeeze a button.
 final class FindBarView: ElementView, NSTextFieldDelegate {
   enum Metrics {
     static let height: CGFloat = 36
     static let padding: CGFloat = 10
     static let spacing: CGFloat = 6
     static let fieldWidth: CGFloat = 180
-    /// The field's frame: 2 pt beyond its room each side, and 16 pt high,
-    /// which VoiceOver reads a point larger each way
-    /// (migrate-window-to-appkit D13).
-    static let fieldOutset: CGFloat = 2
+    /// The field's height. Its frame is 2 pt beyond its room each side,
+    /// where its alignment rectangle, which the row places, ends; VoiceOver
+    /// reads it a point larger each way (migrate-window-to-appkit D13).
     static let fieldHeight: CGFloat = 16
     static let resultMinimumWidth: CGFloat = 44
     static let cornerRadius: CGFloat = 10
@@ -64,13 +68,13 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   private weak var actions: (any OverlayActions)?
   private let fill = CALayer()
   private let border = CALayer()
-  private let magnifier = FindSymbolView()
+  private let row = NSStackView()
+  private let magnifier = SymbolElementView("magnifyingglass", size: Metrics.symbolSize)
   let field = OverlayTextField()
   let result = FindResultView()
-  let previousButton: FindButtonView
-  let nextButton: FindButtonView
-  let closeButton: FindButtonView
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  let previousButton: FindButton
+  let nextButton: FindButton
+  let closeButton: FindButton
   /// The text find opened with, searched once as the view joins its window,
   /// which steps to its next match (migrate-window-to-appkit D13).
   private var openingText: String?
@@ -78,6 +82,8 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   /// the keys and the buttons search: a composition isn't searched until
   /// it's committed (migrate-window-to-appkit D13).
   private var committedText: String
+  /// The find the result was last worded for.
+  private var shownFind: FindState?
 
   /// Opens with `text`, which it searches as it joins its window when
   /// `searches`: the text find opened with, not one Chromium gave it since
@@ -86,19 +92,19 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     self.model = model
     self.actions = actions
     committedText = text
-    previousButton = FindButtonView(
+    previousButton = FindButton(
       symbol: "chevron.up",
       help: String(
         localized: "Previous match", bundle: #bundle,
         comment: "Find field's up-arrow button. Selects the previous place the text is found on the page."),
       shortcut: ["⇧", "↩"])
-    nextButton = FindButtonView(
+    nextButton = FindButton(
       symbol: "chevron.down",
       help: String(
         localized: "Next match", bundle: #bundle,
         comment: "Find field's down-arrow button. Selects the next place the text is found on the page."),
       shortcut: ["↩"])
-    closeButton = FindButtonView(
+    closeButton = FindButton(
       symbol: "xmark",
       help: String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."),
       shortcut: ["esc"])
@@ -115,7 +121,6 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     fill.shadowRadius = Metrics.shadow.radius
     fill.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
     layer?.addSublayer(fill)
-    magnifier.show("magnifyingglass")
     field.font = Metrics.font
     field.placeholderString = String(
       localized: "Find", bundle: #bundle,
@@ -123,10 +128,35 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     field.stringValue = text
     field.delegate = self
     field.setAccessibilityIdentifier("clair.findField")
+    // The field's room is 180 pt, which it gives up first in a narrow pane.
+    let fieldWidth = field.widthAnchor.constraint(equalToConstant: Metrics.fieldWidth)
+    fieldWidth.priority = .overlayText
     previousButton.onClick = { [weak self] in self?.find(forward: false) }
     nextButton.onClick = { [weak self] in self?.find(forward: true) }
     closeButton.onClick = { [weak self] in self?.actions?.closeFind() }
-    for view in [magnifier, field, result, previousButton, nextButton, closeButton] as [NSView] { addSubview(view) }
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = Metrics.spacing
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.padding, bottom: 0, right: Metrics.padding)
+    row.setHuggingPriority(.defaultHigh, for: .horizontal)
+    for view in [magnifier, field, result, previousButton, nextButton, closeButton] as [NSView] {
+      row.addArrangedSubview(view)
+    }
+    addSubview(constrained: row)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor),
+      row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      heightAnchor.constraint(equalToConstant: Metrics.height),
+      fieldWidth,
+      field.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+      field.heightAnchor.constraint(equalToConstant: Metrics.fieldHeight),
+    ] + [magnifier, result, previousButton, nextButton, closeButton].map {
+      $0.heightAnchor.constraint(equalTo: row.heightAnchor)
+    })
+    // Above the views: the border over the field's room.
     layer?.addSublayer(border)
     openingText = text.isEmpty || !searches ? nil : text
     updateButtons()
@@ -146,57 +176,19 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
     if window != nil, let text = openingText {
       openingText = nil
       actions?.find(text, forward: true)
     }
   }
 
-  // MARK: Size
-
-  /// The bar's size for `resultText`, at most `maxWidth` wide, which the
-  /// field gives up first.
-  static func size(resultText: String, maxWidth: CGFloat) -> CGSize {
-    let width = Metrics.padding + symbolWidth("magnifyingglass") + Metrics.spacing + Metrics.fieldWidth
-      + Metrics.spacing + resultWidth(resultText) + Metrics.spacing + symbolWidth("chevron.up") + Metrics.spacing
-      + symbolWidth("chevron.down") + Metrics.spacing + symbolWidth("xmark") + Metrics.padding
-    return CGSize(width: min(width, max(0, maxWidth)), height: Metrics.height)
-  }
-
-  func size(maxWidth: CGFloat) -> CGSize {
-    Self.size(resultText: result.text, maxWidth: maxWidth)
-  }
-
-  /// A symbol's room at the body font's size: its alignment rectangle's
-  /// width.
-  static func symbolWidth(_ name: String) -> CGFloat {
-    symbolImage(name)?.alignmentRect.width ?? 0
-  }
-
+  /// A symbol at the body font's size.
   static func symbolImage(_ name: String) -> NSImage? {
     NSImage(systemSymbolName: name, accessibilityDescription: nil)?
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: Metrics.symbolSize, weight: .regular))
   }
 
-  /// The result's room: its text, and at least 44 pt.
-  static func resultWidth(_ text: String) -> CGFloat {
-    max(Metrics.resultMinimumWidth, text.isEmpty ? 0 : TextSize.of(text, font: Metrics.resultFont).width)
-  }
-
   // MARK: The model
-
-  private func update() {
-    let text = model.find?.resultText ?? ""
-    guard text != result.text else { return }
-    let width = Self.resultWidth(text)
-    let widthChanges = width != Self.resultWidth(result.text)
-    result.text = text
-    if widthChanges {
-      superview?.needsLayout = true
-    }
-    needsLayout = true
-  }
 
   private func updateButtons() {
     let isEmpty = committedText.isEmpty
@@ -286,7 +278,15 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     }
   }
 
+  /// The result, from the model, before the row is laid out (D9), worded
+  /// only when it changed: a lookup in the catalog isn't for every layout
+  /// pass. And the bar's layers, in its own bounds.
   override func layout() {
+    let find = model.find
+    if find != shownFind {
+      shownFind = find
+      result.text = find?.resultText ?? ""
+    }
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -294,43 +294,40 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     fill.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: Metrics.cornerRadius)
     border.frame = bounds
     CATransaction.commit()
-    // What the field gives up when the pane is too narrow for the bar.
-    let full = Self.size(resultText: result.text, maxWidth: .greatestFiniteMagnitude).width
-    let fieldWidth = max(0, Metrics.fieldWidth - max(0, full - bounds.width))
-    var x = Metrics.padding
-    func slot(_ width: CGFloat) -> CGRect {
-      defer { x += width + Metrics.spacing }
-      return CGRect(x: x, y: 0, width: width, height: bounds.height)
-    }
-    magnifier.frame = slot(Self.symbolWidth("magnifyingglass"))
-    let fieldSlot = slot(fieldWidth)
-    field.frame = CGRect(
-      x: fieldSlot.minX - Metrics.fieldOutset, y: (bounds.height - Metrics.fieldHeight) / 2,
-      width: fieldSlot.width + 2 * Metrics.fieldOutset, height: Metrics.fieldHeight)
-    result.frame = slot(Self.resultWidth(result.text))
-    for button in [previousButton, nextButton, closeButton] {
-      button.frame = slot(button.glyphWidth)
-    }
   }
 }
 
-/// The find field's result, "1 of 3", at the trailing end of its room.
-/// VoiceOver reads it as a static text, and doesn't find it while it's empty.
+/// The find field's result, "1 of 3", at the trailing end of its room, at
+/// least 44 pt wide. VoiceOver reads it as a static text, and doesn't find it
+/// while it's empty.
 final class FindResultView: NSView {
-  private let label = TextLabel(font: FindBarView.Metrics.resultFont, color: OverlayStyle.secondaryColor)
+  private let label = NSTextField.label(
+    font: FindBarView.Metrics.resultFont, color: OverlayStyle.secondaryColor, isElement: false, takesClicks: false)
 
   var text = "" {
     didSet {
       guard text != oldValue else { return }
       label.stringValue = text
-      needsLayout = true
     }
   }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    label.setAccessibilityElement(false)
-    addSubview(label)
+    translatesAutoresizingMaskIntoConstraints = false
+    label.setContentCompressionResistancePriority(.control, for: .horizontal)
+    addSubview(constrained: label)
+    // The text's end at the room's; the room as narrow as the text allows.
+    let narrow = widthAnchor.constraint(equalToConstant: FindBarView.Metrics.resultMinimumWidth)
+    narrow.priority = .fittingSizeCompression
+    NSLayoutConstraint.activate([
+      label.trailingAnchor.constraint(equalTo: trailingAnchor),
+      label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+      label.centerYAnchor.constraint(equalTo: centerYAnchor),
+      widthAnchor.constraint(greaterThanOrEqualToConstant: FindBarView.Metrics.resultMinimumWidth),
+      narrow,
+    ])
+    setContentHuggingPriority(.defaultHigh, for: .horizontal)
+    setContentCompressionResistancePriority(.control, for: .horizontal)
   }
 
   @available(*, unavailable)
@@ -338,14 +335,6 @@ final class FindResultView: NSView {
 
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func layout() {
-    super.layout()
-    let size = label.intrinsicContentSize
-    label.frame = onPixels(
-      CGRect(
-        x: bounds.width - size.width, y: (bounds.height - size.height) / 2, width: size.width, height: size.height))
-  }
 
   override func isAccessibilityElement() -> Bool { !text.isEmpty }
   override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
@@ -362,16 +351,13 @@ final class FindResultView: NSView {
 }
 
 /// One of find's three buttons: only its glyph, in the label colour, with no
-/// hover background, dimmed while disabled. The keys do what they do (Return,
-/// Shift+Return, Esc), so only the field takes the keyboard, even with
-/// keyboard navigation on. VoiceOver finds it by its symbol's name, and
-/// reads its frame as the glyph's ink.
-final class FindButtonView: IconButtonView {
-  let symbolName: String
-
+/// hover fill, dimmed while disabled, as wide as its symbol and as tall as the
+/// bar. The keys do what they do (Return, Shift+Return, Esc), so only the
+/// field takes the keyboard, even with keyboard navigation on. VoiceOver finds
+/// it by its symbol's name.
+final class FindButton: IconButton {
   init(symbol: String, help: String, shortcut: [String]) {
-    symbolName = symbol
-    let width = FindBarView.symbolWidth(symbol)
+    let width = FindBarView.symbolImage(symbol)?.size.width ?? FindBarView.Metrics.symbolSize
     super.init(
       glyph: .symbol(symbol, size: FindBarView.Metrics.symbolSize, weight: .regular),
       size: NSSize(width: width, height: FindBarView.Metrics.height))
@@ -382,99 +368,45 @@ final class FindButtonView: IconButtonView {
     setAccessibilityIdentifier(symbol)
   }
 
-  /// Its room in the bar: the symbol's alignment rectangle's width.
-  var glyphWidth: CGFloat { buttonSize.width }
-
   override var acceptsFirstResponder: Bool { false }
-
-  override func accessibilityFrame() -> NSRect {
-    FindSymbolView.inkFrame(of: symbolName, in: self)
-  }
 }
 
-/// Find's magnifier, which VoiceOver reads as an image: identified by the
-/// symbol's name, labelled with the system's description of it, as big as
-/// its ink.
-final class FindSymbolView: NSView {
-  private let symbol = SymbolView()
-  private var name = ""
+/// A symbol that VoiceOver reads as an image: identified by the symbol's
+/// name and labelled with the system's description of it, with a capital,
+/// so the runtime tests and `compare.sh` find it (migrate-window-to-appkit
+/// D10): find's magnifier, the command bar's, and the crashed page's
+/// warning. Its size is the symbol's.
+final class SymbolElementView: NSImageView {
+  private let name: String
 
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    addSubview(symbol)
+  init(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor = .secondaryLabelColor) {
+    self.name = name
+    super.init(frame: .zero)
+    image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    symbolConfiguration = NSImage.SymbolConfiguration(pointSize: size, weight: weight)
+    contentTintColor = color
+    imageScaling = .scaleNone
+    translatesAutoresizingMaskIntoConstraints = false
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  func show(_ name: String) {
-    self.name = name
-    symbol.image = FindBarView.symbolImage(name)
-  }
-
-  override func layout() {
-    super.layout()
-    symbol.place(in: bounds)
-  }
 
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .image }
   override func accessibilityIdentifier() -> String { name }
   override func isAccessibilityEnabled() -> Bool { true }
+  override func accessibilityChildren() -> [Any]? { [] }
 
-  /// The system's description, with a capital.
+  /// The system's description, with a capital, as VoiceOver reads it.
   override func accessibilityLabel() -> String? {
-    guard let description = symbol.image?.accessibilityDescription, let first = description.first else { return nil }
+    guard let description = image?.accessibilityDescription, let first = description.first else { return nil }
     return String(first).uppercased(with: .current) + description.dropFirst()
-  }
-
-  override func accessibilityFrame() -> NSRect {
-    Self.inkFrame(of: name, in: self)
-  }
-
-  /// Where the symbol `name` has ink, any at all, placed in `view` as
-  /// `SymbolView.place(in:)` places it, on the screen: the frame VoiceOver
-  /// reads for a symbol at the body font's size (migrate-window-to-appkit
-  /// D13). `SymbolView.inkBox(of:scale:)` leaves out the faintest edge
-  /// pixels, half a point of them here.
-  static func inkFrame(of name: String, in view: NSView) -> NSRect {
-    guard let window = view.window, let image = FindBarView.symbolImage(name) else { return .zero }
-    let scale = window.backingScaleFactor
-    let placed = SymbolView.frame(of: image, in: view.bounds, scale: scale)
-    let ink = inkBox(of: image, scale: scale).offsetBy(dx: placed.minX, dy: placed.minY)
-    return window.convertToScreen(view.convert(ink, to: nil))
-  }
-
-  private static func inkBox(of image: NSImage, scale: CGFloat) -> CGRect {
-    let width = Int((image.size.width * scale).rounded(.up)), height = Int((image.size.height * scale).rounded(.up))
-    guard
-      let bitmap = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-    else { return CGRect(origin: .zero, size: image.size) }
-    bitmap.size = image.size
-    guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else {
-      return CGRect(origin: .zero, size: image.size)
-    }
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    image.draw(in: NSRect(origin: .zero, size: image.size))
-    NSGraphicsContext.restoreGraphicsState()
-    var minX = width, maxX = -1, minY = height, maxY = -1
-    for y in 0..<height {
-      for x in 0..<width where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0 {
-        minX = min(minX, x)
-        maxX = max(maxX, x)
-        minY = min(minY, y)
-        maxY = max(maxY, y)
-      }
-    }
-    guard maxX >= minX, maxY >= minY else { return CGRect(origin: .zero, size: image.size) }
-    return CGRect(
-      x: CGFloat(minX) / scale, y: CGFloat(minY) / scale, width: CGFloat(maxX + 1 - minX) / scale,
-      height: CGFloat(maxY + 1 - minY) / scale)
   }
 }

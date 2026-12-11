@@ -7,18 +7,17 @@ import ClairHost
 
 /// The card when the active tab's page crashed (design D5): a warning, two
 /// lines of text and Reload, in a column in the middle of the pane, over the
-/// window's background (migrate-window-to-appkit D15). The controller sets
-/// the tab in place as the pane's tab changes.
+/// window's background (migrate-window-to-appkit D15,
+/// adopt-idiomatic-appkit-window D6). The controller sets the tab in place
+/// as the pane's tab changes.
+///
+/// In a pane too narrow for it, the message wraps and the title is cut
+/// short; nothing in it holds above `.overlayFit`, so it never widens its
+/// pane.
 final class CrashedPageView: ElementView {
   enum Metrics {
     static let spacing: CGFloat = 12
     static let symbolSize: CGFloat = 36
-    /// The rooms the symbol and the title take, which differ from the
-    /// views' own heights: the symbol's is 40 pt and the title's 20.
-    static let symbolHeight: CGFloat = 39.5
-    static let titleHeight: CGFloat = 20.5
-    /// The symbol sits half a point above the middle of its room.
-    static let symbolOffset: CGFloat = -0.5
   }
 
   /// The tab whose page crashed: the card's pane's.
@@ -26,19 +25,17 @@ final class CrashedPageView: ElementView {
   weak var actions: (any OverlayActions)?
 
   private let background = DynamicFillView(color: OverlayStyle.backgroundColor)
-  private let symbol = SymbolElementView()
-  private let title = TextLabel(
+  private let column = NSStackView()
+  private let symbol = SymbolElementView("exclamationmark.triangle", size: Metrics.symbolSize)
+  private let title = NSTextField.label(
     String(localized: "This page crashed", bundle: #bundle, comment: "Title shown in place of a page that crashed."),
     font: CrashedPageView.titleFont, color: .labelColor)
   /// Wrapped in a pane too narrow for it, so all of it shows.
-  private let message: WrappingLabel = {
-    let label = WrappingLabel(font: .systemFont(ofSize: 13), maximumLines: 0, alignment: .center)
-    label.color = .secondaryLabelColor
-    label.text = String(
+  private let message = WrappingLabel.make(
+    String(
       localized: "Something went wrong while showing this page.", bundle: #bundle,
-      comment: "Message shown in place of a page that crashed, below its title.")
-    return label
-  }()
+      comment: "Message shown in place of a page that crashed, below its title."),
+    font: .systemFont(ofSize: 13), maximumLines: 0, alignment: .center, color: .secondaryLabelColor)
   let reloadButton = OverlayPushButton(
     title: String(
       localized: "Reload", bundle: #bundle,
@@ -55,7 +52,6 @@ final class CrashedPageView: ElementView {
     self.tabID = tabID
     self.actions = actions
     super.init(.group, identifier: "clair.crashedPage")
-    symbol.show("exclamationmark.triangle", size: Metrics.symbolSize)
     reloadButton.target = self
     reloadButton.action = #selector(reload)
     // The default button: drawn in the accent colour, and Return presses
@@ -63,8 +59,34 @@ final class CrashedPageView: ElementView {
     // D15).
     reloadButton.keyEquivalent = "\r"
     reloadButton.setAccessibilityIdentifier("clair.crashedReload")
-    reloadButton.sizeToFit()
-    for view in [background, symbol, title, message, reloadButton] as [NSView] { addSubview(view) }
+    title.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
+    message.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
+    column.orientation = .vertical
+    column.alignment = .centerX
+    column.distribution = .fill
+    column.spacing = Metrics.spacing
+    for view in [symbol, title, message, reloadButton] as [NSView] {
+      column.addArrangedSubview(view)
+      column.holds(view)
+    }
+    column.hugsItsViewsAcross()
+    addSubview(constrained: background)
+    addSubview(constrained: column)
+    // In the middle of the pane, and no wider than it, unless it can't be.
+    let fits = [
+      column.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+      column.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+    ]
+    for constraint in fits { constraint.priority = .overlayFit }
+    NSLayoutConstraint.activate(
+      [
+        background.leadingAnchor.constraint(equalTo: leadingAnchor),
+        background.trailingAnchor.constraint(equalTo: trailingAnchor),
+        background.topAnchor.constraint(equalTo: topAnchor),
+        background.bottomAnchor.constraint(equalTo: bottomAnchor),
+        column.centerXAnchor.constraint(equalTo: centerXAnchor),
+        column.centerYAnchor.constraint(equalTo: centerYAnchor),
+      ] + fits)
   }
 
   /// It stands for the page, which a press doesn't move the window from.
@@ -72,27 +94,6 @@ final class CrashedPageView: ElementView {
 
   @objc private func reload() {
     actions?.reloadCrashedPage(of: tabID)
-  }
-
-  override func layout() {
-    super.layout()
-    background.frame = bounds
-    let symbolWidth = symbol.image?.size.width ?? 0
-    let title = self.title.intrinsicContentSize, message = self.message.size(maxWidth: bounds.width)
-    let button = reloadButton.alignmentRect(forFrame: reloadButton.frame).size
-    let heights = [Metrics.symbolHeight, Metrics.titleHeight, message.height, button.height]
-    let total = heights.reduce(0, +) + Metrics.spacing * CGFloat(heights.count - 1)
-    var y = (bounds.height - total) / 2
-    func centred(_ width: CGFloat, _ height: CGFloat) -> CGRect {
-      defer { y += height + Metrics.spacing }
-      return CGRect(x: (bounds.width - width) / 2, y: y, width: width, height: height)
-    }
-    let symbolRoom = centred(symbolWidth, Metrics.symbolHeight)
-    symbol.frame = onPixels(symbolRoom)
-    symbol.placeSymbol(dy: Metrics.symbolOffset)
-    self.title.frame = onPixels(centred(title.width, Metrics.titleHeight))
-    self.message.frame = onPixels(centred(message.width, message.height))
-    reloadButton.frame = reloadButton.frame(forAlignmentRect: onPixels(centred(button.width, button.height)))
   }
 }
 
@@ -106,55 +107,5 @@ final class OverlayPushButton: NSButton {
   override func accessibilityFrame() -> NSRect {
     guard let window, let superview else { return .zero }
     return window.convertToScreen(superview.convert(alignmentRect(forFrame: frame), to: nil))
-  }
-}
-
-/// A symbol that VoiceOver reads as an image: identified by the symbol's
-/// name, labelled with the system's description of it, and as big as its
-/// ink, so the runtime tests and `compare.sh` find it there
-/// (migrate-window-to-appkit D10).
-final class SymbolElementView: NSView {
-  private let symbol = SymbolView()
-  private var name = ""
-
-  var image: NSImage? { symbol.image }
-
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    addSubview(symbol)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override var isFlipped: Bool { true }
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  func show(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor = .secondaryLabelColor) {
-    self.name = name
-    symbol.show(name, size: size, weight: weight)
-    symbol.color = color
-  }
-
-  /// Centres the symbol in the view, `dy` lower.
-  func placeSymbol(dy: CGFloat = 0) {
-    symbol.place(in: bounds.offsetBy(dx: 0, dy: dy))
-  }
-
-  override func isAccessibilityElement() -> Bool { true }
-  override func accessibilityRole() -> NSAccessibility.Role? { .image }
-  override func accessibilityIdentifier() -> String { name }
-  override func isAccessibilityEnabled() -> Bool { true }
-
-  /// The system's description, with a capital, as VoiceOver reads it.
-  override func accessibilityLabel() -> String? {
-    guard let description = symbol.image?.accessibilityDescription, let first = description.first else { return nil }
-    return String(first).uppercased(with: .current) + description.dropFirst()
-  }
-
-  override func accessibilityFrame() -> NSRect {
-    guard let window, let image = symbol.image else { return .zero }
-    let ink = SymbolView.inkBox(of: image, scale: window.backingScaleFactor)
-    return window.convertToScreen(convert(ink.offsetBy(dx: symbol.frame.minX, dy: symbol.frame.minY), to: nil))
   }
 }

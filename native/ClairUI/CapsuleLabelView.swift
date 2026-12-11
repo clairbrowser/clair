@@ -8,6 +8,10 @@ import AppKit
 /// toast (migrate-window-to-appkit D15). VoiceOver reads it as a static text
 /// whose value is the text. The text is truncated in its middle, so a long
 /// address keeps its host and its end.
+///
+/// Laid out by constraints (adopt-idiomatic-appkit-window D6): its size is
+/// its text's and the padding around it, and in a room narrower than that,
+/// which the window gives it at `.overlayFit`, the text is cut short first.
 final class CapsuleLabelView: ElementView {
   enum Metrics {
     static let horizontalPadding: CGFloat = 12
@@ -25,24 +29,18 @@ final class CapsuleLabelView: ElementView {
       guard text != oldValue else { return }
       label.stringValue = text
       setAccessibilityValue(text)
-      // Content and frame change in the same turn, so no frame is drawn at
-      // the old size.
-      superview?.needsLayout = true
-      needsLayout = true
     }
   }
-  private let font: NSFont
   /// The fill, the hairline over it and the text, each with a shadow of its
   /// own: the shadow falls from every part of the capsule, so the
   /// hairline's and the text's shade the fill.
   private let fill = CALayer()
   private let stroke = CALayer()
-  let label: TextLabel
+  let label: NSTextField
 
   init(text: String, font: NSFont, identifier: String) {
     self.text = text
-    self.font = font
-    label = TextLabel(text, font: font, color: .labelColor)
+    label = .label(text, font: font, color: .labelColor, isElement: false)
     super.init(.staticText, identifier: identifier)
     wantsLayer = true
     layer?.masksToBounds = false
@@ -53,9 +51,18 @@ final class CapsuleLabelView: ElementView {
     }
     stroke.borderWidth = Metrics.borderWidth
     label.lineBreakMode = .byTruncatingMiddle
-    label.setAccessibilityElement(false)
+    label.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
     label.wantsLayer = true
-    addSubview(label)
+    addSubview(constrained: label)
+    // The text 12 pt in from each end, and the padding above and below it:
+    // a label's alignment rectangle is its text's, 2 pt in from its frame.
+    let inset = Metrics.horizontalPadding
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+      label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+      label.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.verticalPadding),
+      label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Metrics.verticalPadding),
+    ])
     if let textLayer = label.layer { Self.castShadow(textLayer) }
     setAccessibilityValue(text)
     updateColors()
@@ -66,14 +73,6 @@ final class CapsuleLabelView: ElementView {
     layer.shadowOpacity = Metrics.shadow.opacity
     layer.shadowRadius = Metrics.shadow.radius
     layer.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
-  }
-
-  /// The capsule's size: the text and its padding, at most `maxWidth` wide,
-  /// where the text is truncated.
-  func size(maxWidth: CGFloat) -> CGSize {
-    let text = TextSize.of(text, font: font, scale: window?.backingScaleFactor ?? 2)
-    return CGSize(
-      width: min(text.width + 2 * Metrics.horizontalPadding, maxWidth), height: text.height + 2 * Metrics.verticalPadding)
   }
 
   /// How far above and below the capsule a click is still its: 20 pt for
@@ -105,6 +104,7 @@ final class CapsuleLabelView: ElementView {
     }
   }
 
+  /// The capsule's layers, in its own bounds (D6, rule 7).
   override func layout() {
     super.layout()
     CATransaction.begin()
@@ -116,12 +116,5 @@ final class CapsuleLabelView: ElementView {
     // The hairline's and the text's shadows follow their own shapes.
     fill.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: bounds.height / 2)
     CATransaction.commit()
-    // The text 12 pt in and in the middle of the capsule's height, on the
-    // capsule's own pixels, so its glyphs stay on the pixel grid.
-    let scale = window?.backingScaleFactor ?? 2
-    let textHeight = label.intrinsicContentSize.height
-    label.frame = CGRect(
-      x: Metrics.horizontalPadding, y: (((bounds.height - textHeight) / 2) * scale).rounded() / scale,
-      width: max(0, bounds.width - 2 * Metrics.horizontalPadding), height: textHeight)
   }
 }
