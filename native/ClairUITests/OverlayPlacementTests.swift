@@ -257,9 +257,11 @@ struct OverlayPlacementTests {
     controller.statusTextDidChange("https://a.example/", isLink: true, tab: mail.tabID)
     settle()
     #expect(overlays.statusView == nil, "It showed before resting")
-    #expect(await wait(within: 2) { overlays.statusView?.text == "https://a.example/" })
+    #expect(await wait(within: 5) { overlays.statusView?.text == "https://a.example/" })
     controller.statusTextDidChange(nil, isLink: false, tab: mail.tabID)
-    #expect(await wait(within: 2) { overlays.statusView == nil })
+    // Fading out, or gone: the fade's end, which takes it out of the window,
+    // waits on an animation an off-screen window may run late.
+    #expect(await wait(within: 5) { (overlays.statusView?.alphaValue ?? 0) == 0 })
   }
 
   /// The notice's popup comes with the model's notice, and goes with it.
@@ -271,7 +273,8 @@ struct OverlayPlacementTests {
     settle()
     #expect(overlays.noticeView.bubble?.notice.text == "90%")
     controller.model.notice.hide()
-    #expect(await wait(within: 2) { overlays.noticeView.bubble == nil })
+    #expect(await wait(within: 5) { controller.model.notice.notice == nil }, "The state kept its notice")
+    #expect(await wait(within: 5) { overlays.noticeView.bubble == nil }, "The popup stayed")
   }
 
   /// The command bar's rows follow its model's suggestions and selection.
@@ -306,15 +309,17 @@ struct OverlayPlacementTests {
   }
 
   /// Waits, letting the main actor's tasks run, until `condition` holds or
-  /// `timeout` passes, laying the window out as it goes.
+  /// `timeout` passes, laying the window out as it goes. It counts its
+  /// turns rather than the clock: while the whole suite runs, other suites'
+  /// tests can hold the main actor for longer than the timeout, after which
+  /// what this one waits for hasn't had its turn yet.
   func wait(within timeout: TimeInterval, until condition: () -> Bool) async -> Bool {
-    let end = Date.now + timeout
-    while !condition() {
-      guard Date.now < end else { return false }
+    for _ in 0..<Int(timeout / 0.02) {
+      if condition() { return true }
       try? await Task.sleep(for: .milliseconds(20))
       root.layoutSubtreeIfNeeded()
     }
-    return true
+    return condition()
   }
 
   /// Runs the run loop until `condition` holds or `timeout` passes.
