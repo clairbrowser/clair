@@ -602,12 +602,19 @@ struct SymbolDrawingTests {
 /// Which way a drawn symbol's ink slopes, from a view's own drawing.
 @MainActor
 enum SymbolOrientation {
-  /// The ink in the top-leading and bottom-trailing corners of the ink's
-  /// box, a quarter of it each way, less the ink in the other two: positive
-  /// for a slash from the top-leading corner down to the bottom-trailing
-  /// one, as `eye.slash`'s, and negative for one reflected top to bottom.
+  /// How far across the ink's lowest rows are from its highest ones, over
+  /// the ink's width: positive for a slash from the top-leading corner down
+  /// to the bottom-trailing one, as `eye.slash`'s, whose ends reach past the
+  /// eye, and negative for one reflected top to bottom.
   static func slope(of view: NSView) throws -> CGFloat {
-    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    // At four pixels a point, whatever the display's scale, so a 13 pt
+    // symbol's slash has pixels enough to tell its direction.
+    let bitmap = try #require(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * 4), pixelsHigh: Int(view.bounds.height * 4),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0))
+    bitmap.size = view.bounds.size
     view.cacheDisplay(in: view.bounds, to: bitmap)
     var points: [(Int, Int)] = []
     for y in 0..<bitmap.pixelsHigh {
@@ -618,14 +625,13 @@ enum SymbolOrientation {
     try #require(points.count > 10)
     let minX = points.map(\.0).min()!, maxX = points.map(\.0).max()!
     let minY = points.map(\.1).min()!, maxY = points.map(\.1).max()!
-    let qx = max(1, (maxX - minX + 1) / 4), qy = max(1, (maxY - minY + 1) / 4)
-    var score = 0
-    for (x, y) in points {
-      let leading = x < minX + qx, trailing = x > maxX - qx
-      let top = y < minY + qy, bottom = y > maxY - qy
-      if (leading && top) || (trailing && bottom) { score += 1 }
-      if (trailing && top) || (leading && bottom) { score -= 1 }
+    let band = max(1, (maxY - minY + 1) / 10)
+    func meanX(_ rows: ClosedRange<Int>) -> CGFloat {
+      let xs = points.filter { rows.contains($0.1) }.map { CGFloat($0.0) }
+      return xs.reduce(0, +) / CGFloat(max(1, xs.count))
     }
-    return CGFloat(score) / CGFloat(points.count)
+    // Down the bitmap: its first row is the top.
+    let top = meanX(minY...(minY + band - 1)), bottom = meanX((maxY - band + 1)...maxY)
+    return (bottom - top) / CGFloat(max(1, maxX - minX))
   }
 }
