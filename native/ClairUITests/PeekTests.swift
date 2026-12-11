@@ -113,6 +113,11 @@ struct PeekLayoutTests {
     #expect(!PeekLayout.confirmGrowsTowardPeek(inWidth: 1260))
     #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 1255))
     #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 262))
+    // A pill wider than Arc's room, as a longer language makes it, needs
+    // more room beside the buttons; a narrower one still takes Arc's.
+    #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 1723, confirm: 200))
+    #expect(!PeekLayout.confirmGrowsTowardPeek(inWidth: 1723, confirm: 150))
+    #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 1255, confirm: 60))
   }
 
   @Test func theButtonsSitBesideTheTopTrailingCorner() {

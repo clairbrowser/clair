@@ -45,12 +45,13 @@ enum PeekLayout {
 
   /// Whether Confirm grows over the Peek in an area `width` wide: whether
   /// the room after the buttons' gap, beside a centred Peek as wide as its
-  /// constraints make it, is less than Confirm needs. The Peek is
-  /// `widthFraction` of the area, and no wider than leaves its buttons
-  /// room (`PeekView`).
-  static func confirmGrowsTowardPeek(inWidth width: CGFloat) -> Bool {
+  /// constraints make it, is less than Confirm needs, `confirm` points
+  /// (Arc's room for it, or the pill's width where a longer language makes
+  /// it wider). The Peek is `widthFraction` of the area, and no wider than
+  /// leaves its buttons room (`PeekView`).
+  static func confirmGrowsTowardPeek(inWidth width: CGFloat, confirm: CGFloat = confirmWidth) -> Bool {
     let peek = min(width * widthFraction, width - 2 * (buttonGap + buttonSize.width))
-    return width - (width + peek) / 2 - buttonGap < confirmWidth
+    return width - (width + peek) / 2 - buttonGap < max(confirmWidth, confirm)
   }
 
   /// The buttons' frames beside a Peek at `peek`, top first: Close, then
@@ -203,10 +204,13 @@ final class PeekView: NSView {
         controls.leadingAnchor.constraint(equalTo: card.trailingAnchor, constant: gap),
         controls.trailingAnchor.constraint(equalTo: trailingAnchor),
       ]
+      // As wide as Confirm, which a longer language makes wider than Arc's
+      // room for it.
       towardPeek = [
         controls.trailingAnchor.constraint(
           equalTo: card.trailingAnchor, constant: gap + PeekLayout.buttonSize.width),
-        controls.widthAnchor.constraint(equalToConstant: PeekLayout.confirmWidth),
+        controls.widthAnchor.constraint(
+          equalToConstant: max(PeekLayout.confirmWidth, controls.close.confirmWidth)),
       ]
       let top = controls.topAnchor.constraint(equalTo: card.topAnchor, constant: PeekLayout.buttonTop)
       NSLayoutConstraint.activate([top] + (growsTowardPeek ? towardPeek : beside))
@@ -305,7 +309,8 @@ final class PeekView: NSView {
   /// place in the same pass.
   override func layout() {
     if isShowing, controls != nil {
-      let toward = PeekLayout.confirmGrowsTowardPeek(inWidth: bounds.width)
+      let toward = PeekLayout.confirmGrowsTowardPeek(
+        inWidth: bounds.width, confirm: controls?.close.confirmWidth ?? PeekLayout.confirmWidth)
       if toward != growsTowardPeek {
         growsTowardPeek = toward
         NSLayoutConstraint.deactivate(toward ? beside : towardPeek)
