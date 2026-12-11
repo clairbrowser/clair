@@ -230,8 +230,9 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 /// D5). A left click does nothing while the action is off for the tab, but
 /// its highlight and menu still work. A right click or a Control-click opens
 /// the extension's menu. The sidebar's is `PinnedExtensionTile`, the page
-/// header's `ToolbarExtensionButton`.
-final class ExtensionButtonView: IconButtonView {
+/// header's `ToolbarExtensionButton`; all three are on `IconButton`
+/// (adopt-idiomatic-appkit-window D8).
+final class ExtensionButtonView: IconButton {
   /// The tile's corners.
   static let tileCornerRadius: CGFloat = 8
 
@@ -259,6 +260,7 @@ final class ExtensionButtonView: IconButtonView {
     // layer.
     hasHoverBackground = false
     dimsWhenPressed = false
+    cornerRadius = Self.tileCornerRadius
     updateTileFill(animated: false)
     onClick = { [weak self] in
       guard let self, self.isActionEnabled else { return }
@@ -285,11 +287,9 @@ final class ExtensionButtonView: IconButtonView {
     updateTileFill(animated: animated)
   }
 
-  override var isPressed: Bool {
-    didSet {
-      tileFill.alphaValue = isPressed ? IconButtonView.pressedOpacity : 1
-      glyphView.isPressed = isPressed
-    }
+  override func pressChanged() {
+    tileFill.alphaValue = isPressed ? IconButton.pressedOpacity : 1
+    glyphView.isPressed = isPressed
   }
 
   private func updateTileFill(animated: Bool) {

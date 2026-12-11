@@ -8,23 +8,30 @@ import AppKit
 /// laid over a button, which shows a transient `NSPopover` while `wants()`
 /// holds and it's in a window and not hidden. Its owner sets its frame.
 ///
-/// `wants()` may read the model: the view follows what it reads. When the
-/// popover goes because the person closed it, because the view was hidden or
-/// because it left its window, `closed()` tells the model, once, unless
-/// `wants()` no longer holds by then. When `wants()` stops holding, the
-/// popover closes without it.
+/// `wants()` may read the model: the view follows what it reads, from a
+/// `ModelEffect` while it's in a window, since showing a popover isn't
+/// layout (adopt-idiomatic-appkit-window D9). When the popover goes because
+/// the person closed it, because the view was hidden or because it left its
+/// window, `closed()` tells the model, once, unless `wants()` no longer holds
+/// by then. When `wants()` stops holding, the popover closes without it.
 ///
 /// While the popover shows, the view is an accessibility element, so that
 /// AppKit lists the popover in it, after the controls before it, where the
 /// runtime tests and `compare.sh` read it (migrate-sidebar-to-appkit D20);
 /// otherwise AppKit lists it at the window's end. A button can't hold it:
-/// `IconButtonView` answers no children.
+/// `IconButton` answers no children.
 final class PopoverAnchorView: NSView, NSPopoverDelegate {
   private let edge: NSRectEdge
   private let wants: () -> Bool
   private let content: () -> NSViewController
   private let closed: () -> Void
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  /// Follows `wants()` while the view is in a window. What showing the
+  /// popover lays out and reads isn't followed.
+  private lazy var effect = ModelEffect(starts: false) { [weak self] in
+    guard let self else { return }
+    _ = self.wants()
+    ModelEffect.untracked { [weak self] in self?.update() }
+  }
 
   /// The popover, while it shows.
   private(set) var popover: NSPopover? {
@@ -60,8 +67,12 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
-    if window == nil { close(acknowledging: true) }
+    if window != nil {
+      effect.start()
+    } else {
+      effect.stop()
+      close(acknowledging: true)
+    }
   }
 
   /// The view, or a view it's in, was hidden.

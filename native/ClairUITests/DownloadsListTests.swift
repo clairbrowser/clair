@@ -53,25 +53,16 @@ struct DownloadsListTests {
   private let w = PinWindow(suite: "DownloadsListTests")
   private let controller: DownloadsListViewController
   private let window: NSWindow
-  private let sizes = SizeLog()
-
-  final class SizeLog {
-    var sets: [CGSize] = []
-  }
 
   init() {
     controller = DownloadsListViewController(model: w.model, actions: w.controller)
     let view = controller.view
-    window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: controller.preferredContentSize), styleMask: .borderless,
+      backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
     window.contentView = view
     Self.windows.append(window)
-    let list = try? #require(view as? DownloadsListView)
-    let original = list?.onSizeChange
-    list?.onSizeChange = { [sizes] size in
-      sizes.sets.append(size)
-      original?(size)
-    }
     settle()
   }
 
@@ -105,22 +96,31 @@ struct DownloadsListTests {
     row.mouseUp(with: try mouse(.leftMouseUp, at: point, in: row))
   }
 
+  /// The column's views' heights and the gaps between them, 12 pt above
+  /// and below.
+  private func height(of views: [NSView]) -> CGFloat {
+    views.map { $0.alignmentRect(forFrame: $0.frame).height }.reduce(0, +) + CGFloat(views.count - 1) * 8 + 24
+  }
+
   @Test func withNoDownloadsItSaysSo() throws {
     let labels = elements(in: list)
     #expect(labels.count == 2)
-    #expect(labels.first is TextLabel)
-    #expect((labels.first as? TextLabel)?.stringValue == "No recent downloads")
+    #expect((labels.first as? NSTextField)?.stringValue == "No recent downloads")
     #expect(labels.last?.accessibilityRole() == .button)
     #expect(labels.last?.accessibilityLabel() == "Show All Downloads")
-    #expect(list.contentSize == CGSize(width: 240, height: 73))
-    #expect(controller.preferredContentSize == CGSize(width: 240, height: 73))
+    let divider = try #require(list.subviewsOfType(NSBox.self).first)
+    #expect(controller.preferredContentSize.width == 240)
+    #expect(controller.preferredContentSize.height == height(of: [list.empty, divider, list.showAll]))
   }
 
-  /// 240 pt wide, or as wide as a longer "Show All Downloads" needs.
+  /// 240 pt wide, or as wide as a longer "Show All Downloads" needs, 12 pt
+  /// each side.
   @Test func itGrowsForALongerShowAll() {
-    #expect(DownloadsListView.width(showAllWidth: 120) == 240)
-    #expect(DownloadsListView.width(showAllWidth: 216) == 240)
-    #expect(DownloadsListView.width(showAllWidth: 250.4) == 275)
+    list.showAll.label.stringValue = String(repeating: "Show All Downloads ", count: 3)
+    list.needsUpdateConstraints = true
+    let size = list.contentSize()
+    let text = list.showAll.label.intrinsicContentSize.width
+    #expect(text > 240 && abs(size.width - (text + 24)) <= 0.5, "\(size) for \(text)")
   }
 
   @Test func itShowsTheNewestEight() {
@@ -130,29 +130,96 @@ struct DownloadsListTests {
     #expect(!elements(in: list).contains { $0.accessibilityValue() as? String == "No recent downloads" })
   }
 
-  /// Heights on macOS 27.2: 88 with a finished download, 39 more for each
-  /// further one, and a bar's 22 more.
-  @Test func itsHeightFollowsTheDownloads() {
+  /// The list is as tall as its rows, each 8 pt apart, and a bar adds its
+  /// height and 2 pt to its row.
+  @Test func itsHeightFollowsTheDownloads() throws {
+    let divider = try #require(list.subviewsOfType(NSBox.self).first)
     show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10)])
-    #expect(controller.preferredContentSize.height == 88)
+    let one = controller.preferredContentSize.height
+    #expect(one == height(of: list.rows + [divider, list.showAll]))
+    let row = try #require(list.rows.first).frame.height
     show([
       FakeDownload(id: "b", fileName: "b.txt", state: .complete, total: 10),
       FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10),
     ])
-    #expect(controller.preferredContentSize.height == 127)
+    #expect(controller.preferredContentSize.height == one + row + 8)
     show([
       FakeDownload(id: "b", fileName: "b.txt", received: 5, total: 10),
       FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10),
     ])
-    #expect(controller.preferredContentSize.height == 149)
-    #expect(list.rows.first?.frame.height == 53)
+    let first = try #require(list.rows.first)
+    #expect(first.frame.height == first.name.frame.height + 2 + first.status.frame.height + 2 + first.bar.frame.height)
+    #expect(controller.preferredContentSize.height == height(of: list.rows + [divider, list.showAll]))
+    #expect(controller.preferredContentSize.height > one + row + 8)
   }
 
   @Test func theSizeIsSetOnlyWhenItChanges() {
     show([FakeDownload(id: "a", fileName: "a.txt", received: 1, total: 10)])
-    let sets = sizes.sets.count
+    let sets = controller.sizeSets
     for received in 2..<6 { show([FakeDownload(id: "a", fileName: "a.txt", received: Int64(received), total: 10)]) }
-    #expect(sizes.sets.count == sets)
+    #expect(controller.sizeSets == sets)
+  }
+
+  /// A long name is cut short in its middle, and a long status wraps, both
+  /// inside the list's width (adopt-idiomatic-appkit-window D6).
+  @Test func aLongNameIsCutAndALongStatusWraps() throws {
+    let name = String(repeating: "a-very-long-file-name-", count: 6) + ".zip"
+    show([FakeDownload(id: "a", fileName: name, state: .complete, total: 10)])
+    let row = try #require(list.rows.first)
+    #expect(controller.preferredContentSize.width == 240)
+    #expect(row.name.lineBreakMode == .byTruncatingMiddle)
+    #expect(row.frame.maxX <= list.bounds.maxX - 12)
+    let warning = String(repeating: "This file may be dangerous. ", count: 4)
+    show([FakeDownload(id: "a", fileName: "a.zip", needsDecision: true, warning: warning)])
+    #expect(controller.preferredContentSize.width == 240)
+    #expect(row.status.frame.height > row.name.frame.height)
+    #expect(row.frame.maxX <= list.bounds.maxX - 12)
+  }
+
+  /// Its layout holds with no download, and with the most of every kind
+  /// (adopt-idiomatic-appkit-window D12).
+  @Test func itsLayoutIsSound() {
+    let empty = DownloadsListView(model: w.model, actions: nil)
+    expectSoundLayout(of: empty, sizes: [empty.contentSize()])
+    w.browser.setDownloads(
+      (0..<8).map { index in
+        switch index % 4 {
+        case 0: FakeDownload(id: "\(index)", fileName: "run.txt", received: 1, total: 10)
+        case 1: FakeDownload(id: "\(index)", fileName: "fail.txt", state: .interrupted, canResume: true)
+        case 2: FakeDownload(id: "\(index)", fileName: "done.txt", state: .complete, total: 10)
+        default: FakeDownload(id: "\(index)", fileName: "warn.txt", needsDecision: true)
+        }
+      })
+    let full = DownloadsListView(model: w.model, actions: nil)
+    let size = full.contentSize()
+    expectSoundLayout(of: full, sizes: [size])
+    #expect(full.rows.count == 8)
+  }
+
+  /// A download's progress and its end show with nothing telling the list,
+  /// in the next layout pass (adopt-idiomatic-appkit-window D9).
+  @Test func aRowFollowsItsDownload() throws {
+    let view = DownloadsListView(model: w.model, actions: nil)
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: view.contentSize()), styleMask: .borderless, backing: .buffered,
+      defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    defer { window.close() }
+    w.browser.setDownloads([FakeDownload(id: "a", fileName: "a.txt", received: 1, total: 10)])
+    view.layoutSubtreeIfNeeded()
+    let row = try #require(view.rows.first)
+    #expect(row.bar.doubleValue == 0.1 && !row.bar.isHidden)
+    w.browser.setDownloads([FakeDownload(id: "a", fileName: "a.txt", received: 6, total: 10)])
+    view.layoutSubtreeIfNeeded()
+    #expect(view.rows.first === row)
+    #expect(row.bar.doubleValue == 0.6)
+    w.browser.setDownloads([FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10)])
+    view.layoutSubtreeIfNeeded()
+    #expect(row.bar.isHidden)
+    #expect(row.control == .showInFinder)
+    #expect(row.status.stringValue == ByteCountFormatter.string(fromByteCount: 10, countStyle: .file))
+    #expect(row.accessibilityRole() == .button)
   }
 
   @Test func aRowKeepsItsViewAsItProgresses() throws {
@@ -173,7 +240,7 @@ struct DownloadsListTests {
     for row in list.rows {
       let controls = row.subviewsOfType(NSControl.self).filter { !$0.isHiddenOrHasHiddenAncestor && !($0 is NSTextField) }
       for control in controls {
-        if let button = control as? IconButtonView {
+        if let button = control as? IconButton {
           button.onClick()
         } else if let button = control as? NSButton {
           button.performClick(nil)
@@ -198,28 +265,33 @@ struct DownloadsListTests {
     #expect(w.browser.commands.last == "openDownload done")
   }
 
-  private func symbolButton(_ row: DownloadRowView) throws -> IconButtonView {
-    try #require(row.subviewsOfType(IconButtonView.self).first { !$0.isHiddenOrHasHiddenAncestor })
-  }
-
   /// A press on Cancel outlasts progress, but not a change of what the
   /// button does: its release doesn't retry a download that failed
   /// meanwhile.
   @Test func aPressOnCancelEndsWhenTheButtonChanges() throws {
     show([FakeDownload(id: "a", fileName: "a.txt", received: 1, total: 10)])
-    var button = try symbolButton(try #require(list.rows.first))
-    let middle = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
-    button.mouseDown(with: try mouse(.leftMouseDown, at: middle, in: button))
+    let button = try #require(list.rows.first).symbolButton
+    let cell = try #require(button.cell)
+    // The press, as the button's cell tracks it, and its release.
+    func press() { cell.highlight(true, withFrame: button.bounds, in: button) }
+    func release() {
+      cell.highlight(false, withFrame: button.bounds, in: button)
+      button.onClick()
+    }
+    press()
     show([FakeDownload(id: "a", fileName: "a.txt", received: 5, total: 10)])
-    button.mouseUp(with: try mouse(.leftMouseUp, at: middle, in: button))
+    release()
     #expect(w.browser.commands.last == "cancelDownload a")
 
-    button = try symbolButton(try #require(list.rows.first))
-    button.mouseDown(with: try mouse(.leftMouseDown, at: middle, in: button))
+    press()
     show([FakeDownload(id: "a", fileName: "a.txt", state: .interrupted, canResume: true)])
     let commands = w.browser.commands.count
-    button.mouseUp(with: try mouse(.leftMouseUp, at: middle, in: button))
+    release()
     #expect(w.browser.commands.count == commands)
+    // The next press retries.
+    press()
+    release()
+    #expect(w.browser.commands.last == "resumeDownload a")
   }
 
   /// VoiceOver doesn't see a row's controls, so the row offers what they do.

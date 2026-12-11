@@ -168,6 +168,7 @@ private final class TooltipWindow: NSPanel {
   /// Shows `tooltip` below and after `pointer` (screen coordinates), or where
   /// it already is when `pointer` is nil.
   func show(_ tooltip: Tooltip, at pointer: NSPoint?) {
+    // The window is as big as its content, the capsule and its margin.
     let size = content.show(tooltip)
     if let pointer {
       origin = pointer
@@ -221,6 +222,11 @@ private final class TooltipWindow: NSPanel {
 /// no Spaces yet, with the accent colour. A tooltip with a second line, as a
 /// row's "Double-click to rename", shows it lighter under the first, which
 /// is semibold. VoiceOver doesn't read it: the control says the same.
+///
+/// A row of its text, one or two lines in a column, and its key caps, in the
+/// middle of the capsule, which is as big as the row and its padding, at
+/// least 28 pt high; the view is the capsule and a margin around it for its
+/// shadow, and its window takes its size (adopt-idiomatic-appkit-window D6).
 final class TooltipContentView: NSView {
   /// Room around the capsule for its shadow.
   static let margin: CGFloat = 14
@@ -241,9 +247,16 @@ final class TooltipContentView: NSView {
   }
 
   private let capsule = CALayer()
-  private var labels: [TextLabel] = []
-  private var keys: [KeyCapView] = []
-  private var tooltip = Tooltip(text: "")
+  /// Where the capsule is drawn.
+  private let capsuleGuide = NSLayoutGuide()
+  private let row = NSStackView()
+  private let lines = NSStackView()
+  private let keysRow = NSStackView()
+  private let title = NSTextField.label(font: Metrics.font, color: TooltipContentView.ink, isElement: false)
+  private let hint = NSTextField.label(
+    font: Metrics.hintFont, color: TooltipContentView.ink.faded(by: 0.7), isElement: false)
+  private(set) var keys: [KeyCapView] = []
+  private(set) var tooltip = Tooltip(text: "")
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -255,6 +268,54 @@ final class TooltipContentView: NSView {
     capsule.shadowRadius = Metrics.shadow.radius
     capsule.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
     layer?.addSublayer(capsule)
+    // The text is whole: the tooltip is as wide as it.
+    for label in [title, hint] {
+      label.setContentCompressionResistancePriority(.required, for: .horizontal)
+      lines.addArrangedSubview(label)
+    }
+    lines.orientation = .vertical
+    lines.alignment = .leading
+    lines.distribution = .fill
+    lines.spacing = Metrics.lineSpacing
+    lines.hugsItsViewsAcross()
+    for label in [title, hint] { lines.holds(label) }
+    keysRow.orientation = .horizontal
+    keysRow.alignment = .centerY
+    keysRow.distribution = .fill
+    keysRow.spacing = Metrics.keySpacing
+    keysRow.hugsItsViewsAcross()
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.spacing = Metrics.keysSpacing
+    row.distribution = .fill
+    row.addArrangedSubview(lines)
+    row.addArrangedSubview(keysRow)
+    row.hugsItsViewsAcross()
+    row.holds(lines)
+    row.holds(keysRow)
+    addLayoutGuide(capsuleGuide)
+    addSubview(constrained: row)
+    let margin = Self.margin
+    // As short as the row and its padding allow, which is 28 pt for a line.
+    let short = capsuleGuide.heightAnchor.constraint(equalToConstant: Self.height)
+    short.priority = .defaultLow
+    NSLayoutConstraint.activate([
+      capsuleGuide.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
+      capsuleGuide.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
+      capsuleGuide.topAnchor.constraint(equalTo: topAnchor, constant: margin),
+      capsuleGuide.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin),
+      capsuleGuide.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.height), short,
+      row.leadingAnchor.constraint(equalTo: capsuleGuide.leadingAnchor, constant: Metrics.horizontalPadding),
+      row.trailingAnchor.constraint(equalTo: capsuleGuide.trailingAnchor, constant: -Metrics.horizontalPadding),
+      row.centerYAnchor.constraint(equalTo: capsuleGuide.centerYAnchor),
+      row.topAnchor.constraint(greaterThanOrEqualTo: capsuleGuide.topAnchor),
+      row.bottomAnchor.constraint(lessThanOrEqualTo: capsuleGuide.bottomAnchor),
+      // Two lines have room above and below them; one is in the middle of
+      // the 28 pt, as the keys are.
+      lines.topAnchor.constraint(greaterThanOrEqualTo: capsuleGuide.topAnchor, constant: Metrics.verticalPadding),
+      lines.bottomAnchor.constraint(lessThanOrEqualTo: capsuleGuide.bottomAnchor, constant: -Metrics.verticalPadding),
+    ])
+    updateColors()
   }
 
   @available(*, unavailable)
@@ -270,62 +331,29 @@ final class TooltipContentView: NSView {
     tooltip.text.split(separator: "\n", maxSplits: 1).map(String.init)
   }
 
-  /// The view's size for `tooltip`, margin included.
-  static func size(of tooltip: Tooltip, scale: CGFloat = 2) -> CGSize {
-    let content = contentSize(of: tooltip, scale: scale)
-    return CGSize(
-      width: content.width + 2 * Metrics.horizontalPadding + 2 * margin, height: content.height + 2 * margin)
-  }
-
-  /// The text's and the keys' width inside the capsule's padding, and the
-  /// capsule's height.
-  private static func contentSize(of tooltip: Tooltip, scale: CGFloat) -> CGSize {
-    let lines = lines(of: tooltip)
-    var width: CGFloat
-    var height: CGFloat
-    if lines.count > 1 {
-      let title = TextSize.of(lines[0], font: Metrics.titleFont, scale: scale)
-      let hint = TextSize.of(lines[1], font: Metrics.hintFont, scale: scale)
-      width = max(title.width, hint.width)
-      height = Metrics.verticalPadding + title.height + Metrics.lineSpacing + hint.height + Metrics.verticalPadding
-    } else {
-      let text = TextSize.of(tooltip.text, font: Metrics.font, scale: scale)
-      width = text.width
-      height = text.height
-    }
-    if !tooltip.shortcut.isEmpty {
-      let keys = tooltip.shortcut.map { KeyCapView.size(for: $0, scale: scale) }
-      width += Metrics.keysSpacing + keys.map(\.width).reduce(0, +) + Metrics.keySpacing * CGFloat(keys.count - 1)
-      height = max(height, keys.map(\.height).max() ?? 0)
-    }
-    return CGSize(width: width, height: max(height, Self.height))
-  }
-
-  /// Shows `tooltip`, and returns the view's size for it.
+  /// Shows `tooltip`, and returns the view's size for it: the capsule's, and
+  /// the margin around it.
   func show(_ tooltip: Tooltip) -> CGSize {
-    if tooltip != self.tooltip || labels.isEmpty {
+    if tooltip != self.tooltip {
       self.tooltip = tooltip
-      labels.forEach { $0.removeFromSuperview() }
-      keys.forEach { $0.removeFromSuperview() }
       let lines = Self.lines(of: tooltip)
-      if lines.count > 1 {
-        labels = [
-          TextLabel(lines[0], font: Metrics.titleFont, color: Self.ink),
-          TextLabel(lines[1], font: Metrics.hintFont, color: Self.ink.faded(by: 0.7)),
-        ]
-      } else {
-        labels = [TextLabel(tooltip.text, font: Metrics.font, color: Self.ink)]
+      title.font = lines.count > 1 ? Metrics.titleFont : Metrics.font
+      title.stringValue = lines.first ?? ""
+      hint.stringValue = lines.count > 1 ? lines[1] : ""
+      hint.isHidden = lines.count < 2
+      if keys.map(\.key) != tooltip.shortcut {
+        keys.forEach { $0.removeFromSuperview() }
+        keys = tooltip.shortcut.map(KeyCapView.init(key:))
+        for key in keys {
+          keysRow.addArrangedSubview(key)
+          keysRow.holds(key)
+        }
       }
-      keys = tooltip.shortcut.map(KeyCapView.init(key:))
-      for label in labels {
-        label.setAccessibilityElement(false)
-        addSubview(label)
-      }
-      keys.forEach(addSubview)
-      updateColors()
+      keysRow.isHidden = keys.isEmpty
       needsLayout = true
     }
-    return Self.size(of: tooltip, scale: window?.backingScaleFactor ?? 2)
+    layoutSubtreeIfNeeded()
+    return fittingSize
   }
 
   /// The text's colour: white in Dark Mode and the label colour in Light
@@ -360,48 +388,16 @@ final class TooltipContentView: NSView {
     }
   }
 
+  /// The capsule is a layer in the view's own bounds, where its guide is.
   override func layout() {
     super.layout()
-    let scale = window?.backingScaleFactor ?? 2
-    let content = Self.contentSize(of: tooltip, scale: scale)
-    // In the middle of the window, which is on whole points, on the window's
-    // pixels, so the text and the key caps stay sharp.
-    let size = Self.size(of: tooltip, scale: scale)
-    let capsuleRect = onPixels(
-      CGRect(
-        x: Self.margin + (bounds.width - size.width) / 2, y: Self.margin + (bounds.height - size.height) / 2,
-        width: content.width + 2 * Metrics.horizontalPadding, height: content.height))
-    let radius = labels.count > 1 ? Metrics.twoLineCornerRadius : Self.height / 2
+    let rect = capsuleGuide.frame
+    let radius = hint.isHidden ? rect.height / 2 : Metrics.twoLineCornerRadius
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    capsule.frame = capsuleRect
+    capsule.frame = rect
     capsule.cornerRadius = radius
-    capsule.shadowPath = CGPath.continuousRoundedRect(CGRect(origin: .zero, size: capsuleRect.size), cornerRadius: radius)
+    capsule.shadowPath = CGPath.continuousRoundedRect(CGRect(origin: .zero, size: rect.size), cornerRadius: radius)
     CATransaction.commit()
-    // The text, then the keys, each in the middle of the capsule's height,
-    // on the window's pixels, so they stay sharp.
-    var x = capsuleRect.minX + Metrics.horizontalPadding
-    if labels.count > 1 {
-      let title = labels[0].intrinsicContentSize, hint = labels[1].intrinsicContentSize
-      let top = capsuleRect.minY + Metrics.verticalPadding
-      labels[0].frame = onPixels(CGRect(x: x, y: top, width: title.width, height: title.height))
-      labels[1].frame = onPixels(
-        CGRect(x: x, y: top + title.height + Metrics.lineSpacing, width: hint.width, height: hint.height))
-      x += max(title.width, hint.width)
-    } else if let label = labels.first {
-      let text = label.intrinsicContentSize
-      label.frame = onPixels(
-        CGRect(
-          x: x, y: capsuleRect.minY + (capsuleRect.height - text.height) / 2, width: text.width, height: text.height))
-      x += text.width
-    }
-    for (index, key) in keys.enumerated() {
-      x += index == 0 ? Metrics.keysSpacing : Metrics.keySpacing
-      let size = KeyCapView.size(for: key.key, scale: scale)
-      key.frame = onPixels(
-        CGRect(
-          x: x, y: capsuleRect.minY + (capsuleRect.height - size.height) / 2, width: size.width, height: size.height))
-      x += size.width
-    }
   }
 }

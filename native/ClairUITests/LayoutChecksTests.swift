@@ -82,6 +82,45 @@ struct LayoutCheckTests {
     #expect(reports.count == 1)
   }
 
+  /// A popover's window and a child panel, such as the tab switcher's, are
+  /// the watched window's child windows, which the check walks too
+  /// (adopt-idiomatic-appkit-window D12, as built (phase 8)).
+  @Test func namesAViewInAPopoverAndInAChildPanel() throws {
+    let window = Self.window(holding: Widthless(), sound: true)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let anchor = try #require(window.contentView?.subviews.first)
+    let content = NSViewController()
+    content.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 60))
+    let inPopover = Widthless()
+    content.view.addSubview(constrained: inPopover)
+    NSLayoutConstraint.activate([
+      inPopover.leadingAnchor.constraint(equalTo: content.view.leadingAnchor),
+      inPopover.topAnchor.constraint(equalTo: content.view.topAnchor),
+      inPopover.heightAnchor.constraint(equalToConstant: 20),
+    ])
+    inPopover.setAccessibilityIdentifier("clair.inPopover")
+    let popover = NSPopover()
+    popover.behavior = .applicationDefined
+    popover.animates = false
+    popover.contentViewController = content
+    popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
+    defer { popover.close() }
+    let panel = Self.window(holding: Widthless(), sound: false)
+    panel.contentView?.subviews.first?.setAccessibilityIdentifier("clair.inPanel")
+    window.addChildWindow(panel, ordered: .above)
+    defer { window.removeChildWindow(panel) }
+    RunLoop.main.run(until: .now + 0.2)
+    content.view.layoutSubtreeIfNeeded()
+    #expect(window.childWindows?.contains { $0 === content.view.window } == true)
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.check()
+    #expect(reports.contains { $0.contains("Widthless (clair.inPopover) has an ambiguous layout") }, "\(reports)")
+    #expect(reports.contains { $0.contains("Widthless (clair.inPanel) has an ambiguous layout") }, "\(reports)")
+  }
+
   @Test func passesASoundLayout() {
     let window = Self.window(holding: Widthless(), sound: true)
     window.orderFront(nil)

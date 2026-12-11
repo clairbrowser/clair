@@ -204,6 +204,8 @@ final class TabSwitcher {
   // MARK: The panel
 
   /// Shows, updates or hides the panel as the state says, with no animation.
+  /// The panel is as big as its cards (adopt-idiomatic-appkit-window D6),
+  /// centred on the window and kept on its screen.
   private func render() {
     panelModel.selection = state.selection
     guard state.isPanelShown, let window = host?.switcherWindow else {
@@ -211,8 +213,8 @@ final class TabSwitcher {
       return
     }
     let visible = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
-    panel.setFrame(
-      SwitcherLayout.panelFrame(cards: panelModel.cards.count, window: window.frame, visible: visible), display: false)
+    let size = panel.content.panelSize()
+    panel.setFrame(SwitcherLayout.panelFrame(size: size, window: window.frame, visible: visible), display: false)
     if panel.parent == nil {
       window.addChildWindow(panel, ordered: .above)
     }
@@ -247,15 +249,11 @@ final class TabSwitcher {
     }
   }
 
-  /// A click at `point` in the panel, from its bottom left: chooses the card
-  /// under it. Returns whether one was.
+  /// A click at `point` in the panel's window: chooses the card under it.
+  /// Returns whether one was.
   @discardableResult
   func click(at point: CGPoint) -> Bool {
-    let height = panel.frame.height
-    let fromTop = CGPoint(x: point.x, y: height - point.y)
-    guard state.isPanelShown, let index = SwitcherLayout.card(at: fromTop, cards: panelModel.cards.count) else {
-      return false
-    }
+    guard state.isPanelShown, let index = panel.content.card(at: point) else { return false }
     choose(card: index)
     return true
   }
@@ -275,10 +273,11 @@ final class TabSwitcherPanelModel {
 /// browser window, showing the cards (D3). It never becomes key, so the
 /// window keeps its keys.
 final class TabSwitcherPanel: NSPanel {
+  let content: TabSwitcherContentView
+
   init(model: TabSwitcherPanelModel) {
-    super.init(
-      contentRect: CGRect(origin: .zero, size: SwitcherLayout.panelSize(cards: 2)),
-      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+    content = TabSwitcherContentView(model: model)
+    super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     isReleasedWhenClosed = false
     isOpaque = false
     backgroundColor = .clear
@@ -286,7 +285,7 @@ final class TabSwitcherPanel: NSPanel {
     animationBehavior = .none
     hidesOnDeactivate = false
     collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
-    contentView = TabSwitcherContentView(model: model)
+    contentView = content
   }
 
   override var canBecomeKey: Bool { false }
@@ -295,14 +294,17 @@ final class TabSwitcherPanel: NSPanel {
 
 /// The cards in one row, left to right, the selected one highlighted in the
 /// accent colour, as in Arc (`tab-switcher` "Switcher panel", "Cards"), on
-/// the panel's rounded background (migrate-window-to-appkit D15). It shows
-/// `TabSwitcherPanelModel` as it changes, and stays in the panel, so it keeps
-/// following it. Clicks are the switcher's mouse monitor's, not the cards'.
+/// the panel's rounded background: a stack of the cards, each as big as its
+/// preview and label, and the panel as big as the stack
+/// (adopt-idiomatic-appkit-window D6). It reads `TabSwitcherPanelModel` as it
+/// updates its constraints, and stays in the panel, so it keeps following
+/// it; the cards are kept from one update to the next. Clicks are the
+/// switcher's mouse monitor's, not the cards'.
 final class TabSwitcherContentView: ElementView {
   private let model: TabSwitcherPanelModel
   private let background = CALayer()
+  private let stack = NSStackView()
   private(set) var cardViews: [TabSwitcherCardView] = []
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
 
   init(model: TabSwitcherPanelModel) {
     self.model = model
@@ -312,22 +314,41 @@ final class TabSwitcherContentView: ElementView {
     background.cornerCurve = .continuous
     background.borderWidth = 0.5
     layer?.addSublayer(background)
+    stack.orientation = .horizontal
+    stack.alignment = .top
+    stack.distribution = .fill
+    stack.spacing = 0
+    stack.edgeInsets = SwitcherLayout.cardInsets
+    addSubview(constrained: stack)
+    // The panel is the stack's width and Arc's height. The stack is centred
+    // in it rather than pinned to both sides: the cards' widths are half
+    // points, which a window on a 1x display rounds.
+    NSLayoutConstraint.activate([
+      stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+      stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+      stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+      heightAnchor.constraint(equalToConstant: SwitcherLayout.height),
+    ])
     updateColors()
   }
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
+  /// The panel's size for the model's cards: theirs and their insets, which
+  /// the window takes.
+  func panelSize() -> NSSize {
+    layoutSubtreeIfNeeded()
+    return fittingSize
   }
 
-  /// The cards as the model has them, each kept from one update to the next.
-  func update() {
+  /// The cards as the model has them, each kept from one update to the next,
+  /// and each card's content: what the stack holds changes here, not in a
+  /// layout pass (D5, as built).
+  override func updateConstraints() {
     let cards = model.cards
     let selection = model.selection
     let previews = model.previews
     while cardViews.count < cards.count {
       let view = TabSwitcherCardView()
-      addSubview(view)
+      stack.addArrangedSubview(view)
       cardViews.append(view)
     }
     while cardViews.count > cards.count {
@@ -336,7 +357,13 @@ final class TabSwitcherContentView: ElementView {
     for (index, card) in cards.enumerated() {
       cardViews[index].show(card, previews: card.paneIDs.map { previews[$0] }, isSelected: index == selection)
     }
-    needsLayout = true
+    super.updateConstraints()
+  }
+
+  /// The card at `point`, in the panel's window, or nil.
+  func card(at point: CGPoint) -> Int? {
+    layoutSubtreeIfNeeded()
+    return cardViews.firstIndex { $0.frame.contains($0.superview?.convert(point, from: nil) ?? point) }
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -354,41 +381,28 @@ final class TabSwitcherContentView: ElementView {
     }
   }
 
-  /// The panel's shape in the view: its size, in the middle of the window,
-  /// which is on whole points, on the window's pixels.
-  private(set) var contentFrame = CGRect.zero
-
+  /// The panel's shape is a layer in the view's bounds, which the window
+  /// takes.
   override func layout() {
     super.layout()
-    // Each view goes on the window's nearest pixel from where it was laid
-    // out, not from where the view around it was drawn
-    // (migrate-sidebar-to-appkit D19, migrate-window-to-appkit D15): the
-    // cards and what's in them are laid out from the panel's unrounded
-    // corner.
-    let size = SwitcherLayout.panelSize(cards: cardViews.count)
-    let origin = CGPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2)
-    contentFrame = onPixels(CGRect(origin: origin, size: size))
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    background.frame = contentFrame
+    background.frame = bounds
     CATransaction.commit()
-    for (index, view) in cardViews.enumerated() {
-      view.place(at: SwitcherLayout.cardFrame(index).offsetBy(dx: origin.x, dy: origin.y))
-    }
     // A transparent window keeps the shadow of the shape it last had.
     window?.invalidateShadow()
-  }
-
-  /// The panel's shape, not the window's room around it.
-  override func accessibilityFrame() -> NSRect {
-    guard let window else { return .zero }
-    return window.convertToScreen(convert(contentFrame, to: nil))
   }
 }
 
 /// One card: its page's preview, or a split's two side by side, over its
 /// favicons and title, highlighted while selected. VoiceOver reads it as one
 /// button, selected or not, whose favicons aren't elements of their own.
+///
+/// The preview at the top, 12 pt in, and under it the favicons and the title
+/// in a row, centred in the room below the preview and cut short to it, the
+/// title first; the card is as big as that (adopt-idiomatic-appkit-window
+/// D6). The favicons are page icons, which still set their own subviews'
+/// frames, placed by constraints (D7).
 final class TabSwitcherCardView: ElementView {
   /// The title's font: one weight for every card, so the selection doesn't
   /// shift the text; only its colour marks it.
@@ -401,8 +415,11 @@ final class TabSwitcherCardView: ElementView {
   private let highlight = CALayer()
   let preview = SwitcherPreviewView()
   private let border = BorderView()
+  /// The favicons and the title.
+  private let label = NSStackView()
   private(set) var icons: [PageIconView] = []
-  let title = TextLabel(font: TabSwitcherCardView.titleFont, color: .secondaryLabelColor)
+  let title = NSTextField.label(
+    font: TabSwitcherCardView.titleFont, color: .secondaryLabelColor, isElement: false, takesClicks: false)
   private(set) var isSelected = false
 
   init() {
@@ -412,10 +429,31 @@ final class TabSwitcherCardView: ElementView {
     highlight.cornerCurve = .continuous
     highlight.isHidden = true
     layer?.addSublayer(highlight)
-    addSubview(preview)
-    addSubview(border)
-    title.setAccessibilityElement(false)
-    addSubview(title)
+    label.orientation = .horizontal
+    label.alignment = .centerY
+    label.distribution = .fill
+    label.spacing = Self.labelSpacing
+    label.addArrangedSubview(title)
+    label.hugsItsViewsAcross()
+    label.holds(title)
+    for view in [preview, border, label] as [NSView] { addSubview(constrained: view) }
+    let inset = SwitcherLayout.highlightInset
+    let room = SwitcherLayout.labelHeight
+    NSLayoutConstraint.activate([
+      preview.topAnchor.constraint(equalTo: topAnchor, constant: inset),
+      preview.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+      preview.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+      preview.widthAnchor.constraint(equalToConstant: SwitcherLayout.previewSize.width),
+      preview.heightAnchor.constraint(equalToConstant: SwitcherLayout.previewSize.height),
+      border.leadingAnchor.constraint(equalTo: preview.leadingAnchor),
+      border.trailingAnchor.constraint(equalTo: preview.trailingAnchor),
+      border.topAnchor.constraint(equalTo: preview.topAnchor),
+      border.bottomAnchor.constraint(equalTo: preview.bottomAnchor),
+      label.centerXAnchor.constraint(equalTo: centerXAnchor),
+      label.leadingAnchor.constraint(greaterThanOrEqualTo: preview.leadingAnchor),
+      label.centerYAnchor.constraint(equalTo: preview.bottomAnchor, constant: room / 2),
+      bottomAnchor.constraint(equalTo: preview.bottomAnchor, constant: room + inset),
+    ])
     updateColors()
   }
 
@@ -433,7 +471,13 @@ final class TabSwitcherCardView: ElementView {
     while icons.count < card.favicons.count {
       let icon = PageIconView()
       icon.faviconSize = SwitcherLayout.faviconSize
-      addSubview(icon)
+      icon.translatesAutoresizingMaskIntoConstraints = false
+      NSLayoutConstraint.activate([
+        icon.widthAnchor.constraint(equalToConstant: SwitcherLayout.faviconSize),
+        icon.heightAnchor.constraint(equalToConstant: SwitcherLayout.faviconSize),
+      ])
+      label.insertArrangedSubview(icon, at: icons.count)
+      label.holds(icon)
       icons.append(icon)
     }
     while icons.count > card.favicons.count {
@@ -442,9 +486,8 @@ final class TabSwitcherCardView: ElementView {
     for (icon, favicon) in zip(icons, card.favicons) {
       icon.icon = Self.icon(favicon, size: SwitcherLayout.faviconSize)
     }
-    title.stringValue = card.title
+    if title.stringValue != card.title { title.stringValue = card.title }
     title.isHidden = card.title.isEmpty
-    needsLayout = true
   }
 
   /// A favicon, or the globe that stands for a page without one, drawn at
@@ -469,91 +512,26 @@ final class TabSwitcherCardView: ElementView {
     }
   }
 
-  /// Where the card was laid out, from its frame's corner: what it holds is
-  /// put on whole pixels from there.
-  private var layoutOffset = CGPoint.zero
-
-  /// Gives the card `frame` on the window's pixels, and lays it out from
-  /// `frame`.
-  func place(at frame: CGRect) {
-    self.frame = superview?.onPixels(frame) ?? frame
-    layoutOffset = CGPoint(x: frame.minX - self.frame.minX, y: frame.minY - self.frame.minY)
-    needsLayout = true
-  }
-
+  /// The highlight is a layer in the card's bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     highlight.frame = bounds
     CATransaction.commit()
-    let inset = SwitcherLayout.highlightInset
-    let size = SwitcherLayout.previewSize
-    let offset = layoutOffset
-    preview.place(at: CGRect(x: inset + offset.x, y: inset + offset.y, width: size.width, height: size.height))
-    border.frame = preview.frame
-    // The favicons and the title, 6 pt apart, in the middle of the room
-    // under the preview, the title truncated to what's left. The title's own
-    // width is unrounded: a quarter point less cuts a letter more
-    // (migrate-window-to-appkit D15).
-    let room = CGRect(
-      x: inset + offset.x, y: inset + size.height + offset.y, width: size.width,
-      height: SwitcherLayout.highlightHeight - size.height - 2 * inset)
-    let iconSizes = icons.map(Self.size(of:))
-    let iconsWidth = iconSizes.map(\.width).reduce(0, +) + CGFloat(max(icons.count - 1, 0)) * Self.labelSpacing
-    let spacing = icons.isEmpty || title.isHidden ? 0 : Self.labelSpacing
-    let fullWidth = title.attributedStringValue.size().width
-    let titleWidth = title.isHidden ? 0 : min(fullWidth, max(0, room.width - iconsWidth - spacing))
-    let titleHeight = title.isHidden ? 0 : title.intrinsicContentSize.height
-    let height = max(iconSizes.map(\.height).max() ?? 0, titleHeight)
-    let top = room.minY + (room.height - height) / 2
-    let start = room.minX + (room.width - iconsWidth - spacing - titleWidth) / 2
-    titleBounds =
-      title.isHidden
-      ? nil
-      : CGRect(x: start + iconsWidth + spacing, y: top + (height - titleHeight) / 2, width: titleWidth, height: titleHeight)
-    var x = start
-    for (icon, iconSize) in zip(icons, iconSizes) {
-      icon.frame = onPixels(
-        CGRect(x: x, y: top + (height - iconSize.height) / 2, width: iconSize.width, height: iconSize.height))
-      x += iconSize.width + Self.labelSpacing
-    }
-    if !title.isHidden {
-      let frame = onPixels(
-        CGRect(
-          x: start + iconsWidth + spacing, y: top + (height - titleHeight) / 2, width: titleWidth, height: titleHeight))
-      // On its pixels, as wide as its whole text, or as the room it's cut
-      // to, unrounded: a quarter point less can cut a letter more.
-      title.frame = CGRect(
-        origin: frame.origin,
-        size: CGSize(
-          width: titleWidth < fullWidth ? titleWidth : title.intrinsicContentSize.width, height: titleHeight))
-    }
   }
 
-  /// What the card draws, for VoiceOver and the runtime tests: the preview
-  /// and the favicons where they're drawn, the title where it was laid out,
-  /// before it's put on whole pixels, and the highlight while selected.
+  /// What the card draws, for VoiceOver and the runtime tests: the preview,
+  /// the favicons and the title's text, and the highlight while selected.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
     var drawn = preview.frame
-    for icon in icons { drawn = drawn.union(icon.frame) }
-    if let title = titleBounds { drawn = drawn.union(title) }
+    for icon in icons { drawn = drawn.union(convert(icon.frame, from: label)) }
+    if !title.isHidden {
+      drawn = drawn.union(convert(title.alignmentRect(forFrame: title.frame), from: label))
+    }
     if isSelected { drawn = drawn.union(bounds) }
     return window.convertToScreen(convert(drawn, to: nil))
-  }
-
-  /// The title's room in the label, as laid out.
-  private var titleBounds: CGRect?
-
-  /// An icon's size in the label: a favicon's, or the globe symbol's own at
-  /// its size.
-  private static func size(of icon: PageIconView) -> CGSize {
-    switch icon.icon {
-    case .globe: icon.contentSize
-    case .favicon, .spinner, .incognito, nil:
-      CGSize(width: SwitcherLayout.faviconSize, height: SwitcherLayout.faviconSize)
-    }
   }
 
   /// The preview's 0.5 pt edge, over the pages.
@@ -589,18 +567,47 @@ final class TabSwitcherCardView: ElementView {
 /// clipped to the preview's rounded corners. A page shows from its top,
 /// filling its width; one with no preview yet shows its favicon in the
 /// middle.
+///
+/// The pages are a row centred on the preview, which it may overflow, each
+/// as wide as `pageFrames`' rule makes it for the previews' shapes: a rule
+/// no container has, so `layout()` sets the widths' constants from it before
+/// the pages are laid out, as a grid's count is (adopt-idiomatic-appkit-window
+/// D6, rule 1).
 final class SwitcherPreviewView: NSView {
   /// Between a split's two pages.
   static let gap: CGFloat = 1
 
+  /// The pages shown: one, or a split's two.
   private(set) var pages: [Page] = []
+  /// Two pages, the second hidden for a single page, each made once.
+  private let slots: [Page]
+  private let widths: [NSLayoutConstraint]
+  private let between: NSLayoutConstraint
 
   override init(frame: NSRect) {
+    let row = NSLayoutGuide()
+    let slots = [Page(), Page()]
+    self.slots = slots
+    widths = slots.map { $0.widthAnchor.constraint(equalToConstant: 0) }
+    between = slots[1].leadingAnchor.constraint(equalTo: slots[0].trailingAnchor)
     super.init(frame: frame)
     wantsLayer = true
     layer?.masksToBounds = true
     layer?.cornerRadius = SwitcherLayout.previewRadius
     layer?.cornerCurve = .continuous
+    addLayoutGuide(row)
+    for page in slots {
+      addSubview(constrained: page)
+      NSLayoutConstraint.activate([
+        page.topAnchor.constraint(equalTo: topAnchor), page.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
+    }
+    NSLayoutConstraint.activate(
+      widths + [
+        row.centerXAnchor.constraint(equalTo: centerXAnchor),
+        slots[0].leadingAnchor.constraint(equalTo: row.leadingAnchor), between,
+        slots[1].trailingAnchor.constraint(equalTo: row.trailingAnchor),
+      ])
     updateColors()
   }
 
@@ -612,16 +619,13 @@ final class SwitcherPreviewView: NSView {
 
   /// The pages' previews, nil where none has come, and their favicons.
   func show(_ previews: [NSImage?], favicons: [NSImage?]) {
-    while pages.count < previews.count {
-      let page = Page()
-      addSubview(page)
-      pages.append(page)
-    }
-    while pages.count > previews.count {
-      pages.removeLast().removeFromSuperview()
-    }
-    for (index, page) in pages.enumerated() {
-      page.show(previews[index], favicon: favicons.indices.contains(index) ? favicons[index] : nil)
+    pages = Array(slots.prefix(max(1, min(previews.count, slots.count))))
+    for (index, page) in slots.enumerated() {
+      page.isHidden = index >= pages.count
+      guard index < pages.count else { continue }
+      page.show(
+        previews.indices.contains(index) ? previews[index] : nil,
+        favicon: favicons.indices.contains(index) ? favicons[index] : nil)
     }
     needsLayout = true
   }
@@ -637,23 +641,17 @@ final class SwitcherPreviewView: NSView {
     }
   }
 
-  /// Where the preview was laid out, from its frame's corner.
-  private var layoutOffset = CGPoint.zero
-
-  /// Gives the preview `frame` on the window's pixels, and lays its pages out
-  /// from `frame`, as the card lays out what it holds.
-  func place(at frame: CGRect) {
-    self.frame = superview?.onPixels(frame) ?? frame
-    layoutOffset = CGPoint(x: frame.minX - self.frame.minX, y: frame.minY - self.frame.minY)
-    needsLayout = true
-  }
-
+  /// The pages' widths for the previews they show, and the gap between two,
+  /// before the pages are laid out.
   override func layout() {
-    super.layout()
-    let laidOut = CGRect(origin: layoutOffset, size: bounds.size)
-    for (page, frame) in zip(pages, Self.pageFrames(aspects: pages.map(\.aspect), in: laidOut)) {
-      page.frame = onPixels(frame)
+    let frames = Self.pageFrames(aspects: pages.map(\.aspect), in: bounds)
+    for (index, width) in widths.enumerated() {
+      let wanted = frames.indices.contains(index) ? frames[index].width : 0
+      if width.constant != wanted { width.constant = wanted }
     }
+    let gap = pages.count > 1 ? Self.gap : 0
+    if between.constant != gap { between.constant = gap }
+    super.layout()
   }
 
   /// The pages' frames (migrate-window-to-appkit D15): the page that needs
@@ -695,6 +693,7 @@ final class SwitcherPreviewView: NSView {
     /// The globe, for a page without a favicon.
     let icon = PageIconView()
     private(set) var preview: NSImage?
+    private var shownFavicon: NSImage?
 
     override init(frame: NSRect) {
       super.init(frame: frame)
@@ -708,7 +707,13 @@ final class SwitcherPreviewView: NSView {
         layer?.addSublayer(shape)
       }
       icon.faviconSize = TabSwitcherCardView.placeholderIconSize
-      addSubview(icon)
+      // A page icon still sets its own subviews' frames: placed by
+      // constraints over the page (adopt-idiomatic-appkit-window D7).
+      addSubview(constrained: icon)
+      NSLayoutConstraint.activate([
+        icon.leadingAnchor.constraint(equalTo: leadingAnchor), icon.trailingAnchor.constraint(equalTo: trailingAnchor),
+        icon.topAnchor.constraint(equalTo: topAnchor), icon.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
       updateColors()
     }
 
@@ -721,7 +726,9 @@ final class SwitcherPreviewView: NSView {
     /// Shows `preview`, or, while it's nil, `favicon` in the middle, or the
     /// globe without one.
     func show(_ preview: NSImage?, favicon: NSImage?) {
+      if preview !== self.preview || favicon !== shownFavicon { needsLayout = true }
       self.preview = preview
+      shownFavicon = favicon
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       image.contents = preview
@@ -731,7 +738,6 @@ final class SwitcherPreviewView: NSView {
       CATransaction.commit()
       icon.isHidden = preview != nil || favicon != nil
       icon.icon = .globe(size: TabSwitcherCardView.placeholderIconSize * PageIconView.pinGlobeShare)
-      needsLayout = true
     }
 
     /// Whether the favicon shows in the middle, for a page with no preview.
@@ -758,6 +764,7 @@ final class SwitcherPreviewView: NSView {
       return preview.size.height > 0 ? preview.size.width / preview.size.height : nil
     }
 
+    /// The preview and the favicon are layers in the page's own bounds.
     override func layout() {
       super.layout()
       CATransaction.begin()
@@ -766,11 +773,10 @@ final class SwitcherPreviewView: NSView {
       let height = aspect.map { max(bounds.height, bounds.width / $0) } ?? bounds.height
       image.frame = CGRect(x: 0, y: 0, width: bounds.width, height: height)
       let size = TabSwitcherCardView.placeholderIconSize
-      favicon.frame = onPixels(
-        CGRect(x: bounds.midX - size / 2, y: bounds.midY - size / 2, width: size, height: size))
+      favicon.frame = backingAlignedRect(
+        CGRect(x: bounds.midX - size / 2, y: bounds.midY - size / 2, width: size, height: size),
+        options: .alignAllEdgesNearest)
       CATransaction.commit()
-      icon.frame = bounds
     }
   }
 }
-

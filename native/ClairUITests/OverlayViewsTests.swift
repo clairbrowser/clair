@@ -308,7 +308,7 @@ struct NoticePopupViewTests {
     let shared = laidOut(
       Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
     #expect(abs(shared.width - (13 + text.width + 13 + 31 + 8)) <= 1, "\(shared)")
-    let key = KeyCapView.size(for: "esc")
+    let key = KeyCapView(key: "esc").intrinsicContentSize
     let words = TextSize.of("Press", font: NoticeBubbleView.Metrics.font)
     let keyed = laidOut(Notice(text: "Press |esc|", identifier: "x"))
     #expect(abs(keyed.width - (13 + words.width + 4 + key.width + 13)) <= 1, "\(keyed)")

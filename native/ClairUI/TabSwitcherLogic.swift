@@ -128,9 +128,10 @@ struct SwitcherState: Equatable {
   }
 }
 
-/// The switcher panel's layout, from Arc's measurements
-/// (add-tab-switcher-and-tabs-menu D3, `arc-reference/`), in points, from the
-/// panel's top left.
+/// The switcher panel's sizes, from Arc's measurements
+/// (add-tab-switcher-and-tabs-menu D3, `arc-reference/`), in points. The
+/// panel lays its cards out by them (adopt-idiomatic-appkit-window D6), and
+/// is as big as its cards.
 enum SwitcherLayout {
   /// A card's preview of its page, 3:2.
   static let previewSize = CGSize(width: 157.5, height: 105)
@@ -138,11 +139,20 @@ enum SwitcherLayout {
   static let padding: CGFloat = 27
   /// Between two previews.
   static let gap: CGFloat = 24
-  /// The selection's highlight around a preview and its label.
+  /// The selection's highlight around a preview and its label: the card,
+  /// 12 pt around the preview, which makes the gap between two previews.
   static let highlightInset: CGFloat = 12
   static let highlightHeight: CGFloat = 157.5
+  /// The room below the preview for the favicons and the title.
+  static var labelHeight: CGFloat { highlightHeight - previewSize.height - 2 * highlightInset }
   static let highlightRadius: CGFloat = 12
   static let height: CGFloat = 189
+  /// Around the row of cards, in the panel: the padding less the highlight's
+  /// inset, above them and at each side.
+  static var cardInsets: NSEdgeInsets {
+    let side = padding - highlightInset
+    return NSEdgeInsets(top: side, left: side, bottom: 0, right: side)
+  }
   static let cornerRadius: CGFloat = 22
   static let previewRadius: CGFloat = 5
   static let faviconSize: CGFloat = 16
@@ -153,35 +163,14 @@ enum SwitcherLayout {
       ? .windowBackgroundColor : NSColor(srgbRed: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF2 / 255, alpha: 1)
   }
 
-  /// From one card to the next.
-  static var pitch: CGFloat { previewSize.width + gap }
-
-  static func panelSize(cards: Int) -> CGSize {
-    let count = CGFloat(max(cards, 1))
-    return CGSize(width: 2 * padding + count * previewSize.width + (count - 1) * gap, height: height)
-  }
-
-  /// The highlight of card `index`, which a click lands on.
-  static func cardFrame(_ index: Int) -> CGRect {
-    CGRect(
-      x: padding - highlightInset + CGFloat(index) * pitch, y: padding - highlightInset,
-      width: pitch, height: highlightHeight)
-  }
-
-  /// The card under `point`, from the panel's top left, or nil.
-  static func card(at point: CGPoint, cards: Int) -> Int? {
-    (0..<cards).first { cardFrame($0).contains(point) }
-  }
-
   /// How close the panel comes to the screen's left and right edges, as in
   /// Arc, which moves a panel that would come closer.
   static let screenMargin: CGFloat = 40
 
-  /// The panel's frame on screen: centred on `window`, then moved inside
-  /// `visible`, the screen's visible frame, `screenMargin` from its left and
-  /// right edges; its leading edge first when it's wider.
-  static func panelFrame(cards: Int, window: CGRect, visible: CGRect) -> CGRect {
-    let size = panelSize(cards: cards)
+  /// The panel's frame on screen, at `size`: centred on `window`, then moved
+  /// inside `visible`, the screen's visible frame, `screenMargin` from its
+  /// left and right edges; its leading edge first when it's wider.
+  static func panelFrame(size: CGSize, window: CGRect, visible: CGRect) -> CGRect {
     var frame = CGRect(
       x: window.midX - size.width / 2, y: window.midY - size.height / 2, width: size.width, height: size.height)
     frame.origin.x = max(
