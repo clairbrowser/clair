@@ -447,6 +447,8 @@ Phase 1 builds these, and every phase after runs them.
 
 **As built (phase 8): the layout check covers panels and popovers.** `LayoutCheck` walks the child windows of each window it watches, and a popover's window is a child window of the window it hangs from (measured), as the tab switcher's panel and the tooltip's window are: a unit test reports an ambiguous view in a popover's content and in a child panel.
 
+**As built (phase 9): the system's private views are left out.** While an input method was chosen in the command bar (task 9.10), the check reported `NSRemoteView`, the remote view that shows the input source's indicator in a child window of the browser window, as ambiguous. A view whose class is in one of the system's private frameworks is AppKit's to lay out, like a private `_NS…` view, and the check leaves it out with what it holds (`LayoutCheck.isPrivateSystemView`); a unit test makes one.
+
 ### D13. Phases, and who does them
 
 One lead agent runs the change and writes no implementation. For each phase, in order, it starts one sub-agent (the `Agent` tool, model `opus`, effort `high`), hands it that phase only, verifies its work, merges its pull request, and only then starts the next.
