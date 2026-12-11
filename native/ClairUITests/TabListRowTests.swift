@@ -205,7 +205,7 @@ struct TabListRowLayoutTests {
 
   /// The speaker's coming and going, while it's under way, ends where the
   /// last change says, and a cell reused meanwhile shows its row at once.
-  @Test func theSpeakerEndsWhereTheLastChangeSays() {
+  @Test func theSpeakerEndsWhereTheLastChangeSays() throws {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
@@ -220,8 +220,15 @@ struct TabListRowLayoutTests {
     let quiet = FakeTab(id: 1, title: "Song")
     show(quiet)
     show(quiet.with(isAudible: true))
-    #expect(cell.showsSpeaker && view("clair.tabSpeaker", in: cell) != nil)
+    let speaker = try #require(view("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
+    #expect(cell.showsSpeaker && speaker.isAccessibilityElement())
     show(quiet)
+    // Going, it acts no more at once: clicks pass through it, VoiceOver
+    // doesn't list it or press it.
+    #expect(!speaker.isHidden, "The speaker is gone before it fades")
+    let middle = speaker.convert(NSPoint(x: speaker.bounds.midX, y: speaker.bounds.midY), to: speaker.superview)
+    #expect(speaker.hitTest(middle) == nil)
+    #expect(!speaker.isAccessibilityElement() && !speaker.accessibilityPerformPress())
     #expect(run(within: 2) { view("clair.tabSpeaker", in: cell) == nil })
     #expect(cell.speakerRoom == TabCell.roomWithoutSpeaker)
     // Shown again before it's gone: it stays.
@@ -236,6 +243,51 @@ struct TabListRowLayoutTests {
     show(FakeTab(id: 2, title: "Quiet"), id: "b")
     #expect(!cell.showsSpeaker && view("clair.tabSpeaker", in: cell) == nil)
     #expect(cell.speakerRoom == TabCell.roomWithoutSpeaker)
+  }
+
+  /// Clear stops acting as it starts to fade out, at its full opacity: not
+  /// disabled, which would halve it first.
+  @Test func clearFadesOutWhole() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 17), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let divider = TodayDividerView()
+    divider.frame = NSRect(x: 0, y: 0, width: 228, height: 17)
+    window.contentView = divider
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    divider.setShowsClear(true, animated: false)
+    divider.layoutSubtreeIfNeeded()
+    let clear = try #require(view("clair.clearToday", in: divider) as? ClearButtonView)
+    #expect(clear.isAccessibilityElement() && clear.alphaValue == 1)
+    divider.setShowsClear(false, animated: true)
+    // Still enabled, so `IconButton` doesn't dim it to half while it fades
+    // from whole to nothing.
+    #expect(clear.isEnabled, "Clear dims before it fades")
+    #expect(!clear.isAccessibilityElement() && !clear.accessibilityPerformPress())
+    #expect(run(within: 2) { clear.isHidden })
+    // Back at once: it acts and shows whole.
+    divider.setShowsClear(true, animated: false)
+    #expect(!clear.isHidden && clear.alphaValue == 1 && clear.isAccessibilityElement())
+  }
+
+  /// A closed pinned split's chips have no tab to read: a renamed page's new
+  /// title reaches the row's VoiceOver label.
+  @Test func aClosedSplitsLabelFollowsItsTitles() {
+    let cell = SplitCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    func show(_ titles: [String]) {
+      cell.show(
+        .split(
+          SplitCell.Content(
+            pages: titles.map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
+            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })),
+        id: "split", indent: 0)
+      cell.layoutSubtreeIfNeeded()
+    }
+    show(["Mail", "Docs"])
+    #expect(cell.box.accessibilityLabel() == "Mail, Docs")
+    show(["Inbox", "Docs"])
+    #expect(cell.box.accessibilityLabel() == "Inbox, Docs")
   }
 
   /// Under Reduce Motion, the speaker comes at once.

@@ -137,7 +137,11 @@ final class SplitCell: TabListCell {
     guard case .split(let content) = content else { return }
     let previous = self.content
     self.content = content
-    if !isSameRow || previous?.pages.map(\.state).elementsEqual(content.pages.map(\.state), by: ===) != true {
+    // Another row's, other tabs to read, or, for a page without a tab to
+    // read (a closed pin's), another title: the joined label is read again.
+    if !isSameRow || previous?.pages.map(\.state).elementsEqual(content.pages.map(\.state), by: ===) != true
+      || previous?.pages.map(\.title) != content.pages.map(\.title)
+    {
       box.needsLayout = true
     }
     makeChips(content.pages.count)

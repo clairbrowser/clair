@@ -52,7 +52,10 @@ struct TabListPerformanceTests {
     var scrollTimes: [Double] = []
     let views = LayoutCounter(NSView.self)
     defer { views.remove() }
-    for _ in 0..<(ProcessInfo.processInfo.environment["CLAIR_PERF_PASSES"].flatMap(Int.init) ?? 3) {
+    // Three passes, or as many as `CLAIR_PERF_PASSES` says, for a profile.
+    let passes = ProcessInfo.processInfo.environment["CLAIR_PERF_PASSES"].map { Int($0) ?? 0 } ?? 3
+    try #require(passes > 0, "CLAIR_PERF_PASSES isn't a positive count")
+    for _ in 0..<passes {
       scroll.contentView.scroll(to: .zero)
       scroll.reflectScrolledClipView(scroll.contentView)
       turn()
@@ -68,7 +71,7 @@ struct TabListPerformanceTests {
       }
       scrollTimes.append(Date.now.timeIntervalSince(start))
     }
-    let scrollLayouts = views.total / 3
+    let scrollLayouts = views.total / passes
 
     // Ten pages loading for three seconds, at the top of the list: each
     // changes its title and its loading state every 50 ms, as a page's
@@ -92,10 +95,11 @@ struct TabListPerformanceTests {
       while Date.now < next { turn() }
     }
     let elapsed = Date.now.timeIntervalSince(start)
+    let scrolls = scrollTimes.map { String(format: "%.3f s", $0) }.joined(separator: ", ")
     print(
-      String(
-        format: "TAB LIST PERFORMANCE: scroll %.3f s, %.3f s, %.3f s (%d view layouts a pass); loading: %.0f view layouts/s, %.0f row layouts/s, %d updates",
-        scrollTimes[0], scrollTimes[1], scrollTimes[2], scrollLayouts, Double(views.total) / elapsed,
-        Double(rows.total) / elapsed, step))
+      "TAB LIST PERFORMANCE: scroll \(scrolls) (\(scrollLayouts) view layouts a pass); loading: "
+        + String(
+          format: "%.0f view layouts/s, %.0f row layouts/s, %d updates", Double(views.total) / elapsed,
+          Double(rows.total) / elapsed, step))
   }
 }

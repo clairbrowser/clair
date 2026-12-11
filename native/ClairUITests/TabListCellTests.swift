@@ -74,7 +74,7 @@ struct TabListCellTests {
     let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
     // Between the favicon and the title: 4.5 pt from the favicon, 5.5 pt to
     // the title.
-    #expect(frame(of: speaker, in: cell).minX == 31.5)
+    #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
     #expect(speaker.help == "Mute this tab")
     #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 63)
     // A row shown for another tab is there at once.
@@ -233,8 +233,11 @@ struct TabListCellTests {
     let cell = cell(SplitCell.self, .split(content))
     #expect(cell.box.accessibilityLabel() == "A, B")
     let chips = try (0...1).map { try #require(element("clair.splitChip.\($0)", in: cell)) }
-    #expect(chips.map { frame(of: $0, in: cell).minX } == [4, 107.5])
-    #expect(chips.map { frame(of: $0, in: cell).width } == [100.5, 100.5])
+    // Half the room each, on whole pixels: a point apart at 1x.
+    let chipFrames = chips.map { frame(of: $0, in: cell) }
+    #expect(chipFrames[0].minX == 4 && nearly(chipFrames[1].minX, 107.5, in: cell))
+    #expect(chipFrames.allSatisfy { nearly($0.width, 100.5, in: cell) })
+    #expect(nearly(chipFrames[1].minX - chipFrames[0].maxX, Metrics.Split.chipGap, in: cell))
     #expect(chips.map { $0.accessibilityLabel() } == ["A", "B"])
     // Each chip has its own menu and middle click; the row around them has
     // the sidebar's.

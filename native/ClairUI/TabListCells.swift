@@ -414,6 +414,8 @@ final class TabCell: TabListTitleCell {
     speakerChange += 1
     let change = speakerChange
     let room = shows ? Self.roomWithSpeaker : Self.roomWithoutSpeaker
+    // Going, it acts no more at once: no click, no VoiceOver, no keyboard.
+    speaker.isActive = shows
     guard animated else {
       titleStart.constant = room
       speaker.alphaValue = 1
@@ -462,10 +464,28 @@ final class TabCell: TabListTitleCell {
   }
 }
 
+/// An icon button that fades in and out, and doesn't act while it goes or
+/// is gone: clicks pass through it, VoiceOver doesn't list it, the keyboard
+/// skips it. It isn't disabled, which would halve it as it fades.
+class FadingIconButton: IconButton {
+  /// Whether it acts.
+  var isActive = true {
+    didSet { ignoresClicks = !isActive }
+  }
+
+  override var acceptsFirstResponder: Bool { isActive && super.acceptsFirstResponder }
+  override func isAccessibilityElement() -> Bool { isActive }
+  override func accessibilityPerformPress() -> Bool { isActive && super.accessibilityPerformPress() }
+
+  override func performClick(_ sender: Any?) {
+    if isActive { super.performClick(sender) }
+  }
+}
+
 /// The tab's speaker, as in Arc: the outline speaker with three waves, or
 /// crossed out while muted, 17.5 pt wide in mid-grey on a 26 pt button with a
 /// hover background. SF Symbols animates the change.
-final class SpeakerButtonView: IconButton {
+final class SpeakerButtonView: FadingIconButton {
   private let symbolView = NSImageView()
   private var isMuted: Bool?
 
@@ -530,8 +550,16 @@ final class PeekBadgeView: ElementView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  /// The title the label was last worded from.
+  private var labelTitle: String?
+
+  /// Shows `peek`'s favicon, and words VoiceOver's label again only when
+  /// its title changes: a lookup in the catalog costs more than the rest of
+  /// a row's layout.
   func show(_ peek: any ClairTab) {
     icon.icon = peek.favicon.map { .favicon($0) } ?? .globe(size: Metrics.PeekBadge.faviconSize)
+    guard peek.title != labelTitle else { return }
+    labelTitle = peek.title
     let label =
       peek.title.isEmpty
       ? String(
@@ -543,7 +571,7 @@ final class PeekBadgeView: ElementView {
           What VoiceOver reads for the badge on a tab row while a link from it is open in a Peek preview. The \
           placeholder is the previewed page's title.
           """)
-    if accessibilityLabel() != label { setAccessibilityLabel(label) }
+    setAccessibilityLabel(label)
   }
 }
 
@@ -694,7 +722,7 @@ final class PinCell: TabListTitleCell {
   private func setTooltips(title: String, name: String?) {
     // A renamed pin's says where the icon goes; any other's is the row's own
     // (tab-names spec).
-    backButton.tooltip =
+    backButton.setTooltip {
       name.flatMap { name in
         name.isEmpty
           ? nil
@@ -705,6 +733,7 @@ final class PinCell: TabListTitleCell {
               lines. The placeholder is the name the user gave the pinned tab; keep the line break.
               """)
       } ?? PinsLogic.tooltip(title: title, name: nil)
+    }
     box.setTooltip { PinsLogic.tooltip(title: title, name: name) }
   }
 
@@ -756,9 +785,9 @@ extension PageIconView.Icon {
 final class BackToPinnedURLButton: ElementView {
   var onHover: (() -> Void)?
   var onClick: () -> Void = {}
-  var tooltip: String? {
-    didSet { if tooltip != oldValue { updateTooltip() } }
-  }
+  /// Its tooltip, worded as the pointer comes over it, as a row's.
+  var tooltip: String? { makeTooltip?() }
+  private var makeTooltip: (() -> String?)?
   private var isTracking = false
   private lazy var hover = HoverTracker(self) { [weak self] _ in
     self?.onHover?()
@@ -797,9 +826,16 @@ final class BackToPinnedURLButton: ElementView {
     hover.update()
   }
 
+  /// Gives it its tooltip's wording.
+  func setTooltip(_ make: (() -> String?)?) {
+    makeTooltip = make
+    if hover.isHovered { updateTooltip() }
+  }
+
   private func updateTooltip() {
     TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: tooltip.map { Tooltip(text: $0) }, delay: Metrics.Row.titleTooltipDelay)
+      isOver: hover.isHovered, self, tooltip: hover.isHovered ? tooltip.map { Tooltip(text: $0) } : nil,
+      delay: Metrics.Row.titleTooltipDelay)
   }
 
   override func mouseDown(with event: NSEvent) {
@@ -916,7 +952,7 @@ final class TodayDividerView: ElementView {
     super.init(.group, identifier: "clair.todayDivider")
     line.fill = PinFill.dividerColor
     clear.isHidden = true
-    clear.isEnabled = false
+    clear.isActive = false
     addSubview(constrained: line)
     addSubview(constrained: clear)
     lineToEdge = line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.inset)
@@ -941,7 +977,9 @@ final class TodayDividerView: ElementView {
     showsClear = shows
     change += 1
     let change = self.change
-    clear.isEnabled = shows
+    // It acts no more from the start of its fade out, without the dimming of
+    // a disabled button, which would halve it before it fades.
+    clear.isActive = shows
     let place = {
       self.lineToEdge.isActive = !shows
       self.lineToClear.isActive = shows
@@ -983,7 +1021,7 @@ final class TodayDividerView: ElementView {
 /// "↓ Clear", a little fainter than the sidebar's other secondary text, and
 /// stronger under the pointer: an `IconButton` whose content, the arrow and
 /// the label in a row, gives its size.
-final class ClearButtonView: IconButton {
+final class ClearButtonView: FadingIconButton {
   private static let gap: CGFloat = 3
   private static let rest = NSColor.secondary(opacity: 0.75)
   private static let hovered = NSColor.primary(opacity: 0.8)
