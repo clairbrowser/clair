@@ -366,7 +366,10 @@ struct CommandBarPanelTests {
     let button = deletable.deleteButton
     #expect(deletable.convert(button.bounds, from: button) == CGRect(x: 744 - 15 - 24, y: 13, width: 24, height: 24))
     #expect(!button.isAccessibilityElement())
-    let centre = panel.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
+    // A view's hit test takes a point in its superview's coordinates: the
+    // rows' column's.
+    let column = try #require(deletable.superview)
+    let centre = column.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
     #expect(deletable.hitTest(centre) === button)
     button.mouseDown(with: try mouse(.leftMouseDown, in: button))
     button.mouseUp(with: try mouse(.leftMouseUp, in: button))

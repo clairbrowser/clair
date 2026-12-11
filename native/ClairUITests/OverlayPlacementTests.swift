@@ -251,12 +251,12 @@ struct OverlayPlacementTests {
     #expect(overlays.toastView == nil)
   }
 
-  /// The link status shows Chromium's link once it's rested, worded with
-  /// the page's tab, and leaves after it.
+  /// The link status shows Chromium's link once it's rested, and leaves
+  /// after it.
   @Test func theLinkStatusFollowsTheModel() async {
+    // That it waits to show is `StatusCapsuleTests.showsAfterResting`'s: here
+    // the run loop's turns may take longer than the wait.
     controller.statusTextDidChange("https://a.example/", isLink: true, tab: mail.tabID)
-    settle()
-    #expect(overlays.statusView == nil, "It showed before resting")
     #expect(await wait(within: 5) { overlays.statusView?.text == "https://a.example/" })
     controller.statusTextDidChange(nil, isLink: false, tab: mail.tabID)
     // Fading out, or gone: the fade's end, which takes it out of the window,
