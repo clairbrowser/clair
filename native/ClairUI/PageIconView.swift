@@ -6,7 +6,10 @@ import AppKit
 
 /// A page's icon, centred in its frame: its favicon, a spinner while it loads
 /// without one, or a symbol that stands for it (migrate-sidebar-to-appkit
-/// D17).
+/// D17). It draws the favicon and the symbol in its own bounds and centres
+/// the spinner by constraints (adopt-idiomatic-appkit-window D6, rule 7);
+/// its intrinsic size is what it shows, and its container gives it the room
+/// it's centred in.
 final class PageIconView: ElementView {
   enum Icon: Equatable {
     case favicon(NSImage)
@@ -26,95 +29,109 @@ final class PageIconView: ElementView {
   static let pinGlobeShare: CGFloat = 0.8
 
   var icon: Icon? {
-    didSet { if icon != oldValue { show(replacing: oldValue) } }
+    didSet { if icon != oldValue { show() } }
   }
   var faviconSize = Metrics.Row.faviconSize {
-    didSet { if faviconSize != oldValue { needsLayout = true } }
+    didSet {
+      guard faviconSize != oldValue else { return }
+      invalidateIntrinsicContentSize()
+      needsDisplay = true
+    }
   }
 
-  private let image = FaviconView()
-  private let symbol = SymbolView()
+  /// The symbol it draws, in its colour, for `.globe` and `.incognito`.
+  private var symbol: (image: NSImage, color: NSColor)?
   private var spinner: NSProgressIndicator?
 
   init() {
     super.init(identifier: "clair.tabFavicon")
-    image.isHidden = true
-    symbol.isHidden = true
-    addSubview(image)
-    addSubview(symbol)
+    wantsLayer = true
+    // What it draws is in its middle, so it's drawn again as it resizes.
+    layerContentsRedrawPolicy = .duringViewResize
   }
 
   /// Clicks and hover are the view's it's in.
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  private func show(replacing old: Icon?) {
-    image.image = nil
-    image.isHidden = true
-    symbol.isHidden = true
+  private func show() {
+    symbol = nil
     if icon != .spinner, let spinner {
       spinner.stopAnimation(nil)
       spinner.removeFromSuperview()
       self.spinner = nil
     }
     switch icon {
-    case .favicon(let favicon):
-      image.image = favicon
-      image.isHidden = false
     case .spinner where spinner == nil:
       let spinner = NSProgressIndicator()
       spinner.style = .spinning
       spinner.controlSize = .small
       spinner.isIndeterminate = true
-      spinner.sizeToFit()
-      addSubview(spinner)
+      addSubview(constrained: spinner)
+      NSLayoutConstraint.activate([
+        spinner.centerXAnchor.constraint(equalTo: centerXAnchor),
+        spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
+      ])
       spinner.startAnimation(nil)
       self.spinner = spinner
     case .globe(let size):
-      symbol.show("globe", size: size)
-      symbol.color = .secondaryLabelColor
-      symbol.isHidden = false
+      symbol = Self.symbol("globe", size: size).map { ($0, .secondaryLabelColor) }
     case .incognito:
-      symbol.show("eye.slash", size: Self.symbolSize)
-      symbol.color = .primary(opacity: 0.94)
-      symbol.isHidden = false
+      symbol = Self.symbol("eye.slash", size: Self.symbolSize).map { ($0, .primary(opacity: 0.94)) }
+    case .favicon, .spinner, nil:
+      break
+    }
+    invalidateIntrinsicContentSize()
+    needsDisplay = true
+  }
+
+  private static func symbol(_ name: String, size: CGFloat) -> NSImage? {
+    NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .regular))
+  }
+
+  /// The size of what it shows.
+  override var intrinsicContentSize: NSSize {
+    switch icon {
+    case .favicon: NSSize(width: faviconSize, height: faviconSize)
+    case .globe, .incognito: symbol?.image.size ?? .zero
+    case .spinner: spinner?.intrinsicContentSize ?? .zero
+    case nil: NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+    }
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    switch icon {
+    case .favicon(let favicon):
+      NSGraphicsContext.current?.imageInterpolation = .high
+      favicon.draw(
+        in: centred(NSSize(width: faviconSize, height: faviconSize)), from: .zero, operation: .sourceOver,
+        fraction: 1, respectFlipped: true, hints: nil)
+    case .globe, .incognito:
+      guard let symbol, let context = NSGraphicsContext.current?.cgContext else { return }
+      let scale = window?.backingScaleFactor ?? 2
+      SymbolDrawing.draw(
+        symbol.image, color: symbol.color, in: SymbolDrawing.rect(of: symbol.image, centredIn: bounds, scale: scale),
+        scale: scale, context: context)
     case .spinner, nil:
       break
     }
-    needsLayout = true
-  }
-
-  /// The size of what it draws, which a view that places it by its own
-  /// rounding gives it.
-  var contentSize: NSSize {
-    switch icon {
-    case .favicon: NSSize(width: faviconSize, height: faviconSize)
-    case .globe, .incognito: symbol.image?.size ?? .zero
-    case .spinner: spinner?.frame.size ?? .zero
-    case nil: .zero
-    }
-  }
-
-  override func layout() {
-    super.layout()
-    image.frame = centred(NSSize(width: faviconSize, height: faviconSize))
-    symbol.place(in: bounds)
-    if let spinner { spinner.frame = centred(spinner.frame.size) }
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    needsLayout = true
   }
 
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    needsLayout = true
+    needsDisplay = true
   }
 
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    needsDisplay = true
+  }
+
+  /// `size` in the middle of the view, on whole pixels.
   private func centred(_ size: NSSize) -> NSRect {
-    NSRect(
-      x: pixel(bounds.midX - size.width / 2), y: pixel(bounds.midY - size.height / 2), width: size.width,
-      height: size.height)
+    backingAlignedRect(
+      NSRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height),
+      options: .alignAllEdgesNearest)
   }
 
   // MARK: Accessibility
@@ -124,27 +141,12 @@ final class PageIconView: ElementView {
     guard let window else { return .zero }
     let drawn: NSRect
     switch icon {
-    case .favicon: drawn = image.frame
+    case .favicon: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
     case .globe: drawn = centred(NSSize(width: Self.symbolSize, height: Self.symbolSize))
     case .incognito: drawn = centred(Self.incognitoSize)
     case .spinner: drawn = spinner?.frame ?? bounds
     case nil: drawn = bounds
     }
     return window.convertToScreen(convert(drawn, to: nil))
-  }
-}
-
-/// A favicon, scaled to the view.
-private final class FaviconView: NSView {
-  var image: NSImage? {
-    didSet { if image !== oldValue { needsDisplay = true } }
-  }
-
-  override var isFlipped: Bool { true }
-
-  override func draw(_ dirtyRect: NSRect) {
-    NSGraphicsContext.current?.imageInterpolation = .high
-    image?.draw(
-      in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
   }
 }

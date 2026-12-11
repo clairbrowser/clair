@@ -49,7 +49,7 @@ enum SiteControlCenterLink {
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The Site Control Center's sizes, Arc's (migrate-window-to-appkit D5): 236
+/// The Site Control Center's sizes, Arc's (arc-site-control-center): 236
 /// pt wide with 10 pt all round; the heading; the grid of 48 × 32 pt tiles,
 /// four to a row, 8 pt apart, which scrolls past eight rows; a line; and the
 /// footer, with the Site Info pill at its leading end and "…" at its
@@ -577,8 +577,7 @@ private final class PinBadgeGlyph: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// An unpinned badge's greys are the popover's vibrant ones, as the
-  /// popover's other semantic greys are (migrate-window-to-appkit D5); the
-  /// accent and white aren't.
+  /// popover's other semantic greys are; the accent and white aren't.
   override var allowsVibrancy: Bool { !isPinned }
 
   /// A drawing in the view's own bounds (adopt-idiomatic-appkit-window D6,
@@ -844,9 +843,8 @@ private final class FocusRingRedraw {
 }
 
 /// An SF Symbol in one colour, at its own size, drawn with the vibrancy of
-/// the popover it's in, as a semantic grey is (migrate-window-to-appkit D5):
-/// over a page that shows through the popover, it darkens what's behind it
-/// rather than covering it. A colour of its own, such as the warning's
+/// the popover it's in, as a semantic grey is: over a page that shows
+/// through the popover, it darkens what's behind it rather than covering it. A colour of its own, such as the warning's
 /// orange, isn't vibrant. An image view (adopt-idiomatic-appkit-window D8).
 final class VibrantSymbolView: NSImageView {
   /// Whether it's drawn with vibrancy.

@@ -211,12 +211,13 @@ struct PeekWindowTests {
       #expect(abs(frame.width - peek.bounds.width * PeekLayout.widthFraction) <= 2 * pixel, "at \(width) pt")
       #expect(abs(frame.minY - PeekLayout.verticalInset) <= pixel)
       #expect(abs(frame.maxY - (peek.bounds.maxY - PeekLayout.verticalInset)) <= pixel)
-      let buttons = [controls.close, controls.expand, controls.split].map { controls.convert($0.frame, to: peek) }
+      let buttons = [controls.close, controls.expand, controls.split].map { $0.convert($0.bounds, to: peek) }
       for (index, button) in buttons.enumerated() {
         #expect(abs(button.minX - (frame.maxX + PeekLayout.buttonGap)) <= pixel, "at \(width) pt")
         let top = frame.minY + PeekLayout.buttonTop + CGFloat(index) * PeekLayout.buttonPitch
         #expect(abs(button.minY - top) <= pixel, "at \(width) pt")
-        #expect(button.size == PeekLayout.buttonSize)
+        #expect(nearly(button.width, PeekLayout.buttonSize.width, in: controls))
+        #expect(nearly(button.height, PeekLayout.buttonSize.height, in: controls))
       }
       #expect(controls.superview === peek && peek.subviews.last === controls)
     }
@@ -304,7 +305,7 @@ struct PeekWindowTests {
       #expect(!close.showsTooltip)
       // The pill grows from the × without moving the column: from its
       // leading edge beside the Peek, from its trailing edge over it.
-      #expect(close.frame.width == close.confirmWidth && close.confirmWidth > PeekLayout.buttonSize.width)
+      #expect(nearly(close.frame.width, close.confirmWidth, in: close) && close.confirmWidth > PeekLayout.buttonSize.width)
       #expect(close.frame.height == disc.height && close.frame.minY == disc.minY)
       #expect(towardPeek ? close.frame.maxX == disc.maxX : close.frame.minX == disc.minX, "at \(width) pt")
       #expect(controls.expand.frame.minX == disc.minX)
@@ -335,7 +336,10 @@ struct PeekWindowTests {
     await settle { controls.split.isHidden }
     #expect(controls.split.isHidden)
     root.layoutSubtreeIfNeeded()
-    #expect(peeking.peekButtonCount == 2)
+    // The column closes up: as tall as Close and Expand.
+    #expect(nearly(controls.frame.height, PeekLayout.buttonPitch + PeekLayout.buttonSize.height, in: controls))
+    expectSoundLayout(
+      of: controller.rootViewController, sizes: [NSSize(width: 500, height: 300), NSSize(width: 1600, height: 1000)])
   }
 
   @Test func theParentPageStaysPutWhenAPeekOpensAndCloses() {
@@ -507,25 +511,48 @@ struct PeekControlsViewTests {
     }
   }
 
-  /// A click at `point` in the controls, as the window would deliver it.
+  /// A click at `point` in the controls, as the window would deliver it:
+  /// the button tracks the press until the release, which waits in the
+  /// queue.
   private func click(_ button: PeekButtonView, at point: CGPoint) throws {
     let location = controls.convert(point, to: nil)
-    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-      let event = try #require(
+    func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
+      try #require(
         NSEvent.mouseEvent(
-          with: type, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-          context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-      if type == .leftMouseDown { button.mouseDown(with: event) } else { button.mouseUp(with: event) }
+          with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
     }
+    NSApp.postEvent(try mouse(.leftMouseUp), atStart: false)
+    button.mouseDown(with: try mouse(.leftMouseDown))
   }
 
-  /// An island (adopt-idiomatic-appkit-window D7): it sets its buttons'
-  /// frames in the place the Peek's view gives it.
+  /// Each button's place in the controls.
+  private func frame(of button: NSView) -> CGRect { button.convert(button.bounds, to: controls) }
+
+  /// Whether a laid-out frame is `expected` within a backing pixel at each
+  /// edge: Auto Layout rounds a half point on a 1x display.
+  private func sameFrame(_ frame: CGRect, _ expected: CGRect) -> Bool {
+    [(frame.minX, expected.minX), (frame.minY, expected.minY), (frame.maxX, expected.maxX), (frame.maxY, expected.maxY)]
+      .allSatisfy { nearly($0.0, $0.1, in: controls) }
+  }
+
+  /// A stack of discs one pitch apart, at the column's leading edge, as tall
+  /// as its buttons (adopt-idiomatic-appkit-window D6).
   @Test func theButtonsAreAColumnOfDiscs() {
     let size = PeekLayout.buttonSize
-    #expect(controls.close.frame == CGRect(origin: .zero, size: size))
-    #expect(controls.expand.frame == CGRect(x: 0, y: 43.5, width: size.width, height: size.height))
-    #expect(controls.split.frame == CGRect(x: 0, y: 87, width: size.width, height: size.height))
+    #expect(sameFrame(frame(of: controls.close), CGRect(origin: .zero, size: size)))
+    #expect(sameFrame(frame(of: controls.expand), CGRect(x: 0, y: 43.5, width: size.width, height: size.height)))
+    #expect(sameFrame(frame(of: controls.split), CGRect(x: 0, y: 87, width: size.width, height: size.height)))
+    #expect(nearly(controls.fittingSize.height, 120.5, in: controls))
+    #expect(controls.accessibilityChildren()?.count == 3)
+  }
+
+  /// Sound as narrow as a disc and as wide as the room beside a Peek. A
+  /// split's two buttons are checked in the window
+  /// (`openInSplitViewIsGoneInASplit`).
+  @Test func theColumnHasASoundLayout() {
+    let column = PeekControlsView(confirm: PeekConfirmState(), model: nil, actions: nil)
+    expectSoundLayout(of: column, sizes: [NSSize(width: 34.5, height: 120.5), NSSize(width: 400, height: 120.5)])
   }
 
   @Test func eachButtonHasItsIdentifierLabelAndTooltip() {
@@ -546,8 +573,13 @@ struct PeekControlsViewTests {
   }
 
   @Test func eachButtonDoesItsAction() throws {
+    // Off the screen's edge, in front, so the buttons track their presses.
+    window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
     for button in [controls.close, controls.expand, controls.split] as [PeekButtonView] {
-      try click(button, at: CGPoint(x: button.frame.midX, y: button.frame.midY))
+      let frame = frame(of: button)
+      try click(button, at: CGPoint(x: frame.midX, y: frame.midY))
     }
     #expect(log.calls == ["close", "expand", "split"])
     for button in [controls.close, controls.expand, controls.split] as [PeekButtonView] {
@@ -612,7 +644,7 @@ struct PeekControlsViewTests {
     confirm.show(for: 5)
     await settle { controls.close.isConfirming }
     let close = controls.close
-    #expect(close.frame == CGRect(x: 0, y: 0, width: close.confirmWidth, height: PeekLayout.buttonSize.height))
+    #expect(sameFrame(frame(of: close), CGRect(x: 0, y: 0, width: close.confirmWidth, height: PeekLayout.buttonSize.height)))
     // The × (16.5 pt) and "Confirm" (51 pt on a 2× screen), 5 pt apart, 12
     // pt from each end.
     let text = try #require(close.face.confirmLabel).intrinsicContentSize.width
@@ -629,13 +661,18 @@ struct PeekControlsViewTests {
     #expect(!close.showsTooltip)
     try click(close, at: CGPoint(x: 80, y: 17))
     #expect(log.calls == ["close"])
+    // "Confirm" after the ×, in the middle of the pill's height.
+    let label = try #require(close.face.confirmLabel)
+    #expect(nearly(label.alignmentRect(forFrame: label.frame).minX, 12 + glyph + 5, in: controls))
+    #expect(abs(label.frame.midY - close.face.bounds.midY) <= 0.5)
     confirm.growsTowardPeek = true
     await settle { controls.growsTowardPeek }
-    #expect(close.frame.maxX == controls.bounds.maxX && close.frame.width == close.confirmWidth)
-    #expect(controls.expand.frame.maxX == controls.bounds.maxX)
+    #expect(nearly(frame(of: close).maxX, controls.bounds.maxX, in: controls))
+    #expect(nearly(frame(of: close).width, close.confirmWidth, in: controls))
+    #expect(nearly(frame(of: controls.expand).maxX, controls.bounds.maxX, in: controls))
     confirm.hide()
     await settle { !close.isConfirming }
-    #expect(close.frame == CGRect(x: controls.bounds.maxX - 34.5, y: 0, width: 34.5, height: 33.5))
+    #expect(sameFrame(frame(of: close), CGRect(x: controls.bounds.maxX - 34.5, y: 0, width: 34.5, height: 33.5)))
     #expect(close.showsTooltip)
   }
 }

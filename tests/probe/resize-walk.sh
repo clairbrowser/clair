@@ -3,7 +3,8 @@
 # states, and fails when Clair logs a layout fault or an element of the
 # window leaves it (tests/probe/README.md, adopt-idiomatic-appkit-window D12).
 #
-#   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>] [--list]
+#   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>]
+#                  [--appearance light|dark] [--incognito] [--list]
 #
 # It launches the checkout's Clair, or the one --app names, in
 # sidebar-state.sh's state with its layout check on, and in each state
@@ -26,6 +27,11 @@
 # resized: it's checked once) and widest (the sidebar at 500 pt, which
 # relaunches Clair). --states runs some of them, in the order given.
 #
+# --appearance switches the Mac to Light or Dark Mode for the walk, and back
+# after; without it the walk runs in the Mac's. --incognito walks an
+# incognito window, which it opens after each launch: it has no Spaces, so
+# no Today split, and the split state is skipped.
+#
 # Each fault is printed, and the exit status is 1 when there is any. A few
 # that main has too, and that a later phase of the change fixes, are printed
 # as known and fail nothing (`known`). It drives Clair through the probe and
@@ -39,7 +45,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest"
 arguments=("$@")
-app="" states="$all_states" steps=6
+app="" states="$all_states" steps=6 appearance="" incognito=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; shift 2 || die "--app needs a path" ;;
@@ -48,6 +54,11 @@ while (($# > 0)); do
       [[ -n "$states" ]] || die "--states needs names"
       shift 2 ;;
     --steps) steps="${2-}"; shift 2 || die "--steps needs a number" ;;
+    --appearance)
+      appearance="${2-}"
+      [[ "$appearance" == light || "$appearance" == dark ]] || die "--appearance needs light or dark"
+      shift 2 ;;
+    --incognito) incognito=1; shift ;;
     --list) tr ' ' '\n' <<<"$all_states"; exit 0 ;;
     *) sed -n '/^#   resize-walk.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
@@ -66,13 +77,22 @@ build_tools
 
 # --- preferences -------------------------------------------------------------------
 save_preferences
+dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
+set_dark() {
+  osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" >/dev/null
+}
 put_back() {
   "$probe_dir/probe.sh" stop >/dev/null 2>&1 || true
   quit_test_clair
   "$probe_dir/serve.sh" stop >/dev/null 2>&1 || true
   put_back_preferences
+  [[ -z "$appearance" ]] || set_dark "$dark" || true
 }
 trap put_back EXIT
+case "$appearance" in
+  light) set_dark false ;;
+  dark) set_dark true ;;
+esac
 
 probe() { "$probe_dir/probe.sh" send "$@"; }
 click() { "$probe_dir/click-element.sh" "$@"; }
@@ -93,6 +113,14 @@ launch() {
   # the first says nothing of the second.
   launched_pid="$(clair_pid)"
   [[ -n "$launched_pid" ]] || die "the test copy doesn't run after its launch"
+  if [[ -n "$incognito" ]]; then
+    # In front of the window sidebar-state.sh set up: the probe's main
+    # window, and System Events' first.
+    probe "key n cmd,shift" "sleep 2.5" >/dev/null
+    # Its sidebar's badge, read as its text, where a normal window shows
+    # its Space.
+    grep -q "'Incognito'" <<<"$(probe tree)" || die "the incognito window didn't open: no Incognito badge in the tree"
+  fi
 }
 
 clair_pid() { pgrep -f "^$(test_clair)/Contents/MacOS/Clair( |$)" | head -1 || true; }
@@ -258,6 +286,11 @@ run_state() {
       walk
       probe "menu Hide Toolbar" "sleep 1.5" >/dev/null ;;
     split)
+      # An incognito window has no Spaces, so no Today split.
+      if [[ -n "$incognito" ]]; then
+        echo "$state: skipped in an incognito window, which has no Today split"
+        return
+      fi
       # The Today split, then the last Today tab again.
       click clair.splitChip.0 left 2
       probe "sleep 1.5" >/dev/null
@@ -287,8 +320,11 @@ run_state() {
         "click 700 400" "sleep 3" >/dev/null
       check_tree "full screen"
       probe "click 700 400" "sleep 3" "key w cmd" "sleep 1" >/dev/null
-      click clair.tabRow left 4
-      probe "sleep 1" >/dev/null ;;
+      # The last Today tab again; an incognito window shows its one tab.
+      if [[ -z "$incognito" ]]; then
+        click clair.tabRow left 4
+        probe "sleep 1" >/dev/null
+      fi ;;
   esac
 }
 

@@ -365,7 +365,7 @@ final class PillView: NSView {
 }
 
 /// A rounded fill that fades from one colour to the next over
-/// `IconButtonView.hoverFade`, as the icon buttons' hover does, for the
+/// `IconButton.hoverFade`, as the icon buttons' hover does, for the
 /// window's other hover fills.
 final class FadingFillView: NSView {
   private let fill = CALayer()
@@ -384,13 +384,13 @@ final class FadingFillView: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// Shows `color`, fading to it over `IconButtonView.hoverFade` when
+  /// Shows `color`, fading to it over `IconButton.hoverFade` when
   /// `animated`.
   func show(_ color: NSColor, animated: Bool) {
     self.color = color
     CATransaction.begin()
     if animated {
-      CATransaction.setAnimationDuration(IconButtonView.hoverFade)
+      CATransaction.setAnimationDuration(IconButton.hoverFade)
       CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
     } else {
       CATransaction.setDisableActions(true)
@@ -419,13 +419,6 @@ final class FadingFillView: NSView {
 }
 
 extension NSView {
-  /// `value` on a whole pixel, so an edge or a glyph placed there stays on
-  /// the pixel grid.
-  func pixel(_ value: CGFloat) -> CGFloat {
-    let scale = window?.backingScaleFactor ?? 2
-    return (value * scale).rounded() / scale
-  }
-
   /// Sets `isHidden` only when it changes: a stack view lays out again on
   /// every set of an arranged view's hidden state, the same or not.
   func setHidden(_ hidden: Bool) {

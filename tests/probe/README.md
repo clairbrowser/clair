@@ -217,6 +217,7 @@ These come from the add-peek change (its design.md has the numbers):
 ```
 tests/probe/resize-walk.sh                          # every state
 tests/probe/resize-walk.sh --states split,peek --steps 3
+tests/probe/resize-walk.sh --appearance dark --incognito
 tests/probe/resize-walk.sh --list
 ```
 
@@ -233,6 +234,9 @@ log from the walk's start, and an AppKit layout error ("Unable to
 simultaneously satisfy constraints") or a layout check's report that no
 state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
+`--appearance light` or `dark` switches the Mac to that mode for the walk and
+back after it, and `--incognito` walks an incognito window, which it opens
+after each launch; it has no Spaces, so the `split` state is skipped there.
 A fault `main` has too, which a later phase of the change fixes, is listed in
 the script's `known` and printed as known without failing; take each out with
 its fix. None is listed now.

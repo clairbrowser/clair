@@ -319,8 +319,7 @@ final class ExtensionButtonView: IconButton {
     NSBezierPath(roundedRect: bounds, xRadius: Self.tileCornerRadius, yRadius: Self.tileCornerRadius).fill()
   }
 
-  /// Whether the tile has the keyboard, which VoiceOver and XCUITest read
-  /// (migrate-window-to-appkit D5).
+  /// Whether the tile has the keyboard, which VoiceOver and XCUITest read.
   override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
 
   /// No value: the tile doesn't show the badge's text.

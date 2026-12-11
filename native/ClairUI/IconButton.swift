@@ -14,9 +14,6 @@ import AppKit
 ///
 /// With `makeMenu`, it's a pull-down: the menu opens on the press, under the
 /// button, and VoiceOver reads it as a menu button.
-///
-/// It replaces `IconButtonView` and `IconMenuButtonView` as each view that
-/// shows one is converted.
 class IconButton: NSButton {
   /// What the button shows, in its middle.
   enum Glyph: Equatable {
@@ -287,8 +284,11 @@ class IconButton: NSButton {
   /// Whether the button put away the tooltip of a control under it.
   private var holdsTooltipsBack = false
 
-  /// Clair's tooltip, never the system's (`sidebar`), as `IconButtonView`
-  /// shows it.
+  /// Clair's tooltip, never the system's (`sidebar`). A button with no
+  /// tooltip shows none from a control under it either, as a pane header's
+  /// button under Peek's Confirm, and gives it back as the pointer leaves:
+  /// owning the tooltip for a moment, then leaving, has the control under
+  /// the pointer show its own after its delay.
   private func updateTooltip() {
     let center = TooltipCenter.shared
     let tooltip = showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil
@@ -394,4 +394,10 @@ class IconButton: NSButton {
   override func accessibilityPerformShowMenu() -> Bool {
     makeMenu != nil ? accessibilityPerformPress() : super.accessibilityPerformShowMenu()
   }
+}
+
+/// A glyph view that takes its button's colour.
+@MainActor
+protocol TintedGlyph: NSView {
+  var tint: NSColor { get set }
 }

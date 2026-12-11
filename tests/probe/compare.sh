@@ -565,9 +565,14 @@ shoot() {
   esac
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
+  # The tree is read as the second capture waits, not after it: what shows
+  # for a moment, as a toast, is still there (reading it takes a second or
+  # two).
+  probe tree | elements >"$dir/$state.tree" &
+  local reading=$!
   sleep 0.6
   screencapture -x -R "$rect" "$dir/$state.2.png"
-  probe tree | elements >"$dir/$state.tree"
+  wait "$reading" || die "$mode, $state: couldn't read the tree"
   if [[ "$state" == page-* || "$state" == panel-* || "$state" == popover-* || "$state" == bar-* ]]; then
     IFS=, read -r x y w h <<<"$rect"
     echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner" >"$dir/$state.where"
@@ -1080,10 +1085,23 @@ new_window() {
   away
   tree
 }
-# Shows the Today split and runs the rest of the line.
+# Shows the Today split, focuses its leading pane, and runs the rest of the
+# line. Which pane a relaunch restores focused varies, so the state says it:
+# a click near the bottom of the leading pane's page, where the page shows
+# nothing that reacts to it.
 with_split() {
+  local px py
   find_spot clair.splitChip.0 2
   probe "click $x $y" "sleep 1.5" >/dev/null
+  tree
+  read -r px py <<<"$(awk -v id="identifier: 'clair.pane.0'" -v ox="$wx" -v oy="$wy" '
+    index($0, id) && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+      frame = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", frame); split(frame, f, " ")
+      printf "%d %d\n", f[1] + f[3] / 2 - ox, f[2] + f[4] - 30 - oy
+      exit
+    }' "$tree_file")"
+  [[ -n "$px" ]] || die "$mode, $state: the split shows no clair.pane.0"
+  probe "click $px $py" "sleep 0.8" >/dev/null
   away
   tree
   "$@"

@@ -540,6 +540,5 @@ final class PaneViewController: NSViewController {
     card.showsToolbar = model.showsPageHeader
     card.showsFocusRing = inSplit && split?.focusedIndex == index
     card.paneIndex = inSplit ? index : nil
-    card.peekButtonCount = inSplit ? 2 : 3
   }
 }

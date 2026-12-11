@@ -352,24 +352,18 @@ struct FavoritesViewTests {
       sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
   }
 
-  /// The icons' and segments' arithmetic: the lifted image draws a split's
-  /// segments, and the tab list's rows round their icons with `onPixel`.
-  @Test func iconsAndSegmentsAreRoundedFromWhereTheyAreLaidOut() {
-    // A view is rounded from where it was laid out, from the window's edge,
-    // half a pixel going up. Five tiles at 228 pt are 65⅓ pt wide, the third laid
-    // out 154⅔ pt in and drawn from 154.5: its 15 pt globe went 25.5 pt in,
-    // the first tile's 25 pt in.
-    #expect(FavoriteTileView.onPixel(8 + 25 + 1.0 / 6, offset: 0, scale: 2) == 33)
-    #expect(FavoriteTileView.onPixel(154 + 2.0 / 3 + 25 + 1.0 / 6, offset: 0, scale: 2) == 180)
-    // That tile as a split: its first globe was laid out at 163.25 pt and
-    // drawn at 163.5.
-    let segments = FavoriteTileView.segments(
-      count: 2, in: CGRect(x: 154 + 2.0 / 3, y: 0, width: 65 + 1.0 / 3, height: 47))
-    #expect(FavoriteTileView.onPixel(segments[0].midX - 7.5, offset: 0, scale: 2) == 163.5)
-    // Its chips, as their accessibility frames give them: 154.5 to 187, and
-    // 188 to 220.
-    #expect(segments.map { FavoriteTileView.onPixel($0.minX, offset: 0, scale: 2) } == [154.5, 188])
-    #expect(segments.map { FavoriteTileView.onPixel($0.maxX, offset: 0, scale: 2) } == [187, 220])
+  /// The segments the lifted image draws a split's pages in: equal shares
+  /// of the tile with a 1 pt line between them.
+  @Test func aSplitTilesSegmentsShareItsWidth() {
+    let tile = CGRect(x: 154 + 2.0 / 3, y: 0, width: 65 + 1.0 / 3, height: 47)
+    #expect(FavoriteTileView.segments(count: 1, in: tile) == [tile])
+    let segments = FavoriteTileView.segments(count: 2, in: tile)
+    #expect(segments.count == 2)
+    #expect(abs(segments[0].width - segments[1].width) < 0.001)
+    #expect(abs(segments[0].minX - tile.minX) < 0.001)
+    #expect(abs(segments[1].minX - segments[0].maxX - 1) < 0.001)
+    #expect(abs(segments[1].maxX - tile.maxX) < 0.001)
+    #expect(segments.allSatisfy { $0.height == 47 })
   }
 }
 

@@ -37,13 +37,13 @@ How should the browser window be laid out, and how should its views follow the m
 
 Chosen option: "Auto Layout through containers, and AppKit's observation tracking", because it is how AppKit means a window to be built, it removes Clair's own layout and observation code rather than adding to it, and the checks below make its two risks visible.
 
-The change `adopt-idiomatic-appkit-window` carries it out in nine phases, one pull request each. Its `design.md` has the rules in full; in short:
+The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pull request each. Its `design.md` has the rules in full, and `docs/native-window.md` the traps and the frames still set by hand; in short:
 
 * **Containers first.** A row or a column is an `NSStackView`, a table of aligned cells an `NSGridView`. A view writes its own constraints, with layout anchors, only for what a container can't say: an overlap, a centre, a ratio. A view's size is its intrinsic content size. What gives way first is said by priority: text truncates before a control shrinks, and a control (`NSLayoutConstraint.Priority.control`) holds above a stack view's edge insets.
 * **No frame is set by hand,** but for a view the engine made, a layer or a drawing inside a view's own bounds, and an animation's transform.
 * **Views read the model where AppKit tracks it:** `layout()`, `updateConstraints()`, `updateLayer()` and `draw(_:)` for a view, `viewWillLayout()` and `updateViewConstraints()` for a view controller. AppKit runs the method again when a value it read changes. On macOS 27 each of the six is tracked (`ObservationTrackingTests`).
 * **Effects stay explicit.** Showing a popover, giving a field the keyboard, starting an animation, collapsing a split view's item or telling the engine something happens in a `ModelEffect`, outside any layout pass.
-* **While both kinds of view share the window,** a view that still sets frames is an island: its container places it by constraints, and it sets its own subviews' frames in `layout()`, once per pass.
+* **While both kinds of view shared the window,** a view that still set frames was an island: its container placed it by constraints, and it set its own subviews' frames in `layout()`, once per pass. The last phase converted the last islands; none is left.
 
 ### Consequences
 
@@ -52,7 +52,7 @@ The change `adopt-idiomatic-appkit-window` carries it out in nine phases, one pu
 * Good, because the window's structure is AppKit's: an `NSWindowController`, view controllers, split view controllers for the sidebar and the panes.
 * Bad, because the window no longer matches `main`'s pixels, nor Arc's to the point; `tests/probe/compare.sh` reports what moved for a person to look at.
 * Bad, because Auto Layout can be ambiguous or conflict at some size, which frames never were; the checks below are what keep that out.
-* Bad, because AppKit's tracking on macOS 15 rests on `NSObservationTrackingEnabled`, which `package.sh` sets and `scripts/package/verify-app.sh` checks, but which nobody here has seen work on macOS 15; a launch check logs it, and the last phase runs a packaged build there.
+* Bad, because AppKit's tracking on macOS 15 rests on `NSObservationTrackingEnabled`, which `package.sh` sets and `scripts/package/verify-app.sh` checks, but which nobody here has seen work on macOS 15; a launch check logs it, and a packaged build is run there once the window is finished (the change's task 9.8, on a Mac the owner provides).
 
 ### Confirmation
 

@@ -73,8 +73,8 @@ enum DownloadsLogic {
 }
 
 /// Recent downloads, with their actions, in the popover that hangs from the
-/// sidebar's downloads button (migrate-window-to-appkit D5): system controls
-/// in stack views, whose sizes differ between macOS versions, so the
+/// sidebar's downloads button: system controls in stack views
+/// (adopt-idiomatic-appkit-window D6), whose sizes differ between macOS versions, so the
 /// popover's size is the content's fitting size, set before the popover
 /// shows and again as the downloads change (adopt-idiomatic-appkit-window
 /// D6). A new one each time it opens.
@@ -249,7 +249,7 @@ final class DownloadsListView: NSView {
 
 /// A download: its icon, its name, its status and its bar, and what can be
 /// done with it at the trailing end, in a row of system controls. VoiceOver
-/// reads it as one element (migrate-window-to-appkit D5). A click on it,
+/// reads it as one element, as it read SwiftUI's row. A click on it,
 /// away from its buttons, opens a download that's done.
 final class DownloadRowView: NSView {
   static let spacing: CGFloat = 8

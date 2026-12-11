@@ -55,37 +55,36 @@ struct SharedControlsTests {
     #expect(button.intrinsicContentSize == NSSize(width: 28, height: 28))
   }
 
-  /// What VoiceOver and the runtime suite read of it is what they read of
-  /// `IconButtonView`.
-  @Test func anIconButtonReadsAsTheOldOneDid() {
+  /// What VoiceOver and the runtime suite read of it: a button named by its
+  /// tooltip, or by `accessibilityText`, with no children, enabled as the
+  /// button is.
+  @Test func anIconButtonReadsAsAButton() {
     let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
-    let old = IconButtonView(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
-    for view in [button, old] as [NSView] { view.setAccessibilityIdentifier("clair.test") }
+    button.setAccessibilityIdentifier("clair.test")
     button.help = "New"
-    old.help = "New"
     for isEnabled in [true, false] {
       button.isEnabled = isEnabled
-      old.isEnabled = isEnabled
-      #expect(button.isAccessibilityElement() == old.isAccessibilityElement())
-      #expect(button.accessibilityRole() == old.accessibilityRole())
-      #expect(button.accessibilityLabel() == old.accessibilityLabel())
-      #expect(button.isAccessibilityEnabled() == old.isAccessibilityEnabled())
-      #expect(button.accessibilityIdentifier() == old.accessibilityIdentifier())
+      #expect(button.isAccessibilityElement())
+      #expect(button.accessibilityRole() == .button)
+      #expect(button.accessibilityLabel() == "New")
+      #expect(button.isAccessibilityEnabled() == isEnabled)
+      #expect(button.accessibilityIdentifier() == "clair.test")
       #expect(button.accessibilityChildren()?.isEmpty ?? true)
     }
     button.accessibilityText = "Expand Peek into a tab"
     #expect(button.accessibilityLabel() == "Expand Peek into a tab")
+    #expect(button.acceptsFirstMouse(for: nil))
   }
 
-  @Test func aMenuIconButtonReadsAsTheOldOneDid() {
+  /// A pull-down reads as a menu button named by its title, as an AppKit
+  /// menu button is.
+  @Test func aMenuIconButtonReadsAsAMenuButton() {
     let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
-    let old = IconMenuButtonView(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
     button.help = "New"
-    old.help = "New"
     button.makeMenu = { nil }
-    #expect(button.accessibilityRole() == old.accessibilityRole())
-    #expect(button.accessibilityLabel() ?? "" == old.accessibilityLabel() ?? "")
-    #expect(button.accessibilityTitle() == old.accessibilityTitle())
+    #expect(button.accessibilityRole() == .menuButton)
+    #expect(button.accessibilityLabel() ?? "" == "")
+    #expect(button.accessibilityTitle() == "New")
   }
 
   @Test func anIconButtonSendsItsActionOnAClick() throws {

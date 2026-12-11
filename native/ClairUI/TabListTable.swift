@@ -662,7 +662,7 @@ final class TabListTableView: NSTableView {
     }
     var view: NSView? = hit
     while let current = view, current !== self {
-      if current is IconButton || current is IconButtonView || current is BackToPinnedURLButton || current is RenameField {
+      if current is IconButton || current is BackToPinnedURLButton || current is RenameField {
         return hit
       }
       view = current.superview

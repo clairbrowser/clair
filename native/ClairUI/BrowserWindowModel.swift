@@ -8,7 +8,8 @@ import Observation
 
 /// What one native window shows, as Chromium last reported it through
 /// `ClairWindow`, plus the window's own state (sidebar, overlays). The
-/// window's views observe it (`ViewObservation`); only
+/// window's views read it where AppKit tracks what they read, and its
+/// effects through `ModelEffect` (adopt-idiomatic-appkit-window D9); only
 /// `BrowserWindowController` changes what came from Chromium.
 @Observable
 final class BrowserWindowModel {
