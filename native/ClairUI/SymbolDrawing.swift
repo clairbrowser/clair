@@ -22,9 +22,10 @@ enum SymbolDrawing {
       width: size.width, height: size.height)
   }
 
-  /// Draws `image` in `rect` in one colour. It's drawn for the screen's
-  /// pixels: left to itself, a symbol that's drawn again can come out fitted
-  /// to other pixels, and narrower.
+  /// Draws `image` in `rect` in one colour, upright in a flipped context
+  /// too, as a flipped view's or a flipped image's. It's drawn for the
+  /// screen's pixels: left to itself, a symbol that's drawn again can come
+  /// out fitted to other pixels, and narrower.
   static func draw(_ image: NSImage, color: NSColor, in rect: CGRect, scale: CGFloat, context: CGContext) {
     var proposed = rect
     let symbol = image.cgImage(forProposedRect: &proposed, context: nil, hints: [.ctm: AffineTransform(scale: scale)])
@@ -32,7 +33,17 @@ enum SymbolDrawing {
     // On its own, so that the colour fills the symbol and not what's behind
     // it, as when a drag's image is made of the row.
     context.beginTransparencyLayer(auxiliaryInfo: nil)
-    context.draw(symbol, in: proposed)
+    if NSGraphicsContext.current?.isFlipped == true {
+      // A bitmap is drawn from its bottom row up, so in coordinates that run
+      // down it would come out reflected: reflect it back about its middle.
+      context.saveGState()
+      context.translateBy(x: 0, y: proposed.minY + proposed.maxY)
+      context.scaleBy(x: 1, y: -1)
+      context.draw(symbol, in: proposed)
+      context.restoreGState()
+    } else {
+      context.draw(symbol, in: proposed)
+    }
     color.setFill()
     rect.fill(using: .sourceIn)
     context.endTransparencyLayer()

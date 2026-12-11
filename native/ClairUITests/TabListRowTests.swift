@@ -499,6 +499,23 @@ struct PageIconViewTests {
     #expect(icon.subviews.isEmpty)
   }
 
+  /// A symbol it draws is upright: the crossed-out eye's slash runs as an
+  /// image view draws it, though the view is flipped (a reflected symbol
+  /// runs the other way).
+  @Test func itsSymbolsAreUpright() throws {
+    let icon = PageIconView()
+    icon.frame = NSRect(x: 0, y: 0, width: 36, height: 36)
+    icon.icon = .incognito
+    let drawn = try SymbolOrientation.slope(of: icon)
+    let reference = NSImageView(frame: icon.frame)
+    reference.image = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: nil)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: PageIconView.symbolSize, weight: .regular))
+    reference.contentTintColor = .labelColor
+    let expected = try SymbolOrientation.slope(of: reference)
+    #expect(expected > 0, "the reference's slash doesn't run down from its top-leading corner: \(expected)")
+    #expect(drawn * expected > 0, "drawn \(drawn), as an image view draws it \(expected)")
+  }
+
   /// It draws the favicon at its size in its middle, and nothing for none.
   @Test func itDrawsTheFaviconInItsMiddle() throws {
     let icon = PageIconView()
@@ -520,5 +537,95 @@ struct PageIconViewTests {
     #expect(try alpha(at: 2, 2) < 0.1)
     icon.icon = nil
     #expect(try alpha(at: 9, 9) < 0.1)
+  }
+}
+
+/// `SymbolDrawing` draws upright in a flipped view, an unflipped one and a
+/// flipped image, as a drag's image is.
+@MainActor
+struct SymbolDrawingTests {
+  /// An image whose top half is ink.
+  private let topHalf = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+    NSColor.black.setFill()
+    NSRect(x: 0, y: rect.midY, width: rect.width, height: rect.height / 2).fill()
+    return true
+  }
+
+  private final class Host: NSView {
+    let drawsFlipped: Bool
+    let image: NSImage
+    init(flipped: Bool, image: NSImage) {
+      drawsFlipped = flipped
+      self.image = image
+      super.init(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { drawsFlipped }
+    override func draw(_ dirtyRect: NSRect) {
+      guard let context = NSGraphicsContext.current?.cgContext else { return }
+      SymbolDrawing.draw(image, color: .red, in: bounds, scale: 2, context: context)
+    }
+  }
+
+  /// The ink's alpha in the top and the bottom rows of `bitmap`.
+  private func topAndBottom(_ bitmap: NSBitmapImageRep) -> (CGFloat, CGFloat) {
+    let x = bitmap.pixelsWide / 2
+    return (
+      bitmap.colorAt(x: x, y: 1)?.alphaComponent ?? 0, bitmap.colorAt(x: x, y: bitmap.pixelsHigh - 2)?.alphaComponent ?? 0
+    )
+  }
+
+  @Test func itsInkIsUprightInAFlippedViewAndAnUnflippedOne() throws {
+    for flipped in [true, false] {
+      let host = Host(flipped: flipped, image: topHalf)
+      let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: bitmap)
+      let (top, bottom) = topAndBottom(bitmap)
+      #expect(top > 0.9 && bottom < 0.1, "flipped: \(flipped), top \(top), bottom \(bottom)")
+    }
+  }
+
+  @Test func itsInkIsUprightInAFlippedImage() throws {
+    let image = topHalf
+    let drawn = NSImage(size: NSSize(width: 10, height: 10), flipped: true) { rect in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      SymbolDrawing.draw(image, color: .red, in: rect, scale: 2, context: context)
+      return true
+    }
+    let data = try #require(drawn.tiffRepresentation)
+    let bitmap = try #require(NSBitmapImageRep(data: data))
+    let (top, bottom) = topAndBottom(bitmap)
+    #expect(top > 0.9 && bottom < 0.1, "top \(top), bottom \(bottom)")
+  }
+}
+
+/// Which way a drawn symbol's ink slopes, from a view's own drawing.
+@MainActor
+enum SymbolOrientation {
+  /// The ink in the top-leading and bottom-trailing corners of the ink's
+  /// box, a quarter of it each way, less the ink in the other two: positive
+  /// for a slash from the top-leading corner down to the bottom-trailing
+  /// one, as `eye.slash`'s, and negative for one reflected top to bottom.
+  static func slope(of view: NSView) throws -> CGFloat {
+    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    var points: [(Int, Int)] = []
+    for y in 0..<bitmap.pixelsHigh {
+      for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+        points.append((x, y))
+      }
+    }
+    try #require(points.count > 10)
+    let minX = points.map(\.0).min()!, maxX = points.map(\.0).max()!
+    let minY = points.map(\.1).min()!, maxY = points.map(\.1).max()!
+    let qx = max(1, (maxX - minX + 1) / 4), qy = max(1, (maxY - minY + 1) / 4)
+    var score = 0
+    for (x, y) in points {
+      let leading = x < minX + qx, trailing = x > maxX - qx
+      let top = y < minY + qy, bottom = y > maxY - qy
+      if (leading && top) || (trailing && bottom) { score += 1 }
+      if (trailing && top) || (leading && bottom) { score -= 1 }
+    }
+    return CGFloat(score) / CGFloat(points.count)
   }
 }

@@ -76,8 +76,14 @@ mkdir -p "$out"
 build_tools
 
 # --- preferences -------------------------------------------------------------------
+# The Mac's appearance, read only when the walk changes it, and before the
+# preferences are saved: a query that fails then leaves nothing to put back.
+dark=""
+if [[ -n "$appearance" ]]; then
+  dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')" ||
+    die "couldn't read the Mac's appearance"
+fi
 save_preferences
-dark="$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')"
 set_dark() {
   osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" >/dev/null
 }
@@ -121,6 +127,9 @@ launch() {
     # its Space.
     grep -qE "StaticText,.*value: Incognito(,|$)" <<<"$(probe tree)" ||
       die "the incognito window didn't open: no Incognito badge in the tree"
+    # Its new tab page keeps the keyboard from Cmd+L until it's clicked, so
+    # every state starts with the keyboard in the page.
+    probe "click 700 600" "sleep 0.5" >/dev/null
   fi
 }
 
@@ -314,9 +323,6 @@ run_state() {
       click clair.tabRow left 4
       probe "sleep 1" >/dev/null ;;
     peek)
-      # An incognito window's new tab page keeps the keyboard from Cmd+L
-      # until it's clicked.
-      [[ -z "$incognito" ]] || probe "click 700 600" "sleep 0.5" >/dev/null
       probe "key l cmd" "sleep 1.2" "type localhost:8765/colour.html" "key return" "sleep 2" >/dev/null
       shift_click_link "peek link A"
       probe "sleep 2" >/dev/null
