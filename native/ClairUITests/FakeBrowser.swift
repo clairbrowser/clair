@@ -17,7 +17,7 @@ final class FakeTab: NSObject, ClairTab {
   let displayHost: String?
   let isNewTabPage: Bool
   let isNotSecure: Bool
-  let favicon: NSImage? = nil
+  let favicon: NSImage?
   let isLoading: Bool
   let loadProgress: Double
   let canGoBack: Bool
@@ -43,9 +43,10 @@ final class FakeTab: NSObject, ClairTab {
     indicators: TabIndicators = [], infobars: [any ClairInfobar] = [], isNotSecure: Bool = false,
     peekParentID: TabID = ClairTabIDNone, peekID: TabID = ClairTabIDNone, spaceID: SpaceID = FakeHost.homeID,
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
-    isLeadingPane: Bool = false, splitRatio: Double = 0.5
+    isLeadingPane: Bool = false, splitRatio: Double = 0.5, favicon: NSImage? = nil
   ) {
     tabID = id
+    self.favicon = favicon
     self.splitPartnerID = splitPartnerID
     self.isLeadingPane = splitPartnerID != ClairTabIDNone && isLeadingPane
     self.splitRatio = splitPartnerID != ClairTabIDNone ? splitRatio : 0.5
@@ -79,7 +80,7 @@ final class FakeTab: NSObject, ClairTab {
     isCrashed: Bool? = nil, indicators: TabIndicators? = nil, isNotSecure: Bool? = nil,
     peekParentID: TabID? = nil, peekID: TabID? = nil, spaceID: SpaceID? = nil, browserID: BrowserID? = nil,
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
-    splitRatio: Double? = nil, infobars: [any ClairInfobar]? = nil
+    splitRatio: Double? = nil, infobars: [any ClairInfobar]? = nil, favicon: NSImage?? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -92,7 +93,8 @@ final class FakeTab: NSObject, ClairTab {
       peekParentID: peekParentID ?? self.peekParentID, peekID: peekID ?? self.peekID,
       spaceID: spaceID ?? self.spaceID, browserID: browserID ?? self.browserID, pinID: pinID ?? self.pinID,
       name: name ?? self.name, splitPartnerID: splitPartnerID ?? self.splitPartnerID,
-      isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio)
+      isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
+      favicon: favicon ?? self.favicon)
   }
 
   /// A copy outside any split.

@@ -1,0 +1,449 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+import Testing
+
+@testable import ClairUI
+
+/// The tab list's rows on constraints (adopt-idiomatic-appkit-window D6):
+/// each kind of row sound at the sidebar's limits, its title cut short
+/// before its icon and buttons, and a reused cell keeping nothing of the row
+/// it showed before.
+@MainActor
+struct TabListRowLayoutTests {
+  /// The sidebar's narrowest and widest, the list's width.
+  static let widths: [CGFloat] = [164, 500]
+
+  private func sizes(height: CGFloat = Metrics.Row.pitch) -> [NSSize] {
+    Self.widths.map { NSSize(width: $0, height: height) }
+  }
+
+  private static let long = String(repeating: "A long page title ", count: 6)
+
+  /// A row with all it can show: the speaker, the Peek's badge and the
+  /// close button, and a title longer than the row.
+  private func fullTabCell() -> TabCell {
+    let cell = TabCell(frame: .zero)
+    cell.show(
+      .tab(
+        TabCell.Content(
+          tab: FakeTab(id: 1, title: Self.long, isAudible: true, peekID: 2), isActive: true, isWindowKey: true,
+          peek: FakeTab(id: 2, title: "Story", peekParentID: 1))), id: "tab", indent: 0)
+    cell.setButtonHidden(false)
+    return cell
+  }
+
+  /// Where `view` is in the cell's box; a label's text's place for a label.
+  private func frame(of view: NSView, in cell: TabListCell) -> NSRect {
+    guard let superview = view.superview else { return .zero }
+    return superview.convert(view.alignmentRect(forFrame: view.frame), to: cell.box)
+  }
+
+  private func view(_ identifier: String, in view: NSView) -> NSView? {
+    for subview in view.subviews where !subview.isHidden {
+      if subview.accessibilityIdentifier() == identifier { return subview }
+      if let found = self.view(identifier, in: subview) { return found }
+    }
+    return nil
+  }
+
+  @Test func aTabsRowIsSound() {
+    expectSoundLayout(of: fullTabCell(), sizes: sizes())
+    let renaming = TabCell(frame: .zero)
+    renaming.show(
+      .tab(
+        TabCell.Content(
+          tab: FakeTab(id: 1, title: Self.long), isActive: false, isWindowKey: true, canPin: true,
+          rename: RowRename(row: .tab(1), selectsAll: false, caret: 0))), id: "tab", indent: 0)
+    expectSoundLayout(of: renaming, sizes: sizes())
+  }
+
+  @Test func aPinnedTabsRowIsSound() {
+    let away = FakeTab(id: 1, title: Self.long, peekID: 2)
+    let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: away, isAtPinnedURL: false)
+    let cell = PinCell(frame: .zero)
+    cell.show(
+      .pin(
+        PinCell.Content(
+          pin: pin, tab: away, peek: FakeTab(id: 2, title: "Story", peekParentID: 1), isActive: true,
+          isWindowKey: true)), id: "pin", indent: Metrics.Folder.indent)
+    cell.setButtonHidden(false)
+    expectSoundLayout(of: cell, sizes: sizes())
+  }
+
+  @Test func aFoldersRowIsSound() {
+    let open = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1))
+    let cell = FolderCell(frame: .zero)
+    cell.show(
+      .folder(FolderCell.Content(folder: FakeFolder(id: "docs", name: Self.long, pins: [open]))), id: "folder",
+      indent: 0)
+    cell.setButtonHidden(false)
+    expectSoundLayout(of: cell, sizes: sizes())
+  }
+
+  @Test func aSplitsRowIsSound() {
+    let cell = SplitCell(frame: .zero)
+    cell.show(
+      .split(
+        SplitCell.Content(
+          pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
+          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, onChipClose: { _ in },
+          menuItems: { _ in [] })), id: "split", indent: 0)
+    cell.box.onHover?(true)
+    expectSoundLayout(of: cell, sizes: sizes())
+    cell.setSplitPreview(SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil), side: .trailing)
+    expectSoundLayout(of: cell, sizes: sizes())
+  }
+
+  @Test func theBoundaryIsSound() {
+    let cell = BoundaryCell(frame: .zero)
+    cell.show(
+      .boundary(BoundaryCell.Content(showsDivider: true, showsClear: true, isHighlighted: false, menuItems: nil)),
+      id: "boundary", indent: 0)
+    expectSoundLayout(of: cell, sizes: sizes(height: Metrics.Row.pitch + Metrics.Divider.height))
+  }
+
+  /// At the narrowest sidebar the title is cut short, and the favicon, the
+  /// speaker, the badge and the button keep their sizes, in their order.
+  @Test func theTitleGivesWayFirst() throws {
+    let cell = fullTabCell()
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 164, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    cell.frame = NSRect(x: 0, y: 0, width: 164, height: 41)
+    window.contentView = cell
+    cell.layoutSubtreeIfNeeded()
+    let favicon = frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell)
+    let speaker = frame(of: try #require(view("clair.tabSpeaker", in: cell)), in: cell)
+    let title = try #require(view("clair.tabTitle", in: cell) as? NSTextField)
+    let titleFrame = frame(of: title, in: cell)
+    let badge = frame(of: try #require(view("clair.peekBadge", in: cell)), in: cell)
+    let close = frame(of: try #require(view("clair.tabClose", in: cell)), in: cell)
+    #expect(favicon.width == Metrics.Row.iconSize && speaker.width == Metrics.Row.closeSize)
+    #expect(badge.width == Metrics.PeekBadge.size && close.width == Metrics.Row.closeSize)
+    #expect(favicon.maxX <= speaker.minX && speaker.maxX <= titleFrame.minX)
+    #expect(titleFrame.maxX <= badge.minX && badge.maxX <= close.minX && close.maxX <= cell.box.bounds.width)
+    #expect(titleFrame.width < title.intrinsicContentSize.width)
+    #expect(title.lineBreakMode == .byTruncatingTail)
+  }
+
+  /// A line under the title, as a pinned tab's "Back to Pinned URL", comes
+  /// and goes without the two ends of the title's block ever holding at
+  /// once.
+  @Test func aLineUnderTheTitleComesAndGoesSoundly() throws {
+    let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = cell
+    cell.show(.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Away"), isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    let line = NSTextField.label("Back to Pinned URL", font: .systemFont(ofSize: 11))
+    line.isHidden = true
+    let end = cell.addLine(line)
+    cell.layoutSubtreeIfNeeded()
+    let start = Date().addingTimeInterval(-0.05)
+    let before = try appKitLayoutErrors(since: start)
+    for shows in [true, false, true, false] {
+      cell.showLine(line, endingBlock: end, shows)
+      cell.layoutSubtreeIfNeeded()
+      if shows {
+        // Under the title, in the cell's flipped coordinates.
+        let lineFrame = cell.convert(line.frame, from: line.superview)
+        let titleFrame = cell.convert(cell.titleLabel.frame, from: cell.titleLabel.superview)
+        #expect(lineFrame.minY > titleFrame.maxY - 1)
+      }
+    }
+    #expect(try appKitLayoutErrors(since: start).count == before.count)
+  }
+
+  /// A reused cell shows its new row at once, and keeps nothing of the one
+  /// before: its speaker, its rename field, its press, its preview, and the
+  /// tab it read.
+  @Test func aReusedCellKeepsNothingOfTheRowBefore() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    window.contentView = cell
+    let song = FakeTab(id: 1, title: "Song", isAudible: true)
+    let songState = TabRowState(song)
+    cell.reducesMotion = { false }
+    cell.show(
+      .tab(
+        TabCell.Content(
+          tab: song, isActive: true, isWindowKey: true, canPin: true,
+          rename: RowRename(row: .tab(1), selectsAll: true, caret: nil), state: songState)), id: "a", indent: 0)
+    cell.isPressed = true
+    cell.setSplitPreview(SplitChipPage(title: "Song", icon: nil, tab: nil, pin: nil), side: .leading)
+    cell.layoutSubtreeIfNeeded()
+    #expect(cell.showsSpeaker && cell.field != nil)
+
+    let quiet = FakeTab(id: 2, title: "Quiet")
+    let quietState = TabRowState(quiet)
+    cell.show(
+      .tab(TabCell.Content(tab: quiet, isActive: false, isWindowKey: true, state: quietState)), id: "b", indent: 0)
+    cell.layoutSubtreeIfNeeded()
+    #expect(!cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithoutSpeaker)
+    #expect(view("clair.tabSpeaker", in: cell) == nil)
+    #expect(cell.field == nil && view("clair.renameField", in: cell) == nil)
+    #expect(!cell.isPressed && !cell.showsSplitPreview && !cell.box.isHidden)
+    #expect(cell.titleLabel.stringValue == "Quiet")
+    #expect(!cell.box.isAccessibilitySelected())
+
+    // The tab it showed before changes: the cell doesn't follow it.
+    songState.update(song.with(title: "Song 2"))
+    #expect(!isMarked(cell))
+    // Its own tab does.
+    quietState.update(quiet.with(title: "Quiet 2"))
+    #expect(isMarked(cell))
+    cell.layoutSubtreeIfNeeded()
+    #expect(cell.titleLabel.stringValue == "Quiet 2")
+  }
+
+  /// The speaker's coming and going, while it's under way, ends where the
+  /// last change says, and a cell reused meanwhile shows its row at once.
+  @Test func theSpeakerEndsWhereTheLastChangeSays() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    window.contentView = cell
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    cell.reducesMotion = { false }
+    func show(_ tab: FakeTab, id: String = "a") {
+      cell.show(.tab(TabCell.Content(tab: tab, isActive: false, isWindowKey: true)), id: id, indent: 0)
+    }
+    let quiet = FakeTab(id: 1, title: "Song")
+    show(quiet)
+    show(quiet.with(isAudible: true))
+    let speaker = try #require(view("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
+    #expect(cell.showsSpeaker && speaker.isAccessibilityElement())
+    show(quiet)
+    // Going, it acts no more at once: clicks pass through it, VoiceOver
+    // doesn't list it or press it.
+    #expect(!speaker.isHidden, "The speaker is gone before it fades")
+    let middle = speaker.convert(NSPoint(x: speaker.bounds.midX, y: speaker.bounds.midY), to: speaker.superview)
+    #expect(speaker.hitTest(middle) == nil)
+    #expect(!speaker.isAccessibilityElement() && !speaker.accessibilityPerformPress())
+    #expect(run(within: 2) { view("clair.tabSpeaker", in: cell) == nil })
+    #expect(cell.speakerRoom == TabCell.roomWithoutSpeaker)
+    // Shown again before it's gone: it stays.
+    show(quiet.with(isAudible: true))
+    show(quiet)
+    show(quiet.with(isAudible: true))
+    RunLoop.main.run(until: .now + WindowMotion.deadline + 0.1)
+    #expect(view("clair.tabSpeaker", in: cell)?.alphaValue == 1)
+    #expect(cell.speakerRoom == TabCell.roomWithSpeaker)
+    // Reused mid-way for a quiet tab: at once.
+    show(quiet)
+    show(FakeTab(id: 2, title: "Quiet"), id: "b")
+    #expect(!cell.showsSpeaker && view("clair.tabSpeaker", in: cell) == nil)
+    #expect(cell.speakerRoom == TabCell.roomWithoutSpeaker)
+  }
+
+  /// Clear stops acting as it starts to fade out, at its full opacity: not
+  /// disabled, which would halve it first.
+  @Test func clearFadesOutWhole() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 17), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let divider = TodayDividerView()
+    divider.frame = NSRect(x: 0, y: 0, width: 228, height: 17)
+    window.contentView = divider
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    divider.setShowsClear(true, animated: false)
+    divider.layoutSubtreeIfNeeded()
+    let clear = try #require(view("clair.clearToday", in: divider) as? ClearButtonView)
+    #expect(clear.isAccessibilityElement() && clear.alphaValue == 1)
+    divider.setShowsClear(false, animated: true)
+    // Still enabled, so `IconButton` doesn't dim it to half while it fades
+    // from whole to nothing.
+    #expect(clear.isEnabled, "Clear dims before it fades")
+    #expect(!clear.isAccessibilityElement() && !clear.accessibilityPerformPress())
+    #expect(run(within: 2) { clear.isHidden })
+    // Back at once: it acts and shows whole.
+    divider.setShowsClear(true, animated: false)
+    #expect(!clear.isHidden && clear.alphaValue == 1 && clear.isAccessibilityElement())
+  }
+
+  /// A closed pinned split's chips have no tab to read: a renamed page's new
+  /// title reaches the row's VoiceOver label.
+  @Test func aClosedSplitsLabelFollowsItsTitles() {
+    let cell = SplitCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    func show(_ titles: [String]) {
+      cell.show(
+        .split(
+          SplitCell.Content(
+            pages: titles.map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
+            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })),
+        id: "split", indent: 0)
+      cell.layoutSubtreeIfNeeded()
+    }
+    show(["Mail", "Docs"])
+    #expect(cell.box.accessibilityLabel() == "Mail, Docs")
+    show(["Inbox", "Docs"])
+    #expect(cell.box.accessibilityLabel() == "Inbox, Docs")
+  }
+
+  /// Under Reduce Motion, the speaker comes at once.
+  @Test func underReduceMotionTheSpeakerComesAtOnce() {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    window.contentView = cell
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    cell.reducesMotion = { true }
+    let quiet = FakeTab(id: 1, title: "Song")
+    cell.show(.tab(TabCell.Content(tab: quiet, isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    cell.show(.tab(TabCell.Content(tab: quiet.with(isAudible: true), isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    #expect(cell.speakerRoom == TabCell.roomWithSpeaker)
+    #expect(view("clair.tabSpeaker", in: cell)?.alphaValue == 1)
+  }
+
+  private func run(within timeout: TimeInterval, until condition: () -> Bool) -> Bool {
+    let end = Date.now + timeout
+    while !condition() {
+      guard Date.now < end else { return false }
+      RunLoop.main.run(until: .now + 0.01)
+    }
+    return true
+  }
+}
+
+/// Whether anything in `view` waits for a layout or a constraints pass.
+@MainActor
+func isMarked(_ view: NSView) -> Bool {
+  view.needsLayout || view.needsUpdateConstraints || view.subviews.contains(where: isMarked)
+}
+
+/// The rows follow their own tabs, read where AppKit tracks it
+/// (adopt-idiomatic-appkit-window D9): what a row shows changes with its tab,
+/// laid out again with nothing telling it, and a change of one tab lays out
+/// its row and no other.
+@MainActor
+@Suite(.serialized)
+struct TabListObservationTests {
+  let w = PinWindow(suite: "TabListObservationTests")
+  let docs: FakeTab
+  let mail: FakeTab
+  let news: FakeTab
+
+  init() {
+    news = w.browser.addTab(title: "News", url: "https://news.example/")
+    mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
+    docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    w.controller.resize(to: NSSize(width: 1200, height: 800))
+    settle()
+  }
+
+  var root: NSView { w.controller.rootViewController.view }
+
+  func settle() {
+    for _ in 0..<3 {
+      RunLoop.main.run(until: .now + 0.02)
+      root.layoutSubtreeIfNeeded()
+    }
+  }
+
+  func table() throws -> TabListTableView {
+    func find(_ view: NSView) -> TabListTableView? {
+      if let table = view as? TabListTableView { return table }
+      return view.subviews.lazy.compactMap(find).first
+    }
+    return try #require(find(root))
+  }
+
+  /// The tab rows' cells, by their tab's ID.
+  func cells() throws -> [TabID: TabCell] {
+    let table = try table()
+    var cells: [TabID: TabCell] = [:]
+    for row in 0..<table.numberOfRows {
+      guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? TabCell,
+        let id = cell.rowID, id.hasPrefix("tab-"), let tabID = TabID(id.dropFirst(4))
+      else { continue }
+      cells[tabID] = cell
+    }
+    return cells
+  }
+
+  func cell(_ tab: FakeTab) throws -> TabCell { try #require(try cells()[tab.tabID]) }
+
+  func icon(of cell: TabCell) throws -> PageIconView? {
+    func find(_ view: NSView) -> PageIconView? {
+      if let icon = view as? PageIconView, icon.accessibilityIdentifier() == "clair.tabFavicon" { return icon }
+      return view.subviews.lazy.compactMap(find).first
+    }
+    return find(cell)
+  }
+
+  @Test func aRowFollowsItsTabsTitle() throws {
+    w.browser.change(docs.with(title: "Docs, edited"))
+    settle()
+    let cell = try cell(docs)
+    #expect(cell.titleLabel.stringValue == "Docs, edited")
+    #expect(cell.box.accessibilityLabel() == "Docs, edited")
+  }
+
+  @Test func aRowFollowsItsTabsFavicon() throws {
+    let favicon = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in true }
+    w.browser.change(docs.with(favicon: favicon))
+    settle()
+    #expect(try icon(of: try cell(docs))?.icon == .favicon(favicon))
+  }
+
+  @Test func aRowFollowsItsTabsLoading() throws {
+    w.browser.change(docs.with(isLoading: true))
+    settle()
+    #expect(try icon(of: try cell(docs))?.icon == .spinner)
+    w.browser.change(docs.with(isLoading: false))
+    settle()
+    #expect(try icon(of: try cell(docs))?.icon == .globe(size: PageIconView.symbolSize))
+  }
+
+  @Test func aRowFollowsItsTabsSound() throws {
+    w.browser.change(mail.with(isAudible: true))
+    settle()
+    let cell = try cell(mail)
+    #expect(cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithSpeaker)
+    w.browser.change(mail.with(isAudible: false, isMuted: true))
+    settle()
+    #expect(cell.showsSpeaker)
+    w.browser.change(mail.with(isAudible: false, isMuted: false))
+    settle()
+    #expect(!cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithoutSpeaker)
+  }
+
+  @Test func theSelectedRowFollowsTheActiveTab() throws {
+    #expect(try cell(docs).box.isAccessibilitySelected())
+    w.browser.setActive(news.tabID)
+    settle()
+    #expect(try cell(news).box.isAccessibilitySelected())
+    #expect(!(try cell(docs).box.isAccessibilitySelected()))
+  }
+
+  /// A change of one tab's title marks its row for layout, and no other,
+  /// and the list's own update, a turn later, lays out no other row.
+  @Test func oneTabsTitleLaysOutItsRowAndNoOther() throws {
+    let cells = try cells()
+    #expect(cells.count == 3)
+    #expect(!cells.values.contains(where: isMarked), "A row waits for layout before the change")
+    let counter = LayoutCounter(TabListRowBox.self)
+    defer { counter.remove() }
+    w.browser.change(mail.with(title: "Mail, edited"))
+    let mailCell = try #require(cells[mail.tabID])
+    #expect(isMarked(mailCell))
+    let others = cells.filter { $0.key != mail.tabID }.values
+    #expect(!others.contains(where: isMarked))
+    settle()
+    #expect(mailCell.titleLabel.stringValue == "Mail, edited")
+    #expect(counter.count(of: mailCell.box) >= 1)
+    #expect(others.allSatisfy { counter.count(of: $0.box) == 0 }, "\(others.map { counter.count(of: $0.box) })")
+  }
+}

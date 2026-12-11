@@ -30,9 +30,12 @@ extension BrowserWindowController: SplitActions {
       guard let self, let drop else { return nil }
       let tab = self.tab(of: item)
       let isPinnedSplit = item.pinID.flatMap { self.model.spaces.pin($0)?.pinnedSplitID } != nil
+      let split = self.model.shownSplit
+      // Whether it could join the page at all, whichever tab the page shows.
       guard item.isTabOrPin, tab != nil || item.pinID != nil,
-        SplitLogic.acceptsDrop(
-          of: tab, isPinnedSplit: isPinnedSplit, shown: self.model.shownSplit, activeTabID: self.shownRowTabID)
+        SplitLogic.acceptsDrop(of: tab, isPinnedSplit: isPinnedSplit, shown: split, activeTabID: ClairTabIDNone),
+        let shown = self.pageTab(forDragOf: tab?.tabID),
+        SplitLogic.acceptsDrop(of: tab, isPinnedSplit: isPinnedSplit, shown: split, activeTabID: shown)
       else { return nil }
       // Where the panes meet now, the divider dragged or not.
       return SplitLogic.dropZone(
@@ -53,6 +56,9 @@ extension BrowserWindowController: SplitActions {
     }
     drop.onDrop = { [weak self] item, zone in
       self?.dropped(item, on: zone)
+    }
+    drop.onLeave = { [weak self] in
+      self?.endPageDragStandIn()
     }
     // D13a: the link status follows Option and Shift as they're pressed.
     flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
@@ -108,10 +114,51 @@ extension BrowserWindowController: SplitActions {
 
   // MARK: Drops on the page (D8)
 
+  /// The tab the page shows for a drag of `tabID` over it: the shown row's,
+  /// or, while that's the dragged tab itself, the tab shown before it, which
+  /// the page shows in its place as Arc's does, and a drop splits with
+  /// (split-view, "Dragging a tab onto the page"). A press on a row selects
+  /// it (sidebar, "Selecting on the press"), so a dragged row is the shown
+  /// one more often than not. Nil when no other tab can stand in: a drop
+  /// then does nothing.
+  private func pageTab(forDragOf tabID: TabID?) -> TabID? {
+    if let standIn = pageDragStandIn {
+      if standIn.dragged == tabID { return standIn.shown }
+      endPageDragStandIn()
+    }
+    let shown = shownRowTabID
+    guard let tabID, tabID == shown, model.shownSplit == nil else { return shown }
+    guard let previous = tabShown(before: tabID) else { return nil }
+    pageDragStandIn = (tabID, previous)
+    browser?.activate(tab: previous)
+    return previous
+  }
+
+  /// The tab the window showed most recently before `tabID`, among its
+  /// rows, which isn't a split's or a Peek.
+  private func tabShown(before tabID: TabID) -> TabID? {
+    let listed = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+    return recents.ids.first { id in
+      guard id != tabID, let tab = listed[id] else { return false }
+      return tab.splitPartnerID == ClairTabIDNone && tab.peekParentID == ClairTabIDNone
+    }
+  }
+
+  /// The drag left the page, or ended, without a drop: the dragged tab
+  /// shows again where a stand-in took its place.
+  func endPageDragStandIn() {
+    guard let standIn = pageDragStandIn else { return }
+    pageDragStandIn = nil
+    browser?.activate(tab: standIn.dragged)
+  }
+
   private func dropped(_ item: SidebarDragItem, on zone: SplitLogic.DropZone) {
     model.pageDrop = nil
-    // What it lands on, before a closed pin's page opens and becomes active.
-    let shown = shownRowTabID
+    // What it lands on, before a closed pin's page opens and becomes active:
+    // the stand-in, while the dragged tab's own page had shown.
+    let standIn = pageDragStandIn
+    pageDragStandIn = nil
+    let shown = standIn.flatMap { $0.dragged == tab(of: item)?.tabID ? $0.shown : nil } ?? shownRowTabID
     let pane: TabID? =
       if case .pane(let index) = zone, let split = model.shownSplit { split.paneIDs[index] } else { nil }
     guard let tabID = tab(of: item)?.tabID else {

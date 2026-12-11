@@ -18,9 +18,12 @@ struct SidebarPaneTests {
   private let defaults: UserDefaults
   private var preferences: SidebarPreferences { SidebarPreferences(defaults: defaults) }
 
+  /// A defaults domain of the test's own, so no other test's preferences
+  /// reach it.
   init() {
-    defaults = UserDefaults(suiteName: "SidebarPaneTests")!
-    defaults.removePersistentDomain(forName: "SidebarPaneTests")
+    let suite = "ClairUITests.SidebarPane.\(UUID().uuidString)"
+    defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
   }
 
   /// A window whose sidebar opens `width` points wide, and hidden with
@@ -43,11 +46,15 @@ struct SidebarPaneTests {
     return (browser, controller)
   }
 
-  /// A turn of the run loop, for the model's effects, then a layout.
+  /// Turns of the run loop, for the model's effects, each followed by a
+  /// layout, at least three and until a turn leaves nothing to lay out.
   private func settle(_ controller: BrowserWindowController) {
-    for _ in 0..<3 {
+    let root = controller.rootViewController.view
+    for turn in 0..<50 {
       RunLoop.main.run(until: .now + 0.02)
-      controller.rootViewController.view.layoutSubtreeIfNeeded()
+      let settled = turn >= 2 && !isMarked(root)
+      root.layoutSubtreeIfNeeded()
+      if settled { return }
     }
   }
 

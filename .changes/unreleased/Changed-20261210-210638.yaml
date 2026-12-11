@@ -1,0 +1,3 @@
+kind: Changed
+body: In the sidebar, a tab's speaker fades in and out as its title slides to make room for it, and a long "New Tab" in a narrow sidebar ends with an ellipsis instead of being cut off.
+time: 2026-12-10T21:06:38.868897-05:00

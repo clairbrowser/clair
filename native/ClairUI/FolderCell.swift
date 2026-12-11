@@ -24,9 +24,13 @@ final class FolderCell: TabListTitleCell {
   required init(frame: NSRect) {
     super.init(frame: frame)
     titleLabel.font = Metrics.Folder.nameFont
-    for view in [icon, titleLabel, button] { box.addSubview(view) }
+    // Arc's icon is wider than a favicon, centred where favicons are, so the
+    // name lines up with the tabs' titles.
+    let overhang = (FolderIconView.size.width - Metrics.Row.iconSize) / 2
+    placeLeading(icon, inset: Metrics.Row.horizontalPadding - overhang, gap: Metrics.Row.titleGap - overhang)
     titleLabel.setAccessibilityIdentifier("clair.folderName")
     box.setAccessibilityIdentifier("clair.folderRow")
+    box.elementOrder = { [unowned self] in [icon, field, titleLabel, button] }
     button.show("minus", help: PinsLogic.closeFolderHelp, identifier: "clair.folderClose")
   }
 
@@ -36,9 +40,9 @@ final class FolderCell: TabListTitleCell {
     let folder = content.folder, folderID = folder.folderID
     let actions = content.actions
     icon.state = PinsLogic.folderIcon(folder)
-    showTitle(
-      folder.name,
-      rename: content.rename.map { rename in
+    showTitle(folder.name)
+    showRename(
+      content.rename.map { rename in
         RenameField.Content(
           rename: rename, text: folder.name, placeholder: PinsLogic.folderNamePlaceholder, current: folder.name,
           font: Metrics.Folder.nameFont,
@@ -46,7 +50,7 @@ final class FolderCell: TabListTitleCell {
         ) { [weak actions] change in actions?.endRenaming(.folder(folderID), change: change) }
       })
     button.onClick = { [weak actions] in actions?.closeTabs(inFolder: folderID) }
-    box.setAccessibilityLabel(folder.name)
+    if box.accessibilityLabel() != folder.name { box.setAccessibilityLabel(folder.name) }
     box.onAccessibilityPress =
       content.rename == nil ? { [weak actions] in actions?.toggleFolder(folderID) } : nil
     hoverChanged()
@@ -55,21 +59,7 @@ final class FolderCell: TabListTitleCell {
   override func hoverChanged() {
     guard let content else { return }
     pill.showRow(isActive: false, isHovered: box.isHovered, isWindowKey: true)
-    button.isHidden =
-      !PinsLogic.showsCloseFolder(content.folder, isHovered: box.isHovered) || content.rename != nil
-    box.needsLayout = true
-  }
-
-  override func layoutRow() {
-    super.layoutRow()
-    // Arc's icon is wider than a favicon, centred where favicons are, so the
-    // name lines up with the tabs' titles.
-    let size = FolderIconView.size
-    let middle = Metrics.Row.horizontalPadding + Metrics.Row.iconSize / 2
-    icon.frame = NSRect(
-      x: middle - size.width / 2, y: rowMiddle - size.height / 2, width: size.width, height: size.height)
-    layoutTitle(
-      from: Metrics.Row.horizontalPadding + Metrics.Row.iconSize + Metrics.Row.titleGap, to: layoutTrailing())
+    setButtonHidden(!PinsLogic.showsCloseFolder(content.folder, isHovered: box.isHovered) || content.rename != nil)
   }
 
   // MARK: Clicks
@@ -106,7 +96,14 @@ final class FolderIconView: ElementView {
   init() {
     super.init(identifier: "clair.folderIcon")
     setAccessibilityLabel(Self.label(state))
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
   }
+
+  /// Drawn in its box, which is its size.
+  override var intrinsicContentSize: NSSize { Self.size }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 

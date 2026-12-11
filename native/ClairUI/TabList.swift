@@ -271,12 +271,13 @@ struct TabList {
     switch item {
     case .pinned(.pin(let pin, _)):
       let tab = model.tab(ofPin: pin)
+      let peek = tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil }
       return .pin(
         PinCell.Content(
-          pin: pin, tab: tab, peek: tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil },
-          isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted, isWindowKey: model.isWindowKey,
-          moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
-          actions: actions))
+          pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted,
+          isWindowKey: model.isWindowKey, moveTargets: moveTargets,
+          rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil, actions: actions,
+          tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:))))
     case .pinned(.split(let split, _)):
       return .split(
         SplitRows.pinned(split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions))
@@ -304,7 +305,7 @@ struct TabList {
           tab: tab, isActive: tab.tabID == highlighted, isWindowKey: model.isWindowKey,
           isIncognito: model.profileKind == .incognito, canPin: model.showsPins, peek: peeks[tab.tabID],
           moveTargets: moveTargets, rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil,
-          actions: actions))
+          actions: actions, state: model.rowState(of: tab), peekState: peeks[tab.tabID].map(model.rowState(of:))))
     }
   }
 }

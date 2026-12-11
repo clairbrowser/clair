@@ -24,6 +24,13 @@ struct TabListCellTests {
     cell.box.layout()
   }
 
+  /// Where `view` is in the row's box: for a label, its text's place, which
+  /// is its alignment rectangle.
+  private func frame(of view: NSView, in cell: TabListCell) -> NSRect {
+    guard let superview = view.superview else { return .zero }
+    return superview.convert(view.alignmentRect(forFrame: view.frame), to: cell.box)
+  }
+
   /// The element in the cell with that identifier, unless it's hidden.
   private func element(_ identifier: String, in cell: NSView) -> NSView? {
     for view in cell.subviews where !view.isHidden {
@@ -47,9 +54,10 @@ struct TabListCellTests {
     #expect(cell.box.frame == NSRect(x: 8, y: 0, width: 212, height: 41))
     let title = try #require(element("clair.tabTitle", in: cell) as? NSTextField)
     #expect(title.stringValue == "News")
-    // 9 pt to the favicon, 18 pt wide, 8 pt to the title.
-    #expect(title.frame.minX == 35)
-    #expect(title.frame.maxX == 195)
+    // 9 pt to the favicon, 18 pt wide, 8 pt to the title, which ends 17 pt
+    // before the pill's end.
+    #expect(frame(of: title, in: cell).minX == 35)
+    #expect(frame(of: title, in: cell).maxX == 195)
     #expect(element("clair.tabSpeaker", in: cell) == nil)
     #expect(element("clair.tabClose", in: cell) == nil)
     #expect(element("clair.peekBadge", in: cell) == nil)
@@ -64,14 +72,16 @@ struct TabListCellTests {
   @Test func theSpeakerMakesRoom() throws {
     let cell = cell(TabCell.self, tab(FakeTab(id: 1, title: "Song", isAudible: true)))
     let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
-    #expect(speaker.frame.minX == 31.5)
+    // Between the favicon and the title: 4.5 pt from the favicon, 5.5 pt to
+    // the title.
+    #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
     #expect(speaker.help == "Mute this tab")
-    #expect(try #require(element("clair.tabTitle", in: cell)).frame.minX == 63)
+    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 63)
     // A row shown for another tab is there at once.
     cell.show(tab(FakeTab(id: 2, title: "Quiet")), id: "other", indent: 0)
     lay(out: cell)
     #expect(element("clair.tabSpeaker", in: cell) == nil)
-    #expect(try #require(element("clair.tabTitle", in: cell)).frame.minX == 35)
+    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 35)
   }
 
   @Test func aMutedTabsSpeaker() throws {
@@ -83,10 +93,11 @@ struct TabListCellTests {
     let content = TabCell.Content(
       tab: FakeTab(id: 1, title: "News", peekID: 2), isActive: false, isWindowKey: true,
       peek: FakeTab(id: 2, title: "Story", peekParentID: 1))
-    let badge = try #require(element("clair.peekBadge", in: cell(TabCell.self, .tab(content))))
+    let cell = cell(TabCell.self, .tab(content))
+    let badge = try #require(element("clair.peekBadge", in: cell))
     #expect(badge.accessibilityLabel() == "Peek: Story")
     // 24 pt, 6 pt from the pill's end.
-    #expect(badge.frame == NSRect(x: 182, y: 8, width: 24, height: 24))
+    #expect(frame(of: badge, in: cell) == NSRect(x: 182, y: 8, width: 24, height: 24))
   }
 
   @Test func aRenameTurnsTheTitleIntoAField() throws {
@@ -95,6 +106,10 @@ struct TabListCellTests {
     let field = try #require(element("clair.renameField", in: cell) as? RenameField)
     #expect(field.stringValue == "News")
     #expect(element("clair.tabTitle", in: cell) == nil)
+    // VoiceOver, and the runtime suite, find the field among the row's own.
+    let elements = try #require(cell.box.accessibilityChildren() as? [NSObject])
+    #expect(elements.contains { $0 === field || $0 === field.cell })
+    #expect(!elements.contains { $0 === cell.titleLabel || $0 === cell.titleLabel.cell })
     // It stays through updates, and another rename makes another field.
     field.stringValue = "Draft"
     cell.show(tab(FakeTab(id: 1, title: "News 2"), rename: rename), id: "row", indent: 0)
@@ -186,8 +201,8 @@ struct TabListCellTests {
     #expect(cell.box.accessibilityLabel() == "Away")
     let back = try #require(element("clair.backToPinnedURL", in: cell))
     // 38 pt, from 10 pt before the icon to the title.
-    #expect(back.frame == NSRect(x: -1, y: 1, width: 38, height: 38))
-    #expect(try #require(element("clair.tabTitle", in: cell)).frame.minX == 37)
+    #expect(frame(of: back, in: cell) == NSRect(x: -1, y: 1, width: 38, height: 38))
+    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 37)
   }
 
   @Test func aFolder() throws {
@@ -218,8 +233,11 @@ struct TabListCellTests {
     let cell = cell(SplitCell.self, .split(content))
     #expect(cell.box.accessibilityLabel() == "A, B")
     let chips = try (0...1).map { try #require(element("clair.splitChip.\($0)", in: cell)) }
-    #expect(chips.map(\.frame.minX) == [4, 107.5])
-    #expect(chips.map(\.frame.width) == [100.5, 100.5])
+    // Half the room each, on whole pixels: a point apart at 1x.
+    let chipFrames = chips.map { frame(of: $0, in: cell) }
+    #expect(chipFrames[0].minX == 4 && nearly(chipFrames[1].minX, 107.5, in: cell))
+    #expect(chipFrames.allSatisfy { nearly($0.width, 100.5, in: cell) })
+    #expect(nearly(chipFrames[1].minX - chipFrames[0].maxX, Metrics.Split.chipGap, in: cell))
     #expect(chips.map { $0.accessibilityLabel() } == ["A", "B"])
     // Each chip has its own menu and middle click; the row around them has
     // the sidebar's.
@@ -278,7 +296,7 @@ struct TabListCellTests {
   }
 
   /// A quick spring: at rest at each end, with a little overshoot.
-  @Test func theSpeakersSpring() {
+  @Test func aQuickSpring() {
     #expect(SpringProgress.progress(at: 0) == 0)
     #expect(SpringProgress.progress(at: 0.05) > 0.2)
     #expect(SpringProgress.progress(at: SpringProgress.duration) > 0.95)

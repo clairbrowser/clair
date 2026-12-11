@@ -123,7 +123,8 @@ final class PeekTests: NativeWindowTestCase {
     let windows = try await browser.windowCount()
     XCTAssertEqual(windows, 1, "Shift+click opened a window")
     XCTAssertEqual(browser.tabRows.count, rows, "The Peek has a row of its own")
-    XCTAssertTrue(browser.peekBadge.exists, "The parent's row shows no badge")
+    // The row follows the list's update, a turn after the Peek is listed.
+    XCTAssertTrue(browser.peekBadge.waitForExistence(timeout: 10), "The parent's row shows no badge")
     XCTAssertEqual(browser.tabRow(Self.links)?.isSelected, true, "The parent's row isn't highlighted")
     // The Peek's own toolbar (add-page-toolbar D3).
     let peekHost = browser.element("clair.urlField", in: browser.element("clair.peekToolbar"))
@@ -160,7 +161,8 @@ final class PeekTests: NativeWindowTestCase {
     browser.peekClose.click()
     var closed = await browser.waitForTarget("?plain", open: false)
     XCTAssertTrue(closed, "The Close button didn't close the Peek")
-    XCTAssertFalse(browser.peekBadge.exists, "The badge stayed after the Peek closed")
+    let unbadged = await Harness.wait(for: 10) { !browser.peekBadge.exists }
+    XCTAssertTrue(unbadged, "The badge stayed after the Peek closed")
     parentVisibility = try await browser.visibility(of: links)
     XCTAssertEqual(parentVisibility, "visible", "Closing the Peek didn't show its parent")
 

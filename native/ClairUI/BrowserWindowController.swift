@@ -90,6 +90,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   nonisolated(unsafe) var flagsMonitor: Any?
   /// A closed pin dropped on the page, which splits once its page opens.
   var pendingPinSplit: (pinID: PinID, then: (TabID) -> Void)?
+  /// While a tab the page showed is dragged over it, the tab shown before,
+  /// which the page shows in its place and a drop splits with.
+  var pageDragStandIn: (dragged: TabID, shown: TabID)?
   /// The window's recent tabs, and a shown tab no list has yet
   /// (add-tab-switcher-and-tabs-menu D1).
   var recents = RecentTabs()
