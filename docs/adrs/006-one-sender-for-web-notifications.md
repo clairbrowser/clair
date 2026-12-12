@@ -13,14 +13,13 @@ System Settings › Notifications listed Clair twice. macOS gives an entry to ev
 * `com.clairbrowser.clair`, the app. Chromium sends most web notifications from the browser process, as banners, which macOS removes after a few seconds.
 * `com.clairbrowser.clair.framework.AlertNotificationService`, `Clair Helper (Alerts).app`. Chromium sends notifications that never time out from this helper, as alerts that stay until dismissed: a site's `requireInteraction` notifications, and progress notifications. An app's `NSUserNotificationAlertStyle` sets one default style for all its notifications, so stock Chromium uses a second bundle to get the alert style (`chrome/BUILD.gn`).
 
-Each entry has its own switches, so a user who turned Clair's notifications off could still get them from the other entry. Chrome for Testing and Helium list twice in the same way. Arc and Dia list once. Arc still ships the helper (`Browser Helper (Alerts).app`), but a probe showed it never uses it. A localhost page sent Arc a banner and a `requireInteraction` notification. Both appeared and timed out as banners. No Alerts helper process started, and macOS still knew only `company.thebrowser.browser`.
+Each entry has its own switches, so a user who turned Clair's notifications off could still get them from the other entry. Chrome for Testing and Helium list twice in the same way.
 
 Which bundles should send Clair's web notifications, and what becomes of notifications that ask to stay on screen?
 
 ## Decision Drivers
 
 * Clair appears once in System Settings, and its switches there cover every notification it sends.
-* Clair behaves as Arc does.
 * The user decides how Clair's notifications look, with the controls macOS gives every app.
 * A small Chromium patch that rebases easily ([ADR 002](002-how-clairs-interface-integrates-with-chromium.md)).
 * No change to the app's bundle ID ("Identifiers: never change these" in `CLAUDE.md`).
@@ -34,7 +33,7 @@ Which bundles should send Clair's web notifications, and what becomes of notific
 
 ## Decision Outcome
 
-Chosen option: "Every notification from the app, as a banner", because it is the only option that lists Clair once, under the app's own name and ID, with one patch of a few lines. It is also what Arc does.
+Chosen option: "Every notification from the app, as a banner", because it is the only option that lists Clair once, under the app's own name and ID, with one patch of a few lines.
 
 * `engine/patches/clair/single-notification-entry.patch` makes `IsAlertNotificationMac` (`chrome/browser/notifications/mac/notification_utils.cc`) return false. `NotificationPlatformBridgeMac` then sends every notification to its banner dispatcher, which runs in the browser process, and never launches the Alerts helper.
 * Clair does not support separate persistent notifications. A `requireInteraction` notification is shown in the style the user chose for Clair. That is banners by default, so the notification times out like any other. A user who wants notifications to stay chooses the Alerts style for Clair in System Settings, and then every Clair notification stays.
@@ -61,7 +60,6 @@ Chosen option: "Every notification from the app, as a banner", because it is the
 ### Every notification from the app, as a banner
 
 * Good, because there is one entry, under the app's name and ID.
-* Good, because it matches Arc and Dia.
 * Good, because the user's choice of style in System Settings applies to every notification.
 * Bad, because `requireInteraction` no longer works on its own; it depends on the style the user chose.
 
