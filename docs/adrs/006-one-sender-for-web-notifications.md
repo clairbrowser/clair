@@ -13,7 +13,7 @@ System Settings › Notifications listed Clair twice. macOS gives an entry to ev
 * `com.clairbrowser.clair`, the app. Chromium sends most web notifications from the browser process, as banners, which macOS removes after a few seconds.
 * `com.clairbrowser.clair.framework.AlertNotificationService`, `Clair Helper (Alerts).app`. Chromium sends notifications that never time out from this helper, as alerts that stay until dismissed: a site's `requireInteraction` notifications, and progress notifications. An app's `NSUserNotificationAlertStyle` sets one default style for all its notifications, so stock Chromium uses a second bundle to get the alert style (`chrome/BUILD.gn`).
 
-Each entry has its own switches, so a user who turned Clair's notifications off could still get them from the other entry. Chrome for Testing and Helium list twice in the same way.
+Each entry has its own switches, so a user who turned Clair's notifications off could still get them from the other entry.
 
 Which bundles should send Clair's web notifications, and what becomes of notifications that ask to stay on screen?
 
