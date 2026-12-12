@@ -477,9 +477,6 @@ test settings right by hand. A discarded copy stays beside the lock as
 - **A drag that reflows the list**, as one that opens the favorites drop zone,
   moves the row it began on. A path that ends "where it began" then drops
   somewhere else: end it on the row's place as the list stands during the drag.
-- **Never toggle the sidebar** from the probe: a new Clair window opens with
-  the last chosen state, and the owner often sets the window up. Look at a
-  screenshot first.
 - **A full-screen sidebar** stays in its darker material while the probe
   drives Clair, so hover flicker doesn't show; reproduce pointer bugs with
   real `CGEvent` mouse moves instead.
