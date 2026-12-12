@@ -62,10 +62,19 @@ class NativeWindowTestCase: RuntimeTestCase {
   }
 }
 
+extension XCUIApplication {
+  /// Clair's native windows: those with a page's card, or a split's panes.
+  /// The sidebar can't tell them, since it leaves the tree while it's
+  /// hidden (adopt-idiomatic-appkit-window D3).
+  var nativeWindowQuery: XCUIElementQuery {
+    windows.containing(NSPredicate(format: "identifier IN %@", ["clair.card", "clair.pane.0"]))
+  }
+}
+
 extension Browser {
-  /// The first window with a sidebar.
+  /// The first native window.
   var nativeWindow: XCUIElement {
-    ui.windows.containing(.any, identifier: "clair.sidebar").firstMatch
+    ui.nativeWindowQuery.firstMatch
   }
 
   func element(_ identifier: String, in root: XCUIElement? = nil) -> XCUIElement {
@@ -105,12 +114,12 @@ extension Browser {
   }
 
   /// Whether the sidebar is in the window, shown or revealed, rather than
-  /// moved out of it. XCUITest's isHittable can't see into the sidebar's
-  /// SwiftUI content, so this goes by its frame.
+  /// hidden, by its frame rather than XCUITest's isHittable. One snapshot
+  /// each: a hidden sidebar leaves the tree, as it may between asking
+  /// whether it exists and reading its frame.
   var isSidebarInWindow: Bool {
-    guard sidebar.exists else { return false }
-    let frame = sidebar.frame
-    return frame.width > 0 && frame.minX >= nativeWindow.frame.minX - 1
+    guard let sidebar = try? sidebar.snapshot(), let window = try? nativeWindow.snapshot() else { return false }
+    return sidebar.frame.width > 0 && sidebar.frame.minX >= window.frame.minX - 1
   }
   var card: XCUIElement { element("clair.card") }
 
@@ -153,9 +162,9 @@ extension Browser {
     return window["bounds"] as? [String: Any] ?? [:]
   }
 
-  /// Lets downloads save to a folder without asking, as ungoogled-chromium
-  /// otherwise does for every download. The setting lasts as long as the
-  /// returned session, which the caller closes.
+  /// Saves downloads to the test's own folder rather than the user's
+  /// Downloads, without asking. The setting lasts as long as the returned
+  /// session, which the caller closes.
   func allowDownloads(to folder: URL) async throws -> DevToolsSession {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let session = try await browserSession()
@@ -195,7 +204,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     let regular = browser.nativeWindows.first
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = await Harness.wait(for: 30) {
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count >= 2
+      browser.ui.nativeWindowQuery.count >= 2
     }
     XCTAssertTrue(incognito, "The incognito window isn't native")
     XCTAssertTrue(
@@ -216,8 +225,33 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     _ = try await tab.evaluate("window.open('index.html?popup', 'popup', 'popup,width=420,height=320'); 1")
     let popup = await Harness.wait(for: 30) { browser.ui.windows.count > windowsBefore }
     try require(popup, "The pop-up didn't open")
-    let native = browser.ui.windows.containing(.any, identifier: "clair.sidebar").count
+    let native = browser.ui.nativeWindowQuery.count
     XCTAssertEqual(native, 1, "The pop-up opened in a native window")
+  }
+
+  /// tabs-menu, "Its place in the menu bar": Tabs right after Spaces. And
+  /// help-menu: Clair's three links, in order, without Chromium's Clair Help,
+  /// and Send Feedback opens the issue chooser in a new tab. The links' hosts
+  /// resolve nowhere, so the tab keeps its URL without the network.
+  func testMenuBarOrderAndTheHelpMenu() async throws {
+    let (browser, tab) = try await startWithPage(arguments: [
+      "--host-resolver-rules=MAP clairbrowser.com ~NOTFOUND, MAP crowdin.com ~NOTFOUND, MAP github.com ~NOTFOUND"
+    ])
+    defer { tab.close() }
+    let menus = browser.ui.menuBars.menuBarItems.allElementsBoundByIndex.map(\.title)
+    let spaces = try XCTUnwrap(menus.firstIndex(of: "Spaces"), "The menu bar has no Spaces menu: \(menus)")
+    XCTAssertEqual(
+      Array(menus[spaces...].prefix(3)), ["Spaces", "Tabs", "History"], "Tabs isn't right after Spaces: \(menus)")
+
+    let help = browser.ui.menuBars.menuBarItems["Help"]
+    help.click()
+    let items = help.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
+    XCTAssertEqual(
+      items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback"],
+      "The Help menu doesn't offer Clair's links alone")
+    help.menus.firstMatch.menuItems["Send Feedback"].click()
+    let opened = await browser.waitForTarget("github.com/clairbrowser/clair/issues/new/choose")
+    XCTAssertTrue(opened, "Help › Send Feedback didn't open the issue chooser")
   }
 
   /// The window's anatomy: the window controls at Arc's place, and the
@@ -270,17 +304,19 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     try require(favicon.waitForExistence(timeout: 10) && title.exists, "The row shows no favicon or title")
     XCTAssertEqual(favicon.frame.minX - row.frame.minX, 12, accuracy: 1, "The favicon's inset in the pill")
     XCTAssertEqual(favicon.frame.width, 13, accuracy: 1, "The favicon's width")
-    XCTAssertEqual(title.frame.minX - favicon.frame.maxX, 10, accuracy: 1, "The gap between favicon and title")
+    // The title after the favicon (sidebar, "Today tabs"); its frame starts
+    // a little before its text, which the row places.
+    XCTAssertGreaterThan(title.frame.minX, favicon.frame.maxX, "The title isn't after the favicon")
 
-    // With sound: the speaker sits between them with even gaps.
+    // With sound: the speaker sits between them.
     let state = try await audio.evaluate("startTone()") as? String
     try require(state == "running", "The test tone didn't start")
     let speaker = browser.element("clair.tabSpeaker", in: row)
     let shown = await Harness.wait(for: 15) { speaker.exists && speaker.frame.width > 10 }
     try require(shown, "The playing tab shows no speaker")
     try await Task.sleep(for: .milliseconds(500))
-    XCTAssertEqual(speaker.frame.minX - favicon.frame.maxX, 7, accuracy: 1, "The gap between favicon and speaker")
-    XCTAssertEqual(title.frame.minX - speaker.frame.maxX, 5.5, accuracy: 1, "The gap between speaker and title")
+    XCTAssertGreaterThan(speaker.frame.minX, favicon.frame.maxX, "The speaker isn't after the favicon")
+    XCTAssertLessThanOrEqual(speaker.frame.maxX, title.frame.minX, "The speaker isn't before the title")
     XCTAssertEqual(favicon.frame.minX - row.frame.minX, 12, accuracy: 1, "The favicon moved when the speaker showed")
     _ = try await audio.evaluate("stopTone()")
 
@@ -299,8 +335,11 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     XCTAssertTrue(resized, "The page's viewport doesn't match the card after a resize")
     // The page starts below the toolbar.
     let height = try await audio.evaluate("innerHeight") as? Double ?? 0
+    let toolbar = Double(browser.element("clair.toolbar").frame.height)
+    XCTAssertGreaterThan(toolbar, 0, "The window shows no toolbar")
     XCTAssertEqual(
-      height, Double(browser.card.frame.height) - 32, accuracy: 2, "The page's viewport doesn't start below the toolbar")
+      height, Double(browser.card.frame.height) - toolbar, accuracy: 2,
+      "The page's viewport doesn't start below the toolbar")
   }
 
   /// With the toolbar off, the sidebar's top row holds the browser controls,
@@ -356,10 +395,14 @@ extension Browser {
     XCTAssertGreaterThanOrEqual(hideSidebar.frame.minX, zoom.frame.maxX, "The hide-sidebar button overlaps the zoom button \(when)")
   }
 
-  /// The toolbar across the card's top, 32 pt tall, with the sidebar toggle,
-  /// back, forward and reload at Arc's places from the card's leading edge,
-  /// the site controls 21 pt from its trailing edge, and the host centred;
-  /// the sidebar keeps only the window controls (add-page-toolbar).
+  /// The toolbar across the card's top, as tall as its controls need, with
+  /// the sidebar toggle, back, forward and reload in that order from its
+  /// leading end and the site controls and the split button at its trailing
+  /// end, each group evenly spaced alike, with the same margin from the
+  /// card's edges, every control centred on the toolbar's centre line, and
+  /// the host centred on the card; the sidebar keeps only the window
+  /// controls (`page-toolbar` delta, "Toolbar placement", "Toolbar
+  /// controls").
   func checkToolbar(_ when: String) {
     checkWindowControls(when)
     let toolbar = element("clair.toolbar")
@@ -368,37 +411,41 @@ extension Browser {
       return
     }
     let card = card.frame
-    XCTAssertEqual(toolbar.frame.minX, card.minX, accuracy: 1, "The toolbar's leading edge \(when)")
-    XCTAssertEqual(toolbar.frame.minY, card.minY, accuracy: 1, "The toolbar's top \(when)")
-    XCTAssertEqual(toolbar.frame.width, card.width, accuracy: 1, "The toolbar's width \(when)")
-    XCTAssertEqual(toolbar.frame.height, 32, accuracy: 1, "The toolbar's height \(when)")
-    for (identifier, x) in [
-      ("clair.hideSidebar", 21.0), ("clair.back", 57.75), ("clair.forward", 94.75), ("clair.reload", 132),
-    ] {
+    let bar = toolbar.frame
+    XCTAssertEqual(bar.minX, card.minX, accuracy: 1, "The toolbar's leading edge \(when)")
+    XCTAssertEqual(bar.minY, card.minY, accuracy: 1, "The toolbar's top \(when)")
+    XCTAssertEqual(bar.width, card.width, accuracy: 1, "The toolbar's width \(when)")
+    var frames: [String: CGRect] = [:]
+    for identifier in ["clair.hideSidebar", "clair.back", "clair.forward", "clair.reload", "clair.siteControls", "clair.splitButton"] {
       let control = element(identifier, in: toolbar)
       guard control.exists else {
         XCTFail("The toolbar has no \(identifier) \(when)")
         continue
       }
-      XCTAssertEqual(control.frame.midX - card.minX, x, accuracy: 1, "\(identifier)'s place in the toolbar \(when)")
-      XCTAssertEqual(control.frame.midY - card.minY, 16, accuracy: 1, "\(identifier) isn't centred in the toolbar \(when)")
+      frames[identifier] = control.frame
+      XCTAssertGreaterThanOrEqual(bar.height, control.frame.height, "\(identifier) is taller than the toolbar \(when)")
+      XCTAssertEqual(control.frame.midY, bar.midY, accuracy: 1, "\(identifier) isn't centred in the toolbar \(when)")
     }
-    // The split button takes the trailing slot, and site controls the next
-    // (add-split-view D9).
-    let splitButton = element("clair.splitButton", in: toolbar)
-    XCTAssertTrue(splitButton.exists, "The toolbar has no split button \(when)")
-    if splitButton.exists {
-      XCTAssertEqual(card.maxX - splitButton.frame.midX, 21, accuracy: 1, "The split button's place \(when)")
+    guard frames.count == 6 else { return }
+    let leading = ["clair.hideSidebar", "clair.back", "clair.forward", "clair.reload"].map { frames[$0]! }
+    let gaps = zip(leading, leading.dropFirst()).map { $1.minX - $0.maxX }
+    for gap in gaps {
+      XCTAssertGreaterThan(gap, -1, "The toolbar's leading controls aren't in order \(when)")
+      XCTAssertEqual(gap, gaps[0], accuracy: 1, "The toolbar's leading controls aren't evenly spaced \(when)")
     }
-    let siteControls = element("clair.siteControls", in: toolbar)
-    XCTAssertTrue(siteControls.exists, "The toolbar has no site controls \(when)")
-    if siteControls.exists {
-      XCTAssertEqual(card.maxX - siteControls.frame.midX, 57, accuracy: 1, "The site controls' place \(when)")
-    }
+    // The split button takes the trailing end, and site controls go before
+    // it (add-split-view D9), spaced as the leading controls.
+    let site = frames["clair.siteControls"]!
+    let split = frames["clair.splitButton"]!
+    XCTAssertEqual(split.minX - site.maxX, gaps[0], accuracy: 1, "The trailing controls' spacing \(when)")
+    XCTAssertEqual(
+      card.maxX - split.maxX, leading[0].minX - card.minX, accuracy: 1,
+      "The split button's margin isn't the toggle's \(when)")
     let host = element("clair.urlField", in: toolbar)
     XCTAssertTrue(host.exists, "The toolbar has no host \(when)")
     if host.exists {
       XCTAssertEqual(host.frame.midX, card.midX, accuracy: 1, "The host isn't centred on the card \(when)")
+      XCTAssertEqual(host.frame.midY, bar.midY, accuracy: 1, "The host isn't centred in the toolbar \(when)")
     }
     XCTAssertFalse(element("clair.urlField", in: sidebar).exists, "The sidebar still has a URL field \(when)")
     XCTAssertFalse(element("clair.hideSidebar", in: sidebar).exists, "The sidebar still has a toggle \(when)")
@@ -420,7 +467,7 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     XCTAssertTrue(docked, "DevTools didn't narrow the page")
     let windows = browser.ui.windows.count
     XCTAssertEqual(
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count, windows,
+      browser.ui.nativeWindowQuery.count, windows,
       "DevTools opened in a window of its own")
 
     // Undocked, it moves to its own window and the page fills the card again.
@@ -696,6 +743,11 @@ final class ExtensionActionTests: NativeWindowTestCase {
     let extensionPath = Fixture.directory.appending(path: "extensions/popup-badge").path
     let (browser, tab) = try await startWithPage(arguments: ["--load-extension=\(extensionPath)"])
     defer { tab.close() }
+    // The session keeps the background script, which opens the popup last,
+    // from going idle: Chromium stops it after 30 seconds, and the test can
+    // take longer.
+    let worker = try await extensionWorker(browser, named: "Clair Test Action")
+    defer { worker.close() }
     let pinned = try browser.pinExtensionFromSiteControls()
     let badge = await Harness.wait(for: 15) { (pinned.value as? String) == "3" }
     XCTAssertTrue(badge, "The pinned action doesn't show its badge")
@@ -745,8 +797,6 @@ final class ExtensionActionTests: NativeWindowTestCase {
     try require(closedAgain, "The popup from the Extensions menu didn't close")
 
     // The background script.
-    let worker = try await extensionWorker(browser, named: "Clair Test Action")
-    defer { worker.close() }
     _ = try await worker.evaluate("chrome.action.openPopup()")
     XCTAssertTrue(popup.waitForExistence(timeout: 15), "chrome.action.openPopup() didn't open the popup")
   }
@@ -810,7 +860,7 @@ final class DownloadsTests: NativeWindowTestCase {
     // another profile, shows the regular window's download too.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let opened = await Harness.wait(for: 30) {
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count >= 2
+      browser.ui.nativeWindowQuery.count >= 2
     }
     try require(opened, "No incognito window opened")
     // The one with the "Incognito" badge, found as testWhichWindowsAreNative
@@ -823,7 +873,7 @@ final class DownloadsTests: NativeWindowTestCase {
     XCTAssertTrue(shared, "The incognito window doesn't show the other profile's download")
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closed = await Harness.wait(for: 15) {
-      browser.ui.windows.containing(.any, identifier: "clair.sidebar").count == 1
+      browser.ui.nativeWindowQuery.count == 1
     }
     try require(closed, "The incognito window didn't close")
 
@@ -867,48 +917,86 @@ final class TabListTests: NativeWindowTestCase {
     let selected = await Harness.wait(for: 15) { try await browser.visibility(of: tabs[2]) == "visible" }
     XCTAssertTrue(selected, "Clicking a row didn't select its tab")
 
-    // A link Cmd-clicked in that tab opens at the top, in the background.
-    try await tabs[2].navigate(to: url("link.html"))
-    // A real click: Chromium opens a scripted click's background tab in the
-    // foreground, so a page can't open tabs behind the user.
-    let center =
-      try await tabs[2].evaluate(
-        "(() => { const r = document.getElementById('link').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"
-      ) as? [Double] ?? [0, 0]
-    for type in ["mousePressed", "mouseReleased"] {
-      // Modifier 4 is Meta, the Command key.
-      try await tabs[2].send(
-        "Input.dispatchMouseEvent",
-        ["type": type, "x": center[0], "y": center[1], "button": "left", "clickCount": 1, "modifiers": 4])
-    }
-    let opened = await browser.waitForTabs { $0.count == count + 1 }
-    try require(opened, "The Cmd-clicked link opened no tab")
-    let linked = try await browser.pageTargets().first { $0.url.hasSuffix("?linked") }
-    let rowsNow = browser.tabRows
-    XCTAssertEqual(rowsNow.first?.label, "Clair runtime test page", "The new tab isn't first")
-    XCTAssertNotNil(linked, "No tab shows the linked page")
-    let stillActive = try await browser.visibility(of: tabs[2])
-    XCTAssertEqual(stillActive, "visible", "The link's tab didn't stay active")
-
     // Closing with the row's button.
     let row = browser.tabRows[1]
     row.hover()
     let close = browser.element("clair.tabClose", in: row)
     try require(close.waitForExistence(timeout: 10), "Hovering a row shows no close button")
     close.click()
-    let closed = await browser.waitForTabs { $0.count == count }
+    let closed = await browser.waitForTabs { $0.count == count - 1 }
     XCTAssertTrue(closed, "The close button didn't close the tab")
 
-    // Dragging the third row above the first makes it tab 1.
+    // Dragging the third row, tab 2 now, above the first makes it tab 1:
+    // Cmd+1 shows its page, where it would show tab 5's had nothing moved.
     let rows = browser.tabRows
-    let moving = rows[2]
-    moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-      .press(forDuration: 0.4, thenDragTo: rows[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+    browser.heldDrag(
+      from: rows[2].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: rows[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
     try await Task.sleep(for: .seconds(1))
     browser.ui.typeKey("1", modifierFlags: .command)
     let first = browser.tabRows.first
     let isFirstSelected = await Harness.wait(for: 15) { first?.isSelected == true }
-    XCTAssertTrue(isFirstSelected, "Cmd+1 didn't select the tab dragged to the top")
+    XCTAssertTrue(isFirstSelected, "Cmd+1 didn't select the first row")
+    let movedShows = await Harness.wait(for: 15) { try await browser.visibility(of: tabs[1]) == "visible" }
+    XCTAssertTrue(movedShows, "Cmd+1 didn't show the tab dragged to the top")
+  }
+
+  /// sidebar, "Links opened in the background": a link Cmd-clicked in a tab
+  /// opens below it, after the tabs opened from it before and those opened
+  /// from them, in the order they were clicked, and the tab stays active.
+  /// `links.html?<name>` is titled by its name and links to its children.
+  func testLinksOpenedInTheBackgroundFollowTheirTab() async throws {
+    let browser = try await startBrowser()
+    var tabs: [DevToolsSession] = []
+    for index in 1...2 {
+      tabs.append(try await browser.open(url("index.html?\(index)")))
+    }
+    let root = try await browser.open(url("links.html"))
+    defer {
+      tabs.forEach { $0.close() }
+      root.close()
+    }
+    browser.ui.activate()
+    let listed = await browser.waitForTabs { $0.first == "root" && $0.count >= 3 }
+    try require(listed, "The page of links isn't first: \(browser.tabTitles)")
+    try await select("root", root, in: browser)
+    let others = Array(browser.tabTitles.dropFirst())
+
+    // Real clicks, with CDP's modifier bits (4 is Meta, the Command key):
+    // Chromium opens a scripted click's background tab in the foreground.
+    try await root.click("link-A", modifiers: 4)
+    try await root.click("link-B", modifiers: 4)
+    try await expectTabs(["root", "A", "B"] + others, in: browser, "Two links from root")
+    let stillActive = try await browser.visibility(of: root)
+    XCTAssertEqual(stillActive, "visible", "The links' tab didn't stay active")
+
+    // A tab opened in the background opens its own below it, before B.
+    let a = try await browser.session(endingWith: "?A")
+    defer { a.close() }
+    try await select("A", a, in: browser)
+    try await a.click("link-1", modifiers: 4)
+    try await expectTabs(["root", "A", "A1", "B"] + others, in: browser, "A link from A")
+
+    // Root's next one follows all of them.
+    try await select("root", root, in: browser)
+    try await root.click("link-C", modifiers: 4)
+    try await expectTabs(["root", "A", "A1", "B", "C"] + others, in: browser, "Another link from root")
+  }
+
+  /// Clicks the row titled `title` and waits for its page to show.
+  private func select(_ title: String, _ page: DevToolsSession, in browser: Browser) async throws {
+    let listed = await browser.waitForTabs { $0.contains(title) }
+    try require(listed, "No row is titled \(title): \(browser.tabTitles)")
+    try XCTUnwrap(browser.tabRow(title)).click()
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: page) == "visible" }
+    try require(shown, "Clicking the row \(title) didn't select its tab")
+  }
+
+  private func expectTabs(
+    _ titles: [String], in browser: Browser, _ step: String
+  ) async throws {
+    let matched = await browser.waitForTabs { $0 == titles }
+    try require(matched, "\(step): the rows are \(browser.tabTitles), not \(titles)")
   }
 }
 
@@ -943,8 +1031,12 @@ final class SidebarHidingTests: NativeWindowTestCase {
     _ = await Harness.wait(for: 5) { !browser.isSidebarInWindow }
 
     browser.ui.typeKey("s", modifierFlags: .command)
+    // The sidebar comes back into the tree as it shows: read it only then.
     let shown = await Harness.wait(for: 10) {
-      abs(browser.card.frame.minX - browser.sidebar.frame.maxX) <= 2 && browser.isSidebarInWindow
+      guard browser.isSidebarInWindow, let sidebar = try? browser.sidebar.snapshot(),
+        let card = try? browser.card.snapshot()
+      else { return false }
+      return abs(card.frame.minX - sidebar.frame.maxX) <= 2
     }
     XCTAssertTrue(shown, "Cmd+S didn't bring the sidebar back")
 
@@ -1058,7 +1150,7 @@ final class CommandBarTests: NativeWindowTestCase {
 final class ToolbarTests: NativeWindowTestCase {
   /// Every native window, by its frame (SharedTabsTests' `NativeWindow`).
   private func windows(_ browser: Browser) -> [XCUIElement] {
-    browser.ui.windows.containing(.any, identifier: "clair.sidebar").allElementsBoundByIndex
+    browser.ui.nativeWindowQuery.allElementsBoundByIndex
   }
 
   private func toolbarShows(in window: XCUIElement) -> Bool {

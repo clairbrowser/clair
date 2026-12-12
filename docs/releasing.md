@@ -7,7 +7,7 @@ A release runs from `main` through `.github/workflows/release.yml`, mostly on th
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
 - **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
 - **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
-- **Quality checks:** a passed quality run that covers the release commit counts: one on the same file tree, such as the branch run before the merge, or on its parent when the commit changed only documentation. If `quality.yml` is still running for the commit after its merge, wait for it. Otherwise the release runs the whole suite again.
+- **Quality checks:** a passed quality run that covers the release commit counts: one on the same file tree, such as the merge queue's run for the merge group that landed it, or the branch run before the merge, or on its parent when the commit changed only documentation. If `quality.yml` is still running for the commit after its merge, wait for it. Otherwise the release runs the whole suite again.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
 
 ## Start a release
@@ -101,7 +101,7 @@ Merge it once its checks pass. The tag stays on the original commit, which is wh
 
 ## Secrets
 
-The `release` environment is limited to `main`, and only the `package` and `publish` jobs use it. `.github/workflows/release-secrets-check.yml` reports each secret as present without printing it.
+The `release` environment is limited to `main`, and only the `package` and `publish` jobs use it. A dry run uses every secret but the deploy key, which only `publish` uses, so it shows whether the others are set and work.
 
 | Secret | What it is | Backup |
 |---|---|---|

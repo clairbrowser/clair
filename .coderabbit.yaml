@@ -8,8 +8,6 @@ reviews:
   review_details: false
   poem: false
   sequence_diagrams: false
-  auto_approvals:
-    enabled: true
 
 issue_enrichment:
   auto_enrich:

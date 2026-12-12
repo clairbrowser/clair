@@ -1,0 +1,116 @@
+# Clair's onboarding hook (add-onboarding design D2, D3): while onboarding is
+# unfinished, StartupBrowserCreator::LaunchBrowser holds the launch's window
+# for Clair's overlay to run again on Get Started, browser window creation is
+# refused, and a Dock click brings onboarding's window forward. Two callers
+# that create a browser without asking first now ask, so a refusal can't
+# crash them. The logic lives in engine/overlay/chrome/browser/clair/; this
+# patch only asks it and compiles it.
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -5280,6 +5280,8 @@
+       "clair/clair_link_rule_store.mm",
+       "clair/clair_link_rules.h",
+       "clair/clair_link_rules.mm",
++      "clair/clair_onboarding.h",
++      "clair/clair_onboarding.mm",
+       "clair/clair_order_key.h",
+       "clair/clair_order_key.mm",
+       "clair/clair_pin_store.h",
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -47,6 +47,7 @@
+ #include "chrome/browser/browser_process_platform_part.h"
+ #include "chrome/browser/clair/clair_link_rules.h"  // nogncheck
+ #include "chrome/browser/clair/clair_native_layer.h"
++#include "chrome/browser/clair/clair_onboarding.h"  // nogncheck
+ #include "chrome/browser/command_updater_impl.h"
+ #include "chrome/browser/download/download_core_service.h"
+ #include "chrome/browser/download/download_core_service_factory.h"
+@@ -1873,6 +1874,12 @@
+   if (browser_shutdown::IsTryingToQuit())
+     return NO;
+ 
++  // Clair: while onboarding shows, its window comes forward instead
++  // (add-onboarding design D3).
++  if (clair::HandleReopenForOnboarding()) {
++    return NO;
++  }
++
+   // Bring all browser windows to the front. Specifically, this brings them in
+   // front of any app windows. FocusWindowSet will also unminimize the most
+   // recently minimized window if no windows in the set are visible.
+@@ -2829,6 +2836,12 @@
+ // static
+ void TabRestorer::RestoreByID(Profile* profile, SessionID session_id) {
+   DCHECK(profile);
++  // Clair: restoring may create a browser without asking, as while
++  // onboarding refuses one (add-onboarding design D3).
++  if (GetBrowserWindowCreationStatusForProfile(*profile) !=
++      BrowserWindowInterface::CreationStatus::kOk) {
++    return;
++  }
+   auto* service = TabRestoreServiceFactory::GetForProfile(profile);
+   if (!service)
+     return;
+--- a/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
++++ b/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
+@@ -7,6 +7,7 @@
+ #include "base/location.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/clair/clair_onboarding.h"  // nogncheck
+ #include "chrome/browser/devtools/devtools_window.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
+@@ -176,6 +177,12 @@
+     return BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable;
+   }
+ 
++  // Clair: no browser window while onboarding shows (add-onboarding design
++  // D3).
++  if (clair::OnboardingHoldsWindows()) {
++    return BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable;
++  }
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   if (IsOnKioskSplashScreen()) {
+     return BrowserWindowInterface::CreationStatus::kErrorLoadingKiosk;
+--- a/chrome/browser/ui/cocoa/bookmarks/bookmark_menu_cocoa_controller.mm
++++ b/chrome/browser/ui/cocoa/bookmarks/bookmark_menu_cocoa_controller.mm
+@@ -73,6 +73,12 @@
+       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser(
+           /*match_original_profiles=*/true);
+   if (!browser) {
++    // Clair: no browser may be created, as while onboarding shows
++    // (add-onboarding design D3).
++    if (GetBrowserWindowCreationStatusForProfile(*profile) !=
++        BrowserWindowInterface::CreationStatus::kOk) {
++      return;
++    }
+     browser = CreateBrowserWindow(BrowserWindowCreateParams(profile, true));
+   }
+   OpenURLParams params = OpenURLParams::CreateBrowserInitiated(
+--- a/chrome/browser/ui/startup/startup_browser_creator.cc
++++ b/chrome/browser/ui/startup/startup_browser_creator.cc
+@@ -43,6 +43,7 @@
+ #include "chrome/browser/apps/platform_apps/platform_app_launch.h"
+ #include "chrome/browser/browser_features.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/clair/clair_onboarding.h"  // nogncheck
+ #include "chrome/browser/extensions/startup_helper.h"
+ #include "chrome/browser/first_run/first_run.h"
+ #include "chrome/browser/global_features.h"
+@@ -760,7 +761,11 @@
+   profile = GetPrivateProfileIfRequested(
+       command_line, {profile, StartupProfileMode::kBrowserWindow});
+ 
+-  if (!IsSilentLaunchEnabled(command_line, profile)) {
++  // Clair: while onboarding is unfinished, its window shows instead, and
++  // the launch runs again on Get Started (add-onboarding design D2).
++  if (!IsSilentLaunchEnabled(command_line, profile) &&
++      !clair::HoldsStartupLaunch(command_line, profile, cur_dir,
++                                 process_startup, is_first_run)) {
+ #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+     auto* fre_service = FirstRunServiceFactory::GetForBrowserContext(profile);
+     if (fre_service && fre_service->ShouldOpenFirstRun()) {

@@ -1,0 +1,259 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+import Testing
+
+@testable import ClairUI
+
+/// The Space pager, its pages and the Space header (migrate-sidebar-to-appkit
+/// D18).
+@MainActor
+@Suite(.serialized)
+struct SpacePagerTests {
+  /// The tests' windows, kept: a field focuses itself in a task that may run
+  /// after its test ends.
+  private static var windows: [NSWindow] = []
+
+  private let w = PinWindow(suite: "SpacePagerTests")
+  private let window: NSWindow
+  private let pager: SpacePagerView
+
+  /// A window with a pinned tab and a Today tab, and its pager in a window of
+  /// its own.
+  init() {
+    w.host.addPin(url: "https://mail.example/", title: "Mail")
+    w.browser.addTab(title: "News")
+    pager = SpacePagerView(model: w.model, actions: w.controller)
+    pager.frame = NSRect(x: 0, y: 0, width: 228, height: 600)
+    window = NSWindow(contentRect: pager.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(pager)
+    Self.windows.append(window)
+    settle()
+  }
+
+  /// Lets the views follow the model, and lays them out.
+  private func settle(for seconds: TimeInterval = 0.05) {
+    RunLoop.main.run(until: .now + seconds)
+    pager.layoutSubtreeIfNeeded()
+  }
+
+  private var header: SpaceHeaderView? { pager.page?.header }
+
+  /// An event at `point` of the header.
+  private func event(_ type: NSEvent.EventType, at point: NSPoint, in header: SpaceHeaderView) throws -> NSEvent {
+    try #require(
+      NSEvent.mouseEvent(
+        with: type, location: header.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+  }
+
+  @Test func theFormTakesThePagesPlace() {
+    #expect(pager.page != nil)
+    #expect(pager.form == nil)
+    w.controller.beginNewSpace()
+    settle()
+    #expect(pager.page == nil)
+    #expect(pager.form != nil)
+    w.controller.cancelNewSpace()
+    settle()
+    #expect(pager.page != nil)
+    #expect(pager.form == nil)
+  }
+
+  @Test func aSlideEnds() throws {
+    let space = try #require(w.model.shownSpace)
+    w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: true)
+    settle()
+    #expect(pager.outgoing != nil)
+    settle(for: 0.6)
+    #expect(w.model.spaceSlide == nil)
+    #expect(pager.outgoing == nil)
+  }
+
+  /// A pager with no width yet still ends its slide, however many layouts
+  /// come before it has one.
+  @Test func aSlideWithoutAWidthStillEnds() throws {
+    pager.frame.size.width = 0
+    let space = try #require(w.model.shownSpace)
+    w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: true)
+    for _ in 0..<3 {
+      pager.needsLayout = true
+      settle()
+    }
+    #expect(pager.outgoing == nil)
+    settle(for: 0.6)
+    #expect(w.model.spaceSlide == nil)
+  }
+
+  @Test func theFormEndsASlide() throws {
+    let space = try #require(w.model.shownSpace)
+    w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: false)
+    settle()
+    w.controller.beginNewSpace()
+    settle()
+    #expect(w.model.spaceSlide == nil)
+    #expect(pager.outgoing == nil)
+  }
+
+  @Test func aClickOnTheHeaderCollapsesThePinnedSection() throws {
+    let header = try #require(header)
+    #expect(!w.model.isPinnedSectionCollapsed)
+    header.mouseDown(with: try event(.leftMouseDown, at: NSPoint(x: 120, y: 16), in: header))
+    header.mouseUp(with: try event(.leftMouseUp, at: NSPoint(x: 120, y: 16), in: header))
+    #expect(w.model.isPinnedSectionCollapsed)
+    // A release away from the header does nothing.
+    header.mouseDown(with: try event(.leftMouseDown, at: NSPoint(x: 120, y: 16), in: header))
+    header.mouseUp(with: try event(.leftMouseUp, at: NSPoint(x: 120, y: 200), in: header))
+    #expect(w.model.isPinnedSectionCollapsed)
+  }
+
+  @Test func theHeadersMenuStaysAwayFromItsField() throws {
+    let header = try #require(header)
+    let strip = try event(.rightMouseDown, at: NSPoint(x: 8, y: 16), in: header)
+    #expect(header.menu(for: strip)?.items.map(\.title).contains("Rename Space…") == true)
+    w.controller.beginRenamingSpace()
+    settle()
+    #expect(header.menu(for: strip) == nil)
+    // Below the field, where the list's room starts, the menu still opens.
+    #expect(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: 8, y: 34), in: header)) != nil)
+    w.controller.endEditingSpaceHeader()
+    settle()
+    #expect(header.menu(for: strip) != nil)
+  }
+
+  // MARK: Layout (adopt-idiomatic-appkit-window D6, D12)
+
+  private func find<View: NSView>(_ type: View.Type, _ identifier: String, in view: NSView? = nil) -> View? {
+    for child in (view ?? pager).subviews {
+      if let found = child as? View, found.accessibilityIdentifier() == identifier { return found }
+      if let found = find(type, identifier, in: child) { return found }
+    }
+    return nil
+  }
+
+  /// Lays the pager out at each width, in the state the test put it in, and
+  /// fails, as `expectSoundLayout` does, on an ambiguous view or a constraint
+  /// AppKit can't satisfy, and on any of `controls` lying past the pager's
+  /// edges or not showing.
+  private func expectSound(
+    _ controls: [String] = [], widths: [CGFloat] = [164, 500], height: CGFloat = 600,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    let start = Date().addingTimeInterval(-0.05)
+    for width in widths {
+      pager.frame.size = NSSize(width: width, height: height)
+      settle()
+      for view in LayoutCheck.ambiguousViews(in: pager) {
+        Issue.record("\(LayoutCheck.name(of: view)) is ambiguous at \(width)", sourceLocation: sourceLocation)
+      }
+      for identifier in controls {
+        guard let view = find(NSView.self, identifier), !view.isHiddenOrHasHiddenAncestor else {
+          Issue.record("\(identifier) doesn't show at \(width)", sourceLocation: sourceLocation)
+          continue
+        }
+        let frame = view.convert(view.bounds, to: pager)
+        // One backing pixel either way.
+        let pixel = onePixel(of: pager)
+        if frame.minX < -pixel || frame.maxX > width + pixel || frame.width <= 0 {
+          Issue.record("\(identifier) is at \(frame) in a pager \(width) wide", sourceLocation: sourceLocation)
+        }
+      }
+    }
+    do {
+      for entry in try appKitLayoutErrors(since: start) {
+        Issue.record("AppKit: \(entry.message.prefix(600))", sourceLocation: sourceLocation)
+      }
+    } catch {
+      Issue.record("AppKit's layout errors couldn't be read: \(error)", sourceLocation: sourceLocation)
+    }
+  }
+
+  @Test func theHeaderLaysOutSoundly() throws {
+    expectSound(["clair.spaceHeader", "clair.spaceName"])
+  }
+
+  /// Under the pointer, with pinned tabs: the chevron, the name slid aside
+  /// for it, and More, the name cut short before More in a narrow sidebar.
+  @Test func theHoveredHeaderLaysOutSoundly() throws {
+    w.controller.renameSpace(try #require(w.model.shownSpace).spaceID, to: String(repeating: "Long name ", count: 6))
+    settle()
+    let strip = try #require(find(SpaceHeaderStrip.self, "clair.spaceName"))
+    strip.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    settle(for: 0.3)
+    expectSound(["clair.pinnedChevron", "clair.spaceMore"])
+    let chevron = try #require(find(NSView.self, "clair.pinnedChevron"))
+    let more = try #require(find(NSView.self, "clair.spaceMore"))
+    // The icon and the name's row, beside the strip.
+    let name = try #require(strip.superview?.subviews.first { $0 is NSStackView }).frame
+    #expect(name.minX > chevron.frame.maxX)
+    #expect(name.maxX <= more.frame.minX)
+    strip.hover.mouseExited(with: try enterExit(.mouseExited))
+    settle(for: 0.3)
+    #expect(more.isHidden)
+  }
+
+  /// Renaming: the field takes the room before Done, both in the sidebar.
+  @Test func theRenameFieldLaysOutSoundly() throws {
+    w.controller.beginRenamingSpace()
+    settle()
+    expectSound(["clair.spaceNameField", "clair.spaceRenameDone"])
+    let field = try #require(find(NSView.self, "clair.spaceNameField"))
+    let done = try #require(find(NSView.self, "clair.spaceRenameDone"))
+    #expect(field.convert(field.bounds, to: pager).maxX <= done.convert(done.bounds, to: pager).minX)
+    w.controller.endEditingSpaceHeader()
+    settle()
+  }
+
+  /// Picking the icon: the picker and its dashed square where the icon goes.
+  @Test func theIconPickerLaysOutSoundly() throws {
+    let picker = try #require(find(IconPickerView.self, "clair.spaceIconField"))
+    picker.openPicker = {}
+    w.controller.beginChangingSpaceIcon()
+    settle()
+    expectSound(["clair.spaceIconField"])
+    w.controller.endEditingSpaceHeader()
+    settle()
+  }
+
+  /// The New Space form, in the narrowest sidebar and a short window too.
+  @Test func theFormLaysOutSoundly() {
+    w.controller.beginNewSpace()
+    settle()
+    let controls = ["clair.newSpaceIcon", "clair.newSpaceName", "clair.profilePopup", "clair.createSpace", "clair.cancelNewSpace"]
+    expectSound(controls)
+    expectSound(controls, widths: [164], height: 250)
+    w.controller.cancelNewSpace()
+    settle()
+  }
+
+  // MARK: Following the model (D9)
+
+  /// The Space's name and icon show as the model has them, after a layout
+  /// pass, with nothing telling the header.
+  @Test func theNameAndTheIconFollowTheModel() throws {
+    let spaceID = try #require(w.model.shownSpace).spaceID
+    let strip = try #require(find(SpaceHeaderStrip.self, "clair.spaceName"))
+    let picker = try #require(find(IconPickerView.self, "clair.spaceIconField"))
+    #expect(picker.isHiddenOrHasHiddenAncestor)
+    w.controller.renameSpace(spaceID, to: "Travel")
+    w.controller.setIcon("🌴", forSpace: spaceID)
+    settle()
+    #expect(strip.accessibilityValue() as? String == "Travel")
+    #expect(picker.accessibilityValue() as? String == "🌴")
+    #expect(!picker.isHiddenOrHasHiddenAncestor)
+    w.controller.setIcon(nil, forSpace: spaceID)
+    settle()
+    #expect(picker.isHiddenOrHasHiddenAncestor)
+  }
+
+  private func enterExit(_ type: NSEvent.EventType) throws -> NSEvent {
+    try #require(
+      NSEvent.enterExitEvent(
+        with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+        eventNumber: 0, trackingNumber: 0, userData: nil))
+  }
+}

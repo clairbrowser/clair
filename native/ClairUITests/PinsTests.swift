@@ -214,7 +214,7 @@ struct PinsLogicTests {
 
   @Test func sidebarDragsCarryTextOfTheirOwnType() {
     // The app's Info.plist declares the type as text (package.sh, checked by
-    // scripts/package.test.sh); a test host doesn't, so only this holds here: a
+    // scripts/package/package.test.sh); a test host doesn't, so only this holds here: a
     // page's plain text isn't of the type.
     #expect(SidebarDragItem.type.identifier == "com.clairbrowser.clair.sidebar-item")
     #expect(!UTType.utf8PlainText.conforms(to: SidebarDragItem.type))
@@ -232,28 +232,28 @@ struct PinsLogicTests {
   @Test func theMenusListTheirGroupsInOrder() {
     #expect(
       titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true)) == [
-        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Split with Tab", "|", "Rename…", "Mute",
         "|", "Close Tab", "Close Tabs Below",
       ])
     // With another Space, Move to Space follows Split with Tab.
     #expect(
       titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: true, canPin: true)) == [
-        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "Move to Space", "|",
+        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Split with Tab", "Move to Space", "|",
         "Rename…", "Mute", "|", "Close Tab", "Close Tabs Below",
       ])
     #expect(
       titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: false)) == [
-        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Split with Tab", "|", "Rename…", "Mute",
         "Edit Pinned Page", "|", "Close Tab",
       ])
     #expect(
       titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: true)) == [
-        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "Move to Space", "|",
+        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Split with Tab", "Move to Space", "|",
         "Rename…", "Mute", "Edit Pinned Page", "|", "Close Tab",
       ])
     #expect(
       titles(PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: false)) == [
-        "Remove Favorite", "|", "Copy Link", "Duplicate", "|", "Split with Tab", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Remove Favorite", "|", "Split with Tab", "|", "Rename…", "Mute",
         "Edit Pinned Page", "|", "Close Tab",
       ])
     // A favorite that isn't shown ends with Edit Pinned Page.
@@ -273,21 +273,21 @@ struct PinsLogicTests {
   @Test func aSplitChipsMenusSeparateTheSplit() {
     #expect(
       titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true, inSplit: true)) == [
-        "Pin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Separate Tabs", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Separate Tabs", "|", "Rename…", "Mute",
         "|", "Close Tab", "Close Tabs Below",
       ])
     #expect(
       titles(PinsLogic.pinnedMenu(isOpen: false, isMuted: false, canMoveToSpace: false, inSplit: true)) == [
-        "Unpin Tab", "Pin to Favorites", "|", "Copy Link", "Duplicate", "|", "Separate Tabs", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Separate Tabs", "|", "Rename…", "Mute",
       ])
     #expect(
       titles(PinsLogic.favoriteMenu(isShown: false, isOpen: false, isMuted: false, inSplit: true)) == [
-        "Remove Favorite", "|", "Copy Link", "Duplicate", "|", "Separate Tabs", "|", "Rename…", "Mute",
+        "Copy Link", "Duplicate", "|", "Remove Favorite", "|", "Separate Tabs", "|", "Rename…", "Mute",
       ])
   }
 
   /// sidebar, "Incognito": the menu starts with Copy Link and Duplicate,
-  /// with no divider before them.
+  /// with no pin items.
   @Test func privateWindowsMenusHaveNoPinItems() {
     let today = titles(PinsLogic.todayMenu(isMuted: true, canMoveToSpace: false, canPin: false))
     #expect(

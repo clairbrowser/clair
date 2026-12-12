@@ -17,9 +17,18 @@ final class SplitMenu: NSObject, NSMenuItemValidation {
 
     var title: String {
       switch self {
-      case .addSplitView: "Add Split View"
-      case .closeSplitPane: "Close Split Pane"
-      case .separateTabs: "Separate Tabs"
+      case .addSplitView:
+        String(
+          localized: "Add Split View", bundle: #bundle, comment: "View menu item. Splits the window's tab with another."
+        )
+      case .closeSplitPane:
+        String(
+          localized: "Close Split Pane", bundle: #bundle,
+          comment: "View menu item. Closes the focused pane of a split view.")
+      case .separateTabs:
+        String(
+          localized: "Separate Tabs", bundle: #bundle,
+          comment: "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs.")
       }
     }
 

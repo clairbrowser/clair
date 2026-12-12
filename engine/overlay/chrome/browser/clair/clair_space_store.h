@@ -68,7 +68,8 @@ class ClairSpaceStore {
     virtual void OnSpacesChanged() = 0;
   };
 
-  // The name of the first Space (design, Open Questions).
+  // The name of the first Space in English (design, Open Questions). The
+  // store names it in ClairUI's language (close-localization-gaps design D2).
   static constexpr char kFirstSpaceName[] = "Home";
   // Names and icons longer than this are cut or dropped as invalid.
   static constexpr size_t kMaxNameLength = 200;

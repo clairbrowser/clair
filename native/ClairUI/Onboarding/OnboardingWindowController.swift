@@ -1,0 +1,114 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+import SwiftUI
+
+/// Onboarding's window (add-onboarding design D7): titled for VoiceOver, with
+/// its title bar transparent and no close, minimise or zoom button, not
+/// resizable, centred and movable by its background. It isn't a browser
+/// window, so `BrowserWindowController.main` and the window list ignore it.
+final class OnboardingWindow: NSWindow {
+  /// What Esc does on the screen showing, if anything.
+  var escape: (@MainActor () -> Void)?
+
+  init(content: NSView) {
+    super.init(
+      contentRect: NSRect(origin: .zero, size: OnboardingView.size), styleMask: [.titled, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    titlebarAppearsTransparent = true
+    titleVisibility = .hidden
+    isMovableByWindowBackground = true
+    isReleasedWhenClosed = false
+    collectionBehavior.insert(.fullScreenNone)
+    identifier = NSUserInterfaceItemIdentifier("clair.onboarding")
+    setAccessibilityIdentifier("clair.onboarding")
+    contentView = content
+    // The frame, title bar included: the content runs under the transparent
+    // title bar, so the window is the view's size.
+    setFrame(NSRect(origin: .zero, size: OnboardingView.size), display: false)
+    center()
+  }
+
+  /// Esc when no control took it, as on the summary, whose Continue it
+  /// chooses.
+  override func cancelOperation(_ sender: Any?) {
+    MainActor.assumeIsolated { escape?() }
+  }
+}
+
+/// Shows onboarding when the engine asks (`+showOnboarding`), brings it
+/// forward when it asks again, and closes it on Get Started, before the
+/// engine opens the first browser window (add-onboarding design D2, D7).
+@MainActor
+final class OnboardingWindowController {
+  static let windowTitle = String(
+    localized: "Welcome to Clair", bundle: #bundle,
+    comment: "Onboarding: the window's title, which isn't shown but VoiceOver reads.")
+
+  private let host: any ClairHost
+  private let environment: () -> ImportEnvironment
+  private(set) var window: OnboardingWindow?
+  private(set) var model: OnboardingModel?
+  /// Runs when Get Started has closed the window, before the engine opens
+  /// the first browser window.
+  var onFinish: (@MainActor () -> Void)?
+
+  init(host: any ClairHost, environment: @escaping () -> ImportEnvironment = { .current }) {
+    self.host = host
+    self.environment = environment
+  }
+
+  /// Whether onboarding shows: from the engine's first call until Get
+  /// Started. Menus and the update controller hold back while it does (D8).
+  var isShowing: Bool { model.map { !$0.isFinished } ?? false }
+
+  /// Shows the window, or brings it forward.
+  func show() {
+    if let window, isShowing {
+      NSApplication.shared.activate()
+      window.makeKeyAndOrderFront(nil)
+      return
+    }
+    let host = self.host
+    let environment = self.environment
+    // The import's flow, its access panels on the onboarding window.
+    let model = OnboardingModel(host: host) { [weak self] in
+      let flow = ImportFlow(host: host, environment: environment())
+      flow.requestAccess = { folder, source, done in
+        ImportDialog.requestAccess(to: folder, of: source, on: self?.window, done: done)
+      }
+      return flow
+    }
+    model.onFinish = { [weak self] in self?.close() }
+    self.model = model
+    let view = OnboardingView(
+      model: model, icon: NSApplication.shared.applicationIconImage, words: WelcomeWords.current,
+      chooseFile: { [weak self] flow in ImportDialog.chooseSafariFile(for: flow, on: self?.window) })
+    let hosting = NSHostingView(rootView: view)
+    // The window's frame is the view's size; the view doesn't add the title
+    // bar's height to it.
+    hosting.sizingOptions = []
+    let window = OnboardingWindow(content: hosting)
+    window.title = Self.windowTitle
+    window.escape = { [weak self] in self?.pressEscape() }
+    self.window = window
+    NSApplication.shared.activate()
+    window.makeKeyAndOrderFront(nil)
+  }
+
+  private func pressEscape() {
+    guard let model else { return }
+    let step = model.flow.map { ImportStepContent.current(of: $0, chooseFile: { _ in }) }
+    OnboardingButtons.of(model, step: step).escape?()
+  }
+
+  private func close() {
+    window?.orderOut(nil)
+    window?.close()
+    window = nil
+    onFinish?()
+  }
+}

@@ -117,10 +117,10 @@ struct StillTests {
     #expect(!model.canGoBack)
     #expect(!model.canGoForward)
     #expect(!model.canReload)
-    #expect(!w.controllerA.rootView.card.stillView.isHidden)
-    #expect(w.controllerA.rootView.card.stillView.isAccessibilityElement())
-    #expect(w.controllerA.rootView.card.stillView.superview != nil)
-    #expect(w.controllerA.rootView.card.stillView.image != nil)
+    #expect(!w.controllerA.pageArea.card.stillView.isHidden)
+    #expect(w.controllerA.pageArea.card.stillView.isAccessibilityElement())
+    #expect(w.controllerA.pageArea.card.stillView.superview != nil)
+    #expect(w.controllerA.pageArea.card.stillView.image != nil)
     // B shows the tab with its Peek and its badge.
     let modelB = w.controllerB.model
     #expect(modelB.rowPeeks(in: modelB.tabs)[w.docs.tabID]?.tabID == peek.tabID)
@@ -133,9 +133,9 @@ struct StillTests {
     #expect(model.highlightedRow(in: model.tabs) == w.docs.tabID)
     #expect(model.canGoBack)
     #expect(model.canReload)
-    #expect(w.controllerA.rootView.card.stillView.isHidden)
-    #expect(!w.controllerA.rootView.card.stillView.isAccessibilityElement())
-    #expect(w.controllerA.rootView.card.stillView.superview == nil)
+    #expect(w.controllerA.pageArea.card.stillView.isHidden)
+    #expect(!w.controllerA.pageArea.card.stillView.isAccessibilityElement())
+    #expect(w.controllerA.pageArea.card.stillView.superview == nil)
     #expect(w.controllerB.model.isShowingStill)
   }
 
@@ -149,8 +149,8 @@ struct StillTests {
     #expect(model.highlightedRow(in: model.tabs) == w.docs.tabID)
     #expect(model.urlFieldText == nil)
     #expect(!model.canReload)
-    #expect(!w.controllerA.rootView.card.stillView.isHidden)
-    #expect(w.controllerA.rootView.card.stillView.image == nil)
+    #expect(!w.controllerA.pageArea.card.stillView.isHidden)
+    #expect(w.controllerA.pageArea.card.stillView.image == nil)
   }
 
   @Test func closingTheStillsTabOpensTheCommandBar() {
@@ -162,7 +162,7 @@ struct StillTests {
     #expect(model.activeTab?.isNewTabPage == true)
     #expect(model.tabs.first?.tabID == model.activeTabID)
     #expect(model.commandBar?.mode == .currentTab)
-    #expect(w.controllerA.rootView.card.stillView.isHidden)
+    #expect(w.controllerA.pageArea.card.stillView.isHidden)
   }
 
   @Test func switchingSpaceEndsTheStill() {

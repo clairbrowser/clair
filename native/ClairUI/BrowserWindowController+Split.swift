@@ -10,13 +10,11 @@ extension BrowserWindowController: SplitActions {
   /// Wires the divider, the panes' hover, drops on the page and the
   /// modifier keys the link status reads.
   func setUpSplitView() {
-    rootView.splitDivider.onDrag = { [weak self] x, done in
-      self?.dividerMoved(to: x, done: done)
+    // The ratio the user chose with the divider, which the engine keeps.
+    panes.onRatioChosen = { [weak self] ratio, split in
+      self?.browser?.setSplitRatio(ratio, of: split.leadingID)
     }
-    rootView.splitDivider.onDoubleClick = { [weak self] in
-      self?.centreDivider()
-    }
-    for (index, card) in [rootView.card, rootView.secondCard].enumerated() {
+    for (index, card) in [pageArea.card, pageArea.secondCard].enumerated() {
       card.onHover = { [weak model] inside in
         guard let model else { return }
         if inside {
@@ -26,29 +24,22 @@ extension BrowserWindowController: SplitActions {
         }
       }
     }
-    let drop = rootView.pageDrop
+    let drop = pageArea.pageDrop
     // The drop view keeps these, so they take it weakly.
     drop.zone = { [weak self, weak drop] item, point in
       guard let self, let drop else { return nil }
       let tab = self.tab(of: item)
       let isPinnedSplit = item.pinID.flatMap { self.model.spaces.pin($0)?.pinnedSplitID } != nil
+      let split = self.model.shownSplit
+      // Whether it could join the page at all, whichever tab the page shows.
       guard item.isTabOrPin, tab != nil || item.pinID != nil,
-        SplitLogic.acceptsDrop(
-          of: tab, isPinnedSplit: isPinnedSplit, shown: self.model.shownSplit, activeTabID: self.shownRowTabID)
+        SplitLogic.acceptsDrop(of: tab, isPinnedSplit: isPinnedSplit, shown: split, activeTabID: ClairTabIDNone),
+        let shown = self.pageTab(forDragOf: tab?.tabID),
+        SplitLogic.acceptsDrop(of: tab, isPinnedSplit: isPinnedSplit, shown: split, activeTabID: shown)
       else { return nil }
-      return SplitLogic.dropZone(at: point, in: drop.bounds, split: self.model.shownSplit)
-    }
-    drop.zoneFrame = { [weak self, weak drop] zone in
-      guard let self, let drop else { return .zero }
-      let area = drop.bounds
-      switch zone {
-      case .half(let side):
-        let panes = SplitLogic.paneFrames(in: area, ratio: 0.5)
-        return side == .leading ? panes[0] : panes[1]
-      case .pane(let index):
-        let ratio = self.model.shownSplit?.ratio ?? 0.5
-        return SplitLogic.paneFrames(in: area, ratio: ratio)[index]
-      }
+      // Where the panes meet now, the divider dragged or not.
+      return SplitLogic.dropZone(
+        at: point, in: drop.bounds, split: self.model.shownSplit, dividerMidX: self.pageArea.dividerMidX(in: drop))
     }
     drop.describe = { [weak self] item in
       guard let self else { return (nil, "") }
@@ -66,10 +57,13 @@ extension BrowserWindowController: SplitActions {
     drop.onDrop = { [weak self] item, zone in
       self?.dropped(item, on: zone)
     }
+    drop.onLeave = { [weak self] in
+      self?.endPageDragStandIn()
+    }
     // D13a: the link status follows Option and Shift as they're pressed.
     flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
       MainActor.assumeIsolated {
-        guard let self, event.window === self.window, self.model.statusText != nil else { return }
+        guard let self, event.window === self.browserWindow, self.model.statusText != nil else { return }
         self.model.statusModifiers = event.modifierFlags
       }
       return event
@@ -100,55 +94,8 @@ extension BrowserWindowController: SplitActions {
 
   // MARK: The divider (D3)
 
-  /// The divider snaps to equal panes near the centre as it moves, with
-  /// the trackpad's alignment feedback, and the ratio it's let go at sticks.
-  private func dividerMoved(to x: CGFloat, done: Bool) {
-    splitRatioAnimator.stop()
-    guard let split = model.shownSplit else { return }
-    let width = rootView.pageArea.width
-    let current = model.liveRatio(of: split) ?? split.ratio
-    let ratio = SplitLogic.snappedRatio(forDividerAt: x, width: width, current: current)
-    if ratio == 0.5, current != 0.5 {
-      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-    }
-    model.liveSplitPanes = split.paneIDs
-    model.liveSplitRatio = ratio
-    if done {
-      browser?.setSplitRatio(ratio, of: split.leadingID)
-    }
-  }
-
-  /// Double-clicking the divider slides it to the centre, with the
-  /// sidebar's spring, and keeps equal panes.
-  func centreDivider() {
-    guard let split = model.shownSplit else { return }
-    let current = model.liveRatio(of: split) ?? split.ratio
-    guard current != 0.5 else { return }
-    let finish = { [weak self] in
-      guard let self else { return }
-      self.model.liveSplitPanes = split.paneIDs
-      self.model.liveSplitRatio = 0.5
-      self.browser?.setSplitRatio(0.5, of: split.leadingID)
-    }
-    guard rootView.window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-      finish()
-      return
-    }
-    splitRatioAnimator.animate(in: rootView, from: current, to: 0.5) { [weak self] ratio, done in
-      // Another split, or none, ends it where it is.
-      guard let self, self.model.shownSplit?.paneIDs == split.paneIDs else { return false }
-      if done {
-        finish()
-      } else {
-        self.model.liveSplitPanes = split.paneIDs
-        self.model.liveSplitRatio = ratio
-      }
-      // Lay out now rather than on the next pass, so the pages resize in step.
-      self.rootView.needsLayout = true
-      self.rootView.layoutSubtreeIfNeeded()
-      return true
-    }
-  }
+  /// The panes' split view, whose divider is the gap between them.
+  var panes: PanesViewController { rootViewController.split.pageArea.panes }
 
   /// Lets go of the dragged ratio once the engine reports it, or once
   /// the window shows another split or none.
@@ -167,10 +114,51 @@ extension BrowserWindowController: SplitActions {
 
   // MARK: Drops on the page (D8)
 
+  /// The tab the page shows for a drag of `tabID` over it: the shown row's,
+  /// or, while that's the dragged tab itself, the tab shown before it, which
+  /// the page shows in its place as Arc's does, and a drop splits with
+  /// (split-view, "Dragging a tab onto the page"). A press on a row selects
+  /// it (sidebar, "Selecting on the press"), so a dragged row is the shown
+  /// one more often than not. Nil when no other tab can stand in: a drop
+  /// then does nothing.
+  private func pageTab(forDragOf tabID: TabID?) -> TabID? {
+    if let standIn = pageDragStandIn {
+      if standIn.dragged == tabID { return standIn.shown }
+      endPageDragStandIn()
+    }
+    let shown = shownRowTabID
+    guard let tabID, tabID == shown, model.shownSplit == nil else { return shown }
+    guard let previous = tabShown(before: tabID) else { return nil }
+    pageDragStandIn = (tabID, previous)
+    browser?.activate(tab: previous)
+    return previous
+  }
+
+  /// The tab the window showed most recently before `tabID`, among its
+  /// rows, which isn't a split's or a Peek.
+  private func tabShown(before tabID: TabID) -> TabID? {
+    let listed = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+    return recents.ids.first { id in
+      guard id != tabID, let tab = listed[id] else { return false }
+      return tab.splitPartnerID == ClairTabIDNone && tab.peekParentID == ClairTabIDNone
+    }
+  }
+
+  /// The drag left the page, or ended, without a drop: the dragged tab
+  /// shows again where a stand-in took its place.
+  func endPageDragStandIn() {
+    guard let standIn = pageDragStandIn else { return }
+    pageDragStandIn = nil
+    browser?.activate(tab: standIn.dragged)
+  }
+
   private func dropped(_ item: SidebarDragItem, on zone: SplitLogic.DropZone) {
     model.pageDrop = nil
-    // What it lands on, before a closed pin's page opens and becomes active.
-    let shown = shownRowTabID
+    // What it lands on, before a closed pin's page opens and becomes active:
+    // the stand-in, while the dragged tab's own page had shown.
+    let standIn = pageDragStandIn
+    pageDragStandIn = nil
+    let shown = standIn.flatMap { $0.dragged == tab(of: item)?.tabID ? $0.shown : nil } ?? shownRowTabID
     let pane: TabID? =
       if case .pane(let index) = zone, let split = model.shownSplit { split.paneIDs[index] } else { nil }
     guard let tabID = tab(of: item)?.tabID else {
@@ -239,7 +227,7 @@ extension BrowserWindowController: SplitActions {
     pending.then(pin.tabID)
   }
 
-  func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [RowClickCatcher.Item] {
+  func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [MenuBuilder.Entry] {
     let ownTab = tabID ?? pinID.flatMap { model.spaces.pin($0) }?.tabID ?? ClairTabIDNone
     let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0.favicon) }, uniquingKeysWith: { first, _ in first })
     // Runs `action` on the menu's tab, opening a closed pin's page first.
@@ -279,7 +267,9 @@ extension BrowserWindowController: SplitActions {
     splitWithNewTab(shownRowTabID)
   }
 
-  static let cannotAddPane = "Cannot Add New Pane"
+  static let cannotAddPane = String(
+    localized: "Cannot Add New Pane", bundle: #bundle,
+    comment: "Brief notice when View › Add Split View is chosen while the window already shows a split view.")
 
   /// View › Close Split Pane: the focused pane's tab.
   func closeSplitPane() {

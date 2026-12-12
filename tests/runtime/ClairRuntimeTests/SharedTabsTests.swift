@@ -14,7 +14,7 @@ struct NativeWindow {
   let frame: CGRect
 
   var element: XCUIElement {
-    let windows = browser.ui.windows.containing(.any, identifier: "clair.sidebar").allElementsBoundByIndex
+    let windows = browser.ui.nativeWindowQuery.allElementsBoundByIndex
     return windows.first { $0.frame == frame }
       ?? browser.ui.windows.matching(identifier: "clair.noSuchWindow").firstMatch
   }
@@ -84,7 +84,7 @@ struct NativeWindow {
 extension Browser {
   /// Every native window, in no particular order.
   var nativeWindows: [NativeWindow] {
-    ui.windows.containing(.any, identifier: "clair.sidebar").allElementsBoundByIndex.map {
+    ui.nativeWindowQuery.allElementsBoundByIndex.map {
       NativeWindow(browser: self, frame: $0.frame)
     }
   }

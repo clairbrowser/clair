@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>clicks 0</title>
+<!-- Counts the presses that reach the page in its title, so a probe can tell
+     whether something over the page took a click. A link at the bottom-leading
+     corner shows the link status there; the one below it, Shift+clicked, opens
+     this page in a Peek, which counts its own presses. With ?tick the title also
+     changes every 50 ms, which makes the window update what it shows over the
+     page. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #d8e8d0; font: 20px system-ui; }
+  a { position: absolute; left: 40px; top: 200px; padding: 8px; background: #fd6; color: #000; }
+  a#peek { top: 300px; }
+</style>
+<a href="/counter.html?from-clicks">a link</a>
+<a id="peek" href="/clicks.html?peek">clicks in a Peek</a>
+<script>
+  let presses = 0, ticks = 0;
+  const show = () => { document.title = `clicks ${presses}` + (location.search === "?tick" ? ` ${ticks}` : ""); };
+  document.addEventListener("mousedown", () => { presses += 1; show(); });
+  if (location.search === "?tick") setInterval(() => { ticks += 1; show(); }, 50);
+</script>

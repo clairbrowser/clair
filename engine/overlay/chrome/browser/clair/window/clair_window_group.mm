@@ -19,6 +19,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/uuid.h"
+#include "chrome/browser/clair/clair_importer.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -94,6 +95,25 @@ bool IsRestored(const ClairBrowserWindow* window) {
   return std::ranges::any_of(Restored(), [window](const auto& weak) {
     return weak.get() == window;
   });
+}
+
+// add-onboarding D5: once a group's members are in place, a restored
+// session's included, the Today tabs an import kept for the first window
+// are written. After the current task, so a member being made is complete.
+void ScheduleKeptToday() {
+  if (!Restored().empty()) {
+    // ArrangeRestoredWindows schedules it once session restore is done.
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&clair::WriteKeptTodayTabs));
+}
+
+// add-onboarding D3: whether a browser for `profile` may be created now;
+// while onboarding shows, none may.
+bool CanCreateBrowser(Profile& profile) {
+  return GetBrowserWindowCreationStatusForProfile(profile) ==
+         BrowserWindowInterface::CreationStatus::kOk;
 }
 
 std::string ProfileIDOf(const ClairBrowserWindow* window) {
@@ -192,6 +212,7 @@ ClairWindowGroup* ClairWindowGroup::Of(const ClairBrowserWindow* window) {
 void ClairWindowGroup::Add(ClairBrowserWindow* window) {
   members_.push_back(window);
   Membership()[window] = this;
+  ScheduleKeptToday();
 }
 
 void ClairWindowGroup::Remove(ClairBrowserWindow* window) {
@@ -405,7 +426,8 @@ void ClairWindowGroup::EnsureMember(
           [](base::WeakPtr<ClairWindowGroup> group, std::string profile_id,
              base::OnceCallback<void(ClairBrowserWindow*)> done,
              Profile* profile) {
-            if (!group || !profile || !group->shown_) {
+            if (!group || !profile || !group->shown_ ||
+                !CanCreateBrowser(*profile)) {
               std::move(done).Run(nullptr);
               return;
             }
@@ -764,7 +786,8 @@ void ClairWindowGroup::OpenInSpace(
              base::OnceCallback<void(ClairBrowserWindow*)> then,
              Profile* profile) {
             ClairBrowserWindow* window = nullptr;
-            if (profile && clair::ClairSpaceStore::Get()->Contains(space)) {
+            if (profile && clair::ClairSpaceStore::Get()->Contains(space) &&
+                CanCreateBrowser(*profile)) {
               BrowserWindowInterface* browser =
                   CreateBrowserWindow(BrowserWindowCreateParams(
                       *profile, /*from_user_gesture=*/true));
@@ -998,7 +1021,8 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     }
   } else if (!regular.empty()) {
     // Off, as Arc by default: one window, at the frame of the one last
-    // active, on the Space last shown, on a new tab page.
+    // active, on the Space last shown, on its tab last active, or a new tab
+    // page when it has none open.
     ClairBrowserWindow* lead =
         last_active && std::ranges::find(regular, last_active) != regular.end()
             ? last_active
@@ -1032,7 +1056,7 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
                 }
                 group->shown_ = member;
                 [member->ns_window() setFrame:frame display:NO];
-                const bool opened = member->ShowSpaceOnLaunchNewTab(space);
+                const bool opened = member->ShowSpaceAtLaunch(space);
                 member->Show();
                 // On Chromium's new tab page alone, ClairUI opens the command
                 // bar; asking as well would close it.
@@ -1058,4 +1082,5 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     ids.insert(group->id_);
   }
   store->KeepWindows(ids);
+  ScheduleKeptToday();
 }

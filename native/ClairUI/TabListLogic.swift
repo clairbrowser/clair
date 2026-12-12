@@ -9,8 +9,8 @@ import Foundation
 /// which keeps the order; this only translates the sidebar's gestures.
 enum TabListLogic {
   /// The tab strip index a tab dragged from `source` ends up at when dropped
-  /// before row `destination` (SwiftUI's onMove offset, counted in the
-  /// original list).
+  /// before row `destination`, counted in the list as it was before the drag
+  /// took the tab out.
   static func moveTarget(from source: Int, to destination: Int, count: Int) -> Int? {
     guard source >= 0, source < count, destination >= 0, destination <= count else {
       return nil

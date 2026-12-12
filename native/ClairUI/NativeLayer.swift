@@ -43,14 +43,24 @@ final class NativeLayer {
   private(set) var splitMenu: SplitMenu?
   /// The Tabs menu (add-tab-switcher-and-tabs-menu D5).
   private(set) var tabsMenu: TabsMenu?
+  /// The Help menu's links (add-help-menu-links D3).
+  private(set) var helpMenu: HelpMenu?
+  /// View › Hide Sidebar's target (add-localization-support D14).
+  let sidebarMenu = SidebarMenuTarget()
   /// View › Hide Toolbar's target (add-page-toolbar D8).
   let toolbarMenu = ToolbarMenuTarget()
   /// Clair › Import from Another Browser… (add-browser-import D9).
   private(set) var importMenu: ImportMenu?
 
+  /// Onboarding's window, which the engine asks for on a first run
+  /// (add-onboarding D2, D7).
+  let onboarding: OnboardingWindowController
+
   init(host: any ClairHost) {
     self.host = host
     spaces = SpacesModel(host: host)
+    onboarding = OnboardingWindowController(host: host)
+    onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
   }
 
   /// Runs what only makes sense inside the app: not in a unit test's process,
@@ -70,13 +80,6 @@ final class NativeLayer {
     let importMenu = ImportMenu(host: host)
     importMenu.install(in: NSApp.mainMenu)
     self.importMenu = importMenu
-    // The engine adds View › Hide Sidebar once this start returns, and Hide
-    // Toolbar goes after it.
-    DispatchQueue.main.async { [toolbarMenu] in
-      if MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu) == nil {
-        NativeLayer.logger.error("The View menu has no Hide Sidebar; View › Hide Toolbar isn't added")
-      }
-    }
     let extensionsMenu = ExtensionsMenu()
     extensionsMenu.install(in: NSApp.mainMenu)
     self.extensionsMenu = extensionsMenu
@@ -90,16 +93,47 @@ final class NativeLayer {
     let splitMenu = SplitMenu()
     splitMenu.install(in: NSApp.mainMenu)
     self.splitMenu = splitMenu
+    // Hide Sidebar, then Hide Toolbar, at the top of the View menu, above
+    // the pins' and split view's items.
+    if MainMenuTitles.addSidebarItem(to: NSApp.mainMenu, target: sidebarMenu) == nil {
+      NativeLayer.logger.error("The main menu has no View menu; View › Hide Sidebar and Hide Toolbar aren't added")
+    }
+    MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
     // add-tab-switcher-and-tabs-menu D5: in place of Chromium's Tab menu,
-    // which the engine deleted.
+    // which the engine deleted, just after Spaces (add-help-menu-links D1).
     let tabsMenu = TabsMenu()
-    tabsMenu.install(in: NSApp.mainMenu)
+    tabsMenu.install(in: NSApp.mainMenu, after: spacesMenu.menu)
     self.tabsMenu = tabsMenu
+    let helpMenu = HelpMenu(host: host)
+    if !helpMenu.install(in: NSApp.helpMenu) {
+      NativeLayer.logger.error("The main menu has no Help menu; its links aren't added")
+    }
+    self.helpMenu = helpMenu
 
     let updates = UpdateController(host: host, configuration: .current)
+    updates.holdsSilentRelaunch = { [onboarding] in onboarding.isShowing }
     updates.start()
     self.updates = updates
   }
+
+  /// What the menu bar holds back while onboarding shows (add-onboarding D8).
+  let onboardingMenus = OnboardingMenuGuard()
+
+  /// Shows onboarding's window, or brings it forward (add-onboarding D2).
+  func showOnboarding() {
+    if !onboarding.isShowing {
+      var items = Array((helpMenu?.items ?? [:]).values)
+      if let importMenu {
+        items.append(importMenu.item)
+      }
+      onboardingMenus.begin(in: NSApp.mainMenu, items: items)
+    }
+    onboarding.show()
+  }
+
+  /// Whether onboarding shows, so menus and silent relaunches hold back
+  /// (add-onboarding D8).
+  var isOnboardingShowing: Bool { onboarding.isShowing }
 
   /// Starts the native layer with Chromium's host. A second call keeps the
   /// first layer and its host.
@@ -112,6 +146,9 @@ final class NativeLayer {
     let layer = NativeLayer(host: host)
     current = layer
     layer.startInApp()
+    // adopt-idiomatic-appkit-window D9 and D12.
+    ObservationCheck.runAtLaunch()
+    LayoutCheck.start()
     logger.info(
       "ClairUI started with Chromium \(host.chromiumVersion, privacy: .public) (ungoogled-chromium \(host.ungoogledChromiumVersion, privacy: .public))"
     )

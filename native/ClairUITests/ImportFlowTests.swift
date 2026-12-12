@@ -374,6 +374,29 @@ struct ImportFlowTests {
     #expect(flow.summaryLines.contains("2 bookmarks"))
   }
 
+  /// Each count is one sentence, chosen for its number, with the number in
+  /// the region's format, and the counts Clair had already are joined as
+  /// the language joins a list (add-localization-support D6).
+  @Test func theSummaryWordsEachCountForItsNumber() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    host.importSummary = ImportSummary(
+      imported: .init(
+        spaces: 1, favorites: 1, pinnedTabs: 1, todayTabs: 1, bookmarks: 1234, history: 1, extensions: 1, linkRules: 1),
+      alreadyInClair: .init(spaces: 2, bookmarks: 1, history: 1500))
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    flow.proceed()
+    await flow.importTask?.value
+    #expect(
+      flow.summaryLines == [
+        "1 Space", "1 favorite", "1 pinned tab", "1 Today tab", "1,234 bookmarks", "1 history entry", "1 extension",
+        "1 link rule", "Already in Clair: 2 Spaces, 1 bookmark, 1,500 history entries",
+      ])
+  }
+
   @Test func untickedProfilesAndExtensionsStayOut() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -481,6 +504,86 @@ struct ImportDialogTests {
     #expect(page.escapePressesDefault)
   }
 
+  /// A page as `ImportDialog.page(for:)` gave it before it was built from
+  /// `ImportStepContent` (add-onboarding design D6).
+  private struct PageShape: Equatable {
+    var title: String
+    var message: String?
+    var buttons: [String]
+    var back: String?
+    var width: CGFloat?
+    var isStepped = true
+    var escapePressesDefault = false
+
+    init(
+      title: String, message: String?, buttons: [String], back: String?, width: CGFloat? = ImportDialog.width,
+      escapePressesDefault: Bool = false
+    ) {
+      self.title = title
+      self.message = message
+      self.buttons = buttons
+      self.back = back
+      self.width = width
+      self.escapePressesDefault = escapePressesDefault
+    }
+
+    @MainActor init(_ page: ClairDialogPage) {
+      title = page.title
+      message = page.message
+      buttons = page.buttons.map { "\($0.title) \($0.role) \($0.isEnabled ? "on" : "off")" }
+      back = page.backButton.map { "\($0.title) \($0.role)" }
+      width = page.width
+      isStepped = page.isStepped
+      escapePressesDefault = page.escapePressesDefault
+    }
+  }
+
+  @Test func eachStepsPageIsAsBeforeTheSharedSteps() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps)
+    let page = { PageShape(ImportDialog.page(for: flow) { _ in }) }
+    #expect(
+      page()
+        == PageShape(
+          title: "Import from your old browser", message: ImportFlow.chooseMessage,
+          buttons: ["Cancel cancel on", "Continue default on"], back: nil))
+
+    flow.continueToDetails()
+    #expect(
+      page()
+        == PageShape(
+          title: "Import from Safari", message: nil, buttons: ["Cancel cancel on", "Choose File… default on"],
+          back: "Back cancel"))
+    flow.back()
+
+    flow.selectedIndex = 1
+    flow.continueToDetails()
+    #expect(
+      page()
+        == PageShape(
+          title: "Import from Arc", message: ImportFlow.profilesMessage,
+          buttons: ["Cancel cancel on", "Continue default on"], back: "Back cancel"))
+
+    flow.proceed()
+    #expect(
+      page()
+        == PageShape(
+          title: "Import your extensions", message: ImportFlow.extensionsMessage,
+          buttons: ["Cancel cancel on", "Import default on"], back: "Back cancel"))
+
+    host.importsAtOnce = false
+    flow.startImport()
+    try await host.waitForImport()
+    #expect(page() == PageShape(title: flow.title, message: nil, buttons: [], back: nil))
+    host.finishImport()
+    await flow.importTask?.value
+    #expect(
+      page()
+        == PageShape(
+          title: "Import Complete", message: nil, buttons: ["Done default on"], back: nil, escapePressesDefault: true))
+  }
+
   @Test func theDialogFollowsTheFlowAndBackReturns() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -501,14 +604,32 @@ struct ImportDialogTests {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let chrome = ChromiumFamilySource(.chrome, environment: fixture.environment())
-    #expect(ImportDialog.accessMessage(for: chrome) == "Select “Allow Access” to let Clair access your Google Chrome data.")
+    #expect(
+      ImportDialog.accessMessage(for: chrome) == "Select “Allow Access” to let Clair access your Google Chrome data.")
+  }
+
+  /// Chromium's application menu, its items tagged with their commands.
+  private func appMenu(_ titles: [String]) -> NSMenu {
+    let tags = [
+      "Settings…": SettingsWindowController.menuTag, "Réglages…": SettingsWindowController.menuTag,
+      "Clear Browsing Data…": ImportMenu.clearBrowsingDataTag,
+      "Effacer les données de navigation…": ImportMenu.clearBrowsingDataTag,
+      "Import Bookmarks and Settings…": ImportMenu.importSettingsTag,
+    ]
+    let menu = NSMenu()
+    for title in titles {
+      let item = title.isEmpty ? NSMenuItem.separator() : NSMenuItem(title: title, action: nil, keyEquivalent: "")
+      item.tag = tags[title] ?? 0
+      menu.addItem(item)
+    }
+    return menu
   }
 
   @Test func theItemGoesWhereChromiumsImportItemStood() {
-    let menu = NSMenu()
-    for title in ["About Clair", "Check for Updates…", "", "Settings…", "", "Clear Browsing Data…", "Import Bookmarks and Settings…", ""] {
-      menu.addItem(title.isEmpty ? .separator() : NSMenuItem(title: title, action: nil, keyEquivalent: ""))
-    }
+    let menu = appMenu([
+      "About Clair", "Check for Updates…", "", "Settings…", "", "Clear Browsing Data…",
+      "Import Bookmarks and Settings…", "",
+    ])
     #expect(ImportMenu.insertionIndex(in: menu) == 7)
     // With Chromium's item hidden (design D11).
     menu.removeItem(at: 6)
@@ -522,6 +643,15 @@ struct ImportDialogTests {
     importMenu.install(in: main)
     #expect(menu.items.map(\.title).filter { $0 == ImportMenu.title }.count == 1)
     #expect(menu.items[6].title == "Import from Another Browser…")
+  }
+
+  /// The items are found by their tags, not their titles, which are in
+  /// Chromium's language (add-localization-support D9).
+  @Test func theItemGoesAfterClearBrowsingDataInAnotherLanguage() {
+    let menu = appMenu(["À propos de Clair", "", "Réglages…", "", "Effacer les données de navigation…", ""])
+    #expect(ImportMenu.insertionIndex(in: menu) == 5)
+    menu.removeItem(at: 4)
+    #expect(ImportMenu.insertionIndex(in: menu) == 3)
   }
 
   @Test func oneDialogAtATime() throws {

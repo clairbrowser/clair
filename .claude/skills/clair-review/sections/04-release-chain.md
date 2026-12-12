@@ -25,7 +25,7 @@ Little is needed. Check what `update-relaunch-hook.patch`, `versioning.patch` an
 **The pipeline as an attack surface**
 - For each workflow: its triggers, its `permissions`, the secrets and environments it can reach, and whether every third-party action is pinned to a commit. Flag `pull_request_target`, untrusted input interpolated into `run:` steps, and artifacts or caches that flow from an untrusted job into a trusted one.
 - `CLAUDE.md` states that the self-hosted Mac never runs pull-request jobs and that release secrets never reach engine builds or quality checks. Verify both against the workflow files rather than taking them as given.
-- The engine is built once and cached as a prerelease keyed by `scripts/engine-key.sh`. What stops a tampered or stale engine from being packaged into a release, and is the engine artifact's integrity checked when it is downloaded?
+- The engine is built once and cached as a prerelease keyed by `scripts/engine/engine-key.sh`. What stops a tampered or stale engine from being packaged into a release, and is the engine artifact's integrity checked when it is downloaded?
 - The engine tree you read from may sit inside a CI runner's working directory, in which case the runner's registration files are within reach of the review machine. Do not open them. Do assess the arrangement: what those files would allow, and what else can read that location.
 
 **Patch lag**

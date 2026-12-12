@@ -39,6 +39,12 @@ final class RestoreTests: NativeWindowTestCase {
     try await browser.waitForNativeWindows(count, seconds: seconds).sorted { $0.frame.minX < $1.frame.minX }
   }
 
+  /// Whether a frame is `expected`, to assertFrame's accuracy.
+  func isClose(_ frame: CGRect, _ expected: CGRect) -> Bool {
+    abs(frame.minX - expected.minX) <= 2 && abs(frame.minY - expected.minY) <= 2
+      && abs(frame.width - expected.width) <= 2 && abs(frame.height - expected.height) <= 2
+  }
+
   /// Checks `window`'s frame against `expected`, naming `when`.
   func assertFrame(_ window: NativeWindow, _ expected: CGRect, _ when: String) {
     let frame = window.frame
@@ -83,7 +89,8 @@ final class RestoreTests: NativeWindowTestCase {
     ([h1, h2] + work).forEach { $0.close() }
     try await browser.quit()
     try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    // What follows waits for what it checks.
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     let restored = await browser.waitForSpace("Work", seconds: 60)
     try require(restored, "The window doesn't show the Space it showed: \(browser.spaceName)")
     let rowsBack = await browser.waitForTabs(60) { $0 == workRows }
@@ -146,7 +153,11 @@ final class RestoreTests: NativeWindowTestCase {
       try await browser.start()
       let back = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 2 }
       try require(back, "Both windows didn't come back (\(launch) relaunch): \(browser.visibleNativeWindowCount)")
-      try await Task.sleep(for: .seconds(3))
+      // Until the windows take their frames; the checks below say which didn't.
+      _ = await Harness.wait(for: 15) {
+        let windows = browser.nativeWindows.sorted { $0.frame.minX < $1.frame.minX }
+        return windows.count == 2 && zip(windows, frames).allSatisfy { self.isClose($0.frame, $1) }
+      }
       let restored = try await windowsLeftToRight(browser, count: 2)
       for (window, frame) in zip(restored, frames) {
         assertFrame(window, frame, "(\(launch) relaunch)")
@@ -158,7 +169,9 @@ final class RestoreTests: NativeWindowTestCase {
       let rows = await restored[1].waitForTabs(30) { $0.filter { $0 != "New Tab" } == homeRows }
       XCTAssertTrue(rows, "Home's tabs didn't come back in order (\(launch) relaunch): \(restored[1].tabTitles) vs \(homeRows)")
       // Let session restore write the restored windows before quitting again.
-      try await Task.sleep(for: .seconds(3))
+      if launch == "first" {
+        try await Task.sleep(for: .seconds(3))
+      }
     }
   }
 
@@ -194,7 +207,7 @@ final class RestoreTests: NativeWindowTestCase {
     for launch in ["first", "second"] {
       try await browser.quit()
       try await browser.start()
-      try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back (\(launch) relaunch)")
+      try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back (\(launch) relaunch)")
       // Each profile restores in turn; give the later one time to join.
       try await Task.sleep(for: .seconds(5))
       XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The window came back split (\(launch) relaunch)")
@@ -206,7 +219,10 @@ final class RestoreTests: NativeWindowTestCase {
       XCTAssertTrue(rows, "Work's tabs didn't come back in order (\(launch) relaunch): \(browser.tabTitles)")
       let active = await browser.waitForActiveRow("Counter w2", seconds: 30)
       XCTAssertTrue(active, "The window came back on \(browser.activeRow ?? "none") (\(launch) relaunch)")
-      try await Task.sleep(for: .seconds(3))
+      // Let session restore write the restored window before quitting again.
+      if launch == "first" {
+        try await Task.sleep(for: .seconds(3))
+      }
     }
 
     // Restore Last Closed Tab, chosen while Home shows, brings back Work's
@@ -242,15 +258,17 @@ final class RestoreTests: NativeWindowTestCase {
     try await browser.start()
     let two = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 2 }
     XCTAssertTrue(two, "Both windows didn't come back: \(browser.visibleNativeWindowCount)")
-    try await Task.sleep(for: .seconds(3))
+    let expected = ["Counter other", "Counter work"]
+    // Until each window shows its tab; the check below says what they show.
+    _ = await Harness.wait(for: 15) { browser.nativeWindows.map { $0.activeRow ?? "" }.sorted() == expected }
     let rows = browser.nativeWindows.map { $0.activeRow ?? "" }.sorted()
-    XCTAssertEqual(rows, ["Counter other", "Counter work"], "The windows don't show their tabs: \(rows)")
+    XCTAssertEqual(rows, expected, "The windows don't show their tabs: \(rows)")
   }
 
   /// With restoring off, pinned tabs, favorites and names come back with one
-  /// window, on the Space last shown, with the command bar; the second
-  /// window's tabs are in the Space it showed; two profiles show no profile
-  /// picker; and a second relaunch lists one new tab page, not two.
+  /// window, on the Space last shown, on one of its tabs, with no new tab page
+  /// and no command bar; the second window's tabs are in the Space it showed;
+  /// and two profiles show no profile picker.
   func testRelaunchWithRestoringOff() async throws {
     try Harness.setRestoreWindows(false)
     let pinsTitle = "Clair pins page"
@@ -321,9 +339,11 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertFalse(picker, "Chromium's profile picker showed at launch")
     let onHome = await browser.waitForSpace("Home", seconds: 30)
     XCTAssertTrue(onHome, "The window doesn't show the Space last shown: \(browser.spaceName)")
-    XCTAssertTrue(
-      browser.element("clair.commandBarField").waitForExistence(timeout: 10), "The window didn't open the command bar")
-    browser.ui.typeKey(.escape, modifierFlags: [])
+    // Home has open tabs: it shows one of them, as switching to it would.
+    XCTAssertFalse(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
+    let noNewTabPage = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.isEmpty
+    XCTAssertTrue(noNewTabPage, "The launch opened a new tab page in a Space with tabs")
 
     let pins = await browser.waitForPins(60) { $0 == ["Clair pins guide", "Counter closed"] }
     XCTAssertTrue(pins, "The pinned tabs didn't come back in order: \(browser.pinTitles)")
@@ -342,18 +362,33 @@ final class RestoreTests: NativeWindowTestCase {
     browser.ui.typeKey("2", modifierFlags: .control)
     let workBack = await browser.waitForTabs(30) { $0.contains("Counter work") && $0.contains("Counter other") }
     XCTAssertTrue(workBack, "Work doesn't list its tabs: \(browser.tabTitles)")
+  }
 
-    // A second launch lists one new tab page, not two.
-    browser.ui.typeKey("1", modifierFlags: .control)
+  /// With restoring off, a relaunch onto a Space with tabs shows the tab last
+  /// active in it, here not its top row, with no new tab page and no command
+  /// bar (browser-window spec, "Windows restored at launch").
+  func testRelaunchShowsTheSpacesLastActiveTab() async throws {
+    try Harness.setRestoreWindows(false)
+    let (browser, home) = try await startWithPage("counter.html?a")
+    _ = await browser.waitForActiveRow("Counter a")
+    let other = try await browser.open(counter("b"))
+    _ = await browser.waitForActiveRow("Counter b")
+    // "Counter b", the newer, is the top row; "Counter a" is shown last.
+    try XCTUnwrap(browser.tabRow("Counter a")).click()
+    let onA = await browser.waitForActiveRow("Counter a")
+    try require(onA, "Clicking Counter a's row didn't show it: \(browser.activeRow ?? "none")")
     try await Task.sleep(for: .seconds(3))
+    [home, other].forEach { $0.close() }
     try await browser.quit()
     try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back again")
-    _ = await browser.waitForSpace("Home", seconds: 30)
-    let newTabPages = await Harness.wait(for: 30) {
-      try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.count == 1
-    }
-    XCTAssertTrue(newTabPages, "New tab pages left open at quit came back")
+
+    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    let shown = await browser.waitForActiveRow("Counter a", seconds: 30)
+    XCTAssertTrue(shown, "The relaunch doesn't show Home's last active tab: \(browser.activeRow ?? "none")")
+    XCTAssertFalse(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
+    let newTabPages = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.count
+    XCTAssertEqual(newTabPages, 0, "The launch opened a new tab page in a Space with tabs")
   }
 
   /// A launch with nothing to restore, and a relaunch after quitting on only

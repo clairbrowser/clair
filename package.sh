@@ -14,9 +14,9 @@
 # Options:
 #   --clairui <dir>      a built ClairUI.framework (default: build it from
 #                        native/ClairUI.xcodeproj, Release)
-#   --sparkle <dir>      a directory from scripts/fetch-sparkle.sh (default:
+#   --sparkle <dir>      a directory from scripts/package/fetch-sparkle.sh (default:
 #                        fetch into build/sparkle)
-#   --dmgbuild <path>    dmgbuild, as scripts/fetch-dmgbuild.sh prints it
+#   --dmgbuild <path>    dmgbuild, as scripts/package/fetch-dmgbuild.sh prints it
 #                        (default: install into build/dmgbuild)
 #   --version <x.y.z>    the Clair version (default: version.txt)
 #   --build <n>          the build number (default: git rev-list --count HEAD)
@@ -105,7 +105,8 @@ if [[ -n "$keychain" ]]; then
   keychain_args=(--keychain "$keychain")
 fi
 if [[ -n "$identity" ]]; then
-  security find-identity -v -p codesigning ${keychain:+"$keychain"} | grep -qF "\"$identity\"" ||
+  identities="$(security find-identity -v -p codesigning ${keychain:+"$keychain"})" &&
+    grep -qF "\"$identity\"" <<<"$identities" ||
     die "no valid signing identity named \"$identity\" in ${keychain:-the keychain search list}"
 fi
 
@@ -123,7 +124,7 @@ fi
 
 if $dmg; then
   if [[ -z "$dmgbuild" ]]; then
-    dmgbuild="$("$root/scripts/fetch-dmgbuild.sh" "$root/build/dmgbuild")" || die "couldn't install dmgbuild"
+    dmgbuild="$("$root/scripts/package/fetch-dmgbuild.sh" "$root/build/dmgbuild")" || die "couldn't install dmgbuild"
   fi
   [[ -f "$dmgbuild" && -x "$dmgbuild" ]] || die "no dmgbuild at $dmgbuild"
 fi
@@ -180,7 +181,7 @@ ditto "$clairui" "$frameworks/ClairUI.framework"
 
 # --- Sparkle ------------------------------------------------------------------------
 if [[ -z "$sparkle" ]]; then
-  sparkle="$("$root/scripts/fetch-sparkle.sh" "$root/build/sparkle")"
+  sparkle="$("$root/scripts/package/fetch-sparkle.sh" "$root/build/sparkle")"
 fi
 sparkle="${sparkle%/}"
 [[ -f "$sparkle/.sparkle-release" && -d "$sparkle/Sparkle.framework" ]] ||
@@ -210,7 +211,7 @@ plist_set CFBundleVersion string "$build"
 plist_set SUFeedURL string "$feed_url"
 plist_set SUEnableAutomaticChecks bool true
 plist_set SUAutomaticallyUpdate bool true
-plist_set SUScheduledCheckInterval integer 86400
+plist_set SUScheduledCheckInterval integer 21600
 if [[ -n "$public_key" ]]; then
   plist_set SUPublicEDKey string "$public_key"
 fi
@@ -224,6 +225,11 @@ fi
 # apps" prompt says when the import reads another browser's data, such as
 # Chrome's. Without it, macOS blocks the read instead of asking.
 plist_set NSAppDataUsageDescription string "Clair reads data from your other browsers on this Mac only to import it."
+# migrate-window-to-appkit D4: AppKit follows the observable values a view
+# reads while it lays out or draws. macOS 26 and later do that by default; on
+# macOS 15 the key turns it on, so the window behaves there as on the systems
+# Clair is tested on.
+plist_set NSObservationTrackingEnabled bool true
 # The type ClairUI's sidebar rows and tiles carry while dragged
 # (SidebarDragItem.type), declared as an exported type must be, as text: a
 # list row dragged with a type that's only data carries a file promise, which
@@ -242,7 +248,7 @@ declarations=UTExportedTypeDeclarations
 # --- signing ------------------------------------------------------------------------
 # Inside out, each bundle with its own identifier (see ungoogled-chromium-macos
 # issue 361), never with --deep. Ported from ungoogled-chromium-macos's
-# sign_and_package_app.sh (BSD-3-Clause, see CREDITS.md).
+# sign_and_package_app.sh (BSD-3-Clause).
 sign() {
   if [[ -n "$identity" ]]; then
     codesign --sign "$identity" ${keychain_args[@]+"${keychain_args[@]}"} --force --timestamp "$@"

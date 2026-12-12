@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests for replace-icon-resources.sh. Run directly: ./engine/steps/replace-icon-resources.test.sh
 #
-# Requires Xcode 26 or later (actool with .icon support), like compile-icon.sh.
+# Requires Xcode (actool and iconutil), like compile-icon.sh.
 # Uses a stand-in Chromium tree that holds only the files the script replaces.
 
 set -uo pipefail
@@ -67,7 +67,7 @@ else
 fi
 
 if [[ -f "$tree/$mac_dir/Assets.car" ]] &&
-    xcrun assetutil --info "$tree/$mac_dir/Assets.car" 2>/dev/null | grep -q '"Name" : "AppIcon"'; then
+    grep -q '"Name" : "AppIcon"' <<<"$(xcrun assetutil --info "$tree/$mac_dir/Assets.car" 2>/dev/null)"; then
   check "copies the compiled Assets.car" pass
 else
   check "copies the compiled Assets.car" fail

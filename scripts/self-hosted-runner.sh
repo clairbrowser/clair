@@ -199,6 +199,37 @@ move_runner() {
   sudo mv "$from" "$folder"
   echo "moved; ownership changes next, which takes a while for an engine workspace"
   sudo chown -R "$account:$account" "$folder"
+  forget_old_folder
+}
+
+# ninja reads each action's dependency file from the build output on every run,
+# and some actions (V8's inspector protocol generator) write theirs with
+# absolute paths, which now name the old folder. When that folder was in a home
+# folder the account can't enter, ninja stops with "Permission denied" where a
+# missing file would only rerun the action. Without its dependency file ninja
+# reruns the action, so the next engine build stays incremental. cargo's
+# dependency files under out/ go too; it rebuilds what it can't find.
+#
+# The workspace holds what third-party build code wrote, and this runs as root,
+# so find deletes what it matched itself: no pathname passes through a pipe,
+# where one with a newline in it would read as two.
+forget_old_folder() {
+  local out count dropped=0 records=0
+  for out in "$folder"/_work/*/*/build/src/out; do
+    [[ -d "$out" ]] || continue
+    count="$(sudo find "$out" -type f -name '*.d' -exec grep -qF -- "$from/" {} \; -delete -print0 |
+      tr -cd '\0' | wc -c | tr -d ' ')"
+    dropped=$((dropped + count))
+    # ninja's own records can't be repaired a file at a time.
+    count="$(sudo find "$out" -type f \( -name .ninja_deps -o -name .ninja_log \) \
+      -exec grep -qF -- "$from/" {} \; -print0 | tr -cd '\0' | wc -c | tr -d ' ')"
+    records=$((records + count))
+  done
+  echo "removed $dropped dependency file(s) that named $from; ninja reruns their actions"
+  if ((records > 0)); then
+    echo "ninja's own records (.ninja_deps, .ninja_log) name the old folder too"
+    echo "compile the first engine from scratch: gh workflow run engine.yml -f ref=<branch> -f clean=true (docs/runner.md)"
+  fi
 }
 
 configure_runner() {

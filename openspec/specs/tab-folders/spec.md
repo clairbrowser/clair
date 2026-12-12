@@ -100,19 +100,39 @@ While any tab of a folder is open, hovering the folder's row SHALL show a − bu
 - **THEN** the row shows no − button
 
 ### Requirement: Dragging tabs into a folder
-A Today tab, pinned tab or favorite dropped on a folder's row SHALL become the folder's first tab, keeping its page and selection, whether the folder is open or closed. Dropped between an open folder's tabs, or just below its last tab, it SHALL go there in the folder. A Today tab or favorite SHALL become a pinned tab. While a drag is over a folder's row, the row SHALL show its hover pill.
+A Today tab, pinned tab or favorite dropped on the middle of a closed folder's row, or on the lower half of an open folder's row, SHALL become the folder's first tab, keeping its page and selection, as in Arc. Dropped between an open folder's tabs, or just below its last tab, it SHALL go there in the folder. A Today tab or favorite SHALL become a pinned tab. While a drag is over the middle of a closed folder's row, an accent band SHALL cover the row.
 
 #### Scenario: On the row
-- **WHEN** the folder "Docs" holds "Spec", and the user drops a Today tab on its row
+- **WHEN** the closed folder "Docs" holds "Spec", and the user drops a Today tab on the middle of its row
 - **THEN** the tab is pinned, first in "Docs", before "Spec", with its page
+
+#### Scenario: On an open folder's row
+- **WHEN** the open folder "Docs" holds "Spec", and the user drops a Today tab on the lower half of its row
+- **THEN** the tab is pinned, first in "Docs", before "Spec"
+
+#### Scenario: The upper half of an open folder's row
+- **WHEN** the user drops a Today tab on the upper half of the row of the open folder "Docs"
+- **THEN** the tab is pinned just above "Docs", outside it
 
 #### Scenario: Below the last tab
 - **WHEN** the open folder "Docs" holds "Spec" and "Plan", and the user drops a Today tab just below "Plan"
 - **THEN** the tab is the third in "Docs"
 
 #### Scenario: A favorite
-- **WHEN** the user drops the favorite "Calendar" on "Docs"
+- **WHEN** the user drops the favorite "Calendar" on the middle of the row of the closed folder "Docs"
 - **THEN** "Calendar" leaves the grid and is the first tab in "Docs"
+
+#### Scenario: The band over a closed folder
+- **WHEN** the user drags a Today tab over the middle of the row of the closed folder "Docs"
+- **THEN** a band in the accent color covers the row across the sidebar, with no hover pill and no insertion line
+
+#### Scenario: No band over an open folder
+- **WHEN** the user drags a Today tab over the lower half of the row of the open folder "Docs"
+- **THEN** the insertion line shows under the row, as far in as the folder's tabs, and no band shows
+
+#### Scenario: A folder dragged over a folder
+- **WHEN** the user drags the folder "Trip" over the middle of the row of the closed folder "Docs"
+- **THEN** no band shows, and the insertion line shows above or below "Docs"
 
 ### Requirement: Dragging tabs out of a folder
 A tab of a folder dragged elsewhere in the pinned section SHALL be a pinned tab there, outside the folder; dragged below the divider, it SHALL be unpinned there; dragged to favorites or the Space header, it SHALL follow `favorites` and `pinned-tabs`. It SHALL keep its page.
@@ -173,7 +193,7 @@ Turn "<name>" into Space SHALL add a Space named after the folder, without an ic
 - **THEN** the window shows the new Space "Ideas", with no pinned tabs
 
 ### Requirement: Deleting a folder
-Delete SHALL remove an empty folder at once. For a folder with tabs it SHALL first ask, in a dialog titled "Delete your "<name>" folder?", with the message "Deleting this folder will remove the tabs inside it.", Cancel and a destructive Delete Folder. On Delete Folder, the folder and its tabs SHALL be removed, and their open pages closed.
+Delete SHALL remove an empty folder at once. For a folder with tabs it SHALL first ask, in a dialog titled "Delete your "<name>" folder?", with the message "Deleting this folder removes the tabs inside it.", Cancel and a destructive Delete Folder. On Delete Folder, the folder and its tabs SHALL be removed, and their open pages closed.
 
 #### Scenario: An empty folder
 - **WHEN** the user chooses Delete on the empty folder "Ideas"
@@ -204,3 +224,26 @@ Folders SHALL come back after every relaunch and after a crash, in their Spaces 
 #### Scenario: Relaunch
 - **WHEN** the user quits with the folder "Docs" holding "Spec" and "Plan" in "Work", and relaunches
 - **THEN** "Work" lists "Docs" in its place, holding "Spec" and "Plan"
+
+### Requirement: Folder open and close animation
+Opening a folder SHALL slide the tabs it shows down from under its row, the rows below moving down with them. Closing it SHALL slide the tabs it hides up under its row, the rows below following. Each SHALL take about 0.2 seconds, as in Arc, also while the list scrolls. The folder's icon SHALL change at once. With Reduce Motion, the rows SHALL change at once.
+
+#### Scenario: Opening
+- **WHEN** the closed folder "Docs" holds "Spec" and "Plan", "Mail" is listed below it, and the user clicks its row
+- **THEN** "Spec" and "Plan" slide down from under "Docs", and "Mail" moves down with them, within about 0.2 seconds
+
+#### Scenario: Closing
+- **WHEN** the open folder "Docs" holds "Spec" and "Plan", neither page open, and the user clicks its row
+- **THEN** "Spec" and "Plan" slide up under "Docs" with their titles showing, and the rows below follow them up
+
+#### Scenario: Closing with an open tab
+- **WHEN** the page of "Spec" is open, the page of "Plan" isn't, and the user closes "Docs"
+- **THEN** "Plan" slides away, and "Spec" stays listed under "Docs"
+
+#### Scenario: A list that scrolls
+- **WHEN** the list has more rows than fit and the user opens a folder
+- **THEN** its tabs slide down as in a list that fits
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the user opens a folder
+- **THEN** its tabs are listed at once

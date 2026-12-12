@@ -11,9 +11,10 @@ Forks, modified versions, and third-party redistributions must replace these
 assets with their own branding.
 
 Scope: this covers the artwork in this directory and its subdirectories: the
-Icon Composer document (AppIcon.icon), the logos, wordmarks and geometry drawing
-(*.svg), the rendered images (logos/) and the vector icons (vector_icons/). The
-scripts that generate them, make_layers.py and make_wordmark.py, are part of
-Clair's source code and are licensed under the GPLv3, like the rest of the
+app icon's images (AppIcon.appiconset) and drawings (drawings/), the logos and
+wordmarks (*.svg), the rendered images (logos/) and the vector icons
+(vector_icons/). The scripts that generate them, make_icon.py and
+make_wordmark.py, are part of Clair's source code and are licensed under the
+GPLv3, like the rest of the
 repository (see LICENSE at its root). The letter outlines in the wordmarks come
 from the Albert Sans font, licensed under the SIL Open Font License 1.1.

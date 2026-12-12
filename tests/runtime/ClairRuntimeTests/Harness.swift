@@ -78,6 +78,28 @@ enum Harness {
     try require(result.status == 0, "Couldn't set ClairShowsToolbar: \(result.output)")
   }
 
+  /// Runs Clair in English with the United States region, whatever the
+  /// machine's language, so tests can name controls by their English text
+  /// (add-localization-support D13). They're Clair's preferences, written
+  /// before each launch, not launch arguments: Chromium would open
+  /// `-AppleLanguages (en)`'s `(en)` as a tab. reset() deletes them with the
+  /// rest.
+  static func setEnglish() throws {
+    for arguments in [["AppleLanguages", "-array", "en"], ["AppleLocale", "-string", "en_US"]] {
+      let result = try run("/usr/bin/defaults", ["write", bundleID] + arguments)
+      try require(result.status == 0, "Couldn't set \(arguments[0]): \(result.output)")
+    }
+  }
+
+  /// Makes every string catalog lookup read twice ("Home Home"), so a test can
+  /// tell text that came from ClairUI's catalog from text that didn't
+  /// (close-localization-gaps D5). A preference of Clair's, written before
+  /// launch; reset() deletes it with the rest.
+  static func setDoubledStrings() throws {
+    let result = try run("/usr/bin/defaults", ["write", bundleID, "NSDoubleLocalizedStrings", "-bool", "YES"])
+    try require(result.status == 0, "Couldn't set NSDoubleLocalizedStrings: \(result.output)")
+  }
+
   /// Clears what an earlier test left behind: running copies of Clair and
   /// Autoupdate, Sparkle's state, and Clair's data. run.sh refuses to run
   /// anywhere this could reach someone's real data.
@@ -97,6 +119,21 @@ enum Harness {
       try? FileManager.default.removeItem(at: home.appending(path: path))
     }
     try run("/usr/bin/security", ["delete-generic-password", "-s", "Clair Safe Storage"])
+  }
+}
+
+@MainActor
+extension XCUIElement {
+  /// Whether the element exists within `timeout`, as `waitForExistence(timeout:)`
+  /// says, but looked for at once first: XCTest's own wait makes its first
+  /// check a second in, even for an element that's already there. Use it
+  /// only where that second buys nothing: a menu bar item, an item of a menu
+  /// that's open, a control of a dialog or form that was already waited for,
+  /// or a window waited for with a sleep after. A window, sheet, form or
+  /// field that has only just appeared keeps `waitForExistence(timeout:)`'s
+  /// second to settle, and to take the keyboard focus that typing relies on.
+  func appears(within timeout: TimeInterval) -> Bool {
+    exists || waitForExistence(timeout: timeout)
   }
 }
 
@@ -167,10 +204,12 @@ final class Browser {
   /// Starts Clair and waits until it answers over DevTools. Unless
   /// `searchSuggestions` is set, a profile Clair hasn't created yet starts
   /// with search suggestions off, so the command bar's rows don't depend on
-  /// Google (restore-google-search, task 3.1).
+  /// Google (restore-google-search, task 3.1). Unless `waitsForPage` is
+  /// false, it also waits for a page, which a launch that shows onboarding
+  /// has none of (add-onboarding).
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
-    searchSuggestions: Bool = false, environment: [String: String] = [:]
+    searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true
   ) async throws {
     if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
       try FileManager.default.createDirectory(
@@ -178,8 +217,14 @@ final class Browser {
       let preferences = ["search": ["suggest_enabled": false]]
       try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
     }
+    try Harness.setEnglish()
     ui.launchArguments = try launchArguments() + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
+    // run.sh turns on Clair's layout check, and fails the run when Clair logs
+    // a layout fault (adopt-idiomatic-appkit-window D12).
+    if let check = ProcessInfo.processInfo.environment["CLAIR_LAYOUT_CHECK"] {
+      ui.launchEnvironment["CLAIR_LAYOUT_CHECK"] = check
+    }
     if let feed {
       ui.launchEnvironment["CLAIR_TEST_FEED_URL"] = feed
     }
@@ -189,6 +234,7 @@ final class Browser {
     ui.launch()
     let answered = await Harness.wait(for: 120) {
       _ = try await self.devToolsPort()
+      guard waitsForPage else { return true }
       return try await !self.pageTargets().isEmpty
     }
     try require(answered, "Clair didn't answer over DevTools within two minutes")

@@ -15,16 +15,15 @@ struct AboutInfoTests {
   ]
 
   private func info(_ plist: [String: Any]) -> AboutInfo {
-    AboutInfo(
-      value: { plist[$0] }, chromiumVersion: "156.0.8078.79", ungoogledChromiumVersion: "156.0.8078.79-1")
+    AboutInfo(value: { plist[$0] }, chromiumVersion: "156.0.8078.79")
   }
 
   @Test func showsTheClairVersionAndBuildNumber() {
     #expect(info(plist).version == "Version 0.1.0 (123)")
   }
 
-  @Test func labelsTheEngineVersions() {
-    #expect(info(plist).engine == "Chromium Engine Version 156.0.8078.79\n(ungoogled-chromium 156.0.8078.79-1)")
+  @Test func labelsTheEngineVersion() {
+    #expect(info(plist).engine == "Chromium Engine Version 156.0.8078.79")
   }
 
   @Test func readsTheCopyrightFromInfoPlist() {
@@ -32,18 +31,19 @@ struct AboutInfoTests {
     #expect(info([:]).copyright == nil)
   }
 
-  @Test func readsTheHostsVersions() {
+  /// Only Chromium's version: the ungoogled-chromium release isn't shown.
+  @Test func readsTheHostsChromiumVersion() {
     let host = FakeHost(chromiumVersion: "156.0.8078.1", ungoogledChromiumVersion: "156.0.8078.1-2")
     let info = AboutInfo(bundle: .main, host: host)
-    #expect(info.engine == "Chromium Engine Version 156.0.8078.1\n(ungoogled-chromium 156.0.8078.1-2)")
+    #expect(info.engine == "Chromium Engine Version 156.0.8078.1")
   }
 
-  @Test func creditsLinkChromiumItsCreditsOtherCreditsAndTheLicense() {
+  @Test func creditsLinkChromiumAndItsCredits() {
     let credits = info(plist).credits
     let links = credits.runs.compactMap { run in run.link.map { (String(credits[run.range].characters), $0) } }
-    #expect(links.map(\.0) == ["Chromium", "open source software", "open source software", "GPLv3"])
+    #expect(links.map(\.0) == ["Chromium", "open source software"])
     #expect(links.map(\.1) == AboutLink.allCases.map(\.url))
-    #expect(String(credits.characters).hasSuffix("It's free software under the GPLv3, with no warranty."))
+    #expect(String(credits.characters).hasSuffix("as well as other open source software."))
   }
 
   @Test func chromiumsCreditsOpenAsAChromePage() {
@@ -53,10 +53,12 @@ struct AboutInfoTests {
 
 @MainActor
 struct AboutWindowTests {
-  private func appMenu(firstTitle: String = "About Clair") -> (NSMenu, NSMenu) {
+  /// Chromium's application menu, whose About item has the tag IDC_ABOUT.
+  private func appMenu(firstTitle: String = "About Clair", tag: Int = AboutWindowController.menuTag) -> (NSMenu, NSMenu) {
     let main = NSMenu()
     let app = NSMenu(title: "Clair")
     app.addItem(withTitle: firstTitle, action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+      .tag = tag
     app.addItem(.separator())
     app.addItem(withTitle: "Quit Clair", action: nil, keyEquivalent: "q")
     main.addItem(withTitle: "Clair", action: nil, keyEquivalent: "").submenu = app
@@ -82,8 +84,15 @@ struct AboutWindowTests {
     window.close()
   }
 
+  @Test func aMenuInAnotherLanguageOpensTheWindow() throws {
+    let (main, app) = appMenu(firstTitle: "À propos de Clair")
+    let about = controller()
+    #expect(about.install(in: main))
+    #expect(try #require(app.items.first).target === about)
+  }
+
   @Test func anUnexpectedMenuIsLeftToChromium() throws {
-    let (main, app) = appMenu(firstTitle: "Services")
+    let (main, app) = appMenu(firstTitle: "Services", tag: 0)
     let about = controller()
     #expect(!about.install(in: main))
     let item = try #require(app.items.first)

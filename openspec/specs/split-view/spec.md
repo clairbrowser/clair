@@ -24,6 +24,10 @@ One pane of a split SHALL be focused. It SHALL have a 2-point ring in the accent
 - **WHEN** the leading pane is focused and the user clicks in the trailing pane's page
 - **THEN** the trailing pane is focused and ringed, the click reaches its page, and the leading pane loses its ring
 
+#### Scenario: Clicking a blank part of the other pane's header
+- **WHEN** the leading pane is focused and the user presses on a part of the trailing pane's header that holds no control
+- **THEN** the trailing pane is focused and ringed, and a drag from that press still moves the window
+
 ### Requirement: The window acts on the focused pane
 The URL field, back, forward, reload and stop, Copy URL, find in page, DevTools, Print, zoom, site controls, page info, pinned extensions and permission indicators SHALL act on the focused pane's tab. Find SHALL open at the focused pane's top-trailing corner, and DevTools SHALL dock inside its tab's pane.
 
@@ -47,7 +51,7 @@ While the page is split, the command bar SHALL open centred on the focused pane 
 - **THEN** the command bar opens as near the pane's centre as it can while staying inside the window
 
 ### Requirement: Pane headers
-While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`). Each SHALL hold back, forward, the link icon, the host and × centred 21 points from its trailing edge. With the toolbar on, the leading pane's header SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of the close button and 36 points apart, the split button, site controls, pinned extensions and indicators, as in Arc.
+While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`), holding back, forward, the link icon, the host and ×, with × nearest its trailing edge. With the toolbar on, the leading pane's SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of ×, spaced as the toolbar's controls, the split button, site controls, pinned extensions and indicators, as in Arc.
 
 #### Scenario: Headers of a split
 - **WHEN** the toolbar preference is on and the window shows a split with the trailing pane focused
@@ -478,3 +482,63 @@ Incognito and guest windows SHALL support splits as other windows do, without th
 #### Scenario: Incognito
 - **WHEN** the user Option+clicks a link in an incognito window
 - **THEN** the link opens as the trailing pane of a split in that window
+
+### Requirement: Dropping a tab on a tab's row
+A Today tab dropped on the middle of another Today tab's or a pinned tab's row, or a pinned tab or favorite dropped on the middle of a Today tab's row, SHALL make a split of the two, as in Arc, shown in the window with the dropped tab focused. The dropped tab SHALL be the leading pane when the pointer is in the leading half of the sidebar, and the trailing pane otherwise. A drop near the row's top or bottom edge SHALL reorder as before.
+
+#### Scenario: On the trailing half
+- **WHEN** the user drops the Today tab "Docs" on the middle of the row of the Today tab "News", in the trailing half of the sidebar
+- **THEN** the window shows a split of "News" leading and "Docs" trailing and focused, and Today lists one split row for both, where "News" was
+
+#### Scenario: On the leading half
+- **WHEN** the user drops "Docs" on the middle of the row of "News", in the leading half of the sidebar
+- **THEN** the window shows a split of "Docs" leading and focused and "News" trailing
+
+#### Scenario: A Today tab on a pinned tab
+- **WHEN** the user drops the Today tab "Docs" on the middle of the row of the pinned tab "Mail", whose page is closed
+- **THEN** the page of "Mail" opens in a split with "Docs", shown as a split row in Today, and the row of "Mail" stays in its place
+
+#### Scenario: The row's edge
+- **WHEN** the user drops "Docs" on the top edge of the row of "News"
+- **THEN** "Docs" is listed just above "News", and no split is made
+
+### Requirement: The split preview while dragging
+While a drag that would make a split is over the middle of a tab's row, the row SHALL show the split it would become, as in Arc: two chips, the one on the pointer's side filled with the accent color, the other the row's tab, faint. Moving the pointer across the sidebar's middle SHALL swap the sides. No insertion line or band SHALL show.
+
+#### Scenario: Over the leading half
+- **WHEN** the user drags the Today tab "Docs" over the middle of the row of "News", in the leading half of the sidebar
+- **THEN** the row shows an accent chip leading and a faint "News" chip trailing
+
+#### Scenario: Moving across
+- **WHEN** the user then moves the pointer to the trailing half of the sidebar
+- **THEN** the accent chip is trailing and the "News" chip leading
+
+#### Scenario: Leaving the middle
+- **WHEN** the user moves the pointer to the row's top edge
+- **THEN** the row is as it was, and the insertion line shows above it
+
+### Requirement: Rows that take no split drop
+A drop on the middle of a tab's or a split's row SHALL make no split, and SHALL go to the nearer place between rows instead, when the row is a split's, when either tab is already in a split, when the dragged row is a split's or a folder, when a pinned tab or favorite is dropped on a pinned tab's row, and when a tab is dropped on its own row. A closed folder's row never makes a split: any row but a folder dropped on its middle, a split's included, goes into the folder (`tab-folders`).
+
+#### Scenario: Onto a split's row
+- **WHEN** the user drags the Today tab "Docs" over the middle of a split's row
+- **THEN** no preview shows, and the insertion line shows above or below the row
+
+#### Scenario: A folder
+- **WHEN** the user drags the folder "Trip" over the middle of a pinned tab's row
+- **THEN** no preview shows, and dropping it reorders the folder
+
+#### Scenario: A pinned tab on a pinned tab
+- **WHEN** the user drops the pinned tab "Mail" on the middle of the row of the pinned tab "Docs"
+- **THEN** "Mail" is reordered beside "Docs", and no split is made
+
+### Requirement: Pane headers in a narrow pane
+A pane too narrow for its header SHALL leave out more than `page-toolbar` does. Once its host has been cut short, with an ellipsis, down to no room, the host SHALL be hidden, and then its buttons SHALL go too, from the host outwards, × last, each whole or not shown, never cut or overlapping. Each SHALL return as the pane widens. The panes SHALL keep their ratio meanwhile, as "Resizing the panes" says.
+
+#### Scenario: A small pane in a small window
+- **WHEN** the user drags a split's divider in a wide window until the trailing pane is at its narrowest, and then drags the window down to its smallest size
+- **THEN** the panes keep their ratio, the trailing pane's header shows only the buttons that fit whole, × the last of them to go, and no button of either header is cut or overlaps another
+
+#### Scenario: Widening again
+- **WHEN** the user then widens the window
+- **THEN** the trailing pane's header gets its buttons back as they fit, × first and the one nearest the host last; only once all of them are back does its host return, cut short until it has room; and last come the controls `page-toolbar` leaves out

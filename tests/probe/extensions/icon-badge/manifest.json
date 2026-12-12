@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Clair Probe Icon",
+  "version": "1.0",
+  "description": "An action with a drawn icon and a coloured badge, for tests/probe/compare.sh.",
+  "action": {
+    "default_title": "Probe icon and badge"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

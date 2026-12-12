@@ -7,9 +7,10 @@ import ClairHost
 import Observation
 
 /// What one native window shows, as Chromium last reported it through
-/// `ClairWindow`, plus the window's own state (sidebar, overlays). SwiftUI
-/// views observe it; only `BrowserWindowController` changes what came from
-/// Chromium.
+/// `ClairWindow`, plus the window's own state (sidebar, overlays). The
+/// window's views read it where AppKit tracks what they read, and its
+/// effects through `ModelEffect` (adopt-idiomatic-appkit-window D9); only
+/// `BrowserWindowController` changes what came from Chromium.
 @Observable
 final class BrowserWindowModel {
   let profileKind: ProfileKind
@@ -26,8 +27,8 @@ final class BrowserWindowModel {
   /// The tabs of the Space the window shows, in the Space's order, which is
   /// the sidebar's, Peeks included: every window's in a regular window
   /// (share-tabs-across-windows D1), its own in an incognito or guest one.
-  private(set) var tabs: [any ClairTab] = []
-  private(set) var activeTabID: TabID = ClairTabIDNone
+  private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownSplit() } }
+  private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownSplit() } }
 
   /// The pinned items of the Space the window shows, pinned tabs and
   /// folders, and the favorites of its profile, in their order
@@ -35,14 +36,14 @@ final class BrowserWindowModel {
   /// incognito or guest window.
   private(set) var pinnedItems: [any ClairPinnedItem] = []
   /// Every pinned tab of the shown Space, its folders' included, in order.
-  private(set) var pins: [any ClairPin] = []
+  private(set) var pins: [any ClairPin] = [] { didSet { refreshShownSplit() } }
   /// The profile's favorites and favorited splits, as the grid's tiles
   /// (add-split-view D10).
   private(set) var favoriteItems: [any ClairPinnedItem] = []
   /// Every favorite, a favorited split's two included.
-  private(set) var favorites: [any ClairPin] = []
+  private(set) var favorites: [any ClairPin] = [] { didSet { refreshShownSplit() } }
   /// The latest snapshot of each open pin's tab and its Peek, by tab ID.
-  private(set) var pinTabs: [TabID: any ClairTab] = [:]
+  private(set) var pinTabs: [TabID: any ClairTab] = [:] { didSet { refreshShownSplit() } }
 
   /// The tabs of the window's pins and favorites, each followed by its Peek,
   /// then its Today tabs: every tab its rows and tiles stand for.
@@ -52,6 +53,40 @@ final class BrowserWindowModel {
 
   private func pinFamilies(_ pins: [any ClairPin]) -> [any ClairTab] {
     pins.flatMap { pin in pin.tabs.compactMap { pinTabs[$0.tabID] ?? $0 } }
+  }
+
+  /// Each listed tab as last reported, one observable per tab, so a row that
+  /// shows a tab follows that tab alone (adopt-idiomatic-appkit-window D9):
+  /// a change of one tab lays out its own row, where reading `tabs` would
+  /// lay out every row. Kept for the tabs the window lists, its pins' and
+  /// their Peeks; its creation is no change anyone follows.
+  @ObservationIgnored private var rowStates: [TabID: TabRowState] = [:]
+
+  /// The observable of `tab`, which follows its later snapshots.
+  func rowState(of tab: any ClairTab) -> TabRowState {
+    if let state = rowStates[tab.tabID] { return state }
+    let state = TabRowState(tab)
+    rowStates[tab.tabID] = state
+    return state
+  }
+
+  /// Gives each tab's observable its latest snapshot, and forgets the tabs
+  /// the window no longer lists.
+  private func refreshRowStates() {
+    guard !rowStates.isEmpty else { return }
+    var listed: Set<TabID> = []
+    for tab in tabs {
+      listed.insert(tab.tabID)
+      rowStates[tab.tabID]?.update(tab)
+    }
+    for pin in pins + favorites {
+      for tab in pin.tabs {
+        let latest = pinTabs[tab.tabID] ?? tab
+        listed.insert(tab.tabID)
+        rowStates[tab.tabID]?.update(latest)
+      }
+    }
+    rowStates = rowStates.filter { listed.contains($0.key) }
   }
 
   /// The bound tab of `pin`, as last reported, or nil.
@@ -109,7 +144,7 @@ final class BrowserWindowModel {
 
   /// The tab another window took, whose dimmed still the card shows, or none
   /// (share-tabs-across-windows D2). Its row stays highlighted.
-  private(set) var stillTabID: TabID = ClairTabIDNone
+  private(set) var stillTabID: TabID = ClairTabIDNone { didSet { refreshShownSplit() } }
   /// The page as it was when it left, or nil when the copy failed: the card
   /// then dims its background alone.
   private(set) var stillImage: NSImage?
@@ -173,9 +208,14 @@ final class BrowserWindowModel {
   /// Peek's parent, is in a split (add-split-view D3).
   var paneCount: Int { shownSplit == nil ? 1 : 2 }
 
-  /// The split the window shows, if any (add-split-view D2).
-  var shownSplit: ShownSplit? {
-    isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: allTabs)
+  /// The split the window shows, if any (add-split-view D2). Stored, and
+  /// set only when it changes, so the views that read it follow it alone,
+  /// not every change of a tab (adopt-idiomatic-appkit-window D9).
+  private(set) var shownSplit: ShownSplit?
+
+  private func refreshShownSplit() {
+    let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: allTabs)
+    if split != shownSplit { shownSplit = split }
   }
   /// The pane under the pointer, whose header shows all its controls
   /// (add-split-view spec, "Controls of the other pane").
@@ -280,6 +320,12 @@ final class BrowserWindowModel {
   var tabListOverflows = false
   /// Whether the empty favorites box shows, for a profile with none.
   var showsFavoritesHint = false
+  /// Whether a drag above the Space header opened the favorites' drop zone
+  /// (show-favorites-drop-zone D1). It closes when the drag ends (D2).
+  var favoritesDropZoneOpen = false
+  /// The slot a drag over the favorites would drop into, which the tiles make
+  /// room for (migrate-sidebar-to-appkit D19).
+  var favoritesDropSlot: Int?
   /// The New Space form, while it shows in place of the header and list.
   var newSpaceForm: NewSpaceFormState?
   /// The slide from the Space shown before, while it runs.
@@ -287,8 +333,6 @@ final class BrowserWindowModel {
   var sidebar: SidebarState
   var commandBar: CommandBarModel?
   var find: FindState?
-  /// Bumped when Cmd+F asks for the find field again while it shows.
-  var findFocusRequest = 0
   var statusText: String?
   /// Whether `statusText` is a link's URL, which the capsule words with the
   /// modifier keys held, and the page it's in (add-split-view D13a).
@@ -302,6 +346,9 @@ final class BrowserWindowModel {
   let peekConfirm = PeekConfirmState()
   var isPageFullscreen = false
   var isSiteControlCenterOpen = false
+  /// The site-controls button that opened the Site Control Center, which
+  /// alone shows it (migrate-window-to-appkit D12).
+  var siteControlCenterPlace = SiteControlCenterPlace.sidebar
   var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
   /// header's, while both show them: a split with the toolbar off.
@@ -353,6 +400,7 @@ final class BrowserWindowModel {
 
   /// Reads the Space's pinned tabs and the profile's favorites again.
   func reloadPins() {
+    defer { refreshRowStates() }
     guard showsPins else {
       pinnedItems = []
       pins = []
@@ -385,12 +433,14 @@ final class BrowserWindowModel {
   func updateTab(_ tab: any ClairTab) {
     if pinTabs[tab.tabID] != nil {
       pinTabs[tab.tabID] = tab
+      rowStates[tab.tabID]?.update(tab)
       return
     }
     guard let index = tabs.firstIndex(where: { $0.tabID == tab.tabID }) else {
       return
     }
     tabs[index] = tab
+    rowStates[tab.tabID]?.update(tab)
   }
 
   /// Whether `tab` is one of the window's: a Today tab of its Space, or an
@@ -422,6 +472,23 @@ final class BrowserWindowModel {
         || progress.fraction != current.fraction
     else { return }
     appDownloadProgress = progress
+  }
+}
+
+/// One tab of the window's, as last reported, which a row of the tab list
+/// reads in its layout so that it follows that tab and no other
+/// (adopt-idiomatic-appkit-window D9).
+@Observable
+final class TabRowState {
+  private(set) var tab: any ClairTab
+
+  init(_ tab: any ClairTab) {
+    self.tab = tab
+  }
+
+  /// Takes `tab`'s latest snapshot, when it's another.
+  func update(_ tab: any ClairTab) {
+    if tab !== self.tab { self.tab = tab }
   }
 }
 
@@ -510,15 +577,9 @@ struct WindowControlsMetrics: Equatable {
   /// Where the top row's first button may start. 81 on macOS 27.
   var topRowLeading: CGFloat { trailingX + Self.topRowGap }
 
-  /// Below this sidebar width the top row is compact, as in Arc: back,
-  /// forward and a menu holding reload and Hide Sidebar. 218 on macOS 27.
-  var compactBelow: CGFloat { topRowLeading + 137 }
-
   /// The narrowest sidebar, where the compact row's back button (90 pt from
   /// the trailing edge) starts at the zoom button's edge. 164 on macOS 27.
   var narrowestSidebar: CGFloat { max(SidebarState.widthRange.lowerBound, trailingX + 90) }
-
-  func hasCompactTopRow(width: CGFloat) -> Bool { width < compactBelow }
 
   /// Whether `other` differs by half a point or more.
   func differs(from other: WindowControlsMetrics) -> Bool {
@@ -539,7 +600,18 @@ struct FindState: Equatable {
   /// "1 of 3", or nothing before there's a result.
   var resultText: String {
     if text.isEmpty { return "" }
-    if result.matchCount == 0 { return result.finished ? "0 of 0" : "" }
-    return "\(result.activeMatch) of \(result.matchCount)"
+    if result.matchCount == 0 {
+      return result.finished
+        ? String(
+          localized: "0 of 0", bundle: #bundle,
+          comment: "Find field, beside the text to find, when the page has no matches: none selected of none found.")
+        : ""
+    }
+    return String(
+      localized: "\(result.activeMatch) of \(result.matchCount)", bundle: #bundle,
+      comment: """
+        Find field, beside the text to find. The placeholders are the number of the selected match and the number \
+        of matches on the page, as in "2 of 5".
+        """)
   }
 }

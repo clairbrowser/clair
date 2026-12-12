@@ -1,0 +1,1182 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+
+/// The toolbar above a page (add-page-toolbar D2, D4), a split's pane header
+/// (add-split-view D9) or the Peek's toolbar (add-peek D3), in AppKit
+/// (migrate-window-to-appkit D11): the sidebar's browser controls, moved.
+/// Its blank areas move the window and act as a title bar whatever the
+/// window dragging preference, and right-clicking them, or the host, offers
+/// Copy URL and Hide Toolbar. Its card pins it across its top; it's as tall
+/// as its controls and their insets.
+///
+/// Three parts in a row (adopt-idiomatic-appkit-window D5): the leading
+/// group, the host centred on the card, and the trailing group. Each group
+/// is one stack view, which leaves out the controls it has no room for, by
+/// their visibility priorities, and takes them back as room comes. As the
+/// header narrows:
+///
+/// 1. the controls `page-toolbar` leaves out go first: the pinned
+///    extensions, from the first, and reload with the link icon, which are
+///    one arranged view. A group holding any resists clipping at
+///    `Priority.optional`, below the host's resistance to being cut;
+/// 2. then the host's text is cut with an ellipsis, by the side that has
+///    nothing of step 1 left, and once the host has no room it hides. While
+///    it's cut, the side cutting it, the one with no room to spare, holds
+///    out what step 1 leaves out; the other side keeps its own. They come
+///    back one at a time as their group has room for each, with a point to
+///    spare beside a cut host;
+/// 3. then the rest go, from the host outwards, the outermost last: a group
+///    holding only those resists clipping at `Priority.core`, above the
+///    host. While one is out, the host is held at no width, so they come
+///    back before it does.
+///
+/// It reads the model in `updateConstraints()`, through `PageHeaderState`,
+/// which changes only when something it shows does (D9), and sets there what
+/// its groups hold.
+final class PageHeaderView: TitleBarAreaView {
+  /// How long a pane header's controls take to fade in or out, and its host
+  /// to slide, as the pane's focus or the pointer comes and goes.
+  static let paneFade: CFTimeInterval = 0.15
+
+  /// What gives way as the header narrows (D5), all of it below the panes'
+  /// holding priority (`defaultLow`), so a pane keeps its ratio whatever its
+  /// header holds, and below `.pageContent`, so a header never widens the
+  /// page area or pushes the sidebar. Auto Layout weighs a constraint it
+  /// can't hold by its priority times how far it misses, and the host's
+  /// width counts twice against one side's room, so the steps are far
+  /// apart: a group overflowing by a point weighs more than the host cut
+  /// by two.
+  enum Priority {
+    /// How hard a group keeps to its controls' width: hardly. A group fills
+    /// the room beside the host, and what it doesn't use is no one's.
+    static let groupHugging = NSLayoutConstraint.Priority(20)
+    /// Reload with the link icon stretches across its group's slack.
+    static let reloadAndLinkHugging = NSLayoutConstraint.Priority(10)
+    /// A group's clipping resistance while it holds a control `page-toolbar`
+    /// leaves out: those go before the host is cut.
+    static let optional = NSLayoutConstraint.Priority(50)
+    /// The host's background's padding around its text, which goes first
+    /// as the host narrows.
+    static let hostPadding = NSLayoutConstraint.Priority(60)
+    /// The host's resistance to being cut.
+    static let host = NSLayoutConstraint.Priority(100)
+    /// A group's clipping resistance once it holds none: its other controls
+    /// go only once the host is cut to nothing.
+    static let core = NSLayoutConstraint.Priority(240)
+  }
+
+  /// The order controls leave a group in, lowest first. The ones
+  /// `page-toolbar` leaves out are below `core`; the others go from the host
+  /// outwards.
+  private enum Visibility {
+    /// Reload with the link icon, and the pinned extensions from the first,
+    /// the farthest from the site controls: however many are pinned, all
+    /// below `core`.
+    static let reloadAndLink: Float = 100
+    static func pinnedExtension(_ index: Int, of count: Int) -> Float {
+      100 + 99 * Float(index) / Float(max(count, 1))
+    }
+    static let core: Float = 200
+    /// The leading group, from the host outwards: the lock beside the host
+    /// once reload has gone, the link icon without reload, forward, back
+    /// and the sidebar toggle.
+    static let hostNotSecure: Float = 300
+    static let link: Float = 310
+    static let forward: Float = 320
+    static let back: Float = 330
+    static let sidebarToggle: Float = 340
+    /// The trailing group, from the host outwards: the indicators, the site
+    /// controls, the split button and ×.
+    static func indicator(_ index: Int) -> Float { 300 + Float(index) }
+    static let siteControls: Float = 400
+    static let split: Float = 410
+    static let close: Float = 420
+  }
+
+  let slot: PageHeaderSlot
+  private let model: BrowserWindowModel
+  /// What the controls ask the window to do: the controller, which is
+  /// made after its headers.
+  weak var actions: (any WindowActions)?
+  /// Whether the system asks for less motion: no fade then.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+  let sidebarToggle = IconButton(
+    glyph: .symbol("sidebar.left", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
+    size: PageHeaderView.buttonSize)
+  let back = HistoryButtonView(
+    glyph: .symbol("arrow.left", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
+    size: PageHeaderView.buttonSize)
+  let forward = HistoryButtonView(
+    glyph: .symbol("arrow.right", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
+    size: PageHeaderView.buttonSize)
+  let reload = ReloadButtonView(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
+  /// The lock before the link icon, while the page isn't secure.
+  let notSecure = NotSecureMark(text: PageHeaderView.notSecureText, placement: .centred)
+  /// The same lock beside the host, while reload and the link icon are
+  /// left out: the lock stays (`page-toolbar`, "Host in the toolbar").
+  let hostNotSecure = NotSecureMark(text: PageHeaderView.notSecureText, placement: .centred)
+  let host = PageHeaderHostView()
+  let link = IconButton(
+    glyph: .symbol("link", size: Metrics.IconButton.toolbarLinkGlyph, weight: .medium),
+    size: NSSize(width: Metrics.PageHeader.linkWidth, height: Metrics.IconButton.toolbarHeight))
+  /// A button for each permission indicator a tab can have, in the order
+  /// they show; the tab's own show.
+  let indicators: [(TabIndicators, IconButton)]
+  /// A button for each pinned extension, in pinned order.
+  private(set) var extensions: [ToolbarExtensionButton] = []
+  let siteControls = IconButton(
+    glyph: .symbol(
+      "slider.horizontal.2.square", size: Metrics.IconButton.toolbarSiteControlsGlyph, weight: .regular),
+    size: PageHeaderView.buttonSize)
+  /// Where the Site Control Center hangs, over the site-controls button,
+  /// while this header's button opened it and its pane is the focused one
+  /// (D12). It closes the popover when the button is left out or the header
+  /// is hidden or leaves its window.
+  private(set) lazy var siteControlsAnchor = PopoverAnchorView(
+    edge: .maxY,
+    wants: { [weak self] in
+      guard let self else { return false }
+      return Self.presentsSiteControlCenter(model: self.model, slot: self.slot)
+    },
+    content: { [weak self] in
+      guard let self else { return NSViewController() }
+      return SiteControlCenterViewController(model: self.model, actions: self.actions) { [weak model = self.model] in
+        model?.isSiteControlCenterOpen = false
+      }
+    },
+    closed: { [weak model = self.model] in model?.isSiteControlCenterOpen = false })
+  let split = SplitButtonView()
+  let close = IconButton(
+    glyph: .symbol("xmark", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
+    size: PageHeaderView.buttonSize)
+
+  static let buttonSize = NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.toolbarHeight)
+  private static let notSecureText = String(
+    localized: "Site is not secure", bundle: #bundle,
+    comment: "Tooltip of the red open-lock icon in the toolbar, shown when the page isn't served securely.")
+
+  /// The leading group: the sidebar toggle, back, forward, and reload with
+  /// the link icon, which stretches to the host; or the lock beside the host.
+  private let leadingGroup = HeaderStackView()
+  /// Reload at its leading end, the lock and the link icon at its trailing
+  /// end, beside the host: one arranged view, so the two leave together.
+  private let reloadAndLink = HeaderStackView()
+  /// The trailing group: the indicators, the pinned extensions, the site
+  /// controls, the split button and ×.
+  private let trailingGroup = HeaderStackView()
+  /// The site-controls button with its popover's anchor over it, which go
+  /// together.
+  private let siteControlsSlot = HeaderSlotView()
+  /// The host at no width, while a group has left out one of its controls
+  /// that `page-toolbar` keeps: those come back before the host does.
+  private var hostCollapsed: NSLayoutConstraint!
+
+  /// What the header shows, as it last read the model.
+  private(set) var state: PageHeaderState?
+  /// The pinned extensions it shows, compared by identity: their state isn't
+  /// `Equatable`.
+  private var extensionActions: [any ClairExtensionAction] = []
+  /// The content whose controls show. It's the state's but while a pane
+  /// header's controls change with the pane's focus or the pointer, which
+  /// they do with a fade, from `contentEffect`.
+  private var shownContent: PageHeaderContent?
+  /// The controls fading out, which keep their place until they're out,
+  /// and how readily their group left each out before.
+  private var fadingOut = Set<ObjectIdentifier>()
+  private var fadingPriorities: [ObjectIdentifier: Float] = [:]
+  /// Which fade is the latest: an earlier one's end leaves its controls be.
+  private var fadeGeneration = 0
+  /// Each control's visibility priority, as last set.
+  private var visibility: [ObjectIdentifier: Float] = [:]
+  /// What the groups held and left out as they last laid out, and which
+  /// control `page-toolbar` leaves out each has room to take back: until a
+  /// group lays out, what it holds doesn't follow the priorities last set.
+  private var laidOut = LaidOut()
+  /// Whether the host showed its whole text as it last laid out.
+  private var hostWasWhole = false
+  /// The controls the header shows, by arranged view, with how readily
+  /// their group leaves each out, as last set.
+  private var wanted: [ObjectIdentifier: Float] = [:]
+
+  /// What the groups held and left out as they last laid out.
+  private struct LaidOut: Equatable {
+    /// The controls they hold.
+    var held = Set<ObjectIdentifier>()
+    /// Those they left out for want of room.
+    var leftOut = Set<ObjectIdentifier>()
+    /// The next control `page-toolbar` leaves out that each group has room
+    /// for.
+    var fits = Set<ObjectIdentifier>()
+    /// The groups with no room to spare: beside a cut host, the side that
+    /// cuts it.
+    var tight = Set<ObjectIdentifier>()
+  }
+  /// The controls' frames in the header, as last laid out.
+  private var laidOutFrames: [CGRect] = []
+  /// Follows the pane's focus and the pointer, for the fade, and closes the
+  /// Site Control Center when its pane stops being the focused one.
+  private var contentEffect: ModelEffect?
+
+  init(model: BrowserWindowModel, slot: PageHeaderSlot) {
+    self.model = model
+    self.slot = slot
+    indicators = URLFieldView.indicatorSymbols.map { indicator, symbol, help in
+      let button = IconButton(
+        glyph: .symbol(symbol, size: Metrics.IconButton.toolbarIndicatorGlyph, weight: .regular),
+        size: PageHeaderView.buttonSize)
+      button.foreground = .systemRed
+      button.help = help
+      return (indicator, button)
+    }
+    super.init(frame: .zero)
+    wantsLayer = true
+    setAccessibilityElement(true)
+    setAccessibilityRole(.group)
+    setAccessibilityEnabled(true)
+    onDoubleClick = { [weak self] in self?.actions?.titleBarDoubleClicked() }
+    configureControls()
+    buildGroups()
+    updateBackground()
+    contentEffect = ModelEffect { [weak self] in self?.followContent() }
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  // MARK: The controls
+
+  private func configureControls() {
+    sidebarToggle.shortcut = ["⌘", "S"]
+    sidebarToggle.onClick = { [weak self] in self?.actions?.toggleSidebar() }
+    sidebarToggle.setAccessibilityIdentifier("clair.hideSidebar")
+    back.help = String(
+      localized: "Go back", bundle: #bundle,
+      comment: "Tooltip of the toolbar's back button. Goes to the previous page in the tab's history.")
+    back.shortcut = ["⌘", "["]
+    back.onClick = { [weak self] in self?.onPane { $0.goBack() } }
+    back.makeHistoryMenu = { [weak self] in self?.historyMenu(.back) }
+    back.setAccessibilityIdentifier("clair.back")
+    forward.help = String(
+      localized: "Go forward", bundle: #bundle,
+      comment: "Tooltip of the toolbar's forward button. Goes to the next page in the tab's history.")
+    forward.shortcut = ["⌘", "]"]
+    forward.onClick = { [weak self] in self?.onPane { $0.goForward() } }
+    forward.makeHistoryMenu = { [weak self] in self?.historyMenu(.forward) }
+    forward.setAccessibilityIdentifier("clair.forward")
+    reload.onClick = { [weak self] in
+      guard let self, let actions = self.actions else { return }
+      let pane = self.pane
+      if pane.isOther, let paneTabID = pane.tabID {
+        actions.reloadOrStop(pane: paneTabID)
+      } else {
+        actions.reloadOrStop()
+      }
+    }
+    // The focused pane's Reload/Stop timing; an unfocused pane's follows its
+    // page.
+    reload.onHover = { [weak self] hovering in
+      guard let self else { return }
+      if !hovering || !self.pane.isOther { self.actions?.reloadButtonHovered(hovering) }
+    }
+    reload.setAccessibilityIdentifier("clair.reload")
+    host.onClick = { [weak self] in self?.onPane { $0.editURL() } }
+    host.contextMenu = { [weak self] in self?.toolbarMenu() }
+    link.help = String(
+      localized: "Copy URL", bundle: #bundle,
+      comment: "Toolbar button and toolbar context menu item. Copies the page's address.")
+    link.shortcut = ["⇧", "⌘", "C"]
+    link.onClick = { [weak self] in self?.copyURL() }
+    link.setAccessibilityIdentifier("clair.copyURL")
+    siteControls.help = String(
+      localized: "Site Control Center", bundle: #bundle,
+      comment: """
+        Tooltip of the toolbar button that opens the Site Control Center, the page's extensions and site settings.
+        """)
+    siteControls.onClick = { [weak self] in
+      guard let self, case .pane(let index) = self.slot else { return }
+      self.onPane { _ in
+        // This button presents it, from the turn it's clicked: the header
+        // focused a moment ago never shows it (D12).
+        self.model.siteControlCenterPlace = .pane(index)
+        self.model.isSiteControlCenterOpen = true
+      }
+    }
+    siteControls.setAccessibilityIdentifier("clair.siteControls")
+    split.makeSplitMenu = { [weak self] in self?.splitMenu() ?? NSMenu() }
+    for (indicator, button) in indicators {
+      button.onClick = { [weak self] in self?.onPane { $0.showSiteControls(indicator: indicator) } }
+    }
+    close.help = String(
+      localized: "Close tab", bundle: #bundle,
+      comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab.")
+    close.shortcut = ["⌘", "W"]
+    close.onClick = { [weak self] in
+      guard let self, let paneTabID = self.pane.tabID else { return }
+      self.actions?.close(tab: paneTabID)
+    }
+    close.setAccessibilityIdentifier("clair.closePane")
+  }
+
+  /// The pane's tab while split, and whether the pane isn't the focused
+  /// one, as the model has them now: what the header shows may be a turn
+  /// behind, and a click acts on the pane as it is.
+  private var pane: (tabID: TabID?, isOther: Bool) {
+    guard case .pane(let index) = slot, let split = model.shownSplit else { return (nil, false) }
+    return (split.paneIDs[index], split.focusedIndex != index)
+  }
+
+  /// Runs `action` on the pane's tab: the pane is focused first, and the
+  /// bubble it opens attaches to the header, not the sidebar.
+  private func onPane(_ action: (any WindowActions) -> Void) {
+    guard let actions else { return }
+    let pane = self.pane
+    if pane.isOther, let paneTabID = pane.tabID { actions.focusPane(paneTabID) }
+    model.usedSidebarControls = false
+    action(actions)
+  }
+
+  /// The pane's history menu, which focuses it first so the menu and what
+  /// it navigates are the pane's.
+  private func historyMenu(_ direction: HistoryDirection) -> HistoryMenuBuilder? {
+    onPane { _ in }
+    return actions?.historyMenu(direction)
+  }
+
+  /// Copies the URL of the pane's tab, or the active tab's.
+  private func copyURL() {
+    if let paneTabID = pane.tabID { actions?.copyURL(of: paneTabID) } else { actions?.copyURL() }
+  }
+
+  /// The split button's menu, made as it opens: Split with Tab on a single
+  /// page, the pane's moves in a split (add-split-view D9).
+  private func splitMenu() -> NSMenu {
+    let pane = self.pane
+    let paneTabID = pane.tabID
+    let tab: (any ClairTab)? =
+      switch slot {
+      case .peek: model.peekTab
+      case .pane(let index): model.shownSplit == nil ? model.toolbarTab : model.paneTab(index)
+      }
+    let tabID = paneTabID ?? tab?.tabID ?? ClairTabIDNone
+    let entries =
+      paneTabID != nil
+      ? SplitLogic.paneMenu(isLeading: slot == .pane(0))
+      : SplitLogic.singlePageMenu(shown: tabID, today: model.tabs)
+    let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+    let isOtherPane = pane.isOther
+    return SplitButtonView.menu(entries, icon: { favicons[$0]?.favicon }) { [weak self] entry in
+      guard let actions = self?.actions else { return }
+      if isOtherPane { actions.focusPane(tabID) }
+      switch entry {
+      case .tab(let other, _): actions.split(tab: tabID, with: other, side: .trailing)
+      case .newTab: actions.splitWithNewTab(tabID)
+      case .moveLeft, .moveRight: actions.swapSplit(of: tabID)
+      case .separateTabs: actions.separateSplit(of: tabID)
+      case .closeThisTab: actions.close(tab: tabID)
+      case .heading, .separator: break
+      }
+    }
+  }
+
+  /// Whether the header's site-controls button shows the Site Control
+  /// Center: it opened it, and its pane is the focused one.
+  static func presentsSiteControlCenter(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
+    guard case .pane(let index) = slot, model.isSiteControlCenterOpen,
+      model.siteControlCenterPlace == .pane(index)
+    else { return false }
+    return (model.shownSplit?.focusedIndex ?? 0) == index
+  }
+
+  // MARK: The groups
+
+  /// Builds the three parts and their constraints, once.
+  private func buildGroups() {
+    let margin = Metrics.PageHeader.margin
+    let inset = Metrics.PageHeader.verticalInset
+    for group in [leadingGroup, trailingGroup] {
+      group.spacing = Metrics.PageHeader.spacing
+      group.setHuggingPriority(Priority.groupHugging, for: .horizontal)
+      group.onLayout = { [weak self] in self?.groupsDidLayout() }
+    }
+    // The margins are the header's, not the groups' insets, which an empty
+    // group keeps as its least width: in a header narrower than both, they
+    // give way.
+    leadingGroup.edgeInsets = NSEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
+    trailingGroup.edgeInsets = NSEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
+    // Reload with the link icon stretches to the host: its own hugging is
+    // below its group's, which pulls its last view to the group's end.
+    reloadAndLink.spacing = Metrics.PageHeader.notSecureGap
+    reloadAndLink.setHuggingPriority(Priority.reloadAndLinkHugging, for: .horizontal)
+    reloadAndLink.onLayout = { [weak self] in self?.controlsDidLayout() }
+    reloadAndLink.setViews([reload], in: .leading)
+    reloadAndLink.setViews([notSecure, link], in: .trailing)
+    reloadAndLink.setCustomSpacing(Metrics.PageHeader.spacing, after: reload)
+    siteControlsSlot.addSubview(constrained: siteControls)
+    siteControlsSlot.addSubview(constrained: siteControlsAnchor)
+    leadingGroup.setViews([sidebarToggle, back, forward, reloadAndLink], in: .leading)
+    leadingGroup.setViews([hostNotSecure], in: .trailing)
+    trailingGroup.setViews(indicators.map(\.1) + [siteControlsSlot, split, close], in: .trailing)
+    for view in [leadingGroup, host, trailingGroup] as [NSView] { addSubview(constrained: view) }
+    hostCollapsed = host.widthAnchor.constraint(equalToConstant: 0)
+    let leadingMargin = leadingGroup.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin)
+    let trailingMargin = trailingAnchor.constraint(equalTo: trailingGroup.trailingAnchor, constant: margin)
+    for constraint in [leadingMargin, trailingMargin] {
+      constraint.priority = .init(NSLayoutConstraint.Priority.required.rawValue - 1)
+    }
+    NSLayoutConstraint.activate(
+      PageCardView.pin(siteControls, to: siteControlsSlot) + PageCardView.pin(siteControlsAnchor, to: siteControls) + [
+        leadingMargin, trailingMargin,
+        leadingGroup.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+        trailingGroup.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+        leadingGroup.trailingAnchor.constraint(equalTo: host.leadingAnchor),
+        trailingGroup.leadingAnchor.constraint(equalTo: host.trailingAnchor),
+        host.centerXAnchor.constraint(equalTo: centerXAnchor),
+        host.topAnchor.constraint(equalTo: topAnchor, constant: inset),
+        host.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
+        // A group or the host at no width rather than less: in a header
+        // narrower than its margins, everything has gone.
+        host.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+        leadingGroup.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+        trailingGroup.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+      ]
+        + [leadingGroup, trailingGroup].flatMap { group in
+          [group.topAnchor.constraint(equalTo: topAnchor), group.bottomAnchor.constraint(equalTo: bottomAnchor)]
+        })
+    // Nothing shows before the model is read.
+    for (view, group) in arranged { setVisibility(0, of: view, in: group) }
+    for view in fadeable { view.alphaValue = 0 }
+  }
+
+  /// Each group's arranged views, the extensions' included.
+  private var arranged: [(NSView, NSStackView)] {
+    leadingGroup.arrangedSubviews.map { ($0, leadingGroup) } + trailingGroup.arrangedSubviews.map { ($0, trailingGroup) }
+  }
+
+  /// The controls a pane header's fade shows and hides.
+  private var fadeable: [NSView] {
+    [reload] + indicators.map(\.1) + extensions + [siteControlsSlot, split]
+  }
+
+  /// The controls `content` shows for `state`, by their arranged view, with
+  /// their visibility priority; reload is in `reloadAndLink`'s.
+  private func arrangement(_ content: PageHeaderContent, _ state: PageHeaderState) -> [ObjectIdentifier: Float] {
+    var priorities: [ObjectIdentifier: Float] = [:]
+    func add(_ view: NSView, _ priority: Float, if shows: Bool = true) {
+      if shows { priorities[ObjectIdentifier(view)] = priority }
+    }
+    add(sidebarToggle, Visibility.sidebarToggle, if: content.showsSidebarToggle)
+    add(back, Visibility.back)
+    add(forward, Visibility.forward)
+    add(reload, Visibility.reloadAndLink, if: content.showsReload)
+    if content.showsReload {
+      add(reloadAndLink, Visibility.reloadAndLink)
+    } else {
+      add(reloadAndLink, Visibility.link, if: !state.isPlaceholder)
+    }
+    for (index, (_, button)) in indicators.filter({ state.indicators.contains($0.0) }).enumerated() {
+      add(button, Visibility.indicator(index), if: content.showsIndicators)
+    }
+    for (index, button) in extensions.enumerated() {
+      add(button, Visibility.pinnedExtension(index, of: extensions.count), if: content.showsExtensions)
+    }
+    add(siteControlsSlot, Visibility.siteControls, if: content.showsSiteControls)
+    add(split, Visibility.split, if: content.showsSplitButton)
+    add(close, Visibility.close, if: content.showsClose && state.paneTabID != nil)
+    return priorities
+  }
+
+  /// Sets what each group holds and how readily it leaves it out, from the
+  /// content shown and what the groups have left out so far. Run as the
+  /// model's state is read, and again whenever a group leaves a control out
+  /// or takes one back, which it does as it lays out.
+  private func applyArrangement() {
+    guard let state, let content = shownContent else { return }
+    let wanted = arrangement(content, state)
+    self.wanted = wanted
+    let laidOut = self.laidOut
+    func base(_ view: NSView) -> Float? {
+      let id = ObjectIdentifier(view)
+      // Fading out: kept where it was until it's out.
+      return wanted[id] ?? (fadingOut.contains(id) ? fadingPriorities[id] : nil)
+    }
+    func isLeftOut(_ view: NSView, _ priority: Float?) -> Bool {
+      (priority ?? 0) >= Visibility.core && laidOut.leftOut.contains(ObjectIdentifier(view))
+    }
+    // A group that left out a control `page-toolbar` keeps has the host at
+    // no width, so the control comes back before the host does.
+    var collapsed = arranged.contains { view, _ in view !== hostNotSecure && isLeftOut(view, base(view)) }
+    // Those `page-toolbar` leaves out are out on the side that cuts the
+    // host, the one with no room to spare, and come back one at a time as
+    // their group has room for each: a group takes a control back where its
+    // clipping resistance lets it, and for the controls `page-toolbar` keeps
+    // that's at the host's cost. The other side keeps its own.
+    func mayHold(_ view: NSView, in group: NSStackView) -> Bool {
+      let id = ObjectIdentifier(view)
+      let cutsHost = !hostWasWhole && laidOut.tight.contains(ObjectIdentifier(group))
+      return !collapsed && !cutsHost && (laidOut.held.contains(id) || laidOut.fits.contains(id))
+    }
+    // The lock beside the host while reload and the link icon are out, and
+    // not once they're coming back, which they do in its place.
+    let pair = wanted[ObjectIdentifier(reloadAndLink)]
+    let pairShows =
+      pair.map {
+        $0 < Visibility.core
+          ? mayHold(reloadAndLink, in: leadingGroup) : laidOut.held.contains(ObjectIdentifier(reloadAndLink))
+      }
+      ?? false
+    let hostLock: Float? = !pairShows && state.showsNotSecure ? Visibility.hostNotSecure : nil
+    if isLeftOut(hostNotSecure, hostLock) { collapsed = true }
+    for (view, group) in arranged {
+      var priority = (view === hostNotSecure ? hostLock : base(view)) ?? 0
+      if priority > 0, priority < Visibility.core, !mayHold(view, in: group) { priority = 0 }
+      setVisibility(priority, of: view, in: group)
+    }
+    reload.isHidden = base(reload) == nil
+    notSecure.isHidden = !state.showsNotSecure
+    link.isHidden = state.isPlaceholder
+    for group in [leadingGroup, trailingGroup] {
+      // While it holds one: one it's taking back is held to its room.
+      let holdsOptional = group.arrangedSubviews.contains { view in
+        let priority = visibility[ObjectIdentifier(view)] ?? 0
+        return priority > 0 && priority < Visibility.core && laidOut.held.contains(ObjectIdentifier(view))
+      }
+      let clipping = holdsOptional ? Priority.optional : Priority.core
+      if group.clippingResistancePriority(for: .horizontal) != clipping {
+        group.setClippingResistancePriority(clipping, for: .horizontal)
+      }
+    }
+    if hostCollapsed.isActive != collapsed { hostCollapsed.isActive = collapsed }
+    for view in fadeable {
+      let alpha: CGFloat = wanted[ObjectIdentifier(view)] != nil ? 1 : 0
+      if view.alphaValue != alpha { view.alphaValue = alpha }
+    }
+  }
+
+  private func setVisibility(_ priority: Float, of view: NSView, in group: NSStackView) {
+    let id = ObjectIdentifier(view)
+    guard visibility[id] != priority else { return }
+    visibility[id] = priority
+    group.setVisibilityPriority(.init(priority), for: view)
+  }
+
+  /// Called as each group lays its controls out, which is when it leaves
+  /// out those it has no room for and takes back those it has: the
+  /// arrangement follows in the next constraints pass.
+  private func groupsDidLayout() {
+    var laidOut = LaidOut()
+    for group in [leadingGroup, trailingGroup] {
+      let detached = Set(group.detachedViews.map(ObjectIdentifier.init))
+      var held: [NSView] = []
+      for view in group.arrangedSubviews {
+        let id = ObjectIdentifier(view)
+        if !detached.contains(id) {
+          held.append(view)
+          laidOut.held.insert(id)
+        } else if (visibility[id] ?? 0) > 0 {
+          laidOut.leftOut.insert(id)
+        }
+      }
+      // The room it doesn't use, and the next control `page-toolbar` leaves
+      // out to come back to it: the one it would leave out last.
+      let spacing = group.spacing
+      // By the least widths: reload with the link icon stretches over what
+      // its group doesn't use.
+      let used = held.reduce(0) { $0 + $1.fittingSize.width } + spacing * CGFloat(max(0, held.count - 1))
+      var room = group.bounds.width - used
+      // Within a point: a pixel or two on the screen.
+      if room < 1 { laidOut.tight.insert(ObjectIdentifier(group)) }
+      let next = group.arrangedSubviews
+        .filter { view in
+          let id = ObjectIdentifier(view)
+          let priority = wanted[id] ?? 0
+          return priority > 0 && priority < Visibility.core && !laidOut.held.contains(id)
+        }
+        .max { (wanted[ObjectIdentifier($0)] ?? 0) < (wanted[ObjectIdentifier($1)] ?? 0) }
+      if let next {
+        // Its least width, to decide whether it comes back, not to size it.
+        // Reload with the link icon takes the place of the lock beside the
+        // host.
+        if next === reloadAndLink, laidOut.held.contains(ObjectIdentifier(hostNotSecure)) {
+          room += hostNotSecure.frame.width + spacing
+        }
+        // Beside a cut host, with a point to spare, so it doesn't leave the
+        // group with none and leave again.
+        let spare: CGFloat = hostWasWhole ? 0 : 1
+        if room >= next.fittingSize.width + (held.isEmpty ? 0 : spacing) + spare {
+          laidOut.fits.insert(ObjectIdentifier(next))
+        }
+      }
+    }
+    if laidOut != self.laidOut {
+      self.laidOut = laidOut
+      needsUpdateConstraints = true
+    }
+    controlsDidLayout()
+  }
+
+  // MARK: The model
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    needsUpdateConstraints = true
+  }
+
+  /// Reads what the header shows from the model, which AppKit runs again
+  /// when what it read changes (D9), and sets what its groups hold: here
+  /// rather than in `layout()`, since a group whose views change during a
+  /// layout pass can be left holding views it hasn't placed. Also runs as
+  /// the groups leave a control out or take one back.
+  override func updateConstraints() {
+    let state = PageHeaderState(model: model, slot: slot)
+    let actions = model.pinnedExtensionActions
+    // A pane header's controls follow the pane's focus and the pointer with
+    // a fade, which `contentEffect` starts a turn later; any other change
+    // shows at once.
+    if shownContent != state.content, !(shownContent.map { isFocusChange(from: $0, to: state) } ?? false) {
+      shownContent = state.content
+      fadingOut = []
+      fadingPriorities = [:]
+    }
+    show(state, actions)
+    super.updateConstraints()
+  }
+
+  override func layout() {
+    super.layout()
+    // No room for its text, no host: a text field draws its whole text in
+    // no width.
+    let hidesHost = host.frame.width < 2 * Metrics.PageHeader.hostPadding + 1
+    if host.isHidden != hidesHost { host.isHidden = hidesHost }
+    // Whole to within a point, a pixel or two on the screen.
+    let isWhole = !hidesHost && host.frame.width >= host.wholeWidth - 1
+    if isWhole != hostWasWhole {
+      hostWasWhole = isWhole
+      needsUpdateConstraints = true
+    }
+    controlsDidLayout()
+  }
+
+  /// Whether going from `content` to `state`'s is a pane header's controls
+  /// changing with its pane's focus or the pointer, in the same split.
+  private func isFocusChange(from content: PageHeaderContent, to state: PageHeaderState) -> Bool {
+    content.isExpansion(of: state.content) && self.state?.paneIDs == state.paneIDs
+  }
+
+  /// Shows `state` and the pinned extensions, changing only what changed.
+  private func show(_ state: PageHeaderState, _ actions: [any ClairExtensionAction]) {
+    let sameActions =
+      actions.count == extensionActions.count && zip(actions, extensionActions).allSatisfy { $0 === $1 }
+    if state != self.state {
+      setAccessibilityIdentifier(state.content.identifier)
+      setAccessibilityLabel(state.content.label)
+      // Clair keeps the toggle first, with the sidebar shown or hidden, as
+      // Dia does (dia-reference/).
+      sidebarToggle.help =
+        state.isSidebarHidden
+        ? String(
+          localized: "Show sidebar", bundle: #bundle,
+          comment: "Tooltip of the toolbar button that shows the hidden sidebar.")
+        : String(
+          localized: "Hide sidebar", bundle: #bundle,
+          comment: "Tooltip of the toolbar button that hides the sidebar.")
+      back.isEnabled = state.canGoBack
+      forward.isEnabled = state.canGoForward
+      reload.isEnabled = state.canReload
+      reload.isLoading = state.isLoading
+      reload.help =
+        state.isLoading
+        ? String(
+          localized: "Stop loading this page", bundle: #bundle,
+          comment: "Tooltip of the toolbar's Stop button, shown while the page loads.")
+        : String(localized: "Reload this page", bundle: #bundle, comment: "Tooltip of the toolbar's Reload button.")
+      reload.shortcut = state.isLoading ? ["esc"] : ["⌘", "R"]
+      siteControls.isEnabled = state.hasTab
+      // A click while the popover is open only closes it: the transient
+      // popover takes the press, and no button may open it again
+      // (arc-site-control-center design D2).
+      siteControls.ignoresClicks = state.isSiteControlCenterOpen
+      for button in [sidebarToggle, back, forward, reload, link, siteControls, split, close] as [IconButton] {
+        button.isWindowKey = state.isWindowKey
+      }
+      for (_, button) in indicators { button.isWindowKey = state.isWindowKey }
+      host.show(text: state.hostText, isPlaceholder: state.isPlaceholder)
+    }
+    if !sameActions || state.isWindowKey != self.state?.isWindowKey {
+      showExtensions(actions, isWindowKey: state.isWindowKey)
+      extensionActions = actions
+    }
+    self.state = state
+    applyArrangement()
+  }
+
+  /// Shows a button for each pinned extension, keeping each one's: a button
+  /// taken out of its window, even for a moment, loses the press it's
+  /// tracking.
+  private func showExtensions(_ actions: [any ClairExtensionAction], isWindowKey: Bool) {
+    var kept: [String: ToolbarExtensionButton] = [:]
+    for button in extensions { kept[button.extensionID] = button }
+    var shown: [ToolbarExtensionButton] = []
+    for action in actions {
+      let id = action.extensionID
+      let button = kept.removeValue(forKey: id) ?? ToolbarExtensionButton(extensionID: id)
+      button.isWindowKey = isWindowKey
+      button.run = { [weak self] in self?.onPane { $0.runExtension(id, pinned: true) } }
+      button.contextMenu = { [weak self] in self?.actions?.contextMenu(forExtension: id) }
+      button.show(action)
+      shown.append(button)
+    }
+    let order = shown.map(ObjectIdentifier.init)
+    if order != extensions.map(ObjectIdentifier.init) {
+      for button in extensions {
+        trailingGroup.removeView(button)
+        visibility[ObjectIdentifier(button)] = nil
+      }
+      for (index, button) in shown.enumerated() {
+        // After the indicators, before the site controls; left out until the
+        // arrangement places it.
+        trailingGroup.insertView(button, at: indicators.count + index, in: .trailing)
+        if !extensions.contains(button) { button.alphaValue = 0 }
+        setVisibility(0, of: button, in: trailingGroup)
+      }
+    }
+    extensions = shown
+  }
+
+  /// The pane's focus and the pointer, as `PageHeaderContent` reads them: a
+  /// change fades the pane header's controls in and out (add-split-view
+  /// D9). Also closes the Site Control Center when its pane stops being the
+  /// focused one; nothing hands it over (D12).
+  private func followContent() {
+    let content = PageHeaderState.content(model: model, slot: slot)
+    let paneIDs = model.shownSplit?.paneIDs
+    if case .pane(let index) = slot, model.isSiteControlCenterOpen, model.siteControlCenterPlace == .pane(index),
+      (model.shownSplit.map { $0.focusedIndex != index } ?? (index != 0))
+    {
+      model.isSiteControlCenterOpen = false
+    }
+    ModelEffect.untracked { [weak self] in self?.fade(to: content, paneIDs: paneIDs) }
+  }
+
+  /// Fades the controls of the content shown out and those of `content` in,
+  /// sliding those that stay, or shows `content` at once where nothing
+  /// animates: a window out of sight, or Reduce Motion.
+  private func fade(to content: PageHeaderContent, paneIDs: [TabID]?) {
+    guard let shown = shownContent, shown.isExpansion(of: content), let state, state.paneIDs == paneIDs else {
+      return
+    }
+    var next = state
+    next.content = content
+    let going = Set(arrangement(shown, state).keys).subtracting(arrangement(content, next).keys)
+    let animates = window?.isVisible == true && !reducesMotion()
+    guard animates else {
+      shownContent = content
+      fadingOut = []
+      fadingPriorities = [:]
+      needsUpdateConstraints = true
+      return
+    }
+    fadeGeneration += 1
+    let generation = fadeGeneration
+    let coming = arrangement(content, next)
+    fadingPriorities.merge(arrangement(shown, state)) { _, new in new }
+    WindowMotion.run({ context in
+      context.duration = Self.paneFade
+      context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+      context.allowsImplicitAnimation = true
+      self.fadingOut = self.fadingOut.union(going).subtracting(coming.keys)
+      self.shownContent = content
+      self.needsUpdateConstraints = true
+      self.layoutSubtreeIfNeeded()
+    }) { [weak self] in
+      guard let self, generation == self.fadeGeneration else { return }
+      // Left out once out, unless another change came meanwhile.
+      self.fadingOut = []
+      self.fadingPriorities = [:]
+      self.needsUpdateConstraints = true
+    }
+  }
+
+  /// Whether `control` shows: in the window, not left out, which hides it,
+  /// and not fading out, itself or what holds it in the header.
+  func isShown(_ control: NSView) -> Bool {
+    guard control.window != nil, !control.isHiddenOrHasHiddenAncestor else { return false }
+    var view: NSView? = control
+    while let current = view, current !== self {
+      if current.alphaValue == 0 { return false }
+      view = current.superview
+    }
+    return true
+  }
+
+  /// Called as each group lays its controls out. A control that moved while
+  /// it showed, as the host does when its text changes, takes the press
+  /// where it is now, not the window server's drag of the title bar
+  /// (migrate-sidebar-to-appkit D22), once AppKit works out again where the
+  /// title bar's controls are.
+  private func controlsDidLayout() {
+    let controls: [NSView] =
+      [sidebarToggle, back, forward, reload, notSecure, link, hostNotSecure, host] + indicators.map(\.1) + extensions
+      + [siteControls, split, close]
+    let frames = controls.map { isShown($0) ? $0.convert($0.bounds, to: self) : .zero }
+    guard frames != laidOutFrames else { return }
+    laidOutFrames = frames
+    host.refreshWindowDragArea()
+  }
+
+  // MARK: Control frames
+
+  /// The frames of the controls Chromium's bubbles hang from, in the
+  /// window's coordinates: the site controls, each indicator and each
+  /// extension shown. The window asks the focused pane's header when it
+  /// needs an anchor (D11), so the header lays itself out first, which reads
+  /// the model as it is.
+  func controlFrames() -> [AnchorControl: CGRect] {
+    if let window { window.layoutIfNeeded() } else { layoutSubtreeIfNeeded() }
+    var frames: [AnchorControl: CGRect] = [:]
+    func add(_ view: NSView, as control: AnchorControl) {
+      if isShown(view) { frames[control] = view.convert(view.bounds, to: nil) }
+    }
+    add(siteControls, as: .siteControls)
+    for (indicator, button) in indicators { add(button, as: .indicator(indicator.rawValue)) }
+    for button in extensions { add(button, as: .extensionAction(button.extensionID)) }
+    return frames
+  }
+
+  // MARK: The mouse
+
+  /// A press on a not-secure lock is the header's: it moves the window.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    if let hit, [notSecure, hostNotSecure].contains(where: { hit === $0 || hit.isDescendant(of: $0) }),
+      pressBeingHandled(at: point) != nil
+    {
+      return self
+    }
+    return hit
+  }
+
+  /// A press on a blank part of the other pane's header focuses the pane,
+  /// then moves the window as any (split-view, D3). A Control-click opens
+  /// the header's menu.
+  override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) {
+      if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+      return
+    }
+    let pane = self.pane
+    if pane.isOther, let paneTabID = pane.tabID { actions?.focusPane(paneTabID) }
+    super.mouseDown(with: event)
+  }
+
+  /// A middle click does nothing, rather than reach what's behind.
+  override func otherMouseDown(with event: NSEvent) {}
+  override func otherMouseUp(with event: NSEvent) {}
+
+  /// Copy URL and Hide Toolbar, over a blank part, a disabled button or the
+  /// host. A right click on an enabled button, which passes it on, and on
+  /// the not-secure lock does nothing (migrate-window-to-appkit D7, D11).
+  override func menu(for event: NSEvent) -> NSMenu? {
+    let point = convert(event.locationInWindow, from: nil)
+    for mark in [notSecure, hostNotSecure] where isShown(mark) && mark.convert(mark.bounds, to: self).contains(point) {
+      return nil
+    }
+    if let superview, let control = super.hitTest(convert(point, to: superview)) as? NSControl,
+      !(control is PageHeaderHostView)
+    {
+      return nil
+    }
+    return toolbarMenu()
+  }
+
+  /// The toolbar's menu: Copy URL and Hide Toolbar, as in Arc.
+  private func toolbarMenu() -> NSMenu {
+    let paneTabID = pane.tabID
+    let items = Self.menuItems(
+      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar,
+      copy: { [weak self] in
+        if let paneTabID { self?.actions?.copyURL(of: paneTabID) } else { self?.actions?.copyURL() }
+      },
+      hide: { [weak self] in self?.actions?.setToolbarShown(false) })
+    return MenuBuilder.menu(items)
+  }
+
+  /// Copy URL when there's one to copy, and Hide Toolbar only while the
+  /// preference is on: a split's pane headers show with it off, and hiding
+  /// them would do nothing.
+  static func menuItems(
+    canCopy: Bool, showsToolbar: Bool, copy: @escaping () -> Void, hide: @escaping () -> Void
+  ) -> [MenuBuilder.Entry] {
+    var items: [MenuBuilder.Entry] = []
+    if canCopy {
+      items.append(
+        .action(
+          String(
+            localized: "Copy URL", bundle: #bundle,
+            comment: "Toolbar button and toolbar context menu item. Copies the page's address."),
+          copy))
+    }
+    if showsToolbar {
+      if !items.isEmpty { items.append(.separator) }
+      items.append(.action(ToolbarPreference.menuTitle(isOn: true), hide))
+    }
+    return items
+  }
+
+  // MARK: Accessibility
+
+  /// Its controls in the order VoiceOver reads them, which is the order
+  /// they were in before the groups: the host before its link icon, and the
+  /// Site Control Center's anchor, which lists the popover while it shows,
+  /// after its button. A group hides what it leaves out.
+  override func accessibilityChildren() -> [Any]? {
+    let controls: [NSView] =
+      [sidebarToggle, back, forward, reload, notSecure, hostNotSecure, host, link] + indicators.map(\.1) + extensions
+      + [siteControls, siteControlsAnchor, split, close]
+    return controls.filter { $0.window != nil && !$0.isHiddenOrHasHiddenAncestor && $0.isAccessibilityElement() }
+  }
+
+  // MARK: Appearance
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateBackground()
+  }
+
+  /// Arc's grey, a fixed colour.
+  private func updateBackground() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      layer?.backgroundColor = ToolbarFill.background.cgColor
+      CATransaction.commit()
+    }
+  }
+}
+
+/// One of a page header's groups (adopt-idiomatic-appkit-window D5): a row
+/// of controls that leaves out those it has no room for. A press on its
+/// blank part is the header's, which moves the window, focuses its pane
+/// and offers its menu.
+final class HeaderStackView: NSStackView {
+  /// Called after it lays its controls out.
+  var onLayout: () -> Void = {}
+
+  init() {
+    super.init(frame: .zero)
+    orientation = .horizontal
+    alignment = .centerY
+    detachesHiddenViews = true
+    translatesAutoresizingMaskIntoConstraints = false
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit === self ? nil : hit
+  }
+
+  override func layout() {
+    super.layout()
+    onLayout()
+  }
+}
+
+/// A control with what goes with it, as one arranged view of a header's
+/// group: the site-controls button with its popover's anchor.
+final class HeaderSlotView: NSView {
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit === self ? nil : hit
+  }
+}
+
+/// The toolbar's host: the page's host as the URL field shows it, centred,
+/// with Arc's rounded background under the pointer (add-page-toolbar D4). A
+/// click opens the command bar; a press that moves or lasts doesn't, and
+/// doesn't move the window either (migrate-window-to-appkit D11). It's a
+/// control, with no cell: in the title bar, only an enabled control keeps
+/// the window server from dragging the window on a press
+/// (migrate-sidebar-to-appkit D22).
+///
+/// It's as wide as its text and the background's padding, and its text is
+/// cut short with an ellipsis before the controls beside it leave
+/// (`PageHeaderView.Priority.host`).
+final class PageHeaderHostView: NSControl {
+  /// How far a press may move, and how long it may last, and still click:
+  /// a press that moves 4 pt or lasts 0.7 s clicks, one that moves 5 pt or
+  /// lasts 0.8 s doesn't (migrate-window-to-appkit D11).
+  static let clickSlop: CGFloat = 4.5
+  static let clickDuration: TimeInterval = 0.75
+  static let cornerRadius: CGFloat = 6
+
+  var onClick: () -> Void = {}
+  /// The header's menu, for a Control-click.
+  var contextMenu: () -> NSMenu? = { nil }
+
+  private let fill = FadingFillView(cornerRadius: PageHeaderHostView.cornerRadius)
+  let label = NSTextField.label(font: Metrics.PageHeader.hostFont, isElement: false)
+  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
+  private var press: (point: NSPoint, time: TimeInterval)?
+
+  init() {
+    super.init(frame: .zero)
+    wantsLayer = true
+    translatesAutoresizingMaskIntoConstraints = false
+    setAccessibilityElement(true)
+    setAccessibilityRole(.button)
+    setAccessibilityIdentifier("clair.urlField")
+    addSubview(constrained: fill)
+    addSubview(constrained: label)
+    fill.show(ToolbarFill.hostRest, animated: false)
+    // Cut short before the controls beside it leave, and never wider than
+    // its text.
+    label.setContentCompressionResistancePriority(PageHeaderView.Priority.host, for: .horizontal)
+    label.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+    let padding = Metrics.PageHeader.hostPadding
+    // The padding gives way before the text, and never above what else in
+    // the header gives way: a host at no width would rather keep it than
+    // let a group keep its controls.
+    let leading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding)
+    let trailing = trailingAnchor.constraint(equalTo: label.trailingAnchor, constant: padding)
+    for constraint in [leading, trailing] { constraint.priority = PageHeaderView.Priority.hostPadding }
+    NSLayoutConstraint.activate(
+      PageCardView.pin(fill, to: self) + [
+        leading, trailing,
+        // Never wider than its text and padding, which the groups' hugging
+        // would otherwise widen it to.
+        widthAnchor.constraint(lessThanOrEqualTo: label.widthAnchor, constant: 2 * padding),
+        label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+        label.centerXAnchor.constraint(equalTo: centerXAnchor),
+        label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        label.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+        heightAnchor.constraint(equalToConstant: Metrics.IconButton.toolbarHeight),
+      ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  // MARK: Accessibility
+
+  override func isAccessibilityElement() -> Bool { true }
+  override func isAccessibilityEnabled() -> Bool { true }
+  override func accessibilityChildren() -> [Any]? { [] }
+  /// Itself, wherever on it, as `IconButton`: a control's default asks its
+  /// cell, and this one has none.
+  nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+
+  /// Its own frame: a control's default is a point larger each side.
+  override func accessibilityFrame() -> NSRect {
+    window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
+  }
+
+  override func accessibilityPerformPress() -> Bool {
+    onClick()
+    return true
+  }
+  /// A click in a window that isn't key only brings it forward; the next
+  /// one opens the command bar.
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+
+  func show(text: String, isPlaceholder: Bool) {
+    label.stringValue = text
+    label.textColor = isPlaceholder ? .secondaryLabelColor : .primary(opacity: 0.75)
+    setAccessibilityLabel(text)
+  }
+
+  /// Its width with its whole text and the background's padding.
+  var wholeWidth: CGFloat { label.intrinsicContentSize.width + 2 * Metrics.PageHeader.hostPadding }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    super.hitTest(point) != nil ? self : nil
+  }
+
+  override func layout() {
+    super.layout()
+    // No room, no text: a text field draws its whole text in no width.
+    let hidesText = label.frame.width < 1
+    if label.isHidden != hidesText { label.isHidden = hidesText }
+  }
+
+  /// Makes AppKit work out again which parts of the title bar move the
+  /// window, which it does only when a view in the window is hidden or
+  /// shown: the host blocks the window server's drag where it was then, not
+  /// where it moved to. Hiding and showing the fill, in the same turn, draws
+  /// nothing.
+  func refreshWindowDragArea() {
+    guard window != nil else { return }
+    fill.isHidden = true
+    fill.isHidden = false
+  }
+
+  // MARK: Hover
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    hover.update()
+  }
+
+  private func hoverChanged() {
+    fill.show(hover.isHovered ? ToolbarFill.hostHover : ToolbarFill.hostRest, animated: true)
+  }
+
+  // MARK: Clicks
+
+  override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) {
+      press = nil
+      if let menu = contextMenu() { NSMenu.popUpContextMenu(menu, with: event, for: superview ?? self) }
+      return
+    }
+    press = (event.locationInWindow, event.timestamp)
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    guard let press else { return }
+    if hypot(event.locationInWindow.x - press.point.x, event.locationInWindow.y - press.point.y) > Self.clickSlop {
+      self.press = nil
+    }
+  }
+
+  override func mouseUp(with event: NSEvent) {
+    guard let press else { return }
+    self.press = nil
+    let inside = bounds.contains(convert(event.locationInWindow, from: nil))
+    if inside, event.timestamp - press.time < Self.clickDuration { onClick() }
+  }
+
+  /// None of its own: a right click goes on to the header, whose menu it
+  /// is, and which VoiceOver lists it in (migrate-window-to-appkit D11).
+  override func menu(for event: NSEvent) -> NSMenu? { nil }
+}

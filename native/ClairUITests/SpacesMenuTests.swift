@@ -118,16 +118,35 @@ struct SpacesMenuTests {
     #expect(menu.validateMenuItem(try #require(item(menu, "New Space…"))))
   }
 
-  @Test func installsAfterView() {
+  /// Chromium's menu bar, its View menu tagged IDC_VIEW_MENU.
+  private func mainMenu(_ titles: [String], view: String) -> NSMenu {
     let main = NSMenu()
-    for title in ["Clair", "File", "Edit", "View", "History", "Window"] {
+    for title in titles {
       let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
       item.submenu = NSMenu(title: title)
+      if title == view {
+        item.tag = PinsMenu.viewMenuTag
+      }
       main.addItem(item)
     }
+    return main
+  }
+
+  @Test func installsAfterView() {
+    let main = mainMenu(["Clair", "File", "Edit", "View", "History", "Window"], view: "View")
     let (_, _, _, menu) = make()
     #expect(menu.install(in: main))
     #expect(!menu.install(in: main))
     #expect(main.items.map(\.title) == ["Clair", "File", "Edit", "View", "Spaces", "History", "Window"])
+  }
+
+  /// Chromium's menus are in its language: View is found by its tag, not
+  /// its title (add-localization-support D9). It isn't fourth here, so the
+  /// fallback place wouldn't pass.
+  @Test func installsAfterViewInAnotherLanguage() {
+    let main = mainMenu(["Clair", "Fichier", "Édition", "Onglets", "Affichage", "Historique"], view: "Affichage")
+    let (_, _, _, menu) = make()
+    #expect(menu.install(in: main))
+    #expect(main.items.map(\.title) == ["Clair", "Fichier", "Édition", "Onglets", "Affichage", "Spaces", "Historique"])
   }
 }

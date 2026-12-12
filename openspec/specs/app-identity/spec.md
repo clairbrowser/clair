@@ -44,8 +44,8 @@ The application SHALL store profile data under `~/Library/Application Support/Cl
 - **THEN** its shortcut goes in `~/Applications/Clair Apps.localized`
 
 #### Scenario: The first run page
-- **WHEN** Clair shows its first run page
-- **THEN** the page's title and heading name Clair, and its dictionaries location is `~/Library/Application Support/Clair/Dictionaries/`
+- **WHEN** Clair runs for the first time, or the user opens `chrome://ungoogled-first-run`
+- **THEN** no first run page shows: a first run opens no tab at `chrome://ungoogled-first-run`, the URL doesn't load, and `chrome://chrome-urls` doesn't list it, so ungoogled-chromium's page, which names Chromium's dictionaries folder, isn't in Clair
 
 #### Scenario: Side by side with another Chromium build
 - **WHEN** Clair and an ungoogled-chromium or Chromium build are installed and running at the same time
@@ -92,11 +92,11 @@ The Chromium version SHALL remain the version that websites and extensions see. 
 - **THEN** the installation is allowed, because the Chromium version (156) meets it, even though the Clair version is `0.1.0`
 
 ### Requirement: About window shows both versions
-"About Clair" in the application menu SHALL open Clair's own native About window, in the style of Arc's, rather than a browser tab. The window SHALL show the app icon, the name "Clair", the Clair version with its build number, and separately, labelled as the engine, the Chromium version and the ungoogled-chromium revision Clair is built from. Chromium's About settings page, `chrome://settings/help`, SHALL keep showing both versions.
+"About Clair" in the application menu SHALL open Clair's own native About window, in the style of Arc's, rather than a browser tab. The window SHALL show the app icon, the name "Clair", the Clair version with its build number, and separately, labelled as the engine, the Chromium version Clair is built from. Chromium's About settings page, `chrome://settings/help`, SHALL keep showing both the Chromium version and the ungoogled-chromium revision.
 
 #### Scenario: Opening About Clair
 - **WHEN** a user chooses "About Clair" from the application menu
-- **THEN** a native About window opens without opening a browser tab, and shows "Clair", the Clair version and build number, for example "Version 0.1.0 (123)", and separately the engine, for example "Chromium Engine Version 156.0.8078.47 (ungoogled-chromium 156.0.8078.47-1)", followed by the copyright notice, the credits and the GPLv3 notice
+- **THEN** a native About window opens without opening a browser tab, and shows "Clair", the Clair version and build number, for example "Version 0.1.0 (123)", and separately the engine, for example "Chromium Engine Version 156.0.8078.47", followed by the copyright notice and the credits
 
 #### Scenario: Opening About Clair again
 - **WHEN** the About window is already open and the user chooses "About Clair" again
@@ -111,11 +111,11 @@ The Chromium version SHALL remain the version that websites and extensions see. 
 - **THEN** it shows the Clair version and build type, for example "Version 0.1.0 (123) (Official Build) (arm64)", and separately the engine, for example "Engine: Chromium 156.0.8078.47 (ungoogled-chromium 156.0.8078.47-1)"
 
 ### Requirement: About window shows legal notices
-The About window SHALL show Clair's copyright notice, SHALL credit Chromium and the other open source software Clair is built from with links to their notices, and SHALL state that Clair is free software under the GPLv3 with no warranty, with a link to the license.
+The About window SHALL show Clair's copyright notice, and SHALL credit Chromium and the other open source software Clair is built from with links to their notices.
 
 #### Scenario: Notices in the About window
 - **WHEN** the About window is open
-- **THEN** it shows the copyright notice, the credits for Chromium and the other open source software, and the GPLv3 and no-warranty statement, each with its link
+- **THEN** it shows the copyright notice and the credits for Chromium and the other open source software, each credit with its link
 
 #### Scenario: Following a credits link
 - **WHEN** the user clicks the link to Chromium's open source software in the About window

@@ -17,10 +17,6 @@ class ClairBrowserWindow;
 // does nothing.
 bool ClairIsRemovedCommand(int command);
 
-// The tag of View > Hide Sidebar, which the overlay adds to the main menu
-// (D10). Chromium's command IDs stay below 0xFFFF.
-inline constexpr NSInteger kClairHideSidebarTag = 0x436C6169;  // 'Clai'
-
 // The NSWindow of a native browser window (design D4). Chromium creates it and
 // hands it to ClairUI, which styles and fills it. It dispatches Chromium's
 // commands and key equivalents through CommandDispatcher, as Chromium's own

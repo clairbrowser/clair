@@ -17,10 +17,22 @@ enum SettingsPage: String, CaseIterable {
 
   var label: String {
     switch self {
-    case .general: "General"
-    case .profiles: "Profiles"
-    case .links: "Links"
-    case .advanced: "Advanced"
+    case .general:
+      String(
+        localized: "General", bundle: #bundle,
+        comment: "Settings window: the toolbar button and title of the General page.")
+    case .profiles:
+      String(
+        localized: "Profiles", bundle: #bundle,
+        comment: "Settings window: the toolbar button and title of the Profiles page.")
+    case .links:
+      String(
+        localized: "Links", bundle: #bundle,
+        comment: "Settings window: the toolbar button and title of the page about how links open.")
+    case .advanced:
+      String(
+        localized: "Advanced", bundle: #bundle,
+        comment: "Settings window: the toolbar button and title of the Advanced page.")
     }
   }
 
@@ -51,12 +63,43 @@ enum RestoreWindowsPreference {
 /// change applies within minutes.
 enum TabAutoClosePreference {
   static let key = "ClairCloseUnpinnedTabsAfterHours"
-  static let label = "Automatically close unpinned tabs"
+  static let label = String(
+    localized: "Automatically close unpinned tabs", bundle: #bundle,
+    comment: "Settings › General: the label of the menu that picks when idle unpinned tabs close.")
   static let defaultHours = 72
 
   /// The menu's choices, in order.
   static let choices: [(hours: Int, title: String)] = [
-    (0, "Off"), (12, "12 hours"), (24, "24 hours"), (72, "3 days"), (168, "7 days"),
+    (
+      0,
+      String(
+        localized: "Off", bundle: #bundle,
+        comment: "Settings › General: the choice that never closes unpinned tabs by themselves.")
+    ),
+    (
+      12,
+      String(
+        localized: "12 hours", bundle: #bundle,
+        comment: "Settings › General: the choice that closes unpinned tabs after 12 hours unused.")
+    ),
+    (
+      24,
+      String(
+        localized: "24 hours", bundle: #bundle,
+        comment: "Settings › General: the choice that closes unpinned tabs after 24 hours unused.")
+    ),
+    (
+      72,
+      String(
+        localized: "3 days", bundle: #bundle,
+        comment: "Settings › General: the choice that closes unpinned tabs after 3 days unused.")
+    ),
+    (
+      168,
+      String(
+        localized: "7 days", bundle: #bundle,
+        comment: "Settings › General: the choice that closes unpinned tabs after 7 days unused.")
+    ),
   ]
 
   /// The choice a stored value shows as.
@@ -144,16 +187,38 @@ struct GeneralSettingsView: View {
               .foregroundStyle(.green)
               .imageScale(.large)
               .padding(.trailing, 4)
-              .accessibilityLabel("Default browser")
+              .accessibilityLabel(
+                String(
+                  localized: "Default browser", bundle: #bundle,
+                  comment: """
+                    Settings › General: the default browser row's title, which VoiceOver also reads for the row's \
+                    checkmark while Clair is the default.
+                    """))
           } else {
-            Button("Make Default") { defaultBrowser.makeDefault() }
+            Button(
+              String(
+                localized: "Make Default", bundle: #bundle,
+                comment: "Settings › General: the button that asks macOS to make Clair the default browser.")
+            ) { defaultBrowser.makeDefault() }
           }
         } label: {
           // A title and subtitle as the form draws them, laid out here so
           // the button can be centred on both.
           VStack(alignment: .leading, spacing: 2) {
-            Text("Default browser")
-            Text(defaultBrowser.isClair ? "Clair is your default browser." : "Clair isn't your default browser.")
+            Text(
+              "Default browser", bundle: #bundle,
+              comment: """
+                Settings › General: the default browser row's title, which VoiceOver also reads for the row's \
+                checkmark while Clair is the default.
+                """)
+            Text(
+              defaultBrowser.isClair
+                ? String(
+                  localized: "Clair is your default browser.", bundle: #bundle,
+                  comment: "Settings › General: under Default browser, while Clair is the default.")
+                : String(
+                  localized: "Clair isn't your default browser.", bundle: #bundle,
+                  comment: "Settings › General: under Default browser, while another browser is the default."))
               .font(.subheadline)
               .foregroundStyle(.secondary)
           }
@@ -197,19 +262,40 @@ struct LinksSettingsView: View {
   @AppStorage(PeekPreference.otherSitesKey) private var peekForOtherSites = true
 
   /// Arc's explanation above the Peek toggles.
-  static let peekExplanation =
-    "Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an email or news article."
-  static let otherSitesLabel = "Open a Peek window when clicking on links to other sites"
-  static let otherSitesNote = "Note: This only affects Favorites and Pinned tabs"
+  static let peekExplanation = String(
+    localized:
+      """
+        Peek is a way to preview a link without opening a new tab. It's perfect for quickly looking at a link from an \
+        email or news article.
+        """,
+    bundle: #bundle,
+    comment: """
+      Settings › Links: the text above the Peek switches. Peek is Clair's name for a small window that previews a \
+      link over the current page.
+      """)
+  static let otherSitesLabel = String(
+    localized: "Open a Peek window when clicking on links to other sites", bundle: #bundle,
+    comment: "Settings › Links: a switch. When on, a link from a pinned tab or Favorite to another site opens in Peek.")
+  static let otherSitesNote = String(
+    localized: "Note: This only affects Favorites and Pinned tabs", bundle: #bundle,
+    comment: "Settings › Links: the note under the switch that opens links to other sites in Peek.")
   /// Arc's Air Traffic Control row, with Clair's name, no full stop and no
   /// info button.
-  static let linkRulesLabel = "Choose where links open inside Clair"
-  static let linkRulesButton = "Link Rules…"
+  static let linkRulesLabel = String(
+    localized: "Choose where links open inside Clair", bundle: #bundle,
+    comment: "Settings › Links: the label of the row whose button opens the Link Rules dialog.")
+  static let linkRulesButton = String(
+    localized: "Link Rules…", bundle: #bundle,
+    comment: "Settings › Links: the button that opens the Link Rules dialog, which picks the Space links open in.")
 
   var body: some View {
     Form {
       Section {
-        Toggle("Open a Peek window when clicking on links with Shift held", isOn: $peekOnShiftClick)
+        Toggle(
+          String(
+            localized: "Open a Peek window when clicking on links with Shift held", bundle: #bundle,
+            comment: "Settings › Links: a switch. When on, Shift-clicking a link previews it in a Peek window."),
+          isOn: $peekOnShiftClick)
           // Accessibility reads the switch and its label as separate elements.
           .accessibilityIdentifier("clair.peekToggle")
         // add-pinned-tabs-and-favorites D10.
@@ -269,18 +355,36 @@ struct AdvancedSettingsView: View {
   var body: some View {
     Form {
       Section {
-        Toggle("Allow window dragging from the top of webpages", isOn: $dragFromPageTop)
         Toggle(
-          "Warn before quitting",
+          String(
+            localized: "Allow window dragging from the top of webpages", bundle: #bundle,
+            comment: "Settings › Advanced: a switch. When on, dragging the top strip of a page moves the window."),
+          isOn: $dragFromPageTop)
+        Toggle(
+          String(
+            localized: "Warn before quitting", bundle: #bundle,
+            comment: "Settings › Advanced: a switch. When on, Cmd+Q asks before quitting Clair."),
           isOn: Binding(get: { warnBeforeQuitting.isOn }, set: { warnBeforeQuitting.set($0) })
         )
         .accessibilityIdentifier("clair.warnBeforeQuittingToggle")
-        Toggle("When opening Clair, restore windows from previous session", isOn: $restoreWindows)
+        Toggle(
+          String(
+            localized: "When opening Clair, restore windows from previous session", bundle: #bundle,
+            comment: "Settings › Advanced: a switch. When on, Clair reopens the last session's windows at launch."),
+          isOn: $restoreWindows)
           .accessibilityIdentifier("clair.restoreWindowsToggle")
       }
       Section {
-        LabeledContent("Search, privacy and more") {
-          Button("More Settings…", action: openMoreSettings)
+        LabeledContent(
+          String(
+            localized: "Search, privacy, and more", bundle: #bundle,
+            comment: "Settings › Advanced: the label of the row whose button opens Chromium's settings page.")
+        ) {
+          Button(
+            String(
+              localized: "More Settings…", bundle: #bundle,
+              comment: "Settings › Advanced: the button that opens Chromium's settings page in a tab."),
+            action: openMoreSettings)
         }
         .labeledContentStyle(CenteredButtonRowStyle())
       }
@@ -301,7 +405,9 @@ final class SettingsTabViewController: NSTabViewController {}
 final class SettingsWindowController: NSObject {
   /// Chromium's IDC_OPTIONS, the application menu's Settings item.
   static let menuTag = 40015
-  static let menuTitle = "Settings…"
+  static let menuTitle = String(
+    localized: "Settings…", bundle: #bundle,
+    comment: "Application menu item that opens Clair's Settings window.")
   /// The window's width, the same on every page so the window doesn't
   /// change width between them.
   static let width: CGFloat = 580
@@ -456,7 +562,9 @@ extension SettingsWindowController: ProfilesPageActions {
     panel.canChooseFiles = false
     panel.allowsMultipleSelection = false
     panel.canCreateDirectories = true
-    panel.prompt = "Select"
+    panel.prompt = String(
+      localized: "Select", bundle: #bundle,
+      comment: "Settings › Profiles: the button of the folder picker that chooses where downloads go.")
     panel.directoryURL = profiles.downloadDirectory
     let done: (NSApplication.ModalResponse) -> Void = { [weak self, weak panel] response in
       guard response == .OK, let url = panel?.url else { return }

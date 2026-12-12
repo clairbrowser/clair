@@ -24,7 +24,7 @@ struct WindowContentTests {
 
   @Test func activePageIsInTheCard() throws {
     let (browser, controller) = makeWindow()
-    #expect(browser.window.contentView === controller.rootView)
+    #expect(browser.window.contentView === controller.rootViewController.view)
     let page = try #require(browser.pageView(for: browser.activeTabID))
     #expect(page.superview === controller.pageContainerView)
   }
@@ -76,48 +76,16 @@ struct WindowContentTests {
   }
 }
 
-/// Where the sidebar and card go (design D4, D12).
-struct WindowLayoutTests {
-  let size = CGSize(width: 1200, height: 800)
-
-  @Test func sidebarShown() {
-    let layout = WindowLayout(size: size, sidebar: SidebarState(width: 228), isPageFullscreen: false)
-    #expect(layout.sidebar == CGRect(x: 0, y: 0, width: 228, height: 800))
-    #expect(layout.card == CGRect(x: 228, y: 10, width: 962, height: 780))
+/// The window controls' metrics the top row is laid out from.
+struct WindowControlsMetricsTests {
+  @Test func theNarrowestSidebarClearsTheControls() {
+    #expect(WindowControlsMetrics.macOS27.narrowestSidebar == 164)
+    #expect(WindowControlsMetrics(centreY: 24, trailingX: 100).narrowestSidebar == 190)
   }
 
-  @Test func sidebarHidden() {
-    let layout = WindowLayout(size: size, sidebar: SidebarState(width: 228, isHidden: true), isPageFullscreen: false)
-    #expect(layout.card == CGRect(x: 10, y: 10, width: 1180, height: 780))
-    #expect(layout.sidebar.maxX <= 0)
-  }
-
-  @Test func hidingMovesOnlyTheCardsLeadingEdge() {
-    let shown = WindowLayout.blended(size: size, width: 228, shown: 1).card
-    let hidden = WindowLayout.blended(size: size, width: 228, shown: 0).card
-    #expect(hidden.minY == shown.minY)
-    #expect(hidden.maxY == shown.maxY)
-    #expect(hidden.maxX == shown.maxX)
-  }
-
-  @Test func dockingARevealedSidebarMovesOnlyTheCard() {
-    let layout = WindowLayout.blended(size: size, width: 228, sidebarShown: 1, cardShown: 0)
-    #expect(layout.sidebar == CGRect(x: 0, y: 0, width: 228, height: 800))
-    #expect(layout.card == CGRect(x: 10, y: 10, width: 1180, height: 780))
-  }
-
-  @Test func pageFullscreen() {
-    let layout = WindowLayout(size: size, sidebar: SidebarState(width: 228), isPageFullscreen: true)
-    #expect(layout.card == CGRect(origin: .zero, size: size))
-  }
-
-  @Test func topInsetSpansAboveTheCard() {
-    let shown = WindowLayout(size: size, sidebar: SidebarState(width: 228), isPageFullscreen: false)
-    #expect(shown.topInset(windowWidth: size.width) == CGRect(x: 228, y: 0, width: 972, height: 10))
-    let hidden = WindowLayout(size: size, sidebar: SidebarState(width: 228, isHidden: true), isPageFullscreen: false)
-    #expect(hidden.topInset(windowWidth: size.width) == CGRect(x: 0, y: 0, width: 1200, height: 10))
-    let fullscreen = WindowLayout(size: size, sidebar: SidebarState(width: 228), isPageFullscreen: true)
-    #expect(fullscreen.topInset(windowWidth: size.width).isEmpty)
+  @Test func hideSidebarButtonMakesRoomInANarrowRow() {
+    #expect(TopRowView.hideSidebarX(width: 228, controls: .macOS27) == 81)
+    #expect(TopRowView.hideSidebarX(width: 218, controls: .macOS27) == 78)
   }
 
   @Test func widthStaysInRange() {
@@ -125,28 +93,15 @@ struct WindowLayoutTests {
     #expect(SidebarState(width: 900).width == 500)
   }
 
-  @Test func blendedLayoutIsHalfway() {
-    let layout = WindowLayout.blended(size: size, width: 228, shown: 0.5)
-    #expect(layout.sidebar.minX == -114)
-    #expect(layout.card == CGRect(x: 119, y: 10, width: 1071, height: 780))
-  }
-
-  @Test func revealedSidebarSlidesInFromTheEdge() {
-    let away = WindowLayout.revealedSidebar(size: size, width: 228, revealed: 0)
-    let shown = WindowLayout.revealedSidebar(size: size, width: 228, revealed: 1)
-    #expect(away.maxX < 0)
-    #expect(shown == CGRect(x: 5, y: 5, width: 228, height: 790))
-  }
-
-  @Test func compactTopRowBelowArcsThreshold() {
-    #expect(WindowControlsMetrics.macOS27.hasCompactTopRow(width: 217))
-    #expect(!WindowControlsMetrics.macOS27.hasCompactTopRow(width: 218))
-    #expect(WindowControlsMetrics.macOS27.narrowestSidebar == 164)
-  }
-
-  @Test func hideSidebarButtonMakesRoomInANarrowRow() {
-    #expect(TopRow.hideSidebarX(width: 228, controls: .macOS27) == 81)
-    #expect(TopRow.hideSidebarX(width: 218, controls: .macOS27) == 78)
+  /// The controls follow the sidebar's corner, and hide once it's out of
+  /// the window or a page is in full screen.
+  @Test func theControlsFollowTheSidebar() {
+    let docked = WindowControlsPlacement(sidebar: CGRect(x: 0, y: 0, width: 228, height: 800), isHidden: false)
+    #expect(docked.origin == CGPoint(x: 13, y: 17) && !docked.isHidden)
+    let floating = WindowControlsPlacement(sidebar: CGRect(x: 5, y: 5, width: 228, height: 790), isHidden: false)
+    #expect(floating.origin == CGPoint(x: 18, y: 22) && !floating.isHidden)
+    #expect(WindowControlsPlacement(sidebar: CGRect(x: -228, y: 0, width: 228, height: 800), isHidden: false).isHidden)
+    #expect(WindowControlsPlacement(sidebar: CGRect(x: 0, y: 0, width: 228, height: 800), isHidden: true).isHidden)
   }
 }
 
@@ -288,5 +243,13 @@ struct EmptyCardTests {
       expected = NSColor.textBackgroundColor.cgColor
     }
     #expect(card.container.layer?.backgroundColor == expected)
+  }
+}
+
+extension BrowserWindowController {
+  /// Gives the window's content `size`, and lays it out.
+  func resize(to size: NSSize) {
+    browserWindow.setContentSize(size)
+    rootViewController.view.layoutSubtreeIfNeeded()
   }
 }

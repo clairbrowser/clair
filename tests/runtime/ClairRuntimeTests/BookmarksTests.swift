@@ -114,7 +114,7 @@ final class BookmarksTests: NativeWindowTestCase {
     XCTAssertEqual(browser.dialogTitle, "Heads Up")
     XCTAssertTrue(
       browser.dialog.staticTexts[
-        "Clair doesn't have a bookmarks bar, so bookmarks saved or imported there are moved to the Bookmarks menu."
+        "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu."
       ].exists, "The notice's message is wrong")
     browser.ui.typeKey(.return, modifierFlags: [])
     let dismissed = await browser.waitForDialog(false)

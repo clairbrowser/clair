@@ -17,7 +17,7 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** reload shows as stop until loading ends, and clicking it stops the load
 
 #### Scenario: Narrow sidebar
-- **WHEN** the toolbar is off and the user narrows the sidebar below 214 points
+- **WHEN** the toolbar is off and the user narrows the sidebar until the hide-sidebar button, back, forward and reload no longer fit after the window controls
 - **THEN** the top row shows back, forward and a "More" menu with Reload and Hide Sidebar
 
 #### Scenario: Toolbar shown
@@ -162,7 +162,7 @@ The sidebar SHALL show the actions of extensions the user has pinned as tiles wi
 - **THEN** the sidebar shows no row for it, and its tile is in the toolbar
 
 ### Requirement: Downloads indicator
-The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
+The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
 
 #### Scenario: Opening a finished download
 - **WHEN** the user opens the downloads list and clicks a finished download
@@ -226,15 +226,34 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 - **THEN** the second window's list shows it too
 
 ### Requirement: New tabs at the top
-Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, a link opened in a new tab, or an extension or page that doesn't ask for a position. Whether it becomes active SHALL follow Chromium, so a link opened in the background stays in the background. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
+Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, a link opened in a new foreground tab, or an extension or page that doesn't ask for a position, except a link opened in the background ("Links opened in the background"). Whether a new tab becomes active SHALL follow Chromium. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
 
 #### Scenario: Command bar tab
 - **WHEN** the user opens a URL from the command bar with Cmd+T
 - **THEN** the new tab is first in the list and active
 
-#### Scenario: Link opened in a new tab
-- **WHEN** the user Cmd-clicks a link in the third tab of five
-- **THEN** the new tab is first in the list, and the third tab stays active
+### Requirement: Links opened in the background
+A link opened in the background, as with Cmd-click, a middle click or Open Link in New Tab, SHALL stay in the background, below the tab it came from and after the rows that directly follow that tab and came from it, or from one of those, as in Arc. A tab, its Peek and its split are one row. From a tab not in the list, as a pinned tab or a favorite, it SHALL go at the top of the list, after the rows there that came from that tab.
+
+#### Scenario: Two links in a row
+- **WHEN** the user Cmd-clicks one link and then another in the third tab of five
+- **THEN** the two new tabs follow the third tab, in the order they were clicked, and the third tab stays active
+
+#### Scenario: Links from a tab opened in the background
+- **WHEN** tab "Root" opened "A" and then "B" in the background, and the user Cmd-clicks a link in "A"
+- **THEN** the new tab is between "A" and "B"
+
+#### Scenario: Another link from the first tab
+- **WHEN** "Root" is followed by "A", the tab "A1" opened from "A", and "B", all opened in the background, and the user Cmd-clicks another link in "Root"
+- **THEN** the new tab follows "B"
+
+#### Scenario: A tab moved away from what it opened
+- **WHEN** the user drags "Root" below its tabs, or drags an unrelated tab between "Root" and them, and Cmd-clicks a link in "Root"
+- **THEN** the new tab directly follows "Root"
+
+#### Scenario: A link from a pinned tab
+- **WHEN** the user Cmd-clicks one link and then another in a pinned tab
+- **THEN** the two new tabs are at the top of the tab list, in the order they were clicked
 
 ### Requirement: Closing, reordering and tab menu
 Hovering a Today tab's row SHALL show a close button, as large as Arc's, which highlights under the pointer. Clicking it, or middle-clicking the row, SHALL close the tab. Tabs SHALL be reorderable by dragging, and draggable between Today, the pinned section and favorites. A row's context menu SHALL offer the items of its kind (Today tab menu, `pinned-tabs`, `favorites`), and opening it SHALL draw no selection ring around the row.
@@ -248,7 +267,7 @@ Hovering a Today tab's row SHALL show a close button, as large as Arc's, which h
 - **THEN** the third to fifth tabs close, each with its usual leave-page confirmation
 
 ### Requirement: Hiding the sidebar
-Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with a spring animation, and the card SHALL grow to fill the window, keeping a margin of about 10 points on every edge, as in Arc. Hiding SHALL also hide the window controls. The same commands SHALL show it again, and the View menu item SHALL read "Show Sidebar" while it is hidden. File > Save Page As… SHALL move to Shift+Cmd+S, as in Arc.
+Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with the system's animation for a collapsing pane, the page resizing with it as it moves, and the card SHALL grow to fill the window, keeping a margin of about 10 points on every edge, as in Arc. Hiding SHALL also hide the window controls. The same commands SHALL show it again, and the View menu item SHALL read "Show Sidebar" while it is hidden. File > Save Page As… SHALL move to Shift+Cmd+S, as in Arc.
 
 #### Scenario: Hiding and showing
 - **WHEN** the user presses Cmd+S twice
@@ -340,7 +359,7 @@ Right-clicking or Control-clicking the back or forward button SHALL open a nativ
 - **THEN** no menu opens
 
 ### Requirement: Choosing a history entry
-Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab at the top of the tab list and leave the active tab where it is.
+Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab below the active tab, as a link opened in the background ("Links opened in the background"), and leave the active tab where it is.
 
 #### Scenario: Going back two pages
 - **WHEN** the user has visited pages A, B and C in one tab, right-clicks back and chooses A
@@ -348,7 +367,7 @@ Choosing an entry in the history menu SHALL take the tab to that page. Choosing 
 
 #### Scenario: Opening an entry in a new tab
 - **WHEN** the user Cmd-chooses an entry in the back menu
-- **THEN** a new tab opens at the top of the tab list on that page, in the background, and the active tab doesn't navigate
+- **THEN** a new tab opens below the active tab on that page, in the background, and the active tab doesn't navigate
 
 ### Requirement: Pinned extensions wrap to the sidebar's width
 Pinned extensions SHALL be tiles of equal width that fill the row. At most five SHALL fit across, and fewer if a tile would be under 29 points wide. They SHALL take as few rows as that allows and as few columns as those rows allow. A shorter last row SHALL stay at the leading edge with tiles of the same width.
@@ -479,11 +498,11 @@ Below the URL field, the sidebar SHALL show, in this order: the favorites of the
 - **THEN** its row reads "Fruit Co"
 
 ### Requirement: Today tab menu
-A Today tab's context menu SHALL offer, with a divider between each group: Pin Tab and Pin to Favorites; Copy Link and Duplicate; Split with Tab › (`split-view`) and Move to Space › (`spaces`); Rename… and Mute or Unmute; Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
+A Today tab's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Pin Tab and Pin to Favorites; Split with Tab › (`split-view`) and Move to Space › (`spaces`); Rename… and Mute or Unmute; Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
 
 #### Scenario: Today tab's menu
 - **WHEN** there is one Space and the user right-clicks a Today tab's row
-- **THEN** the menu offers Pin Tab, Pin to Favorites, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, a divider, Close Tab and Close Tabs Below
+- **THEN** the menu offers Copy Link, Duplicate, a divider, Pin Tab, Pin to Favorites, a divider, Split with Tab, a divider, Rename…, Mute, a divider, Close Tab and Close Tabs Below
 
 #### Scenario: With another Space
 - **WHEN** there are two Spaces and the user right-clicks a Today tab's row
@@ -491,7 +510,7 @@ A Today tab's context menu SHALL offer, with a divider between each group: Pin T
 
 #### Scenario: Incognito
 - **WHEN** the user right-clicks a tab's row in an incognito window
-- **THEN** the menu starts with Copy Link and Duplicate, with no pin items and no divider before them
+- **THEN** the menu starts with Copy Link and Duplicate, then a divider and Split with Tab, with no pin items
 
 #### Scenario: Close Tabs Below leaves pinned tabs
 - **WHEN** the user chooses Close Tabs Below on the first Today tab of a Space with pinned tabs
@@ -522,3 +541,109 @@ Right-clicking the sidebar between the Space header and the footer where there i
 #### Scenario: Incognito
 - **WHEN** the user right-clicks the empty sidebar of an incognito window
 - **THEN** no menu opens
+
+### Requirement: Dragging a row
+A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop, as in Arc. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting 16 pt further in when that place is in a folder. No line SHALL show while the drop would land in a closed folder by its row or make a split (`split-view`).
+
+#### Scenario: Lifting a row
+- **WHEN** the user starts dragging the second Today tab
+- **THEN** a copy of its row follows the pointer, and the row stays second in the list
+
+#### Scenario: Between two tabs
+- **WHEN** the user drags a Today tab between the pinned tabs "Mail" and "Docs"
+- **THEN** a line in the accent color shows between them
+
+#### Scenario: In a folder
+- **WHEN** the user drags a Today tab just below the last tab of the open folder "Docs"
+- **THEN** the line shows there, starting as far in as the folder's tabs
+
+#### Scenario: Cancelling
+- **WHEN** the user drags a row and presses Esc
+- **THEN** the list is as it was, and the line is gone
+
+### Requirement: Dropping below the last tab
+A Today tab or pinned tab dropped in the list's empty space below the last Today tab SHALL go where a drop just below that tab would: the end of Today. A folder dropped there SHALL stay where it was.
+
+#### Scenario: A Today tab
+- **WHEN** the list has three Today tabs and the user drops the first in the empty space below the third
+- **THEN** it becomes the third Today tab
+
+#### Scenario: A pinned tab
+- **WHEN** the user drops the pinned tab "Docs" in the empty space below the last Today tab
+- **THEN** "Docs" is no longer pinned and is the last Today tab, with its page
+
+#### Scenario: A folder
+- **WHEN** the user drops the folder "Docs" there
+- **THEN** "Docs" stays where it was
+
+### Requirement: Selecting on the press
+A Today tab's or pinned tab's row SHALL select its tab when the primary mouse button goes down on it, as in Arc, not when the button is released. A folder's row and the "New Tab" row SHALL act when the button is released. A press on one of the row's buttons, or with Control held, SHALL NOT select.
+
+#### Scenario: Pressing a tab's row
+- **WHEN** the user presses the mouse button on the row of the Today tab "News" and holds it
+- **THEN** "News" is the active tab and its row is highlighted, before the button is released
+
+#### Scenario: A pinned tab
+- **WHEN** the user presses the mouse button on the row of the pinned tab "Mail", whose page is closed
+- **THEN** the page of "Mail" opens and shows
+
+#### Scenario: Dragging a row
+- **WHEN** the user presses the row of "News" and drags it above the first tab
+- **THEN** "News" is the active tab and the first in the list
+
+#### Scenario: A folder
+- **WHEN** the user presses the mouse button on a folder's row and holds it
+- **THEN** the folder stays as it is until the button is released over the row
+
+#### Scenario: The close button
+- **WHEN** the user presses the mouse button on the close button of a tab that isn't active
+- **THEN** the tab isn't selected
+
+### Requirement: Pressing a row
+While the primary mouse button is down on a Today tab's row, a pinned tab's row or the "New Tab" row, the row SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc. It SHALL return to its size when the button is released or a drag of the row starts. A folder's row SHALL keep its size, and a press on one of a row's buttons SHALL NOT shrink the row.
+
+#### Scenario: Pressing and releasing
+- **WHEN** the user presses the mouse button on a Today tab's row and releases it there
+- **THEN** the row is about 1 pt narrower each side while the button is down, and returns to its size on release
+
+#### Scenario: New Tab
+- **WHEN** the user presses the mouse button on "New Tab" and holds it
+- **THEN** the row shrinks the same way, and the command bar opens only on release
+
+#### Scenario: Starting a drag
+- **WHEN** the user presses a row and drags it
+- **THEN** the row returns to its size as the drag starts
+
+#### Scenario: A folder
+- **WHEN** the user presses the mouse button on a folder's row
+- **THEN** the row keeps its size
+
+#### Scenario: The close button
+- **WHEN** the user presses the mouse button on a row's close button
+- **THEN** the row keeps its size
+
+### Requirement: The keyboard after a rename
+When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's or a folder's name, ended by Return, by Esc or by a click outside the field, and a Space's name, ended by Return, by "Done" or by Esc. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar. What ends each field's edit, and what it keeps, SHALL stay as it is: a click outside a Space's name field leaves it open.
+
+#### Scenario: Renaming a tab
+- **WHEN** the user double-clicks a tab's row, types a name and presses Return
+- **THEN** the row shows the name, and the next key pressed goes to the page
+
+#### Scenario: Cancelling a Space's rename
+- **WHEN** the user chooses Rename Space… and presses Esc
+- **THEN** the Space keeps its name, and the next key pressed goes to the page
+
+#### Scenario: Another field takes the keyboard
+- **WHEN** a tab's name is being edited and the user clicks the URL field, which opens the command bar
+- **THEN** the rename ends and the keyboard is in the command bar
+
+### Requirement: The keyboard after the Space's other edits
+The keyboard SHALL go to the active tab's page when Tab leaves a Space's name field with no control to go on to, which leaves the field open, when the Space's icon picker closes, and when the New Space form is cancelled, unless something else has taken it.
+
+#### Scenario: Cancelling the New Space form
+- **WHEN** the user chooses New Space… and presses Esc
+- **THEN** the form closes, and the next key pressed goes to the page
+
+#### Scenario: Tab from a Space's name
+- **WHEN** the user chooses Rename Space… and presses Tab
+- **THEN** the field stays open, and the next key pressed goes to the page

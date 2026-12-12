@@ -58,7 +58,15 @@ struct ClairDialogButton {
   }
 
   /// The key shown in the button's capsule, as Arc's buttons do.
-  var keyLabel: String { role == .cancel ? "ESC" : "↩" }
+  var keyLabel: String {
+    role == .cancel
+      ? String(
+        localized: "ESC", bundle: #bundle,
+        comment: """
+          Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.
+          """)
+      : "↩"
+  }
 
   /// For the runtime suite.
   var identifier: String { role == .cancel ? "clair.dialogCancel" : "clair.dialogDefault" }
@@ -146,8 +154,9 @@ final class ClairDialog {
   private(set) var pages: [ClairDialogPage]
   /// The presenter showing it or holding it in its queue.
   @ObservationIgnored weak var presenter: ClairDialogPresenter?
-  /// Bumped to move keyboard focus to the default button, once the sheet is
-  /// key and AppKit has picked its own first key view (D2).
+  /// Bumped to move keyboard focus to the default button when the page's
+  /// buttons change under it, as an import's steps do (D2). The sheet's
+  /// opening needs none: the default button takes the focus first.
   private(set) var defaultFocusRequests = 0
 
   init(_ page: ClairDialogPage) {
@@ -354,6 +363,19 @@ final class ClairDialogWindow: NSWindow {
 
   override var canBecomeKey: Bool { true }
 
+  /// Without a field, the card's default button is the first to take the
+  /// keyboard focus (D2); its ring only shows with keyboard navigation on.
+  /// As the sheet orders in, AppKit gives the focus to the window's initial
+  /// first responder. Unset, it sets it to the card, which takes no focus,
+  /// so the card's first control takes it instead: Cancel or a leading
+  /// button, which would hold it until the default button took it. SwiftUI
+  /// adds each control's key view only as the sheet orders in, so the
+  /// default button's is found when AppKit asks, ahead of the stored value.
+  override var initialFirstResponder: NSView? {
+    get { contentView.flatMap { Self.defaultKeyView(in: $0, page: dialog.page) } ?? super.initialFirstResponder }
+    set { super.initialFirstResponder = newValue }
+  }
+
   /// Esc when the card's own key equivalent didn't take it.
   override func cancelOperation(_ sender: Any?) {
     if let cancel = dialog.page.buttons.first(where: { $0.role == .cancel }) {
@@ -363,14 +385,34 @@ final class ClairDialogWindow: NSWindow {
     }
   }
 
-  /// Gives keyboard focus to the card's first field (D2), or else to its
-  /// default button, which only shows with keyboard navigation on.
+  /// Gives keyboard focus to the card's first field (D2).
   func focusFirstField() {
     if let field = contentView.flatMap(Self.firstField(in:)) {
       makeFirstResponder(field)
-    } else {
-      Task { @MainActor [dialog] in dialog.focusDefaultButton() }
     }
+  }
+
+  /// The default button's key view in `card`, when `page` has no field and
+  /// its default button is enabled: the last key view, since SwiftUI puts
+  /// the controls in the key view loop in reading order and the default
+  /// button is the card's last (`ClairDialogRow`).
+  static func defaultKeyView(in card: NSView, page: ClairDialogPage) -> NSView? {
+    guard page.buttons.contains(where: { $0.isDefault && $0.isEnabled }), firstField(in: card) == nil else {
+      return nil
+    }
+    return lastKeyView(in: card)
+  }
+
+  /// The last control in `card`'s key view loop.
+  static func lastKeyView(in card: NSView) -> NSView? {
+    var last: NSView?
+    var seen: Set<ObjectIdentifier> = [ObjectIdentifier(card)]
+    var view = card.nextValidKeyView
+    while let current = view, current.isDescendant(of: card), seen.insert(ObjectIdentifier(current)).inserted {
+      last = current
+      view = current.nextValidKeyView
+    }
+    return last
   }
 
   private static func firstField(in view: NSView) -> NSTextField? {
@@ -456,7 +498,7 @@ struct ClairDialogView: View {
     let page = dialog.page
     let row = ClairDialogRow(page)
     let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
+    CardStack(minWidth: (page.width ?? Self.width) - Self.insets.leading - Self.insets.trailing) {
       if let icon = page.icon {
         Image(nsImage: icon)
           .resizable()
@@ -485,20 +527,17 @@ struct ClairDialogView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.top, 9)
       }
+      // Last, as `CardStack` expects: the buttons keep their titles on one
+      // line, and the card widens when they need more room.
       HStack(spacing: 8) {
-        ForEach(Array(row.leading.enumerated()), id: \.offset) { _, item in
-          itemView(item)
-        }
+        items(row.leading)
         Spacer(minLength: row.leading.isEmpty ? 0 : 16)
-        ForEach(Array(row.trailing.enumerated()), id: \.offset) { _, item in
-          itemView(item)
-        }
+        items(row.trailing)
       }
       // Arc leaves more room under a title alone than under a list.
       .padding(.top, page.message == nil && page.content == nil ? 44 : 15)
     }
     .padding(Self.insets)
-    .frame(width: page.width ?? Self.width, alignment: .leading)
     .background(shape.fill(Self.background(colorScheme)))
     .overlay(shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1), lineWidth: 1))
     .clipShape(shape)
@@ -512,6 +551,12 @@ struct ClairDialogView: View {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focusedButton = role }
     }
     .accessibilityElement(children: .contain)
+  }
+
+  private func items(_ items: [ClairDialogRow.Item]) -> some View {
+    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+      itemView(item)
+    }
   }
 
   @ViewBuilder
@@ -528,8 +573,36 @@ struct ClairDialogView: View {
   }
 }
 
+/// The card's contents, one under the other at the leading edge: as wide
+/// as `minWidth`, Arc's, or as the button row, the last, needs to show its
+/// buttons' titles whole, as in a longer language. The width is worked out
+/// in the same pass, so the window takes it from its first fitting size.
+private struct CardStack: Layout {
+  let minWidth: CGFloat
+
+  private func width(_ subviews: Subviews) -> CGFloat {
+    max(minWidth, subviews.last?.sizeThatFits(.unspecified).width ?? 0)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = width(subviews)
+    let height = subviews.reduce(0) { $0 + $1.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+    return CGSize(width: width, height: height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let proposal = ProposedViewSize(width: width(subviews), height: nil)
+    var y = bounds.minY
+    for subview in subviews {
+      let size = subview.sizeThatFits(proposal)
+      subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(size))
+      y += size.height
+    }
+  }
+}
+
 /// A row button with its key after its title, as in Arc.
-private struct ClairDialogButtonView: View {
+struct ClairDialogButtonView: View {
   let button: ClairDialogButton
   /// The page's leading button or a stepped dialog's Back: no key, no
   /// shortcut, styled as Cancel.
@@ -541,6 +614,8 @@ private struct ClairDialogButtonView: View {
     Button(action: press) {
       HStack(spacing: 12) {
         Text(button.title)
+          .lineLimit(1)
+          .fixedSize()
         if !isLeading {
           DialogKeyCap(role: button.role, isFilled: button.isDestructive, label: button.keyLabel)
             .accessibilityHidden(true)
@@ -568,7 +643,7 @@ private struct DialogKeyCap: View {
     let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
     if role == .cancel, isFilled {
       Text(label)
-        .font(.system(size: 12, weight: .bold))
+        .font(.system(size: 12, weight: .medium))
         .foregroundStyle(Color.white)
         .padding(.horizontal, 6)
         .frame(height: 20)
@@ -576,7 +651,7 @@ private struct DialogKeyCap: View {
         .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
     } else if role == .cancel {
       Text(label)
-        .font(.system(size: 12, weight: .bold))
+        .font(.system(size: 12, weight: .medium))
         .foregroundStyle(
           colorScheme == .dark ? Color.white.mix(with: .accentColor, by: 0.12).opacity(0.85) : Color.black.opacity(0.55)
         )

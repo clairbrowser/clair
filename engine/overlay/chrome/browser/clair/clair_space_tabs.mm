@@ -78,8 +78,17 @@ const void* const kSpaceTagKey = &kSpaceTagKey;
 const void* const kSpaceTabsKey = &kSpaceTabsKey;
 const void* const kPlaceholderKey = &kPlaceholderKey;
 
+const void* const kOpenedInBackgroundKey = &kOpenedInBackgroundKey;
+
 // share-tabs-across-windows D2: marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
+
+// Marks a link opened in the background, with the tab it was opened from,
+// until it joins its Space's list.
+struct OpenedInBackgroundMark : public base::SupportsUserData::Data {
+  explicit OpenedInBackgroundMark(tabs::TabHandle opener) : opener(opener) {}
+  tabs::TabHandle opener;
+};
 
 // A tab's Space, kept on its WebContents so it follows the tab between
 // windows and comes back with it from a session.
@@ -115,6 +124,9 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // session holds for it.
   base::Time last_used;
   base::Time written_last_used;
+  // The tab a link opened in the background was opened from: the tabs
+  // opened from a tab, and from those, follow it in its list, as in Arc.
+  tabs::TabHandle opener;
 };
 
 uint64_t NextListed() {
@@ -795,6 +807,17 @@ bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
   return contents && contents->GetUserData(kPlaceholderKey);
 }
 
+// static
+void ClairSpaceTabs::MarkOpenedInBackground(content::WebContents* contents,
+                                           tabs::TabInterface* opener) {
+  if (contents) {
+    contents->SetUserData(
+        kOpenedInBackgroundKey,
+        std::make_unique<OpenedInBackgroundMark>(
+            opener ? opener->GetHandle() : tabs::TabHandle()));
+  }
+}
+
 ClairSpaceTabs::ClairSpaceTabs(Profile* profile) : profile_(profile) {
   if (profile->IsOffTheRecord()) {
     static int next_private_space = 1;
@@ -868,6 +891,90 @@ namespace {
 tabs::TabInterface* PeekParentOf(const tabs::TabInterface* peek) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(peek);
   return holder && holder->peeks() ? holder->peeks()->ParentOf(peek) : nullptr;
+}
+
+// Whether `a` and `b` are in one row: the same tab, or a split's two panes.
+bool SameRow(const tabs::TabInterface* a, const tabs::TabInterface* b) {
+  return a && b && (a == b || ClairSplits::PartnerOf(a) == b);
+}
+
+// Whether the row of `tab` was opened in the background from the row of
+// `opener`, or from a row that was, however many times removed. Each step
+// follows the openers of both panes of a split, since a split is one row.
+bool OpenedFrom(const tabs::TabInterface* tab,
+                const tabs::TabInterface* opener) {
+  std::vector<const tabs::TabInterface*> pending{tab};
+  std::set<const tabs::TabInterface*> seen;
+  // A chain of openers can't loop, but the bound keeps a mistake from
+  // hanging.
+  while (!pending.empty() && seen.size() < 1000) {
+    const tabs::TabInterface* row = pending.back();
+    pending.pop_back();
+    const tabs::TabInterface* panes[] = {row, ClairSplits::PartnerOf(row)};
+    for (const tabs::TabInterface* pane : panes) {
+      if (!pane || !seen.insert(pane).second) {
+        continue;
+      }
+      SpaceTag* tag = GetTag(pane->GetContents());
+      const tabs::TabInterface* parent = tag ? tag->opener.Get() : nullptr;
+      if (!parent) {
+        continue;
+      }
+      if (SameRow(parent, opener)) {
+        return true;
+      }
+      pending.push_back(parent);
+    }
+  }
+  return false;
+}
+
+// The tab whose row `tab` is in: a Peek's parent stands for its Peek, which
+// opens links for it.
+tabs::TabInterface* RowTabOf(tabs::TabInterface* tab) {
+  tabs::TabInterface* parent = PeekParentOf(tab);
+  return parent ? parent : tab;
+}
+
+// Whether the row holding `tab`, with its Peek and its split partner, is
+// the row of `opener`, a row tab, or one opened from it.
+bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
+  tabs::TabInterface* pane = RowTabOf(tab);
+  return SameRow(pane, opener) || OpenedFrom(pane, opener);
+}
+
+// Where a link opened in the background from `opener`, a row tab, joins
+// `list`: after the opener's row and every row after it that was opened from
+// it. The row is where either pane is listed, as a pinned tab's page in a
+// Today split is only through its partner; with neither listed, as for a
+// pinned tab or a favorite, the walk starts at the top of the list.
+size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
+                        tabs::TabInterface* opener) {
+  if (!opener) {
+    return 0;
+  }
+  size_t at = 0;
+  for (const tabs::TabInterface* pane :
+       {static_cast<const tabs::TabInterface*>(opener),
+        static_cast<const tabs::TabInterface*>(
+            ClairSplits::PartnerOf(opener))}) {
+    if (!pane) {
+      continue;
+    }
+    auto it = std::ranges::find(list, pane->GetHandle());
+    if (it != list.end()) {
+      at = static_cast<size_t>(it - list.begin());
+      break;
+    }
+  }
+  while (at < list.size()) {
+    tabs::TabInterface* tab = list[at].Get();
+    if (!tab || !InFamilyOf(tab, opener)) {
+      break;
+    }
+    ++at;
+  }
+  return at;
 }
 
 }  // namespace
@@ -1157,6 +1264,11 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
     return;
   }
   content::WebContents* contents = tab->GetContents();
+  auto* mark = static_cast<OpenedInBackgroundMark*>(
+      contents->GetUserData(kOpenedInBackgroundKey));
+  const bool in_background = mark != nullptr;
+  const tabs::TabHandle opener = mark ? mark->opener : tabs::TabHandle();
+  contents->RemoveUserData(kOpenedInBackgroundKey);
   Remove(tab);
   ClairBrowserWindow* window = WindowFor(model);
   // share-tabs-across-windows D2: a placeholder, marked before it joined the
@@ -1216,6 +1328,14 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
         break;
       }
     }
+  } else if (in_background) {
+    // A link opened in the background follows the tab it was opened from
+    // and the tabs opened from that one before it, as in Arc.
+    // From a Peek, its parent's: a Peek opens with a forced index, so it has
+    // no opener of its own to follow.
+    tabs::TabInterface* row_opener = RowTabOf(opener.Get());
+    tag->opener = row_opener ? row_opener->GetHandle() : tabs::TabHandle();
+    at = PlaceAfterFamily(list, row_opener);
   } else if (index > 0) {
     // Directly after the nearest tab before it in the strip that belongs to
     // the same Space, which keeps a Peek being expanded below its parent.

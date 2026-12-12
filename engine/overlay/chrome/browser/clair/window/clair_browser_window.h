@@ -4,7 +4,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 //
 // Adapted in part from Crest's CrestBrowserWindow (pauljoda/Crest, MPL-2.0),
-// which adapts Mori's (MIT, see CREDITS.md), and from Chromium's own
+// which adapts Mori's (MIT), and from Chromium's own
 // WebUIBrowserWindow (BSD-3-Clause).
 
 #ifndef CHROME_BROWSER_CLAIR_WINDOW_CLAIR_BROWSER_WINDOW_H_
@@ -153,6 +153,9 @@ class ClairFindBar : public FindBar {
   void FindFromField(const std::u16string& text, bool forward);
   // Esc in ClairUI's field.
   void EndFromField();
+  // The active tab is about to change: it remembers whether the field has the
+  // keyboard (migrate-window-to-appkit D14).
+  void ActiveTabWillChange();
 
  private:
   const raw_ptr<ClairBrowserWindow> window_;
@@ -493,13 +496,14 @@ class ClairBrowserWindow : public BrowserWindow {
   void ShowSpaceOnNewTab(const std::string& space,
                          const GURL& url,
                          bool command_bar = true);
-  // D6: shows `space` on the new tab page a launch opens: the one Chromium
-  // already opened in it, as it does when there was nothing to restore, or
-  // else a new one, without the command bar. A page the launch was asked to
-  // open shows instead, in its Space. Returns whether it opened a new tab
-  // page: Chromium's is then the Space's only tab, for which ClairUI opens
-  // the command bar once the window is key (replace-browser-window D18).
-  bool ShowSpaceOnLaunchNewTab(const std::string& space);
+  // D6: shows `space` at a launch that doesn't restore windows: on the tab
+  // last active in it, or, when it has no open tab, on a new tab page: the
+  // one Chromium already opened in it, as it does when there was nothing to
+  // restore, or else a new one, without the command bar. A page the launch
+  // was asked to open shows instead, in its Space. Returns whether it opened
+  // a new tab page; on Chromium's, the Space's only tab, ClairUI opens the
+  // command bar once the window is key (replace-browser-window D18).
+  bool ShowSpaceAtLaunch(const std::string& space);
   // When the active tab is a page the launch was asked to open, as a link
   // from another app, shows its Space, or `space` when it has none, and
   // returns true.
@@ -717,6 +721,12 @@ class ClairBrowserWindow : public BrowserWindow {
   void DetachFromClairUI();
   // D3: the window now shows `space`; ClairUI hears of it with the next push.
   void SetShownSpace(const std::string& space);
+  // share-tabs-across-windows D3: the tab `space` shows when the window
+  // switches to it, or null when it has no open tab that no other window
+  // shows.
+  tabs::TabInterface* TabToShowIn(const std::string& space);
+  // Shows `target`, a tab TabToShowIn() picked.
+  void ShowTabOfSpace(tabs::TabInterface* target);
   // share-tabs-across-windows D3: shows `row` as Clair's choice of the next
   // tab, which sets no came-from.
   // With `then`, as ShowNextRow().

@@ -1,0 +1,22 @@
+# A Clair window's title is its active tab's name (tab-names), so Chromium's
+# Window > Name Window… goes, with the separator below it: Show as Tab, the
+# only other item between the two separators, shows only in app windows.
+
+--- a/chrome/browser/ui/cocoa/main_menu_builder.mm
++++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
+@@ -479,9 +479,13 @@
+                   .remove_if(is_pwa),
+                Item(IDS_NAME_WINDOW_MAC)
+                    .command_id(IDC_NAME_WINDOW)
+-                   .remove_if(is_pwa),
++                   // Clair: the window's title is its active tab's name
++                   // (tab-names), so it can't be named.
++                   .remove_if(true),
++              // Clair: Show as Tab, the only item left above it, shows only
++              // in app windows, so this separator would double the one above.
+               Item().is_separator()
+-                  .remove_if(is_pwa),
++                  .remove_if(true),
+               Item(IDS_SHOW_DOWNLOADS_MAC)
+                   .command_id(IDC_SHOW_DOWNLOADS)
+                   .remove_if(is_pwa),

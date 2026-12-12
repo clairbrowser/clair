@@ -1,0 +1,427 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+
+/// What a row of the tab list shows; each kind has its cell
+/// (migrate-sidebar-to-appkit D17).
+enum TabListContent {
+  case tab(TabCell.Content)
+  case pin(PinCell.Content)
+  case folder(FolderCell.Content)
+  case split(SplitCell.Content)
+  case boundary(BoundaryCell.Content)
+
+  /// The kind of cell that shows it, and its reuse identifier.
+  @MainActor
+  var cellType: TabListCell.Type {
+    switch self {
+    case .tab: TabCell.self
+    case .pin: PinCell.self
+    case .folder: FolderCell.self
+    case .split: SplitCell.self
+    case .boundary: BoundaryCell.self
+    }
+  }
+}
+
+/// A row of the tab list: its box, which is inset from the list's edges and
+/// further in a folder, with the pill behind the row's content, all placed by
+/// constraints (adopt-idiomatic-appkit-window D6). A subclass per kind of row
+/// adds the content.
+///
+/// The table reuses a cell for another row as the list scrolls and changes:
+/// `show(_:id:indent:)` gives it the row it shows now, and a cell keeps
+/// nothing of the row it showed before (its press, its preview, its rename,
+/// its animations).
+class TabListCell: NSTableCellView {
+  /// What VoiceOver and the runtime suite find, and what hovers.
+  let box = TabListRowBox()
+  let pill = PillView()
+  private var preview: TabListSplitPreview?
+  private var boxLeading: NSLayoutConstraint!
+
+  /// The row's ID in the list. Another row's ID means the cell is reused.
+  private(set) var rowID: String?
+
+  /// How far the row is indented: a folder's tabs are (add-tab-folders D4).
+  private(set) var indent: CGFloat = 0 {
+    didSet { if indent != oldValue { boxLeading.constant = Metrics.Row.inset + indent } }
+  }
+
+  /// Whether a press draws the row smaller (D8).
+  var isPressed = false {
+    didSet { if isPressed != oldValue { updateScale() } }
+  }
+
+  required override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    box.onLayout = { [weak self] in self?.layoutRow() }
+    box.onHover = { [weak self] _ in self?.hoverChanged() }
+    pill.cornerRadius = Metrics.Row.cornerRadius
+    box.addSubview(constrained: pill)
+    addSubview(constrained: box)
+    boxLeading = box.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Row.inset)
+    // A cell the table hasn't sized yet has no room: the box spills past it
+    // rather than squeeze what it holds.
+    let boxTrailing = box.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Row.inset)
+    boxTrailing.priority = .init(999)
+    NSLayoutConstraint.activate([
+      boxLeading, boxTrailing, box.topAnchor.constraint(equalTo: topAnchor),
+      box.bottomAnchor.constraint(equalTo: bottomAnchor),
+      pill.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+      pill.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+      pill.topAnchor.constraint(equalTo: box.topAnchor, constant: Metrics.Row.pillInset),
+      pill.heightAnchor.constraint(equalToConstant: Metrics.Row.pillHeight),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  /// Shows `content` as the row `id`. A cell given another row's content
+  /// shows it at once, without the animations a row's own changes get.
+  final func show(_ content: TabListContent, id: String, indent: CGFloat) {
+    let isSameRow = id == rowID
+    rowID = id
+    self.indent = indent
+    if !isSameRow {
+      setSplitPreview(nil, side: .leading)
+      isPressed = false
+    }
+    show(content, isSameRow: isSameRow)
+  }
+
+  /// Shows `content`, which is another row's than before unless `isSameRow`.
+  /// What the row's tab shows, it reads itself as it lays out (D9); what
+  /// this changes, it changes only when it differs, so the list's update
+  /// lays out only the rows it changed.
+  func show(_ content: TabListContent, isSameRow: Bool) {}
+
+  /// Reads what the row's tabs show, before the box lays out its views:
+  /// AppKit lays the box out again when that changes (D9).
+  func layoutRow() {}
+
+  func hoverChanged() {}
+
+  /// Looks again at whether the pointer is over the row, as after rows moved
+  /// under a pointer that rests.
+  func updateHover() { box.hover.update() }
+
+  // MARK: The table's clicks, at points in the cell
+
+  /// A click that ends on the row it began on.
+  func click(at point: NSPoint) {}
+  func doubleClick(at point: NSPoint) {}
+  /// What a middle click pressed at `point` does on release, if anything: to
+  /// what's there now, whatever the row shows by then.
+  func middleClickAction(at point: NSPoint) -> (() -> Void)? { nil }
+
+  /// The menu a right-click opens, or nil for the sidebar's own.
+  func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? { nil }
+
+  // MARK: The split it would make (D9)
+
+  /// Shows the split that a drag on `side` would make of the row with the
+  /// dragged tab, in place of the row, or the row again.
+  func setSplitPreview(_ page: SplitChipPage?, side: SplitSide) {
+    guard let page else {
+      if let preview {
+        preview.isHidden = true
+        box.isHidden = false
+      }
+      return
+    }
+    let preview = self.preview ?? makePreview()
+    preview.show(page, side: side)
+    preview.isHidden = false
+    box.isHidden = true
+  }
+
+  /// The preview, over the box, made once.
+  private func makePreview() -> TabListSplitPreview {
+    let preview = TabListSplitPreview()
+    addSubview(constrained: preview)
+    NSLayoutConstraint.activate([
+      preview.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+      preview.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+      preview.topAnchor.constraint(equalTo: box.topAnchor),
+      preview.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+    ])
+    self.preview = preview
+    return preview
+  }
+
+  /// Whether the row shows the split's preview.
+  var showsSplitPreview: Bool { preview.map { !$0.isHidden } ?? false }
+
+  // MARK: Layout
+
+  /// The press's scale is a transform of the cell's layer about its middle,
+  /// in its own bounds (D6, rule 7).
+  override func layout() {
+    super.layout()
+    updateScale()
+  }
+
+  /// Draws the row smaller while pressed, about its middle.
+  private func updateScale() {
+    guard let layer else { return }
+    layer.sublayerTransform = layer.scaling(
+      isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
+  }
+}
+
+extension CALayer {
+  /// The `sublayerTransform` that draws the layer's sublayers at `scale` about
+  /// `point` of its bounds. On its own it would scale about the anchor point.
+  func scaling(_ scale: CGFloat, about point: CGPoint) -> CATransform3D {
+    guard scale != 1 else { return CATransform3DIdentity }
+    let anchor = CGPoint(
+      x: bounds.minX + anchorPoint.x * bounds.width, y: bounds.minY + anchorPoint.y * bounds.height)
+    var transform = CATransform3DMakeTranslation(
+      (1 - scale) * (point.x - anchor.x), (1 - scale) * (point.y - anchor.y), 0)
+    transform = CATransform3DScale(transform, scale, scale, 1)
+    return transform
+  }
+}
+
+/// A row's box: it hovers, shows the row's tooltip, and is the row's
+/// accessibility element, with its content's inside, in the order the cell
+/// gives (its views' stacking order puts the buttons that cover others in
+/// front).
+final class TabListRowBox: ElementView {
+  var onLayout: (() -> Void)?
+  var onHover: ((Bool) -> Void)?
+  /// The row's full title, once the pointer has rested on it.
+  var tooltip: String? { makeTooltip?() }
+  /// Words the tooltip, which happens only as the pointer comes over the
+  /// row: a lookup in the catalog costs more than the rest of a row's
+  /// layout, and a list that scrolls shows many rows the pointer never rests
+  /// on.
+  private var makeTooltip: (() -> String?)?
+
+  /// Gives the row its tooltip's wording.
+  func setTooltip(_ make: (() -> String?)?) {
+    makeTooltip = make
+    if hover.isHovered { updateTooltip() }
+  }
+  /// The elements VoiceOver reads inside the row, in order, as the row
+  /// holds them now; those hidden, or in a hidden view, are left out.
+  var elementOrder: (() -> [NSView?])?
+
+  private(set) lazy var hover = HoverTracker(self) { [weak self] isHovered in
+    self?.onHover?(isHovered)
+    self?.updateTooltip()
+  }
+  var isHovered: Bool { hover.isHovered }
+
+  init() {
+    super.init(.group, identifier: "")
+    wantsLayer = true
+  }
+
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  /// The cell reads what the row's tabs show first, so its views are laid
+  /// out with it.
+  override func layout() {
+    onLayout?()
+    super.layout()
+  }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    hover.update()
+  }
+
+  override func accessibilityChildren() -> [Any]? {
+    guard let elementOrder else { return super.accessibilityChildren() }
+    return elementOrder().compactMap { view -> Any? in
+      guard let view else { return nil }
+      var current: NSView? = view
+      while let shown = current, shown !== self {
+        if shown.isHidden { return nil }
+        current = shown.superview
+      }
+      // A control whose cell stands for it gives its cell.
+      return current === self ? NSAccessibility.unignoredDescendant(of: view) : nil
+    }
+  }
+
+  private func updateTooltip() {
+    TooltipCenter.shared.pointer(
+      isOver: hover.isHovered, self, tooltip: hover.isHovered ? tooltip.map { Tooltip(text: $0) } : nil,
+      delay: Metrics.Row.titleTooltipDelay)
+  }
+}
+
+/// A rounded fill, with the active row's shadow or none.
+final class PillView: NSView {
+  private let fillLayer = CALayer()
+
+  var cornerRadius: CGFloat = 0 {
+    didSet { fillLayer.cornerRadius = cornerRadius }
+  }
+  var fill: NSColor? {
+    didSet { if fill !== oldValue { updateColors() } }
+  }
+  var hasShadow = false {
+    didSet { if hasShadow != oldValue { updateColors() } }
+  }
+  /// A shadow of its own, in place of the active row's.
+  private var customShadow: (color: NSColor, radius: CGFloat, y: CGFloat)?
+
+  /// Casts a shadow `radius` across and `y` down.
+  func shadow(color: NSColor, radius: CGFloat, y: CGFloat) {
+    customShadow = (color, radius, y)
+    updateColors()
+  }
+
+  init() {
+    super.init(frame: .zero)
+    wantsLayer = true
+    fillLayer.cornerCurve = .continuous
+    layer?.addSublayer(fillLayer)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// The active row's pill, the hovered one's, or none.
+  func showRow(isActive: Bool, isHovered: Bool, isWindowKey: Bool) {
+    if isActive {
+      // Lighter while the window isn't key, as in Arc.
+      fill = isWindowKey ? Self.activeFill : Self.inactiveWindowFill
+    } else {
+      fill = isHovered ? SidebarFill.hoverColor : nil
+    }
+    hasShadow = isActive
+  }
+
+  private static let activeFill = SidebarFill.activePillColor(isWindowKey: true)
+  private static let inactiveWindowFill = SidebarFill.activePillColor(isWindowKey: false)
+
+  /// The fill is a layer in the view's own bounds (D6, rule 7).
+  override func layout() {
+    super.layout()
+    withoutActions { fillLayer.frame = bounds }
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateColors()
+  }
+
+  private func updateColors() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      withoutActions {
+        fillLayer.backgroundColor = fill?.cgColor
+        let shadow = customShadow ?? (SidebarFill.activeShadowColor, 2, 1)
+        let color = shadow.color.usingColorSpace(.sRGB) ?? shadow.color
+        fillLayer.shadowColor = color.withAlphaComponent(1).cgColor
+        fillLayer.shadowOpacity = hasShadow || customShadow != nil ? Float(color.alphaComponent) : 0
+        fillLayer.shadowRadius = shadow.radius
+        // Down, as the layer's geometry runs.
+        fillLayer.shadowOffset = CGSize(width: 0, height: shadow.y)
+      }
+    }
+  }
+
+  private func withoutActions(_ change: () -> Void) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    change()
+    CATransaction.commit()
+  }
+}
+
+/// A rounded fill that fades from one colour to the next over
+/// `IconButton.hoverFade`, as the icon buttons' hover does, for the
+/// window's other hover fills.
+final class FadingFillView: NSView {
+  private let fill = CALayer()
+  private var color: NSColor?
+
+  init(cornerRadius: CGFloat) {
+    super.init(frame: .zero)
+    wantsLayer = true
+    fill.cornerRadius = cornerRadius
+    fill.cornerCurve = .continuous
+    layer?.addSublayer(fill)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Shows `color`, fading to it over `IconButton.hoverFade` when
+  /// `animated`.
+  func show(_ color: NSColor, animated: Bool) {
+    self.color = color
+    CATransaction.begin()
+    if animated {
+      CATransaction.setAnimationDuration(IconButton.hoverFade)
+      CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+    } else {
+      CATransaction.setDisableActions(true)
+    }
+    effectiveAppearance.performAsCurrentDrawingAppearance { fill.backgroundColor = color.cgColor }
+    CATransaction.commit()
+  }
+
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fill.frame = bounds
+    CATransaction.commit()
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    if let color { show(color, animated: false) }
+  }
+}
+
+extension NSView {
+  /// Sets `isHidden` only when it changes: a stack view lays out again on
+  /// every set of an arranged view's hidden state, the same or not.
+  func setHidden(_ hidden: Bool) {
+    if isHidden != hidden { isHidden = hidden }
+  }
+}

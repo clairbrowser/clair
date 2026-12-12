@@ -5,116 +5,100 @@
 import AppKit
 import ClairHost
 
-/// The card that holds the active tab's page (design D5): rounded corners from
-/// a masked container, and a soft shadow from the outer layer, since a masked
-/// layer can't cast one. Docked DevTools fills the container, with the page on
-/// top at the bounds DevTools asks for.
+/// A pane's card, which holds its page (design D5, adopt-idiomatic-appkit-window
+/// D4): rounded corners from a masked container, and a soft shadow from the
+/// outer layer, since a masked layer can't cast one. The header runs across
+/// its top while the window shows it, and the page's surface fills the rest:
+/// the page, its DevTools, infobars, new tab page and crashed view.
 ///
-/// While a Peek shows (add-peek design D4), the container holds the parent's
+/// While a Peek shows (add-peek design D4), the surface holds the parent's
 /// page, shrunk a little and washed out, under a click catcher that closes
 /// the Peek; the Peek's page, with its DevTools, infobars and crashed view,
-/// sits in a rounded card of its own over it, with its buttons beside it.
+/// is in the card's `peek`, which the page area places above both panes.
+///
+/// Laid out by constraints. The card reads nothing from the model: its
+/// pane's view controller sets what it shows (`PaneViewController`).
 final class PageCardView: NSView {
   static let cornerRadius: CGFloat = 8
 
-  /// Holds the page (and DevTools); Chromium's tab-modal dialogs centre on it.
+  /// Holds the header and the surface, masked to the card's corners: the
+  /// group VoiceOver and the runtime suite find a pane by.
   let container = FlippedView()
+  /// Where the engine's views go: the page, or the parent page behind a
+  /// Peek, and Chromium's tab-modal dialogs centre on it.
+  let surface = PageSurfaceView()
+  /// The Peek's card and buttons, which the page area puts over the page
+  /// area, above both panes (D4).
+  let peek = PeekView()
 
   /// The active tab's page: the Peek's while a Peek shows.
   private(set) weak var pageView: NSView?
   /// The page behind the Peek, while one shows.
   private(set) weak var parentPageView: NSView?
-  /// Moves the window from the top of the page (drag-window-from-page-top).
-  let dragStrip = PageTopDragStrip()
   /// The faded still of a page another window took, over the hidden
   /// placeholder tab (share-tabs-across-windows D2).
   let stillView = StillView()
   private(set) weak var devToolsView: NSView?
+  private var devToolsLayout = DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false)
 
-  /// Holds the page, and the parent page while a Peek shows: the page stays
-  /// in it when a Peek opens or closes, since moving a page's view blanks it
-  /// for a frame. Its layer's sublayer transform shrinks the parent page
-  /// behind a Peek without resizing it (add-peek design D4).
-  private let pageHolder = FlippedView()
-
-  // The Peek (add-peek design D4).
-  /// Holds the card's container; its layer's sublayer transform shrinks the
-  /// whole card, corners and wash included, behind a Peek, as in Arc, without
-  /// resizing the page.
+  /// Holds the container; its layer's sublayer transform shrinks the whole
+  /// card, corners and wash included, behind a Peek, as in Arc, without
+  /// resizing the page (add-peek design D4).
   private let cardScaler = FlippedView()
   /// Washes the parent page out toward the window's background.
   private let wash = DynamicFillView(color: PeekWash.color)
   /// Covers the parent page; a click on it closes the Peek.
   let peekClickCatcher = ClickCatcherView()
-  /// The Peek's card: the shadow outside, the masked container inside.
-  private let peekCard = NSView()
-  let peekContainer = FlippedView()
+  /// Arc's line below the toolbar, over the page's top row.
+  private let toolbarLine = DynamicFillView(color: ToolbarFill.line)
+  /// The surface's top at the container's, while no header shows.
+  private var surfaceAtTop: NSLayoutConstraint!
+  /// The surface's top at the header's bottom, while it shows.
+  private var surfaceBelowHeader: NSLayoutConstraint?
+
   /// The toolbar across the card's top, while the window shows it
   /// (add-page-toolbar D2): inside the container, so a Peek shrinks and
-  /// washes it with the page (D3).
+  /// washes it with the page (D3). As tall as its controls make it
+  /// (adopt-idiomatic-appkit-window D5).
   var toolbar: NSView? {
     didSet {
-      oldValue?.removeFromSuperview()
-      if let toolbar { container.addSubview(toolbar, positioned: .below, relativeTo: toolbarLine) }
-      needsLayout = true
+      guard toolbar !== oldValue else { return }
+      surfaceBelowHeader?.isActive = false
+      surfaceBelowHeader = nil
+      if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
+      if let toolbar {
+        container.addSubview(constrained: toolbar, positioned: .below, relativeTo: toolbarLine)
+        NSLayoutConstraint.activate(Self.header(toolbar, in: container))
+        surfaceBelowHeader = surface.topAnchor.constraint(equalTo: toolbar.bottomAnchor)
+      }
+      updateHeader()
     }
   }
   /// The Peek's own toolbar, across the top of its card (D3).
   var peekToolbar: NSView? {
-    didSet {
-      oldValue?.removeFromSuperview()
-      if let peekToolbar { peekContainer.addSubview(peekToolbar) }
-      needsLayout = true
-    }
+    get { peek.toolbar }
+    set { peek.toolbar = newValue }
   }
   /// Whether the card and the Peek show their toolbars.
   var showsToolbar = false {
-    didSet {
-      if showsToolbar != oldValue { needsLayout = true }
-    }
+    didSet { if showsToolbar != oldValue { updateHeader() } }
   }
-  /// Arc's line below the toolbar, over the page's top row.
-  private let toolbarLine = DynamicFillView(color: ToolbarFill.line)
-  private let peekToolbarLine = DynamicFillView(color: ToolbarFill.line)
-
-  /// Where the page starts in the card: below the toolbar while it shows
-  /// (add-page-toolbar D7). Overlays at the card's top go below it.
-  var contentTop: CGFloat { showsToolbar && !isBare ? ToolbarArrangement.height : 0 }
 
   /// The Peek's buttons, beside its top-trailing corner.
-  /// How many buttons the Peek's column holds: Close, Expand and, outside a
-  /// split, Open in Split View.
-  var peekButtonCount = 3 {
-    didSet { if peekButtonCount != oldValue { needsLayout = true } }
+  var peekControls: PeekControlsView? {
+    get { peek.controls }
+    set { peek.controls = newValue }
   }
-
-  var peekControls: NSView? {
-    didSet {
-      oldValue?.removeFromSuperview()
-      if let peekControls {
-        addSubview(peekControls)
-        peekControls.isHidden = !isPeeking
-      }
-      needsLayout = true
-    }
-  }
-
   /// Called when the Confirm pill should grow over the Peek (true) or beside
   /// the buttons, as the room beside them changes.
-  var onConfirmDirectionChange: ((Bool) -> Void)?
-  private var confirmGrowsTowardPeek = false
+  var onConfirmDirectionChange: ((Bool) -> Void)? {
+    get { peek.onConfirmDirectionChange }
+    set { peek.onConfirmDirectionChange = newValue }
+  }
 
   /// Whether a Peek shows over its parent.
   var isPeeking: Bool { parentPageView != nil }
 
-  // Split view (add-split-view design D3, D11).
-  /// Where the Peek is centred, in the card's coordinates: the whole page
-  /// area while the card is one pane of a split, beyond the card itself.
-  var peekArea: CGRect? {
-    didSet {
-      if peekArea != oldValue { needsLayout = true }
-    }
-  }
   /// The 2 pt ring of the focused pane, in the accent colour.
   var showsFocusRing = false {
     didSet {
@@ -126,45 +110,67 @@ final class PageCardView: NSView {
   var onHover: ((Bool) -> Void)?
   private var hoverArea: NSTrackingArea?
 
-  /// The view that holds the active page, its DevTools and infobars, and
-  /// where Chromium's tab-modal dialogs centre: the Peek's container while a
-  /// Peek shows.
-  var activeContainer: FlippedView { isPeeking ? peekContainer : pageHolder }
+  /// The surface that holds the active page, its DevTools and infobars, and
+  /// where Chromium's tab-modal dialogs centre: the Peek's while a Peek
+  /// shows.
+  var activeContainer: PageSurfaceView { isPeeking ? peek.surface : surface }
 
-  /// The Peek's frame in the card, or the card's bounds without a Peek; the
-  /// link status shows at its bottom-leading corner (add-peek design D11).
-  var activePageFrame: CGRect { isPeeking ? peekCard.frame : bounds }
+  /// The tab's infobars, above the page, while it has any.
+  private(set) var infobarView: InfobarsView? {
+    didSet { if infobarView !== oldValue { distributeSurfaceViews() } }
+  }
 
-  /// The tab's infobars, above the page.
-  var infobarView: NSView? {
-    didSet {
-      oldValue?.removeFromSuperview()
-      if let infobarView { activeContainer.addSubview(infobarView) }
-      needsLayout = true
-    }
+  /// Clair's new tab page, over a new tab page's empty web page
+  /// (add-new-tab-page-shortcuts D2): directly above the page, below the
+  /// infobars and the crashed view, with the page's frame. The page stays
+  /// visible beneath it, so it keeps the keyboard.
+  var newTabPageView: NSView? {
+    didSet { if newTabPageView !== oldValue { distributeSurfaceViews() } }
   }
 
   /// The crashed-page view, in place of the page.
-  var crashedView: NSView? {
-    didSet {
-      oldValue?.removeFromSuperview()
-      if let crashedView { activeContainer.addSubview(crashedView) }
-      needsLayout = true
+  private(set) var crashedView: CrashedPageView? {
+    didSet { if crashedView !== oldValue { distributeSurfaceViews() } }
+  }
+
+  /// Shows `tab`'s infobars and crashed page, or none without a tab, in
+  /// views that update in place (migrate-window-to-appkit D15).
+  func showOverlays(of tab: (any ClairTab)?, actions: (any OverlayActions)?) {
+    if let tab, !tab.infobars.isEmpty {
+      let view = infobarView ?? InfobarsView(actions: actions)
+      view.show(tab.infobars, of: tab.tabID)
+      infobarView = view
+      activeContainer.needsLayout = true
+    } else {
+      infobarView = nil
+    }
+    if let tab, tab.isCrashed {
+      if let crashedView {
+        crashedView.tabID = tab.tabID
+      } else {
+        crashedView = CrashedPageView(tabID: tab.tabID, actions: actions)
+      }
+    } else {
+      crashedView = nil
     }
   }
-  private var devToolsLayout = DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false)
 
   /// Whether the card shows the page alone, as in page full screen: no corners
   /// or shadow.
   var isBare = false {
-    didSet { updateAppearance() }
+    didSet {
+      guard isBare != oldValue else { return }
+      updateAppearance()
+      updateHeader()
+    }
   }
 
   /// Where and when the last left press in the card was, which a new Peek
   /// grows from (add-peek design D5).
   private var lastPress: (point: CGPoint, time: TimeInterval)?
   nonisolated(unsafe) private var pressMonitor: Any?
-  /// Where the shown Peek grew from, which it shrinks back to.
+  /// Where the shown Peek grew from, in the card's coordinates, which it
+  /// shrinks back to.
   private var peekOrigin: CGPoint?
 
   /// The pane the card shows while split, for its accessibility identifier
@@ -186,37 +192,36 @@ final class PageCardView: NSView {
     container.layer?.cornerCurve = .continuous
     container.setAccessibilityElement(true)
     container.setAccessibilityRole(.group)
-    container.setAccessibilityLabel("Page")
+    container.setAccessibilityLabel(
+      String(localized: "Page", bundle: #bundle, comment: "VoiceOver label of the card that holds the web page."))
     container.setAccessibilityIdentifier("clair.card")
-    pageHolder.wantsLayer = true
-    container.addSubview(pageHolder)
-    container.addSubview(dragStrip)
-    container.addSubview(toolbarLine)
     stillView.isHidden = true
-    container.addSubview(wash)
-    container.addSubview(peekClickCatcher)
     cardScaler.wantsLayer = true
-    cardScaler.addSubview(container)
-    addSubview(cardScaler)
-    peekCard.wantsLayer = true
-    peekCard.layer?.masksToBounds = false
-    peekCard.layer?.shadowColor = NSColor.black.cgColor
-    peekCard.layer?.shadowOpacity = PeekLayout.shadowOpacity
-    peekCard.layer?.shadowRadius = PeekLayout.shadowRadius
-    peekCard.layer?.shadowOffset = .zero
-    peekContainer.wantsLayer = true
-    peekContainer.layer?.masksToBounds = true
-    peekContainer.layer?.cornerRadius = PeekLayout.cornerRadius
-    peekContainer.layer?.cornerCurve = .continuous
-    peekContainer.setAccessibilityElement(true)
-    peekContainer.setAccessibilityRole(.group)
-    peekContainer.setAccessibilityLabel("Peek")
-    peekContainer.setAccessibilityIdentifier("clair.peek")
-    peekContainer.addSubview(peekToolbarLine)
-    peekCard.addSubview(peekContainer)
-    addSubview(peekCard)
+    addSubview(constrained: cardScaler)
+    cardScaler.addSubview(constrained: container)
+    // In the order they're drawn: the page, the header and its line over
+    // the page's top row, then the wash and the click catcher behind a Peek.
+    for view in [surface, toolbarLine, wash, peekClickCatcher] {
+      container.addSubview(constrained: view)
+    }
+    surfaceAtTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
+    let pins: [NSLayoutConstraint] =
+      Self.pin(cardScaler, to: self) + Self.pin(container, to: cardScaler) + Self.pin(wash, to: container)
+      + Self.pin(peekClickCatcher, to: container)
+    NSLayoutConstraint.activate(
+      pins + [
+        surfaceAtTop,
+        surface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        surface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        surface.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        toolbarLine.topAnchor.constraint(equalTo: surface.topAnchor),
+        toolbarLine.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        toolbarLine.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        toolbarLine.heightAnchor.constraint(equalToConstant: 1),
+      ])
     updatePeekVisibility()
     updateAppearance()
+    updateHeader()
     updatePeekBacking()
   }
 
@@ -232,6 +237,65 @@ final class PageCardView: NSView {
   }
 
   override var isFlipped: Bool { true }
+
+  /// The panes' split view wraps each pane in a view of its own, which
+  /// clips: the card's shadow, which falls into the gap and the page area's
+  /// margins as on `main`, would end at the pane's edge. The split view
+  /// turns the clipping back on as a pane expands (seen in a unit test), so
+  /// each layout turns it off: the pane's view and the split view's
+  /// wrapper around it.
+  private func unclipWrapper() {
+    guard let pane = superview, let wrapper = pane.superview, wrapper.superview is NSSplitView else { return }
+    for view in [pane, wrapper] {
+      if view.clipsToBounds { view.clipsToBounds = false }
+      if view.layer?.masksToBounds == true { view.layer?.masksToBounds = false }
+    }
+  }
+
+  /// `view` pinned to `container`'s edges.
+  static func pin(_ view: NSView, to container: NSView) -> [NSLayoutConstraint] {
+    [
+      view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      view.topAnchor.constraint(equalTo: container.topAnchor),
+      view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+    ]
+  }
+
+  /// A header across `container`'s top, as tall as it makes itself.
+  static func header(_ view: NSView, in container: NSView) -> [NSLayoutConstraint] {
+    [
+      view.topAnchor.constraint(equalTo: container.topAnchor),
+      view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+    ]
+  }
+
+  /// Puts a surface's top below its header while it shows, or at its
+  /// container's top: the one turned off first, so the two never hold at
+  /// once.
+  static func place(
+    surfaceAtTop: NSLayoutConstraint, belowHeader: NSLayoutConstraint?, showsHeader: Bool
+  ) {
+    if showsHeader, let belowHeader {
+      surfaceAtTop.isActive = false
+      belowHeader.isActive = true
+    } else {
+      belowHeader?.isActive = false
+      surfaceAtTop.isActive = true
+    }
+  }
+
+  /// Shows the header and its line, or hides both and gives the page their
+  /// room. Hidden, they leave the accessibility tree, so the sidebar's
+  /// controls are the only ones it finds.
+  private func updateHeader() {
+    let shows = showsToolbar && !isBare
+    Self.place(surfaceAtTop: surfaceAtTop, belowHeader: surfaceBelowHeader, showsHeader: shows && toolbar != nil)
+    toolbar?.isHidden = !shows
+    toolbarLine.isHidden = !shows || toolbar == nil
+    peek.showsToolbar = shows
+  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -263,28 +327,12 @@ final class PageCardView: NSView {
     onHover?(false)
   }
 
-  /// The Peek and its buttons take clicks beyond the card while it's a
-  /// pane of a split, where they show over the page area (D11).
-  override func hitTest(_ point: NSPoint) -> NSView? {
-    if isPeeking, peekArea != nil, let superview {
-      let local = convert(point, from: superview)
-      for view in [peekControls, peekCard].compactMap({ $0 }) where !view.isHidden {
-        if view.frame.contains(local), let hit = view.hitTest(convert(local, to: view.superview)) {
-          return hit
-        }
-      }
-    }
-    return super.hitTest(point)
-  }
-
-  /// The Peek's card is the page's background colour under the page, so in
-  /// the frames between Chromium taking a closing Peek's page away and the
-  /// card animating it out, it shows a card, not its bare shadow. The card
-  /// is too, so before a page's view arrives, as when a window opens on a
-  /// new tab page, it looks like a blank page rather than a dimmed still.
+  /// The card is the page's background colour under the page, so before a
+  /// page's view arrives, as when a window opens on a new tab page, it
+  /// looks like a blank page rather than a dimmed still. The Peek's card is
+  /// too (`PeekView`).
   private func updatePeekBacking() {
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      peekContainer.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
       container.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
     }
   }
@@ -339,7 +387,7 @@ final class PageCardView: NSView {
     let oldParent = parentPageView
     guard view !== oldPage || parent !== oldParent else { return }
     let wasPeeking = oldParent != nil
-    let oldPeekFrame = peekCard.frame
+    let oldPeekFrame = peek.card.frame
     let transition: Transition =
       if parent != nil, !wasPeeking, parent === oldPage, view != nil {
         .open
@@ -350,31 +398,19 @@ final class PageCardView: NSView {
       } else {
         .none
       }
-
-    // A page another card has taken since, as when a split's panes swap, is
-    // that card's now (add-split-view D3).
-    if oldPage !== view, oldPage !== parent, oldPage?.isDescendant(of: self) == true { oldPage?.removeFromSuperview() }
-    if oldParent !== view, oldParent !== parent, oldParent?.isDescendant(of: self) == true {
-      oldParent?.removeFromSuperview()
-    }
     pageView = view
     parentPageView = parent
-    if let parent, parent.superview !== pageHolder {
-      pageHolder.addSubview(parent)
-    }
-    if let view, view.superview !== activeContainer {
-      // Under the infobars and the crashed view, above DevTools. A page
-      // already in place stays: adding it again blanks it for a frame.
-      let surface = activeContainer
-      if let devToolsView, devToolsView.superview === surface {
-        surface.addSubview(view, positioned: .above, relativeTo: devToolsView)
-      } else {
-        surface.addSubview(view, positioned: .below, relativeTo: nil)
-      }
-    }
-    moveSurfaceViews()
+    // The card's surface holds the parent behind a Peek, or the page; the
+    // Peek's the Peek's page. A page already in place stays: adding it
+    // again blanks it for a frame. One another card has taken since, as
+    // when a split's panes swap, is that card's now.
+    surface.setPage(parent ?? view)
+    peek.surface.setPage(parent == nil ? nil : view)
+    distributeSurfaceViews()
     updatePeekVisibility()
     needsLayout = true
+    // The Peek is the page area's, beside the card's own views.
+    (peek.superview ?? self).layoutSubtreeIfNeeded()
     layoutSubtreeIfNeeded()
 
     switch transition {
@@ -387,24 +423,27 @@ final class PageCardView: NSView {
     }
   }
 
-  /// Puts DevTools, the infobars and the crashed view with the active page,
-  /// in the order they stack.
-  private func moveSurfaceViews() {
-    let surface = activeContainer
-    if let devToolsView, devToolsView.superview !== surface {
-      surface.addSubview(devToolsView, positioned: .below, relativeTo: nil)
-    }
-    for view in [infobarView, crashedView].compactMap({ $0 }) where view.superview !== surface {
-      surface.addSubview(view)
-    }
+  /// Puts DevTools, the infobars, the new tab page and the crashed view in
+  /// the active surface, the Peek's or the card's, and takes them from the
+  /// other.
+  private func distributeSurfaceViews() {
+    let active = activeContainer
+    let other = isPeeking ? surface : peek.surface
+    active.setDevTools(devToolsView, layout: devToolsLayout)
+    active.setNewTabPage(newTabPageView)
+    active.setInfobars(infobarView)
+    active.setCrashed(crashedView)
+    other.setDevTools(nil, layout: devToolsLayout)
+    other.setNewTabPage(nil)
+    other.setInfobars(nil)
+    other.setCrashed(nil)
   }
 
   private func updatePeekVisibility() {
     let peeking = isPeeking
     wash.isHidden = !peeking
     peekClickCatcher.isHidden = !peeking
-    peekCard.isHidden = !peeking
-    peekControls?.isHidden = !peeking
+    peek.isShowing = peeking
     if !peeking {
       cardScaler.layer?.sublayerTransform = CATransform3DIdentity
     }
@@ -417,111 +456,31 @@ final class PageCardView: NSView {
     stillView.isHidden = !shows
     stillView.setAccessibilityElement(shows)
     // Only in the card while it shows: a hidden view can stay in the
-    // accessibility tree. Over the page, under the Peek's wash.
+    // accessibility tree. Over the page, under the header and the Peek's
+    // wash.
     if shows, stillView.superview == nil {
-      container.addSubview(stillView, positioned: .below, relativeTo: toolbar ?? toolbarLine)
+      container.addSubview(constrained: stillView, positioned: .above, relativeTo: surface)
+      NSLayoutConstraint.activate(Self.pin(stillView, to: surface))
     } else if !shows {
       stillView.removeFromSuperview()
     }
-    needsLayout = true
   }
 
   /// Shows the active tab's docked DevTools, or none.
   func show(devTools view: NSView?, layout: DevToolsLayout) {
-    if view !== devToolsView {
-      if devToolsView?.isDescendant(of: self) == true {
-        devToolsView?.removeFromSuperview()
-      }
-      devToolsView = view
-      if let view {
-        let surface = activeContainer
-        if let pageView, pageView.superview === surface {
-          surface.addSubview(view, positioned: .below, relativeTo: pageView)
-        } else {
-          surface.addSubview(view, positioned: .below, relativeTo: nil)
-        }
-      }
-    }
+    devToolsView = view
     devToolsLayout = layout
-    needsLayout = true
+    distributeSurfaceViews()
   }
 
   override func layout() {
     super.layout()
-    cardScaler.frame = bounds
-    container.frame = cardScaler.bounds
+    unclipWrapper()
+    // The shadow follows the card, shrunk behind a Peek or not.
     layer?.shadowPath = isBare ? nil : cardShadowPath(peeking: isPeeking)
-    let top = contentTop
-    layoutToolbar(toolbar, line: toolbarLine, in: container.bounds, height: top)
-    pageHolder.frame = container.bounds.divided(atDistance: top, from: .minYEdge).remainder
-    stillView.frame = pageHolder.frame
-    if isPeeking {
-      parentPageView?.frame = pageHolder.bounds
-      if let scalerLayer = cardScaler.layer {
-        scalerLayer.sublayerTransform = PeekLayout.parentTransform(
-          size: cardScaler.bounds.size, anchor: scalerLayer.anchorPoint)
-      }
-      wash.frame = container.bounds
-      peekClickCatcher.frame = container.bounds
-      let peek = PeekLayout.peekFrame(in: peekArea ?? bounds)
-      peekCard.frame = peek
-      peekContainer.frame = peekCard.bounds
-      peekCard.layer?.shadowPath = CGPath(
-        roundedRect: peekCard.bounds, cornerWidth: PeekLayout.cornerRadius, cornerHeight: PeekLayout.cornerRadius,
-        transform: nil)
-      if let peekControls {
-        let buttons = PeekLayout.buttonFrames(beside: peek, count: peekButtonCount)
-        let first = buttons[0]
-        // Room for the Confirm pill beside the buttons, or, in a window too
-        // narrow for it there, over the Peek.
-        let room = (peekArea ?? bounds).maxX - first.minX
-        let towardPeek = room < PeekLayout.confirmWidth
-        let height = buttons[buttons.count - 1].maxY - first.minY
-        peekControls.frame =
-          towardPeek
-          ? CGRect(x: first.maxX - PeekLayout.confirmWidth, y: first.minY, width: PeekLayout.confirmWidth, height: height)
-          : CGRect(x: first.minX, y: first.minY, width: room, height: height)
-        if towardPeek != confirmGrowsTowardPeek {
-          confirmGrowsTowardPeek = towardPeek
-          onConfirmDirectionChange?(towardPeek)
-        }
-        if peekControls !== subviews.last {
-          addSubview(peekControls)
-        }
-      }
-      dragStrip.isHidden = true
-      let peekTop = peekToolbar == nil ? 0 : top
-      layoutToolbar(peekToolbar, line: peekToolbarLine, in: peekContainer.bounds, height: peekTop)
-      layoutSurface(in: peekContainer.bounds.divided(atDistance: peekTop, from: .minYEdge).remainder)
-    } else {
-      layoutSurface(in: pageHolder.bounds)
-      if let pageView, !pageView.isHidden {
-        // The page's frame is in the holder's coordinates, the strip's in
-        // the container's: the strip follows the page below the toolbar.
-        var strip = pageView.frame.offsetBy(dx: pageHolder.frame.minX, dy: pageHolder.frame.minY)
-        strip.size.height = min(strip.height, PageTopWindowDrag.stripHeight)
-        dragStrip.frame = strip
-        dragStrip.isHidden = false
-      } else {
-        dragStrip.isHidden = true
-      }
-    }
-  }
-
-  /// Puts a toolbar across the top of `bounds` with its line below it, over
-  /// the page's top row, or hides both. Hidden, they leave the accessibility
-  /// tree, so the sidebar's controls are the only ones it finds.
-  private func layoutToolbar(_ toolbar: NSView?, line: DynamicFillView, in bounds: CGRect, height: CGFloat) {
-    let shows = height > 0 && toolbar != nil
-    toolbar?.isHidden = !shows
-    line.isHidden = !shows
-    guard shows, let toolbar else { return }
-    toolbar.frame = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: height)
-    line.frame = CGRect(x: bounds.minX, y: bounds.minY + height, width: bounds.width, height: 1)
-    if line.superview === peekContainer, line !== peekContainer.subviews.last {
-      // Above the Peek's page, its infobars and its crashed view.
-      peekContainer.addSubview(toolbar)
-      peekContainer.addSubview(line)
+    if isPeeking, let scalerLayer = cardScaler.layer {
+      scalerLayer.sublayerTransform = PeekLayout.parentTransform(
+        size: cardScaler.bounds.size, anchor: scalerLayer.anchorPoint)
     }
   }
 
@@ -529,29 +488,6 @@ final class PageCardView: NSView {
   private func cardShadowPath(peeking: Bool) -> CGPath {
     let rect = peeking ? PeekLayout.parentFrame(in: bounds) : bounds
     return CGPath(roundedRect: rect, cornerWidth: Self.cornerRadius, cornerHeight: Self.cornerRadius, transform: nil)
-  }
-
-  /// Lays out the active page, its DevTools, infobars and crashed view in
-  /// `bounds` of the active container.
-  private func layoutSurface(in bounds: CGRect) {
-    var card = bounds
-    if let infobarView {
-      let height = infobarView.fittingSize.height
-      infobarView.frame = CGRect(x: 0, y: 0, width: card.width, height: height)
-      card = card.divided(atDistance: height, from: .minYEdge).remainder
-    }
-    if let crashedView {
-      crashedView.frame = card
-    }
-    if let devToolsView {
-      devToolsView.frame = card
-      let page = DevToolsPlacement.pageFrame(in: card.size, layout: devToolsLayout)
-      pageView?.frame = page?.offsetBy(dx: card.minX, dy: card.minY) ?? .zero
-      pageView?.isHidden = page == nil || crashedView != nil
-    } else {
-      pageView?.frame = card
-      pageView?.isHidden = crashedView != nil
-    }
   }
 
   // MARK: Animation (add-peek design D5)
@@ -569,25 +505,28 @@ final class PageCardView: NSView {
     return CGPoint(x: bounds.midX, y: bounds.midY)
   }
 
-  // The grow and shrink transforms take points in this view's own top-left
+  // The grow and shrink transforms take points in the Peek's own top-left
   // coordinates: AppKit places a flipped view's sublayers in them (checked
   // with a 60 fps recording).
 
   private func animateOpening() {
     let origin = growOrigin()
     peekOrigin = origin
-    let views = [peekCard, peekControls].compactMap { $0 }
+    let card = peek.card
+    let views = [card, peek.controls].compactMap { $0 }
     if reduceMotion {
       for view in views { fade(view.layer, from: 0, to: 1, duration: PeekLayout.reducedMotionDuration) }
       fade(wash.layer, from: 0, to: 1, duration: PeekLayout.reducedMotionDuration)
       return
     }
+    // In the Peek's coordinates, which the page area places over the card.
+    let start = peek.convert(origin, from: self)
     // The Peek grows from the click with Arc's ease-out: most of the way at
     // once, then settling; it's opaque within a few frames.
-    if let layer = peekCard.layer {
+    if let layer = card.layer {
       let grow = CABasicAnimation(keyPath: "transform")
       grow.fromValue = PeekLayout.growTransform(
-        from: origin, position: layer.position, scale: PeekLayout.startScale)
+        from: start, position: layer.position, scale: PeekLayout.startScale)
       grow.toValue = CATransform3DIdentity
       grow.duration = PeekLayout.openDuration
       grow.timingFunction = PeekLayout.timing(PeekLayout.openTiming)
@@ -595,11 +534,11 @@ final class PageCardView: NSView {
       fade(layer, from: 0, to: 1, duration: 0.05)
     }
     // The buttons ride the Peek's top-trailing corner out, as in Arc.
-    if let controls = peekControls?.layer {
-      let corner = CGPoint(x: peekCard.frame.maxX, y: peekCard.frame.minY)
+    if let controls = peek.controls?.layer {
+      let corner = CGPoint(x: card.frame.maxX, y: card.frame.minY)
       let shift = 1 - PeekLayout.startScale
       let ride = CABasicAnimation(keyPath: "transform")
-      ride.fromValue = CATransform3DMakeTranslation(shift * (origin.x - corner.x), shift * (origin.y - corner.y), 0)
+      ride.fromValue = CATransform3DMakeTranslation(shift * (start.x - corner.x), shift * (start.y - corner.y), 0)
       ride.toValue = CATransform3DIdentity
       ride.duration = PeekLayout.openDuration
       ride.timingFunction = PeekLayout.timing(PeekLayout.openTiming)
@@ -646,9 +585,13 @@ final class PageCardView: NSView {
 
   /// The Peek's page has gone with its tab, so a plain card in its place
   /// shrinks back toward where it grew from, fading out on the way, while the
-  /// parent page returns, as in Arc.
+  /// parent page returns, as in Arc. The ghost card is the Peek's, at the
+  /// frame the Peek had, and the ghost wash the card's; both go once the
+  /// animation ends.
   private func animateClosing(from frame: CGRect) {
-    let origin = peekOrigin ?? CGPoint(x: frame.midX, y: frame.midY)
+    // The Peek grew from a point in the card; the ghost shrinks in the
+    // Peek's coordinates, where its frame is.
+    let origin = peekOrigin.map { peek.convert($0, from: self) } ?? CGPoint(x: frame.midX, y: frame.midY)
     peekOrigin = nil
     guard !frame.isEmpty else { return }
     let ghost = NSView(frame: frame)
@@ -660,10 +603,10 @@ final class PageCardView: NSView {
     ghost.layer?.shadowOpacity = PeekLayout.shadowOpacity
     ghost.layer?.shadowRadius = PeekLayout.shadowRadius
     ghost.layer?.shadowOffset = .zero
-    addSubview(ghost)
+    peek.addSubview(ghost)
     let wash = DynamicFillView(color: PeekWash.color)
     wash.frame = bounds
-    addSubview(wash, positioned: .below, relativeTo: ghost)
+    addSubview(wash)
     let parentDuration = reduceMotion ? PeekLayout.reducedMotionDuration : PeekLayout.parentDuration
     let parentTiming = PeekLayout.timing(PeekLayout.parentTiming)
     CATransaction.begin()
@@ -714,6 +657,180 @@ final class PageCardView: NSView {
   }
 }
 
+/// Where a page and what goes with it lie, in a card or a Peek
+/// (adopt-idiomatic-appkit-window D4): the infobars across the top, and
+/// below them the engine's views (the page, and docked DevTools), the new
+/// tab page over the page and the crashed view over all of it.
+///
+/// The engine's views keep their autoresizing masks: Clair never adds a
+/// constraint to a view the engine made, and sets their frames here, in
+/// `layout()` (D6, rule 7). Clair's own views are placed by constraints: the
+/// infobars against the top, as tall as they make themselves, the crashed
+/// view against the room below them, and the new tab page against
+/// `pageGuide`, the page's frame, which `layout()` sets from DevTools'
+/// placement in that room before the views are laid out.
+final class PageSurfaceView: NSView {
+  /// The page's frame: the room below the infobars, or the part of it
+  /// docked DevTools leaves.
+  let pageGuide = NSLayoutGuide()
+  /// The room below the infobars.
+  private let contentGuide = NSLayoutGuide()
+  private(set) weak var page: NSView?
+  private(set) weak var devTools: NSView?
+  private(set) var devToolsLayout = DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false)
+  private(set) var infobarView: InfobarsView?
+  private(set) var crashedView: CrashedPageView?
+  private(set) var newTabPageView: NSView?
+  /// The room's top at the surface's, while no infobars show; the
+  /// infobars' bottom otherwise.
+  private var contentTop: NSLayoutConstraint!
+  private var pageConstraints: (leading: NSLayoutConstraint, top: NSLayoutConstraint, width: NSLayoutConstraint,
+    height: NSLayoutConstraint)!
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    addLayoutGuide(contentGuide)
+    addLayoutGuide(pageGuide)
+    contentTop = contentGuide.topAnchor.constraint(equalTo: topAnchor)
+    pageConstraints = (
+      pageGuide.leadingAnchor.constraint(equalTo: leadingAnchor),
+      pageGuide.topAnchor.constraint(equalTo: topAnchor),
+      pageGuide.widthAnchor.constraint(equalToConstant: 0),
+      pageGuide.heightAnchor.constraint(equalToConstant: 0)
+    )
+    NSLayoutConstraint.activate([
+      contentTop,
+      contentGuide.leadingAnchor.constraint(equalTo: leadingAnchor),
+      contentGuide.trailingAnchor.constraint(equalTo: trailingAnchor),
+      contentGuide.bottomAnchor.constraint(equalTo: bottomAnchor),
+      pageConstraints.leading, pageConstraints.top, pageConstraints.width, pageConstraints.height,
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  /// Shows `view` as the page. The previous page goes, unless another
+  /// surface has taken it since; a page already here stays where it is.
+  func setPage(_ view: NSView?) {
+    if view !== page, let page, page.superview === self { page.removeFromSuperview() }
+    page = view
+    if let view, view.superview !== self {
+      // Under the new tab page, the infobars and the crashed view, above
+      // DevTools.
+      if let devTools, devTools.superview === self {
+        addSubview(view, positioned: .above, relativeTo: devTools)
+      } else {
+        addSubview(view, positioned: .below, relativeTo: nil)
+      }
+    }
+    needsLayout = true
+  }
+
+  /// Shows docked DevTools, under the page, or none.
+  func setDevTools(_ view: NSView?, layout: DevToolsLayout) {
+    devToolsLayout = layout
+    if view !== devTools, let devTools, devTools.superview === self { devTools.removeFromSuperview() }
+    devTools = view
+    if let view, view.superview !== self {
+      if let page, page.superview === self {
+        addSubview(view, positioned: .below, relativeTo: page)
+      } else {
+        addSubview(view, positioned: .below, relativeTo: nil)
+      }
+    }
+    needsLayout = true
+  }
+
+  /// Shows the new tab page directly above the page, or, before the page
+  /// arrives, above DevTools or under everything else.
+  func setNewTabPage(_ view: NSView?) {
+    if view !== newTabPageView, let old = newTabPageView, old.superview === self { old.removeFromSuperview() }
+    newTabPageView = view
+    guard let view, view.superview !== self else { return }
+    view.translatesAutoresizingMaskIntoConstraints = false
+    if let page, page.superview === self {
+      addSubview(view, positioned: .above, relativeTo: page)
+    } else if let devTools, devTools.superview === self {
+      addSubview(view, positioned: .above, relativeTo: devTools)
+    } else {
+      addSubview(view, positioned: .below, relativeTo: nil)
+    }
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor),
+      view.topAnchor.constraint(equalTo: pageGuide.topAnchor),
+      view.bottomAnchor.constraint(equalTo: pageGuide.bottomAnchor),
+    ])
+  }
+
+  /// Shows the infobars across the top, under the crashed view, or none.
+  func setInfobars(_ view: InfobarsView?) {
+    if view !== infobarView, let old = infobarView, old.superview === self { old.removeFromSuperview() }
+    infobarView = view
+    needsLayout = true
+    guard let view else {
+      contentTop.isActive = true
+      return
+    }
+    guard view.superview !== self else { return }
+    contentTop.isActive = false
+    if let crashedView, crashedView.superview === self {
+      addSubview(constrained: view, positioned: .below, relativeTo: crashedView)
+    } else {
+      addSubview(constrained: view)
+    }
+    NSLayoutConstraint.activate([
+      view.topAnchor.constraint(equalTo: topAnchor),
+      view.leadingAnchor.constraint(equalTo: leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: trailingAnchor),
+      view.bottomAnchor.constraint(equalTo: contentGuide.topAnchor),
+    ])
+  }
+
+  /// Shows the crashed view over everything below the infobars, or none.
+  func setCrashed(_ view: CrashedPageView?) {
+    if view !== crashedView, let old = crashedView, old.superview === self { old.removeFromSuperview() }
+    crashedView = view
+    needsLayout = true
+    guard let view, view.superview !== self else { return }
+    addSubview(constrained: view)
+    NSLayoutConstraint.activate([
+      view.topAnchor.constraint(equalTo: contentGuide.topAnchor),
+      view.leadingAnchor.constraint(equalTo: contentGuide.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: contentGuide.trailingAnchor),
+      view.bottomAnchor.constraint(equalTo: contentGuide.bottomAnchor),
+    ])
+  }
+
+  /// The page's frame is known from the room below the infobars, as the
+  /// window's constraints have it, before the views are laid out; the
+  /// engine's views take their frames after.
+  override func layout() {
+    let room = contentGuide.frame
+    let content = CGRect(x: 0, y: room.minY, width: bounds.width, height: max(0, room.height))
+    let frame: CGRect? =
+      devTools == nil
+      ? content
+      : DevToolsPlacement.pageFrame(in: content.size, layout: devToolsLayout)?.offsetBy(dx: 0, dy: content.minY)
+    let guide = frame ?? CGRect(x: 0, y: content.minY, width: 0, height: 0)
+    for (constraint, value) in [
+      (pageConstraints.leading, guide.minX), (pageConstraints.top, guide.minY),
+      (pageConstraints.width, guide.width), (pageConstraints.height, guide.height),
+    ] where constraint.constant != value {
+      constraint.constant = value
+    }
+    super.layout()
+    devTools?.frame = content
+    page?.frame = frame ?? .zero
+    page?.isHidden = frame == nil || crashedView != nil
+    newTabPageView?.isHidden = frame == nil
+  }
+}
+
 /// The wash over the parent page behind a Peek: the window's background
 /// colour, light grey in Light Mode and dark grey in Dark Mode, part
 /// transparent (add-peek design D4).
@@ -754,7 +871,10 @@ final class StillView: NSView {
     // An accessibility element only while it shows (PageCardView.showStill).
     setAccessibilityElement(false)
     setAccessibilityRole(.image)
-    setAccessibilityLabel("Open in another window")
+    setAccessibilityLabel(
+      String(
+        localized: "Open in another window", bundle: #bundle,
+        comment: "VoiceOver label of the still picture of a page shown while that page is open in another window."))
     setAccessibilityIdentifier("clair.still")
     updateBackground()
   }

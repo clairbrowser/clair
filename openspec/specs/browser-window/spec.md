@@ -197,7 +197,7 @@ When the user changes a page's zoom, by View's zoom commands, their shortcuts or
 - **THEN** the same popup reads "125%"
 
 ### Requirement: Find in page
-Cmd+F SHALL open a floating find field at the top-trailing corner of the card. It SHALL highlight matches as the user types, show the active match's position and the total, step through matches with Return, Shift+Return, Cmd+G and Shift+Cmd+G, and close with Esc.
+Cmd+F SHALL open a floating find field at the top-trailing corner of the card. It SHALL highlight matches as the user types, show the active match's position and the total, step through matches with Return, Shift+Return, Cmd+G and Shift+Cmd+G, and close with Esc. Pressing Cmd+F while the field is open SHALL put the keyboard in the field and select its text, wherever the keyboard was.
 
 #### Scenario: Finding text
 - **WHEN** the user presses Cmd+F on a page containing "clair" three times and types "clair"
@@ -206,6 +206,10 @@ Cmd+F SHALL open a floating find field at the top-trailing corner of the card. I
 #### Scenario: Closing find
 - **WHEN** the user presses Esc in the find field
 - **THEN** the field closes, the highlights are cleared, and focus returns to the page
+
+#### Scenario: Cmd+F with the field open
+- **WHEN** the find field is open holding "clair", the user clicks in the page and presses Cmd+F
+- **THEN** the keyboard is in the find field with "clair" selected, and typing replaces it
 
 ### Requirement: Copy URL from the menu bar
 Edit SHALL offer Copy URL after Copy, on Shift+Cmd+C, as in Arc, copying the active tab's URL. Opt+Cmd+C SHALL still inspect an element.
@@ -416,25 +420,6 @@ The close button SHALL sit at a fixed place near the sidebar's top leading corne
 - **WHEN** the user resizes the window from any edge
 - **THEN** the window controls keep their place relative to the sidebar's top leading corner
 
-### Requirement: Top row laid out from the window controls
-The sidebar's top-row buttons SHALL be vertically centred on the window controls, and the first of them SHALL start after the zoom button, wherever the system draws the window controls and whatever their size and spacing. The sidebar SHALL NOT narrow so far that the compact top row reaches the zoom button. While the toolbar shows, the top row SHALL hold no buttons, only the window controls.
-
-#### Scenario: Default top row on macOS 27
-- **WHEN** a native window opens with the sidebar shown and the toolbar off on macOS 27
-- **THEN** the top-row buttons are centred 24 points below the sidebar's top, on the window controls' centre line, and the hide-sidebar button starts 7 points after the zoom button, at 81 points
-
-#### Scenario: Window controls drawn elsewhere
-- **WHEN** the toolbar is off and the system draws the window controls a few points higher or lower, or wider apart, than on macOS 27
-- **THEN** the top-row buttons move to stay centred on them, and the hide-sidebar button still starts after the zoom button
-
-#### Scenario: Narrowest sidebar
-- **WHEN** the toolbar is off and the user drags the sidebar's edge as far left as it goes
-- **THEN** the compact top row's back button starts after the zoom button
-
-#### Scenario: Toolbar shown
-- **WHEN** a native window opens with the sidebar and the toolbar shown
-- **THEN** the sidebar's top row shows the window controls at their place and no buttons
-
 ### Requirement: Window controls follow the sidebar
 The window controls SHALL move with the sidebar: they SHALL slide with it while it hides, shows or is revealed over the page, sit at the same place relative to the revealed sidebar's corner, and be hidden while the sidebar is hidden and not revealed, and in page full screen. Where the system can't move them while the sidebar moves, they SHALL instead be hidden during the motion and shown at their place once it ends, and Clair SHALL log that once per launch.
 
@@ -491,11 +476,15 @@ The loading indicator SHALL NOT show for frames loading on their own, same-docum
 - **THEN** the indicator shows straight away
 
 ### Requirement: Windows restored at launch
-With "When opening Clair, restore windows from previous session" (`settings-window`) off, as it is by default and in Arc, Clair SHALL launch with one window, showing the Space last shown, on a new tab page with the command bar open. With it on, Clair SHALL reopen each window that was open, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
+With "When opening Clair, restore windows from previous session" (`settings-window`) off, as it is by default and in Arc, Clair SHALL launch with one window, showing the Space last shown on its tab last active, or, when it has no open tab, on a new tab page with the command bar open. With it on, Clair SHALL reopen each window that was open, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
 
 #### Scenario: Off, two windows
 - **WHEN** the setting is off, and the user quits with one window showing "Work" and, last active, another showing "Travel", and relaunches
-- **THEN** one window opens, showing "Travel" on a new tab page with the command bar open, and "Work" and "Travel" list the tabs they had
+- **THEN** one window opens, showing "Travel" on the tab last active in it, with no new tab page and the command bar closed, and "Work" and "Travel" list the tabs they had
+
+#### Scenario: Off, an empty Space
+- **WHEN** the setting is off, and the user quits with the window showing "Travel", which has no open tab, and relaunches
+- **THEN** one window opens, showing "Travel" on a new tab page with the command bar open
 
 #### Scenario: On, two windows
 - **WHEN** the setting is on, and the user quits with one window showing the tab "Docs" in "Work" and another showing "Maps" in "Travel", and relaunches
@@ -517,10 +506,10 @@ A launch that opens a page, such as a link from another app while Clair isn't ru
 - **THEN** Clair launches showing that page, with "Docs" still listed
 
 ### Requirement: New tab pages aren't restored
-A tab showing the new tab page when Clair quits SHALL NOT come back at the next launch, so the new tab page a launch opens is the only one it adds. A restored window that showed one SHALL show a new tab page in its Space, and a window that held nothing else SHALL NOT come back.
+A tab showing the new tab page when Clair quits SHALL NOT come back at the next launch, so a launch adds no new tab page but the one it may open itself. A restored window that showed one SHALL show a new tab page in its Space, and a window that held nothing else SHALL NOT come back.
 
 #### Scenario: Two launches
-- **WHEN** restoring windows is off, and the user launches Clair, quits without using the new tab page it opened, and launches again
+- **WHEN** restoring windows is off, and the user launches Clair with no tabs, quits without using the new tab page it opened, and launches again
 - **THEN** the Space lists one new tab page, not two
 
 #### Scenario: New tab pages left around
@@ -568,3 +557,86 @@ When the active tab is in a split, the page area SHALL show both tabs' pages in 
 #### Scenario: Leaving the split
 - **WHEN** the user selects a tab outside the split
 - **THEN** both of the split's pages report `document.visibilityState` as `hidden`
+
+### Requirement: Find takes text from the page and the system
+When text is selected in the page, Cmd+F SHALL put the selection, without the white space at its ends, in the find field, all selected, and show its matches without scrolling the page, when what is left is 1 to 250 UTF-16 code units long, Chromium's own limit, unless the field is open and holds text the user typed. Text that another app puts on the system's find pasteboard while the field is open SHALL replace the field's text.
+
+#### Scenario: Cmd+F with text selected
+- **WHEN** the user selects the word "clair" in a page that contains it three times and presses Cmd+F
+- **THEN** the find field opens holding "clair", all selected, with its count out of 3, and the page doesn't scroll
+
+#### Scenario: Cmd+F after typing in the field
+- **WHEN** the find field is open, the user has typed "arc" in it, selects "clair" in the page and presses Cmd+F
+- **THEN** the field still holds "arc", selected
+
+#### Scenario: Cmd+F after emptying the field
+- **WHEN** the find field is open, the user has typed "arc" in it and deleted it, selects "clair" in the page and presses Cmd+F
+- **THEN** the field holds "clair", all selected
+
+### Requirement: Find keeps the keyboard's place across tabs
+Switching to a tab whose find field is open SHALL show the field and leave the keyboard where that tab had it: in the page, or in the field.
+
+#### Scenario: Returning to a tab left with the keyboard in its page
+- **WHEN** find is open in two tabs, the user clicks in the first tab's page, switches to the second tab and then back
+- **THEN** the find field shows in the first tab, the keyboard is in its page, and typing doesn't change the field
+
+#### Scenario: Returning to a tab left with the keyboard in find
+- **WHEN** find is open in two tabs, the keyboard is in the first tab's find field, and the user switches to the second tab and then back
+- **THEN** the keyboard is in the first tab's find field
+
+### Requirement: Window contents follow the window's size
+At every size the window can take, from its minimum up, the sidebar, the page and each control SHALL be laid out whole: none cut off by the window's edge, none overlapping another except what a requirement shows over the page (a revealed sidebar, a Peek, the command bar, find, a notice), and text cut short only with an ellipsis. While the window is resized, its contents SHALL follow in step, the page taking the change.
+
+#### Scenario: Smallest window
+- **WHEN** the user drags a window with the sidebar at its default width and the toolbar shown down to its smallest size
+- **THEN** the sidebar keeps its width, the page card keeps its margins, and no control overlaps another or leaves the window
+
+#### Scenario: Widening the window
+- **WHEN** the user drags the trailing edge outwards of a window whose sidebar is at its chosen width
+- **THEN** the sidebar keeps its width, and the page card widens with the window as it moves
+
+#### Scenario: Smallest window with a split
+- **WHEN** the window shows a split and the user drags it down to its smallest size
+- **THEN** both panes keep their ratio and their headers, each header leaves controls out as `page-toolbar` and `split-view` describe, with no button cut or overlapping, and neither pane overlaps the sidebar or the other pane
+
+#### Scenario: Revealed sidebar
+- **WHEN** the sidebar is hidden and revealed over the page in a window at its smallest size
+- **THEN** the sidebar lies over the page as `sidebar` describes, and the page keeps its size under it
+
+#### Scenario: A longer language
+- **WHEN** Clair runs in a language whose text is longer than English and shows a label beside controls in the sidebar or a header
+- **THEN** the label takes the room the controls leave and is cut short with an ellipsis, and no control is pushed out of its row
+
+### Requirement: The sidebar gives way in a narrow window
+While the window is too narrow for the docked sidebar at its chosen width beside a page about 210 points wide, the sidebar SHALL be narrower than chosen, by as much as the page needs and never below its own minimum. It SHALL return to the chosen width as the window widens, and the chosen width SHALL stay the one new windows open with. Dragging the sidebar's edge SHALL stop where the page would get narrower than that.
+
+#### Scenario: Widest sidebar in the smallest window
+- **WHEN** the sidebar is at its widest and the user drags the window down to its smallest size
+- **THEN** the sidebar narrows as the window does, the page stays about 210 points wide with its card's margins, and the sidebar isn't narrower than its minimum
+
+#### Scenario: Widening again
+- **WHEN** the user then widens that window until the sidebar's chosen width fits beside the page
+- **THEN** the sidebar is back at its widest, and widening further widens only the page
+
+#### Scenario: New window
+- **WHEN** the sidebar was narrowed by a small window and the user opens a new window wide enough for it
+- **THEN** the new window's sidebar has the chosen width, not the narrowed one
+
+#### Scenario: Dragging the edge in a small window
+- **WHEN** the user drags the sidebar's edge outwards in a window at its smallest size
+- **THEN** the sidebar stops widening once the page is about 210 points wide
+
+### Requirement: Top row follows the window controls
+The sidebar's top-row buttons SHALL be vertically centred on the window controls, and the first of them SHALL start after the zoom button, wherever the system draws the window controls and whatever their size and spacing. The sidebar SHALL NOT narrow so far that the compact top row reaches the zoom button. While the toolbar shows, the top row SHALL hold no buttons, only the window controls.
+
+#### Scenario: Wherever the window controls are
+- **WHEN** a native window opens with the sidebar shown and the toolbar off, wherever the system draws the window controls
+- **THEN** the top-row buttons are centred on the window controls' centre line, and the hide-sidebar button starts after the zoom button, clear of it
+
+#### Scenario: Narrowest sidebar
+- **WHEN** the toolbar is off and the user drags the sidebar's edge as far left as it goes
+- **THEN** the compact top row's back button starts after the zoom button
+
+#### Scenario: Toolbar shown
+- **WHEN** a native window opens with the sidebar and the toolbar shown
+- **THEN** the sidebar's top row shows the window controls at their place and no buttons

@@ -89,7 +89,7 @@ fi
 # --- the engine -------------------------------------------------------------------
 key="${CLAIR_RUN_LOCAL_ENGINE_KEY-}"
 if [[ -z "$key" ]]; then
-  key="$("$root/scripts/engine-key.sh" "$root")" || die "couldn't compute the engine key"
+  key="$("$root/scripts/engine/engine-key.sh" "$root")" || die "couldn't compute the engine key"
 fi
 [[ "$key" =~ ^[0-9a-f]{16}$ ]] || die "the engine key is not 16 hex digits: $key"
 tag="chromium-engine-$key"

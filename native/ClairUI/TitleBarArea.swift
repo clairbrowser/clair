@@ -3,7 +3,6 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
-import SwiftUI
 
 /// What a double-click on a window's title bar does, as set in System
 /// Settings › Desktop & Dock.
@@ -55,7 +54,7 @@ enum TitleBarDoubleClickAction {
 /// the card and the sidebar's top row. The title bar is transparent, so
 /// AppKit leaves double-clicks there alone; this view moves the window on a
 /// press and calls `onDoubleClick` on a double-click.
-final class TitleBarAreaView: NSView {
+class TitleBarAreaView: NSView {
   var onDoubleClick: () -> Void = {}
 
   /// Moves the window itself rather than letting AppKit's title bar do it,
@@ -72,20 +71,5 @@ final class TitleBarAreaView: NSView {
     } else if let window, !window.styleMask.contains(.fullScreen) {
       window.performDrag(with: event)
     }
-  }
-}
-
-/// `TitleBarAreaView` for SwiftUI.
-struct TitleBarArea: NSViewRepresentable {
-  var onDoubleClick: () -> Void
-
-  func makeNSView(context: Context) -> TitleBarAreaView {
-    let view = TitleBarAreaView()
-    view.onDoubleClick = onDoubleClick
-    return view
-  }
-
-  func updateNSView(_ view: TitleBarAreaView, context: Context) {
-    view.onDoubleClick = onDoubleClick
   }
 }

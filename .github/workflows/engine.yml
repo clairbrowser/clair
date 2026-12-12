@@ -1,10 +1,10 @@
-# Builds Clair's engine, the patched Chromium, on the owner's Mac and publishes
+# Builds Clair's engine, the patched Chromium, on the author's Mac and publishes
 # it to clairbrowser/engine as the prerelease chromium-engine-<key> (change 1
 # design D10, D11; move-engines-to-own-repo D2, D3). Started by hand:
 # gh workflow run engine.yml -f ref=<branch>, or by a release that has no engine
 # for its commit.
 #
-# The Mac only builds: it hands the packaged engine to GitHub-hosted jobs as a
+# The Mac only builds: it hands the packaged engine to hosted jobs as a
 # workflow artifact. One smoke-tests it on a hosted Mac, which has the login
 # session the self-hosted runner lacks, and one publishes it with a GitHub
 # App's token that can write only to clairbrowser/engine. No job on the Mac
@@ -31,21 +31,12 @@ on:
         required: false
         default: false
         type: boolean
-      skip_free_space_check:
-        description: "Skip the free-space check before the build. The disk guard still stops a build that nears the floor."
-        required: false
-        default: false
-        type: boolean
   workflow_call:
     inputs:
       ref:
         required: true
         type: string
       clean:
-        required: false
-        default: false
-        type: boolean
-      skip_free_space_check:
         required: false
         default: false
         type: boolean
@@ -62,8 +53,10 @@ env:
   # it, as anyone can, but not write to it.
   ENGINE_REPO: clairbrowser/engine
   # A fresh tree, its build output and its downloads cache take about 38 GB
-  # (measured, docs/building.md); 50 leaves a margin. 30 GB of the internal disk
-  # must stay free (D11).
+  # (measured, docs/building.md); 50 leaves a margin. The build warns when it
+  # expects to leave less than 30 GB of the internal disk free (D11), but only
+  # FLOOR_GB stops it. .github/scripts/runner/runner-check.sh repeats these two
+  # and the warning that uses them: keep it in step.
   FRESH_TREE_GB: 50
   RESERVE_GB: 30
   # The build is stopped if free space falls below this while it runs.
@@ -98,13 +91,27 @@ jobs:
           echo "BRANCH=$branch" >> "$GITHUB_ENV"
 
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.BRANCH }}
           submodules: true
           persist-credentials: false
           # build/ is the persistent engine workspace (D11).
           clean: false
+
+      # The scripts that pick the SDK and look for a published engine, from
+      # this workflow's own commit, as the steps that call them are: the branch
+      # it builds can predate them. In a folder of their own, beside build/,
+      # which this checkout doesn't touch.
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-scripts
+          sparse-checkout: |
+            scripts/engine/engine-published.sh
+            scripts/engine/macos-sdk.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
       - name: Use Homebrew's tools first
         # Python 3.13 comes last, so it goes first on PATH: gsutil, which
@@ -124,39 +131,28 @@ jobs:
             echo "::error::engine/macos-sdk-major holds no version: $major"
             exit 1
           fi
-          best="" best_version=""
-          for sdk in "$(xcode-select -p)"/Platforms/MacOSX.platform/Developer/SDKs/MacOSX*.sdk \
-                     /Library/Developer/CommandLineTools/SDKs/MacOSX*.sdk; do
-            [[ -d "$sdk" && ! -L "$sdk" ]] || continue
-            version="$(/usr/libexec/PlistBuddy -c 'Print :Version' "$sdk/SDKSettings.plist" 2>/dev/null)" || continue
-            [[ "$version" =~ ^$major\.[0-9]+(\.[0-9]+)?$ ]] || continue
-            if [[ -z "$best" ]] || [[ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -1)" == "$version" ]]; then
-              best="$sdk" best_version="$version"
-            fi
-          done
-          if [[ -z "$best" ]]; then
+          # Prints "macOS SDK <version>: <path>" in the log.
+          if ! sdk="$(ci-scripts/scripts/engine/macos-sdk.sh "$major")"; then
             echo "::error::No macOS $major SDK is installed."
             exit 1
           fi
-          echo "macOS SDK $best_version: $best"
-          echo "MACOS_SDK=$best" >> "$GITHUB_ENV"
+          echo "MACOS_SDK=$sdk" >> "$GITHUB_ENV"
 
       - name: Work out the engine key
         id: key
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          key="$(./scripts/engine-key.sh)"
+          key="$(./scripts/engine/engine-key.sh)"
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "KEY=$key" >> "$GITHUB_ENV"
           echo "Engine key: $key"
           echo "::group::Manifest"
-          ./scripts/engine-key.sh --manifest
+          ./scripts/engine/engine-key.sh --manifest
           echo "::endgroup::"
           # A draft left by an earlier run reads as "not found" here, and the
           # publish job deletes it.
-          draft="$(gh release view "chromium-engine-$key" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
+          if ci-scripts/scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
             echo "::notice::chromium-engine-$key is already published in $ENGINE_REPO"
             echo "published=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -203,13 +199,15 @@ jobs:
         if: ${{ steps.workspace.outputs.stages != '' && steps.key.outputs.published != 'true' }}
         run: |
           # ANGLE compiles its internal shaders with Xcode's metal tool.
-          if ! xcodebuild -showComponent MetalToolchain | grep -q "Status: installed"; then
+          if ! component="$(xcodebuild -showComponent MetalToolchain)" || ! grep -q "Status: installed" <<<"$component"; then
             echo "::error::The Metal toolchain is not installed. Install it in Xcode > Settings > Components, or with xcodebuild -downloadComponent MetalToolchain."
             exit 1
           fi
 
+      # Only warns: the estimate is generous, and the disk guard in the build
+      # step stops a build that nears FLOOR_GB.
       - name: Check free space
-        if: ${{ steps.workspace.outputs.stages != '' && steps.key.outputs.published != 'true' && !inputs.skip_free_space_check }}
+        if: ${{ steps.workspace.outputs.stages != '' && steps.key.outputs.published != 'true' }}
         env:
           STAGES: ${{ steps.workspace.outputs.stages }}
         run: |
@@ -228,8 +226,7 @@ jobs:
           (( growth > 0 )) || growth=0
           echo "Free: $free_gb GB. Workspace: $existing_gb GB. Expected growth: $growth GB. Reserve: $RESERVE_GB GB."
           if (( free_gb - growth < RESERVE_GB )); then
-            echo "::error::Building ($STAGES) would leave about $(( free_gb - growth )) GB free, below the $RESERVE_GB GB reserve."
-            exit 1
+            echo "::warning::Building ($STAGES) may leave about $(( free_gb - growth )) GB free, below the $RESERVE_GB GB reserve. The build still stops if free space falls below $FLOOR_GB GB."
           fi
 
       - name: Build
@@ -293,7 +290,7 @@ jobs:
 
       - name: Verify app identity
         if: ${{ steps.key.outputs.published != 'true' }}
-        run: ./scripts/verify-app.sh --engine build/src/out/Default/Clair.app
+        run: ./scripts/package/verify-app.sh --engine build/src/out/Default/Clair.app
 
       - name: Package the engine
         id: package
@@ -309,7 +306,7 @@ jobs:
           ditto -c -k --keepParent build/src/out/Default/Clair.app "$out/$zip"
           (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256")
           chromium="$(cat ungoogled-chromium/chromium_version.txt)"
-          ./scripts/engine-key.sh --manifest > "$RUNNER_TEMP/manifest.txt"
+          ./scripts/engine/engine-key.sh --manifest > "$RUNNER_TEMP/manifest.txt"
           jq -n \
             --arg key "$KEY" \
             --arg commit "$(git rev-parse HEAD)" \
@@ -351,7 +348,7 @@ jobs:
           fi
 
       - name: Upload the package
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-${{ needs.engine.outputs.key }}
           path: build/package
@@ -374,18 +371,18 @@ jobs:
     needs: [engine, upload]
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 5
     env:
       KEY: ${{ needs.engine.outputs.key }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.engine.outputs.commit }}
           persist-credentials: false
 
       - name: Download the package
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: engine-${{ needs.engine.outputs.key }}
           path: ${{ runner.temp }}/engine
@@ -403,18 +400,18 @@ jobs:
           ditto -x -k "$RUNNER_TEMP/engine/$zip" "$RUNNER_TEMP/engine-app"
 
       - name: Smoke test
-        run: ./.github/scripts/smoke-test.sh "$RUNNER_TEMP/engine-app/Clair.app"
+        run: ./scripts/engine/smoke-test.sh "$RUNNER_TEMP/engine-app/Clair.app"
 
   publish:
     # Hosted, and the only job that names the engine-publish environment, so
     # the App's private key never reaches the Mac. Re-running this job alone
     # publishes the same artifact again, while the artifact is kept.
-    name: Publish chromium-engine-${{ needs.engine.outputs.key }}
+    name: Publish the engine
     needs: [engine, upload, smoke]
     if: ${{ needs.engine.outputs.published == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Holds the App's ID and private key; open to every branch, so a run
+    # Holds the App's client ID and private key; open to every branch, so a run
     # started with --ref <branch> can publish (move-engines-to-own-repo D3).
     environment: engine-publish
     env:
@@ -430,8 +427,16 @@ jobs:
             exit 1
           fi
 
+      # This workflow's commit, for the lookup script.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/engine/engine-published.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Download the package
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: engine-${{ needs.engine.outputs.key }}
           path: ${{ runner.temp }}/engine
@@ -449,9 +454,9 @@ jobs:
 
       - name: Get the App's token
         id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.ENGINE_PUBLISH_APP_ID }}
+          client-id: ${{ vars.ENGINE_PUBLISH_APP_CLIENT_ID }}
           private-key: ${{ secrets.ENGINE_PUBLISH_APP_PRIVATE_KEY }}
           # ENGINE_REPO, and nothing else.
           owner: clairbrowser
@@ -463,15 +468,20 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           tag="chromium-engine-$KEY"
-          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
-            echo "::notice::$tag is already published in $ENGINE_REPO"
-            exit 0
-          fi
-          if [[ "$draft" == true ]]; then
-            echo "Deleting the draft left by an earlier run"
-            gh release delete "$tag" --repo "$ENGINE_REPO" --yes
-          fi
+          # The App's token sees drafts, so a draft reads as one (3), not as
+          # no release (1).
+          published=0
+          ./scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$KEY" || published=$?
+          case "$published" in
+            0)
+              echo "::notice::$tag is already published in $ENGINE_REPO"
+              exit 0 ;;
+            3)
+              echo "Deleting the draft left by an earlier run"
+              gh release delete "$tag" --repo "$ENGINE_REPO" --yes ;;
+            1) ;;
+            *) exit 1 ;;
+          esac
           # The tag points at clairbrowser/engine's own branch, since the
           # source commit isn't there: the notes and engine.json name it.
           notes="Build artifact for Clair's app builds, not for users. Engine key \`$KEY\`, built from [$GITHUB_REPOSITORY]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)'s branch \`$BRANCH\` at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$COMMIT."
@@ -508,7 +518,7 @@ jobs:
           while read -r number sha; do
             while read -r id conclusion; do
               [[ "$conclusion" == failure ]] || continue
-              if gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message' | grep -qxF "$tag"; then
+              if grep -qxF "$tag" <<<"$(gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message')"; then
                 echo "Re-running the engine check of #$number (job $id)"
                 gh run rerun --job "$id"
                 rerun=$((rerun + 1))

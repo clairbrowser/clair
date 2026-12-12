@@ -105,17 +105,33 @@ enum SplitLogic {
     var title: String {
       switch self {
       case .heading(let title), .tab(_, let title): title
-      case .newTab: "New Tab"
-      case .moveLeft: "Move Left"
-      case .moveRight: "Move Right"
-      case .separateTabs: "Separate Tabs"
-      case .closeThisTab: "Close This Tab"
+      case .newTab:
+        String(
+          localized: "New Tab", bundle: #bundle,
+          comment: "Item of the menu that splits a tab: opens a new tab beside it.")
+      case .moveLeft:
+        String(
+          localized: "Move Left", bundle: #bundle,
+          comment: "Item of a split pane's menu. Moves the pane one place to the left.")
+      case .moveRight:
+        String(
+          localized: "Move Right", bundle: #bundle,
+          comment: "Item of a split pane's menu. Moves the pane one place to the right.")
+      case .separateTabs:
+        String(
+          localized: "Separate Tabs", bundle: #bundle,
+          comment: "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs.")
+      case .closeThisTab:
+        String(
+          localized: "Close This Tab", bundle: #bundle, comment: "Item of a split pane's menu. Closes that pane's tab.")
       case .separator: ""
       }
     }
   }
 
-  static let splitWithTabTitle = "Split with Tab"
+  static let splitWithTabTitle = String(
+    localized: "Split with Tab", bundle: #bundle,
+    comment: "Menu item of a tab, in the sidebar and the Tabs menu. Shows it side by side with another tab.")
 
   /// The Today tabs a split can be made with, in the sidebar's order: every
   /// Today row but `tabID` and the tabs already in a split.
@@ -151,7 +167,7 @@ enum SplitLogic {
   // MARK: Dragging a tab onto the page (D8)
 
   /// Where a dragged tab lands on the page.
-  enum DropZone: Equatable {
+  enum DropZone: Hashable {
     /// A split with the shown page, the dragged tab on this side.
     case half(SplitSide)
     /// In place of this pane's tab, while the page is split.
@@ -160,13 +176,17 @@ enum SplitLogic {
 
   /// The drop zone under `point` in a page area: the half under it, or,
   /// while split, the pane under it, the gap counting as the nearer pane.
-  static func dropZone(at point: CGPoint, in area: CGRect, split: ShownSplit?) -> DropZone? {
+  /// `dividerMidX`, the divider's centre where it is now, says where the
+  /// panes meet; the split's ratio does without it.
+  static func dropZone(
+    at point: CGPoint, in area: CGRect, split: ShownSplit?, dividerMidX: CGFloat? = nil
+  ) -> DropZone? {
     guard area.contains(point) else { return nil }
     guard let split else {
       return .half(point.x < area.midX ? .leading : .trailing)
     }
-    let divider = dividerFrame(in: area, ratio: split.ratio)
-    return .pane(point.x < divider.midX ? 0 : 1)
+    let divider = dividerMidX ?? dividerFrame(in: area, ratio: split.ratio).midX
+    return .pane(point.x < divider ? 0 : 1)
   }
 
   /// Whether a dragged item makes a drop zone over the page: a tab or pin
@@ -187,13 +207,6 @@ enum SplitLogic {
   /// How long the page takes to slide aside, ease-out, as in Arc.
   static let slideDuration: TimeInterval = 0.2
 
-  /// Where the page's card goes while a tab is dragged over the half
-  /// `side`: the other half.
-  static func slidFrame(in area: CGRect, dropSide side: SplitSide) -> CGRect {
-    let panes = paneFrames(in: area, ratio: 0.5)
-    return side == .leading ? panes[1] : panes[0]
-  }
-
   // MARK: The link status (D13a)
 
   /// What the link status reads for a link `url`, with `modifiers` held:
@@ -204,19 +217,20 @@ enum SplitLogic {
   ) -> String {
     let flags = modifiers.intersection([.option, .shift, .command, .control])
     guard !inPeek else { return url }
-    if flags == .option { return "Open \(url) in Split View" }
-    if flags == .shift && opensPeekOnShiftClick { return "Open \(url) in Peek" }
+    if flags == .option {
+      return String(
+        localized: "Open \(url) in Split View", bundle: #bundle,
+        comment: "Status at the page's bottom while Option is held over a link. The placeholder is the link's address.")
+    }
+    if flags == .shift && opensPeekOnShiftClick {
+      return String(
+        localized: "Open \(url) in Peek", bundle: #bundle,
+        comment: """
+          Status at the page's bottom while Shift is held over a link. Peek is a window over the page that \
+          previews the link. The placeholder is the link's address.
+          """)
+    }
     return url
-  }
-
-  // MARK: The command bar's place (D13b)
-
-  /// The command bar's horizontal place: centred on `pane` while split, or
-  /// on the window, and kept inside `bounds`, the window's content.
-  static func commandBarMinX(width: CGFloat, pane: CGRect?, bounds: CGRect) -> CGFloat {
-    let centre = pane?.midX ?? bounds.midX
-    let x = centre - width / 2
-    return min(max(x, bounds.minX), max(bounds.minX, bounds.maxX - width))
   }
 }
 
@@ -239,5 +253,5 @@ protocol SplitActions: AnyObject {
   func focusPane(_ tabID: TabID)
   /// A tab menu's Split with Tab › items for a Today tab, or a pin
   /// (add-split-view D9).
-  func splitWithTabItems(tab: TabID?, pin: PinID?) -> [RowClickCatcher.Item]
+  func splitWithTabItems(tab: TabID?, pin: PinID?) -> [MenuBuilder.Entry]
 }

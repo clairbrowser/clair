@@ -1,13 +1,26 @@
-# The merge gate, for every push and pull request: script tests, shell script
-# lint, workflow lint, the native layer's build and unit tests, and the engine
-# check (change 1 design D12). The engine is built only on the owner's Mac, by
-# engine.yml, which re-runs the engine check once it publishes an engine.
+# The merge gate, for every pull request and merge group in main's merge
+# queue: script tests, lint, the native layer's build and unit tests, the
+# engine check, and, in the merge queue only, the quality checks (change 1
+# design D12; run-quality-in-merge-queue). The engine is built only on the
+# author's Mac, by engine.yml, which re-runs the engine check once it publishes
+# an engine.
+#
+# A documentation-only change (.github/scripts/merge-gate/docs-only.sh) runs no macOS job: the
+# lint job, on Linux, still validates its OpenSpec files and Changie fragments.
+# The Merge gate job passes only when every other job passed or was skipped for
+# that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
+# needs to require.
+#
+# A push to main runs no gate. A commit that came through the merge queue
+# already passed it as its merge group. One pushed past main's ruleset never
+# did: the release commit, pushed with the release deploy key (marked
+# [skip ci], so no push run checked it before either), or an admin's merge
+# that bypasses the queue.
 name: CI
 
 on:
-  push:
-    branches: ["main"]
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
@@ -21,32 +34,92 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scripts:
-    name: Script tests and lint
-    runs-on: xcode-27
+  changes:
+    # Whether the change is documentation-only. Each macOS job runs unless this
+    # job says it is, so a failure here runs them, and fails the Merge gate.
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Look for changes outside the documentation
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          # What the change adds to its base: for a pull request, since it
+          # left its base branch; for a merge group, on top of main.
+          case "$EVENT" in
+            pull_request) range="$PR_BASE...$PR_HEAD" ;;
+            merge_group) range="$GROUP_BASE..$GROUP_HEAD" ;;
+            *) echo "::error::Unexpected event $EVENT"; exit 1 ;;
+          esac
+          docs_only=false
+          if [[ "$range" =~ ^[0-9a-f]{40}\.\.\.?[0-9a-f]{40}$ && "$range" != 0000000000000000000000000000000000000000* ]]; then
+            # Without renames, so moving code into docs/ lists the code path.
+            git diff --name-only --no-renames "$range" >"$RUNNER_TEMP/changed.txt"
+            echo "::group::Changed files"
+            cat "$RUNNER_TEMP/changed.txt"
+            echo "::endgroup::"
+            if ./.github/scripts/merge-gate/docs-only.sh <"$RUNNER_TEMP/changed.txt"; then
+              docs_only=true
+            fi
+          else
+            echo "No range to compare ($range), so every job runs."
+          fi
+          echo "Documentation-only: $docs_only"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+  lint:
+    # Everything in the gate that doesn't need a Mac.
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Select Xcode
-        run: ./.github/scripts/select-xcode.sh
-
-      - name: Install tools
-        run: brew install cmark-gfm shellcheck actionlint librsvg
-
-      # scripts/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.10
-      # or later (scripts/fetch-dmgbuild.sh).
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
+      # Pinned, with their checksums, so a new release can't change what the
+      # gate reports. actionlint runs the shellcheck it finds on PATH over each
+      # workflow's run steps.
+      - name: Install shellcheck and actionlint
+        env:
+          SHELLCHECK_VERSION: v0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_VERSION/shellcheck-$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf shellcheck.tar.xz
+          mv "shellcheck-$SHELLCHECK_VERSION/shellcheck" "$bin/"
+          curl -fsSLo actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz -C "$bin" actionlint
+          echo "$bin" >> "$GITHUB_PATH"
 
       - name: Install Changie
-        uses: miniscruff/changie-action@v3
+        uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
         with:
-          version: v1.26.0
+          version: v1.27.0
 
       # Every fragment must parse and have a known kind, or the release would
       # fail at its first step.
@@ -59,53 +132,105 @@ jobs:
             echo "No unreleased changes"
           fi
 
-      - name: Install the DMG artwork tools
-        run: python3 -m pip install --disable-pip-version-check -r resources/dmg/artwork-requirements.txt
-
-      - name: Run script tests
-        env:
-          REQUIRE_ARTWORK_TOOLS: "1"
-        run: |
-          failures=0
-          for test in scripts/*.test.sh engine/steps/*.test.sh; do
-            echo "==> $test"
-            "$test" || failures=$((failures + 1))
-          done
-          exit "$failures"
-
       - name: Lint shell scripts
-        run: shellcheck -S warning build.sh package.sh scripts/*.sh engine/steps/*.sh tests/runtime/*.sh tests/probe/*.sh tests/probe/tools/*.sh .github/scripts/*.sh
+        run: |
+          shellcheck --version
+          shellcheck -S warning build.sh package.sh scripts/*.sh scripts/*/*.sh engine/steps/*.sh tests/runtime/*.sh tests/probe/*.sh tests/probe/tools/*.sh \
+            .github/scripts/*.sh .github/scripts/*/*.sh .claude/skills/clair-review/*.sh
 
       - name: Lint workflows
-        run: actionlint
+        run: |
+          actionlint --version
+          actionlint
 
       # Specs and active changes must parse, with warnings counted as errors.
       - name: Validate the OpenSpec specs and changes
         env:
           OPENSPEC_TELEMETRY: "0"
           DO_NOT_TRACK: "1"
-        run: npx --yes @fission-ai/openspec@2.1.1 validate --all --strict --no-interactive
+        run: npx --yes @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
 
       - name: Check the appcast is well-formed
-        run: xmllint --noout .sparkle/appcast.xml
+        run: |
+          command -v xmllint >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils; }
+          xmllint --noout .sparkle/appcast.xml
 
-  # engine-update.yml and engine-update-status.yml run their scripts on
-  # ubuntu-latest, with GNU tools and mawk, so their tests run there too. Not a
-  # required check (automate-engine-updates D1).
-  engine-update-scripts:
-    name: Engine update script tests (Linux)
+  scripts:
+    name: Script tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: ./.github/scripts/runner/select-xcode.sh
+
+      - name: Install tools
+        run: brew install cmark-gfm librsvg
+
+      # scripts/package/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.11
+      # or later (scripts/package/fetch-dmgbuild.sh).
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      # scripts/release/release-preflight.test.sh batches real fragments.
+      - name: Install Changie
+        uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
+        with:
+          version: v1.27.0
+
+      - name: Install the DMG artwork tools
+        run: python3 -m pip install --disable-pip-version-check -r resources/dmg/artwork-requirements.txt
+
+      # Three at a time, the slowest first, each printed whole when it
+      # finishes (.github/scripts/merge-gate/run-tests.sh). No two of them share a fixed path,
+      # port, keychain item or mounted disk image. The two tests that run
+      # actool run alone afterwards, as they used to run after package.test.sh:
+      # Xcode's tools can start CoreSimulator, whose disk image service has
+      # unmounted DMGs under dmgbuild (see package.sh). The engine update
+      # and translation sync scripts' tests run in the Linux script tests job,
+      # where those scripts run.
+      - name: Run script tests
+        env:
+          REQUIRE_ARTWORK_TOOLS: "1"
+        run: |
+          ./.github/scripts/merge-gate/run-tests.sh --jobs 3 --timeout 600 \
+            --skip scripts/engine/engine-update.test.sh --skip .github/scripts/engine-update-status.test.sh \
+            --skip .github/scripts/crowdin/translation-pr.test.sh \
+            --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
+            scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
+            scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
+            .claude/skills/clair-review/*.test.sh engine/steps/*.test.sh tests/probe/*.test.sh
+
+  # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
+  # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
+  # there, as do those of the scripts that Linux jobs of this workflow,
+  # quality.yml and engine.yml run, the Merge gate's own among them. It runs
+  # on every event, even for a documentation-only change.
+  linux-scripts:
+    name: Linux script tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Run the tests
         run: |
           failures=0
-          for test in scripts/engine-update.test.sh scripts/engine-update-status.test.sh; do
+          for test in scripts/engine/engine-update.test.sh .github/scripts/engine-update-status.test.sh \
+            .github/scripts/merge-gate/docs-only.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
+            .github/scripts/quality/find-quality-pass.test.sh scripts/engine/engine-published.test.sh \
+            .github/scripts/crowdin/translation-pr.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done
@@ -113,16 +238,24 @@ jobs:
 
   native:
     name: Native layer build and tests
-    runs-on: xcode-27
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 20
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Select Xcode
-        run: ./.github/scripts/select-xcode.sh
+        run: ./.github/scripts/runner/select-xcode.sh
+
+      # GetMac's Macs start each job with the display asleep, and AppKit then
+      # finishes no animation, such as a popover's close (ADR 003). The
+      # runner stops caffeinate when the job ends.
+      - name: Keep the display awake
+        run: caffeinate -d -u -t 1800 >/dev/null 2>&1 &
 
       - name: Check the project is in Xcode's JSON format
         run: |
@@ -139,7 +272,13 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO build test
 
-      # Only quality.yml runs the suite, after a merge. This keeps it compiling.
+      # Every lookup names ClairUI's bundle, no control takes a plain literal,
+      # and the catalog lists exactly the strings the build extracted, each
+      # with a comment (add-localization-support D12).
+      - name: Check the native layer's text is translatable
+        run: scripts/check-localization.sh --derived-data "$RUNNER_TEMP/DerivedData"
+
+      # Only quality.yml runs the suite. This keeps it compiling.
       - name: Build the runtime suite
         run: |
           xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
@@ -160,7 +299,6 @@ jobs:
 
   engine-key:
     name: Engine key
-    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -169,24 +307,44 @@ jobs:
       published: ${{ steps.engine.outputs.published }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The engine is built from the branch head, not the merge commit.
-          ref: ${{ github.event.pull_request.head.sha }}
+          # A pull request's engine is built from its branch head, not the
+          # merge commit. A merge group's own commit is what will land, and
+          # what its quality checks package.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      # The lookup script from this workflow's own commit: a pull request's
+      # branch can predate it.
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-scripts
+          sparse-checkout: scripts/engine/engine-published.sh
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Compare with the base
         id: key
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           # Each commit's key comes from its own engine-key.sh, as engine.yml
-          # would compute it on that commit.
+          # would compute it on that commit. A commit from before the scripts
+          # were grouped has it in scripts/ itself.
+          engine_key() {
+            local dir="$1" script
+            shift
+            script="$dir/scripts/engine/engine-key.sh"
+            [[ -f "$script" ]] || script="$dir/scripts/engine-key.sh"
+            "$script" "$@" "$dir"
+          }
           base="$RUNNER_TEMP/base"
           git worktree add --detach --quiet "$base" "$BASE_SHA"
-          key="$(./scripts/engine-key.sh)"
-          base_key="$("$base/scripts/engine-key.sh" "$base")"
+          key="$(engine_key "$PWD")"
+          base_key="$(engine_key "$base")"
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "Engine key: $key (base: $base_key)"
           if [[ "$key" == "$base_key" ]]; then
@@ -194,7 +352,7 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "::group::Changed engine inputs"
-            diff <("$base/scripts/engine-key.sh" --manifest "$base") <(./scripts/engine-key.sh --manifest) || true
+            diff <(engine_key "$base" --manifest) <(engine_key "$PWD" --manifest) || true
             echo "::endgroup::"
           fi
 
@@ -207,8 +365,7 @@ jobs:
           KEY: ${{ steps.key.outputs.key }}
         run: |
           # If the lookup fails, the patch check runs as usual.
-          draft="$(gh release view "chromium-engine-$KEY" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
+          if ci-scripts/scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "chromium-engine-$KEY is published in $ENGINE_REPO, so the patch check isn't needed."
           else
@@ -219,43 +376,53 @@ jobs:
     # Fetches the Chromium source and applies every patch and the overlay, so a
     # patch that no longer applies fails here, named in the log. It compiles no
     # Chromium. Skipped when this key's engine is already published: engine.yml
-    # applied the same inputs to build it.
+    # applied the same inputs to build it. Not in the merge queue: a merge
+    # group can't land without its engine, so the engine check alone decides.
     name: Patch check
     needs: engine-key
-    if: ${{ needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
-    runs-on: xcode-27
-    timeout-minutes: 120
+    if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    # Keep .github/scripts/engine-update-status.sh's default the same.
+    timeout-minutes: 60
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           submodules: true
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
       - name: Prepare runner
-        run: ./.github/scripts/prepare-runner.sh
+        run: ./.github/scripts/runner/prepare-runner.sh
 
       - name: Fetch and patch (patch-only mode)
         run: ./build.sh fetch prepare
 
   engine-check:
-    # The required check. A pull request that changes the engine key passes
-    # only once chromium-engine-<key> is published and its patch check, if it
-    # ran, passed.
+    # A pull request or merge group that changes the engine key passes only
+    # once chromium-engine-<key> is published and its patch check, if it ran,
+    # passed. In the merge queue the key is the merge group's: two pull
+    # requests that each change the engine can need an engine neither built.
     # engine.yml re-runs this job, and only this job, after publishing, so it
     # finds the job by its name and the key in its annotation.
     name: Engine check
     needs: [engine-key, patch-check]
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/engine/engine-published.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Check the engine
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,6 +431,7 @@ jobs:
           PATCH_RESULT: ${{ needs.patch-check.result }}
           KEY: ${{ needs.engine-key.outputs.key }}
           CHANGED: ${{ needs.engine-key.outputs.changed }}
+          EVENT: ${{ github.event_name }}
           BRANCH: ${{ github.head_ref }}
           FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
@@ -283,15 +451,78 @@ jobs:
             echo "::error::The patch check did not pass ($PATCH_RESULT); see its log."
             exit 1
           fi
-          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" == false ]]; then
+          if ./scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$KEY"; then
             echo "$tag is published in $ENGINE_REPO."
             exit 0
+          fi
+          if [[ "$EVENT" == merge_group ]]; then
+            echo "::error::$tag is not published in $ENGINE_REPO. This merge group changes the engine, so it can't merge until the author builds it: merge main into the pull request's branch, then run gh workflow run engine.yml -f ref=<that branch>, and queue the pull request again."
+            exit 1
           fi
           if [[ "$FORK" == true ]]; then
             how="push this pull request's commits to a branch of $GH_REPO, then run: gh workflow run engine.yml -f ref=<that branch>"
           else
             how="gh workflow run engine.yml -f ref=$BRANCH"
           fi
-          echo "::error::$tag is not published in $ENGINE_REPO. This pull request changes the engine, so it can't merge until the owner builds it: $how"
+          echo "::error::$tag is not published in $ENGINE_REPO. This pull request changes the engine, so it can't merge until the author builds it: $how"
           exit 1
+
+  quality:
+    # The quality checks, in the merge queue only: the merge group's commit is
+    # what lands on main, so a pass here covers that commit, and the run for
+    # the push to main finds it (.github/scripts/quality/find-quality-pass.sh). Its own lookup
+    # skips the suite when a passed run already covers the commit, as for a
+    # documentation-only merge group. It needs the engine check, because it
+    # packages the engine that check found, and it waits for the two macOS
+    # jobs: with their two runners and its three, a merge group would hold all
+    # five of the organization's hosted macOS runners, and one that fails those
+    # jobs should run no suite. It names a status function so that it still
+    # runs when they are skipped, as for a documentation-only merge group, so
+    # it checks each result itself.
+    name: Quality
+    needs: [engine-check, scripts, native]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'merge_group' &&
+          needs.engine-check.result == 'success' &&
+          contains(fromJSON('["success", "skipped"]'), needs.scripts.result) &&
+          contains(fromJSON('["success", "skipped"]'), needs.native.result) }}
+    uses: ./.github/workflows/quality.yml
+    # What quality.yml's jobs ask for. It reports to no issue from here.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
+  gate:
+    # The one check main's ruleset needs to require. It runs whatever the other
+    # jobs' results, and fails unless each passed, or was skipped where that is
+    # intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
+    # as passed, so no job may pass the gate by being skipped after a failure.
+    name: Merge gate
+    needs: [changes, lint, scripts, linux-scripts, native, engine-check, quality]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts/merge-gate/merge-gate.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check every job's result
+        env:
+          EVENT: ${{ github.event_name }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHANGES: ${{ needs.changes.result }}
+          LINT: ${{ needs.lint.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
+          LINUX_SCRIPTS: ${{ needs.linux-scripts.result }}
+          NATIVE: ${{ needs.native.result }}
+          ENGINE_CHECK: ${{ needs.engine-check.result }}
+          QUALITY: ${{ needs.quality.result }}
+        run: |
+          ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" \
+            changes="$CHANGES" lint="$LINT" scripts="$SCRIPTS" linux-scripts="$LINUX_SCRIPTS" \
+            native="$NATIVE" engine-check="$ENGINE_CHECK" quality="$QUALITY"

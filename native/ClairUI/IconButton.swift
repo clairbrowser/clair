@@ -2,166 +2,402 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
-import SwiftUI
+import AppKit
 
-/// The sizes of the sidebar's icon buttons, as measured in Arc.
-enum IconButtonSize {
-  /// The top row's buttons and the downloads button.
-  static let regular: CGFloat = 32
-  /// The compact top row and the URL field's buttons.
-  static let small: CGFloat = 28
-  /// The tab row's speaker and close buttons.
-  static let tab: CGFloat = 26
-  /// The page toolbar's buttons' height, at `regular`'s width: Arc's toolbar
-  /// buttons and their hover highlight are 32 × 24 (add-page-toolbar).
-  static let toolbarHeight: CGFloat = 24
-  /// The page toolbar's glyphs, smaller than the sidebar's 16: Arc's toolbar
-  /// toggle, back, forward and reload ink match SF Symbols at 14 pt, and its
-  /// link icon at 12 (add-page-toolbar arc-reference, measured 2026-11-22).
-  static let toolbarGlyph: CGFloat = 14
-  static let toolbarLinkGlyph: CGFloat = 12
-  /// Arc's toolbar extension icons are 16 × 16, and its site-controls glyph's
-  /// ink is SF Symbols' at 18 pt (regular).
-  static let toolbarExtensionGlyph: CGFloat = 16
-  static let toolbarSiteControlsGlyph: CGFloat = 18
-  /// The permission indicators' red glyphs.
-  static let toolbarIndicatorGlyph: CGFloat = 12
-}
-
-/// The hover background every sidebar icon button draws: a rounded fill that
-/// fades in under the pointer (design D18), and none while disabled. A `Menu`
-/// label uses it directly, since a menu can't be an `IconButton`.
-struct IconButtonChrome: ViewModifier {
-  var size: CGFloat
-  /// The height, when it isn't `size`: the page toolbar's are shorter.
-  var height: CGFloat?
-  var cornerRadius: CGFloat = 6
-
-  @State private var isHovered = false
-  @Environment(\.isEnabled) private var isEnabled
-
-  func body(content: Content) -> some View {
-    content
-      .frame(width: size, height: height ?? size)
-      .background(Color.primary.opacity(isHovered && isEnabled ? 0.08 : 0), in: .rect(cornerRadius: cornerRadius))
-      .animation(sidebarHoverFade, value: isHovered)
-      .contentShape(Rectangle())
-      .onHover { isHovered = $0 }
+/// An icon button in Clair's style, as in Arc, on `NSButton`
+/// (adopt-idiomatic-appkit-window D8): borderless and image only, with a
+/// rounded fill that fades in under the pointer, Clair's tooltip, and a grey
+/// glyph that dims while disabled or while the window isn't key (`sidebar`,
+/// "Icon controls"). `NSButton` gives it the press, the action, the disabled
+/// state, the keyboard and what VoiceOver reads; its intrinsic size is the
+/// button's, which is Clair's design (`Metrics.IconButton`), not the glyph's.
+///
+/// With `makeMenu`, it's a pull-down: the menu opens on the press, under the
+/// button, and VoiceOver reads it as a menu button.
+class IconButton: NSButton {
+  /// What the button shows, in its middle.
+  enum Glyph: Equatable {
+    case symbol(String, size: CGFloat, weight: NSFont.Weight)
+    /// A view that draws itself and takes no events, pinned to the
+    /// button's edges. One that's a `TintedGlyph` is told the button's grey.
+    case view(NSView)
   }
-}
 
-/// A square button in the sidebar's style, as in Arc: a grey glyph, a hover
-/// background, Clair's tooltip, and dimmed while disabled or while the window
-/// isn't key.
-struct IconButton<Label: View>: View {
-  let help: String
-  var shortcut: [String]
-  var isEnabled: Bool
-  var size: CGFloat
-  var height: CGFloat?
-  var cornerRadius: CGFloat
-  /// Whether the glyph dims while the window isn't key. The tab row's buttons
-  /// don't: the row has its own inactive styling.
-  var dimsWhenInactive: Bool
+  var glyph: Glyph {
+    didSet { if glyph != oldValue { updateGlyph(from: oldValue) } }
+  }
+  /// The button's size, which its hover fill takes.
+  var buttonSize: NSSize {
+    didSet { if buttonSize != oldValue { invalidateIntrinsicContentSize() } }
+  }
+  var cornerRadius: CGFloat = Metrics.IconButton.cornerRadius {
+    didSet { layer?.cornerRadius = cornerRadius }
+  }
+  /// Whether the glyph dims while the window isn't key.
+  var dimsWhenInactive = true {
+    didSet { if dimsWhenInactive != oldValue { updateLook() } }
+  }
+  /// Whether a fill fades in under the pointer.
+  var hasHoverBackground = true {
+    didSet { if hasHoverBackground != oldValue { updateFill(animated: false) } }
+  }
+  /// Whether the whole button dims while pressed.
+  var dimsWhenPressed = true {
+    didSet { if dimsWhenPressed != oldValue { updateLook() } }
+  }
+  /// Whether the window is key, as its owner reads it from the model.
+  var isWindowKey = true {
+    didSet { if isWindowKey != oldValue { updateLook() } }
+  }
   /// A fixed colour in place of the dimming greys.
-  var foreground: Color?
-  let action: () -> Void
-  let label: Label
-
-  @Environment(\.isWindowKey) private var isWindowKey
-
-  init(
-    help: String, shortcut: [String] = [], isEnabled: Bool = true, size: CGFloat = IconButtonSize.regular,
-    height: CGFloat? = nil, cornerRadius: CGFloat = 6, dimsWhenInactive: Bool = true, foreground: Color? = nil,
-    action: @escaping () -> Void, @ViewBuilder label: () -> Label
-  ) {
-    self.help = help
-    self.shortcut = shortcut
-    self.isEnabled = isEnabled
-    self.size = size
-    self.height = height
-    self.cornerRadius = cornerRadius
-    self.dimsWhenInactive = dimsWhenInactive
-    self.foreground = foreground
-    self.action = action
-    self.label = label()
+  var foreground: NSColor? {
+    didSet { if foreground != oldValue { updateLook() } }
   }
-
-  var body: some View {
-    Button(action: action) {
-      label.modifier(IconButtonChrome(size: size, height: height, cornerRadius: cornerRadius))
-    }
-    .buttonStyle(.plain)
-    .foregroundStyle(style)
-    .disabled(!isEnabled)
-    .tooltip(help, shortcut: shortcut)
-    .accessibilityLabel(help)
+  /// The tooltip, and what VoiceOver reads unless `accessibilityText` says
+  /// otherwise.
+  var help = "" {
+    didSet { if help != oldValue { updateTooltip() } }
   }
-
-  private var style: AnyShapeStyle {
-    if let foreground { return AnyShapeStyle(foreground) }
-    return IconButtonStyle.grey(isEnabled: isEnabled, isWindowKey: isWindowKey, dimsWhenInactive: dimsWhenInactive)
+  var shortcut: [String] = [] {
+    didSet { if shortcut != oldValue { updateTooltip() } }
   }
-}
-
-/// The icon controls' grey, shared by buttons and menus: secondary, or
-/// tertiary while disabled or while the window isn't key.
-enum IconButtonStyle {
-  static func grey(isEnabled: Bool = true, isWindowKey: Bool, dimsWhenInactive: Bool = true) -> AnyShapeStyle {
-    isEnabled && (isWindowKey || !dimsWhenInactive) ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary)
+  /// Whether `help` shows as a tooltip under the pointer.
+  var showsTooltip = true {
+    didSet { if showsTooltip != oldValue { updateTooltip() } }
   }
-}
+  /// What VoiceOver reads, where it isn't the tooltip.
+  var accessibilityText: String?
+  /// What a click does.
+  var onClick: () -> Void = {}
+  /// Builds the menu, as it opens, for a pull-down.
+  var makeMenu: (() -> NSMenu?)?
+  /// Whether clicks pass through the button to what's behind it, while it
+  /// looks as it does.
+  var ignoresClicks = false
 
-/// A pull-down menu in the icon buttons' style: the same hover background,
-/// grey and dimming, with a native menu under it.
-struct IconMenu<Content: View, Label: View>: View {
-  let help: String
-  var size: CGFloat = IconButtonSize.regular
-  var cornerRadius: CGFloat = 6
-  @ViewBuilder let content: () -> Content
-  @ViewBuilder let label: () -> Label
+  /// How much of a disabled button, and of a pressed one, shows.
+  static let disabledOpacity: CGFloat = 0.5
+  static let pressedOpacity: CGFloat = 0.75
+  /// The hover fill's share of the label colour.
+  static let hoverOpacity: CGFloat = 0.08
+  /// How fast it fades.
+  static let hoverFade: CFTimeInterval = 0.15
+  /// The gap between a pull-down and its menu, and the menu's own room
+  /// around its items.
+  static let menuGap: CGFloat = 3
+  static let menuPadding: CGFloat = 5
 
-  @Environment(\.isWindowKey) private var isWindowKey
+  private(set) lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.hoverChanged($0) }
 
-  var body: some View {
-    Menu {
-      content()
-    } label: {
-      label().modifier(IconButtonChrome(size: size, cornerRadius: cornerRadius))
-    }
-    .menuStyle(.button)
-    .buttonStyle(.plain)
-    .menuIndicator(.hidden)
-    .fixedSize()
-    .foregroundStyle(IconButtonStyle.grey(isWindowKey: isWindowKey))
-    .tooltip(help)
-    .accessibilityLabel(help)
-  }
-}
-
-/// An SF Symbol at an icon button's glyph size.
-struct SymbolGlyph: View {
-  let systemImage: String
-  var size: CGFloat = 16
-  var weight: Font.Weight = .medium
-
-  var body: some View {
-    Image(systemName: systemImage).font(.system(size: size, weight: weight))
-  }
-}
-
-extension IconButton where Label == SymbolGlyph {
-  init(
-    systemImage: String, help: String, shortcut: [String] = [], isEnabled: Bool = true,
-    size: CGFloat = IconButtonSize.regular, height: CGFloat? = nil, cornerRadius: CGFloat = 6,
-    glyphSize: CGFloat = 16, glyphWeight: Font.Weight = .medium, dimsWhenInactive: Bool = true,
-    foreground: Color? = nil, action: @escaping () -> Void
-  ) {
-    self.init(
-      help: help, shortcut: shortcut, isEnabled: isEnabled, size: size, height: height, cornerRadius: cornerRadius,
-      dimsWhenInactive: dimsWhenInactive, foreground: foreground, action: action
-    ) {
-      SymbolGlyph(systemImage: systemImage, size: glyphSize, weight: glyphWeight)
+  /// Whether the button is drawn pressed: while the press that began on it
+  /// is over it, or its menu is open.
+  private(set) var isPressed = false {
+    didSet {
+      guard isPressed != oldValue else { return }
+      updateLook()
+      pressChanged()
     }
   }
+
+  /// Called as the button is drawn pressed or not, for a subclass that dims
+  /// its parts on their own (`dimsWhenPressed` false).
+  func pressChanged() {}
+
+  init(glyph: Glyph, size: NSSize) {
+    self.glyph = glyph
+    buttonSize = size
+    super.init(frame: NSRect(origin: .zero, size: size))
+    title = ""
+    isBordered = false
+    bezelStyle = .regularSquare
+    imagePosition = .imageOnly
+    imageScaling = .scaleNone
+    setButtonType(.momentaryChange)
+    if let cell = cell as? NSButtonCell {
+      // The button dims as a whole while pressed or disabled, below.
+      cell.highlightsBy = []
+      cell.imageDimsWhenDisabled = false
+    }
+    target = self
+    action = #selector(clicked)
+    wantsLayer = true
+    layer?.cornerRadius = cornerRadius
+    layer?.cornerCurve = .continuous
+    translatesAutoresizingMaskIntoConstraints = false
+    addSubview(dragAreaMarker)
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
+    updateGlyph(from: nil)
+    updateLook()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override class var cellClass: AnyClass? {
+    get { Cell.self }
+    set {}
+  }
+
+  /// Tells the button when its cell is drawn pressed, which is while the
+  /// press that began on it is over it.
+  private final class Cell: NSButtonCell {
+    override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
+      super.highlight(flag, withFrame: cellFrame, in: controlView)
+      (controlView as? IconButton)?.isPressed = flag
+    }
+  }
+
+  @objc private func clicked() {
+    onClick()
+  }
+
+  // MARK: Look
+
+  override var intrinsicContentSize: NSSize { buttonSize }
+  /// The button's frame is its alignment rectangle: it has no bezel.
+  override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  override var isEnabled: Bool {
+    didSet {
+      guard isEnabled != oldValue else { return }
+      if !isEnabled { isPressed = false }
+      updateLook()
+      refreshWindowDragArea()
+    }
+  }
+
+  /// Makes AppKit work out again which parts of the title bar move the
+  /// window. An enabled button blocks a window drag and a disabled one
+  /// doesn't, but AppKit keeps the area it last worked out until a view in
+  /// the window is hidden or shown, so a button enabled after its window
+  /// showed, such as back once a page loads, still let the press drag the
+  /// window. Hiding and showing an empty view, in the same turn, draws
+  /// nothing.
+  private func refreshWindowDragArea() {
+    guard window != nil else { return }
+    dragAreaMarker.isHidden = true
+    dragAreaMarker.isHidden = false
+  }
+
+  /// An empty view, for `refreshWindowDragArea`.
+  private let dragAreaMarker = NSView(frame: .zero)
+
+  /// The glyph's grey, dimmed while disabled or in a window that isn't key.
+  private var grey: NSColor {
+    isEnabled && (isWindowKey || !dimsWhenInactive) ? .secondaryLabelColor : .tertiaryLabelColor
+  }
+
+  /// The glyph's colour: `foreground`, or the grey.
+  var glyphColor: NSColor { foreground ?? grey }
+
+  private func updateGlyph(from old: Glyph?) {
+    if case .view(let view)? = old { view.removeFromSuperview() }
+    switch glyph {
+    case .symbol(let name, let size, let weight):
+      image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
+    case .view(let view):
+      image = nil
+      addSubview(constrained: view)
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+        view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
+    }
+    updateLook()
+  }
+
+  private func updateLook() {
+    alphaValue = (isEnabled ? 1 : Self.disabledOpacity) * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
+    contentTintColor = glyphColor
+    if case .view(let view as TintedGlyph) = glyph { view.tint = glyphColor }
+    updateFill(animated: false)
+  }
+
+  /// The hover fill is the layer's background, under what the button draws.
+  private func updateFill(animated: Bool) {
+    guard let layer else { return }
+    var color: CGColor?
+    if hover.isHovered && isEnabled && hasHoverBackground {
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        color = NSColor.labelColor.withAlphaComponent(Self.hoverOpacity).cgColor
+      }
+    } else {
+      // The same colour at alpha 0, so the fade doesn't pass through grey.
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        color = NSColor.labelColor.withAlphaComponent(0).cgColor
+      }
+    }
+    guard layer.backgroundColor != color else { return }
+    if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      let fade = CABasicAnimation(keyPath: "backgroundColor")
+      fade.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+      fade.toValue = color
+      fade.duration = Self.hoverFade
+      fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      layer.add(fade, forKey: "hover")
+    }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.backgroundColor = color
+    CATransaction.commit()
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateFill(animated: false)
+  }
+
+  // MARK: Hover
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    hover.update()
+  }
+
+  /// The pointer came over the button or left it. A subclass that
+  /// overrides it calls `super`.
+  func hoverChanged(_ isHovered: Bool) {
+    updateFill(animated: true)
+    updateTooltip()
+  }
+
+  /// Whether the button put away the tooltip of a control under it.
+  private var holdsTooltipsBack = false
+
+  /// Clair's tooltip, never the system's (`sidebar`). A button with no
+  /// tooltip shows none from a control under it either, as a pane header's
+  /// button under Peek's Confirm, and gives it back as the pointer leaves:
+  /// owning the tooltip for a moment, then leaving, has the control under
+  /// the pointer show its own after its delay.
+  private func updateTooltip() {
+    let center = TooltipCenter.shared
+    let tooltip = showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil
+    if hover.isHovered, tooltip == nil {
+      center.pointer(isOver: false, self, tooltip: nil)
+      center.dismiss()
+      holdsTooltipsBack = true
+      return
+    }
+    if holdsTooltipsBack {
+      holdsTooltipsBack = false
+      center.pointer(isOver: true, self, tooltip: Tooltip(text: help), delay: .seconds(3600))
+      center.pointer(isOver: false, self, tooltip: nil)
+    }
+    center.pointer(isOver: hover.isHovered, self, tooltip: tooltip)
+  }
+
+  // MARK: Clicks
+
+  /// A disabled button takes no clicks: what's behind it does.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    isEnabled && !ignoresClicks && super.hitTest(point) != nil ? self : nil
+  }
+
+  /// A click acts in a window that isn't key too, so one click is enough
+  /// in a window in the background.
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  override func mouseDown(with event: NSEvent) {
+    guard makeMenu != nil else {
+      super.mouseDown(with: event)
+      return
+    }
+    openMenu()
+  }
+
+  /// Opens the menu under the button, or over it where the screen has no
+  /// room below, with its items lined up with the button's leading edge.
+  private func openMenu() {
+    guard let menu = makeMenu?(), let window else { return }
+    menu.update()
+    let below = isFlipped ? bounds.maxY + Self.menuGap + Self.menuPadding : -Self.menuGap - Self.menuPadding
+    let above =
+      isFlipped
+      ? -Self.menuGap + Self.menuPadding - menu.size.height : bounds.maxY + Self.menuGap - Self.menuPadding + menu.size.height
+    let bottom = window.convertPoint(toScreen: convert(NSPoint(x: 0, y: below), to: nil)).y - menu.size.height
+    let fits = bottom >= window.screen?.visibleFrame.minY ?? 0
+    isPressed = true
+    menu.popUp(positioning: nil, at: NSPoint(x: -Self.menuPadding, y: fits ? below : above), in: self)
+    isPressed = false
+    // The menu took the pointer's events.
+    hover.update()
+  }
+
+  // MARK: The keyboard
+
+  /// Full keyboard access reaches the button, and a click doesn't focus it.
+  override var acceptsFirstResponder: Bool {
+    isEnabled && NSApp.isFullKeyboardAccessEnabled && NSApp.currentEvent?.type != .leftMouseDown
+  }
+
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { bounds.fill() }
+
+  override func performClick(_ sender: Any?) {
+    guard makeMenu != nil else {
+      super.performClick(sender)
+      return
+    }
+    openMenu()
+  }
+
+  // MARK: Accessibility
+
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { makeMenu != nil ? .menuButton : .button }
+  /// A pull-down's name is its title; empty, rather than nil, keeps its
+  /// symbol's own description ("add") from standing in for a label.
+  override func accessibilityLabel() -> String? { makeMenu != nil ? "" : accessibilityText ?? help }
+  override func accessibilityTitle() -> String? { makeMenu != nil ? help : nil }
+  override func accessibilityChildren() -> [Any]? { [] }
+
+  /// The button itself, wherever on it, as VoiceOver and XCUITest ask what's
+  /// under a point, rather than its cell.
+  nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+
+  /// The button's own frame: a button's default is a point larger each side.
+  override func accessibilityFrame() -> NSRect {
+    window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
+  }
+
+  override func accessibilityPerformPress() -> Bool {
+    guard isEnabled else { return false }
+    guard makeMenu != nil else {
+      onClick()
+      return true
+    }
+    // After the accessibility call returns: the menu runs its own loop.
+    DispatchQueue.main.async { [weak self] in self?.openMenu() }
+    return true
+  }
+
+  override func accessibilityPerformShowMenu() -> Bool {
+    makeMenu != nil ? accessibilityPerformPress() : super.accessibilityPerformShowMenu()
+  }
+}
+
+/// A glyph view that takes its button's colour.
+@MainActor
+protocol TintedGlyph: NSView {
+  var tint: NSColor { get set }
 }

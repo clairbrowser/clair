@@ -13,8 +13,16 @@ enum LocationBarChoice: String, CaseIterable {
 
   var label: String {
     switch self {
-    case .toolbar: "Toolbar"
-    case .sidebar: "Sidebar"
+    case .toolbar:
+      String(
+        localized: "Toolbar", bundle: #bundle,
+        comment: """
+          The toolbar above the page: VoiceOver's name for it, and its choice in Settings › General › Location bar.
+          """)
+    case .sidebar:
+      String(
+        localized: "Sidebar", bundle: #bundle,
+        comment: "The sidebar of tabs: VoiceOver's name for it, and its choice in Settings › General › Location bar.")
     }
   }
 
@@ -72,7 +80,7 @@ struct LayoutThumbnail: View {
 
   private var drawing: some View {
     let sidebar = SidebarState.defaultWidth
-    let inset = WindowLayout.shownInset
+    let inset = Metrics.Window.shownInset
     let controls = WindowControlsMetrics.macOS27
     // The card runs off the drawing's right and bottom edges.
     let card = CGRect(x: sidebar, y: inset, width: Self.viewport.width, height: Self.viewport.height)
@@ -124,11 +132,11 @@ struct LayoutThumbnail: View {
   /// The top row's toggle, back, forward and reload, and the URL field, at
   /// the sidebar's own places.
   private func sidebarControls(width: CGFloat, controls: WindowControlsMetrics) -> some View {
-    let pitch = 32 + TopRow.gap
-    let reloadX = width - TopRow.trailing - 16
+    let pitch = 32 + TopRowView.gap
+    let reloadX = width - TopRowView.trailing - 16
     let y = controls.centreY
     return ZStack(alignment: .topLeading) {
-      glyph("sidebar.left", at: CGPoint(x: TopRow.hideSidebarX(width: width, controls: controls) + 16, y: y))
+      glyph("sidebar.left", at: CGPoint(x: TopRowView.hideSidebarX(width: width, controls: controls) + 16, y: y))
       glyph("arrow.left", at: CGPoint(x: reloadX - 2 * pitch, y: y))
       glyph("arrow.right", at: CGPoint(x: reloadX - pitch, y: y))
       glyph("arrow.clockwise", at: CGPoint(x: reloadX, y: y))
@@ -143,10 +151,15 @@ struct LayoutThumbnail: View {
     }
   }
 
+  /// The toolbar's height in the sketch, and where its toggle, back,
+  /// forward and reload are centred from the card's edge: Arc's.
+  static let toolbarHeight: CGFloat = 32
+  static let toolbarCentres: [CGFloat] = [21, 57.75, 94.75, 132]
+
   /// The page's card, with the toolbar across its top in that layout, its
   /// toggle, back, forward and reload at their slots.
   private func page(width: CGFloat, height: CGFloat, showsToolbar: Bool) -> some View {
-    let toolbar = ToolbarArrangement.height
+    let toolbar = Self.toolbarHeight
     let symbols = ["sidebar.left", "arrow.left", "arrow.right", "arrow.clockwise"]
     let contentTop = showsToolbar ? toolbar : 0
     return ZStack(alignment: .topLeading) {
@@ -154,7 +167,7 @@ struct LayoutThumbnail: View {
       if showsToolbar {
         Rectangle().fill(Color(nsColor: ToolbarFill.background)).frame(height: toolbar)
         Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1).offset(y: toolbar)
-        ForEach(Array(zip(symbols, ToolbarArrangement.leadingCentres)), id: \.0) { symbol, x in
+        ForEach(Array(zip(symbols, Self.toolbarCentres)), id: \.0) { symbol, x in
           glyph(symbol, at: CGPoint(x: x, y: toolbar / 2))
         }
       }
@@ -202,7 +215,9 @@ struct LocationBarPicker: View {
 
   static let spacing: CGFloat = 14
   /// What VoiceOver reads for the pair, and the runtime suite finds.
-  static let label = "Location bar"
+  static let label = String(
+    localized: "Location bar", bundle: #bundle,
+    comment: "Settings › General: the row that chooses where the browser controls show, in a toolbar or the sidebar.")
   static let identifier = "clair.locationBar"
 
   /// One choice as the row shows it.

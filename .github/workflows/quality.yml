@@ -1,16 +1,23 @@
 # The quality checks (change 1 design D12): packages the app from the commit's
 # prebuilt engine and runs the static checks and the runtime suite against it. The
 # suite runs in three parallel jobs of about the same length, split by test class
-# from a full run's timings; the last takes every class the others don't name, so
-# a new class always runs. A failure on main opens or updates a
-# quality-failure issue, and a later pass closes it. No release ships without
-# these passing.
+# from a full run's timings (.github/scripts/quality/runtime-test-group.sh); the last takes every
+# class the others don't name, so a new class always runs. A failure on main
+# opens or updates a quality-failure issue, and a later pass closes it. No
+# release ships without these passing.
 #
-# A push to main skips the suite when a passed run already covers it
-# (scripts/find-quality-pass.sh): a run on a commit with the same file tree, such
-# as the branch run before a squash merge of an up-to-date branch, or, for a
-# documentation-only push, a run that covers its parent. The run then counts as
-# a pass.
+# They run in main's merge queue, called by ci.yml for each merge group, so a
+# pull request merges only if they pass on the commit that lands
+# (run-quality-in-merge-queue). They also run on each push to main, and can be
+# started by hand on any branch; release.yml calls them when no passed run
+# covers its commit.
+#
+# A merge group or a push to main skips the suite when a passed run already
+# covers it (.github/scripts/quality/find-quality-pass.sh): a run on a commit with the same file
+# tree, such as the merge group's own run once it lands on main, or the branch
+# run before a squash merge of an up-to-date branch, or, for a
+# documentation-only change, a run that covers its parent. The run then counts
+# as a pass.
 name: Quality
 
 on:
@@ -33,6 +40,13 @@ on:
 permissions:
   contents: read
 
+# A newer run started by hand on a branch cancels the older one. Every other
+# run (on main, in the merge queue, or in a release) has a group of its own, so
+# nothing cancels it.
+concurrency:
+  group: quality-${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 env:
   # Where engines are published (engine.yml) and read.
   ENGINE_REPO: clairbrowser/engine
@@ -40,7 +54,7 @@ env:
 jobs:
   lookup:
     name: Look for a passed run that covers the commit
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'merge_group' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -50,7 +64,7 @@ jobs:
       passed: ${{ steps.find.outputs.passed }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The documentation-only commits it may walk back through.
           fetch-depth: 25
@@ -63,7 +77,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           status=0
-          url="$(./scripts/find-quality-pass.sh --commit HEAD)" || status=$?
+          url="$(./.github/scripts/quality/find-quality-pass.sh --commit HEAD)" || status=$?
           case "$status" in
             0) echo "::notice::Skipping the suite: $url already covers these files"
                echo "passed=true" >> "$GITHUB_OUTPUT" ;;
@@ -74,66 +88,41 @@ jobs:
           esac
 
   quality:
-    name: "Runtime Tests: Group ${{ matrix.name }}"
+    # One key only: GitHub shows each job as "Runtime Tests (1)" and so on, and
+    # a skipped one as "Runtime Tests", where a name built from the matrix
+    # would show unexpanded. Each group's classes are in
+    # .github/scripts/quality/runtime-test-group.sh, numbered, not described, since tests move
+    # between them to keep them even.
+    name: Runtime Tests
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 60
+    # run.sh deletes Clair's data and keychain item for the current user, so it
+    # must be told that's fine. Each job gets a fresh hosted runner, so it is.
+    env:
+      CLAIR_RUNTIME_DELETE_MY_DATA: "1"
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Numbered, not described: tests move between them to keep them even.
-          - shard: updates
-            name: 1
-            tests: >-
-              -only-testing:ClairRuntimeTests/AppTests
-              -only-testing:ClairRuntimeTests/UpdateMenuTests
-              -only-testing:ClairRuntimeTests/IdleInstallTests
-              -only-testing:ClairRuntimeTests/CertificateDataTests
-              -only-testing:ClairRuntimeTests/RestoreTests
-              -only-testing:ClairRuntimeTests/SharedTabsTests
-              -only-testing:ClairRuntimeTests/CommandBarTests
-              -only-testing:ClairRuntimeTests/SpacesTests
-          - shard: profiles
-            name: 2
-            tests: >-
-              -only-testing:ClairRuntimeTests/ProfilesTests
-              -only-testing:ClairRuntimeTests/LinkRulesTests
-              -only-testing:ClairRuntimeTests/ExtensionActionTests
-              -only-testing:ClairRuntimeTests/DialogTests
-              -only-testing:ClairRuntimeTests/FullscreenTests
-              -only-testing:ClairRuntimeTests/ToolbarTests
-              -only-testing:ClairRuntimeTests/TabAutoCloseTests
-          # Everything else, so it must skip every class named above.
-          - shard: app
-            name: 3
-            tests: >-
-              -skip-testing:ClairRuntimeTests/AppTests
-              -skip-testing:ClairRuntimeTests/UpdateMenuTests
-              -skip-testing:ClairRuntimeTests/IdleInstallTests
-              -skip-testing:ClairRuntimeTests/CertificateDataTests
-              -skip-testing:ClairRuntimeTests/RestoreTests
-              -skip-testing:ClairRuntimeTests/SharedTabsTests
-              -skip-testing:ClairRuntimeTests/CommandBarTests
-              -skip-testing:ClairRuntimeTests/ProfilesTests
-              -skip-testing:ClairRuntimeTests/LinkRulesTests
-              -skip-testing:ClairRuntimeTests/ExtensionActionTests
-              -skip-testing:ClairRuntimeTests/DialogTests
-              -skip-testing:ClairRuntimeTests/FullscreenTests
-              -skip-testing:ClairRuntimeTests/ToolbarTests
-              -skip-testing:ClairRuntimeTests/SpacesTests
-              -skip-testing:ClairRuntimeTests/TabAutoCloseTests
+        group: [1, 2, 3]
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The build number is the commit count.
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Select the group's tests
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          tests="$(./.github/scripts/quality/runtime-test-group.sh "$GROUP")"
+          echo "TESTS=$tests" >> "$GITHUB_ENV"
+
       - name: Select Xcode
-        run: ./.github/scripts/select-xcode.sh
+        run: ./.github/scripts/runner/select-xcode.sh
 
       - name: Download the engine
         env:
@@ -141,47 +130,39 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          key="$(./scripts/engine-key.sh)"
-          tag="chromium-engine-$key"
-          draft="$(gh release view "$tag" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
-          if [[ "$draft" != false ]]; then
+          key="$(./scripts/engine/engine-key.sh)"
+          if ! ./scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
             echo "::error::no engine for $key in $ENGINE_REPO. Build it with: gh workflow run engine.yml -f ref=$BRANCH"
             exit 1
           fi
-          mkdir -p "$RUNNER_TEMP/engine"
-          echo "Downloading $tag from $ENGINE_REPO"
-          gh release download "$tag" --repo "$ENGINE_REPO" --dir "$RUNNER_TEMP/engine"
-          (cd "$RUNNER_TEMP/engine" && shasum -a 256 -c "Clair-Chromium-Engine-$key-arm64.zip.sha256")
-          echo "ENGINE_ZIP=$RUNNER_TEMP/engine/Clair-Chromium-Engine-$key-arm64.zip" >> "$GITHUB_ENV"
+          zip="$(./scripts/engine/download-engine.sh --repo "$ENGINE_REPO" "$key" "$RUNNER_TEMP/engine")"
+          echo "ENGINE_ZIP=$zip" >> "$GITHUB_ENV"
 
       # package.sh builds the update's DMG with dmgbuild, which needs Python
-      # 3.10 or later (scripts/fetch-dmgbuild.sh). Only dmgbuild gets it: on
+      # 3.11 or later (scripts/package/fetch-dmgbuild.sh). Only dmgbuild gets it: on
       # PATH, it would also run the suite's web server, and macOS would then
       # ask whether that Python may use the local network, over Clair's alerts.
       - name: Set up Python for dmgbuild
         id: python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.15"
           update-environment: false
 
       # Only the group with the update tests packages the update.
       - name: Package the app and build the tests
         env:
           DMGBUILD_PYTHON: ${{ steps.python.outputs.python-path }}
-          TESTS: ${{ matrix.tests }}
         run: |
           read -r -a tests <<<"$TESTS"
           ./tests/runtime/run.sh prepare "$ENGINE_ZIP" "$RUNNER_TEMP/engine/engine.json" "$RUNNER_TEMP/runtime" "${tests[@]}"
 
       # The package is the same in every job, so one checks it.
       - name: Verify the app (no signing checks)
-        if: ${{ matrix.shard == 'app' }}
-        run: ./scripts/verify-app.sh --skip-signing "$RUNNER_TEMP/runtime/Clair.app"
+        if: ${{ matrix.group == 3 }}
+        run: ./scripts/package/verify-app.sh --skip-signing "$RUNNER_TEMP/runtime/Clair.app"
 
       - name: Run the runtime suite
-        env:
-          TESTS: ${{ matrix.tests }}
         run: |
           read -r -a tests <<<"$TESTS"
           ./tests/runtime/run.sh test "$RUNNER_TEMP/runtime" "${tests[@]}"
@@ -189,18 +170,18 @@ jobs:
       # The report job reads every job's failing tests from these.
       - name: Upload the failing tests
         if: ${{ always() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failures-${{ matrix.shard }}
+          name: failures-${{ matrix.group }}
           retention-days: 1
           if-no-files-found: ignore
           path: ${{ runner.temp }}/runtime/failures.txt
 
       - name: Upload the results
         if: ${{ failure() || cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: runtime-results-${{ matrix.shard }}
+          name: runtime-results-${{ matrix.group }}
           retention-days: 14
           if-no-files-found: ignore
           path: |
@@ -219,14 +200,14 @@ jobs:
       issues: write
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Nothing to download when every job failed before the suite ran.
       - name: Download the failing tests
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: failures-*
           path: ${{ runner.temp }}/failures
@@ -240,5 +221,5 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           find "$RUNNER_TEMP/failures" -name failures.txt -exec cat {} + > "$RUNNER_TEMP/failures.txt" 2>/dev/null || true
-          ./scripts/report-quality.sh --result "$RESULT" --commit "$GITHUB_SHA" \
+          ./.github/scripts/quality/report-quality.sh --result "$RESULT" --commit "$GITHUB_SHA" \
             --run-url "$RUN_URL" --failures "$RUNNER_TEMP/failures.txt"

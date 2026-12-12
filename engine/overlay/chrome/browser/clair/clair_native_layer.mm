@@ -30,6 +30,7 @@
 #include "chrome/browser/clair/clair_importer.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
+#include "chrome/browser/clair/clair_onboarding.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -642,6 +643,13 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
           completionBlock));
 }
 
+// --- Onboarding (add-onboarding design D2) ---
+
+- (void)finishOnboarding {
+  CHECK([NSThread isMainThread]);
+  clair::FinishOnboarding();
+}
+
 @end
 
 namespace clair {
@@ -678,6 +686,39 @@ base::TimeTicks g_stay_in_background_until;
 
 bool IsNativeLayerRunning() {
   return g_entry_point != nil;
+}
+
+NSString* EngineText(ClairEngineText text, NSString* name) {
+  // A ClairUI from before close-localization-gaps doesn't answer the selector,
+  // and a later ClairEngineText is one this ClairUI answers with nothing.
+  if (g_entry_point &&
+      [g_entry_point respondsToSelector:@selector(textFor:name:)]) {
+    NSString* answer = [g_entry_point textFor:text name:name];
+    if (answer.length > 0) {
+      return answer;
+    }
+  }
+  // The same wording as ClairUI's catalog has in English
+  // (native/ClairUI/ClairUIMain.swift).
+  switch (text) {
+    case ClairEngineTextBookmarkThisPage:
+      return @"Bookmark This Page\u2026";
+    case ClairEngineTextEditBookmark:
+      return @"Edit Bookmark\u2026";
+    case ClairEngineTextFirstSpaceName:
+      return base::SysUTF8ToNSString(ClairSpaceStore::kFirstSpaceName);
+    case ClairEngineTextPointerHidden:
+      return @"Your cursor is hidden. Press |esc| to show cursor.";
+    case ClairEngineTextExtensionIsMalware:
+      return [NSString
+          stringWithFormat:@"\u201C%@\u201D contains malware, so Clair "
+                           @"turned it off for your safety.",
+                           name ?: @""];
+    case ClairEngineTextExtensionsAreMalware:
+      return @"These extensions contain malware, so Clair turned them off "
+             @"for your safety.";
+  }
+  return @"";
 }
 
 namespace {
@@ -719,6 +760,17 @@ id<ClairWindow> CreateClairWindow(id<ClairBrowser> browser) {
   CHECK([NSThread isMainThread]);
   CHECK(g_entry_point);
   return [g_entry_point windowForBrowser:browser];
+}
+
+bool CanShowOnboarding() {
+  return g_entry_point &&
+         [g_entry_point respondsToSelector:@selector(showOnboarding)];
+}
+
+void ShowOnboarding() {
+  CHECK([NSThread isMainThread]);
+  CHECK(CanShowOnboarding());
+  [g_entry_point showOnboarding];
 }
 
 bool ShouldStayInBackground() {
@@ -786,6 +838,9 @@ void StartNativeLayer() {
   StartTabAutoClose();
   [g_entry_point startWithHost:g_host];
   clair::InstallNativeWindowMenus();
+  // add-onboarding D1, D2: before StartupBrowserCreator launches, which it
+  // may hold.
+  StartOnboarding();
   LOG(INFO) << "ClairUI: started from " << path;
 }
 

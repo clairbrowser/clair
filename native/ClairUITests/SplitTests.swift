@@ -61,8 +61,8 @@ struct SplitLogicTests {
     #expect(SplitLogic.dropZone(at: CGPoint(x: 400, y: 10), in: bounds, split: split) == .pane(1))
     #expect(SplitLogic.dropZone(at: CGPoint(x: 200, y: 10), in: bounds, split: split) == .pane(0))
     #expect(SplitLogic.dropZone(at: CGPoint(x: 2000, y: 10), in: bounds, split: split) == nil)
-    // The page slides to the other half.
-    #expect(SplitLogic.slidFrame(in: bounds, dropSide: .leading).minX == 510)
+    // Where the divider is now, dragged from the split's ratio.
+    #expect(SplitLogic.dropZone(at: CGPoint(x: 400, y: 10), in: bounds, split: split, dividerMidX: 600) == .pane(0))
   }
 
   @Test func shownTabsAndSplitRowsMakeNoDropZone() {
@@ -95,14 +95,6 @@ struct SplitLogicTests {
     #expect(SplitLogic.linkStatus(url: url, modifiers: [.option, .command], opensPeekOnShiftClick: true, inPeek: false) == url)
   }
 
-  @Test func theCommandBarCentresOnThePaneInsideTheWindow() {
-    let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
-    #expect(SplitLogic.commandBarMinX(width: 600, pane: nil, bounds: bounds) == 300)
-    #expect(SplitLogic.commandBarMinX(width: 400, pane: CGRect(x: 700, y: 0, width: 500, height: 800), bounds: bounds) == 750)
-    // Narrower than the bar: kept inside the window.
-    #expect(SplitLogic.commandBarMinX(width: 600, pane: CGRect(x: 900, y: 0, width: 300, height: 800), bounds: bounds) == 600)
-  }
-
   /// D9: a pinned tab or favorite whose page is in a split can't make
   /// another.
   @MainActor
@@ -121,22 +113,22 @@ struct SplitLogicTests {
   /// would do nothing.
   @Test(arguments: [true, false])
   func theHeadersMenuOffersHideToolbarOnlyWhileItsOn(showsToolbar: Bool) {
-    let titles = PageToolbar.menuItems(canCopy: true, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
+    let titles = PageHeaderView.menuItems(canCopy: true, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
     #expect(titles == (showsToolbar ? ["Copy URL", nil, "Hide Toolbar"] : ["Copy URL"]))
-    let blank = PageToolbar.menuItems(canCopy: false, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
+    let blank = PageHeaderView.menuItems(canCopy: false, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
     #expect(blank == (showsToolbar ? ["Hide Toolbar"] : []))
   }
 
   @Test func paneHeadersExpandWhileFocusedOrHovered() {
     let leading = PageHeaderContent.pane(leading: true, toggle: true, expanded: false)
     #expect(leading.showsSidebarToggle && !leading.showsReload && !leading.showsSplitButton && leading.showsClose)
-    #expect(leading.trailingFixedCount == 1)
+    #expect(!leading.showsSiteControls && !leading.showsExtensions && !leading.showsIndicators)
     // With the toolbar off, the sidebar keeps the toggle.
     let untoggled = PageHeaderContent.pane(leading: true, toggle: false, expanded: false)
-    #expect(!untoggled.showsSidebarToggle && untoggled.leadingCount == 2)
+    #expect(!untoggled.showsSidebarToggle)
     let trailing = PageHeaderContent.pane(leading: false, toggle: false, expanded: true)
     #expect(!trailing.showsSidebarToggle && trailing.showsReload && trailing.showsSplitButton)
-    #expect(trailing.trailingFixedCount == 3)
+    #expect(trailing.showsSiteControls && trailing.showsClose)
     #expect(trailing.identifier == "clair.paneToolbar.1")
     #expect(PageHeaderContent.tab.showsSplitButton && !PageHeaderContent.tab.showsClose)
     #expect(!PageHeaderContent.peek.showsSplitButton)
@@ -315,9 +307,18 @@ struct SplitWindowTests {
     mail = browser.addTab(title: "Mail", url: "https://mail.example/")
   }
 
+  /// A turn of the run loop, for the model's effects, then a layout.
+  private func settle() {
+    for _ in 0..<3 {
+      RunLoop.main.run(until: .now + 0.02)
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+    }
+  }
+
   @Test func eachPaneShowsItsPage() {
-    let root = controller.rootView
-    #expect(root.secondCard.isHidden || controller.model.shownSplit == nil)
+    let root = controller.pageArea
+    settle()
+    #expect(root.secondCard.isHiddenOrHasHiddenAncestor)
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     #expect(controller.model.shownSplit == ShownSplit(leadingID: mail.tabID, trailingID: docs.tabID, ratio: 0.5, focusedIndex: 1))
     #expect(root.card.pageView === browser.pageView(for: mail.tabID))
@@ -387,56 +388,57 @@ struct SplitWindowTests {
     #expect(controller.model.shownSplit == nil)
   }
 
+  /// The divider's position for its centre at `x` in the panes: the
+  /// divider takes no room, and the gap is centred on it.
+  private func position(centredAt x: CGFloat) -> CGFloat { x }
+
   @Test func theDividerSnapsToEqualPanesAsItMoves() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
-    root.layoutSubtreeIfNeeded()
-    let width = root.pageArea.width
-    let divider = root.splitDivider
-    divider.onDrag?(width / 2 - 150, false)
+    controller.resize(to: NSSize(width: 1400, height: 900))
+    settle()
+    let panes = controller.panes
+    let width = panes.panesView.bounds.width
+    panes.dragDivider(to: position(centredAt: width / 2 - 150))
     #expect(controller.model.liveSplitRatio != 0.5)
-    // Within the snap distance, before letting go: equal panes.
-    divider.onDrag?(width / 2 + 12, false)
+    // Within the snap distance: equal panes, which the engine keeps.
+    panes.dragDivider(to: position(centredAt: width / 2 + 12))
     #expect(controller.model.liveSplitRatio == 0.5)
-    divider.onDrag?(width / 2 + 12, true)
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
     // The grabber rests faint until the pointer is over it.
-    #expect(divider.grabberAlpha == SplitDividerView.restingAlpha)
+    #expect(panes.panesView.grabberAlpha == PanesSplitView.restingAlpha)
   }
 
   /// Double-clicking the divider centres it; the second click doesn't drag
   /// it back to the pointer.
   @Test func doubleClickingTheDividerCentresIt() throws {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
-    root.layoutSubtreeIfNeeded()
-    let width = root.pageArea.width
-    let divider = root.splitDivider
-    divider.onDrag?(width / 2 - 150, true)
+    controller.resize(to: NSSize(width: 1400, height: 900))
+    settle()
+    let panes = controller.panes
+    let divider = panes.panesView
+    panes.dragDivider(to: position(centredAt: divider.bounds.width / 2 - 150))
     #expect((browser.host.tab(mail.tabID)?.splitRatio ?? 0.5) < 0.45)
-    let point = divider.convert(CGPoint(x: divider.bounds.midX, y: divider.bounds.midY), to: nil)
-    for count in [1, 2] {
-      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        let event = try #require(
-          NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-            eventNumber: 0, clickCount: count, pressure: 1))
-        if type == .leftMouseDown { divider.mouseDown(with: event) } else { divider.mouseUp(with: event) }
-      }
-    }
+    let rect = divider.dividerRect
+    let point = divider.convert(CGPoint(x: rect.midX, y: rect.midY), to: nil)
+    // The second press of a double-click; the first is a press like any.
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+        eventNumber: 0, clickCount: 2, pressure: 1))
+    divider.mouseDown(with: event)
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
     #expect(controller.model.liveSplitRatio == 0.5)
+    settle()
+    let leading = try #require(divider.arrangedSubviews.first).frame.width
+    #expect(leading == PanesViewController.position(of: 0.5, width: divider.bounds.width))
   }
 
   @Test func theDividerKeepsTheRatioItsLetGoAt() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
-    root.layoutSubtreeIfNeeded()
-    let width = root.pageArea.width
-    root.splitDivider.onDrag?(width / 2 - 150, true)
+    controller.resize(to: NSSize(width: 1400, height: 900))
+    settle()
+    let panes = controller.panes
+    panes.dragDivider(to: position(centredAt: panes.panesView.bounds.width / 2 - 150))
     let ratio = browser.host.tab(mail.tabID)?.splitRatio ?? 0.5
     #expect(ratio < 0.45)
     #expect(abs(ratio - (controller.model.liveSplitRatio ?? ratio)) < 0.001)
@@ -461,15 +463,15 @@ struct SplitWindowTests {
 
   @Test func theTrailingPanesPageFillsTheWindowInPageFullScreen() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    let root = controller.rootView
-    root.frame = CGRect(x: 0, y: 0, width: 1400, height: 900)
+    let root = controller.pageArea
+    controller.resize(to: NSSize(width: 1400, height: 900))
     controller.model.isPageFullscreen = true
-    root.needsLayout = true
-    root.layoutSubtreeIfNeeded()
+    settle()
     #expect(controller.model.shownSplit?.focusedIndex == 1)
     #expect(root.focusedCard === root.secondCard)
-    #expect(!root.secondCard.isHidden && root.card.isHidden)
-    #expect(root.secondCard.frame == root.pageArea)
+    #expect(!root.secondCard.isHiddenOrHasHiddenAncestor && root.card.isHiddenOrHasHiddenAncestor)
+    #expect(root.convert(root.secondCard.bounds, from: root.secondCard) == root.paneArea)
+    #expect(root.paneArea == root.bounds)
     #expect(root.secondCard.pageView === browser.pageView(for: docs.tabID))
   }
 
@@ -502,7 +504,7 @@ struct SplitWindowTests {
   @Test func theSplitButtonsMenuHasAHeadingAndItsTabs() {
     var chosen: SplitLogic.MenuEntry?
     let entries = SplitLogic.singlePageMenu(shown: docs.tabID, today: browser.tabs)
-    let menu = SplitButton.menu(entries, icon: { _ in nil }) { chosen = $0 }
+    let menu = SplitButtonView.menu(entries, icon: { _ in nil }) { chosen = $0 }
     #expect(menu.items.map(\.title) == ["Split with Tab", "Mail", "", "New Tab"])
     #expect(menu.items[0].isSectionHeader)
     // A page without a favicon shows the globe.
@@ -513,22 +515,22 @@ struct SplitWindowTests {
     let mailItem = menu.items[1]
     _ = (mailItem.target as? NSObject)?.perform(mailItem.action, with: mailItem)
     #expect(chosen == .tab(mail.tabID, title: "Mail"))
-    let pane = SplitButton.menu(SplitLogic.paneMenu(isLeading: true), icon: { _ in nil }) { _ in }
+    let pane = SplitButtonView.menu(SplitLogic.paneMenu(isLeading: true), icon: { _ in nil }) { _ in }
     #expect(!pane.items[0].isEnabled && pane.items[1].isEnabled)
   }
 
   @Test func theLinkStatusLaysTheWindowOutWhenItsWordsChange() {
-    let superview = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
-    let host = SelfSizingHostingView(rootView: CapsuleText(text: "https://docs.example/", identifier: "clair.status"))
-    host.tracksWidth = true
-    superview.addSubview(host)
-    host.frame = CGRect(origin: .zero, size: host.fittingSize)
-    superview.layoutSubtreeIfNeeded()
-    #expect(!superview.needsLayout)
-    // Option's words make it wider, at the same height.
-    host.rootView = CapsuleText(text: "Option-click to open in split view: https://docs.example/", identifier: "clair.status")
-    host.layoutSubtreeIfNeeded()
-    #expect(superview.needsLayout)
+    let root = controller.overlays
+    let capsule = CapsuleLabelView(
+      text: "https://docs.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
+    root.statusView = capsule
+    controller.resize(to: NSSize(width: 1000, height: 700))
+    let narrow = capsule.frame.width
+    // Option's words make it wider, at the same height, in the next pass.
+    capsule.text = "Option-click to open in split view: https://docs.example/"
+    controller.rootViewController.view.layoutSubtreeIfNeeded()
+    #expect(capsule.frame.width > narrow)
+    #expect(capsule.frame.height == 27)
   }
 
   @Test func theSplitRowStandsForBothTabs() {

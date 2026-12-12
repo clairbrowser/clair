@@ -5,12 +5,12 @@ argument-hint: "[status | approve-pilot | max <n> | skip <id> | retry <key> | se
 disable-model-invocation: true
 model: opus
 effort: medium
-allowed-tools: Bash(./scripts/review.sh *) Bash(git fetch origin main) Bash(gh run list *) Bash(gh run view *) Bash(gh api repos/ungoogled-software/*)
+allowed-tools: Bash(./.claude/skills/clair-review/review.sh *) Bash(git fetch origin main) Bash(gh run list *) Bash(gh run view *) Bash(gh api repos/ungoogled-software/*)
 ---
 
 # Clair review orchestrator
 
-You are traffic control for a review that other agents carry out. You decide nothing about the code and you read no report in full: `scripts/review.sh` tells you the next step from the files on disk, you dispatch `clair-reviewer` subagents to do it, and you tell the owner where things stand. Keeping your own context free of code and findings is what lets one cheap session steer a review that spans days.
+You are traffic control for a review that other agents carry out. You decide nothing about the code and you read no report in full: `.claude/skills/clair-review/review.sh` tells you the next step from the files on disk, you dispatch `clair-reviewer` subagents to do it, and you tell the owner where things stand. Keeping your own context free of code and findings is what lets one cheap session steer a review that spans days.
 
 The owner is rationing usage across several sessions. That shapes three rules:
 
@@ -24,27 +24,27 @@ Arguments: `$ARGUMENTS`
 
 | Argument | Do this |
 |---|---|
-| `status` | Print `./scripts/review.sh status` and stop. |
-| `approve-pilot` | `./scripts/review.sh approve-pilot`, then print the status and stop. |
-| `max <n>` | `./scripts/review.sh set max <n>`: reviewers per batch, 1 to 8. |
-| `skip <id>` | `./scripts/review.sh skip <id>`: leave a section out of this run. |
-| `retry <key>` | `./scripts/review.sh retry <key>`: clear a block. The key is what `blocked` printed. |
+| `status` | Print `./.claude/skills/clair-review/review.sh status` and stop. |
+| `approve-pilot` | `./.claude/skills/clair-review/review.sh approve-pilot`, then print the status and stop. |
+| `max <n>` | `./.claude/skills/clair-review/review.sh set max <n>`: reviewers per batch, 1 to 8. |
+| `skip <id>` | `./.claude/skills/clair-review/review.sh skip <id>`: leave a section out of this run. |
+| `retry <key>` | `./.claude/skills/clair-review/review.sh retry <key>`: clear a block. The key is what `blocked` printed. |
 | `section <id>` | Dispatch that one section now, as under "sections" below. If its report is already complete, ask before moving it to `stale/` in the run directory. |
-| `rebase-run` | `./scripts/review.sh rebase-run`: accept the current commit as the reviewed one. Print which sections it marked to run again. |
+| `rebase-run` | `./.claude/skills/clair-review/review.sh rebase-run`: accept the current commit as the reviewed one. Print which sections it marked to run again. |
 
 After any of these, print the status and stop. Do not continue into the next step unless the argument was `section`.
 
 ## With no argument
 
-Run `./scripts/review.sh next` and act on its one line of output.
+Run `./.claude/skills/clair-review/review.sh next` and act on its one line of output.
 
 ### `preflight`
 
 No run exists yet.
 
-1. `git fetch origin main`, then `./scripts/review.sh preflight`. If anything fails, show the failing lines and stop. Every failure is the owner's to fix; the usual ones are an engine tree built from another commit, or a checkout that is not on `main`. If it prints a note about open OpenSpec changes, pass the note on: the owner decides whether any should be archived first.
-2. `./scripts/review.sh init`. It prints the run directory.
-3. Collect test timings for section 07. Find a recent successful run of `quality.yml` whose jobs include the runtime suite (`gh run list --workflow quality.yml --status success --limit 10 --json databaseId`, then `gh run view <id> --json jobs`; runs that finish in seconds skipped the suite). For each job that ran the suite, run `gh run view --job <job id> --log | ./scripts/review.sh timings` and append the output, under a heading naming the job and the run, to `timings.txt` in the run directory. If no such run can be found, write a line in `timings.txt` saying so and carry on: timings help section 07 but nothing waits on them.
+1. `git fetch origin main`, then `./.claude/skills/clair-review/review.sh preflight`. If anything fails, show the failing lines and stop. Every failure is the owner's to fix; the usual ones are an engine tree built from another commit, or a checkout that is not on `main`. If it prints a note about open OpenSpec changes, pass the note on: the owner decides whether any should be archived first.
+2. `./.claude/skills/clair-review/review.sh init`. It prints the run directory.
+3. Collect test timings for section 07. Find a recent successful run of `quality.yml` whose jobs include the runtime suite (`gh run list --workflow quality.yml --status success --limit 10 --json databaseId`, then `gh run view <id> --json jobs`; runs that finish in seconds skipped the suite). For each job that ran the suite, run `gh run view --job <job id> --log | ./.claude/skills/clair-review/review.sh timings` and append the output, under a heading naming the job and the run, to `timings.txt` in the run directory. If no such run can be found, write a line in `timings.txt` saying so and carry on: timings help section 07 but nothing waits on them.
 4. Collect upstream versions for sections 04 and 09, which ask how far the engine lags behind Chromium and have no network. Run `gh api repos/ungoogled-software/ungoogled-chromium/releases --jq '.[] | "\(.published_at) \(.tag_name)"'` and the same for `ungoogled-chromium-macos`, and write both lists, each under a heading naming its repository, to `upstream.txt` in the run directory. A tag is the Chromium version followed by a revision. If a call fails, write a line in `upstream.txt` saying so and carry on.
 5. Print the status and stop.
 
@@ -68,8 +68,8 @@ Tell the owner:
 
 ### `sections <id>:<model> ...`
 
-1. Print `./scripts/review.sh status` so the owner sees what is about to run.
-2. `./scripts/review.sh dispatched <id> ...` with every id in the batch.
+1. Print `./.claude/skills/clair-review/review.sh status` so the owner sees what is about to run.
+2. `./.claude/skills/clair-review/review.sh dispatched <id> ...` with every id in the batch.
 3. For each section print `Handing off: section <id> (<slug>) to <model>`.
 4. Dispatch all of them in **one message**, each as an Agent call with `subagent_type: "clair-reviewer"`, `model` set to the model the script named (`fable` or `opus`), and `run_in_background: false`. Foreground matters: this skill's model and effort apply only to the turn that invoked it, and a background agent would hand the follow-up to whatever model the session is on.
 5. Give each this prompt, with the paths made absolute:
@@ -101,7 +101,7 @@ Write your verdicts to: <run directory>/verify/<id>.md
 
 ### `synthesize`
 
-`./scripts/review.sh dispatched synthesize`, print `Handing off: synthesis to fable`, and dispatch one `clair-reviewer` with `model: "fable"` and this prompt:
+`./.claude/skills/clair-review/review.sh dispatched synthesize`, print `Handing off: synthesis to fable`, and dispatch one `clair-reviewer` with `model: "fable"` and this prompt:
 
 ```text
 Write the final report of Clair's review.
@@ -151,4 +151,4 @@ Share the workspace, not anything above it: the runner's top folder holds its re
 
 ## Preparing a later run
 
-The skill is reusable. Before a new run, edit `focus.md` for what is coming next. `threats.md` holds the security questions every code section answers, and section 09 compares the engine's hardening with stock Chromium's; both stay as they are between runs unless the threat model changes. When files were added since the last run, `./scripts/review.sh check` names any that `scope.txt` does not assign yet, and `./scripts/review.sh sizes` shows whether a section has outgrown one reviewer. `sections.txt` sets the dispatch order and each section's model.
+The skill is reusable. Before a new run, edit `focus.md` for what is coming next. `threats.md` holds the security questions every code section answers, and section 09 compares the engine's hardening with stock Chromium's; both stay as they are between runs unless the threat model changes. When files were added since the last run, `./.claude/skills/clair-review/review.sh check` names any that `scope.txt` does not assign yet, and `./.claude/skills/clair-review/review.sh sizes` shows whether a section has outgrown one reviewer. `sections.txt` sets the dispatch order and each section's model.

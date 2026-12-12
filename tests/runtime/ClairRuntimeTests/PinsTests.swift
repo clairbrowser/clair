@@ -264,8 +264,10 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertFalse(browser.ui.buttons["clair.dialogDefault"].isEnabled, "Save is on without a URL")
     field.typeKey("a", modifierFlags: .command)
     field.typeText(url("pins.html?edited"))
+    XCTAssertEqual(field.value as? String, url("pins.html?edited"), "The URL field doesn't hold what was typed")
     browser.ui.buttons["clair.dialogDefault"].click()
-    try await Task.sleep(for: .seconds(1))
+    let saved = await Harness.wait(for: 10) { !field.exists }
+    try require(saved, "Save didn't close the dialog")
     // Edit Pinned Page › Back to Pinned URL (add-tab-switcher-and-tabs-menu
     // D6).
     browser.pinRow("Clair pins guide").rightClick()
@@ -275,7 +277,8 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertTrue(backItem.isEnabled, "Back to Pinned URL is off on a page away from its pinned URL")
     backItem.click()
     let edited = await browser.waitForTarget("pins.html?edited")
-    try require(edited, "Back to Pinned URL didn't load the edited URL")
+    let openURLs = try await browser.pageTargets().map(\.url)
+    try require(edited, "Back to Pinned URL didn't load the edited URL: \(openURLs)")
 
     // From the pinned tab, another subdomain is another site, as in Arc.
     try await tab.click("sub")
@@ -387,5 +390,29 @@ final class PinsTests: NativeWindowTestCase {
     let opened = await browser.waitForTarget("?other")
     XCTAssertTrue(opened, "Cmd-click didn't open the link")
     XCTAssertFalse(browser.peek.exists, "Cmd-click opened a Peek")
+  }
+
+  /// A tab renamed with Return gives the page the keyboard, so the next key
+  /// reaches it (sidebar spec, "The keyboard after a rename";
+  /// migrate-window-to-appkit 7.7).
+  func testTheKeyboardGoesToThePageAfterARename() async throws {
+    let (browser, tab) = try await startWithPage("counter.html?keys")
+    defer { tab.close() }
+    _ = await browser.waitForActiveRow("Counter keys")
+    _ = try await tab.evaluate("window.keys = ''; addEventListener('keydown', e => { window.keys += e.key }); 1")
+    browser.cardPoint(0.5, 0.8).click()
+    let pageHasKeyboard = await Harness.wait(for: 10) { try await tab.evaluate("document.hasFocus()") as? Bool == true }
+    try require(pageHasKeyboard, "A click in the page didn't give it the keyboard")
+
+    try browser.choose("Rename…", inMenuOf: try XCTUnwrap(browser.tabRow("Counter keys")))
+    let field = browser.element("clair.renameField")
+    try require(field.waitForExistence(timeout: 5), "Rename… opened no field")
+    field.typeText("Fruit Co\r")
+    let renamed = await browser.waitForTabs { $0.contains("Fruit Co") }
+    try require(renamed, "Return didn't name the row: \(browser.tabTitles)")
+    _ = try await tab.evaluate("window.keys = ''; 1")
+    browser.ui.typeText("k")
+    let reached = await Harness.wait(for: 10) { try await tab.evaluate("window.keys") as? String == "k" }
+    XCTAssertTrue(reached, "The key after the rename didn't reach the page")
   }
 }

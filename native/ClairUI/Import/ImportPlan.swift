@@ -119,6 +119,49 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     }
   }
 
+  // MARK: Names Clair gives (add-localization-support D8)
+
+  /// The name a profile or Space gets when the source gave it none.
+  static let unnamedName = String(
+    localized: "Imported", bundle: #bundle,
+    comment: "The name an import gives a profile or Space that had none in the old browser. It's kept as its name.")
+  /// The name a folder gets when the source gave it none.
+  static let unnamedFolderName = String(
+    localized: "Folder", bundle: #bundle,
+    comment: "The name an import gives a folder that had none in the old browser. It's kept as the folder's name.")
+  /// The name a Space read from Arc or Dia gets when it had none.
+  static let unnamedSpaceName = String(
+    localized: "Space", bundle: #bundle,
+    comment: "The name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name.")
+
+  /// The plan with a name, in the language shown, for every profile, Space
+  /// and folder the source left unnamed, so the engine's English fallbacks
+  /// are never reached.
+  func namingTheUnnamed() -> ImportPlan {
+    var plan = self
+    for index in plan.profiles.indices {
+      if case .named(let name) = plan.profiles[index].destination, name.isEmpty {
+        plan.profiles[index].destination = .named(Self.unnamedName)
+      }
+      for space in plan.profiles[index].spaces.indices {
+        var named = plan.profiles[index].spaces[space]
+        if named.name.isEmpty {
+          named.name = Self.unnamedName
+        }
+        named.pinned = named.pinned.map(Self.namingFolders)
+        named.today = named.today.map(Self.namingFolders)
+        plan.profiles[index].spaces[space] = named
+      }
+      plan.profiles[index].favorites = plan.profiles[index].favorites.map(Self.namingFolders)
+    }
+    return plan
+  }
+
+  private static func namingFolders(_ item: ImportItem) -> ImportItem {
+    guard case .folder(let name, let children) = item else { return item }
+    return .folder(name: name.isEmpty ? unnamedFolderName : name, children: children.map(namingFolders))
+  }
+
   /// The plan as the engine reads it.
   func json() throws -> Data {
     let encoder = JSONEncoder()

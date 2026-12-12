@@ -90,7 +90,7 @@ final class ImportCoordinator {
         return .failure(error)
       }
     }.value
-    guard case .success(let plan) = made, let json = try? plan.json() else {
+    guard case .success(let plan) = made, let json = try? plan.namingTheUnnamed().json() else {
       return ImportSummary(skipped: [ImportSkip(reason: .importFailed, name: source.name)])
     }
     let readerSkips = plan.profiles.flatMap(\.skipped)
@@ -137,15 +137,40 @@ final class ImportFlow {
   }
 
   static let readingPhase = "reading"
-  static let chooseTitle = "Import from your old browser"
-  static let chooseMessage = "Import everything you need from your old browser to hit the ground running with Clair."
-  static let profilesMessage = "Select the profiles you want to import."
-  static let extensionsTitle = "Import your extensions"
-  static let extensionsMessage = "Pick the extensions to install. You can add more later from the Chrome Web Store."
-  static let diaNote = "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain."
-  static let wrongFile = "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to."
-  static let summaryTitle = "Import Complete"
-  static let failedTitle = "Import Failed"
+  static let chooseTitle = String(
+    localized: "Import from your old browser", bundle: #bundle,
+    comment: "Title of the import dialog's first step, which lists the browsers to import from.")
+  static let chooseMessage = String(
+    localized: "Import everything you need from your old browser to hit the ground running with Clair.",
+    bundle: #bundle, comment: "Message of the import dialog's first step.")
+  static let profilesMessage = String(
+    localized: "Select the profiles you want to import.", bundle: #bundle,
+    comment: "The import dialog, above the list of the old browser's profiles.")
+  static let extensionsTitle = String(
+    localized: "Import your extensions", bundle: #bundle, comment: "Title of the import dialog's extensions step.")
+  static let extensionsMessage = String(
+    localized: "Pick the extensions to install. You can add more later from the Chrome Web Store.", bundle: #bundle,
+    comment: "Message of the import dialog's extensions step. Keep Chrome Web Store as it is.")
+  static let diaNote = String(
+    localized: "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain.",
+    bundle: #bundle,
+    comment:
+      """
+        Note in the import dialog when importing from Dia. “Dia Safe Storage” is the keychain item's name and Allow \
+        the button macOS shows: keep them as macOS shows them.
+        """
+  )
+  static let wrongFile = String(
+    localized: "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to.",
+    bundle: #bundle, comment: "Error in the import dialog when the file chosen for Safari isn't Safari's export.")
+  static let summaryTitle = String(
+    localized: "Import Complete", bundle: #bundle,
+    comment: "Title of the import dialog's last step, above what was imported.")
+  static let failedTitle = String(
+    localized: "Import Failed", bundle: #bundle,
+    comment: "Title of the import dialog's last step when nothing could be imported.")
+  private static let continueTitle = String(
+    localized: "Continue", bundle: #bundle, comment: "Button in the import dialog. Goes to the next step.")
   /// Where Safari's export goes when Clair has several profiles.
   static let safariProfileName = "Safari"
 
@@ -357,32 +382,60 @@ final class ImportFlow {
   var title: String {
     switch step {
     case .choose: Self.chooseTitle
-    case .details: "Import from \(source.name)"
+    case .details:
+      String(
+        localized: "Import from \(source.name)", bundle: #bundle,
+        comment:
+          "Title of the import dialog's second step. The placeholder is the old browser's name, such as Arc or Safari.")
     case .extensions: Self.extensionsTitle
-    case .importing: "Importing your data from \(source.name)…"
+    case .importing:
+      String(
+        localized: "Importing your data from \(source.name)…", bundle: #bundle,
+        comment:
+          """
+            Title of the import dialog while importing. The placeholder is the old browser's name, such as Arc or \
+            Safari.
+            """
+      )
     case .summary: failed ? Self.failedTitle : Self.summaryTitle
     }
   }
 
   var defaultButtonTitle: String? {
     switch step {
-    case .choose: "Continue"
+    case .choose: Self.continueTitle
     case .details, .extensions:
       switch detailsAction {
-      case .chooseFile: "Choose File…"
-      case .quitSource: "Quit \(source.name)"
-      case .continueToExtensions: "Continue"
-      case .importNow: "Import"
+      case .chooseFile:
+        String(
+          localized: "Choose File…", bundle: #bundle,
+          comment: "Button in the import dialog. Opens a panel to choose Safari's exported file.")
+      case .quitSource:
+        String(
+          localized: "Quit \(source.name)", bundle: #bundle,
+          comment:
+            """
+              Button in the import dialog. Quits the old browser, which must be closed to import from it. The \
+              placeholder is its name, such as Arc.
+              """
+        )
+      case .continueToExtensions: Self.continueTitle
+      case .importNow:
+        String(localized: "Import", bundle: #bundle, comment: "Button in the import dialog. Starts importing.")
       }
     case .importing: nil
-    case .summary: "Done"
+    case .summary:
+      String(localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
     }
   }
 
   /// Said while the source runs.
   var quitNotice: String? {
     (step == .details || step == .extensions) && isSourceRunning && !needsSafariFile
-      ? "Quit \(source.name) to import from it." : nil
+      ? String(
+        localized: "Quit \(source.name) to import from it.", bundle: #bundle,
+        comment: "Note in the import dialog while the old browser runs. The placeholder is its name, such as Arc.")
+      : nil
   }
 
   /// Dia's keychain note, above the columns.
@@ -394,14 +447,31 @@ final class ImportFlow {
   /// What the progress line says.
   var phaseText: String {
     switch phase {
-    case Self.readingPhase: "Reading \(source.name)…"
-    case "profiles": "Creating profiles…"
-    case "sidebar": "Adding Spaces and tabs…"
-    case "bookmarks": "Adding bookmarks…"
-    case "history": "Adding history…"
-    case "favicons": "Adding icons…"
-    case "extensions": "Installing extensions…"
-    default: "Importing…"
+    case Self.readingPhase:
+      String(
+        localized: "Reading \(source.name)…", bundle: #bundle,
+        comment:
+          """
+            The import dialog's progress line while reading the old browser's data. The placeholder is its name, such \
+            as Arc.
+            """
+      )
+    case "profiles":
+      String(localized: "Creating profiles…", bundle: #bundle, comment: "The import dialog's progress line.")
+    case "sidebar":
+      String(localized: "Adding Spaces and tabs…", bundle: #bundle, comment: "The import dialog's progress line.")
+    case "bookmarks":
+      String(localized: "Adding bookmarks…", bundle: #bundle, comment: "The import dialog's progress line.")
+    case "history":
+      String(localized: "Adding history…", bundle: #bundle, comment: "The import dialog's progress line.")
+    case "favicons":
+      String(
+        localized: "Adding icons…", bundle: #bundle,
+        comment: "The import dialog's progress line, while adding websites' icons.")
+    case "extensions":
+      String(localized: "Installing extensions…", bundle: #bundle, comment: "The import dialog's progress line.")
+    default:
+      String(localized: "Importing…", bundle: #bundle, comment: "The import dialog's progress line.")
     }
   }
 
@@ -419,31 +489,135 @@ final class ImportFlow {
   var summaryRows: [(symbol: String, text: String)] {
     guard let summary else { return [] }
     if failed {
-      return [("exclamationmark.triangle", "Clair couldn't import your data from \(source.name). Try again.")]
+      return [
+        (
+          "exclamationmark.triangle",
+          String(
+            localized: "Clair couldn't import your data from \(source.name). Try again.", bundle: #bundle,
+            comment:
+              "The import dialog's summary when nothing could be imported. The placeholder is the old browser's name.")
+        )
+      ]
     }
-    let kinds: [(ImportItemKind, KeyPath<ImportSummary.Counts, Int>, String, String)] = [
-      (.spaces, \.spaces, "Space", "Spaces"),
-      (.favorites, \.favorites, "favorite", "favorites"),
-      (.pinnedTabs, \.pinnedTabs, "pinned tab", "pinned tabs"),
-      (.todayTabs, \.todayTabs, "Today tab", "Today tabs"),
-      (.bookmarks, \.bookmarks, "bookmark", "bookmarks"),
-      (.history, \.history, "history entry", "history entries"),
-      (.extensions, \.extensions, "extension", "extensions"),
-      (.linkRules, \.linkRules, "link rule", "link rules"),
-    ]
     var rows: [(symbol: String, text: String)] = []
-    for (kind, path, one, many) in kinds where source.items.contains(kind) {
-      let count = summary.imported[keyPath: path]
-      rows.append((kind.symbol, "\(count.formatted()) \(count == 1 ? one : many)"))
+    for kind in Self.summaryKinds where source.items.contains(kind) {
+      rows.append((kind.symbol, Self.count(summary.imported, of: kind)))
     }
-    let already = kinds.compactMap { _, path, one, many -> String? in
-      let count = summary.alreadyInClair[keyPath: path]
-      return count == 0 ? nil : "\(count.formatted()) \(count == 1 ? one : many)"
+    let already = Self.summaryKinds.compactMap { kind -> String? in
+      summary.alreadyInClair[keyPath: Self.countPath(of: kind)] == 0
+        ? nil : Self.count(summary.alreadyInClair, of: kind)
     }
     if !already.isEmpty {
-      rows.append(("checkmark", "Already in Clair: " + already.joined(separator: ", ")))
+      // Each language's own list separators (add-localization-support D6).
+      let list = already.formatted(.list(type: .and, width: .narrow))
+      rows.append(
+        (
+          "checkmark",
+          String(
+            localized: "Already in Clair: \(list)", bundle: #bundle,
+            comment: """
+              The import dialog's summary, after what was imported. The placeholder is a list of counts of what \
+              Clair had already, such as “2 Spaces, 14 bookmarks”.
+              """)
+        ))
     }
     return rows
+  }
+
+  /// The kinds the summary counts, in the second step's order.
+  private static let summaryKinds: [ImportItemKind] = [
+    .spaces, .favorites, .pinnedTabs, .todayTabs, .bookmarks, .history, .extensions, .linkRules,
+  ]
+
+  private static func countPath(of kind: ImportItemKind) -> KeyPath<ImportSummary.Counts, Int> {
+    switch kind {
+    case .spaces: \.spaces
+    case .favorites: \.favorites
+    case .pinnedTabs: \.pinnedTabs
+    case .todayTabs: \.todayTabs
+    case .bookmarks: \.bookmarks
+    case .history: \.history
+    case .extensions: \.extensions
+    case .linkRules: \.linkRules
+    }
+  }
+
+  /// One kind's count as a phrase, "1 bookmark" or "1,234 bookmarks": each
+  /// is one lookup, whose plural forms are in the catalog (D6).
+  private static func count(_ counts: ImportSummary.Counts, of kind: ImportItemKind) -> String {
+    let count = counts[keyPath: countPath(of: kind)]
+    return switch kind {
+    case .spaces:
+      String(
+        localized: "\(count) Spaces", bundle: #bundle,
+        comment:
+          """
+            How many Spaces, beside a profile in Settings › Profiles and in the import dialog's summary. The \
+            placeholder is that number.
+            """
+      )
+    case .favorites:
+      String(
+        localized: "\(count) favorites", bundle: #bundle,
+        comment:
+          """
+            The import dialog's summary: how many favorites it brought, or Clair had already. The placeholder is that \
+            number.
+            """
+      )
+    case .pinnedTabs:
+      String(
+        localized: "\(count) pinned tabs", bundle: #bundle,
+        comment:
+          """
+            The import dialog's summary: how many pinned tabs it brought, or Clair had already. The placeholder is \
+            that number.
+            """
+      )
+    case .todayTabs:
+      String(
+        localized: "\(count) Today tabs", bundle: #bundle,
+        comment: """
+          The import dialog's summary: how many unpinned tabs it brought, or Clair had already. Today is the \
+          sidebar's section of unpinned tabs. The placeholder is that number.
+          """)
+    case .bookmarks:
+      String(
+        localized: "\(count) bookmarks", bundle: #bundle,
+        comment:
+          """
+            The import dialog's summary: how many bookmarks it brought, or Clair had already. The placeholder is that \
+            number.
+            """
+      )
+    case .history:
+      String(
+        localized: "\(count) history entries", bundle: #bundle,
+        comment:
+          """
+            The import dialog's summary: how many history entries it brought, or Clair had already. The placeholder is \
+            that number.
+            """
+      )
+    case .extensions:
+      String(
+        localized: "\(count) extensions", bundle: #bundle,
+        comment:
+          """
+            The import dialog's summary: how many extensions it brought, or Clair had already. The placeholder is that \
+            number.
+            """
+      )
+    case .linkRules:
+      String(
+        localized: "\(count) link rules", bundle: #bundle,
+        comment:
+          """
+            The import dialog's summary: how many link rules it brought, or Clair had already. The placeholder is that \
+            number.
+            """
+      )
+    }
   }
 
   /// The summary's lines' text.

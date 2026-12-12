@@ -1,0 +1,3 @@
+kind: Fixed
+body: Clair no longer adds a second Clair under Notifications in System Settings. A second entry that macOS already lists may stay until macOS removes it. Notifications that a site asks to keep on screen now show as banners unless you choose the Alerts style for Clair there.
+time: 2026-12-11T21:30:00.000000-05:00

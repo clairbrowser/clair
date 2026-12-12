@@ -7,7 +7,7 @@ import Foundation
 import XCTest
 
 extension Browser {
-  /// The Space header's name, which SwiftUI exposes as the text's value.
+  /// The Space header's name, which the header gives as its text's value.
   /// While the name is a field, as during Rename Space…, there's no name to
   /// read: reading a missing element fails the test, which then hangs.
   var spaceName: String {
@@ -37,10 +37,10 @@ extension Browser {
   }
 
   func chooseSpacesItem(_ title: String) throws {
-    try require(spacesMenu.waitForExistence(timeout: 30), "The menu bar has no Spaces menu")
+    try require(spacesMenu.appears(within: 30), "The menu bar has no Spaces menu")
     spacesMenu.click()
     let item = spacesMenu.menuItems[title]
-    try require(item.waitForExistence(timeout: 5), "The Spaces menu has no \(title)")
+    try require(item.appears(within: 5), "The Spaces menu has no \(title)")
     item.click()
   }
 
@@ -155,9 +155,25 @@ final class SpacesTests: NativeWindowTestCase {
     try await createSpace("Travel", in: browser)
     XCTAssertEqual(browser.switcherItems.map(\.label), ["Home", "Work", "Travel"], "Travel isn't last")
     let frame = browser.nativeWindow.frame
+    // A click in the sidebar goes through the command bar, as in Arc: "New
+    // Tab" with its own command bar open only closes it, and the first click
+    // on a Space shows it (spaces spec, "Switching while the command bar
+    // shows").
+    let commandBar = browser.element("clair.commandBarField")
+    browser.ui.typeKey("t", modifierFlags: .command)
+    try require(commandBar.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    browser.element("clair.newTabRow").click()
+    var closed = await Harness.wait(for: 5) { !commandBar.exists }
+    XCTAssertTrue(closed, "Clicking New Tab didn't close its command bar")
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertFalse(commandBar.exists, "Clicking New Tab opened the command bar again")
+    browser.ui.typeKey("t", modifierFlags: .command)
+    try require(commandBar.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
     browser.switcherItems[0].click()
     var shown = await browser.waitForSpace("Home")
-    XCTAssertTrue(shown, "Clicking the switcher didn't show Home")
+    XCTAssertTrue(shown, "The first click on the switcher, under the command bar, didn't show Home")
+    closed = await Harness.wait(for: 5) { !commandBar.exists }
+    XCTAssertTrue(closed, "Switching Spaces left the command bar open")
     XCTAssertEqual(browser.activeRow, "Counter home", "Home doesn't show its tab")
     browser.ui.typeKey("3", modifierFlags: .control)
     shown = await browser.waitForSpace("Travel")

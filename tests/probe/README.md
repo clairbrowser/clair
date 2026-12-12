@@ -43,15 +43,40 @@ tests/probe/probe.sh stop
 tests/probe/serve.sh stop
 ```
 
-- `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]... [url]`
+- `launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
+  [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
+  [--first-run] [--app <path>] [url]...`
   packages the checkout's ClairUI into `build/probe/clair/` and launches it
   with a fresh throwaway profile and the mock keychain, then prints its
-  windows. `--flag` passes a Chromium switch, such as
+  windows. It runs in English with the United States region, whatever the
+  Mac's language; `--language fr`, `fr-CA` or `it,fr` runs it in those
+  languages, in order, with the first one's region, Chromium's menus
+  included. `--double-strings` shows every string Clair looks up twice, for
+  the doubled-strings pass (`docs/native-window.md`, "Localization"). These
+  are written into Clair's preferences for the launch, since Chromium opens
+  arguments such as `(en)` as tabs, and the earlier values go back once the
+  test copy has started; an installed Clair started in those seconds would
+  read them too. `--flag` passes a Chromium switch, such as
   `--extension-mime-request-handling=always-prompt-for-install` to let a CRX
   from a local server ask to install. `--env` sets an environment variable in
   Clair, such as `CLAIR_TEST_FEED_URL` for a local appcast
-  (`docs/updates.md`). Launching again quits the previous test copy, and the
-  probe stops with it: start the probe again.
+  (`docs/updates.md`). The test copy always runs with its layout check on
+  (`CLAIR_LAYOUT_CHECK`, `docs/native-window.md`, "Checks"), which logs an
+  error for each ambiguous layout it finds in the window, and its updater
+  checks a feed that doesn't answer, unless `--env` gives
+  `CLAIR_TEST_FEED_URL`: from the real feed, it would download a newer release
+  and install it over the test copy as the copy quits. Launching again
+  quits the previous test copy, and the probe stops with it: start the probe
+  again.
+  `--first-run` launches it as Chromium's first run of its profile, passing
+  `--force-first-run` in place of `--no-first-run`, so onboarding shows
+  instead of a browser window ([`docs/native-window.md`](../../docs/native-window.md),
+  "Onboarding"). Relaunch with `--keep-profile` alone to see it again until
+  Get Started. With `--first-run` as well, the launch is a first run again,
+  which marks onboarding unfinished even after Get Started.
+  `launch-clair.test.sh` checks the arguments each option gives Clair.
+  `--app <path>` launches an already packaged Clair, and several URLs open as
+  that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches
   it to the app (Arc, `company.thebrowser.Browser`, by default). For Clair it
   insists that the test copy runs. It also unregisters every other copy of
@@ -87,11 +112,12 @@ Coordinates are in points from the top-left corner of the app's main window
 | Command | Does |
 |---|---|
 | `app <bundle id>` | attach to another app (start it first) |
+| `app-path <path>` | attach to the app at that path, as `probe.sh start` does for the test copy of Clair, since an installed Clair shares its bundle ID |
 | `activate` | bring the app forward; this may switch Spaces |
 | `click x y [mods]` | click, holding `shift`, `cmd`, `opt`, `ctrl` (comma-separated) |
 | `rclick x y`, `hover x y` | right-click, move the pointer |
 | `scroll x y dy` | scroll by `dy` |
-| `drag x1 y1 x2 y2 [hold]` | press, then drag at a hand's speed and hold before letting go, 0.3 s or `hold` seconds |
+| `drag x1 y1 x2 y2 [hold]` | click and hold, then drag at a hand's speed and hold before letting go, 0.3 s or `hold` seconds; Clair takes it as a drag of the mouse |
 | `key <name> [mods]` | a single character, or `return`, `escape`, `tab`, `space`, `delete`, `forwarddelete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown` |
 | `type <text>` | type text |
 | `paste <text>` | put text on the pasteboard and press Cmd+V, for emoji, which `type` doesn't type reliably |
@@ -123,15 +149,17 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
-  with real mouse events, in screen points), `mouse` (a real pointer move, double-click or
-  click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
-  across steps, as for holding Esc to leave full screen, and screenshots
-  between them), `cdp` (DevTools
+  with real mouse events, in screen points), `mouse` (a real pointer move, click, double-click or
+  middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
+  across steps, as for holding Esc to leave full screen, letters, Return, Tab and
+  Delete that an input method sees, and screenshots between them), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:
   - `pixel`, `line` (every pixel along a row or column, for profiles such as a
     shadow's falloff), `bbox`, `runs` on one image;
+  - `diff` on two images: how many pixels differ, by how much at most, and
+    where;
   - `track` (a bounding box per frame), `lum` (the darkest pixel in a
     rectangle per frame) and `match` (where each frame sits between two
     templates, such as reload and stop) over a recording, printing only
@@ -158,9 +186,238 @@ These come from the add-peek change (its design.md has the numbers):
 - **Load timing.** `/slow-links` links to pages the server sends after 200 ms
   to 3 s. Record the toolbar while Shift+clicking one, and `measure match`
   each frame between a reload frame and a stop frame to time the button.
+- **Downloads.** `/download?bytes=N&hold=S` sends a text file of N bytes to
+  download: half of it, then the rest S seconds later, so a download can be
+  held at 50%. With `&fail=1` it closes the connection after the first
+  half, so the download fails, and `&name=F` names the file F.
+- **Clicks.** `clicks.html` counts the presses that reach the page in its
+  title, which `tree` shows as the window's, so a probe can tell whether
+  something over the page took a click. Its first link shows the link
+  status; its second, Shift+clicked, opens it in a Peek, which counts its own
+  presses, for the clicks around Peek's buttons. With
+  `?tick` its title also changes every 50 ms, which makes the window update
+  what it shows over the page, for a press held through those updates.
+- **Find.** `find.html` has "needle" three times, twice far down the page,
+  and titles itself with how far it's scrolled (`find y=<points>`), so a
+  probe can tell whether a search moved to a match.
+- **Input methods.** The probe's `type` inserts text past an input method.
+  To compose, select the input source and type with `build/probe/bin/keys
+  letters:kana`, then `keys return`, `keys esc`, `keys tab` or `keys delete`,
+  which the input method sees as typing.
+- **Where new tabs go.** `links.html` is titled by the name in its query
+  (`root` without one) and links to three children named after it (`A`, `B`
+  and `C` from root, `A1`, `A2` and `A3` from A), so the sidebar's order, read
+  from `tree`, shows which tab opened which after Cmd-clicks and reorders.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
+
+## Resizing the window through its states
+
+```
+tests/probe/resize-walk.sh                          # every state
+tests/probe/resize-walk.sh --states split,peek --steps 3
+tests/probe/resize-walk.sh --appearance dark --incognito
+tests/probe/resize-walk.sh --list
+```
+
+`resize-walk.sh` checks that the window's layout holds at every size
+(adopt-idiomatic-appkit-window D12). It launches the checkout's Clair, or
+`--app`'s, in `sidebar-state.sh`'s state, and in each state (the sidebar
+shown at its default width and at its widest, hidden and revealed; the
+toolbar; a split; a Peek; the command bar; find; a page in full screen)
+resizes the window from 500 × 300 to the screen's visible size and back, in
+`--steps` steps each way. After each step it reads the tree, and an element
+with a `clair.*` identifier past the window's edge fails, unless it's in a
+list that scrolls or in the page; at the end of each state it reads Clair's
+log from the walk's start, and an AppKit layout error ("Unable to
+simultaneously satisfy constraints") or a layout check's report that no
+state before reported fails. It prints each fault and
+exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
+`--appearance light` or `dark` switches the Mac to that mode for the walk and
+back after it, and `--incognito` walks an incognito window, which it opens
+after each launch; it has no Spaces, so the `split` state is skipped there.
+A fault `main` has too, which a later phase of the change fixes, is listed in
+the script's `known` and printed as known without failing; take each out with
+its fix. None is listed now.
+It moves the window through System Events and drives Clair with the probe,
+so leave the Mac alone while it runs, and puts Clair's preferences back as
+`compare.sh` does. A page in full screen takes the screen and is checked
+once, not resized. The whole walk takes about ten minutes.
+
+## Comparing two builds
+
+```
+tests/probe/compare.sh                          # main against the checkout
+tests/probe/compare.sh --head main              # main against itself: the noise
+tests/probe/compare.sh --modes light --states rest,hover-tab --keep-base
+tests/probe/compare.sh --group foundations      # one group of states
+```
+
+`compare.sh` shows what a change moved in the window, for a person to look
+through (adopt-idiomatic-appkit-window D12). It builds both sides (a ref in a
+worktree under `build/probe/compare/`, or the checkout with its uncommitted
+changes), puts each in `sidebar-state.sh`'s state, captures it at rest,
+hovered, pressed, with menus open, not key, and so on (`--list`), in Light
+Mode, Dark Mode and with a narrow sidebar, and compares the captures with
+`measure diff` and the accessibility elements without their frames. It
+prints each capture whose pixels differ, and each window or capture that
+moved, as a report, and fails on neither. It exits 1 only when the
+accessibility elements differ: an identifier, a label, a title, a value or a
+role, or their order. A pull request that changes the window puts the report
+for its states in its description. The whole list takes about an hour and
+three quarters, `--keep-base` about half that. `--keep-base` reuses a mode's
+base captures only when a run finished that mode in the script's current
+capture format (`capture_format`), and captures it again otherwise; bump the
+format when a change to the captures would make older ones compare falsely.
+
+- **Leave the Mac alone while it runs.** It moves the real pointer and
+  activates Finder, and the sidebar shows what moves behind its window.
+- **Groups.** The states are in named groups: a line `[name]` in `states`
+  starts one, and a group may have several such lines, since the states run
+  in the list's order. `--group <name>[,<name>]…` runs only those groups'
+  states, so a change checks its own surfaces in minutes; with `--states` as
+  well, it runs both. `--list` prints each state with its group. `sidebar` is
+  the sidebar, but for its footer; `footer` the footer's states, among the
+  sidebar's (its buttons hovered and pressed, the plus menu, the downloads
+  list, the Space switcher with one, three and nine Spaces, a Space's item
+  hovered, pressed and dragged, a download running and done, and the line
+  above it while the list scrolls); `toolbar` the toolbar above the page, a split's pane headers
+  and the Peek's toolbar (at rest, each button hovered and pressed, the host
+  under the pointer, its menus, a page loading, one that isn't secure, one
+  using the camera, pinned extensions, the Site Control Center opened from
+  it, and windows narrow enough to leave controls out, with and without a
+  split); `foundations` has one state of each kind of
+  capture below; `overlays` what shows over the page and in the tooltip: a
+  toast, the link status, each notice in the page's corner (Copied Current
+  URL, the zoom level, a tab moved to another Space, the hidden pointer's
+  and full screen's, the last in a window that goes full screen), the
+  crashed page, an infobar, three tooltips and a favorite dragged over the
+  page as a card; `switcher-peek` the tab switcher's panel (two cards, five
+  with a split's, nine recent tabs, which show five, the third card selected,
+  and a crashed page's card, which has no preview; the ones in an incognito
+  window, whose tabs go with it) and Peek's buttons (at rest, each hovered,
+  Confirm, which a text field in the Peek's page arms on each Esc, and the
+  same in full screen, where Confirm has room beside the buttons, and in a
+  split's pane); `popovers` the downloads list (empty, with a download
+  running, done and failed) and the Site Control Center, opened from the
+  sidebar and from the toolbar (with no extensions, three, nine and 33, which
+  scroll, also scrolled to the end; a tile hovered, a pinned one, a pin badge,
+  the "…" menu open, and on an internal page, which has no Site Info);
+  `command-bar-find` the command bar (with no rows, one and five, which are
+  an incognito window's other tabs, as an empty query lists them in the
+  order they were shown, the second row selected, a page's history row
+  under the pointer with its ×, a search engine's hint, and keyword mode
+  with its chip) and find (empty, with a count, with none, and in a split's
+  pane). A query that lists several pages from history orders those it
+  scores the same differently from one launch to the next.
+- **What a state captures** follows its name. The sidebar's strip by default;
+  `top-…` the window's top, as the toolbar's states do: the page headers of a
+  split, and the top row without the tab rows, whose spinners turn while a
+  page loads; `page-…` the page area, the frames of every page's card, a
+  split's panes and a Peek, for what shows over the page, such as a toast; `panel-…` a child panel's own
+  window, such as the tab switcher's; `popover-…` a popover's own window,
+  such as the downloads list's; and `bar-…` the command bar, with room for
+  its shadow. A child panel is the frontmost window of the
+  test copy that isn't the browser window, and a popover the one the
+  accessibility tree lists, so that a tooltip in front of it isn't taken for
+  it, and a `popover-…-menu` state the menu open from it as well. With the
+  page area and the command bar they
+  write where they captured, from the browser window's corner, beside the
+  state's accessibility elements, so the report says when a window or a card
+  moved even when its pixels didn't.
+- **A new state** is a line in `compare.sh`'s `states`, in its group, and, if
+  needed, a function beside the others. Each ends as it began, with the
+  pointer away. `key_shot <key> <modifiers>` presses a key and captures at
+  once what shows only for a moment, such as a toast, and `switcher [n]` holds
+  Ctrl and presses Tab, once or `n` times, captures, and cancels with Esc.
+  `confirm` reads the tree while Peek's Confirm shows and captures it after a
+  second Esc, since it shows for a second. `window_width <points>` runs the
+  rest of the line in a window that wide, and `menu_beside <identifier>
+  <points>` right-clicks that far beside an element, such as on a blank part
+  of the toolbar. `relaunched <options>` runs a state
+  in Clair launched with `sidebar-state.sh`'s options, joined by commas, such
+  as `--extensions` or `--spaces,3`, and the state after it relaunches Clair
+  as it was.
+- **A pixel may differ by 2 of 255** between two captures of the same thing,
+  which the tool allows. What blinks, such as a caret, is captured twice.
+- **The drop states** (`drop-…`) hold a dragged row over a place and let go
+  where it began. Where the lifted row sits under the pointer varies by a few
+  points between runs.
+- **Don't edit `compare.sh` while it runs:** bash reads a script as it goes.
+- **Animations aren't compared:** record them (`record.sh`).
+- **`sidebar-state.sh`** also works alone, to look at a build in that state by
+  hand. It seeds Local State (`clair.spaces`, `clair.pins`) in the throwaway
+  profile, and makes the rename and the Today split by driving Clair, then
+  relaunches it: after a rename in place, `main`'s sidebar stops showing hover
+  until Clair is activated again, which also makes `rename` the last state.
+  It also stops the text caret from blinking in the test copy: a caret fades
+  as it blinks, so two captures of the same field could differ.
+  `--favorites <n>` gives the profile 0 to 9 favorites in place of two (the
+  third is a split), and `--no-hint` dismisses the "Drag to add Favorites"
+  box. The `favorites-…` states relaunch Clair that way, and the state after
+  them relaunches it as it was. `--extensions` loads and pins two
+  extensions: `extensions/icon-badge`, which draws its own icon and has a
+  coloured badge, and the runtime suite's `popup-badge`. `--more-extensions
+  <n>` loads 1 to 40 more, unpinned, made on the fly with no icon and named
+  "Probe extension 01" and on. `--insecure-host`
+  makes `http://insecure.test:8765/` the page server, a page Clair marks not
+  secure (localhost counts as secure); Chromium then shows a bar about the
+  switch above every page, which is why only the states that need it use it.
+  `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
+  third on they have no icon, so their switcher items are dots.
+  `--camera` gives Clair a fake camera, which macOS doesn't ask about, and
+  allows it for the page server, so `pages/camera.html` shows the camera's
+  indicator.
+  `--many-tabs` adds twelve Today tabs, so the list scrolls and the line
+  above the footer shows. `--guest` opens the Today tabs in a guest window
+  instead, which has no Spaces, pinned tabs or favorites (Chromium's `--guest`
+  switch). `--automation` launches Clair as automated test software
+  (Chromium's `--enable-automation`), which shows an infobar saying so above
+  every page. `--download running` starts a download that the
+  page server holds at 50%, `--download done` one that has finished and
+  that no one has looked at yet, and `--download failed` one whose
+  connection the server closes halfway; downloads go to
+  `build/probe/downloads/`.
+  `--update complete` shows the "Update Complete!" card, by saying an older
+  version ran last. `--update waiting` shows the pill of an update that
+  waits to install. That update is real: it needs `--app`, and launches a
+  copy of that app under `build/probe/update/` that trusts the test-only key
+  (`tests/runtime/update-key/`) and reads a test feed from the page server
+  (`CLAIR_TEST_FEED_URL`). Sparkle downloads and unpacks the update, a test
+  copy of Clair with a newer version, which takes up to a minute. Quitting
+  the copy installs that update into the copy, never into the app itself.
+- **Sound** goes to no device (`--disable-audio-output`): a real one makes
+  macOS ask whether Clair may use the microphone, for each new build. A tab
+  that never showed loads no sound, so the state shows it once.
+
+## Clair's preferences
+
+The test copy shares the owner's Clair's preferences, one domain per user
+whatever the checkout or work directory. So the scripts that change them
+(`compare.sh`, `resize-walk.sh`, `sidebar-state.sh`, `launch-clair.sh` and
+`preferences.sh`) take one lock, `~/Library/Caches/clair-probe/preferences.lock`,
+for as long as they run; a second one started meanwhile stops at once,
+saying another changes them. A script run by one that holds the lock runs
+under it.
+
+`compare.sh` and `resize-walk.sh` save Clair's preferences as they start, in
+`~/Library/Caches/clair-probe/preferences.plist`, and put them back and
+remove the copy as they end. A copy still there was left by a run that
+didn't finish. It holds the preferences from before that run, but Clair may
+have been used since, so the next run stops on it until the owner decides,
+with `preferences.sh`:
+
+```
+tests/probe/preferences.sh status     # is a copy waiting, from which run
+tests/probe/preferences.sh restore    # put it back over the preferences as they are
+tests/probe/preferences.sh discard    # keep the preferences; set the copy aside
+```
+
+Restore when nothing was changed in Clair by hand since the run stopped, so
+the preferences still hold its test settings; otherwise discard, and set the
+test settings right by hand. A discarded copy stays beside the lock as
+`preferences.plist.discarded-<time>`.
 
 ## Traps
 
@@ -175,6 +432,12 @@ These come from the add-peek change (its design.md has the numbers):
 - **Spaces**: `activate` can switch to the app's Space; record only after it
   settles, or the recording shows the owner's other windows. Record with
   `-R`: `screencapture -v -l` adds the window's shadow and scales the frame.
+- **Clicks during a recording**: `record.sh` takes a second or two to start,
+  and on the owner's Mac, clicks and keys sent while it records may not reach
+  the app at all, in Clair and in `main`'s build alike. Check the frames show
+  the change before you compare them. For an animation that's short or hard
+  to catch, build a throwaway copy with its duration made long, and take
+  screenshots partway through instead.
 - **Arc's windows**: the owner's blank test window is a
   `standaloneBrowserWindow`. Shift+click inside a Peek there opens the link as
   a tab in the owner's main window (their Personal space): close it there
@@ -188,11 +451,13 @@ These come from the add-peek change (its design.md has the numbers):
   `key l cmd` and `type` load the URL in the tab that was showing, which
   may be the owner's. Then a closing Cmd+W closes that tab, not yours.
   Check which tab is selected in a screenshot before navigating or closing.
-- **Drags in Clair and Arc**: Arc takes real mouse drags from `build/probe/bin/drag`
-  (a tab dragged onto the page, into a folder), but the probe's `drag`
-  doesn't start one there. On the owner's Mac the probe's `drag` reaches Clair
-  with no events at all, though `click` and `hover` do, so it moves nothing
-  there. Drag with the mouse's own events instead:
+- **Drags in Clair and Arc**: the probe's `drag` is XCUITest's held click and
+  drag (`click(forDuration:thenDragTo:…)`), which Clair takes as the mouse's
+  own drag: a row moved in the list or dropped on the page. XCUITest's
+  `press(forDuration:thenDragTo:)`, which it used before, reached Clair with
+  no events at all. Arc takes real mouse drags from `build/probe/bin/drag`
+  (a tab dragged onto the page, into a folder), and whether it takes the
+  probe's isn't checked. To drag with the mouse's own events:
   `build/probe/bin/drag x1 y1 x2 y2`, in screen points, after `activate`.
   More points after the first two make it pass through each, so a drag can go
   somewhere and back, and an odd last number is how long it holds before

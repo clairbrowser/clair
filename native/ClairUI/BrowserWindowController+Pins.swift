@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// The window's pinned tabs, favorites and tab names
 /// (add-pinned-tabs-and-favorites design D4 to D6, D8, D11).
@@ -30,15 +29,11 @@ extension BrowserWindowController {
   }
 
   /// The collapse of the shown Space's pinned section and the favorites box,
-  /// from the user's preferences. `animatingCollapse` animates a change of
-  /// the collapse, and nothing else, as in Arc.
-  func refreshPinPreferences(animatingCollapse: Bool = false) {
-    let collapsed = model.showsPins && pinsPreferences.isCollapsed(model.shownSpaceID)
-    if animatingCollapse && collapsed != model.isPinnedSectionCollapsed {
-      withAnimation(SpaceHeaderView.collapseAnimation) { model.isPinnedSectionCollapsed = collapsed }
-    } else {
-      model.isPinnedSectionCollapsed = collapsed
-    }
+  /// from the user's preferences. The header's chevron turns, and the rows
+  /// slide, when the collapse changes in the Space shown (SpaceHeaderView,
+  /// TabListChange).
+  func refreshPinPreferences() {
+    model.isPinnedSectionCollapsed = model.showsPins && pinsPreferences.isCollapsed(model.shownSpaceID)
     guard model.showsPins, let profileID = model.profileID else {
       model.showsFavoritesHint = false
       return
@@ -203,6 +198,8 @@ extension BrowserWindowController {
     if model.renaming?.row == row {
       model.renaming = nil
     }
+    // migrate-window-to-appkit D19: Return, Esc or a click outside.
+    returnKeyboardToPage()
     let name: String?
     switch change {
     case .unchanged: return

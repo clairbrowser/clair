@@ -1,6 +1,6 @@
 # Clair's DMG window
 
-What the release DMG looks like when it's opened in Finder: a plain light window with "To install, drag **Clair** to **Applications**" along the top, Clair and Applications side by side, three chevrons between them, and Clair's icon on the mounted volume. The decisions behind it are in `openspec/changes/style-release-dmg/` (or its archived copy).
+What the release DMG looks like when it's opened in Finder: a plain light window with "To install, drag **Clair** to **Applications**" along the top, Clair and Applications side by side, three chevrons between them, and Clair's icon on the mounted volume. The decisions behind it are in [`openspec/changes/archive/2026-12-06-style-release-dmg/`](../../openspec/changes/archive/2026-12-06-style-release-dmg/).
 
 `package.sh` builds the DMG with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which writes the window's `.DS_Store` itself, so packaging needs no Finder scripting and runs headless.
 
@@ -13,12 +13,12 @@ What the release DMG looks like when it's opened in Finder: a plain light window
 | `make_background.py` | Writes the background from `layout.json`: the field, the instruction and the chevrons | hand |
 | `artwork-requirements.txt` | What `make_background.py` needs: fontTools and uharfbuzz | hand |
 | `background.svg` | The background, 800 × 400 points, with the text as outlines | `make_background.py` |
-| `background.tiff` | The background rendered at 1x and 2x in one file, which `package.sh` puts on the volume as `.background.tiff` | `scripts/render-dmg-background.sh` |
+| `background.tiff` | The background rendered at 1x and 2x in one file, which `package.sh` puts on the volume as `.background.tiff` | `scripts/assets/render-dmg-background.sh` |
 | `requirements.txt` | `dmgbuild`, `ds_store` and `mac_alias`, pinned to wheels and their sha256 | hand |
 
 The volume icon isn't here: `package.sh` uses the packaged app's own `Contents/Resources/app.icns`, so it always matches the app icon.
 
-`scripts/fetch-dmgbuild.sh` installs `requirements.txt` into a virtual environment in `build/dmgbuild/`, with a Python of 3.10 or later, and `package.sh` runs it unless it's given `--dmgbuild <path>`. To upgrade `dmgbuild`, change all three pins together, with each wheel's sha256 from PyPI, and check `dmgbuild`'s and `ds_store`'s dependencies haven't grown: pip installs only what's listed.
+`scripts/package/fetch-dmgbuild.sh` installs `requirements.txt` into a virtual environment in `build/dmgbuild/`, with a Python of 3.11 or later, and `package.sh` runs it unless it's given `--dmgbuild <path>`. To upgrade `dmgbuild`, change all three pins together, with each wheel's sha256 from PyPI, and check `dmgbuild`'s and `ds_store`'s dependencies haven't grown: pip installs only what's listed.
 
 ## Changing the layout or the background
 
@@ -27,7 +27,7 @@ Edit `layout.json` for positions and sizes, and the constants at the top of `mak
 ```sh
 python3 -m venv /tmp/clair-dmg-artwork && /tmp/clair-dmg-artwork/bin/pip install -r resources/dmg/artwork-requirements.txt
 /tmp/clair-dmg-artwork/bin/python resources/dmg/make_background.py
-scripts/render-dmg-background.sh resources/dmg/background.svg resources/dmg/background.tiff
+scripts/assets/render-dmg-background.sh resources/dmg/background.svg resources/dmg/background.tiff
 ```
 
 - **Text:** the instruction is set in [Inter](https://github.com/google/fonts/tree/main/ofl/inter) (SIL Open Font License 1.1) at optical size 20. HarfBuzz lays it out with Inter's kerning, and fontTools turns it into outlines, so the SVG has no `<text>`. The font is downloaded from a pinned `google/fonts` commit into `resources/icon/.font-cache/`, which git ignores.
@@ -35,6 +35,6 @@ scripts/render-dmg-background.sh resources/dmg/background.svg resources/dmg/back
 - **Labels:** Finder draws the icon labels dark on a light background, in Dark Mode too. `make_background.py` refuses a field where black text, or any run of the instruction, has less than 4.5:1 contrast.
 - **Your own Finder settings:** if "Show Path Bar", "Show Status Bar" or "Show all filename extensions" is on, Finder shows those bars at the bottom of every DMG window, and the label "Clair.app". That's Finder, not the DMG; nothing important sits at the bottom of the window.
 - **Tools:** the render script needs `rsvg-convert` (`brew install librsvg`). `tiffutil` comes with macOS.
-- **Checks:** `scripts/render-dmg-background.test.sh` fails if `background.svg` isn't what `make_background.py` writes (when the artwork tools are installed; CI installs them) or `background.tiff` isn't at the window's size. `./package.test.sh` checks a built DMG against `layout.json`.
+- **Checks:** `scripts/assets/render-dmg-background.test.sh` fails if `background.svg` isn't what `make_background.py` writes (when the artwork tools are installed; CI installs them) or `background.tiff` isn't at the window's size. `./package.test.sh` checks a built DMG against `layout.json`.
 
 Commit `layout.json`, `background.svg` and `background.tiff` together. Before a release that changes them, open the dry-run DMG in Light and Dark Mode, as `docs/releasing.md`'s checklist says.

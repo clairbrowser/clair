@@ -16,11 +16,14 @@
 #include "chrome/common/pref_names.h"
 #import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/clair/clair_bookmark_bar_drain.h"
+#include "chrome/browser/clair/clair_importer.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
 #include "chrome/browser/clair/clair_native_layer.h"
+#include "chrome/browser/clair/clair_onboarding.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
+#import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -64,28 +67,6 @@ ClairBrowserWindow* KeyNativeWindow() {
 }
 
 }  // namespace
-
-// View > Hide Sidebar (D10): toggles the key native window's sidebar, and
-// reads "Show Sidebar" while it's hidden.
-@interface ClairSidebarMenuTarget : NSObject <NSMenuItemValidation>
-@end
-
-@implementation ClairSidebarMenuTarget
-
-- (void)toggleSidebar:(id)sender {
-  if (ClairBrowserWindow* window = KeyNativeWindow()) {
-    [window->clair_window() toggleSidebar];
-  }
-}
-
-- (BOOL)validateMenuItem:(NSMenuItem*)item {
-  ClairBrowserWindow* window = KeyNativeWindow();
-  id<ClairWindow> clair_window = window ? window->clair_window() : nil;
-  item.title = clair_window.isSidebarHidden ? @"Show Sidebar" : @"Hide Sidebar";
-  return clair_window != nil;
-}
-
-@end
 
 namespace clair {
 
@@ -161,6 +142,7 @@ bool IsNativeWindow(const BrowserWindowInterface* browser) {
 }
 
 int NewTabIndex(const TabStripModel& model,
+                tabs::TabInterface& tab,
                 int index,
                 ui::PageTransition transition,
                 int add_types) {
@@ -171,9 +153,17 @@ int NewTabIndex(const TabStripModel& model,
   const bool forced = add_types & AddTabTypes::ADD_FORCE_INDEX;
   const bool link = ui::PageTransitionTypeIncludingQualifiersIs(
       transition, ui::PAGE_TRANSITION_LINK);
-  // A link without a forced position, or any tab with none, goes to the top.
-  // Session restore and Reopen Closed Tab insert at their old positions and
-  // don't come through here.
+  // A link opened in the background, as with Cmd-click, follows the tab it
+  // was opened from, the active one, in the sidebar (ClairSpaceTabs); its
+  // place in the strip means nothing to the user.
+  if (link && !forced && !(add_types & AddTabTypes::ADD_ACTIVE)) {
+    ClairSpaceTabs::MarkOpenedInBackground(tab.GetContents(),
+                                           model.GetActiveTab());
+    return model.count();
+  }
+  // Any other link without a forced position, or any tab with none, goes to
+  // the top. Session restore and Reopen Closed Tab insert at their old
+  // positions and don't come through here.
   if ((link && !forced) || index < 0) {
     return 0;
   }
@@ -377,6 +367,10 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   ClairBookmarkBarDrain::RegisterPrefs(registry);
   // add-tab-folders D13: the IDs the stores save for profiles.
   ClairProfiles::RegisterPrefs(registry);
+  // add-onboarding D1, D5: whether onboarding is unfinished, and the Today
+  // tabs an import keeps for the first window.
+  RegisterOnboardingPrefs(registry);
+  RegisterKeptTodayPrefs(registry);
   // add-profiles D1: Chromium's profile picker never shows at launch, however
   // many profiles exist (ProfilePicker::AvailabilityOnStartup::kDisabled).
   registry->SetDefaultPrefValue(prefs::kBrowserProfilePickerAvailabilityOnStartup,
@@ -415,6 +409,13 @@ void InstallNativeWindowMenus() {
   if (NSMenuItem* tab_menu = [main_menu itemWithTag:IDC_TAB_MENU]) {
     [main_menu removeItem:tab_menu];
   }
+  // add-help-menu-links D2: no Clair Help, Chromium's link to its help page;
+  // ClairUI adds Clair's links to the Help menu. Deleted rather than hidden,
+  // so its Shift+Cmd+/ goes too and Help's search doesn't list it.
+  if (NSMenuItem* help_page =
+          [NSApp.helpMenu itemWithTag:IDC_HELP_PAGE_VIA_MENU]) {
+    [NSApp.helpMenu removeItem:help_page];
+  }
   // add-profiles D10: Settings › Advanced replaces "Warn Before Quitting",
   // which has no tag; it's found by its action, with the separator after it.
   if (NSMenu* app_menu = main_menu.itemArray.firstObject.submenu) {
@@ -440,7 +441,6 @@ void InstallNativeWindowMenus() {
   // equivalents, which a hidden item would still fire.
   NSMutableArray<NSMenu*>* menus = [NSMutableArray arrayWithObject:main_menu];
   NSMenuItem* save_page = nil;
-  NSMenu* view_menu = [main_menu itemWithTag:IDC_VIEW_MENU].submenu;
   while (menus.count) {
     NSMenu* menu = menus.lastObject;
     [menus removeLastObject];
@@ -481,23 +481,11 @@ void InstallNativeWindowMenus() {
   }
 
   // Save Page As… moves to Shift+Cmd+S, as in Arc, and Cmd+S hides the
-  // sidebar.
+  // sidebar: ClairUI's View > Hide Sidebar (kClairHideSidebarTag), which
+  // ClairNativeWindow fires before the page (add-localization-support D14).
   save_page.keyEquivalent = @"s";
   save_page.keyEquivalentModifierMask =
       NSEventModifierFlagCommand | NSEventModifierFlagShift;
-
-  static ClairSidebarMenuTarget* target = [[ClairSidebarMenuTarget alloc] init];
-  if (view_menu && ![view_menu itemWithTag:kClairHideSidebarTag]) {
-    NSMenuItem* hide_sidebar =
-        [[NSMenuItem alloc] initWithTitle:@"Hide Sidebar"
-                                   action:@selector(toggleSidebar:)
-                            keyEquivalent:@"s"];
-    hide_sidebar.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-    hide_sidebar.tag = kClairHideSidebarTag;
-    hide_sidebar.target = target;
-    [view_menu insertItem:hide_sidebar atIndex:0];
-    [view_menu insertItem:[NSMenuItem separatorItem] atIndex:1];
-  }
 }
 
 }  // namespace clair

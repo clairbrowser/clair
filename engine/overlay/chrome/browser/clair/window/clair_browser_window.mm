@@ -4,7 +4,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 //
 // Adapted in part from Crest's CrestBrowserWindow (pauljoda/Crest, MPL-2.0),
-// which adapts Mori's (MIT, see CREDITS.md), and from Chromium's own
+// which adapts Mori's (MIT), and from Chromium's own
 // WebUIBrowserWindow and BrowserNativeWidgetMac (BSD-3-Clause).
 
 #include "chrome/browser/clair/window/clair_browser_window.h"
@@ -407,7 +407,8 @@ void ClairFindBar::SetFindBarController(FindBarController* find_bar_controller) 
 
 void ClairFindBar::Show(bool animate, bool focus) {
   visible_ = true;
-  [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)];
+  [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)
+                                      focus:focus];
 }
 
 void ClairFindBar::Hide(bool animate) {
@@ -432,6 +433,13 @@ void ClairFindBar::SetFindTextAndSelectedRange(const std::u16string& find_text,
                                                const gfx::Range& selected_range) {
   text_ = find_text;
   selected_range_ = selected_range;
+  // migrate-window-to-appkit D14: the page's selection, or a find pasteboard
+  // another app changed, reaches a field that shows. The controller searches
+  // it; the field only shows it.
+  if (visible_) {
+    [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)
+                                        focus:NO];
+  }
 }
 
 std::u16string_view ClairFindBar::GetFindText() const {
@@ -513,6 +521,21 @@ void ClairFindBar::FindFromField(const std::u16string& text, bool forward) {
   }
   helper->StartFinding(text, forward, /*case_sensitive=*/false,
                        /*find_match=*/true);
+}
+
+void ClairFindBar::ActiveTabWillChange() {
+  // As FindBarHost's focus tracking: the tab keeps whether its field had the
+  // keyboard, which FindBarController::ChangeWebContents passes back to Show()
+  // when the tab is shown again (D14). Asked before the window gives the new
+  // tab's page the keyboard.
+  content::WebContents* contents =
+      controller_ ? controller_->web_contents() : nullptr;
+  if (!visible_ || !contents) {
+    return;
+  }
+  if (auto* helper = find_in_page::FindTabHelper::FromWebContents(contents)) {
+    helper->set_find_ui_focused([window_->clair_window() findHasKeyboard]);
+  }
 }
 
 void ClairFindBar::EndFromField() {
@@ -712,11 +735,13 @@ void ClairExclusiveAccessContext::UpdateExclusiveAccessBubble(
     std::move(notice_hide_callback_)
         .Run(ExclusiveAccessBubbleHideReason::kInterrupted);
   }
-  // arc-popup-notices D1-D3, D7: Arc's wording for a hidden cursor, every
-  // key as "esc", the window's own full screen too, and no download.
+  // arc-popup-notices D1-D3, D7: Arc's wording for a hidden cursor, in
+  // ClairUI's language (close-localization-gaps D3), every key as "esc", the
+  // window's own full screen too, and no download.
   const std::u16string text =
       params.type == EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION
-          ? std::u16string(u"Your cursor is hidden. Press |esc| to show cursor.")
+          ? base::SysNSStringToUTF16(
+                clair::EngineText(ClairEngineTextPointerHidden))
           : exclusive_access_bubble::GetInstructionTextForType(
                 params.type, u"esc", std::nullopt, /*has_download=*/false,
                 /*notify_overridden=*/false);
@@ -2059,7 +2084,7 @@ bool ClairBrowserWindow::ShowLaunchPage(const std::string& space) {
   return true;
 }
 
-bool ClairBrowserWindow::ShowSpaceOnLaunchNewTab(const std::string& space) {
+bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // A page the launch opens shows, as in Arc, with no new tab page.
   if (ShowLaunchPage(space)) {
     return false;
@@ -2074,6 +2099,17 @@ bool ClairBrowserWindow::ShowSpaceOnLaunchNewTab(const std::string& space) {
       clair::IsNewTabPageURL(active->GetContents()->GetVisibleURL())) {
     SetShownSpace(space);
     return false;
+  }
+  // A Space with an open tab shows the one last active in it, as switching
+  // to it would.
+  if (space_tabs_ && space_tabs_->is_regular() &&
+      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
+          clair::ClairProfiles::IDOf(browser_->GetProfile())) {
+    if (tabs::TabInterface* target = TabToShowIn(space)) {
+      SetShownSpace(space);
+      ShowTabOfSpace(target);
+      return false;
+    }
   }
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
   return true;
@@ -2262,6 +2298,17 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
       return;
     }
   }
+  tabs::TabInterface* target = TabToShowIn(space);
+  // ClairUI hears of the Space before the tab that shows it.
+  SetShownSpace(space);
+  if (!target) {
+    OpenNewTabPage(/*show_command_bar=*/true);
+    return;
+  }
+  ShowTabOfSpace(target);
+}
+
+tabs::TabInterface* ClairBrowserWindow::TabToShowIn(const std::string& space) {
   // share-tabs-across-windows D3: the tab last active in the Space here,
   // unless another window shows it; else the Space's most recently active row
   // that no window shows, from any window.
@@ -2293,12 +2340,10 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
       }
     }
   }
-  // ClairUI hears of the Space before the tab that shows it.
-  SetShownSpace(space);
-  if (!target) {
-    OpenNewTabPage(/*show_command_bar=*/true);
-    return;
-  }
+  return target;
+}
+
+void ClairBrowserWindow::ShowTabOfSpace(tabs::TabInterface* target) {
   if (RowOf(target) == target) {
     ActivateRow(target);
   } else {
@@ -3312,6 +3357,10 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
                                             content::WebContents* new_contents,
                                             int index,
                                             int reason) {
+  // Before anything below moves the keyboard (migrate-window-to-appkit D14).
+  if (find_bar_) {
+    find_bar_->ActiveTabWillChange();
+  }
   // A tab created in the background has never been sized; give it the
   // outgoing tab's size so its first layout isn't at zero.
   if (old_contents && new_contents->GetSize().IsEmpty()) {

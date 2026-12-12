@@ -8,6 +8,241 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>407</sparkle:version>
+      <sparkle:shortVersionString>0.5.1 (407)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.5.1</sparkle:fullReleaseNotesLink>
+      <pubDate>Fri, 11 Dec 2026 13:39:01 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-0.5.1-arm64.dmg"
+        sparkle:edSignature="9ogqhFCCzRWjYtX9lqCshOvO+FlJDd4xSpmoIIOptr5x5AoWRDnyI7ve6AATLt7Dib09iV/+GsY68An0CyGtAA=="
+        length="174775110"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-402-407.delta"
+          sparkle:deltaFrom="402"
+          sparkle:edSignature="sTwZwfLW6nIwusvIUsx/9K2zN9VxlkVHeDuwirpUHWU6R+a9ruadicZNhM2IzSb8mH4ErV+fobJ3a5dra9DtCQ=="
+          length="1281190"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-387-407.delta"
+          sparkle:deltaFrom="387"
+          sparkle:edSignature="jv2W16dicyO6UNfCwwKCo95zOOOJ3YnSsfdeZvIYmQcmd++h0yQG4QiN3ALDitmezWPt0If9g9ruZrUVGQPPCQ=="
+          length="9968990"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.1/Clair-334-407.delta"
+          sparkle:deltaFrom="334"
+          sparkle:edSignature="Uu0yXbaDlMrBGsXtLlyuvuNu716Gui8QbjTQ23YgwrS1na0+zw7yqr2KukE1b3xPKcfSqdDe92I5js8lfMnnCw=="
+          length="11205070"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Changed: In the narrowest sidebar, nine Spaces now fit beside the footer's buttons, and the sidebar's controls and text keep inside it in a longer language, shortening text with an ellipsis where it doesn't fit.</li>
+      <li>Changed: Clair now checks for updates every 6 hours instead of once a day, so new versions arrive sooner.</li>
+      <li>Changed: In the sidebar, a tab's speaker fades in and out as its title slides to make room for it, and a long &quot;New Tab&quot; in a narrow sidebar ends with an ellipsis instead of being cut off.</li>
+      <li>Changed: When a page crashes, its warning, title, message and Reload button sit a little closer together.</li>
+      <li>Fixed: Dragging a tab, pinned tab or favorite from the sidebar onto the page makes a split view again, also when it's the tab the page shows: the page shows the tab you were on before beside the drop zone.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>402</sparkle:version>
+      <sparkle:shortVersionString>0.5.0 (402)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.5.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Thu, 10 Dec 2026 20:42:21 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-0.5.0-arm64.dmg"
+        sparkle:edSignature="9EnpMGTYfD2dGc7/8arCWkoiDIyN7ZMcCcERS9y0eabaSo0elKsFZgWWgccV0aPoVutXab+pGgzLB4NPztzgBQ=="
+        length="174716231"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-387-402.delta"
+          sparkle:deltaFrom="387"
+          sparkle:edSignature="DSG5X5Wyf5tltwx2ilpDNxu32eGIfyBfUettYSrG8IPV3UXVtaNGidbrg7c2QsoDt4ZpsM0CTcVligVKfMQUAw=="
+          length="9681506"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-334-402.delta"
+          sparkle:deltaFrom="334"
+          sparkle:edSignature="xUcju7npJTAdQkhnAafEZS/vmDJGo8U/4iLmhusPVkLwbuDkSqtVeVY+Kd/cPp55N+9Bpc1nyurvZZAgyDZPAA=="
+          length="11016358"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.5.0/Clair-228-402.delta"
+          sparkle:deltaFrom="228"
+          sparkle:edSignature="2nI9sDr97kLC2MWRtke2u8YPN9/kjUhR3iHTu+olPtizZov7H9ikrK5Xe0kOxxGEv5uC4Bjw22SWpYTS8a9JDQ=="
+          length="17363850"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: A new Clair greets you on its first launch: it offers to import your Spaces, tabs and bookmarks from your old browser, and asks where you want the location bar, before the first window opens.</li>
+      <li>Changed: Hiding and showing the sidebar now uses the system's animation for a collapsing pane, and in a window too narrow for the sidebar beside the page, the sidebar narrows to make room and takes its width back as the window widens.</li>
+      <li>Changed: The new tab page's logo is the same grey as its key caps.</li>
+      <li>Changed: In a small window, a Peek narrows so that the buttons beside it stay inside the window.</li>
+      <li>Changed: The toolbar's buttons are spaced evenly in each group, and a toolbar or a split's pane header too narrow for everything leaves out pinned extensions and reload first, then shortens the site's name, and in a very narrow pane its other buttons, × last, all by what fits.</li>
+      <li>Fixed: When a dialog opens, its default button has the keyboard focus right away, instead of Cancel or another button holding it for a moment first.</li>
+      <li>Fixed: Importing from another browser no longer sometimes makes Clair quit unexpectedly while it adds bookmarks to a profile the import has just created.</li>
+      <li>Fixed: Opening Clair shows the tab you were last on in the Space it opens to, instead of adding a new tab page; a new tab page opens only when that Space has no tabs open.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>387</sparkle:version>
+      <sparkle:shortVersionString>0.4.0 (387)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.4.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Wed, 09 Dec 2026 06:05:32 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-0.4.0-arm64.dmg"
+        sparkle:edSignature="ICIaHVmqonaKNZ9kd/swNNzdA7lHDFYDMxYivmB6DJwzbW3wlXpB36XfXHLWEDs6f0ZDJOWl+Fb1BMqRfaRVAg=="
+        length="174496583"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-334-387.delta"
+          sparkle:deltaFrom="334"
+          sparkle:edSignature="vQyzLfsRqe2Qd/1QXukCYu/Img60RauBCRbzZOgIQfVa/3j7JtbRRVcOtJ0RZbGtNxpwasAZUfmsNEJU9h4ACg=="
+          length="9693326"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-228-387.delta"
+          sparkle:deltaFrom="228"
+          sparkle:edSignature="12jvK0aVT8vgxdSS++a8INABgMv/5Dxg+yTxkTgyTqCJIIpNi2cjU5q4lvrpezlomJD9CmgGywd1w1FVEmVDCA=="
+          length="17003442"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.4.0/Clair-77-387.delta"
+          sparkle:deltaFrom="77"
+          sparkle:edSignature="tVtv9r/UZfdvZcjP7J0vAL3SvkhGko6MF5PkUJfNV7REDrTxw+tODqqfNUZW4rqhYBk1vgHhDIfStu0E3a7tDw=="
+          length="45066674"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: A new tab page shows Clair's logo and its keyboard shortcuts in place of the most-visited sites.</li>
+      <li>New: Clair's interface is available in French.</li>
+      <li>New: Clair's interface is available in Spanish.</li>
+      <li>New: Clair's interface is available in German.</li>
+      <li>New: Clair's interface is available in Italian.</li>
+      <li>New: Clair's interface is available in Japanese.</li>
+      <li>New: Clair's interface is available in Korean.</li>
+      <li>New: Clair's interface is available in Dutch.</li>
+      <li>New: Clair's interface is available in Polish.</li>
+      <li>New: Clair's interface is available in Russian.</li>
+      <li>New: Clair's interface is available in Simplified Chinese.</li>
+      <li>New: Clair's interface is available in Traditional Chinese.</li>
+      <li>New: Clair's interface is available in Brazilian Portuguese.</li>
+      <li>New: The Help menu now has Visit Website, Improve Translation and Send Feedback, in place of Clair Help, which opened a page Clair doesn't have. The Tabs menu now comes right after Spaces.</li>
+      <li>Changed: The Site Control Center now closes when the button it opened from goes away, such as when the toolbar is hidden, the page goes full screen or the other pane of a split view takes the focus, rather than moving to another button.</li>
+      <li>Changed: The About window shows only the Chromium version as the engine, and its credits without the license line.</li>
+      <li>Changed: Clair's dialogs, alerts, and Settings use plainer wording, such as “Deleting it closes its 3 tabs.” when you delete a Space.</li>
+      <li>Changed: With Reduce Motion on, the Site Control Center's tiles, pin badges and Site Info button now change at once under the pointer rather than fade.</li>
+      <li>Changed: The new tab page now lists Shift-click to open a link in a Peek among its shortcuts, and no longer lists Control-Tab.</li>
+      <li>Changed: The downloads list now opens above the sidebar's downloads button rather than beside it, and is narrower.</li>
+      <li>Changed: A link opened in the background, such as with Cmd-click, now opens below the tab it came from, after the tabs that tab opened before, as in Arc, rather than at the top of the tab list.</li>
+      <li>Changed: Copy Link and Duplicate now come first in the menu of a tab, pinned tab or favorite.</li>
+      <li>Changed: The ESC key cap on dialog buttons now uses lighter type.</li>
+      <li>Changed: A first run no longer opens ungoogled-chromium's first run page, and chrome://ungoogled-first-run no longer loads</li>
+      <li>Fixed: A profile whose download location was never changed now saves downloads to your Downloads folder by default, without asking where to save each one. Profiles set to another folder or to &quot;Ask every time&quot; keep their choice.</li>
+      <li>Fixed: A click on the × or a button of a bar shown above a page is no longer lost while the page changes, such as when it updates its title.</li>
+      <li>Fixed: A click on a Peek's page near its top-right corner, beside its round buttons, now reaches the page in a window too narrow for Confirm beside the buttons.</li>
+      <li>Fixed: Hovering a Peek's close button in a split view now shows its own tooltip, not the one of the pane's button under it.</li>
+      <li>Fixed: After the pointer had been over the other pane of a split view and that pane was then focused, a permission or extension bubble could open beside the pane focused before; it now opens beside the focused pane's header.</li>
+      <li>Fixed: A press on an empty part of a split view's other pane header now focuses that pane, and still moves the window when dragged.</li>
+      <li>Fixed: Return or Esc pressed while typing with an input method, such as Japanese, in the command bar or the find field now only ends what you are composing, as in other apps. Return no longer opens the selected suggestion, and Esc no longer closes the command bar or the find field.</li>
+      <li>Fixed: Cmd+F while the command bar shows over an open find field now puts the keyboard in the find field, with its text selected. Before, what you typed next went nowhere.</li>
+      <li>Fixed: A suggestion in the command bar now shows its highlight, and its × when it can be deleted, as soon as the pointer is on it, also when the pointer comes onto it from outside the command bar.</li>
+      <li>Fixed: In longer languages, the sidebar's Drag to add Favorites box, the quit confirmation's buttons and Settings › Profiles no longer cut off their text.</li>
+      <li>Fixed: Cmd+F with text selected in a page now puts that text in the find field, all selected, with its count, without scrolling the page, as in Chrome. Text that another app puts on the system's find pasteboard now shows in an open find field too. Before, the field kept the text it had while it counted the other.</li>
+      <li>Fixed: Switching to a tab whose find field is open now leaves the keyboard where that tab had it, in the page or in the find field. Before, the find field always took it, so typing meant for the page changed the text to find.</li>
+      <li>Fixed: After renaming a tab, a folder or a Space in the sidebar, closing a Space's icon picker or cancelling a new Space, the keyboard now goes back to the page. Before, keys went nowhere until you clicked the page.</li>
+      <li>Fixed: The command bar no longer lists &quot;Web Store&quot; among your most visited sites when you have never visited it.</li>
+      <li>Fixed: Importing from Arc no longer lists Arc's own internal profile, __ARC_SYSTEM_PROFILE, beside your profiles.</li>
+      <li>Fixed: The import dialog no longer offers a browser that isn't installed, such as Chrome when only the data it left behind is still on the Mac.</li>
+      <li>Updated: Sparkle, Clair's updater, is now version 2.10.1, with fixes for installing updates and reading release notes</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>334</sparkle:version>
+      <sparkle:shortVersionString>0.3.0 (334)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.3.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Mon, 07 Dec 2026 01:59:23 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.3.0/Clair-0.3.0-arm64.dmg"
+        sparkle:edSignature="Z+nbOK9zDskduSdiwVc5oWBetQKMwInPUg/u2sKslTEx5G5yOCjIvDZ0VLIEQ3iVra2bGbDbJjGU1737hoNECQ=="
+        length="174387527"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.3.0/Clair-228-334.delta"
+          sparkle:deltaFrom="228"
+          sparkle:edSignature="cw9eNVjIz3H7Y88BsJ83sHBtdGCLSYKnfKgnsyi0HQHDI3KX6P1/yaS9gBrM5eI5BxTbjDzdiYKqGQlLshvHBQ=="
+          length="16934002"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.3.0/Clair-77-334.delta"
+          sparkle:deltaFrom="77"
+          sparkle:edSignature="438c4DJ/SkSC0CgGs48Ly8kYTBsHfYfZVp0PjpylpkaCZnl0sRq16KGuYZIVLWxVht0v6SgUmAfntQ22AoUNDQ=="
+          length="44987538"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.3.0/Clair-74-334.delta"
+          sparkle:deltaFrom="74"
+          sparkle:edSignature="161lDuvthiist0Z0rpXIDpsdvCvurisLs+O+w6tzxXrTD5r4I8HRme3q1zBjZYbXqWXn6yi08vYK6zjxxrJGAQ=="
+          length="44956662"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: Folders in the pinned section, as in Arc: create them from the + menu, the Space's menu or Tabs › New Folder…, drag tabs into them, open and close them, and turn one into a Space.</li>
+      <li>New: Split view, as in Arc: two tabs side by side, made by dragging a tab onto the page, Option+clicking a link or the split button, shown as one row in the sidebar, and pinned or favorited as one item.</li>
+      <li>New: Ctrl+Tab goes back to the tab you used last, as in Arc: hold Ctrl to see your five most recent tabs, across Spaces, with previews of their pages, and press Tab to choose another.</li>
+      <li>New: Import from Another Browser… in the Clair menu brings over your Spaces, favorites, pinned and Today tabs, splits, bookmarks, history and Chrome Web Store extensions from Arc, Dia, Chrome or Safari.</li>
+      <li>New: Importing from Arc or Dia brings their link rules, each opening links in the Space it imported into.</li>
+      <li>New: Settings › General can close unpinned tabs automatically once you haven't looked at them for 12 hours, 24 hours, 3 days or 7 days. It's on at 3 days unless you turn it off; pinned tabs and favorites always stay, and Restore Last Closed Tab brings a closed tab back.</li>
+      <li>New: Folders and the pinned section slide open and closed in the sidebar, as in Arc. Dragging a tab shows where it will land with a line, a band over a closed folder or the Space header, and, over the middle of another tab, the split the drop makes. A tab is selected as soon as the mouse button goes down on it, and its row shrinks a little while pressed. The favorites drop zone takes a drag that overshoots it a little.</li>
+      <li>Changed: The menu bar's Tab menu is now Tabs, with Clair's own items: Pin Tab, Pin to Favorites, New Folder…, Next and Previous Tab, Split with Tab, Move to Space and Clear Unpinned Tabs. Tab menus in the sidebar are grouped into sections, and Edit Pinned Page offers Back to Pinned URL.</li>
+      <li>Changed: Notices about full screen, a hidden cursor and the zoom level show in the popup at the page's top right, as in Arc, and holding esc leaves the window's full screen wherever the focus is. A download in full screen no longer shows a notice.</li>
+      <li>Changed: Choosing a Space's icon opens only the emoji picker, with no text field to type in, and the Space menu offers Remove Space Icon when the Space has an icon.</li>
+      <li>Changed: Link rules match &quot;domains matching&quot;, for a domain and its subdomains, in place of &quot;this exact URL&quot;, whose rules are removed; &quot;URLs starting with&quot; keeps the https:// it adds and matches only that scheme.</li>
+      <li>Changed: The Settings window keeps one width on every page, its pages' spacing is more even, and General shows a green checkmark when Clair is your default browser.</li>
+      <li>Changed: Clair has a new icon: a twilight sky with a sun setting into the water, replacing the gold ring. The logo on Clair's settings, extension and version pages, and in the address bar of built-in pages, changes with it</li>
+      <li>Changed: Clair has a new icon in the style of macOS's Liquid Glass icons, a white glass C holding a small glass sun on a twilight disc. The logo on Clair's settings, extension and version pages changes with it.</li>
+      <li>Changed: Clair has a new app icon: Clair the cabbit, a cat with a rabbit's ears. The icon is drawn separately for each size, so it stays clear in the Dock and in Finder lists, and the logos inside the app show the cabbit too.</li>
+      <li>Fixed: The Chrome Web Store no longer shows a &quot;Switch to Chrome?&quot; popup over its pages.</li>
+      <li>Fixed: Clair no longer opens two new tab pages at launch when it has no tabs to bring back, such as after quitting on a new tab page.</li>
+      <li>Fixed: Opening a link from another app while Clair isn't running shows that page, instead of a new tab page in front of it.</li>
+      <li>Fixed: When Clair runs in a language other than English, About Clair opens Clair's About window instead of a settings page, and Import from Another Browser… sits after Delete Browsing Data…, as in English.</li>
+      <li>Fixed: Double-clicking a pinned tab, a tab playing sound or a name with an emoji to rename it puts the caret where you clicked.</li>
+      <li>Fixed: Pressing Esc while dragging a Space in the sidebar's switcher puts it back. With the command bar open, the first click on a tab or a Space in the sidebar selects it, instead of only closing the command bar.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>228</sparkle:version>
       <sparkle:shortVersionString>0.2.0 (228)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

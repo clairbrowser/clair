@@ -60,8 +60,9 @@ extension Browser {
       to: CGPoint(x: target.frame.midX, y: target.frame.minY + target.frame.height * fraction))
   }
 
-  /// Drags between two points on screen with the mouse's own events.
-  func drag(from: CGPoint, to: CGPoint) throws {
+  /// Drags between two points on screen with the mouse's own events, and
+  /// with `escapeBeforeDrop`, presses Esc before letting go.
+  func drag(from: CGPoint, to: CGPoint, escapeBeforeDrop: Bool = false) throws {
     guard CGPreflightPostEventAccess() else {
       throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
     }
@@ -80,6 +81,13 @@ extension Browser {
       usleep(16_000)
     }
     usleep(600_000)
+    if escapeBeforeDrop {
+      for down in [true, false] {
+        CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap)
+        usleep(100_000)
+      }
+      usleep(300_000)
+    }
     post(.leftMouseUp, to)
   }
 
@@ -116,7 +124,8 @@ extension Browser {
     try await quit()
     try body()
     try await start()
-    try require(nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    // The sleep after it lets the window settle.
+    try require(nativeWindow.appears(within: 60), "Clair didn't come back")
     try await Task.sleep(for: .seconds(2))
   }
 
@@ -184,7 +193,7 @@ extension Browser {
     let plus = element("clair.footerNew")
     plus.click()
     let item = plus.menuItems["New Folder"]
-    try require(item.waitForExistence(timeout: 5), "The plus menu has no New Folder")
+    try require(item.appears(within: 5), "The plus menu has no New Folder")
     item.click()
     let field = element("clair.renameField")
     try require(field.waitForExistence(timeout: 10), "New Folder showed no name field")
@@ -318,7 +327,9 @@ final class FoldersTests: NativeWindowTestCase {
       browser.pinnedSection, ["Counter home", "[Trip]", "[Docs]", "  Counter plan", "  Counter spec"],
       "Plan left its folder")
 
-    try await browser.relaunch()
+    // What the stores saved, read once Clair has quit and written Local
+    // State; nothing after this needs it running again.
+    try await browser.quit()
     let records = try browser.pinRecords()
     let folders = records.filter { $0.value["kind"] as? String == "group" }
     XCTAssertEqual(Set(folders.values.compactMap { $0["name"] as? String }), ["Trip", "Docs"])
@@ -348,8 +359,8 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(browser.pinRow("Counter spec").exists, "Spec's row has no clair.pinRow")
     let today = await browser.waitForTabs(30) { !$0.isEmpty }
     XCTAssertTrue(today, "Today lists no clair.tabRow")
-    // The relaunch may show a new tab page with the command bar, which
-    // covers the sidebar for XCUITest's clicks.
+    // A relaunch on a Space with no open tab shows a new tab page with the
+    // command bar, which covers the sidebar for XCUITest's clicks.
     let commandBar = browser.element("clair.commandBarField")
     if commandBar.waitForExistence(timeout: 3) {
       browser.ui.typeKey(.escape, modifierFlags: [])
@@ -476,7 +487,7 @@ final class FoldersTests: NativeWindowTestCase {
     try await browser.createSpace("Work")
     browser.element("clair.spaceHeader").rightClick()
     let newFolder = browser.ui.menuItems["New Folder"]
-    try require(newFolder.waitForExistence(timeout: 5), "The header's menu has no New Folder")
+    try require(newFolder.appears(within: 5), "The header's menu has no New Folder")
     newFolder.click()
     try require(browser.element("clair.renameField").waitForExistence(timeout: 10), "New Folder showed no field")
     browser.ui.typeText("Ideas\r")
@@ -486,7 +497,8 @@ final class FoldersTests: NativeWindowTestCase {
     try require(browser.dialog.waitForExistence(timeout: 10), "Deleting a Space with a folder didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     _ = await browser.waitForSpace("Home")
-    try await browser.relaunch()
+    // What the stores saved, read once Clair has quit and written Local State.
+    try await browser.quit()
     let records = try browser.pinRecords()
     XCTAssertFalse(
       records.values.contains { $0["name"] as? String == "Ideas" }, "The deleted Space's folder is still saved")
@@ -496,7 +508,7 @@ final class FoldersTests: NativeWindowTestCase {
   /// rewrites only its own record and keeps its place across a relaunch, a
   /// folder moving to another Space rewrites its record and its pins', and a
   /// pinned tab whose folder's record is gone lists at its Space's top level.
-  /// Placing keys in any order is scripts/order-key.test.sh's.
+  /// Placing keys in any order is scripts/engine/order-key.test.sh's.
   func testFolderRecords() async throws {
     executionTimeAllowance = 420
     try Harness.setRestoreWindows(false)
@@ -650,9 +662,14 @@ final class FoldersTests: NativeWindowTestCase {
     let spacesBefore = try await spaceRecordsAfterRelaunch(browser)
     let items = browser.switcherItems
     try require(items.count == 2, "The switcher doesn't show two Spaces")
-    try browser.drag(
-      from: CGPoint(x: items[1].frame.midX, y: items[1].frame.midY),
-      to: CGPoint(x: items[0].frame.minX + items[0].frame.width * 0.2, y: items[0].frame.midY))
+    let from = CGPoint(x: items[1].frame.midX, y: items[1].frame.midY)
+    let to = CGPoint(x: items[0].frame.minX + items[0].frame.width * 0.2, y: items[0].frame.midY)
+    // Esc before letting go cancels the drag (spaces spec, "Reordering
+    // Spaces").
+    try browser.drag(from: from, to: to, escapeBeforeDrop: true)
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.switcherItems.map(\.label), ["Home", "Work"], "Esc didn't cancel dragging a Space")
+    try browser.drag(from: from, to: to)
     _ = await Harness.wait(for: 10) { browser.spacesMenuSpaces.first == "Work" }
     let spacesAfter = try await spaceRecordsAfterRelaunch(browser)
     XCTAssertEqual(browser.spacesMenuSpaces, ["Work", "Home"], "The Spaces' order didn't survive the relaunch")

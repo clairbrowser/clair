@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CHANGIE_VERSION: v1.26.0
+  CHANGIE_VERSION: v1.27.0
   # Where engines are published (engine.yml) and read. App releases stay in
   # this repository.
   ENGINE_REPO: clairbrowser/engine
@@ -62,7 +62,7 @@ jobs:
         working-directory: release
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Not the workspace root, which holds the persistent engine workspace.
           path: release
@@ -75,7 +75,7 @@ jobs:
         run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
 
       - name: Install Changie
-        uses: miniscruff/changie-action@v3
+        uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
         with:
           version: ${{ env.CHANGIE_VERSION }}
 
@@ -89,7 +89,7 @@ jobs:
             exit 1
           fi
           # No pipe into tee: the default shell has no pipefail, so a refusal would pass.
-          ./scripts/release-preflight.sh --release-type "$RELEASE_TYPE" >"$RUNNER_TEMP/preflight.txt"
+          ./scripts/release/release-preflight.sh --release-type "$RELEASE_TYPE" >"$RUNNER_TEMP/preflight.txt"
           cat "$RUNNER_TEMP/preflight.txt"
           cat "$RUNNER_TEMP/preflight.txt" >> "$GITHUB_OUTPUT"
 
@@ -99,10 +99,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          key="$(./scripts/engine-key.sh)"
-          draft="$(gh release view "chromium-engine-$key" --repo "$ENGINE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          key="$(./scripts/engine/engine-key.sh)"
           published=false
-          [[ "$draft" != false ]] || published=true
+          if ./scripts/engine/engine-published.sh --repo "$ENGINE_REPO" "$key"; then
+            published=true
+          fi
           echo "Engine $key published in $ENGINE_REPO: $published"
           {
             echo "key=$key"
@@ -118,7 +119,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           passed=false
-          if url="$(./scripts/find-quality-pass.sh --commit HEAD)"; then
+          if url="$(./.github/scripts/quality/find-quality-pass.sh --commit HEAD)"; then
             passed=true
             echo "Quality checks covering this commit passed: $url"
           fi
@@ -172,7 +173,7 @@ jobs:
         working-directory: release
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release
           persist-credentials: false
@@ -194,7 +195,7 @@ jobs:
         env:
           DEVELOPER_ID_CERT_P12_BASE64: ${{ secrets.DEVELOPER_ID_CERT_P12_BASE64 }}
           DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
-        run: ./scripts/release-keychain.sh create "$KEYCHAIN" "$SEARCH_LIST"
+        run: ./scripts/release/release-keychain.sh create "$KEYCHAIN" "$SEARCH_LIST"
 
       - name: Prepare the App Store Connect API key
         env:
@@ -209,22 +210,19 @@ jobs:
           AC_API_KEY_ID: ${{ secrets.AC_API_KEY_ID }}
           AC_API_ISSUER_ID: ${{ secrets.AC_API_ISSUER_ID }}
         run: |
-          ./scripts/check-release-credentials.sh --keychain "$KEYCHAIN" --key "$AC_KEY_PATH" \
+          ./scripts/release/check-release-credentials.sh --keychain "$KEYCHAIN" --key "$AC_KEY_PATH" \
             --key-id "$AC_API_KEY_ID" --issuer "$AC_API_ISSUER_ID" >> "$GITHUB_OUTPUT"
 
       - name: Download the engine
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          mkdir -p "$ENGINE_DIR"
-          gh release download "chromium-engine-$KEY" --repo "$ENGINE_REPO" --dir "$ENGINE_DIR"
-          (cd "$ENGINE_DIR" && shasum -a 256 -c "Clair-Chromium-Engine-$KEY-arm64.zip.sha256")
+        run: ./scripts/engine/download-engine.sh --repo "$ENGINE_REPO" "$KEY" "$ENGINE_DIR"
 
       # package.sh would install it too; as its own step, a PyPI or Python
-      # failure shows here. Homebrew's python3, from PATH, is 3.10 or later.
+      # failure shows here. Homebrew's python3, from PATH, is 3.11 or later.
       - name: Install dmgbuild
-        run: ./scripts/fetch-dmgbuild.sh build/dmgbuild
+        run: ./scripts/package/fetch-dmgbuild.sh build/dmgbuild
 
       - name: Package, sign and notarize
         env:
@@ -238,7 +236,7 @@ jobs:
             "$ENGINE_DIR/Clair-Chromium-Engine-$KEY-arm64.zip" "$PACKAGE_DIR"
 
       - name: Verify the package
-        run: ./scripts/verify-app.sh --version "$VERSION" --dmg "$PACKAGE_DIR/Clair-$VERSION-arm64.dmg" "$PACKAGE_DIR/Clair.app"
+        run: ./scripts/package/verify-app.sh --version "$VERSION" --dmg "$PACKAGE_DIR/Clair-$VERSION-arm64.dmg" "$PACKAGE_DIR/Clair.app"
 
       - name: Make the deltas and sign every asset
         env:
@@ -247,13 +245,13 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           mkdir -p "$DIST"
-          ./scripts/make-deltas.sh --app "$PACKAGE_DIR/Clair.app" --dmg "$PACKAGE_DIR/Clair-$VERSION-arm64.dmg" \
+          ./scripts/release/make-deltas.sh --app "$PACKAGE_DIR/Clair.app" --dmg "$PACKAGE_DIR/Clair-$VERSION-arm64.dmg" \
             --version "$VERSION" --build "$BUILD" --out "$DIST" --repo "$REPO" >"$DIST/assets.txt"
           cat "$DIST/assets.txt"
           mv "$PACKAGE_DIR/Clair-$VERSION-arm64.dmg" "$DIST/"
 
       - name: Upload the release
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: clair-${{ needs.validate.outputs.version }}
           path: ${{ runner.temp }}/dist
@@ -266,7 +264,7 @@ jobs:
         if: ${{ always() }}
         run: |
           status=0
-          ./scripts/release-keychain.sh delete "$KEYCHAIN" "$SEARCH_LIST" || status=$?
+          ./scripts/release/release-keychain.sh delete "$KEYCHAIN" "$SEARCH_LIST" || status=$?
           rm -rf "$AC_KEY_PATH" "$ENGINE_DIR" "$PACKAGE_DIR" "$DIST"
           exit "$status"
 
@@ -285,15 +283,16 @@ jobs:
         working-directory: release
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
-      # The runner runs as the owner, whose SSH config offers the owner's own key
-      # before checkout's deploy key. A push as the owner is refused by main's ruleset
-      # (0.1.0's publish), so git's ssh ignores that config and uses only the deploy key.
+      # When the runner ran in the author's account, their SSH config offered their
+      # own key before checkout's deploy key, and a push as the author was refused by
+      # main's ruleset (0.1.0's publish). So git's ssh ignores any SSH config and
+      # uses only the deploy key.
       - name: Push with the deploy key only
         run: |
           ssh_command="$(git config --local core.sshCommand)" ||
@@ -313,12 +312,12 @@ jobs:
         run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
 
       - name: Install Changie
-        uses: miniscruff/changie-action@v3
+        uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
         with:
           version: ${{ env.CHANGIE_VERSION }}
 
       - name: Download the release
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: clair-${{ needs.validate.outputs.version }}
           path: ${{ runner.temp }}/dist
@@ -333,7 +332,7 @@ jobs:
           KEY: ${{ needs.validate.outputs.key }}
         run: |
           gh release download "chromium-engine-$KEY" --repo "$ENGINE_REPO" --pattern engine.json --dir "$RUNNER_TEMP"
-          ./scripts/publish-release.sh --version "$VERSION" --build "$BUILD" --base "$GITHUB_SHA" \
+          ./scripts/release/publish-release.sh --version "$VERSION" --build "$BUILD" --base "$GITHUB_SHA" \
             --dist "$RUNNER_TEMP/dist" --ungoogled "$(jq -r .ungoogled_chromium "$RUNNER_TEMP/engine.json")" \
             --engine-key "$KEY" --repo "$REPO"
 

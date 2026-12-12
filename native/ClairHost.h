@@ -3,8 +3,7 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 //
 // ClairHost.h: the one contract between Chromium and Clair's native layer,
-// ClairUI.framework (change 1, native-layer spec and design D4; the window
-// contract is replace-browser-window's design D3).
+// ClairUI.framework.
 //
 // Chromium loads ClairUI.framework from Clair.app/Contents/Frameworks once it
 // has built the main menu, takes the bundle's principal class, checks that it
@@ -33,7 +32,7 @@
 // - Activation. ClairUI never activates the app or orders the window front;
 //   Chromium shows and activates its windows itself.
 //
-// It is an engine input (scripts/engine-key.sh): a change here needs a new
+// It is an engine input (scripts/engine/engine-key.sh): a change here needs a new
 // engine, so keep it small and add to it only what ClairUI needs.
 
 #ifndef CLAIR_NATIVE_CLAIR_HOST_H_
@@ -448,6 +447,15 @@ NS_SWIFT_NAME(ClairHost)
                progress:(void (^)(double fraction, NSString *phase))progress
              completion:(void (^)(NSData *summary))completion
     NS_SWIFT_NAME(applyImportPlan(_:progress:completion:));
+
+// --- Onboarding (add-onboarding design D1, D2) ---
+
+// Tells Chromium the user clicked Get Started: onboarding is finished. Chromium
+// records that in Local State, stops holding browser windows back and opens
+// the first one by running the startup launch it held, so session restore and
+// the startup settings apply as on any launch. ClairUI closes its onboarding
+// window first. A second call does nothing.
+- (void)finishOnboarding;
 
 @end
 
@@ -1452,6 +1460,12 @@ NS_SWIFT_NAME(ClairBrowser)
 
 @end
 
+// The tag of View > Hide Sidebar (Cmd+S), which ClairUI adds to the main menu
+// and titles (add-localization-support design D14). Chromium finds the item by
+// it to fire Cmd+S before the page can take it. Chromium's command IDs stay
+// below 0xFFFF.
+static const NSInteger kClairHideSidebarTag = 0x436C6169;  // 'Clai'
+
 // One native browser window, drawn by ClairUI. ClairUI implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairWindow)
@@ -1460,9 +1474,6 @@ NS_SWIFT_NAME(ClairWindow)
 // The view that holds the active page in the card. Tab-modal dialogs centre on
 // it.
 @property(nonatomic, readonly) NSView *pageContainerView;
-
-// Whether the sidebar is hidden, for View > Hide Sidebar's title.
-@property(nonatomic, readonly) BOOL isSidebarHidden;
 
 // Whether Shift+clicking a link opens it in a Peek rather than a new window
 // (add-peek design D10). Read each time a link opens.
@@ -1518,12 +1529,18 @@ NS_SWIFT_NAME(ClairWindow)
 // --- Commands ---
 // Opens the command bar.
 - (void)showCommandBarWithMode:(ClairCommandBarMode)mode NS_SWIFT_NAME(showCommandBar(mode:));
-// View > Hide Sidebar and Cmd+S.
-- (void)toggleSidebar;
 
 // --- Find ---
-// Opens the find field holding `text`, all selected, and focuses it.
-- (void)showFindWithText:(NSString *)text NS_SWIFT_NAME(showFind(text:));
+// Shows the find field holding `text` (migrate-window-to-appkit design D14).
+// With `focus`, the field takes the keyboard with all its text selected;
+// without, the keyboard stays where it is. An open field takes `text` when it
+// differs, all selected, but not over what an input method is composing, and
+// doesn't search it: Chromium searches what it gives.
+- (void)showFindWithText:(NSString *)text focus:(BOOL)focus NS_SWIFT_NAME(showFind(text:focus:));
+// Whether the find field has the keyboard. Chromium asks as the active tab
+// changes while find shows, and gives that tab's field the keyboard back when
+// the tab is shown again (D14).
+@property(nonatomic, readonly) BOOL findHasKeyboard;
 // Closes the find field.
 - (void)hideFind;
 // The match count or the selected match changed.
@@ -1604,6 +1621,26 @@ NS_SWIFT_NAME(ClairWindow)
 
 @end
 
+// Text Clair wrote that Chromium shows or stores. ClairUI's string catalog
+// holds it, so it is in the language ClairUI shows (close-localization-gaps
+// design D1). Chromium keeps the same English for a bare engine and for a
+// ClairUI that doesn't know a value. Values are never renumbered.
+typedef NS_ENUM(NSInteger, ClairEngineText) {
+  // Bookmarks > Bookmark This Page…, while the active page isn't bookmarked.
+  ClairEngineTextBookmarkThisPage = 0,
+  // The same item while it is: Edit Bookmark….
+  ClairEngineTextEditBookmark = 1,
+  // The name of the first Space of a new installation: Home.
+  ClairEngineTextFirstSpaceName = 2,
+  // The notice while a page hides the pointer. Its |esc| marks the key, which
+  // ClairUI draws as a key cap.
+  ClairEngineTextPointerHidden = 3,
+  // The alert for one extension turned off as malware. `name` is its name.
+  ClairEngineTextExtensionIsMalware = 4,
+  // The alert for several, which are listed under it.
+  ClairEngineTextExtensionsAreMalware = 5,
+} NS_SWIFT_NAME(EngineText);
+
 // What ClairUI.framework's principal class (NSPrincipalClass) implements.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairUIEntryPoint)
@@ -1619,6 +1656,21 @@ NS_SWIFT_NAME(ClairUIEntryPoint)
 // never returns nil: Chromium stops on a nil window rather than showing its
 // own.
 + (id<ClairWindow>)windowForBrowser:(id<ClairBrowser>)browser NS_SWIFT_NAME(window(for:));
+
+// `text` in the language ClairUI shows, from its string catalog, or an empty
+// string for a value this ClairUI doesn't know, for which Chromium uses its
+// own English. `name` is the name the text holds, for the values that take
+// one. Chromium may call it before +startWithHost:.
++ (NSString *)textFor:(ClairEngineText)text name:(nullable NSString *)name NS_SWIFT_NAME(text(for:name:));
+
+// Shows onboarding's window, or brings it forward when it already shows
+// (add-onboarding design D2, D3). Chromium calls it after +startWithHost:, once
+// the startup profile is ready, on a launch it held back because onboarding is
+// unfinished, and again whenever a Dock click finds no browser window to show.
+// No browser window opens until ClairUI calls -[ClairHost finishOnboarding].
+// Chromium checks that ClairUI responds to it first: for a ClairUI without it,
+// Chromium marks onboarding finished and opens the startup window as before.
++ (void)showOnboarding;
 
 @end
 

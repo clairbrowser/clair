@@ -4,17 +4,16 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// The Site Control Center's rules (arc-site-control-center design D4, D5).
 enum SiteControlCenterLogic {
-  static let columns = 4
-  static let tileWidth: CGFloat = 48
-  static let tileHeight: CGFloat = 32
-  static let spacing: CGFloat = 8
+  nonisolated static let columns = 4
+  nonisolated static let tileWidth: CGFloat = 48
+  nonisolated static let tileHeight: CGFloat = 32
+  nonisolated static let spacing: CGFloat = 8
   /// The grid scrolls beyond this many rows, so the popover fits a small
   /// display.
-  static let maximumVisibleRows = 8
+  nonisolated static let maximumVisibleRows = 8
 
   /// Pinned extensions first, in their pinned order, then the others A to Z.
   static func ordered(_ actions: [any ClairExtensionAction]) -> [any ClairExtensionAction] {
@@ -32,12 +31,12 @@ enum SiteControlCenterLogic {
   }
 
   /// Whether this many tiles need more rows than the grid shows at once.
-  static func scrolls(tileCount: Int) -> Bool {
+  nonisolated static func scrolls(tileCount: Int) -> Bool {
     (tileCount + columns - 1) / columns > maximumVisibleRows
   }
 
   /// The height of the rows the grid shows at once.
-  static var scrollingGridHeight: CGFloat {
+  nonisolated static var scrollingGridHeight: CGFloat {
     let rows = CGFloat(maximumVisibleRows)
     return rows * tileHeight + (rows - 1) * spacing
   }
@@ -50,219 +49,830 @@ enum SiteControlCenterLink {
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The popover the site-controls button opens: every extension as a tile, and
-/// a footer with Chromium's page info and a menu.
-struct SiteControlCenter: View {
-  let model: BrowserWindowModel
-  weak var actions: (any SidebarActions)?
-  let dismiss: () -> Void
+/// The Site Control Center's sizes, Arc's (arc-site-control-center): 236
+/// pt wide with 10 pt all round; the heading; the grid of 48 × 32 pt tiles,
+/// four to a row, 8 pt apart, which scrolls past eight rows; a line; and the
+/// footer, with the Site Info pill at its leading end and "…" at its
+/// trailing end, each 10 pt apart.
+enum SiteControlCenterMetrics {
+  static let width: CGFloat = 236
+  static let padding: CGFloat = 10
+  /// Between the heading, the grid, the line and the footer.
+  static let gap: CGFloat = 10
+  static let footerHeight: CGFloat = 32
+  /// A tile's pin badge reaches this far past its trailing and bottom edges,
+  /// which the scroll view leaves room for.
+  static let badgeOverhang: CGFloat = 3
+  /// The Site Info pill's room each side of its text.
+  static let pillPadding: CGFloat = 12
+  static let moreSize: CGFloat = 32
+  /// The column of the heading, the grid, the line and the footer.
+  static var columnWidth: CGFloat { width - 2 * padding }
+}
 
-  @Environment(\.colorScheme) private var colorScheme
+/// The popover the site-controls button opens (arc-site-control-center): every
+/// extension as a tile, and a footer with Chromium's page info and a menu.
+/// A new one each time it opens, which also starts the grid at its top. Its
+/// size is its content's fitting size, set before the popover shows and
+/// again as the tiles change (adopt-idiomatic-appkit-window D6).
+final class SiteControlCenterViewController: NSViewController {
+  private let model: BrowserWindowModel
+  private weak var actions: (any WindowActions)?
+  private let dismiss: () -> Void
+  private var sizeEffect: ModelEffect?
 
-  /// A pin badge overhangs its tile by this much, inside the scroll view.
-  private static let badgeOverhang: CGFloat = 3
-
-  var body: some View {
-    let extensions = SiteControlCenterLogic.ordered(model.extensionActions)
-    VStack(alignment: .leading, spacing: 0) {
-      Text("Extensions")
-        .font(.system(size: 13.5, weight: .bold))
-        .frame(height: 17)
-        .padding(.bottom, 10)
-      grid(extensions)
-      Divider().padding(.top, 10).padding(.bottom, 10)
-      footer
-    }
-    .padding(10)
-    .frame(width: 236)
+  /// - Parameter dismiss: clears the model's flag, which closes the popover a
+  ///   turn later; called before a tile's, the pill's or a menu item's action.
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
+    self.model = model
+    self.actions = actions
+    self.dismiss = dismiss
+    super.init(nibName: nil, bundle: nil)
   }
 
-  @ViewBuilder
-  private func grid(_ extensions: [any ClairExtensionAction]) -> some View {
-    if SiteControlCenterLogic.scrolls(tileCount: extensions.count + 1) {
-      // The overhang is inside the scroll view, or it would clip the badges.
-      ScrollView(.vertical) {
-        tiles(extensions).padding(Self.badgeOverhang)
-      }
-      .frame(height: SiteControlCenterLogic.scrollingGridHeight + 2 * Self.badgeOverhang)
-      .padding(-Self.badgeOverhang)
-    } else {
-      tiles(extensions)
-    }
-  }
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  private func tiles(_ extensions: [any ClairExtensionAction]) -> some View {
-    let columns = Array(
-      repeating: GridItem(.fixed(SiteControlCenterLogic.tileWidth), spacing: SiteControlCenterLogic.spacing),
-      count: SiteControlCenterLogic.columns)
-    return LazyVGrid(columns: columns, alignment: .leading, spacing: SiteControlCenterLogic.spacing) {
-      ForEach(extensions, id: \.extensionID) { action in
-        SiteControlCenterTile(
-          action: action,
-          contextMenu: { actions?.contextMenu(forExtension: action.extensionID) },
-          run: {
-            dismiss()
-            actions?.runExtension(action.extensionID, pinned: false)
-          },
-          setPinned: { actions?.setExtension(action.extensionID, pinned: $0) })
-      }
-      AddExtensionTile {
-        dismiss()
-        actions?.openInNewTab(SiteControlCenterLink.webStore)
-      }
+  override func loadView() {
+    let view = SiteControlCenterView(model: model, actions: actions, dismiss: dismiss)
+    self.view = view
+    // Before the popover reads it: a size set later shows as a jump. Then
+    // again as the tiles change, a turn after the model does, outside the
+    // view's layout (D9).
+    sizeEffect = ModelEffect { [weak self, weak view] in
+      guard let view else { return }
+      _ = view.tileCount
+      ModelEffect.untracked { self?.followContentSize() }
     }
   }
 
-  private var footer: some View {
-    HStack(spacing: 0) {
-      if SiteControlCenterLogic.showsSiteInfo(url: model.activeTab?.url) {
-        SiteInfoPill {
-          dismiss()
-          actions?.showSiteControls(indicator: [])
-        }
-      }
-      Spacer(minLength: 0)
-      // Arc's round button, filled like the tiles.
-      IconMenu(help: "More options", cornerRadius: IconButtonSize.regular / 2) {
-        Button("Manage Extensions…") { open(SiteControlCenterLink.extensions) }
-        Button("Add Extension…") { open(SiteControlCenterLink.webStore) }
-        Divider()
-        Button("All Site Settings…") { open(SiteControlCenterLink.siteSettings) }
-      } label: {
-        SymbolGlyph(systemImage: "ellipsis")
-          .frame(width: IconButtonSize.regular, height: IconButtonSize.regular)
-          .background(tileFill(colorScheme, false), in: .circle)
-      }
-      .accessibilityIdentifier("clair.siteControlsMore")
+  /// The popover's size: the content's, which its constraints make.
+  private func followContentSize() {
+    guard let view = viewIfLoaded as? SiteControlCenterView else { return }
+    let size = view.contentSize()
+    if preferredContentSize != size { preferredContentSize = size }
+  }
+
+  /// With Full Keyboard Access, the first tile has the keyboard, so Tab
+  /// starts from it: the window gives it as it becomes key, or the view
+  /// takes it as it appears.
+  override func viewWillAppear() {
+    super.viewWillAppear()
+    (view as? SiteControlCenterView)?.focusFirstControl(initially: true)
+  }
+
+  override func viewDidAppear() {
+    super.viewDidAppear()
+    (view as? SiteControlCenterView)?.focusFirstControl(initially: false)
+  }
+}
+
+/// The Site Control Center's content: a column of the heading, the grid in a
+/// scroll view and the line, and the footer below it, 10 pt from the top and
+/// the bottom,
+/// in the middle of the popover's 236 pt (adopt-idiomatic-appkit-window D6).
+/// The scroll view lies over the grid's place in the column and 3 pt beyond
+/// it each side, for the pin badges, and is as tall as the rows, eight at
+/// most. A scroller that takes room, as the system's do while they always
+/// show, widens the column by its width, still centred (migrate-window-to-appkit
+/// D5). It reads the model as it updates its constraints; tiles are kept by
+/// extension, so one under the pointer keeps its hover and its press as the
+/// actions change.
+final class SiteControlCenterView: NSView {
+  static let heading = String(
+    localized: "Extensions", bundle: #bundle,
+    comment: "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.")
+  static let moreOptions = String(
+    localized: "More options", bundle: #bundle,
+    comment: """
+      Tooltip of the … button in the Site Control Center, which opens a menu of extension and site settings.
+      """)
+
+  private let model: BrowserWindowModel
+  private weak var actions: (any WindowActions)?
+  private let dismiss: () -> Void
+
+  let headingLabel = NSTextField.label(
+    SiteControlCenterView.heading, font: .systemFont(ofSize: 13.5, weight: .bold), color: .labelColor)
+  private let column = NSStackView()
+  /// The grid's place in the column, which the scroll view lies over.
+  private let gridPlace = NSView()
+  let scrollView = NSScrollView()
+  let grid = SiteControlCenterGridView()
+  private let divider = NSBox()
+  private let footer = NSView()
+  let siteInfo = SiteInfoPillView()
+  let more = IconButton(
+    glyph: .view(MoreGlyph()),
+    size: NSSize(width: SiteControlCenterMetrics.moreSize, height: SiteControlCenterMetrics.moreSize))
+  /// The column's width: the grid's, and a scroller's that takes room.
+  private let columnWidth: NSLayoutConstraint
+
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
+    self.model = model
+    self.actions = actions
+    self.dismiss = dismiss
+    columnWidth = column.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth)
+    super.init(frame: .zero)
+    scrollView.drawsBackground = false
+    scrollView.borderType = .noBorder
+    scrollView.hasHorizontalScroller = false
+    scrollView.horizontalScrollElasticity = .none
+    scrollView.automaticallyAdjustsContentInsets = false
+    scrollView.documentView = grid
+    grid.run = { [weak self] id in
+      self?.dismiss()
+      self?.actions?.runExtension(id, pinned: false)
     }
-    .frame(height: 32)
+    grid.setPinned = { [weak self] id, pinned in self?.actions?.setExtension(id, pinned: pinned) }
+    grid.contextMenu = { [weak self] id in self?.actions?.contextMenu(forExtension: id) }
+    grid.addExtension = { [weak self] in self?.open(SiteControlCenterLink.webStore) }
+    siteInfo.onClick = { [weak self] in
+      self?.dismiss()
+      self?.actions?.showSiteControls(indicator: [])
+    }
+    siteInfo.setAccessibilityIdentifier("clair.siteInfo")
+    // Arc's round button, filled like the tiles.
+    more.cornerRadius = SiteControlCenterMetrics.moreSize / 2
+    more.help = Self.moreOptions
+    more.setAccessibilityIdentifier("clair.siteControlsMore")
+    more.makeMenu = { [weak self] in self?.moreMenu() }
+    divider.boxType = .separator
+    headingLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    for view in [siteInfo, more] as [NSView] { footer.addSubview(constrained: view) }
+    column.orientation = .vertical
+    column.alignment = .leading
+    column.distribution = .fill
+    column.spacing = SiteControlCenterMetrics.gap
+    for view in [headingLabel, gridPlace, divider] as [NSView] { column.addArrangedSubview(view) }
+    // In the order VoiceOver reads them: the heading, the tiles, the footer,
+    // which is below the column rather than in it, after the tiles.
+    for view in [column, scrollView, footer] as [NSView] { addSubview(constrained: view) }
+    let pad = SiteControlCenterMetrics.padding
+    let overhang = SiteControlCenterMetrics.badgeOverhang
+    // The rows' height, at most eight's.
+    let rowsHeight = gridPlace.heightAnchor.constraint(equalTo: grid.heightAnchor, constant: -2 * overhang)
+    rowsHeight.priority = .defaultHigh
+    // The line and the footer keep the grid's width beside a scroller.
+    NSLayoutConstraint.activate(
+      [headingLabel, gridPlace].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor) }
+        + [divider, footer].map { $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth) } + [
+        widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.width),
+        column.topAnchor.constraint(equalTo: topAnchor, constant: pad),
+        column.centerXAnchor.constraint(equalTo: centerXAnchor), columnWidth,
+        footer.topAnchor.constraint(equalTo: column.bottomAnchor, constant: SiteControlCenterMetrics.gap),
+        footer.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+        footer.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -pad),
+        scrollView.leadingAnchor.constraint(equalTo: gridPlace.leadingAnchor, constant: -overhang),
+        scrollView.trailingAnchor.constraint(equalTo: gridPlace.trailingAnchor, constant: overhang),
+        scrollView.topAnchor.constraint(equalTo: gridPlace.topAnchor, constant: -overhang),
+        scrollView.bottomAnchor.constraint(equalTo: gridPlace.bottomAnchor, constant: overhang),
+        // The tiles fill the clip view's width, from its top.
+        grid.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
+        grid.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
+        grid.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
+        rowsHeight,
+        gridPlace.heightAnchor.constraint(lessThanOrEqualToConstant: SiteControlCenterLogic.scrollingGridHeight),
+        divider.heightAnchor.constraint(equalToConstant: 1),
+        footer.heightAnchor.constraint(equalToConstant: SiteControlCenterMetrics.footerHeight),
+        siteInfo.leadingAnchor.constraint(equalTo: footer.leadingAnchor),
+        siteInfo.topAnchor.constraint(equalTo: footer.topAnchor),
+        siteInfo.bottomAnchor.constraint(equalTo: footer.bottomAnchor),
+        more.trailingAnchor.constraint(equalTo: footer.trailingAnchor),
+        more.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+      ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  // MARK: The model
+
+  /// The room the grid's scroller takes: none while the system's scrollers
+  /// show only as they scroll.
+  static var scrollerWidth: CGFloat {
+    NSScroller.preferredScrollerStyle == .legacy
+      ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+  }
+
+  /// The tiles, the + tile among them, as the model has them.
+  var tileCount: Int { model.extensionActions.count + 1 }
+
+  /// The model's extensions and the active tab's Site Info, read where
+  /// AppKit follows them (D9): what the grid holds changes its rows.
+  override func updateConstraints() {
+    let actions = SiteControlCenterLogic.ordered(model.extensionActions)
+    grid.show(actions)
+    siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: model.activeTab?.url)
+    let scrolls = SiteControlCenterLogic.scrolls(tileCount: actions.count + 1)
+    scrollView.hasVerticalScroller = scrolls
+    scrollView.verticalScrollElasticity = scrolls ? .automatic : .none
+    let scroller = scrolls ? Self.scrollerWidth : 0
+    columnWidth.constant = SiteControlCenterMetrics.columnWidth + scroller
+    super.updateConstraints()
+  }
+
+  /// The content's size, laid out as the model has it.
+  func contentSize() -> CGSize {
+    layoutSubtreeIfNeeded()
+    return fittingSize
   }
 
   private func open(_ url: URL) {
     dismiss()
     actions?.openInNewTab(url)
   }
+
+  /// Gives the keyboard to the first tile while Full Keyboard Access is on,
+  /// so the keyboard can work the popover from the start.
+  func focusFirstControl(initially: Bool) {
+    let first: NSView = grid.tiles.first?.button ?? grid.addTile
+    first.takeFocusAsPopoverOpens(initially: initially)
+  }
+
+  private func moreMenu() -> NSMenu {
+    MenuBuilder.menu([
+      .action(
+        String(
+          localized: "Manage Extensions…", bundle: #bundle,
+          comment: "Site Control Center's … menu item. Opens the page that lists the installed extensions.")
+      ) { [weak self] in self?.open(SiteControlCenterLink.extensions) },
+      .action(
+        String(
+          localized: "Add Extension…", bundle: #bundle,
+          comment: "Site Control Center's … menu item. Opens the Chrome Web Store to find extensions.")
+      ) { [weak self] in self?.open(SiteControlCenterLink.webStore) },
+      .separator,
+      .action(
+        String(
+          localized: "All Site Settings…", bundle: #bundle,
+          comment: "Site Control Center's … menu item. Opens the settings for what every website may do.")
+      ) { [weak self] in self?.open(SiteControlCenterLink.siteSettings) },
+    ])
+  }
 }
 
-/// An extension in the Site Control Center: a 48×32 pt tile, dimmed while its
-/// action is off for the tab, with its pin badge at the bottom-trailing corner
-/// (solid when pinned, faint under the pointer otherwise).
-struct SiteControlCenterTile: View {
-  let action: any ClairExtensionAction
-  let contextMenu: () -> NSMenu?
-  let run: () -> Void
-  let setPinned: (Bool) -> Void
+/// The grid's tiles, in what scrolls: one for each extension, in order, then
+/// the + tile, four to a row (adopt-idiomatic-appkit-window D6, rule 1). Each
+/// cell is a tile and its badge's overhang, 51 × 35 pt, 5 pt apart, so the
+/// tiles are 8 pt apart, 3 pt in from the edges; the rows are built again
+/// only when the tiles change. A tile stays in the grid, and in its window,
+/// as its place changes, which would otherwise end its hover, its press and
+/// its keyboard focus.
+final class SiteControlCenterGridView: NSView {
+  /// A cell: a tile and its badge's overhang.
+  static let cellSize = NSSize(
+    width: SiteControlCenterLogic.tileWidth + SiteControlCenterMetrics.badgeOverhang,
+    height: SiteControlCenterLogic.tileHeight + SiteControlCenterMetrics.badgeOverhang)
 
-  /// Measured in Arc: 14 pt, from a tile's top-leading corner.
-  private static let badgeSize: CGFloat = 14
-  private static let badgeOrigin = CGPoint(x: 37, y: 21)
-  private static let badgeOverhang: CGFloat = 3
+  var run: (String) -> Void = { _ in }
+  var setPinned: (String, Bool) -> Void = { _, _ in }
+  var contextMenu: (String) -> NSMenu? = { _ in nil }
+  var addExtension: () -> Void = {}
 
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
+  private(set) var tiles: [SiteControlCenterTileView] = []
+  let addTile = AddExtensionTileView()
+  let gridView = NSGridView()
+  /// The tiles the rows were built for.
+  private var built: [ObjectIdentifier]?
+  /// How many times the rows were built, for tests.
+  private(set) var builds = 0
 
-  var body: some View {
-    ZStack(alignment: .topLeading) {
-      Button {
-        if action.isEnabled { run() }
-      } label: {
-        ExtensionIcon(action: action, size: PinnedExtensionsGrid.iconSize)
-          .opacity(action.isEnabled ? 1 : 0.4)
-          .frame(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight)
-          .background(tileFill(colorScheme, isHovered), in: .rect(cornerRadius: 8, style: .continuous))
-          .contentShape(Rectangle())
-          .contentShape(.focusEffect, .rect(cornerRadius: 8, style: .continuous))
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    translatesAutoresizingMaskIntoConstraints = false
+    let spacing = SiteControlCenterLogic.spacing - SiteControlCenterMetrics.badgeOverhang
+    gridView.rowSpacing = spacing
+    gridView.columnSpacing = spacing
+    gridView.xPlacement = .leading
+    gridView.yPlacement = .top
+    addTile.onClick = { [weak self] in self?.addExtension() }
+    addSubview(constrained: gridView)
+    let overhang = SiteControlCenterMetrics.badgeOverhang
+    NSLayoutConstraint.activate([
+      gridView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: overhang),
+      gridView.topAnchor.constraint(equalTo: topAnchor, constant: overhang),
+      gridView.bottomAnchor.constraint(equalTo: bottomAnchor),
+      gridView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  /// Shows the actions in order, keeping each one's tile.
+  func show(_ actions: [any ClairExtensionAction]) {
+    var kept: [String: SiteControlCenterTileView] = [:]
+    for tile in tiles { kept[tile.extensionID] = tile }
+    var shown: [SiteControlCenterTileView] = []
+    for action in actions {
+      let id = action.extensionID
+      let tile = kept.removeValue(forKey: id) ?? SiteControlCenterTileView(extensionID: id)
+      tile.button.run = { [weak self] in self?.run(id) }
+      tile.button.contextMenu = { [weak self] in self?.contextMenu(id) }
+      tile.badge.onClick = { [weak self, weak tile] in
+        guard let tile else { return }
+        self?.setPinned(id, !tile.isPinned)
       }
-      .buttonStyle(.plain)
-      .overlay(RowClickCatcher(onMiddleClick: {}, menuItems: [], menuProvider: contextMenu))
-      .tooltip(action.title)
-      .accessibilityLabel(action.title)
-      .accessibilityIdentifier("clair.siteControlsExtension")
+      tile.show(action)
+      shown.append(tile)
+    }
+    for tile in kept.values { tile.removeFromSuperview() }
+    tiles = shown
+    let ids = (shown as [NSView] + [addTile]).map(ObjectIdentifier.init)
+    if built != ids {
+      build()
+      built = ids
+    }
+  }
 
-      if action.isPinned || isHovered {
-        pinBadge.offset(x: Self.badgeOrigin.x, y: Self.badgeOrigin.y)
+  /// Puts the tiles and the + tile in rows of four. A view taken out of a
+  /// row stays in the grid view, and so in its window, until the new rows
+  /// take it; the grid's subviews are then put in the tiles' order, which is
+  /// VoiceOver's.
+  private func build() {
+    builds += 1
+    while gridView.numberOfRows > 0 { gridView.removeRow(at: 0) }
+    while gridView.numberOfColumns > 0 { gridView.removeColumn(at: 0) }
+    let cells: [NSView] = tiles + [addTile]
+    let columns = SiteControlCenterLogic.columns
+    for start in stride(from: 0, to: cells.count, by: columns) {
+      let row = Array(cells[start..<min(start + columns, cells.count)])
+      gridView.addRow(with: row + Array(repeating: NSGridCell.emptyContentView, count: columns - row.count))
+    }
+    for index in 0..<gridView.numberOfColumns { gridView.column(at: index).width = Self.cellSize.width }
+    for index in 0..<gridView.numberOfRows { gridView.row(at: index).height = Self.cellSize.height }
+    gridView.orderSubviews(cells)
+  }
+}
+
+/// An extension in the Site Control Center: its 48 × 32 pt tile, dimmed while
+/// its action is off for the tab, and its pin badge at the bottom-trailing
+/// corner, solid when pinned and faint under the pointer otherwise. The
+/// pointer over the tile or the badge's overhang darkens the tile and shows
+/// the badge, fading over 0.15 s but under Reduce Motion
+/// (migrate-window-to-appkit D3). The tile at its top-leading corner and the
+/// badge over its corner, by constraints; the view is as big as both.
+final class SiteControlCenterTileView: NSView {
+  /// Measured in Arc: the badge's corner from the tile's.
+  static let badgeOrigin = CGPoint(x: 37, y: 21)
+
+  let extensionID: String
+  let button: ExtensionButtonView
+  let badge = PinBadgeButton()
+  private(set) var isPinned = false
+  /// Whether the badge shows, or is fading in.
+  private var showsBadge = false
+  private(set) lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
+
+  init(extensionID: String) {
+    self.extensionID = extensionID
+    button = ExtensionButtonView(extensionID: extensionID)
+    super.init(frame: .zero)
+    translatesAutoresizingMaskIntoConstraints = false
+    badge.isHidden = true
+    badge.alphaValue = 0
+    for view in [button, badge] as [NSView] { addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      button.leadingAnchor.constraint(equalTo: leadingAnchor), button.topAnchor.constraint(equalTo: topAnchor),
+      badge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.badgeOrigin.x),
+      badge.topAnchor.constraint(equalTo: topAnchor, constant: Self.badgeOrigin.y),
+      trailingAnchor.constraint(equalTo: badge.trailingAnchor), bottomAnchor.constraint(equalTo: badge.bottomAnchor),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  var isHovered: Bool { hover.isHovered }
+
+  func show(_ action: any ClairExtensionAction) {
+    button.show(action)
+    isPinned = action.isPinned
+    badge.isPinned = action.isPinned
+    updateBadge()
+  }
+
+  // MARK: Hover
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    hover.update()
+  }
+
+  private var animates: Bool { window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+  private func hoverChanged() {
+    button.setFieldHovered(hover.isHovered, animated: animates)
+    updateBadge()
+  }
+
+  /// Fades the badge in or out as the pointer comes and goes. Once it's out,
+  /// it's hidden, which takes it out of VoiceOver's way, unless it came back
+  /// meanwhile. The fade's end is a timer's, not the animation's: a window
+  /// out of sight may never run it to its end (D6).
+  private func updateBadge() {
+    let shows = isPinned || hover.isHovered
+    guard shows != showsBadge else { return }
+    showsBadge = shows
+    if shows { badge.isHidden = false }
+    guard animates else {
+      badge.alphaValue = shows ? 1 : 0
+      badge.isHidden = !shows
+      return
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = IconButton.hoverFade
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      badge.animator().alphaValue = shows ? 1 : 0
+    }
+    guard !shows else { return }
+    let timer = Timer(timeInterval: IconButton.hoverFade, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, !self.showsBadge else { return }
+        self.badge.isHidden = true
       }
     }
-    .frame(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight, alignment: .topLeading)
-    // The badge overhangs the tile, so the hover has to reach it too.
-    .padding(.trailing, Self.badgeOverhang)
-    .padding(.bottom, Self.badgeOverhang)
-    .contentShape(Rectangle())
-    .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
-    .padding(.trailing, -Self.badgeOverhang)
-    .padding(.bottom, -Self.badgeOverhang)
-  }
-
-  private var pinBadge: some View {
-    let label = action.isPinned ? "Unpin" : "Pin"
-    return Button {
-      setPinned(!action.isPinned)
-    } label: {
-      // Arc's pin leans, head up and to the right.
-      Image(systemName: "pin.fill")
-        .font(.system(size: 8, weight: .semibold))
-        .rotationEffect(.degrees(45))
-        .foregroundStyle(action.isPinned ? Color.white : Color.secondary)
-        .frame(width: Self.badgeSize, height: Self.badgeSize)
-        .background(action.isPinned ? Color.accentColor : Color.primary.opacity(0.12), in: .circle)
-        .contentShape(Circle())
-    }
-    .buttonStyle(.plain)
-    .tooltip(label)
-    .accessibilityLabel(label)
+    RunLoop.main.add(timer, forMode: .common)
   }
 }
 
-/// The tile that ends the grid, which opens the Chrome Web Store.
-struct AddExtensionTile: View {
-  let action: () -> Void
+/// A tile's pin badge: a 14 pt circle with a leaning pin, the accent's with a
+/// white pin while pinned, else faint with a grey one. Its click pins or
+/// unpins the extension and leaves the popover open. On `IconButton`
+/// (adopt-idiomatic-appkit-window D8), drawing its own circle and pin.
+final class PinBadgeButton: IconButton {
+  static let size = NSSize(width: 14, height: 14)
+  static let pin = String(
+    localized: "Pin", bundle: #bundle,
+    comment: """
+      Tooltip of the pin badge on an extension in the Site Control Center. Keeps its button in the toolbar.
+      """)
+  static let unpin = String(
+    localized: "Unpin", bundle: #bundle,
+    comment: """
+      Tooltip of the pin badge on a pinned extension in the Site Control Center. Removes it from the toolbar.
+      """)
 
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
+  private let glyphView = PinBadgeGlyph()
 
-  var body: some View {
-    Button(action: action) {
-      Image(systemName: "plus")
-        .font(.system(size: 14, weight: .medium))
-        .foregroundStyle(.secondary)
-        .frame(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight)
-        .background(tileFill(colorScheme, isHovered), in: .rect(cornerRadius: 8, style: .continuous))
-        .contentShape(Rectangle())
-        .contentShape(.focusEffect, .rect(cornerRadius: 8, style: .continuous))
+  var isPinned = false {
+    didSet {
+      glyphView.isPinned = isPinned
+      help = isPinned ? Self.unpin : Self.pin
     }
-    .buttonStyle(.plain)
-    .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
-    .tooltip("Add Extension")
-    .accessibilityLabel("Add Extension")
-    .accessibilityIdentifier("clair.addExtension")
+  }
+
+  init() {
+    super.init(glyph: .view(glyphView), size: Self.size)
+    hasHoverBackground = false
+    // The circle and the pin dim each on its own, in `draw(_:)`.
+    dimsWhenPressed = false
+    cornerRadius = Self.size.height / 2
+    help = Self.pin
+    // Named after its image.
+    setAccessibilityIdentifier("pin.fill")
+  }
+
+  override func pressChanged() {
+    glyphView.isPressed = isPressed
+  }
+
+  override func drawFocusRingMask() { NSBezierPath(ovalIn: bounds).fill() }
+}
+
+/// The badge's circle and its pin, turned 45° clockwise, head up and to the
+/// right, as Arc's.
+private final class PinBadgeGlyph: NSView {
+  private static let image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil)?
+    .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold))
+
+  var isPinned = false {
+    didSet { if isPinned != oldValue { needsDisplay = true } }
+  }
+  var isPressed = false {
+    didSet { if isPressed != oldValue { needsDisplay = true } }
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// An unpinned badge's greys are the popover's vibrant ones, as the
+  /// popover's other semantic greys are; the accent and white aren't.
+  override var allowsVibrancy: Bool { !isPinned }
+
+  /// A drawing in the view's own bounds (adopt-idiomatic-appkit-window D6,
+  /// rule 7): the circle, and the pin centred on it by its alignment
+  /// rectangle, then turned about its middle.
+  override func draw(_ dirtyRect: NSRect) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    let opacity = isPressed ? IconButton.pressedOpacity : 1
+    let circle = isPinned ? OverlayStyle.accentColor : NSColor.primary(opacity: 0.12)
+    let pin = isPinned ? NSColor.white : NSColor.secondaryLabelColor
+    circle.withAlphaComponent(circle.alphaComponent * opacity).setFill()
+    NSBezierPath(ovalIn: bounds).fill()
+    guard let image = Self.image else { return }
+    let ink = image.alignmentRect
+    let size = image.size
+    context.saveGState()
+    context.translateBy(x: bounds.midX, y: bounds.midY)
+    context.rotate(by: -.pi / 4)
+    // The image's rectangle with its alignment rectangle's middle at the
+    // origin.
+    let rect = CGRect(x: -ink.midX, y: -ink.midY, width: size.width, height: size.height)
+    context.beginTransparencyLayer(auxiliaryInfo: nil)
+    image.draw(in: rect)
+    pin.withAlphaComponent(pin.alphaComponent * opacity).setFill()
+    rect.fill(using: .sourceAtop)
+    context.endTransparencyLayer()
+    context.restoreGState()
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    needsDisplay = true
   }
 }
 
-/// The footer's pill, which opens Chromium's page info.
-struct SiteInfoPill: View {
-  let action: () -> Void
+/// The tile that ends the grid, which opens the Chrome Web Store: the tiles'
+/// fill, darker under the pointer, with a grey +. On `IconButton`
+/// (adopt-idiomatic-appkit-window D8).
+final class AddExtensionTileView: IconButton {
+  static let title = String(
+    localized: "Add Extension", bundle: #bundle,
+    comment: """
+      Tooltip of the + tile at the end of the Site Control Center's extensions. Opens the Chrome Web Store to \
+      find extensions.
+      """)
 
-  @State private var isHovered = false
-  @Environment(\.colorScheme) private var colorScheme
+  private let content = FieldContent(cornerRadius: ExtensionButtonView.tileCornerRadius)
 
-  var body: some View {
-    Button(action: action) {
-      Text("Site Info")
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(Color.primary.opacity(0.85))
-        .padding(.horizontal, 12)
-        .frame(height: 32)
-        .background(tileFill(colorScheme, isHovered), in: .rect(cornerRadius: 8, style: .continuous))
-        .contentShape(Rectangle())
-        .contentShape(.focusEffect, .rect(cornerRadius: 8, style: .continuous))
-    }
-    .buttonStyle(.plain)
-    .onHover { hovering in withAnimation(sidebarHoverFade) { isHovered = hovering } }
-    .accessibilityIdentifier("clair.siteInfo")
+  init() {
+    super.init(
+      glyph: .view(content),
+      size: NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight))
+    content.symbol.show("plus", size: 14, weight: .medium)
+    hasHoverBackground = false
+    // The fill and the + dim each on their own while pressed.
+    dimsWhenPressed = false
+    cornerRadius = ExtensionButtonView.tileCornerRadius
+    help = Self.title
+    setAccessibilityIdentifier("clair.addExtension")
+    content.showFill(hovered: false, animated: false)
+  }
+
+  override func hoverChanged(_ isHovered: Bool) {
+    super.hoverChanged(isHovered)
+    content.showFill(hovered: isHovered, animated: window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+  }
+
+  override func pressChanged() {
+    content.isPressed = isPressed
+  }
+
+  override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
+
+  override func drawFocusRingMask() {
+    NSBezierPath(
+      roundedRect: bounds, xRadius: ExtensionButtonView.tileCornerRadius, yRadius: ExtensionButtonView.tileCornerRadius
+    ).fill()
   }
 }
 
-/// The fill of the popover's tiles and pill, darker under the pointer.
-private func tileFill(_ scheme: ColorScheme, _ hovered: Bool) -> Color {
-  SidebarFill.field(scheme, hovered: hovered)
+/// The footer's pill, which opens Chromium's page info: its text on the
+/// tiles' fill, darker under the pointer, 12 pt each side of the text, as
+/// high as the footer. On `IconButton` (adopt-idiomatic-appkit-window D8),
+/// as big as its content.
+final class SiteInfoPillView: IconButton {
+  static let title = String(
+    localized: "Site Info", bundle: #bundle,
+    comment: "Button in the Site Control Center. Shows the page's connection, cookies and permissions.")
+
+  private let content = FieldContent(cornerRadius: ExtensionButtonView.tileCornerRadius)
+  let label = NSTextField.label(
+    SiteInfoPillView.title, font: .systemFont(ofSize: 13, weight: .medium), color: .primary(opacity: 0.85),
+    isElement: false, takesClicks: false)
+
+  init() {
+    super.init(glyph: .view(content), size: .zero)
+    content.symbol.isHidden = true
+    // The text is whole: the pill is as wide as it.
+    label.setContentCompressionResistancePriority(.control, for: .horizontal)
+    content.addSubview(constrained: label)
+    let padding = SiteControlCenterMetrics.pillPadding
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
+      label.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
+      label.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      heightAnchor.constraint(equalToConstant: SiteControlCenterMetrics.footerHeight),
+    ])
+    hasHoverBackground = false
+    dimsWhenPressed = false
+    cornerRadius = ExtensionButtonView.tileCornerRadius
+    // It has no tooltip.
+    showsTooltip = false
+    accessibilityText = Self.title
+    content.showFill(hovered: false, animated: false)
+  }
+
+  /// Its content's size, not a fixed one.
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
+
+  override func hoverChanged(_ isHovered: Bool) {
+    super.hoverChanged(isHovered)
+    content.showFill(hovered: isHovered, animated: window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+  }
+
+  override func pressChanged() {
+    content.isPressed = isPressed
+    label.alphaValue = isPressed ? IconButton.pressedOpacity : 1
+  }
+
+  override func drawFocusRingMask() {
+    NSBezierPath(
+      roundedRect: bounds, xRadius: ExtensionButtonView.tileCornerRadius, yRadius: ExtensionButtonView.tileCornerRadius
+    ).fill()
+  }
+}
+
+/// A tile's fill, the URL field's, with a symbol in its middle in its
+/// button's grey, each by constraints.
+private final class FieldContent: NSView, TintedGlyph {
+  private let fill: FadingFillView
+  let symbol = VibrantSymbolView()
+
+  var tint = NSColor.secondaryLabelColor {
+    didSet { symbol.contentTintColor = tint }
+  }
+  var isPressed = false {
+    didSet {
+      let opacity = isPressed ? IconButton.pressedOpacity : 1
+      fill.alphaValue = opacity
+      symbol.alphaValue = opacity
+    }
+  }
+
+  init(cornerRadius: CGFloat) {
+    fill = FadingFillView(cornerRadius: cornerRadius)
+    super.init(frame: .zero)
+    for view in [fill, symbol] as [NSView] { addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor), symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  func showFill(hovered: Bool, animated: Bool) {
+    fill.show(SidebarFill.fieldColor(hovered: hovered), animated: animated)
+  }
+}
+
+/// "…"'s glyph: the ellipsis on a circle of the tiles' fill, inside the
+/// button, so that it dims with it while the menu is open. Its fill doesn't
+/// darken: the button's own hover background shows over it.
+private final class MoreGlyph: NSView, TintedGlyph {
+  private let fill = FadingFillView(cornerRadius: SiteControlCenterMetrics.moreSize / 2)
+  private let symbol = VibrantSymbolView()
+
+  var tint = NSColor.secondaryLabelColor {
+    didSet { symbol.contentTintColor = tint }
+  }
+
+  init() {
+    super.init(frame: .zero)
+    symbol.show("ellipsis", size: Metrics.IconButton.glyphSize, weight: .medium)
+    fill.show(SidebarFill.fieldColor(hovered: false), animated: false)
+    for view in [fill, symbol] as [NSView] { addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor), symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+extension NSView {
+  /// Takes the keyboard in a popover that opens, as its first control, while
+  /// Full Keyboard Access is on and nothing else has it; Tab goes on from it
+  /// in the order the controls show. `initially`, before the popover shows,
+  /// it's the window's first responder for when it's first made key, which
+  /// draws its focus ring as the popover appears; else, as
+  /// the popover appears, it takes the keyboard if the window didn't give it,
+  /// and its ring is drawn again as the window becomes key.
+  func takeFocusAsPopoverOpens(initially: Bool) {
+    guard let window, acceptsFirstResponder else { return }
+    window.autorecalculatesKeyViewLoop = true
+    // Where it shows, before its ring is worked out: a ring drawn for a frame
+    // the popover's layout then moves stays where it was drawn.
+    window.contentView?.layoutSubtreeIfNeeded()
+    if initially {
+      window.initialFirstResponder = self
+      return
+    }
+    if window.firstResponder !== self {
+      guard window.firstResponder === window || window.firstResponder == nil, window.makeFirstResponder(self) else {
+        return
+      }
+    }
+    // The ring, drawn again now, after the popover's layout, and once the
+    // window is key: one asked for earlier may not show.
+    noteFocusRingMaskChanged()
+    RunLoop.main.perform(inModes: [.common]) { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, self.window?.firstResponder === self else { return }
+        self.noteFocusRingMaskChanged()
+      }
+    }
+    guard !window.isKeyWindow else { return }
+    let observer = FocusRingRedraw(self)
+    observer.token = NotificationCenter.default.addObserver(
+      forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
+    ) { _ in
+      MainActor.assumeIsolated { observer.redraw() }
+    }
+  }
+}
+
+/// Draws a control's ring again once, then stops listening.
+@MainActor
+private final class FocusRingRedraw {
+  private weak var view: NSView?
+  var token: NSObjectProtocol?
+
+  init(_ view: NSView) {
+    self.view = view
+  }
+
+  func redraw() {
+    if let view, view.window?.firstResponder === view { view.noteFocusRingMaskChanged() }
+    if let token { NotificationCenter.default.removeObserver(token) }
+    token = nil
+  }
+}
+
+/// An SF Symbol in one colour, at its own size, drawn with the vibrancy of
+/// the popover it's in, as a semantic grey is: over a page that shows
+/// through the popover, it darkens what's behind it rather than covering it. A colour of its own, such as the warning's
+/// orange, isn't vibrant. An image view (adopt-idiomatic-appkit-window D8).
+final class VibrantSymbolView: NSImageView {
+  /// Whether it's drawn with vibrancy.
+  var isVibrant = true {
+    didSet { if isVibrant != oldValue { needsDisplay = true } }
+  }
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    imageScaling = .scaleNone
+    contentTintColor = .secondaryLabelColor
+    translatesAutoresizingMaskIntoConstraints = false
+    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+      setContentHuggingPriority(.defaultHigh, for: orientation)
+      setContentCompressionResistancePriority(.control, for: orientation)
+    }
+    setAccessibilityElement(false)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var allowsVibrancy: Bool { isVibrant }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Shows the symbol `name` at a font's size and weight.
+  func show(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular) {
+    image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    symbolConfiguration = NSImage.SymbolConfiguration(pointSize: size, weight: weight)
+  }
 }

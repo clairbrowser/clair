@@ -11,11 +11,22 @@
 # to, as a DMG, which needs dmgbuild, and makes the test appcasts.
 # test starts the local web server and runs the tests, retrying a failed test
 # once. It writes the failing tests to <dir>/failures.txt, and the logs to
-# <dir>/logs.
+# <dir>/logs, with the crash reports macOS wrote for Clair meanwhile. It runs Clair with its layout check on (CLAIR_LAYOUT_CHECK), and
+# fails the run when Clair logged a layout fault while the tests drove it:
+# AppKit's report of constraints that can't all hold, or another of its layout
+# errors, or the layout check's report of an ambiguous layout, and also when
+# the log couldn't be read or doesn't show the check running. Those are in
+# <dir>/logs/layout.log. It stops the run once two tests in a row exceed their
+# time allowance: on a Mac whose display services stopped answering XCTest, every
+# test after the first hangs at its start, and each would take its full two
+# minutes. It also stops the run once xcodebuild has printed nothing for five
+# minutes: after one such hang, the restarted test runner may never reach
+# xcodebuild, which then waits without end.
 #
 # The tests delete Clair's data directory, its preferences and its keychain item
 # for the current user, so this refuses to run anywhere but a hosted runner
 # unless CLAIR_RUNTIME_DELETE_MY_DATA=1 says that losing them is fine.
+# quality.yml sets it, since each of its jobs gets a fresh hosted runner.
 
 set -euo pipefail
 
@@ -86,7 +97,7 @@ prepare() {
   update_build=$((build + 1))
 
   local sparkle="$root/build/sparkle"
-  "$root/scripts/fetch-sparkle.sh" "$sparkle" >/dev/null
+  "$root/scripts/package/fetch-sparkle.sh" "$sparkle" >/dev/null
   echo "==> Building ClairUI"
   xcodebuild -project "$root/native/ClairUI.xcodeproj" -scheme ClairUI \
     -configuration Release -destination "platform=macOS,arch=arm64" \
@@ -164,24 +175,42 @@ run_tests() {
   # XCUITest can't drive the UI without this, and asks for a password otherwise.
   # A Mac that already lets it in without one needs no sudo, and may have no
   # terminal to ask for the password, as when an agent runs the suite.
-  if ! automationmodetool 2>&1 | grep -q "DOES NOT REQUIRE user authentication"; then
+  local automation_mode
+  if ! automation_mode="$(automationmodetool 2>&1)" ||
+      ! grep -q "DOES NOT REQUIRE user authentication" <<<"$automation_mode"; then
     sudo automationmodetool enable-automationmode-without-authentication
   fi
 
-  local status=0
-  # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO.
-  TEST_RUNNER_CLAIR_RUNTIME_DIR="$dir" xcodebuild test-without-building \
+  local status=0 pid_file="$dir/xcodebuild.pid" started
+  started="$(date '+%Y-%m-%d %H:%M:%S')"
+  # xcodebuild passes on TEST_RUNNER_FOO to the tests as FOO, and the harness
+  # passes CLAIR_LAYOUT_CHECK on to Clair. sh writes its PID, which xcodebuild
+  # keeps through exec, for stop_on_hangs: a command started with & would
+  # ignore the interrupt.
+  # shellcheck disable=SC2016 # $0, $$ and $@ are sh's.
+  TEST_RUNNER_CLAIR_RUNTIME_DIR="$dir" TEST_RUNNER_CLAIR_LAYOUT_CHECK=1 sh -c 'echo $$ >"$0"; exec "$@"' "$pid_file" \
+    xcodebuild test-without-building \
     -project "$project" -scheme ClairRuntimeTests \
     -destination "platform=macOS,arch=arm64" -derivedDataPath "$dir/DerivedData" \
     -resultBundlePath "$dir/results.xcresult" \
     -retry-tests-on-failure -test-iterations 2 \
     -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
-    "$@" || status=$?
+    "$@" 2>&1 | stop_on_hangs "$pid_file" || status=$?
 
   log show --last 2h --style compact --info \
     --predicate 'subsystem == "com.clairbrowser.clair" OR subsystem == "org.sparkle-project.Sparkle"' \
     >"$dir/logs/updates.log" 2>/dev/null || true
+  # The crash reports macOS wrote for Clair and its helpers while the tests
+  # ran: a crash otherwise leaves only XCTest's "crashed in main".
+  find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'Clair*' -newer "$pid_file" \
+    -exec cp {} "$dir/logs/" \; 2>/dev/null || true
+
+  if ! check_layout "$started" "$dir/logs/layout.log"; then
+    echo "==> Clair logged layout faults while the tests ran, or they couldn't be read; see logs/layout.log:" >&2
+    head -40 "$dir/logs/layout.log" >&2
+    (( status != 0 )) || status=1
+  fi
 
   if (( status != 0 )); then
     xcrun xcresulttool get test-results tests --path "$dir/results.xcresult" --format json 2>/dev/null |
@@ -191,6 +220,99 @@ run_tests() {
     cat "$dir/failures.txt"
   fi
   return "$status"
+}
+
+# check_layout <since> <file>: writes the layout faults Clair logged since the
+# time <since> (as `log show --start` takes it) to <file>, and fails when there
+# is any (adopt-idiomatic-appkit-window D12): AppKit's layout errors, such as
+# "Unable to simultaneously satisfy constraints", and the reports of Clair's
+# layout check (LayoutCheck.swift), which start with "Layout check:". An empty
+# read proves nothing, so it also fails, saying why in <file>, when `log show`
+# fails, or when the log has no "The layout check is on" from Clair: the check
+# didn't run, or the log wasn't read.
+check_layout() {
+  local since="$1" file="$2" read
+  read="$(mktemp)"
+  if ! /usr/bin/log show --start "$since" --style compact --info --predicate \
+    'process == "Clair" AND ((subsystem == "com.apple.AppKit" AND category == "Layout" AND (messageType == error OR messageType == fault)) OR (subsystem == "com.clairbrowser.clair" AND (eventMessage BEGINSWITH "Layout check:" OR eventMessage BEGINSWITH "The layout check is on")))' \
+    >"$read" 2>&1; then
+    { echo "runtime suite: couldn't read Clair's log since $since, so its layout faults are unknown:"; tail -5 "$read"; } >"$file"
+    rm -f "$read"
+    return 1
+  fi
+  grep -v -e '^Timestamp' -e 'The layout check is on' "$read" >"$file" || true
+  if ! grep -q 'The layout check is on' "$read"; then
+    echo "runtime suite: Clair's log since $since has no \"The layout check is on\": the check didn't run, or the log wasn't read, so its layout faults are unknown" >>"$file"
+  fi
+  rm -f "$read"
+  [[ ! -s "$file" ]]
+}
+
+# The longest xcodebuild may print nothing, in seconds. A test logs its steps
+# and ends within its two minutes, and collecting a hung test's spindump and
+# restarting the runner took 130 seconds on a hosted runner.
+silence_limit="${CLAIR_RUNTIME_SILENCE_LIMIT:-300}"
+# Whole seconds without a leading zero, which arithmetic would read as octal.
+[[ "$silence_limit" =~ ^[1-9][0-9]{0,5}$ ]] ||
+  die "CLAIR_RUNTIME_SILENCE_LIMIT must be a number of seconds from 1 to 999999, not '$silence_limit'"
+
+# interrupt <pid file>: interrupts the xcodebuild whose PID is in the file,
+# which lets it write the result bundle, with its spindumps. It gets a TERM a
+# minute later if it hasn't ended, and a KILL half a minute after that.
+interrupt() {
+  local pid
+  pid="$(cat "$1")"
+  kill -INT "$pid" 2>/dev/null || true
+  (
+    sleep 60
+    kill -TERM "$pid" 2>/dev/null || exit 0
+    sleep 30
+    kill -KILL "$pid" 2>/dev/null || true
+  ) >/dev/null 2>&1 &
+}
+
+# stop_on_silence <pid file> <stamp file>: interrupts xcodebuild once the stamp
+# file, which stop_on_hangs touches for each line of output, is older than
+# $silence_limit. It ends then, or when the stamp file is gone. bash 3.2's
+# `read -t` can't do this: it reports a timeout as it does the end of the
+# input, and drops the part of a line it had read.
+stop_on_silence() {
+  local pid_file="$1" stamp="$2" changed
+  while sleep 5; do
+    changed="$(stat -f %m "$stamp" 2>/dev/null)" || return 0
+    if (( $(date +%s) - changed >= silence_limit )); then
+      echo "runtime suite: xcodebuild printed nothing for $silence_limit seconds; stopping the run" >&2
+      interrupt "$pid_file"
+      return 0
+    fi
+  done
+}
+
+# stop_on_hangs <pid file>: passes xcodebuild's output through, and interrupts
+# the xcodebuild whose PID is in the file once two tests in a row exceed their
+# time allowance, or once it prints nothing for $silence_limit seconds. A test
+# that hangs gets no passed or failed line, and XCTest goes on to the next
+# test, so two in a row means the Mac, not one test.
+stop_on_hangs() {
+  local pid_file="$1" line hangs=0 stamp="$1.output" watcher
+  : >"$stamp"
+  stop_on_silence "$pid_file" "$stamp" &
+  watcher=$!
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    : >"$stamp"
+    case "$line" in
+      *"exceeded execution time allowance"*)
+        hangs=$((hangs + 1))
+        if (( hangs == 2 )); then
+          echo "runtime suite: two tests in a row exceeded their time allowance; stopping the run, as every test after them would too" >&2
+          interrupt "$pid_file"
+        fi ;;
+      "Test Case '"*"' passed"* | "Test Case '"*"' failed"*) hangs=0 ;;
+    esac
+  done
+  rm -f "$stamp"
+  kill "$watcher" 2>/dev/null || true
 }
 
 case "${1-}" in

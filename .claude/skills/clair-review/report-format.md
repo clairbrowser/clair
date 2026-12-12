@@ -1,6 +1,6 @@
 # Section report format
 
-Every section report has the same parts in the same order. The verifier and the synthesis pass rely on the layout, and `scripts/review.sh` reads three things from it literally: the finding headings, the `- Chromium:` line of each finding, and the final `Status: complete` line.
+Every section report has the same parts in the same order. The verifier and the synthesis pass rely on the layout, and `.claude/skills/clair-review/review.sh` reads three things from it literally: the finding headings, the `- Chromium:` line of each finding, and the final `Status: complete` line.
 
 ## Template
 

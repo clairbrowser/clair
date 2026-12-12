@@ -59,7 +59,7 @@ appcast_dir="$(mkdir -p "$(dirname "$appcast")" && cd "$(dirname "$appcast")" &&
 appcast="$appcast_dir/$(basename "$appcast")"
 
 if [[ -z "$sparkle" ]]; then
-  sparkle="$("$root/scripts/fetch-sparkle.sh" "$root/build/sparkle")"
+  sparkle="$("$root/scripts/package/fetch-sparkle.sh" "$root/build/sparkle")"
 fi
 sign_update="${sparkle%/}/bin/sign_update"
 [[ -x "$sign_update" ]] || die "no sign_update in $sparkle"
@@ -99,7 +99,7 @@ for delta in ${deltas[@]+"${deltas[@]}"}; do
   delta_args+=(--delta "$from,$d_url,$d_signature,$d_length")
 done
 
-"$root/scripts/append-appcast-item.sh" \
+"$root/scripts/release/append-appcast-item.sh" \
   --appcast "$appcast" --version "$version" --build "$build" \
   --url "$url" --signature "$signature" --length "$length" --notes "$notes" \
   --pub-date "$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')" \

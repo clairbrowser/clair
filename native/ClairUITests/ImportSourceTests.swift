@@ -65,6 +65,27 @@ struct ImportPresenceTests {
     #expect(!ChromiumFamilySource(.chrome, environment: fixture.environment()).isPresent)
   }
 
+  @Test func aBrowserThatIsNotInstalledDoesNotShow() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try DiaDatabaseBuilder.write(
+      userData: fixture.applicationSupport.appending(path: "Dia/User Data"), profile: "Profile 4", base: [], walOnly: [])
+    #expect(ImportSources.present(fixture.environment(installed: [])).map(\.id) == ["safari"])
+    for descriptor in [ChromiumFamilyDescriptor.arc, .dia, .chrome] {
+      let others = ImportFixture.allBrowsers.subtracting([descriptor.bundleID])
+      #expect(!ChromiumFamilySource(descriptor, environment: fixture.environment(installed: others)).isPresent)
+    }
+  }
+
+  @Test func protectedChromeLeftBehindDoesNotShow() throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    try FileManager.default.createDirectory(
+      at: fixture.applicationSupport.appending(path: "Google/Chrome"), withIntermediateDirectories: true)
+    let environment = fixture.environment(asksForAccess: true, installed: [])
+    #expect(!ChromiumFamilySource(.chrome, environment: environment).isPresent)
+  }
+
   // MARK: Access to protected data (design D15)
 
   @Test func protectedChromeShowsFromItsFolderAlone() throws {
@@ -106,6 +127,8 @@ struct ImportPresenceTests {
       infoDictionary: [UpdateConfiguration.nonOfficialPackageKey: true],
       environment: [ImportEnvironment.rootOverrideVariable: fixture.home.path])
     #expect(environment.home.standardizedFileURL == fixture.home.standardizedFileURL)
+    // The fixtures stand for installed browsers, whatever the runner has.
+    #expect(environment.isInstalled(ChromiumFamilyDescriptor.arc.bundleID))
     #expect(ImportSources.present(environment).map(\.id) == ["safari", "arc", "chrome"])
     let arc = ChromiumFamilySource(.arc, environment: environment)
     #expect(arc.userData.path.hasPrefix(fixture.home.path))
@@ -130,12 +153,22 @@ struct ImportPresenceTests {
 // MARK: Chromium-family profiles (design D7, D10, D13)
 
 struct ChromiumFamilyTests {
+  /// The fixture's `Local State` also lists Arc's own "Profile 7",
+  /// `__ARC_SYSTEM_PROFILE`, which doesn't show.
   @Test func profilesComeFromLocalStateInItsOrder() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let arc = ChromiumFamilySource(.arc, environment: fixture.environment())
     #expect(arc.profiles().map(\.name) == ["Your Arc", "Work"])
     #expect(arc.profiles().map(\.key) == ["Default", "Profile 6"])
+  }
+
+  /// Only Arc hides that name: Chrome and Dia read `Local State` hiding none.
+  @Test func onlyArcHidesItsOwnProfile() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let userData = fixture.applicationSupport.appending(path: "Arc/User Data")
+    #expect(ChromiumLocalState(userData: userData).keys == ["Default", "Profile 6", "Profile 7"])
   }
 
   @Test func diaRowsNameTheProfilesSharingData() {

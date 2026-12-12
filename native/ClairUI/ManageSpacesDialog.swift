@@ -21,7 +21,9 @@ final class ManageSpacesState {
   private(set) var nameFocusRequests = 0
 
   /// The name a Space gets from Add.
-  static let newSpaceName = "New Space"
+  static let newSpaceName = String(
+    localized: "New Space", bundle: #bundle,
+    comment: "The name a Space made in Manage Spaces gets, until the user renames it. It's kept as the Space's name.")
 
   /// Opens with `spaceID` selected, the window's Space.
   init(spaces: SpacesModel, selecting spaceID: SpaceID?) {
@@ -145,10 +147,15 @@ enum ManageSpacesDialog {
     profile: @escaping @MainActor (ProfileID) -> Void, newProfile: @escaping @MainActor () -> Void
   ) -> ClairDialogPage {
     ClairDialogPage(
-      title: "Manage Spaces",
+      title: String(localized: "Manage Spaces", bundle: #bundle, comment: "Title of the Manage Spaces dialog."),
       content: AnyView(
         ManageSpacesView(state: state, onRemove: remove, onProfile: profile, onNewProfile: newProfile)),
-      buttons: [ClairDialogButton(title: "Done", role: .default)],
+      buttons: [
+        ClairDialogButton(
+          title: String(
+            localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes."),
+          role: .default)
+      ],
       escapePressesDefault: true)
   }
 
@@ -220,7 +227,11 @@ struct ManageSpacesView: View {
           } label: {
             Image(systemName: "plus").frame(width: 24, height: 22)
           }
-          .help("Add Space")
+          .help(
+            String(
+              localized: "Add Space", bundle: #bundle,
+              comment: "Tooltip of the plus button under Manage Spaces' list. Adds a Space.")
+          )
           .accessibilityIdentifier("clair.manageSpacesAdd")
           Button {
             if let selection = state.selection { onRemove(selection) }
@@ -228,7 +239,11 @@ struct ManageSpacesView: View {
             Image(systemName: "minus").frame(width: 24, height: 22)
           }
           .disabled(!state.canRemove)
-          .help("Remove Space")
+          .help(
+            String(
+              localized: "Remove Space", bundle: #bundle,
+              comment: "Tooltip of the minus button under Manage Spaces' list. Deletes the selected Space.")
+          )
           .accessibilityIdentifier("clair.manageSpacesRemove")
           Spacer(minLength: 0)
         }
@@ -237,17 +252,24 @@ struct ManageSpacesView: View {
       }
       .frame(width: ManageSpacesDialog.listWidth)
       VStack(alignment: .leading, spacing: 8) {
-        Text("Name").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-        TextField("Space name", text: $state.nameDraft)
-          .textFieldStyle(.roundedBorder)
-          .focused($nameFocused)
-          .onChange(of: state.nameDraft) { state.nameChanged() }
-          .onSubmit { state.commitName() }
-          .onChange(of: nameFocused) { _, focused in
-            if !focused { state.commitName() }
-          }
-          .accessibilityIdentifier("clair.manageSpacesName")
-        Text("Icon").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).padding(.top, 6)
+        Text("Name", bundle: #bundle, comment: "Manage Spaces, the label above the selected Space's name field.").font(
+          .system(size: 12, weight: .medium)
+        ).foregroundStyle(.secondary)
+        TextField(
+          String(localized: "Space name", bundle: #bundle, comment: "Placeholder of Manage Spaces' name field."),
+          text: $state.nameDraft
+        )
+        .textFieldStyle(.roundedBorder)
+        .focused($nameFocused)
+        .onChange(of: state.nameDraft) { state.nameChanged() }
+        .onSubmit { state.commitName() }
+        .onChange(of: nameFocused) { _, focused in
+          if !focused { state.commitName() }
+        }
+        .accessibilityIdentifier("clair.manageSpacesName")
+        Text("Icon", bundle: #bundle, comment: "Manage Spaces, the label above the selected Space's icon button.").font(
+          .system(size: 12, weight: .medium)
+        ).foregroundStyle(.secondary).padding(.top, 6)
         Button {
           editsIcon = true
         } label: {
@@ -264,9 +286,14 @@ struct ManageSpacesView: View {
           .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
         }
         .buttonStyle(.plain)
-        .help("Choose an Icon")
+        .help(
+          String(
+            localized: "Choose an Icon", bundle: #bundle,
+            comment: "Tooltip of the button that picks a Space's emoji icon.")
+        )
         .accessibilityIdentifier("clair.manageSpacesIcon")
-        Text("Profile").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).padding(.top, 6)
+        Text("Profile", bundle: #bundle, comment: "Manage Spaces, the label above the selected Space's profile menu.")
+          .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).padding(.top, 6)
         ProfilePopup(
           profiles: state.spaces.profiles, selection: state.selectedSpace?.profileID,
           onSelect: { onProfile($0) }, onNewProfile: { onNewProfile() })
@@ -354,12 +381,83 @@ struct ManageSpacesRow: View {
       Text(space.name).lineLimit(1)
       Spacer(minLength: 4)
       if tabCount > 0 {
-        Text("\(tabCount)").font(.system(size: 11)).monospacedDigit()
+        Text(tabCount, format: .number).font(.system(size: 11)).monospacedDigit()
           .foregroundStyle(isSelected ? AnyShapeStyle(Color.white.opacity(0.8)) : AnyShapeStyle(.secondary))
       }
     }
     .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("\(space.name), \(tabCount == 1 ? "1 tab" : "\(tabCount) tabs")")
+    .accessibilityLabel(accessibilityText)
+  }
+
+  /// What VoiceOver reads for the row: one sentence, worded for the count
+  /// (add-localization-support D6).
+  var accessibilityText: String {
+    String(
+      localized: "\(space.name), \(tabCount) tabs", bundle: #bundle,
+      comment: """
+        What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the \
+        number of its tabs.
+        """)
+  }
+}
+
+/// The drag that reorders Spaces in Manage Spaces: the dragged one follows
+/// the pointer along `axis`, and is moved to the slot it's dropped on
+/// (`SpacesLogic.dragTarget`).
+@MainActor
+enum SpaceReorderDrag {
+  /// - Parameters:
+  ///   - order: every Space, as laid out, `pitch` apart.
+  ///   - dragged: the Space being dragged, for the view to offset by `offset`.
+  ///   - move: called once, at the drop, when the Space lands on another slot.
+  static func gesture(
+    for spaceID: SpaceID, in order: [SpaceID], along axis: Axis, pitch: CGFloat,
+    dragged: Binding<SpaceID?>, offset: Binding<CGFloat>, move: @escaping (SpaceID, Int) -> Void
+  ) -> some Gesture {
+    func distance(_ value: DragGesture.Value) -> CGFloat {
+      axis == .horizontal ? value.translation.width : value.translation.height
+    }
+    return DragGesture(minimumDistance: 4)
+      .onChanged { value in
+        dragged.wrappedValue = spaceID
+        offset.wrappedValue = distance(value)
+      }
+      .onEnded { value in
+        if let from = order.firstIndex(of: spaceID) {
+          let to = SpacesLogic.dragTarget(
+            from: from, translation: distance(value), pitch: pitch, count: order.count)
+          if to != from {
+            move(spaceID, to)
+          }
+        }
+        dragged.wrappedValue = nil
+        offset.wrappedValue = 0
+      }
+  }
+}
+
+/// `ProfilePopupButton` for Manage Spaces, which is SwiftUI.
+struct ProfilePopup: NSViewRepresentable {
+  let profiles: [any ClairProfile]
+  let selection: ProfileID?
+  let onSelect: (ProfileID) -> Void
+  let onNewProfile: () -> Void
+
+  func makeNSView(context: Context) -> ProfilePopupButton {
+    ProfilePopupButton()
+  }
+
+  func updateNSView(_ popup: ProfilePopupButton, context: Context) {
+    popup.onSelect = onSelect
+    popup.onNewProfile = onNewProfile
+    popup.show(profiles, selection: selection)
+    popup.isEnabled = context.environment.isEnabled
+  }
+
+  /// As wide as the name, or narrower with the name truncated.
+  func sizeThatFits(_ proposal: ProposedViewSize, nsView popup: ProfilePopupButton, context: Context) -> CGSize? {
+    let size = popup.intrinsicContentSize
+    return CGSize(width: min(size.width, proposal.width ?? size.width), height: size.height)
   }
 }

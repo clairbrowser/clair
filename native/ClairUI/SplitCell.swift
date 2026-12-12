@@ -1,0 +1,398 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import ClairHost
+
+/// One page of a split's row.
+struct SplitChipPage {
+  let title: String
+  let icon: NSImage?
+  /// The tab, while the page is open.
+  let tab: (any ClairTab)?
+  /// The pin, for a pinned or favorited split's page.
+  let pin: (any ClairPin)?
+  /// The row Rename… edits for this chip: its tab's, or its pinned tab's; a
+  /// favorite's is a dialog.
+  var renameRow: RowRename.Row? = nil
+  /// The rename in progress in this chip, or nil.
+  var rename: RowRename? = nil
+  /// The page's tab as it changes, which a chip reads as it lays out
+  /// (adopt-idiomatic-appkit-window D9), and what the chip shows for it.
+  var state: TabRowState? = nil
+  var describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
+
+  /// `page`'s chip, with its rename while `renaming` is its row's.
+  static func editable(
+    title: String, icon: NSImage?, tab: (any ClairTab)?, pin: (any ClairPin)?, renaming: RowRename?,
+    state: TabRowState? = nil, describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
+  ) -> SplitChipPage {
+    let row: RowRename.Row? =
+      if let pin { pin.isFavorite ? nil : .pin(pin.pinID) } else { tab.map { .tab($0.tabID) } }
+    return SplitChipPage(
+      title: title, icon: icon, tab: tab, pin: pin, renameRow: row,
+      rename: row != nil && renaming?.row == row ? renaming : nil, state: state, describe: describe)
+  }
+
+  /// What the chip shows now: the page's tab as it is, or as the list gave
+  /// it.
+  @MainActor
+  var shown: (title: String, icon: NSImage?, isLoading: Bool) {
+    if let state, let describe {
+      let tab = state.tab
+      let (title, icon) = describe(tab)
+      return (title, icon, tab.isLoading)
+    }
+    return (title, icon, tab?.isLoading == true)
+  }
+}
+
+/// A split as one row in the sidebar, as in Arc (add-split-view design D13):
+/// a chip per page with its favicon and title, a thin line between them while
+/// not selected, a grey pill each while selected. In Today, hovering the row
+/// shows a × on each chip, which closes that page; in the pinned section, the
+/// row shows − or ×.
+final class SplitCell: TabListCell {
+  struct Content {
+    let pages: [SplitChipPage]
+    let isActive: Bool
+    let isWindowKey: Bool
+    /// The row's button, or nil for a × on each chip.
+    let button: Button?
+    /// Shows the split, as a press on the row does; VoiceOver's action.
+    let onActivate: () -> Void
+    let onButton: () -> Void
+    /// Closes a chip's page, by its index: its × and a middle-click.
+    var onChipClose: ((Int) -> Void)?
+    /// The chip of the focused pane while the split shows, whose × Cmd+W is.
+    var focusedIndex: Int?
+    /// Each chip's context menu, by its index.
+    let menuItems: (Int) -> [MenuBuilder.Entry]
+    /// Ends a chip's rename in place.
+    var onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
+  }
+
+  /// The button the row shows on hover.
+  enum Button: Equatable {
+    case closeKeepingPins
+    case removePin
+
+    var help: String {
+      switch self {
+      case .closeKeepingPins:
+        String(
+          localized: "Close and Keep Pinned", bundle: #bundle,
+          comment: "Tooltip of the − on a pinned split view's row in the sidebar. Closes its tabs and keeps the pin.")
+      case .removePin:
+        String(
+          localized: "Remove Pin", bundle: #bundle,
+          comment: "Tooltip of the × on a pinned split view's row in the sidebar. Removes the pin.")
+      }
+    }
+
+    var systemImage: String { self == .closeKeepingPins ? "minus" : "xmark" }
+    var shortcut: [String] { self == .removePin ? [] : ["⌘", "W"] }
+    var identifier: String {
+      switch self {
+      case .closeKeepingPins: "clair.pinClose"
+      case .removePin: "clair.pinRemove"
+      }
+    }
+  }
+
+  private var content: Content?
+  /// The chips, side by side, and the row's button.
+  private let row = NSStackView()
+  private let chipRow = NSStackView()
+  private var chips: [SplitChipView] = []
+  private var dividers: [PillView] = []
+  private let button = RowButton()
+
+  required init(frame: NSRect) {
+    super.init(frame: frame)
+    chipRow.orientation = .horizontal
+    chipRow.distribution = .fillEqually
+    chipRow.spacing = Metrics.Split.chipGap
+    chipRow.setHuggingPriority(.init(1), for: .horizontal)
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = Metrics.Split.chipGap
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.Split.inset, bottom: 0, right: Metrics.Split.inset)
+    row.addArrangedSubview(chipRow)
+    row.addArrangedSubview(button)
+    box.addSubview(constrained: row)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: pill.leadingAnchor),
+      row.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
+      row.topAnchor.constraint(equalTo: pill.topAnchor),
+      row.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+    ])
+    button.isHidden = true
+    box.setAccessibilityIdentifier("clair.splitRow")
+  }
+
+  override func show(_ content: TabListContent, isSameRow: Bool) {
+    guard case .split(let content) = content else { return }
+    let previous = self.content
+    self.content = content
+    // Another row's, other tabs to read, or, for a page without a tab to
+    // read (a closed pin's), another title: the joined label is read again.
+    if !isSameRow || previous?.pages.map(\.state).elementsEqual(content.pages.map(\.state), by: ===) != true
+      || previous?.pages.map(\.title) != content.pages.map(\.title)
+    {
+      box.needsLayout = true
+    }
+    makeChips(content.pages.count)
+    for (index, page) in content.pages.enumerated() {
+      chips[index].show(page, isActive: content.isActive, onRenameEnd: content.onRenameEnd)
+      chips[index].close.onClick = { content.onChipClose?(index) }
+      chips[index].close.shortcut = content.focusedIndex == index ? ["⌘", "W"] : []
+    }
+    for divider in dividers { divider.setHidden(content.isActive) }
+    if let button = content.button {
+      self.button.show(
+        button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
+      self.button.onClick = content.onButton
+    }
+    box.setAccessibilitySelected(content.isActive)
+    box.setAccessibilityFocused(content.pages.contains { $0.rename != nil })
+    box.onAccessibilityPress = content.onActivate
+    hoverChanged()
+  }
+
+  /// Reads the chips' tabs as they are now (D9).
+  override func layoutRow() {
+    guard let content else { return }
+    let label = content.pages.map(\.shown.title).joined(separator: ", ")
+    if box.accessibilityLabel() != label { box.setAccessibilityLabel(label) }
+  }
+
+  /// A chip per page, and a line between each two, made again only when
+  /// their number changes.
+  private func makeChips(_ count: Int) {
+    guard chips.count != count else { return }
+    for view in chips {
+      chipRow.removeArrangedSubview(view)
+      view.removeFromSuperview()
+      view.close.removeFromSuperview()
+    }
+    for view in dividers { view.removeFromSuperview() }
+    chips = (0..<count).map { SplitChipView(index: $0) }
+    dividers = (0..<max(0, count - 1)).map { _ in
+      let divider = PillView()
+      divider.fill = PinFill.dividerColor
+      return divider
+    }
+    for chip in chips {
+      chipRow.addArrangedSubview(chip)
+      // Over the chip's end, in front of it.
+      box.addSubview(constrained: chip.close)
+      NSLayoutConstraint.activate([
+        chip.close.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -SplitChipView.closeTrailing),
+        chip.close.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+      ])
+    }
+    // In the gap without taking room, behind the chips, so the chips stay
+    // as close as Arc's and don't move as it hides while selected.
+    for (index, divider) in dividers.enumerated() {
+      box.addSubview(constrained: divider, positioned: .below, relativeTo: row)
+      NSLayoutConstraint.activate([
+        divider.centerXAnchor.constraint(
+          equalTo: chips[index + 1].leadingAnchor, constant: -Metrics.Split.chipGap / 2),
+        divider.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+        divider.widthAnchor.constraint(equalToConstant: 1),
+        divider.heightAnchor.constraint(equalToConstant: Self.dividerHeight),
+      ])
+    }
+    // VoiceOver reads each chip, then its ×.
+    box.elementOrder = { [unowned self] in chips.flatMap { [$0, $0.close] } + [button] }
+  }
+
+  override func hoverChanged() {
+    guard let content else { return }
+    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
+    button.setHidden(!box.isHovered || content.button == nil)
+    for chip in chips { chip.showsClose = box.isHovered && content.onChipClose != nil }
+  }
+
+  private static let dividerHeight: CGFloat = 16
+
+  // MARK: Clicks
+
+  /// The chip at `point`, between which and above which the row is the
+  /// sidebar's own.
+  private func chip(at point: NSPoint) -> Int? {
+    chips.firstIndex { $0.bounds.contains($0.convert(point, from: self)) }
+  }
+
+  override func middleClickAction(at point: NSPoint) -> (() -> Void)? {
+    guard let index = chip(at: point), let close = content?.onChipClose else { return nil }
+    return { close(index) }
+  }
+
+  override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {
+    chip(at: point).flatMap { content?.menuItems($0) }
+  }
+}
+
+/// A chip of a split's row: a page's favicon and title, on a grey pill while
+/// the split shows.
+final class SplitChipView: ElementView {
+  static let height: CGFloat = 28
+  static let cornerRadius: CGFloat = 7
+  static let inset: CGFloat = 6
+  /// From the × to the chip's end.
+  static let closeTrailing: CGFloat = 1
+
+  /// The chip's ×, which the row places over its end.
+  let close = RowButton()
+  var showsClose = false {
+    didSet {
+      close.setHidden(!showsClose)
+      // Room for the chip's ×, which then covers the title's end, and the
+      // same gap after the title as before it.
+      row.edgeInsets.right = showsClose ? Metrics.Row.closeSize + Self.inset : Self.inset
+    }
+  }
+
+  private let pill = PillView()
+  private let row = NSStackView()
+  private let icon = PageIconView()
+  private let titleLabel = NSTextField.label(font: Metrics.Row.titleFont, color: .labelColor, takesClicks: false)
+  private var field: RenameField?
+  private var page: SplitChipPage?
+
+  init(index: Int) {
+    super.init(identifier: "clair.splitChip.\(index)")
+    pill.cornerRadius = Self.cornerRadius
+    titleLabel.setContentHuggingPriority(.init(1), for: .horizontal)
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = Self.inset
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Self.inset, bottom: 0, right: Self.inset)
+    row.addArrangedSubview(icon)
+    row.addArrangedSubview(titleLabel)
+    for view in [pill, row] {
+      addSubview(constrained: view)
+      NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+        view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+      ])
+    }
+    NSLayoutConstraint.activate([
+      icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+      icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+    ])
+    setContentHuggingPriority(.defaultHigh, for: .vertical)
+    setContentCompressionResistancePriority(.control, for: .vertical)
+    close.isHidden = true
+    close.show(
+      "xmark",
+      help: String(
+        localized: "Close tab", bundle: #bundle,
+        comment: "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab."),
+      identifier: "clair.splitClose.\(index)")
+  }
+
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
+
+  func show(
+    _ page: SplitChipPage, isActive: Bool, onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
+  ) {
+    let previous = self.page
+    self.page = page
+    if previous?.state !== page.state
+      || page.state == nil
+        && (previous?.title != page.title || previous?.icon !== page.icon
+          || previous?.tab?.isLoading != page.tab?.isLoading)
+    {
+      needsLayout = true
+    }
+    setAccessibilityFocused(page.rename != nil)
+    pill.fill = isActive ? SidebarFill.chipColor : nil
+    if let rename = page.rename, let row = page.renameRow {
+      let content = RenameField.Content(
+        rename: rename, text: page.title, placeholder: page.pin?.title ?? page.tab?.title ?? "",
+        current: page.pin == nil ? page.tab?.name : nil
+      ) { change in onRenameEnd?(row, change) }
+      if let field, field.content.rename.id == rename.id {
+        field.content = content
+      } else {
+        removeField()
+        let field = RenameField(content)
+        field.setContentHuggingPriority(.init(1), for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        self.row.insertArrangedSubview(field, at: 1)
+        self.field = field
+      }
+    } else {
+      removeField()
+    }
+    titleLabel.setHidden(field != nil)
+  }
+
+  private func removeField() {
+    guard let field else { return }
+    row.removeArrangedSubview(field)
+    field.removeFromSuperview()
+    self.field = nil
+  }
+
+  /// Reads the page's tab as it is now (D9).
+  override func layout() {
+    if let page {
+      let shown = page.shown
+      if titleLabel.stringValue != shown.title { titleLabel.stringValue = shown.title }
+      if accessibilityLabel() != shown.title { setAccessibilityLabel(shown.title) }
+      icon.icon = .pin(shown.icon, isLoading: shown.isLoading, size: Metrics.Row.faviconSize)
+    }
+    super.layout()
+  }
+}
+
+/// The split a tab dropped on a row would make (migrate-sidebar-to-appkit
+/// D9): two chips, the one on the dragged tab's side filled with the accent
+/// color, the other the row's own page, faint.
+final class TabListSplitPreview: ElementView {
+  /// Arc's accent chip, the band's color, and its faint page.
+  static let accentOpacity: CGFloat = 0.5
+  static let pageOpacity: CGFloat = 0.35
+
+  private let accent = PillView()
+  private let chip = SplitChipView(index: 0)
+  private let halves = NSStackView()
+  private var side: SplitSide?
+
+  init() {
+    super.init(identifier: "clair.splitPreview")
+    accent.cornerRadius = SplitChipView.cornerRadius
+    accent.fill = .accent(opacity: Self.accentOpacity)
+    chip.alphaValue = Self.pageOpacity
+    halves.orientation = .horizontal
+    halves.distribution = .fillEqually
+    halves.spacing = Metrics.Split.chipGap
+    halves.setViews([accent, chip], in: .leading)
+    addSubview(constrained: halves)
+    NSLayoutConstraint.activate([
+      halves.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Split.inset),
+      halves.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Split.inset),
+      halves.topAnchor.constraint(
+        equalTo: topAnchor, constant: Metrics.Row.pillInset + (Metrics.Row.pillHeight - SplitChipView.height) / 2),
+      halves.heightAnchor.constraint(equalToConstant: SplitChipView.height),
+      accent.heightAnchor.constraint(equalToConstant: SplitChipView.height),
+    ])
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  func show(_ page: SplitChipPage, side: SplitSide) {
+    setAccessibilityLabel(page.title)
+    chip.show(page, isActive: false, onRenameEnd: nil)
+    guard side != self.side else { return }
+    self.side = side
+    halves.setViews(side == .leading ? [accent, chip] : [chip, accent], in: .leading)
+  }
+}

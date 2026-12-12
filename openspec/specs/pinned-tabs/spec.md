@@ -51,7 +51,7 @@ Tabs › Pin Tab (Cmd+D) and Pin Tab in a Today tab's menu SHALL pin the tab at 
 - **THEN** the item reads "Unpin Tab"
 
 ### Requirement: Reordering and dragging pinned tabs
-Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
+Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. A drop that makes a split (`split-view`) pins and unpins nothing. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
 
 #### Scenario: Dragging a Today tab into the pinned section
 - **WHEN** a Space has the pinned tabs "Mail" and "Docs" and the user drags a Today tab between them
@@ -74,7 +74,7 @@ Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinn
 - **THEN** "Mail" follows "Work", outside it
 
 ### Requirement: Dropping on the Space header
-Dropping a Today tab, a pinned tab or a favorite on the header of the Space the window shows SHALL pin it last in that Space, keeping its page, as Pin Tab does, whether the pinned section is empty, expanded or collapsed. While a drag is over the header, the header SHALL show its hover pill. The drop SHALL be a move: the pointer SHALL show no "+". Incognito and guest windows SHALL take no drop there.
+Dropping a Today tab, a pinned tab or a favorite on the header of the Space the window shows SHALL pin it last in that Space, keeping its page, as Pin Tab does, whether the pinned section is empty, expanded or collapsed. While a drag is over the header, an accent band SHALL cover the header. The drop SHALL be a move: the pointer SHALL show no "+". Incognito and guest windows SHALL take no drop there.
 
 #### Scenario: Pinning on the header
 - **WHEN** a Space has the pinned tab "Mail" and the user drops a Today tab on its header
@@ -82,7 +82,7 @@ Dropping a Today tab, a pinned tab or a favorite on the header of the Space the 
 
 #### Scenario: The header highlights
 - **WHEN** the user drags a Today tab over the Space header
-- **THEN** the header shows its pill, and the pointer shows no "+"
+- **THEN** a band in the accent color covers the header across the sidebar, and the pointer shows no "+"
 
 #### Scenario: A collapsed section
 - **WHEN** a Space's pinned section is collapsed and the user drops a Today tab on its header
@@ -165,7 +165,7 @@ A pinned tab's menu SHALL offer Edit Pinned Page › with "Back to Pinned URL", 
 - **THEN** Edit Pinned Page › Back to Pinned URL is disabled
 
 ### Requirement: Pinned tab menu
-A pinned tab's context menu SHALL offer, with a divider between each group: Unpin Tab and Pin to Favorites; Copy Link and Duplicate; Split with Tab › (`split-view`) and Move to Space (with more than one Space); Rename…, Mute or Unmute, and Edit Pinned Page ›; Close Tab while its page is open. It SHALL offer no Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
+A pinned tab's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Unpin Tab and Pin to Favorites; Split with Tab › (`split-view`) and Move to Space (with more than one Space); Rename…, Mute or Unmute, and Edit Pinned Page ›; Close Tab while its page is open. It SHALL offer no Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
 
 #### Scenario: Copy Link on a closed pinned tab
 - **WHEN** the pinned tab "Mail" has no open page and the user chooses Copy Link
@@ -177,7 +177,7 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Unpi
 
 #### Scenario: The menu's items
 - **WHEN** there is one Space and the user right-clicks the pinned tab "Mail", whose page is open
-- **THEN** the menu offers Unpin Tab, Pin to Favorites, a divider, Copy Link, Duplicate, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
+- **THEN** the menu offers Copy Link, Duplicate, a divider, Unpin Tab, Pin to Favorites, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
 
 #### Scenario: The menu's last items
 - **WHEN** the user right-clicks a pinned tab whose page is open
@@ -250,3 +250,18 @@ Incognito and guest windows SHALL show no pinned section or favorites, and SHALL
 #### Scenario: Incognito
 - **WHEN** the user opens an incognito window and presses Cmd+D
 - **THEN** nothing is pinned, and the sidebar has no pinned section or favorites
+
+### Requirement: Pinned section collapse animation
+Collapsing the pinned section SHALL slide the rows it hides up, the rows below following. Expanding it SHALL slide them back down, the rows below moving down with them. Both SHALL take as long as a folder's tabs do (`tab-folders`), also while the list scrolls. With Reduce Motion, the rows SHALL change at once.
+
+#### Scenario: Collapsing
+- **WHEN** a Space has four pinned tabs, the second active, and the user clicks the chevron
+- **THEN** the other three slide away, the second stays listed, and the divider and the Today tabs move up
+
+#### Scenario: Expanding a list that scrolls
+- **WHEN** a collapsed Space has more rows than fit once expanded, and the user clicks the chevron
+- **THEN** the pinned rows slide down as in a list that fits
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the user collapses the pinned section
+- **THEN** the rows change at once

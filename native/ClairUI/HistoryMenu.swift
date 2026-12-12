@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 
 /// One open back or forward menu (arc-navigation-feedback design D3): a
 /// native menu of the active tab's pages in that direction, nearest first,
@@ -105,58 +104,6 @@ final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelega
     // it has had its chance.
     DispatchQueue.main.async { [weak self] in
       self?.close()
-    }
-  }
-}
-
-/// Lies over the back or forward button: a right click or a Control-click
-/// opens the history menu under the button. Every other click goes through
-/// to the button.
-struct HistoryButtonCatcher: NSViewRepresentable {
-  let isEnabled: Bool
-  let makeMenu: () -> HistoryMenuBuilder?
-
-  func makeNSView(context: Context) -> CatcherView {
-    let view = CatcherView()
-    updateNSView(view, context: context)
-    return view
-  }
-
-  func updateNSView(_ view: CatcherView, context: Context) {
-    view.isEnabled = isEnabled
-    view.makeMenu = makeMenu
-  }
-
-  final class CatcherView: NSView {
-    var isEnabled = false
-    var makeMenu: (() -> HistoryMenuBuilder?)?
-    private var openMenu: HistoryMenuBuilder?
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-      guard isEnabled, let event = NSApp.currentEvent else { return nil }
-      switch event.type {
-      case .rightMouseDown, .rightMouseUp:
-        return super.hitTest(point)
-      case .leftMouseDown where event.modifierFlags.contains(.control):
-        return super.hitTest(point)
-      default:
-        return nil
-      }
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-      showMenu()
-    }
-
-    override func mouseDown(with event: NSEvent) {
-      // Only a Control-click gets here.
-      showMenu()
-    }
-
-    private func showMenu() {
-      guard let builder = makeMenu?() else { return }
-      openMenu = builder
-      builder.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
     }
   }
 }

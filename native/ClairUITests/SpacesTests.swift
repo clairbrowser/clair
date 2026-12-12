@@ -141,10 +141,10 @@ struct SpacesLogicTests {
   }
 
   @Test func tabRowMenuHasMoveToSpaceWithOtherSpaces() {
-    let row = TabRow(
-      tab: FakeTab(id: 1, title: "One"), isActive: false, isWindowKey: true,
-      moveTargets: SpacesLogic.moveTargets(from: "a", in: spaces))
-    let move = row.menuItems.first { $0.title == "Move to Space" }
+    let menu = TabMenus.items(
+      tab: FakeTab(id: 1, title: "One"), canPin: false, moveTargets: SpacesLogic.moveTargets(from: "a", in: spaces),
+      actions: nil)
+    let move = menu.first { $0.title == "Move to Space" }
     guard case .submenu(_, let items) = move else {
       Issue.record("The row's menu has no Move to Space")
       return
@@ -153,10 +153,10 @@ struct SpacesLogicTests {
   }
 
   @Test func tabRowMenuHasNoMoveToSpaceWithOneSpace() {
-    let row = TabRow(tab: FakeTab(id: 1, title: "One"), isActive: false, isWindowKey: true, moveTargets: [])
-    #expect(!row.menuItems.contains { $0.title == "Move to Space" })
+    let menu = TabMenus.items(tab: FakeTab(id: 1, title: "One"), canPin: false, moveTargets: [], actions: nil)
+    #expect(!menu.contains { $0.title == "Move to Space" })
     // Without pins, as in an incognito window: no pin items or Rename….
-    #expect(row.menuItems.compactMap(\.title) == ["Copy Link", "Duplicate", "Split with Tab", "Mute", "Close Tab", "Close Tabs Below"])
+    #expect(menu.compactMap(\.title) == ["Copy Link", "Duplicate", "Split with Tab", "Mute", "Close Tab", "Close Tabs Below"])
   }
 
   // MARK: Names and the form
@@ -171,11 +171,43 @@ struct SpacesLogicTests {
     #expect(SpacesLogic.cleanName(form.name) == "Work")
   }
 
+  /// One whole sentence for each pairing, worded for each count
+  /// (localization spec, "Counts and names sit in whole sentences").
+  @Test func theDeletionMessageIsWordedForEachCount() {
+    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Deleting it closes its tab.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Deleting it closes its 3 tabs.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Deleting it removes its folder.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Deleting it removes its 2 folders.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 1) == "Deleting it closes its tab and removes its folder.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 1, folderCount: 2) == "Deleting it closes its tab and removes its 2 folders.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 3, folderCount: 1) == "Deleting it closes its 3 tabs and removes its folder.")
+    #expect(
+      SpacesLogic.deletionMessage(tabCount: 3, folderCount: 2)
+        == "Deleting it closes its 3 tabs and removes its 2 folders.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1234) == "Deleting it closes its 1,234 tabs.")
+  }
+
+  @Test func aManageSpacesRowReadsItsTabsWordedForTheCount() {
+    let space = FakeSpace(id: "work", name: "Work")
+    #expect(ManageSpacesRow(space: space, tabCount: 0).accessibilityText == "Work, 0 tabs")
+    #expect(ManageSpacesRow(space: space, tabCount: 1).accessibilityText == "Work, 1 tab")
+    #expect(ManageSpacesRow(space: space, tabCount: 3).accessibilityText == "Work, 3 tabs")
+  }
+
+  @Test func aSpaceCountIsWordedForItsNumber() {
+    #expect(SpacesLogic.spaceCountLabel(0) == nil)
+    #expect(SpacesLogic.spaceCountLabel(1) == "1 Space")
+    #expect(SpacesLogic.spaceCountLabel(2) == "2 Spaces")
+  }
+
   @Test func deletingAsksOnlyForASpaceWithTabs() {
     #expect(!SpacesLogic.deletionNeedsConfirmation(tabCount: 0))
     #expect(SpacesLogic.deletionNeedsConfirmation(tabCount: 1))
-    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Its tab will close.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Its 3 tabs will close.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Deleting it closes its tab.")
+    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Deleting it closes its 3 tabs.")
   }
 }
 
@@ -424,13 +456,12 @@ struct SpaceActionsTests {
     #expect(browser.shownSpaceID == FakeHost.homeID)
   }
 
-  /// Esc in the form, from its focused name field, cancels through SwiftUI's
-  /// exit command.
+  /// Esc in the form, from its focused name field, cancels.
   @Test func escInTheFormCreatesNothing() throws {
     let (host, _, controller) = spacesWindow()
     controller.beginNewSpace()
     controller.model.newSpaceForm?.name = "Nope"
-    let form = NSHostingView(rootView: NewSpaceFormView(model: controller.model, actions: controller))
+    let form = NewSpaceFormView(model: controller.model, actions: controller)
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 260, height: 600), styleMask: [.titled], backing: .buffered,
       defer: false)
@@ -475,7 +506,7 @@ struct SpaceActionsTests {
     controller.deleteSpace(work)
     let dialog = try #require(controller.dialogs.showing)
     #expect(dialog.page.title == "Delete the “Work” Space?")
-    #expect(dialog.page.message == "Its 2 tabs will close.")
+    #expect(dialog.page.message == "Deleting it closes its 2 tabs.")
     #expect(host.spaces.count == 2)
     dialog.answer(.accepted)
     #expect(host.spaces.map(\.name) == ["Home"])

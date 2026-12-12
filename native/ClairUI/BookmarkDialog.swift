@@ -15,18 +15,38 @@ import SwiftUI
 enum BookmarkDialog {
   // MARK: Wording
 
-  static let addedTitle = "Bookmark Added"
-  static let editTitle = "Edit Bookmark"
-  static let nameLabel = "Name"
-  static let folderLabel = "Folder"
+  static let addedTitle = String(
+    localized: "Bookmark Added", bundle: #bundle,
+    comment: "Title of the bookmark dialog when it opens for a bookmark just added.")
+  static let editTitle = String(
+    localized: "Edit Bookmark", bundle: #bundle,
+    comment: "Title of the bookmark dialog when it opens for a bookmark that already existed.")
+  static let nameLabel = String(
+    localized: "Name", bundle: #bundle,
+    comment: "Bookmark dialog: the label and placeholder of the field holding the bookmark's name.")
+  static let folderLabel = String(
+    localized: "Folder", bundle: #bundle,
+    comment: "Bookmark dialog: the label of the menu that picks the folder the bookmark is in.")
   /// What the dialog calls Other Bookmarks (D6).
-  static let rootFolderTitle = "Bookmarks"
-  static let newFolder = "New Folder…"
-  static let newFolderPlaceholder = "New folder name…"
-  static let cancelNewFolder = "Cancel New Folder"
-  static let manageBookmarks = "Manage Bookmarks"
-  static let remove = "Remove"
-  static let done = "Done"
+  static let rootFolderTitle = String(
+    localized: "Bookmarks", bundle: #bundle,
+    comment: "Bookmark dialog: in the folder menu, the top folder that holds every bookmark and folder.")
+  static let newFolder = String(
+    localized: "New Folder…", bundle: #bundle,
+    comment: "Bookmark dialog: the folder menu's item that turns the menu into a field for a new folder's name.")
+  static let newFolderPlaceholder = String(
+    localized: "New folder name…", bundle: #bundle,
+    comment: "Bookmark dialog: the placeholder of the field for a new folder's name.")
+  static let cancelNewFolder = String(
+    localized: "Cancel New Folder", bundle: #bundle,
+    comment: "Bookmark dialog: tooltip of the × button that closes the new folder field without adding a folder.")
+  static let manageBookmarks = String(
+    localized: "Manage Bookmarks", bundle: #bundle,
+    comment: "Bookmark dialog: the folder menu's item that closes the dialog and opens the bookmark manager.")
+  static let remove = String(
+    localized: "Remove", bundle: #bundle, comment: "Button that removes the thing it's on.")
+  static let done = String(
+    localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
 
   // MARK: Metrics, from Dia's (dia-reference/README.md)
 

@@ -1,8 +1,8 @@
 # Keeps one engine update pull request open, from the branch engine-update,
 # for the newest ungoogled-chromium tag (automate-engine-updates D1 to D6). The
-# logic is in scripts/engine-update.sh. It acts as the engine update GitHub
+# logic is in scripts/engine/engine-update.sh. It acts as the engine update GitHub
 # App, because a pull request opened with a workflow's own token starts no
-# checks. It never starts an engine build or merges: the owner does.
+# checks. It never starts an engine build or merges: the author does.
 #
 # Started every 6 hours, or by hand: gh workflow run engine-update.yml, with
 # -f take-newest=true to move a held pull request's pin anyway.
@@ -33,20 +33,20 @@ jobs:
     name: Engine update pull request
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Holds the App's ID and private key; limited to main.
+    # Holds the App's client ID and private key; limited to main.
     environment: engine-update
     steps:
       - name: Get the App's token
         id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.ENGINE_UPDATE_APP_ID }}
+          client-id: ${{ vars.ENGINE_UPDATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.ENGINE_UPDATE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 
       - name: Check out main
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -81,4 +81,4 @@ jobs:
           BOT_NAME: ${{ steps.bot.outputs.name }}
           BOT_EMAIL: ${{ steps.bot.outputs.email }}
           TAKE_NEWEST: ${{ inputs.take-newest && 'true' || 'false' }}
-        run: ./scripts/engine-update.sh
+        run: ./scripts/engine/engine-update.sh

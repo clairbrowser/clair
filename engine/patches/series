@@ -26,7 +26,7 @@ helium/change-keychain-name.patch
 helium/webui-logo-icons.patch
 clair/branding.patch
 clair/data-paths.patch
-clair/first-run-page.patch
+clair/no-first-run-page.patch
 clair/native-layer-hook.patch
 clair/versioning.patch
 clair/update-relaunch-hook.patch
@@ -40,6 +40,7 @@ clair/space-shortcuts.patch
 clair/dock-incognito.patch
 clair/restore-web-store.patch
 clair/restore-google-search.patch
+clair/empty-new-tab-page.patch
 clair/restore-certificate-revocation.patch
 clair/keep-certificate-data-current.patch
 helium/store-fixups-component.patch
@@ -52,4 +53,9 @@ clair/bookmarks-menu-root.patch
 clair/split-on-option-click.patch
 clair/esc-double-tap.patch
 clair/hide-import-menu-item.patch
+clair/hide-name-window-menu-item.patch
 clair/close-skipping-unload.patch
+clair/restore-download-without-asking.patch
+clair/no-web-store-top-site.patch
+clair/onboarding.patch
+clair/single-notification-entry.patch

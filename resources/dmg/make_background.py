@@ -15,7 +15,7 @@ the script refuses a field where black text falls below LABEL_CONTRAST.
 
 Needs fontTools and uharfbuzz (pip install fonttools uharfbuzz): HarfBuzz lays
 out the text with Inter's kerning, and fontTools draws the outlines. Render the
-result with scripts/render-dmg-background.sh.
+result with scripts/assets/render-dmg-background.sh.
 
 Usage: make_background.py [--out FILE] [--font-cache DIR]
 """
@@ -30,7 +30,7 @@ ICON = os.path.join(HERE, "..", "icon")
 # Importing these would otherwise leave __pycache__ in resources/icon/.
 sys.dont_write_bytecode = True
 sys.path.insert(0, ICON)
-import make_layers  # noqa: E402
+import make_icon  # noqa: E402
 
 from fontTools.pens.svgPathPen import SVGPathPen  # noqa: E402
 from fontTools.pens.transformPen import TransformPen  # noqa: E402
@@ -38,7 +38,7 @@ from fontTools.ttLib import TTFont  # noqa: E402
 from fontTools.varLib import instancer  # noqa: E402
 import uharfbuzz as hb  # noqa: E402
 
-FIELD = "#FAF8F4"
+FIELD = "#F8EEFD"
 LABEL_CONTRAST = 4.5
 
 FONT_COMMIT = "fffdadf0f0c9cc1ec8b407063424a8bfbee05611"
@@ -81,7 +81,7 @@ def load_layout():
 
 
 def n(value):
-    return make_layers.num(value, 2)
+    return make_icon.num(value, 2)
 
 
 def font_path(cache):
@@ -135,7 +135,7 @@ def caption(font_file, width):
     runs = []
     for colour, weight, glyphs in shaped:
         glyph_set = fonts[weight].getGlyphSet()
-        pen = SVGPathPen(glyph_set, lambda v: make_layers.num(v, 2))
+        pen = SVGPathPen(glyph_set, lambda v: make_icon.num(v, 2))
         for name, offset, adv in glyphs:
             # Font units are y-up; the canvas is y-down.
             glyph_set[name].draw(TransformPen(pen, (scale, 0, 0, -scale, x + offset * scale, baseline)))

@@ -9,6 +9,8 @@
 
 #include "base/functional/callback.h"
 
+class PrefRegistrySimple;
+
 namespace clair {
 
 // add-browser-import design D8: writes an import plan that ClairUI read from
@@ -29,6 +31,19 @@ void ApplyImportPlan(
 // D10: removes the private folders imports left in the temporary directory,
 // as after a crash. Called once at launch.
 void RemoveLeftoverImportFolders();
+
+// add-onboarding design D5: registers the Local State list of Today tabs an
+// import kept because no window was open while onboarding was unfinished.
+void RegisterKeptTodayPrefs(PrefRegistrySimple* registry);
+
+// add-onboarding design D5: writes the kept Today tabs into the most recently
+// active window, profile by profile, through its member for each (made
+// hidden if need be), skipping one its Space already shows; each leaves the
+// list once handled. A profile whose member can't be made keeps its tabs
+// until a window group has a member for it; a tab whose Space or profile has
+// gone is dropped. ClairWindowGroup calls it once a group's members, a
+// restored session's included, are in place.
+void WriteKeptTodayTabs();
 
 }  // namespace clair
 

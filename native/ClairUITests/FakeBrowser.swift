@@ -17,7 +17,7 @@ final class FakeTab: NSObject, ClairTab {
   let displayHost: String?
   let isNewTabPage: Bool
   let isNotSecure: Bool
-  let favicon: NSImage? = nil
+  let favicon: NSImage?
   let isLoading: Bool
   let loadProgress: Double
   let canGoBack: Bool
@@ -43,9 +43,10 @@ final class FakeTab: NSObject, ClairTab {
     indicators: TabIndicators = [], infobars: [any ClairInfobar] = [], isNotSecure: Bool = false,
     peekParentID: TabID = ClairTabIDNone, peekID: TabID = ClairTabIDNone, spaceID: SpaceID = FakeHost.homeID,
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
-    isLeadingPane: Bool = false, splitRatio: Double = 0.5
+    isLeadingPane: Bool = false, splitRatio: Double = 0.5, favicon: NSImage? = nil
   ) {
     tabID = id
+    self.favicon = favicon
     self.splitPartnerID = splitPartnerID
     self.isLeadingPane = splitPartnerID != ClairTabIDNone && isLeadingPane
     self.splitRatio = splitPartnerID != ClairTabIDNone ? splitRatio : 0.5
@@ -79,7 +80,7 @@ final class FakeTab: NSObject, ClairTab {
     isCrashed: Bool? = nil, indicators: TabIndicators? = nil, isNotSecure: Bool? = nil,
     peekParentID: TabID? = nil, peekID: TabID? = nil, spaceID: SpaceID? = nil, browserID: BrowserID? = nil,
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
-    splitRatio: Double? = nil
+    splitRatio: Double? = nil, infobars: [any ClairInfobar]? = nil, favicon: NSImage?? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -87,11 +88,13 @@ final class FakeTab: NSObject, ClairTab {
       canGoBack: canGoBack ?? self.canGoBack,
       canGoForward: canGoForward ?? self.canGoForward, isAudible: isAudible ?? self.isAudible,
       isMuted: isMuted ?? self.isMuted, isCrashed: isCrashed ?? self.isCrashed,
-      indicators: indicators ?? self.indicators, infobars: infobars, isNotSecure: isNotSecure ?? self.isNotSecure,
+      indicators: indicators ?? self.indicators, infobars: infobars ?? self.infobars,
+      isNotSecure: isNotSecure ?? self.isNotSecure,
       peekParentID: peekParentID ?? self.peekParentID, peekID: peekID ?? self.peekID,
       spaceID: spaceID ?? self.spaceID, browserID: browserID ?? self.browserID, pinID: pinID ?? self.pinID,
       name: name ?? self.name, splitPartnerID: splitPartnerID ?? self.splitPartnerID,
-      isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio)
+      isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
+      favicon: favicon ?? self.favicon)
   }
 
   /// A copy outside any split.
@@ -333,7 +336,7 @@ final class FakeDownload: NSObject, ClairDownload {
 
   init(
     id: String, fileName: String, state: DownloadState = .inProgress, received: Int64 = 0, total: Int64 = 0,
-    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false
+    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false, warning: String? = nil
   ) {
     downloadID = id
     self.fileName = fileName
@@ -341,7 +344,7 @@ final class FakeDownload: NSObject, ClairDownload {
     receivedBytes = received
     totalBytes = total
     self.needsDecision = needsDecision
-    warningText = needsDecision ? "This file may be dangerous" : nil
+    warningText = warning ?? (needsDecision ? "This file may be dangerous" : nil)
     self.canResume = canResume
     isSeen = seen
   }
@@ -1574,7 +1577,6 @@ final class FakeBrowser: NSObject, ClairBrowser {
 /// A `ClairWindow` test double that records what Chromium tells it.
 final class RecordingWindow: NSObject, ClairWindow {
   let pageContainerView = NSView()
-  var isSidebarHidden = false
   var opensPeekOnShiftClick = true
   var opensPeekForOtherSites = true
   private(set) var calls: [String] = []
@@ -1588,8 +1590,8 @@ final class RecordingWindow: NSObject, ClairWindow {
   func devToolsDidChange() { calls.append("devtools") }
   func showQuitConfirmation() { calls.append("quit?") }
   func showCommandBar(mode: CommandBarMode) { calls.append("commandBar \(mode.rawValue)") }
-  func toggleSidebar() { isSidebarHidden.toggle() }
-  func showFind(text: String) { calls.append("find \(text)") }
+  func showFind(text: String, focus: Bool) { calls.append("find \(text)\(focus ? "" : " unfocused")") }
+  var findHasKeyboard = false
   func hideFind() { calls.append("hideFind") }
   func findResultDidChange(_ result: FindResult) { calls.append("findResult \(result.activeMatch)/\(result.matchCount)") }
   func statusTextDidChange(_ text: String?, isLink: Bool, tab tabID: TabID) {

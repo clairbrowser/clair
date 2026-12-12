@@ -3,6 +3,7 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
+import ClairHost
 
 /// Titles of Chromium's menu items that read differently in Clair.
 enum MainMenuTitles {
@@ -10,17 +11,21 @@ enum MainMenuTitles {
   /// opens the command bar on the current URL.
   static let focusLocationTag = 39001
   /// "Location" alone is vague to most people.
-  static let focusLocationTitle = "Open Location Bar"
+  static let focusLocationTitle = String(
+    localized: "Open Location Bar", bundle: #bundle,
+    comment: "File menu item, in place of Chromium's Open Location…. Opens the command bar on the page's address.")
 
   /// Chromium's IDC_SHOW_BOOKMARK_MANAGER, Bookmarks > Open Bookmarks
   /// Manager (Option+Cmd+B), which opens `chrome://bookmarks`
   /// (add-bookmarks-menu D1).
   static let bookmarkManagerTag = 40011
-  static let bookmarkManagerTitle = "Manage Bookmarks"
+  static let bookmarkManagerTitle = String(
+    localized: "Manage Bookmarks", bundle: #bundle,
+    comment: "Bookmarks menu item, in place of Chromium's Bookmark Manager. Opens the bookmarks page.")
 
   /// Edit > Copy URL's action, which the native window's root view answers
   /// through the responder chain, showing Arc's "Copied Current URL".
-  static let copyURLAction = #selector(BrowserRootView.copyCurrentURL(_:))
+  static let copyURLAction = #selector(WindowRootView.copyCurrentURL(_:))
 
   /// Adds Edit > Copy URL (Shift+Cmd+C) after Copy, as in Arc (design D18),
   /// and returns it. `copy-url-shortcut.patch` frees Shift+Cmd+C from
@@ -34,7 +39,11 @@ enum MainMenuTitles {
         if let existing = submenu.items.first(where: { $0.action == copyURLAction }) {
           return existing
         }
-        let copyURL = NSMenuItem(title: "Copy URL", action: copyURLAction, keyEquivalent: "c")
+        let copyURL = NSMenuItem(
+          title: String(
+            localized: "Copy URL", bundle: #bundle,
+            comment: "Edit menu item, after Copy. Copies the address of the page the window shows."),
+          action: copyURLAction, keyEquivalent: "c")
         copyURL.keyEquivalentModifierMask = [.command, .shift]
         submenu.insertItem(copyURL, at: copy + 1)
         return copyURL
@@ -46,13 +55,34 @@ enum MainMenuTitles {
     return nil
   }
 
-  /// The engine's View › Hide Sidebar, which `clair_window_hooks.mm` adds.
-  static let toggleSidebarAction = NSSelectorFromString("toggleSidebar:")
+  /// View › Hide Sidebar's tag, which the engine finds the item by to fire
+  /// Cmd+S before the page (add-localization-support D14).
+  static let hideSidebarTag = kClairHideSidebarTag
 
-  /// Adds View › Hide Toolbar (Shift+Cmd+D) after the engine's Hide Sidebar,
-  /// as in Arc (add-page-toolbar D8), once, and returns it. Chromium binds
-  /// Shift+Cmd+D only through Bookmark All Tabs, which Clair hides and
-  /// clears.
+  /// Adds View › Hide Sidebar (Cmd+S) and a separator at the top of the View
+  /// menu, Chromium's `IDC_VIEW_MENU`, once, and returns it
+  /// (add-localization-support D14). An engine from before D14 adds its own
+  /// after ClairUI has started, unless the menu has one; one already there is
+  /// left as it is.
+  @discardableResult
+  static func addSidebarItem(to menu: NSMenu?, target: SidebarMenuTarget) -> NSMenuItem? {
+    if let existing = item(withTag: hideSidebarTag, in: menu) {
+      return existing
+    }
+    guard let viewMenu = menu?.items.first(where: { $0.tag == PinsMenu.viewMenuTag })?.submenu else { return nil }
+    let sidebar = NSMenuItem(
+      title: SidebarMenuTarget.title(isHidden: false), action: SidebarMenuTarget.action, keyEquivalent: "s")
+    sidebar.keyEquivalentModifierMask = .command
+    sidebar.tag = hideSidebarTag
+    sidebar.target = target
+    viewMenu.insertItem(sidebar, at: 0)
+    viewMenu.insertItem(.separator(), at: 1)
+    return sidebar
+  }
+
+  /// Adds View › Hide Toolbar (Shift+Cmd+D) after Hide Sidebar, as in Arc
+  /// (add-page-toolbar D8), once, and returns it. Chromium binds Shift+Cmd+D
+  /// only through Bookmark All Tabs, which Clair hides and clears.
   @discardableResult
   static func addToolbarItem(to menu: NSMenu?, target: ToolbarMenuTarget) -> NSMenuItem? {
     guard let menu else { return nil }
@@ -61,7 +91,7 @@ enum MainMenuTitles {
       if let existing = submenu.items.first(where: { $0.action == ToolbarMenuTarget.action }) {
         return existing
       }
-      if let sidebar = submenu.items.firstIndex(where: { $0.action == toggleSidebarAction }) {
+      if let sidebar = submenu.items.firstIndex(where: { $0.tag == hideSidebarTag }) {
         let toolbar = NSMenuItem(
           title: ToolbarPreference.menuTitle(isOn: target.preference.isOn), action: ToolbarMenuTarget.action,
           keyEquivalent: "d")
@@ -101,6 +131,42 @@ enum MainMenuTitles {
       }
     }
     return nil
+  }
+}
+
+/// What View › Hide Sidebar acts on: a window's sidebar.
+protocol SidebarToggling: AnyObject {
+  var isSidebarHidden: Bool { get }
+  func toggleSidebar()
+}
+
+/// View › Hide Sidebar's target (add-localization-support D14): it hides or
+/// shows the key browser window's sidebar, and titles the item "Hide Sidebar"
+/// or "Show Sidebar" from it. With no key browser window, the item is off.
+final class SidebarMenuTarget: NSObject, NSMenuItemValidation {
+  static let action = #selector(SidebarMenuTarget.toggleSidebar(_:))
+
+  /// The window the item acts on.
+  var currentWindow: () -> (any SidebarToggling)? = { BrowserWindowController.key }
+
+  static func title(isHidden: Bool) -> String {
+    isHidden
+      ? String(
+        localized: "Show Sidebar", bundle: #bundle,
+        comment: "View menu item, while the window's sidebar is hidden. Shows it.")
+      : String(
+        localized: "Hide Sidebar", bundle: #bundle,
+        comment: "View menu item, while the window's sidebar shows. Hides it.")
+  }
+
+  @objc func toggleSidebar(_ sender: Any?) {
+    currentWindow()?.toggleSidebar()
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    let window = currentWindow()
+    menuItem.title = Self.title(isHidden: window?.isSidebarHidden ?? false)
+    return window != nil
   }
 }
 

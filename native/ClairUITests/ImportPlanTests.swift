@@ -228,6 +228,45 @@ struct ImportPlanJSONTests {
 
 // MARK: The contract (design D3)
 
+/// The names Clair gives what a source left unnamed (add-localization-support
+/// D8): in the language shown, so the engine's English fallbacks are never
+/// reached.
+struct ImportPlanNamesTests {
+  @Test func unnamedProfilesSpacesAndFoldersAreNamed() {
+    let plan = ImportPlan(
+      source: "arc", sourceName: "Arc",
+      profiles: [
+        ImportPlan.Profile(
+          sourceKey: "Default", sourceName: "", destination: .named(""),
+          spaces: [
+            ImportPlan.Space(
+              name: "", pinned: [.folder(name: "", children: [.folder(name: "", children: [tab("A")])])],
+              today: [.folder(name: "Kept", children: [tab("B")])]),
+            ImportPlan.Space(name: "Work"),
+          ],
+          favorites: [.folder(name: "", children: [])]),
+        ImportPlan.Profile(sourceKey: "Profile 1", sourceName: "Work", destination: .profile("p1")),
+      ]
+    ).namingTheUnnamed()
+    #expect(plan.profiles.map(\.destination) == [.named("Imported"), .profile("p1")])
+    #expect(plan.profiles[0].spaces.map(\.name) == ["Imported", "Work"])
+    #expect(outline(plan.profiles[0].spaces[0].pinned) == ["Folder[Folder[A]]"])
+    #expect(outline(plan.profiles[0].spaces[0].today) == ["Kept[B]"])
+    #expect(outline(plan.profiles[0].favorites) == ["Folder[]"])
+  }
+
+  @Test func namedPlansAreUnchanged() {
+    let plan = ImportPlan(
+      source: "chrome", sourceName: "Chrome",
+      profiles: [
+        ImportPlan.Profile(
+          sourceKey: "Default", sourceName: "Me", destination: .named("Me"),
+          spaces: [ImportPlan.Space(name: "Home", today: [.folder(name: "News", children: [tab("A")])])])
+      ])
+    #expect(plan.namingTheUnnamed() == plan)
+  }
+}
+
 @MainActor
 struct ImportContractTests {
   @Test func fakeHostRecordsThePlanAndRepliesWithItsSummary() throws {

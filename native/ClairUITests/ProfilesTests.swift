@@ -408,7 +408,7 @@ struct ProfileDialogTests {
     let presenter = ClairDialogPresenter(host: .init(begin: { _ in }, end: { _ in }))
     let dialog = ProfileDialogs.showRename(of: host.profiles[0], on: presenter, spaces: spaces)
     #expect(dialog.page.title == "Rename your Profile")
-    #expect(dialog.page.message == "This won’t affect the names of any of the Spaces associated with this Profile.")
+    #expect(dialog.page.message == "This doesn’t affect the names of the Spaces that use this Profile.")
     #expect(dialog.page.buttons.map(\.title) == ["Cancel", "Save"])
     let state = try #require(Self.state(of: dialog))
     #expect(state.text == "Default")
@@ -429,7 +429,7 @@ struct ProfileDialogTests {
     let dialog = ProfileDialogs.showDelete(
       of: try #require(spaces.profile(client)), on: presenter, spaces: spaces) { deleted = $0 }
     #expect(dialog.page.title == "Delete this Profile")
-    #expect(dialog.page.message?.hasPrefix("Deleting “Client” will permanently remove") == true)
+    #expect(dialog.page.message?.hasPrefix("Deleting “Client” permanently removes") == true)
     #expect(dialog.page.buttons.map(\.title) == ["Cancel", "Delete"])
     #expect(dialog.page.buttons[1].isDestructive)
     let state = try #require(Self.state(of: dialog))
@@ -624,7 +624,7 @@ struct SwapTests {
     controller.manageSpaces()
     let state = try #require(controller.openManageSpaces)
     state.select(work)
-    #expect(!controller.window.isVisible)
+    #expect(!controller.browserWindow.isVisible)
     let member = FakeBrowser(host: host)
     member.showSpace(work)
     let incoming = BrowserWindowController(

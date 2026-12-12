@@ -71,7 +71,7 @@ Clair's patches to existing Chromium source files SHALL be limited to macOS buil
 - **THEN** the service is on "Google services Clair turns back on"'s list, and each hunk puts back code that ungoogled-chromium's patches removed for it, routes its requests through that code, or removes data from what it sends, and adds no other behavior
 
 ### Requirement: What Clair's Chromium hooks may do
-Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature off. The hooks load the native layer, hand browser windows and extension alerts to Clair, register its component extensions and preferences, tag its tabs in saved sessions, free its shortcuts, turn off or hide passwords, autofill, extensions' uninstall pages and Chromium's import menu item, restore the last session by default, and offer links from other apps to its link rules first.
+Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature off. The hooks load the native layer, hand browser windows and extension alerts to Clair, register its component extensions and preferences, tag its tabs in saved sessions, free its shortcuts, turn off or hide passwords, autofill, extensions' uninstall pages, Chromium's import menu item and its Name Window menu item, restore the last session by default, and offer links from other apps to its link rules first.
 
 #### Scenario: Reviewing a window hook
 - **WHEN** a hunk of the native-window hook patch is read
@@ -92,6 +92,10 @@ Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium f
 #### Scenario: Reviewing the importer hook
 - **WHEN** a hunk of the patch that hides Chromium's import menu item is read
 - **THEN** it removes that menu item, and adds no other behavior
+
+#### Scenario: Reviewing the Name Window hook
+- **WHEN** a hunk of the patch that hides Chromium's Name Window menu item is read
+- **THEN** it removes that menu item and the separator it leaves doubled, and adds no other behavior
 
 ### Requirement: Engine updates without third-party macOS packaging
 Clair SHALL be able to move to any newer ungoogled-chromium release tag without waiting for a matching `ungoogled-chromium-macos` release. Moving to a new tag SHALL only require changing the pinned engine tag, plus adjusting a macOS or Clair patch where one no longer applies.
@@ -197,3 +201,14 @@ A certificate data check SHALL send only each component's ID and version, the ha
 #### Scenario: List updated as a patch
 - **WHEN** Clair has a component and a newer one is published
 - **THEN** Clair downloads a patch to the version it has when Google offers one, or the full component when it doesn't
+
+### Requirement: The onboarding hook
+Clair's hooks MAY also hold browser windows back while onboarding is unfinished (`onboarding`). That hook SHALL only ask Clair's code whether a browser window may open and tell it that the startup window was held back, as "What Clair's Chromium hooks may do" requires of every hook.
+
+#### Scenario: Reviewing the onboarding hook
+- **WHEN** a hunk of the patch that holds browser windows back for onboarding is read
+- **THEN** it asks Clair's overlay files whether a browser window may open, or tells them the startup window was held back, and decides nothing itself
+
+#### Scenario: Onboarding finished
+- **WHEN** onboarding is finished and Chromium creates a browser window
+- **THEN** the hook lets it open, and Chromium behaves as it does without the hook

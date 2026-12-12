@@ -1,6 +1,7 @@
-# Checks the owner's self-hosted Mac (task 7.0): toolchain versions, free disk
+# Checks the author's self-hosted Mac (task 7.0): toolchain versions, free disk
 # space, and that the runner's folder is kept out of Time Machine and
-# Spotlight. Start it by hand with `gh workflow run runner-check.yml`.
+# Spotlight. Start it by hand with `gh workflow run runner-check.yml`. The
+# checks are in .github/scripts/runner/runner-check.sh, which only reads.
 name: Runner check
 
 on:
@@ -13,126 +14,22 @@ jobs:
     name: Check the self-hosted runner
     runs-on: [self-hosted, clair-release]
     timeout-minutes: 10
+    # For the checkout.
+    permissions:
+      contents: read
     steps:
+      # Only the check's own files, and not into the workspace root, which
+      # holds the persistent engine workspace: a checkout there could touch it.
+      - name: Check out the check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-scripts
+          sparse-checkout: |
+            .github/scripts/runner/runner-check.sh
+            scripts/engine/macos-sdk.sh
+            engine/macos-sdk-major
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Check toolchain, disk and exclusions
-        shell: bash
-        run: |
-          set -uo pipefail
-          failures=0
-          fail() { echo "::error::$*"; failures=$((failures + 1)); }
-          # Succeeds when dotted version $1 is at least $2.
-          version_at_least() {
-            awk -v a="$1" -v b="$2" 'BEGIN {
-              split(a, x, "."); split(b, y, ".")
-              for (i = 1; i <= 3; i++) {
-                if (x[i] + 0 > y[i] + 0) exit 0
-                if (x[i] + 0 < y[i] + 0) exit 1
-              }
-              exit 0
-            }'
-          }
-
-          echo "::group::Machine"
-          sw_vers
-          echo "Architecture: $(uname -m)"
-          echo "CPU: $(sysctl -n machdep.cpu.brand_string)"
-          echo "Memory: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
-          echo "User: $(whoami)"
-          # The runner runs as its own standard account, whose primary group
-          # isn't staff, so jobs can't read the owner's files (docs/runner.md).
-          groups="$(id -Gn)"
-          echo "Groups: $groups"
-          for group in admin staff; do
-            [[ " $groups " != *" $group "* ]] ||
-              fail "The runner's account is in the $group group (docs/runner.md)"
-          done
-          echo "::endgroup::"
-
-          echo "::group::Xcode"
-          xcode-select -p
-          if xcodebuild -version; then
-            xcode_version="$(xcodebuild -version | awk 'NR == 1 { print $2 }')"
-            version_at_least "$xcode_version" 27.2 || fail "Xcode $xcode_version is older than 27.2"
-          else
-            fail "xcodebuild is not available"
-          fi
-          metal="$(xcodebuild -showComponent MetalToolchain 2>&1)"
-          echo "$metal"
-          grep -q "Status: installed" <<<"$metal" ||
-            fail "The Metal toolchain is not installed (xcodebuild -downloadComponent MetalToolchain)"
-          echo "::endgroup::"
-
-          # The engine builds with the newest released SDK of the major version
-          # in engine/macos-sdk-major. Read from GitHub: a checkout here could touch the
-          # engine workspace.
-          sdk_major="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/engine/macos-sdk-major" | tr -d '[:space:]')"
-          [[ "$sdk_major" =~ ^[0-9]+$ ]] || fail "Can't read engine/macos-sdk-major at $GITHUB_SHA"
-          echo "::group::macOS SDKs"
-          found_sdk=""
-          for sdk in "$(xcode-select -p)"/Platforms/MacOSX.platform/Developer/SDKs/MacOSX*.sdk \
-                     /Library/Developer/CommandLineTools/SDKs/MacOSX*.sdk; do
-            [[ -d "$sdk" && ! -L "$sdk" ]] || continue
-            version="$(/usr/libexec/PlistBuddy -c 'Print :Version' "$sdk/SDKSettings.plist" 2>/dev/null)"
-            echo "$version  $sdk"
-            if [[ "$version" == "$sdk_major".* ]]; then
-              found_sdk="$sdk"
-            fi
-          done
-          if [[ -n "$found_sdk" ]]; then
-            echo "Engine SDK: $found_sdk"
-          else
-            fail "No macOS $sdk_major SDK found"
-          fi
-          echo "::endgroup::"
-
-          echo "::group::Python and Homebrew"
-          # engine.yml builds with Homebrew's Python 3.13: gsutil, which gclient
-          # runs, supports only Python 3.9 to 3.14 (design Risks).
-          python=/opt/homebrew/opt/python@3.13/libexec/bin/python3
-          if [[ -x "$python" ]]; then
-            echo "Python $("$python" -c 'import platform; print(platform.python_version())'): $python"
-            "$python" -c 'import socks, httplib2' 2>/dev/null ||
-              fail "Python 3.13 lacks PySocks or httplib2 ($python -m pip install --break-system-packages PySocks httplib2)"
-          else
-            fail "Python 3.13 is not installed (brew install python@3.13)"
-          fi
-          if command -v brew >/dev/null; then
-            brew --version | head -1
-            # go: the prepare stage needs it to unpack the platform toolchains.
-            # cmark-gfm: a release renders its notes with it.
-            for formula in go ninja esbuild typescript cmark-gfm; do
-              brew list --versions "$formula" || fail "Homebrew formula $formula is not installed"
-            done
-          else
-            fail "brew is not on PATH"
-          fi
-          echo "::endgroup::"
-
-          work_folder="$(dirname "$RUNNER_WORKSPACE")"
-          runner_folder="$(dirname "$work_folder")"
-          echo "::group::Disk"
-          df -h "$work_folder"
-          free_gb="$(df -g "$work_folder" | awk 'NR == 2 { print $4 }')"
-          echo "Free: $free_gb GB"
-          # A fresh engine workspace takes about 50 GB with a margin, and 30 GB
-          # must stay free (D11).
-          if (( free_gb < 80 )); then
-            echo "::warning::$free_gb GB free; a fresh engine build needs about 80 GB (50 GB workspace + 30 GB reserve)"
-          fi
-          echo "::endgroup::"
-
-          echo "::group::Time Machine and Spotlight"
-          echo "Runner folder: $runner_folder"
-          tm="$(tmutil isexcluded "$runner_folder")"
-          echo "$tm"
-          [[ "$tm" == "[Excluded]"* ]] ||
-            fail "Time Machine backs up $runner_folder (tmutil addexclusion $runner_folder)"
-          # An excluded folder returns no Spotlight results.
-          indexed="$(mdfind -onlyin "$runner_folder" -count "kMDItemDisplayName == '*'" 2>/dev/null || echo 0)"
-          echo "Spotlight items: $indexed"
-          (( indexed == 0 )) ||
-            fail "Spotlight indexes $runner_folder (System Settings > Spotlight > Search Privacy)"
-          echo "::endgroup::"
-
-          echo "$failures check(s) failed"
-          (( failures == 0 ))
+        run: ci-scripts/.github/scripts/runner/runner-check.sh

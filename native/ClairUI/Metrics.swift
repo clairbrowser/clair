@@ -1,0 +1,174 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+
+/// The sizes, gaps and fonts that views share, as measured in Arc, in points
+/// (migrate-sidebar-to-appkit D16).
+enum Metrics {
+  /// A row of tabs: 40 pt rows on a 41 pt pitch, an 18 pt favicon frame 9 pt
+  /// into the pill with the favicon drawn at 16 pt, the title 8 pt after it,
+  /// and a 36 pt pill. The close button is 26 pt, 5 pt from the pill's end.
+  enum Row {
+    static let pillHeight: CGFloat = 36
+    static let pillInset: CGFloat = 2
+    static let spacing: CGFloat = 1
+    static let pitch = pillHeight + 2 * pillInset + spacing
+    static let horizontalPadding: CGFloat = 9
+    static let iconSize: CGFloat = 18
+    static let faviconSize: CGFloat = 16
+    static let closeSize = IconButton.tab
+    static let closeTrailing: CGFloat = 5
+    static let speakerLeading: CGFloat = 4.5
+    static let speakerTrailing: CGFloat = 5.5
+    static let titleGap: CGFloat = 8
+    static let cornerRadius: CGFloat = 10
+    /// The pill's inset from the list's edges.
+    static let inset: CGFloat = 8
+    static let titleFont = NSFont.systemFont(ofSize: 14)
+    /// How long the pointer rests on a row before its full title shows.
+    static let titleTooltipDelay: Duration = .seconds(2)
+  }
+
+  /// A pinned tab's row.
+  enum PinnedRow {
+    /// Arc's Back to Pinned URL button: 38 pt, 10 pt before the icon.
+    static let backButtonSize: CGFloat = 38
+    static let backButtonLeading: CGFloat = 10
+    /// The "/" between the icon and the title, which starts 10 pt after the
+    /// icon, as Arc's at x=45.
+    static let slashWidth: CGFloat = 10
+  }
+
+  /// A folder's row.
+  enum Folder {
+    /// Arc's folder name: the row's font, bold.
+    static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    /// How far a folder's tabs are indented, as Arc's.
+    static let indent: CGFloat = 16
+  }
+
+  /// A split's row.
+  enum Split {
+    /// The gap between the chips.
+    static let chipGap: CGFloat = 3
+    /// The row's inset around its chips.
+    static let inset: CGFloat = 4
+  }
+
+  /// A Peek's favicon on its tab's row: a 24 pt tile holding a 14 pt favicon,
+  /// 6 pt from the pill's end.
+  enum PeekBadge {
+    static let size: CGFloat = 24
+    static let faviconSize: CGFloat = 14
+    /// From the badge to the pill's end while the close button is hidden.
+    static let trailing: CGFloat = 6
+  }
+
+  /// The line between the pinned tabs and "New Tab".
+  enum Divider {
+    static let height: CGFloat = 17
+    /// Where the hairline sits in the row, as Arc's.
+    static let hairlineY: CGFloat = 7.5
+  }
+
+  /// The Space's icon and name over its tabs.
+  enum SpaceHeader {
+    static let height: CGFloat = 32
+    /// Room under the header, so the name's centre sits 41 pt above the "New
+    /// Tab" row's, as in Arc.
+    static let bottomGap: CGFloat = 4.5
+    static let leading: CGFloat = 16
+    static let iconSize: CGFloat = 26
+    static let nameGap: CGFloat = 2
+    /// Arc's name: 13 pt semibold, in the sidebar's secondary grey.
+    static let nameFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    /// Where the name starts while the chevron shows.
+    static let chevronLeading: CGFloat = 44
+    /// The More button: 24 pt, 6 pt in from the pill's trailing edge, as in
+    /// Arc, with the name kept clear of it.
+    static let moreSize: CGFloat = 24
+    static let moreTrailing: CGFloat = 14
+    static let moreGlyphSize: CGFloat = 13
+    static let trailing: CGFloat = 13
+    static let trailingWithMore: CGFloat = moreTrailing + moreSize + 4
+  }
+
+  /// A favorite's tile.
+  enum FavoriteTile {
+    static let cornerRadius: CGFloat = 10
+    static let iconSize: CGFloat = 16
+  }
+
+  /// The footer: a 50 pt band, as in Arc, whose buttons are 8 pt in from the
+  /// sidebar's sides, with the Space switcher's strip 2 pt clear of them. Its
+  /// glyphs are medium weight like Arc's footer symbols (17 pt medium), 18
+  /// pt, so a circled symbol is 18 pt across.
+  enum Footer {
+    static let height: CGFloat = 50
+    static let inset: CGFloat = 8
+    static let switcherGap: CGFloat = 2
+    static let glyphSize: CGFloat = 18
+    static let glyphWeight = NSFont.Weight.medium
+  }
+
+  /// Icon buttons.
+  enum IconButton {
+    /// The top row's buttons and the downloads button.
+    static let regular: CGFloat = 32
+    /// The compact top row and the URL field's buttons.
+    static let small: CGFloat = 28
+    /// The tab row's speaker and close buttons.
+    static let tab: CGFloat = 26
+    static let cornerRadius: CGFloat = 6
+    static let glyphSize: CGFloat = 16
+    /// The page toolbar's buttons' height, at `regular`'s width: Arc's toolbar
+    /// buttons and their hover highlight are 32 × 24 (add-page-toolbar).
+    static let toolbarHeight: CGFloat = 24
+    /// The page toolbar's glyphs, smaller than the sidebar's 16: Arc's toolbar
+    /// toggle, back, forward and reload ink match SF Symbols at 14 pt, and its
+    /// link icon at 12 (add-page-toolbar arc-reference, measured 2026-11-22).
+    static let toolbarGlyph: CGFloat = 14
+    static let toolbarLinkGlyph: CGFloat = 12
+    /// Arc's toolbar extension icons are 16 × 16, and its site-controls glyph's
+    /// ink is SF Symbols' at 18 pt (regular).
+    static let toolbarExtensionGlyph: CGFloat = 16
+    static let toolbarSiteControlsGlyph: CGFloat = 18
+    /// The permission indicators' red glyphs.
+    static let toolbarIndicatorGlyph: CGFloat = 12
+  }
+
+  /// A page header: the toolbar, a split's pane header or the Peek's
+  /// (add-page-toolbar D4, adopt-idiomatic-appkit-window D5). Its height is
+  /// its controls' (`IconButton.toolbarHeight`) and `verticalInset` above
+  /// and below them, Arc's 32 pt.
+  enum PageHeader {
+    /// Between a group's outermost control and the card's edge: Arc's
+    /// buttons are centred 21 pt from it.
+    static let margin: CGFloat = 5
+    /// Between two controls of a group: Arc's are 36 pt apart.
+    static let spacing: CGFloat = 4
+    static let verticalInset: CGFloat = 4
+    /// The link icon's button, which ends where the host's background
+    /// starts, and the gap between it and the not-secure lock.
+    static let linkWidth: CGFloat = 22
+    static let notSecureGap: CGFloat = 2
+    /// The host's text, and the rounded background it shows under the
+    /// pointer, which reaches 6.5 pt past the text on each side in Arc.
+    static let hostFont = NSFont.systemFont(ofSize: 13, weight: .medium)
+    static let hostPadding: CGFloat = 6.5
+  }
+
+  /// The window's own margins, as in Arc (design D12).
+  enum Window {
+    /// The card's inset at the top, trailing and bottom edges with the
+    /// sidebar shown; it touches the sidebar.
+    static let shownInset: CGFloat = 10
+    /// The card's inset on every edge with the sidebar hidden: the same as
+    /// with it shown, as in Arc, so only the card's leading edge moves.
+    static let hiddenInset: CGFloat = 10
+    /// The revealed sidebar's inset from the window's edges.
+    static let revealedInset: CGFloat = 5
+  }
+}
