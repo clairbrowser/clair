@@ -12,6 +12,9 @@
 //   ctrldown, ctrlup     press or release Control
 //   shiftdown, shiftup   press or release Shift
 //   tab, esc, return     press and release Tab, Esc or Return, with what's held
+//   delete               press and release Delete (Backspace), with what's held
+//   space                press and release Space, with what's held, as Ctrl+Space,
+//                        which selects the previous input source
 //   letters:<a-z>        press and release each letter's key, such as
 //                        letters:kana, which an input method takes as it
 //                        would typing, where XCUITest's typeText skips it
@@ -36,6 +39,8 @@ let shiftKey: CGKeyCode = 56
 let tabKey: CGKeyCode = 48
 let escapeKey: CGKeyCode = 53
 let returnKey: CGKeyCode = 36
+let deleteKey: CGKeyCode = 51
+let spaceKey: CGKeyCode = 49
 /// The U.S. layout's key codes for a to z.
 let letterKeys: [Character: CGKeyCode] = [
   "a": 0, "b": 11, "c": 8, "d": 2, "e": 14, "f": 3, "g": 5, "h": 4, "i": 34, "j": 38, "k": 40, "l": 37, "m": 46,
@@ -50,7 +55,7 @@ func fail(_ message: String, status: Int32 = 2) -> Never {
 let steps = Array(CommandLine.arguments.dropFirst())
 guard !steps.isEmpty else {
   fail(
-    "usage: keys ctrldown|ctrlup|shiftdown|shiftup|tab|esc|return|escdown|escup|letters:<a-z>|sleep:<s>"
+    "usage: keys ctrldown|ctrlup|shiftdown|shiftup|tab|esc|return|delete|space|escdown|escup|letters:<a-z>|sleep:<s>"
       + "|shot:<png>:<x,y,w,h>...")
 }
 guard CGPreflightPostEventAccess() else {
@@ -60,7 +65,7 @@ guard CGPreflightPostEventAccess() else {
 // Every step is checked before any key goes, so a wrong one leaves nothing
 // held.
 func isValid(_ step: String) -> Bool {
-  if ["ctrldown", "ctrlup", "shiftdown", "shiftup", "tab", "esc", "return", "escdown", "escup"].contains(step) {
+  if ["ctrldown", "ctrlup", "shiftdown", "shiftup", "tab", "esc", "return", "delete", "space", "escdown", "escup"].contains(step) {
     return true
   }
   if step.hasPrefix("letters:") {
@@ -149,6 +154,8 @@ for step in steps {
   case "tab": press(tabKey)
   case "esc": press(escapeKey)
   case "return": press(returnKey)
+  case "delete": press(deleteKey)
+  case "space": press(spaceKey)
   case "escdown": holdEscape(true)
   case "escup": holdEscape(false)
   default:

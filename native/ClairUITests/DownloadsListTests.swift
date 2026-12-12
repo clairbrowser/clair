@@ -43,8 +43,7 @@ struct DownloadsLogicTests {
   }
 }
 
-/// The downloads list in its popover's content, on the window's model
-/// (migrate-window-to-appkit D5).
+/// The downloads list in its popover's content, on the window's model.
 @MainActor
 @Suite(.serialized)
 struct DownloadsListTests {

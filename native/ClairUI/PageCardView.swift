@@ -84,12 +84,6 @@ final class PageCardView: NSView {
     didSet { if showsToolbar != oldValue { updateHeader() } }
   }
 
-  /// How many buttons the Peek's column holds: Close, Expand and, outside a
-  /// split, Open in Split View.
-  var peekButtonCount: Int {
-    get { peek.buttonCount }
-    set { peek.buttonCount = newValue }
-  }
   /// The Peek's buttons, beside its top-trailing corner.
   var peekControls: PeekControlsView? {
     get { peek.controls }

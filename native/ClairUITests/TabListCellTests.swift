@@ -294,14 +294,6 @@ struct TabListCellTests {
     // As `NSRange` counts.
     #expect(RenameField.caret(in: "😀News", at: 500) == 6)
   }
-
-  /// A quick spring: at rest at each end, with a little overshoot.
-  @Test func aQuickSpring() {
-    #expect(SpringProgress.progress(at: 0) == 0)
-    #expect(SpringProgress.progress(at: 0.05) > 0.2)
-    #expect(SpringProgress.progress(at: SpringProgress.duration) > 0.95)
-    #expect(abs(SpringProgress.progress(at: SpringProgress.duration * SpringProgress.settled) - 1) < 0.001)
-  }
 }
 
 /// The table's mouse: the press, the click and what's dragged

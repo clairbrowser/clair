@@ -399,7 +399,7 @@ final class WaitingCardView: ElementView {
   static let openHeight: CGFloat = UpdateBannerView.pillHeight + 1 + 8 + RestartButton.height + 8
   /// Arc's card is fully drawn within about 120 ms, overshoots slightly and
   /// settles by about 300 ms: a spring with a response of 0.25 s and a
-  /// damping fraction of 0.8 (`SpringCurve`).
+  /// damping fraction of 0.8.
   static let openResponse: CGFloat = 0.25
   static let openDamping: CGFloat = 0.8
   static let closeDuration: CGFloat = 0.15
@@ -838,12 +838,15 @@ private final class WhatsNewButton: PlainButtonView {
 @MainActor
 private final class BannerAnimation: NSObject {
   enum Curve {
-    /// A spring given by its response and its damping fraction, as
-    /// `SpringCurve` takes them.
+    /// A spring given by its response, the period it would have undamped,
+    /// and its damping fraction.
     case spring(response: CGFloat, damping: CGFloat)
     case easeOut(CGFloat)
     case easeInOut(CGFloat)
   }
+
+  /// When a spring counts as at rest, in responses.
+  static let settled: CGFloat = 2.5
 
   private(set) var value: CGFloat = 0
   private weak var view: NSView?
@@ -903,7 +906,7 @@ private final class BannerAnimation: NSObject {
   static func fraction(of curve: Curve, at time: CGFloat) -> CGFloat? {
     switch curve {
     case .spring(let response, let damping):
-      guard time < response * SpringProgress.settled else { return nil }
+      guard time < response * settled else { return nil }
       let frequency = 2 * CGFloat.pi / response
       let decay = damping * frequency
       let oscillation = frequency * (1 - damping * damping).squareRoot()

@@ -56,8 +56,8 @@ final class FavoritesView: NSView, NSDraggingSource {
   /// Under the URL field down to the Space header, where a drag opens the
   /// drop zone too: the room above the list while no favorites show.
   static let openerGap: CGFloat = 9
-  /// How long the tiles take to make room, with ease-out, where
-  /// `SpringProgress`'s spring took about as long. Tests lengthen it.
+  /// How long the tiles take to make room, with ease-out. Tests lengthen
+  /// it.
   static var roomDuration: CGFloat = 0.15
   /// How long a dropped favorite may take to arrive before the zone closes
   /// anyway.

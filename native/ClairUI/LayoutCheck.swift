@@ -120,12 +120,16 @@ final class LayoutCheck {
   /// A hidden view isn't looked at: a stack view leaves it out. Neither are
   /// the parts AppKit makes inside its own views, which it lays out itself
   /// and some of which answer that they're ambiguous: a text view's (a
-  /// field being edited), a private view's, and those of a control.
+  /// field being edited), a private view's, and those of a control. Nor is
+  /// a view of the system's private frameworks, with what it holds, as the
+  /// remote view that shows the input source's indicator beside a field
+  /// while an input method is chosen, in a child window of the browser
+  /// window (`NSRemoteView`, which said it was ambiguous).
   static func ambiguousViews(in root: NSView) -> [NSView] {
     let appKit = Bundle(for: NSView.self)
     var found: [NSView] = []
     func visit(_ view: NSView) {
-      guard !view.isHidden, !(view is NSTextView) else { return }
+      guard !view.isHidden, !(view is NSTextView), !isPrivateSystemView(view) else { return }
       if Bundle(for: type(of: view)) == appKit,
         view.superview is NSControl || NSStringFromClass(type(of: view)).hasPrefix("_")
       {
@@ -136,6 +140,17 @@ final class LayoutCheck {
     }
     visit(root)
     return found
+  }
+
+  /// Whether `view`'s class is one of the system's private frameworks'.
+  static func isPrivateSystemView(_ view: NSView) -> Bool {
+    isPrivateSystemBundle(Bundle(for: type(of: view)).bundlePath)
+  }
+
+  /// Whether a class from the bundle at `path` is one of the system's private
+  /// frameworks'.
+  static func isPrivateSystemBundle(_ path: String) -> Bool {
+    path.hasPrefix("/System/Library/PrivateFrameworks/")
   }
 
   /// What the error says of `view`: its class, its identifier, its frame and

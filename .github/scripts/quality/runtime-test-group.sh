@@ -16,7 +16,7 @@ set -euo pipefail
 
 group_1=(
   AppTests UpdateMenuTests IdleInstallTests CertificateDataTests RestoreTests SharedTabsTests
-  CommandBarTests SpacesTests EngineTextTests BookmarksTests
+  CommandBarTests SpacesTests EngineTextTests BookmarksTests PinsTests
 )
 group_2=(
   ProfilesTests LinkRulesTests ExtensionActionTests DialogTests FullscreenTests ToolbarTests

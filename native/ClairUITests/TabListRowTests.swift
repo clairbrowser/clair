@@ -447,3 +447,191 @@ struct TabListObservationTests {
     #expect(others.allSatisfy { counter.count(of: $0.box) == 0 }, "\(others.map { counter.count(of: $0.box) })")
   }
 }
+
+/// A page's icon: drawn in its own bounds, with the spinner centred by
+/// constraints, and as big as what it shows (adopt-idiomatic-appkit-window
+/// D6, as built (phase 9)). What a row shows of its tab is
+/// `TabListObservationTests`'.
+@MainActor
+struct PageIconViewTests {
+  @Test func itsSizeIsWhatItShows() throws {
+    let icon = PageIconView()
+    icon.faviconSize = 16
+    let favicon = NSImage(size: NSSize(width: 32, height: 32))
+    icon.icon = .favicon(favicon)
+    #expect(icon.intrinsicContentSize == NSSize(width: 16, height: 16))
+    icon.faviconSize = 24
+    #expect(icon.intrinsicContentSize == NSSize(width: 24, height: 24))
+    icon.icon = .globe(size: PageIconView.symbolSize)
+    let globe = try #require(
+      NSImage(systemSymbolName: "globe", accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: PageIconView.symbolSize, weight: .regular)))
+    #expect(icon.intrinsicContentSize == globe.size)
+    icon.icon = nil
+    #expect(icon.intrinsicContentSize == NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric))
+    #expect(icon.subviews.isEmpty)
+  }
+
+  /// The spinner is a subview only while the page loads, in the middle of
+  /// whatever room the icon has, and the layout is sound in a row's 18 pt
+  /// and a switcher card's 16 pt.
+  @Test func theSpinnerIsCentredByConstraints() throws {
+    let icon = PageIconView()
+    icon.icon = .spinner
+    let spinner = try #require(icon.subviews.first as? NSProgressIndicator)
+    #expect(!spinner.translatesAutoresizingMaskIntoConstraints)
+    expectSoundLayout(of: icon, sizes: [NSSize(width: 16, height: 16), NSSize(width: 18, height: 18)])
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let content = NSView(frame: NSRect(x: 0, y: 0, width: 40, height: 40))
+    window.contentView = content
+    content.addSubview(constrained: icon)
+    NSLayoutConstraint.activate([
+      icon.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 4),
+      icon.topAnchor.constraint(equalTo: content.topAnchor, constant: 4),
+      icon.widthAnchor.constraint(equalToConstant: 18), icon.heightAnchor.constraint(equalToConstant: 18),
+    ])
+    content.layoutSubtreeIfNeeded()
+    #expect(nearly(spinner.frame.midX, icon.bounds.midX, in: icon))
+    #expect(nearly(spinner.frame.midY, icon.bounds.midY, in: icon))
+    icon.icon = .globe(size: PageIconView.symbolSize)
+    #expect(icon.subviews.isEmpty)
+  }
+
+  /// A symbol it draws is upright: the crossed-out eye's slash runs as an
+  /// image view draws it, though the view is flipped (a reflected symbol
+  /// runs the other way).
+  @Test func itsSymbolsAreUpright() throws {
+    let icon = PageIconView()
+    icon.frame = NSRect(x: 0, y: 0, width: 36, height: 36)
+    icon.icon = .incognito
+    let drawn = try SymbolOrientation.slope(of: icon)
+    let reference = NSImageView(frame: icon.frame)
+    reference.image = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: nil)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: PageIconView.symbolSize, weight: .regular))
+    reference.contentTintColor = .labelColor
+    let expected = try SymbolOrientation.slope(of: reference)
+    #expect(expected > 0, "the reference's slash doesn't run down from its top-leading corner: \(expected)")
+    #expect(drawn * expected > 0, "drawn \(drawn), as an image view draws it \(expected)")
+  }
+
+  /// It draws the favicon at its size in its middle, and nothing for none.
+  @Test func itDrawsTheFaviconInItsMiddle() throws {
+    let icon = PageIconView()
+    icon.frame = NSRect(x: 0, y: 0, width: 18, height: 18)
+    icon.faviconSize = 10
+    let red = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+      NSColor.red.setFill()
+      rect.fill()
+      return true
+    }
+    func alpha(at x: Int, _ y: Int) throws -> CGFloat {
+      let bitmap = try #require(icon.bitmapImageRepForCachingDisplay(in: icon.bounds))
+      icon.cacheDisplay(in: icon.bounds, to: bitmap)
+      let scale = CGFloat(bitmap.pixelsWide) / icon.bounds.width
+      return bitmap.colorAt(x: Int(CGFloat(x) * scale), y: Int(CGFloat(y) * scale))?.alphaComponent ?? 0
+    }
+    icon.icon = .favicon(red)
+    #expect(try alpha(at: 9, 9) > 0.9)
+    #expect(try alpha(at: 2, 2) < 0.1)
+    icon.icon = nil
+    #expect(try alpha(at: 9, 9) < 0.1)
+  }
+}
+
+/// `SymbolDrawing` draws upright in a flipped view, an unflipped one and a
+/// flipped image, as a drag's image is.
+@MainActor
+struct SymbolDrawingTests {
+  /// An image whose top half is ink.
+  private let topHalf = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+    NSColor.black.setFill()
+    NSRect(x: 0, y: rect.midY, width: rect.width, height: rect.height / 2).fill()
+    return true
+  }
+
+  private final class Host: NSView {
+    let drawsFlipped: Bool
+    let image: NSImage
+    init(flipped: Bool, image: NSImage) {
+      drawsFlipped = flipped
+      self.image = image
+      super.init(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { drawsFlipped }
+    override func draw(_ dirtyRect: NSRect) {
+      guard let context = NSGraphicsContext.current?.cgContext else { return }
+      SymbolDrawing.draw(image, color: .red, in: bounds, scale: 2, context: context)
+    }
+  }
+
+  /// The ink's alpha in the top and the bottom rows of `bitmap`.
+  private func topAndBottom(_ bitmap: NSBitmapImageRep) -> (CGFloat, CGFloat) {
+    let x = bitmap.pixelsWide / 2
+    return (
+      bitmap.colorAt(x: x, y: 1)?.alphaComponent ?? 0, bitmap.colorAt(x: x, y: bitmap.pixelsHigh - 2)?.alphaComponent ?? 0
+    )
+  }
+
+  @Test func itsInkIsUprightInAFlippedViewAndAnUnflippedOne() throws {
+    for flipped in [true, false] {
+      let host = Host(flipped: flipped, image: topHalf)
+      let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: bitmap)
+      let (top, bottom) = topAndBottom(bitmap)
+      #expect(top > 0.9 && bottom < 0.1, "flipped: \(flipped), top \(top), bottom \(bottom)")
+    }
+  }
+
+  @Test func itsInkIsUprightInAFlippedImage() throws {
+    let image = topHalf
+    let drawn = NSImage(size: NSSize(width: 10, height: 10), flipped: true) { rect in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      SymbolDrawing.draw(image, color: .red, in: rect, scale: 2, context: context)
+      return true
+    }
+    let data = try #require(drawn.tiffRepresentation)
+    let bitmap = try #require(NSBitmapImageRep(data: data))
+    let (top, bottom) = topAndBottom(bitmap)
+    #expect(top > 0.9 && bottom < 0.1, "top \(top), bottom \(bottom)")
+  }
+}
+
+/// Which way a drawn symbol's ink slopes, from a view's own drawing.
+@MainActor
+enum SymbolOrientation {
+  /// How far across the ink's lowest rows are from its highest ones, over
+  /// the ink's width: positive for a slash from the top-leading corner down
+  /// to the bottom-trailing one, as `eye.slash`'s, whose ends reach past the
+  /// eye, and negative for one reflected top to bottom.
+  static func slope(of view: NSView) throws -> CGFloat {
+    // At four pixels a point, whatever the display's scale, so a 13 pt
+    // symbol's slash has pixels enough to tell its direction.
+    let bitmap = try #require(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * 4), pixelsHigh: Int(view.bounds.height * 4),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0))
+    bitmap.size = view.bounds.size
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    var points: [(Int, Int)] = []
+    for y in 0..<bitmap.pixelsHigh {
+      for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+        points.append((x, y))
+      }
+    }
+    try #require(points.count > 10)
+    let minX = points.map(\.0).min()!, maxX = points.map(\.0).max()!
+    let minY = points.map(\.1).min()!, maxY = points.map(\.1).max()!
+    let band = max(1, (maxY - minY + 1) / 10)
+    func meanX(_ rows: ClosedRange<Int>) -> CGFloat {
+      let xs = points.filter { rows.contains($0.1) }.map { CGFloat($0.0) }
+      return xs.reduce(0, +) / CGFloat(max(1, xs.count))
+    }
+    // Down the bitmap: its first row is the top.
+    let top = meanX(minY...(minY + band - 1)), bottom = meanX((maxY - band + 1)...maxY)
+    return (bottom - top) / CGFloat(max(1, maxX - minX))
+  }
+}

@@ -45,12 +45,13 @@ enum PeekLayout {
 
   /// Whether Confirm grows over the Peek in an area `width` wide: whether
   /// the room after the buttons' gap, beside a centred Peek as wide as its
-  /// constraints make it, is less than Confirm needs. The Peek is
-  /// `widthFraction` of the area, and no wider than leaves its buttons
-  /// room (`PeekView`).
-  static func confirmGrowsTowardPeek(inWidth width: CGFloat) -> Bool {
+  /// constraints make it, is less than Confirm needs, `confirm` points
+  /// (Arc's room for it, or the pill's width where a longer language makes
+  /// it wider). The Peek is `widthFraction` of the area, and no wider than
+  /// leaves its buttons room (`PeekView`).
+  static func confirmGrowsTowardPeek(inWidth width: CGFloat, confirm: CGFloat = confirmWidth) -> Bool {
     let peek = min(width * widthFraction, width - 2 * (buttonGap + buttonSize.width))
-    return width - (width + peek) / 2 - buttonGap < confirmWidth
+    return width - (width + peek) / 2 - buttonGap < max(confirmWidth, confirm)
   }
 
   /// The buttons' frames beside a Peek at `peek`, top first: Close, then
@@ -147,7 +148,6 @@ final class PeekView: NSView {
   /// Confirm grows over the Peek.
   private var beside: [NSLayoutConstraint] = []
   private var towardPeek: [NSLayoutConstraint] = []
-  private var controlsHeight: NSLayoutConstraint?
   private var controlsTop: NSLayoutConstraint?
 
   /// Whether a Peek shows.
@@ -186,46 +186,37 @@ final class PeekView: NSView {
     didSet { if showsToolbar != oldValue { updateHeader() } }
   }
 
-  /// The column of buttons beside the card: an island until its own phase
-  /// (D7), placed here.
+  /// The column of buttons beside the card, as tall as its buttons.
   var controls: PeekControlsView? {
     didSet {
       guard controls !== oldValue else { return }
-      // Its own height goes with it to another Peek: this one's goes here.
-      NSLayoutConstraint.deactivate(beside + towardPeek + [controlsHeight, controlsTop].compactMap { $0 })
+      // This Peek's place for it goes here; it takes another Peek's.
+      NSLayoutConstraint.deactivate(beside + towardPeek + [controlsTop].compactMap { $0 })
       if let oldValue, oldValue.superview === self { oldValue.removeFromSuperview() }
       beside = []
       towardPeek = []
-      controlsHeight = nil
       controlsTop = nil
       guard let controls else { return }
       addSubview(constrained: controls)
       controls.isHidden = !isShowing
       let gap = PeekLayout.buttonGap
-      let height = controls.heightAnchor.constraint(equalToConstant: Self.columnHeight(buttons: buttonCount))
       beside = [
         controls.leadingAnchor.constraint(equalTo: card.trailingAnchor, constant: gap),
         controls.trailingAnchor.constraint(equalTo: trailingAnchor),
       ]
+      // As wide as Confirm, which a longer language makes wider than Arc's
+      // room for it.
       towardPeek = [
         controls.trailingAnchor.constraint(
           equalTo: card.trailingAnchor, constant: gap + PeekLayout.buttonSize.width),
-        controls.widthAnchor.constraint(equalToConstant: PeekLayout.confirmWidth),
+        controls.widthAnchor.constraint(
+          equalToConstant: max(PeekLayout.confirmWidth, controls.close.confirmWidth)),
       ]
       let top = controls.topAnchor.constraint(equalTo: card.topAnchor, constant: PeekLayout.buttonTop)
-      NSLayoutConstraint.activate([top, height] + (growsTowardPeek ? towardPeek : beside))
-      controlsHeight = height
+      NSLayoutConstraint.activate([top] + (growsTowardPeek ? towardPeek : beside))
       controlsTop = top
+      // Which way Confirm grows here is this Peek's width's.
       needsLayout = true
-    }
-  }
-
-  /// How many buttons the column holds: Close, Expand and, outside a split,
-  /// Open in Split View.
-  var buttonCount = 3 {
-    didSet {
-      guard buttonCount != oldValue else { return }
-      controlsHeight?.constant = Self.columnHeight(buttons: buttonCount)
     }
   }
 
@@ -290,11 +281,6 @@ final class PeekView: NSView {
 
   override var isFlipped: Bool { true }
 
-  /// The column's height for `buttons` buttons, one pitch apart.
-  static func columnHeight(buttons: Int) -> CGFloat {
-    CGFloat(max(0, buttons - 1)) * PeekLayout.buttonPitch + PeekLayout.buttonSize.height
-  }
-
   /// The toolbar and its line, above the Peek's page, its infobars and its
   /// crashed view, or neither.
   private func updateHeader() {
@@ -323,7 +309,8 @@ final class PeekView: NSView {
   /// place in the same pass.
   override func layout() {
     if isShowing, controls != nil {
-      let toward = PeekLayout.confirmGrowsTowardPeek(inWidth: bounds.width)
+      let toward = PeekLayout.confirmGrowsTowardPeek(
+        inWidth: bounds.width, confirm: controls?.close.confirmWidth ?? PeekLayout.confirmWidth)
       if toward != growsTowardPeek {
         growsTowardPeek = toward
         NSLayoutConstraint.deactivate(toward ? beside : towardPeek)
@@ -388,11 +375,13 @@ protocol PeekActions: AnyObject {
 /// The column of round buttons beside the Peek (add-peek design D4, D6):
 /// Close, which turns into a red Confirm pill while an Esc the page kept
 /// arms the next one, Expand, and, outside a split, Open in Split View
-/// (add-split-view D11). It follows `PeekConfirmState` and the window's
-/// split; the Peek's view places it by constraints, and the card animates
-/// its layer as the Peek opens (migrate-window-to-appkit D15). An island
-/// until its own phase (adopt-idiomatic-appkit-window D7): it sets its
-/// buttons' frames.
+/// (add-split-view D11). A vertical stack of the buttons, one pitch apart,
+/// at its leading edge, or at its trailing one while Confirm grows toward
+/// the Peek, which the Peek's view places by constraints; the card
+/// animates its layer as the Peek opens (migrate-window-to-appkit D15).
+/// It reads the window's split as it updates its constraints, and follows
+/// Confirm from a `ModelEffect`, since Close's shapes move to their new
+/// place over 0.1 s (adopt-idiomatic-appkit-window D9).
 final class PeekControlsView: NSView {
   let close = PeekCloseButtonView()
   let expand = PeekButtonView(
@@ -405,7 +394,8 @@ final class PeekControlsView: NSView {
   /// The window's, for whether the parent is in a split, where Open in
   /// Split View doesn't show.
   private weak var model: BrowserWindowModel?
-  private lazy var observation = ViewObservation(self) { [weak self] in self?.update() }
+  private let column = NSStackView()
+  private var confirmEffect: ModelEffect?
   /// Whether Confirm grows over the Peek, as in a window too narrow for it
   /// beside the buttons; the column's trailing edge stays put then.
   private(set) var growsTowardPeek = false
@@ -443,9 +433,20 @@ final class PeekControlsView: NSView {
     close.onClick = { [weak self] in self?.actions?.closePeek() }
     expand.onClick = { [weak self] in self?.actions?.expandPeek() }
     split.onClick = { [weak self] in self?.actions?.openPeekInSplit() }
-    for button in [close, expand, split] as [PeekButtonView] {
-      addSubview(button)
+    column.orientation = .vertical
+    column.alignment = .leading
+    column.distribution = .fill
+    column.spacing = PeekLayout.buttonPitch - PeekLayout.buttonSize.height
+    column.wantsLayer = true
+    column.layer?.masksToBounds = false
+    for button in buttons {
+      column.addArrangedSubview(button)
     }
+    addSubview(constrained: column)
+    NSLayoutConstraint.activate([
+      column.topAnchor.constraint(equalTo: topAnchor), column.bottomAnchor.constraint(equalTo: bottomAnchor),
+      column.leadingAnchor.constraint(equalTo: leadingAnchor), column.trailingAnchor.constraint(equalTo: trailingAnchor),
+    ])
   }
 
   @available(*, unavailable)
@@ -453,54 +454,53 @@ final class PeekControlsView: NSView {
 
   override var isFlipped: Bool { true }
 
+  /// Top first, as they show and as VoiceOver reads them.
+  private var buttons: [PeekButtonView] { [close, expand, split] }
+
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    observation.viewDidMoveToWindow()
+    if window == nil {
+      confirmEffect?.stop()
+    } else if let confirmEffect {
+      confirmEffect.start()
+    } else {
+      confirmEffect = ModelEffect { [weak self] in self?.followConfirm() }
+    }
   }
 
-  /// Follows Confirm, its direction and the split. Close takes its new frame
-  /// at once, and its shapes move there over 0.1 s.
-  private func update() {
+  /// Open in Split View, which a split doesn't show.
+  override func updateConstraints() {
+    split.setHidden(model?.shownSplit != nil)
+    super.updateConstraints()
+  }
+
+  /// Follows Confirm and its direction. Close takes its new place at once,
+  /// and its shapes move there over 0.1 s.
+  private func followConfirm() {
     let confirming = confirm.isShowing
     let towardPeek = confirm.growsTowardPeek
-    split.isHidden = model?.shownSplit != nil
+    ModelEffect.untracked { [weak self] in self?.show(confirming: confirming, towardPeek: towardPeek) }
+  }
+
+  private func show(confirming: Bool, towardPeek: Bool) {
     guard confirming != close.isConfirming || towardPeek != growsTowardPeek else { return }
-    let before = close.frame
+    let before = close.convert(close.bounds, to: self)
     let animated =
       confirming != close.isConfirming && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     growsTowardPeek = towardPeek
     close.show(confirming: confirming, towardPeek: towardPeek)
-    layoutButtons()
-    close.settle(animatedFrom: animated ? before : nil)
-  }
-
-  override func layout() {
-    super.layout()
-    layoutButtons()
-  }
-
-  /// Button `i` at `i` × 43.5 pt from the top, at the column's leading edge,
-  /// or its trailing one while Confirm grows toward the Peek. Confirm grows
-  /// from the × without moving the column.
-  private func layoutButtons() {
-    let size = PeekLayout.buttonSize
-    let x = growsTowardPeek ? bounds.maxX - size.width : 0
-    for (index, button) in ([close, expand, split] as [PeekButtonView]).enumerated() {
-      button.frame = CGRect(x: x, y: CGFloat(index) * PeekLayout.buttonPitch, width: size.width, height: size.height)
-    }
-    if close.isConfirming {
-      let width = close.confirmWidth
-      close.frame = CGRect(
-        x: growsTowardPeek ? bounds.maxX - width : 0, y: 0, width: width, height: size.height)
-    }
+    column.alignment = towardPeek ? .trailing : .leading
+    layoutSubtreeIfNeeded()
+    let after = close.convert(close.bounds, to: self)
+    close.settle(movingBy: animated ? CGPoint(x: before.minX - after.minX, y: before.minY - after.minY) : nil)
   }
 
   /// A button, or nothing: a click between or beside the buttons goes to
   /// what's under them.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard !isHidden else { return nil }
-    let local = convert(point, from: superview)
-    for button in [split, expand, close] as [PeekButtonView] {
+    let local = column.convert(point, from: superview)
+    for button in buttons.reversed() where !button.isHidden {
       if let hit = button.hitTest(local) { return hit }
     }
     return nil
@@ -509,16 +509,17 @@ final class PeekControlsView: NSView {
   // MARK: Accessibility
 
   /// A group, which the runtime tests and `compare.sh` read here
-  /// (migrate-window-to-appkit D10).
+  /// (migrate-window-to-appkit D10), holding its buttons.
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .group }
+  override func accessibilityChildren() -> [Any]? { buttons.filter { !$0.isHidden } }
 }
 
 /// A round button beside the Peek, as in Arc: a white disc (dark grey in Dark
 /// Mode) with a soft shadow and a hairline, darker under the pointer at once,
 /// and its glyph in the accent colour. Only the disc takes clicks. It shows
 /// its own tooltip, and VoiceOver reads a longer label.
-class PeekButtonView: IconButtonView {
+class PeekButtonView: IconButton {
   let face: PeekButtonFace
 
   init(symbol: String, size: CGFloat, identifier: String, confirm: String? = nil) {
@@ -528,6 +529,9 @@ class PeekButtonView: IconButtonView {
     dimsWhenInactive = false
     setAccessibilityIdentifier(identifier)
   }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   /// Only the disc's shape, or the pill's, takes a click.
   override func hitTest(_ point: NSPoint) -> NSView? {
@@ -574,20 +578,22 @@ final class PeekCloseButtonView: PeekButtonView {
   /// The pill's width, which the button takes while it shows Confirm.
   var confirmWidth: CGFloat { face.confirmWidth }
 
-  /// Shows Confirm, growing over the Peek or away from it, or the ×. The
-  /// owner then gives the button its frame and lets it `settle`.
+  /// Shows Confirm, growing over the Peek or away from it, or the ×, and
+  /// takes the pill's width or the disc's. The owner then lays it out and
+  /// lets it `settle`.
   func show(confirming: Bool, towardPeek: Bool) {
     face.isConfirming = confirming
     face.growsTowardPeek = towardPeek
     showsTooltip = !confirming
     accessibilityText = confirming ? Self.confirmHelp : Self.help
+    buttonSize = NSSize(width: confirming ? confirmWidth : PeekLayout.buttonSize.width, height: PeekLayout.buttonSize.height)
   }
 
-  /// Puts the face's shapes where the button's frame and state want them,
-  /// moving them over 0.1 s from where they showed while the button was at
-  /// `old`, if given.
-  func settle(animatedFrom old: CGRect?) {
-    face.settle(movingFrom: old.map { CGPoint(x: $0.minX - frame.minX, y: $0.minY - frame.minY) })
+  /// Puts the face's shapes where the button's place and state want them,
+  /// moving them over 0.1 s from where they showed, `offset` from where the
+  /// button is now, if given.
+  func settle(movingBy offset: CGPoint?) {
+    face.settle(movingFrom: offset)
   }
 }
 
@@ -623,21 +629,28 @@ final class PeekButtonFace: NSView {
   private let glyph = CALayer()
   private let glyphMask = CALayer()
   private let image: NSImage?
-  /// "Confirm", for Close.
-  let confirmLabel: TextLabel?
+  /// "Confirm", for Close, after the × in the pill.
+  let confirmLabel: NSTextField?
+  /// The label's place from the face's leading edge.
+  private var labelLeading: NSLayoutConstraint?
 
   var isHovered = false {
     didSet { if isHovered != oldValue { updateFills() } }
   }
   /// Whether the pill shows, and which way it grows. Set by Close, which
   /// then lets the face `settle`.
-  fileprivate(set) var isConfirming = false
+  fileprivate(set) var isConfirming = false {
+    // "Confirm" goes after the × as the pill comes.
+    didSet { if isConfirming { labelLeading?.constant = labelInset } }
+  }
   fileprivate(set) var growsTowardPeek = false
 
   init(symbol: String, size: CGFloat, confirm: String? = nil) {
     image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .semibold))
-    confirmLabel = confirm.map { TextLabel($0, font: Self.confirmFont, color: .white) }
+    confirmLabel = confirm.map {
+      NSTextField.label($0, font: Self.confirmFont, color: .white, isElement: false, takesClicks: false)
+    }
     super.init(frame: .zero)
     wantsLayer = true
     layer?.masksToBounds = false
@@ -666,10 +679,13 @@ final class PeekButtonFace: NSView {
       layer?.addSublayer(shape)
     }
     if let confirmLabel {
-      confirmLabel.setAccessibilityElement(false)
       confirmLabel.wantsLayer = true
       confirmLabel.alphaValue = 0
-      addSubview(confirmLabel)
+      confirmLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+      addSubview(constrained: confirmLabel)
+      let leading = confirmLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: labelInset)
+      NSLayoutConstraint.activate([leading, confirmLabel.centerYAnchor.constraint(equalTo: centerYAnchor)])
+      labelLeading = leading
     }
     updateColors()
   }
@@ -696,8 +712,11 @@ final class PeekButtonFace: NSView {
   }
 
   /// The glyph's width in a row: its alignment rectangle's, by which
-  /// `SymbolView` centres a symbol too.
+  /// `SymbolDrawing` centres a symbol too.
   private var glyphWidth: CGFloat { image?.alignmentRect.width ?? 0 }
+
+  /// Where "Confirm" starts in the pill: after the × and the spacing.
+  private var labelInset: CGFloat { Self.confirmPadding + glyphWidth + Self.confirmSpacing }
 
   /// The disc: the whole button, or, while the pill shows, the end of it the
   /// pill grew from.
@@ -727,11 +746,11 @@ final class PeekButtonFace: NSView {
       // A grey in sRGB, as the window's greys are (migrate-window-to-appkit D9).
       disc.backgroundColor =
         (appearance.isDark ? NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1) : NSColor.white).cgColor
-      hover.backgroundColor = NSColor.primary(opacity: IconButtonView.hoverOpacity).cgColor
+      hover.backgroundColor = NSColor.primary(opacity: IconButton.hoverOpacity).cgColor
       hairline.borderColor = NSColor.primary(opacity: appearance.isDark ? 0.12 : 0.06).cgColor
       glyph.backgroundColor = glyphColor.cgColor
       if let image {
-        glyphMask.contents = SymbolView.image(of: image, color: .white, scale: scale, appearance: appearance)
+        glyphMask.contents = SymbolDrawing.image(of: image, color: .white, scale: scale, appearance: appearance)
         glyphMask.contentsScale = scale
       }
       CATransaction.commit()
@@ -762,13 +781,14 @@ final class PeekButtonFace: NSView {
 
   /// Where the glyph goes to be in the middle of `rect`
   /// (migrate-window-to-appkit D15): across by its alignment rectangle's
-  /// width, as `SymbolView` does, and up and down by its alignment rectangle
-  /// too, on whole pixels, half a pixel going down. Rectangle-split's sits a pixel higher than its
-  /// image's middle would put it.
+  /// width, as `SymbolDrawing` places a symbol, and up and down by its
+  /// alignment rectangle too, on whole pixels, half a pixel going down.
+  /// Rectangle-split's sits a pixel higher than its image's middle would put
+  /// it.
   private func glyphRect(in rect: CGRect) -> CGRect {
     guard let image else { return .zero }
     let scale = window?.backingScaleFactor ?? 2
-    var frame = SymbolView.frame(of: image, in: rect, scale: scale)
+    var frame = SymbolDrawing.rect(of: image, centredIn: rect, scale: scale)
     let alignment = image.alignmentRect
     // The alignment rectangle's top, from the image's: an image's rectangles
     // are from its bottom.
@@ -781,26 +801,20 @@ final class PeekButtonFace: NSView {
   /// face was to where it is, the shapes start where they showed and move
   /// or fade over 0.1 s.
   func settle(movingFrom offset: CGPoint?) {
-    let scale = window?.backingScaleFactor ?? 2
     let disc = discFrame
     let glyphFrame: CGRect
-    var labelFrame = confirmLabel?.frame ?? .zero
     var pillFrame = pill.frame
     if isConfirming {
-      // The × 12 pt in from the pill's leading end, "Confirm" 5 pt after it,
-      // both in the middle of its height.
+      // The × 12 pt in from the pill's leading end, "Confirm" 5 pt after it
+      // (by its constraints), both in the middle of its height.
       glyphFrame = glyphRect(in: CGRect(x: Self.confirmPadding, y: 0, width: glyphWidth, height: bounds.height))
-      let text = confirmLabel?.intrinsicContentSize ?? .zero
-      labelFrame = CGRect(
-        x: Self.confirmPadding + glyphWidth + Self.confirmSpacing,
-        y: (((bounds.height - text.height) / 2) * scale).rounded() / scale, width: text.width, height: text.height)
       pillFrame = bounds
     } else {
       glyphFrame = glyphRect(in: disc)
       if let offset {
         // The pill and "Confirm" fade where they were.
         pillFrame = pillFrame.offsetBy(dx: offset.x, dy: offset.y)
-        labelFrame = labelFrame.offsetBy(dx: offset.x, dy: offset.y)
+        labelLeading?.constant = labelInset + offset.x
       }
     }
     let oldGlyph = offset.map { (glyph.presentation() ?? glyph).frame.offsetBy(dx: $0.x, dy: $0.y) }
@@ -827,7 +841,6 @@ final class PeekButtonFace: NSView {
     CATransaction.commit()
     guard let confirmLabel else { return }
     let labelAlpha: CGFloat = isConfirming ? 1 : 0
-    confirmLabel.frame = labelFrame
     guard let oldGlyph else {
       if confirmLabel.alphaValue != labelAlpha { confirmLabel.alphaValue = labelAlpha }
       return

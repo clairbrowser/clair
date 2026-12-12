@@ -691,7 +691,8 @@ private final class RotatingGlyphView: NSView {
     redraw()
   }
 
-  /// Draws the glyph at its angle: where `SymbolView` would place it, turned.
+  /// Draws the glyph at its angle: in the middle, as `SymbolDrawing` places a
+  /// symbol, turned.
   private func redraw() {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -716,7 +717,7 @@ private final class RotatingGlyphView: NSView {
     // Down from the top, as the view runs.
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(x: scale, y: -scale)
-    let frame = SymbolView.frame(of: image, in: bounds, scale: scale)
+    let frame = SymbolDrawing.rect(of: image, centredIn: bounds, scale: scale)
     let previous = NSGraphicsContext.current
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
     effectiveAppearance.performAsCurrentDrawingAppearance {

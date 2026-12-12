@@ -304,13 +304,7 @@ private final class DownloadsGlyph: NSView, TintedGlyph {
       isPlain = true
     }
     guard let image, let context = NSGraphicsContext.current?.cgContext else { return }
-    // In the middle, by its alignment rectangle's width, since a symbol's
-    // size is rounded up to whole points, on whole pixels, half a pixel up.
-    let scale = window?.backingScaleFactor ?? 2
-    func pixel(_ value: CGFloat) -> CGFloat { (value * scale + 0.5).rounded(.down) / scale }
-    let rect = NSRect(
-      x: pixel((bounds.width - image.alignmentRect.width) / 2), y: pixel((bounds.height - image.size.height) / 2),
-      width: image.size.width, height: image.size.height)
+    let rect = SymbolDrawing.rect(of: image, centredIn: bounds, scale: window?.backingScaleFactor ?? 2)
     if isPlain {
       // The plain symbol in the button's grey, filling its ink on its own
       // layer so the colour's alpha applies once, as a template's tint does.

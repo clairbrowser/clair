@@ -1077,7 +1077,7 @@ final class NewTabRowView: ElementView {
   }
   /// Whether the button is down on it.
   var isPressed = false {
-    didSet { if isPressed != oldValue { alphaValue = isPressed ? IconButtonView.pressedOpacity : 1 } }
+    didSet { if isPressed != oldValue { alphaValue = isPressed ? IconButton.pressedOpacity : 1 } }
   }
 
   private let pill = PillView()

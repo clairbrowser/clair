@@ -115,8 +115,7 @@ extension NSStackView {
 extension NSTextField {
   /// A label: one line of text, cut short at its end with an ellipsis when
   /// its row has no room, before the controls beside it give way (D6, rule
-  /// 6). Its alignment rectangle and baseline line it up, where `TextLabel`
-  /// set a frame on the text's ink (D8).
+  /// 6). Its alignment rectangle and baseline line it up (D8).
   ///
   /// - Parameters:
   ///   - text: what it shows; Clair's own wording is a lookup in the

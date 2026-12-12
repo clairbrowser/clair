@@ -1077,8 +1077,8 @@ final class PageHeaderHostView: NSControl {
   override func isAccessibilityElement() -> Bool { true }
   override func isAccessibilityEnabled() -> Bool { true }
   override func accessibilityChildren() -> [Any]? { [] }
-  /// Itself, wherever on it, as `IconButtonView`: a control's default asks
-  /// its cell, and this one has none.
+  /// Itself, wherever on it, as `IconButton`: a control's default asks its
+  /// cell, and this one has none.
   nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
 
   /// Its own frame: a control's default is a point larger each side.

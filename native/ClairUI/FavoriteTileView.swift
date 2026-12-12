@@ -235,15 +235,6 @@ final class FavoriteTileView: ElementView {
     }
   }
 
-  /// `value`, a coordinate `offset` from the window's top-leading corner, on
-  /// the window's nearest pixel, so edges and glyphs stay sharp
-  /// (migrate-sidebar-to-appkit D19): half a pixel goes up the axis. The tab
-  /// list's rows round their icons with it until their phase
-  /// (adopt-idiomatic-appkit-window D7).
-  static func onPixel(_ value: CGFloat, offset: CGFloat, scale: CGFloat) -> CGFloat {
-    (((offset + value) * scale) + 0.5).rounded(.down) / scale - offset
-  }
-
   // MARK: Hover
 
   override func updateTrackingAreas() {
@@ -388,9 +379,9 @@ final class FavoriteTileView: ElementView {
         .withSymbolConfiguration(
           NSImage.SymbolConfiguration(pointSize: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare, weight: .regular))
     else { return }
-    SymbolView.draw(
-      globe, color: .secondaryLabelColor, in: SymbolView.frame(of: globe, in: rect, scale: scale), scale: scale,
-      context: context)
+    SymbolDrawing.draw(
+      globe, color: .secondaryLabelColor, in: SymbolDrawing.rect(of: globe, centredIn: rect, scale: scale),
+      scale: scale, context: context)
   }
 }
 

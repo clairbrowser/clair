@@ -577,14 +577,14 @@ struct PageAreaTests {
   @Test func thePeeksButtonsFollowTheSplit() {
     browser.openPeek(of: mail.tabID, title: "Peek", url: "https://peek.example/")
     settle()
-    #expect(area.card.peekButtonCount == 3)
+    #expect(area.card.peekControls?.split.isHidden == false)
     controller.closePeek()
     makeSplit()
     browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/")
     settle()
     let peeking = area.card.isPeeking ? area.card : area.secondCard
     #expect(peeking.isPeeking)
-    #expect(peeking.peekButtonCount == 2)
+    #expect(peeking.peekControls?.split.isHidden == true)
     #expect(peeking.peek.card.isHidden == false)
     #expect(frame(of: peeking.peek) == area.paneArea)
     // The Peek covers the divider: no splitter, and no press on it.
