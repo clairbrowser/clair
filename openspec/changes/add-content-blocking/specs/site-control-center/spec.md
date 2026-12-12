@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Block Ads & Trackers switch
-Below the grid of extensions and above the footer, the Site Control Center SHALL show a row labelled "Block Ads & Trackers" with a switch at its trailing edge. The switch SHALL be on when the site of the active tab's page isn't excluded from content blocking (`content-blocking`) and off when it is. The row SHALL be hidden for pages that aren't `http` or `https`.
+Below the grid of extensions and above the footer, the Site Control Center SHALL show a row labelled "Block Ads & Trackers" with a switch at its trailing edge. While at least one category of content blocking is on (`content-blocking`), the switch SHALL be on when the site of the active tab's page isn't excluded and off when it is; "The switch while nothing is blocked" covers the rest. The row SHALL be hidden for pages that aren't `http` or `https`.
 
 #### Scenario: A site that isn't excluded
 - **WHEN** "Block ads" is on and the Site Control Center opens on `https://example.com/`
@@ -23,6 +23,10 @@ Turning the switch off SHALL exclude the page's site from every category of cont
 #### Scenario: Turning it back on
 - **WHEN** the user then turns the switch on
 - **THEN** `example.com` is no longer excluded, and the tab reloads with blocking applied
+
+#### Scenario: A page on localhost
+- **WHEN** the user turns the switch off on `http://localhost:3000/`
+- **THEN** `localhost` is excluded, and the tab reloads with nothing blocked
 
 #### Scenario: Opening it on a subdomain later
 - **WHEN** `example.com` is excluded and the Site Control Center opens on `https://shop.example.com/`

@@ -122,6 +122,8 @@ No category is stored: a category is on when one of its lists is (D8).
 
 **The defaults are `ClairUI`'s, applied once.** The engine registers `enabled_lists` empty, so an engine with no `ClairUI` that knows content blocking blocks nothing: that is the state of phases 2 and 3. From phase 4, `ClairUI` asks at start-up whether lists were ever chosen, and if not, turns on the catalog's default lists. The host leaves `lists_chosen` false for that one write, which is flagged as the defaults, so "never chosen" stays true until the user changes something, and a later Clair that adds a default list could turn it on for people who never chose. Onboarding's privacy screen then shows those defaults on, because they already are.
 
+**The engine blocks only once `ClairUI` says it has the switches.** The service applies no list, whatever the preferences hold, until `ClairUI` calls `-startContentBlocking` on the host, which it does at start-up from phase 4, after the defaults step. A `ClairUI` without the Privacy page never calls it: that is every build of phases 2 and 3, and any build after phase 4 is reverted. Without this, a revert of phase 4 would leave the defaults it wrote in Local State blocking with no switch to turn them off. The test switch of D13 that sets the enabled lists also starts blocking, so phases 2 and 3 can be tested.
+
 *Alternative:* defaults in the engine. It reads more naturally, but phases 2 and 3 would ship blocking with no switch, or would need a build flag whose flip is one more engine build.
 
 ### D8. The switch rule is one pure function in `ClairUI`
@@ -147,6 +149,7 @@ Nothing is remembered: turning ads off and on gives the three Ad Blockers lists 
 
 - **Hiding** is a user-level stylesheet added to the document, one rule per selector, `display: none !important`. One rule each means a selector the parser rejects loses only itself, which is what `css-validation` would have guaranteed at the cost of three more crates.
 - **Generic selectors.** The observer collects the classes and IDs the document uses, at load and through a mutation observer, sends the new ones in batches, and adds the selectors that come back. Batches are capped and spaced so a page that churns its DOM can't flood the browser.
+- **A document keeps the state it committed with.** The service counts its changes: each list turned on or off, each engine swapped in, each site excluded or not. The answer at commit carries that count, the observer sends it back with every batch, and a batch with an older count is answered with nothing, after which the observer stops asking. So a document committed with blocking off, or before a list was turned on, gets no selector it didn't have at commit, and what it already hides stays hidden, until it's reloaded (`content-blocking`, "A change applies to pages loaded afterwards").
 - **Scriptlets** run in the main world at document start, before the page's scripts.
 
 **Resources.** Scriptlets and redirect resources are uBlock Origin's (GPL-3.0), shipped in the app bundle beside the lists (D4) and refreshed by the same script. The engine loads them once at start-up. With them loaded, the request filter of D6 also applies the crate's redirect answers, by answering the request from the resource in place of the network, and its rewritten URLs.
@@ -170,7 +173,8 @@ A timer on the service, first firing 60 seconds after launch and hourly after, f
 
 - **`ClairBlockList`**, a snapshot: `listID`, `name`, `section` (a `ClairBlockListSection` enum: ads, trackers, cookie banners, regional), `homePage`, `isDefault`.
 - On the host: `blockLists` (the catalog, in order); `enabledBlockListIDs`; `-setEnabledBlockListIDs:asDefaults:`; `blockListsWereChosen`.
-- On the host: `-isContentBlockingExcludedForURL:` and `-setContentBlockingExcluded:forURL:`, which take a page's URL and work on its registrable domain, so `ClairUI` never computes one; they answer no and do nothing for a URL that isn't `http` or `https`.
+- On the host: `-startContentBlocking`, which `ClairUI` calls once at start-up when it has the Privacy page (D7).
+- On the host: `-isContentBlockingExcludedForURL:` and `-setContentBlockingExcluded:forURL:`, which take a page's URL and work on its registrable domain, or its host when it has none (`localhost`, an IP address), so `ClairUI` never computes one; they answer no and do nothing for a URL that isn't `http` or `https`.
 - On `ClairSpacesObserver`, or a new `ClairContentBlockingObserver` if phase 2 finds the first a poor fit: `contentBlockingDidChange`, pushed coalesced when the enabled set or the excluded sites change.
 
 Reloading the tab after the Site Control Center's switch uses the reload `ClairBrowser` already has.
@@ -206,7 +210,7 @@ Every string is a catalog lookup with a translator's comment. List names come fr
 
 ## Migration Plan
 
-Nothing to migrate: no stored data changes meaning. An existing user gets the defaults at the first launch of the release with phase 4. Rolling a phase back is reverting its pull request; reverting an engine phase returns to an engine key that is already published. `<data folder>/Content Blocking/` left by a reverted build is ignored by older builds.
+Nothing to migrate: no stored data changes meaning. An existing user gets the defaults at the first launch of the release with phase 4. Rolling a phase back is reverting its pull request; reverting an engine phase returns to an engine key that is already published. Reverting phase 4 leaves `enabled_lists` as phase 4 wrote it, and blocking stops all the same, because the reverted `ClairUI` no longer calls `-startContentBlocking` (D7); the stored lists apply again when the page returns. Phase 4's runtime tests include that case: a data folder with the defaults written, launched without the call, blocks nothing. `<data folder>/Content Blocking/` left by a reverted build is ignored by older builds.
 
 ## Open Questions
 

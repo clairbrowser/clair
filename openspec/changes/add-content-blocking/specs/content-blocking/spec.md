@@ -41,7 +41,7 @@ Blocking SHALL apply to `http`, `https`, `ws` and `wss` requests made by web pag
 - **THEN** the request loads
 
 ### Requirement: Blocking is off on excluded sites
-Clair SHALL keep a list of excluded sites. On a page whose site is excluded, Clair SHALL apply no list, to the page or to its frames, whatever their own sites. A site is a page's registrable domain, so excluding `example.com` covers `news.example.com`. The list SHALL be one for the whole app and SHALL be kept across launches.
+Clair SHALL keep a list of excluded sites. On a page whose site is excluded, Clair SHALL apply no list, to the page or to its frames, whatever their own sites. A site is a page's registrable domain, so excluding `example.com` covers `news.example.com`, or its host when it has none, as `localhost` or an IP address. The list SHALL be one for the whole app and kept across launches.
 
 #### Scenario: An excluded site
 - **WHEN** `example.com` is excluded and `news.example.com` loads a request EasyList blocks
@@ -50,6 +50,10 @@ Clair SHALL keep a list of excluded sites. On a page whose site is excluded, Cla
 #### Scenario: An excluded site in a frame
 - **WHEN** `example.com` is excluded and a page on `other.test` embeds a frame from `example.com`
 - **THEN** blocking applies to the page and to the frame
+
+#### Scenario: A host with no registrable domain
+- **WHEN** a page on `http://localhost:8765/` is excluded
+- **THEN** `localhost` is excluded on every port, and no other host is
 
 #### Scenario: Another profile
 - **WHEN** a site is excluded in a window of one profile
@@ -126,6 +130,10 @@ Turning a list on or off, or excluding a site, SHALL apply to every page loaded 
 - **WHEN** the user turns "Block ads" on while a page with ads shows
 - **THEN** the page stays as it is until it's reloaded
 
+#### Scenario: An open page that adds elements later
+- **WHEN** the user turns "Block ads" on while a page shows, and the page then adds an element a list hides
+- **THEN** the element shows, until the page is reloaded
+
 ### Requirement: Blocking never holds a page back
 A page SHALL NOT wait on Clair's lists. While the lists that are on are still being read at launch, or a list that was just turned on is still downloading, requests SHALL load unfiltered by the lists that aren't ready. A list that can't be read or parsed SHALL block nothing and SHALL NOT stop the other lists.
 
@@ -153,11 +161,15 @@ Clair SHALL download each list that is on from its publisher's address, over HTT
 - **THEN** Clair doesn't follow it and keeps the copy it has
 
 ### Requirement: EasyList and EasyPrivacy ship with Clair
-Clair SHALL carry a copy of EasyList and of EasyPrivacy in its app, and SHALL use it until it has downloaded a newer one, so those two lists block from the first page loaded, with or without a network.
+Clair SHALL carry a copy of EasyList and of EasyPrivacy in its app, and SHALL use it until it has downloaded a newer one, so those two lists block from the first launch, with or without a network, as soon as Clair has read them ("Blocking never holds a page back").
 
-#### Scenario: The first page of a new user
-- **WHEN** a new user's first page loads a request EasyList blocks, before any list has been downloaded
+#### Scenario: A new user before any download
+- **WHEN** a new user, with no network, loads a page with a request EasyList blocks, once Clair has read its lists at that first launch
 - **THEN** the request is blocked
+
+#### Scenario: A page loaded before the lists are read
+- **WHEN** a new user's first page loads while Clair is still reading the app's copies
+- **THEN** the page loads unfiltered and without waiting
 
 #### Scenario: A newer copy
 - **WHEN** Clair has downloaded EasyList
