@@ -15,6 +15,7 @@ Clair's architecture decisions. Each file is one ADR, in the [MADR](https://adr.
 | [3](003-ci-cd-shaped-by-hosted-macos-runner-limits.md)               | CI/CD shaped by hosted macOS runner limits               | 2026-12-02 | Accepted |
 | [4](004-how-clairs-interface-gets-its-translations.md)               | How Clair's interface gets its translations              | 2026-12-04 | Accepted |
 | [5](005-how-the-browser-window-is-laid-out-and-kept-up-to-date.md)   | How the browser window is laid out and kept up to date   | 2026-12-09 | Accepted |
+| [6](006-one-sender-for-web-notifications.md)                         | One sender for web notifications                         | 2026-12-11 | Accepted |
 
 ## Adding or updating an ADR
 
