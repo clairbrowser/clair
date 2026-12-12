@@ -1,4 +1,8 @@
+<img height="128" src="https://github.com/clairbrowser/clair/raw/main/resources/icon/logo-large.svg" />
+
 # Clair
+
+Clair is an open-source browser for Mac.
 
 [![Builds Powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io)
 
