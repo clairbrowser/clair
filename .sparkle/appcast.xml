@@ -8,6 +8,48 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>415</sparkle:version>
+      <sparkle:shortVersionString>0.6.0 (415)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.6.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Sat, 12 Dec 2026 12:06:33 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.6.0/Clair-0.6.0-arm64.dmg"
+        sparkle:edSignature="YmmCwpCApYA9dzoZ3+iuyYAobP80JEHtLbb/+s3RaScZOVAv2eX04p7u4f35/aPLHj2DPkuNO4JN5gEKlqTPAg=="
+        length="174727494"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.6.0/Clair-407-415.delta"
+          sparkle:deltaFrom="407"
+          sparkle:edSignature="QFrGXcpJ16XxNzpD7g1l3q/yalN+6epkLnHJj7rKwj2JN/l1RKvjCujHiD5e8UgK3wY74Q7wFwe3+rs6WecfCQ=="
+          length="4780526"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.6.0/Clair-402-415.delta"
+          sparkle:deltaFrom="402"
+          sparkle:edSignature="F7OCI5TA2Y9U34DvXFyfNBy1sG8Rru6elfjz+h4kahGq+a1jQt4ECWPYhmD0KOM4G74nxFxY/KwDbMNLhsGiAw=="
+          length="5183974"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.6.0/Clair-387-415.delta"
+          sparkle:deltaFrom="387"
+          sparkle:edSignature="5f/dEvKFCdb/J9FTiKaeugjf76atH2dgxzJfh9sfcfV8Yyn77aXXs/mrE/92qXbRFL7TKEz/q+fnJdETucZKCA=="
+          length="10023354"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Changed: The Window menu no longer offers Name Window…, since a window's title follows its active tab.</li>
+      <li>Fixed: Clair no longer adds a second Clair under Notifications in System Settings. A second entry that macOS already lists may stay until macOS removes it. Notifications that a site asks to keep on screen now show as banners unless you choose the Alerts style for Clair there.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>407</sparkle:version>
       <sparkle:shortVersionString>0.5.1 (407)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
