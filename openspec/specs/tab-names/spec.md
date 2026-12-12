@@ -66,3 +66,10 @@ A window's title, which Mission Control, the Window menu and VoiceOver show, SHA
 #### Scenario: Window menu
 - **WHEN** the active tab is named "Fruit Co" and the user opens the Window menu
 - **THEN** the window is listed as "Fruit Co"
+
+### Requirement: Windows aren't named
+The Window menu SHALL NOT show Chromium's "Name Window…", since a window's title follows its active tab, and its section SHALL leave no doubled separator behind.
+
+#### Scenario: Window menu
+- **WHEN** the user opens the Window menu of a browser window
+- **THEN** it shows no "Name Window…", and no two separators are adjacent
