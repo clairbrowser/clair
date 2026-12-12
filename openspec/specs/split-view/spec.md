@@ -51,7 +51,7 @@ While the page is split, the command bar SHALL open centred on the focused pane 
 - **THEN** the command bar opens as near the pane's centre as it can while staying inside the window
 
 ### Requirement: Pane headers
-While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`). Each SHALL hold back, forward, the link icon, the host and × centred 21 points from its trailing edge. With the toolbar on, the leading pane's header SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of the close button and 36 points apart, the split button, site controls, pinned extensions and indicators, as in Arc.
+While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`), holding back, forward, the link icon, the host and ×, with × nearest its trailing edge. With the toolbar on, the leading pane's SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of ×, spaced as the toolbar's controls, the split button, site controls, pinned extensions and indicators, as in Arc.
 
 #### Scenario: Headers of a split
 - **WHEN** the toolbar preference is on and the window shows a split with the trailing pane focused
@@ -531,3 +531,14 @@ A drop on the middle of a tab's or a split's row SHALL make no split, and SHALL 
 #### Scenario: A pinned tab on a pinned tab
 - **WHEN** the user drops the pinned tab "Mail" on the middle of the row of the pinned tab "Docs"
 - **THEN** "Mail" is reordered beside "Docs", and no split is made
+
+### Requirement: Pane headers in a narrow pane
+A pane too narrow for its header SHALL leave out more than `page-toolbar` does. Once its host has been cut short, with an ellipsis, down to no room, the host SHALL be hidden, and then its buttons SHALL go too, from the host outwards, × last, each whole or not shown, never cut or overlapping. Each SHALL return as the pane widens. The panes SHALL keep their ratio meanwhile, as "Resizing the panes" says.
+
+#### Scenario: A small pane in a small window
+- **WHEN** the user drags a split's divider in a wide window until the trailing pane is at its narrowest, and then drags the window down to its smallest size
+- **THEN** the panes keep their ratio, the trailing pane's header shows only the buttons that fit whole, × the last of them to go, and no button of either header is cut or overlaps another
+
+#### Scenario: Widening again
+- **WHEN** the user then widens the window
+- **THEN** the trailing pane's header gets its buttons back as they fit, × first and the one nearest the host last; only once all of them are back does its host return, cut short until it has room; and last come the controls `page-toolbar` leaves out
