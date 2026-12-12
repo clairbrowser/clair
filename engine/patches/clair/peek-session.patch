@@ -38,15 +38,15 @@
    // For now it needs to stay to support SessionService restoring apps.
 --- a/chrome/browser/sessions/session_restore.cc
 +++ b/chrome/browser/sessions/session_restore.cc
-@@ -39,6 +39,7 @@
+@@ -40,6 +40,7 @@
  #include "base/token.h"
  #include "build/build_config.h"
  #include "chrome/browser/after_startup_task_utils.h"
 +#include "chrome/browser/clair/window/clair_peek_session.h"
  #include "chrome/browser/browser_process.h"
  #include "chrome/browser/buildflags.h"
- #include "chrome/browser/prefs/session_startup_pref.h"
-@@ -766,6 +767,8 @@
+ #include "chrome/browser/page_content_annotations/page_content_extraction_service_factory.h"
+@@ -809,6 +810,8 @@
      DVLOG(1) << "ProcessSessionWindows " << windows->size();
  
      PruneWindows(windows);
@@ -62,15 +62,15 @@
  #include "base/values.h"
  #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
 +#include "chrome/browser/clair/window/clair_peek_session.h"
+ #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
  #include "chrome/browser/glic/glic_tab_restore_helper.h"
  #include "chrome/browser/performance_manager/public/background_tab_loading_policy.h"
- #include "chrome/browser/profiles/profile.h"
-@@ -200,6 +201,8 @@
- 
-   glic::PopulateGlicExtraData(tab_strip_model_->GetTabAtIndex(index),
-                               &extra_data);
+@@ -206,6 +207,8 @@
+               &browser_.get())) {
+     extra_data.merge(contextual_tasks_controller->GetTabRestoreData(tab));
+   }
 +  // Clair: Reopen Closed Window leaves a Peek out (add-peek design D9).
-+  clair::AddPeekExtraData(tab_strip_model_->GetTabAtIndex(index), &extra_data);
++  clair::AddPeekExtraData(tab, &extra_data);
  
    return extra_data;
  }

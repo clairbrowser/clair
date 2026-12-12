@@ -271,15 +271,15 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
   // add-split-view D6: Option+click (split-on-option-click.patch). From a
   // Peek or a split's pane it loads there or in the other pane; otherwise
   // Chromium makes the split.
-  if (params.disposition == WindowOpenDisposition::NEW_SPLIT_VIEW) {
+  if (params.disposition == WindowOpenDisposition::kNewSplitView) {
     ClairBrowserWindow* window = SplitWindowFor(browser, source);
     return window && window->splits()->OpenLink(
                          source, params, navigation_handle_callback, result);
   }
-  // Shift+click is NEW_WINDOW on macOS; the context menu's Open Link in New
+  // Shift+click is kNewWindow on macOS; the context menu's Open Link in New
   // Window isn't renderer-initiated, and window.open() without a click has
   // no user gesture.
-  if (params.disposition != WindowOpenDisposition::NEW_WINDOW ||
+  if (params.disposition != WindowOpenDisposition::kNewWindow ||
       !params.is_renderer_initiated || !params.user_gesture) {
     return false;
   }
@@ -299,14 +299,14 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
                    WindowOpenDisposition disposition,
                    bool user_gesture,
                    content::WebContents** result) {
-  if (disposition == WindowOpenDisposition::NEW_SPLIT_VIEW && user_gesture) {
+  if (disposition == WindowOpenDisposition::kNewSplitView && user_gesture) {
     ClairBrowserWindow* window = SplitWindowFor(browser, source);
     return window &&
            window->splits()->OpenLink(source, new_contents, target_url, result);
   }
   // A link with a target, such as target="_blank", creates its contents
   // first and arrives here.
-  if (disposition != WindowOpenDisposition::NEW_WINDOW || !user_gesture ||
+  if (disposition != WindowOpenDisposition::kNewWindow || !user_gesture ||
       !new_contents) {
     return false;
   }

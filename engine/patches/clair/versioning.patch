@@ -26,7 +26,7 @@
 @@ -20,6 +20,7 @@
  #include "base/time/time.h"
  #include "build/build_config.h"
- #include "chrome/browser/browser_process_impl.h"
+ #include "chrome/browser/browser_process.h"
 +#include "chrome/browser/clair/clair_version.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/ui/webui/version/version_handler.h"
@@ -77,15 +77,15 @@
              <span>$i18n{cl}</span>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -20,6 +20,7 @@
+@@ -22,6 +22,7 @@
  #include "chrome/browser/autofill/personal_data_manager_factory.h"
  #include "chrome/browser/browser_process.h"
  #include "chrome/browser/browser_process_platform_part.h"
 +#include "chrome/browser/clair/clair_version.h"
  #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
  #include "chrome/browser/contextual_cueing/features.h"
- #include "chrome/browser/file_system_access/chrome_file_system_access_permission_context.h"
-@@ -353,6 +354,8 @@
+ #include "chrome/browser/enterprise/browser_management/management_identity.h"
+@@ -365,6 +366,8 @@
    std::u16string browser_version = VersionUI::GetAnnotatedVersionStringForUi();
  
    html_source->AddString("aboutBrowserVersion", browser_version);

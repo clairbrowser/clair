@@ -20,12 +20,9 @@
  }
  
  update_client::CrxInstaller::Result
-
-# Not a revert: the compiled-in HSTS preload list stays enforced however old the
-# engine is, since no component refreshes it (D4).
 --- a/net/http/transport_security_state.cc
 +++ b/net/http/transport_security_state.cc
-@@ -594,9 +594,12 @@
+@@ -497,9 +497,12 @@
  
  // static
  bool TransportSecurityState::IsBuildTimely() {
@@ -40,4 +37,4 @@
 +  return true;
  }
  
- TransportSecurityState::PKPStatus
+ bool TransportSecurityState::GetStaticSTSState(std::string_view host,

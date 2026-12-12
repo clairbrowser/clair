@@ -341,7 +341,7 @@ content::WebContents* ClairPeeks::OpenURL(
 
   if (ParentOf(source_tab)) {
     // From a Peek: a new active tab at the top of the list.
-    nav_params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+    nav_params.disposition = WindowOpenDisposition::kNewForegroundTab;
     nav_params.tabstrip_add_types = AddTabTypes::ADD_NONE;
     nav_params.window_action = NavigateParams::WindowAction::kShowWindow;
     base::WeakPtr<content::NavigationHandle> handle = Navigate(&nav_params);
@@ -365,7 +365,7 @@ content::WebContents* ClairPeeks::OpenURL(
 
   // A new Peek, inserted in the background right after its parent and linked
   // before it becomes active, so ClairUI never sees it as a tab of its own.
-  nav_params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+  nav_params.disposition = WindowOpenDisposition::kNewBackgroundTab;
   nav_params.tabstrip_index = InsertIndexFor(source_tab);
   nav_params.tabstrip_add_types =
       AddTabTypes::ADD_FORCE_INDEX | AddTabTypes::ADD_INHERIT_OPENER;
@@ -409,12 +409,12 @@ content::WebContents* ClairPeeks::AddContents(
   nav_params.user_gesture = true;
   nav_params.original_user_gesture = user_gesture;
   if (from_peek) {
-    nav_params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+    nav_params.disposition = WindowOpenDisposition::kNewForegroundTab;
     nav_params.window_action = NavigateParams::WindowAction::kShowWindow;
     Navigate(&nav_params);
     return nav_params.navigated_or_inserted_contents;
   }
-  nav_params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+  nav_params.disposition = WindowOpenDisposition::kNewBackgroundTab;
   nav_params.tabstrip_index = InsertIndexFor(source_tab);
   nav_params.tabstrip_add_types =
       AddTabTypes::ADD_FORCE_INDEX | AddTabTypes::ADD_INHERIT_OPENER;

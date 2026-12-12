@@ -79,15 +79,15 @@ namespace {
 WindowOpenDisposition DispositionFor(ClairOpenDisposition disposition) {
   switch (disposition) {
     case ClairOpenDispositionCurrentTab:
-      return WindowOpenDisposition::CURRENT_TAB;
+      return WindowOpenDisposition::kCurrentTab;
     case ClairOpenDispositionNewForegroundTab:
-      return WindowOpenDisposition::NEW_FOREGROUND_TAB;
+      return WindowOpenDisposition::kNewForegroundTab;
     case ClairOpenDispositionNewBackgroundTab:
-      return WindowOpenDisposition::NEW_BACKGROUND_TAB;
+      return WindowOpenDisposition::kNewBackgroundTab;
     case ClairOpenDispositionNewWindow:
-      return WindowOpenDisposition::NEW_WINDOW;
+      return WindowOpenDisposition::kNewWindow;
   }
-  return WindowOpenDisposition::CURRENT_TAB;
+  return WindowOpenDisposition::kCurrentTab;
 }
 
 }  // namespace
@@ -911,9 +911,9 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   params.disposition = DispositionFor(disposition);
   // add-pinned-tabs-and-favorites D7: another site leaves a favorite's page
   // as it is, in a new Today tab.
-  if (params.disposition == WindowOpenDisposition::CURRENT_TAB &&
+  if (params.disposition == WindowOpenDisposition::kCurrentTab &&
       clair::LeavesFavorite(_browserWindow, gurl)) {
-    params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+    params.disposition = WindowOpenDisposition::kNewForegroundTab;
   }
   params.window_action = NavigateParams::WindowAction::kShowWindow;
   Navigate(&params);
@@ -1114,7 +1114,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
       remove = delegate->Cancel();
       break;
     case ClairInfobarActionLink:
-      remove = delegate->LinkClicked(WindowOpenDisposition::NEW_FOREGROUND_TAB);
+      remove = delegate->LinkClicked(WindowOpenDisposition::kNewForegroundTab);
       break;
     case ClairInfobarActionDismiss:
       delegate->InfoBarDismissed();

@@ -27,7 +27,7 @@
  #include "chrome/browser/command_updater_impl.h"
  #include "chrome/browser/download/download_core_service.h"
  #include "chrome/browser/download/download_core_service_factory.h"
-@@ -1873,6 +1874,12 @@
+@@ -1875,6 +1876,12 @@
    if (browser_shutdown::IsTryingToQuit())
      return NO;
  
@@ -40,10 +40,10 @@
    // Bring all browser windows to the front. Specifically, this brings them in
    // front of any app windows. FocusWindowSet will also unminimize the most
    // recently minimized window if no windows in the set are visible.
-@@ -2829,6 +2836,12 @@
+@@ -2832,6 +2839,12 @@
  // static
  void TabRestorer::RestoreByID(Profile* profile, SessionID session_id) {
-   DCHECK(profile);
+   CHECK(profile, base::NotFatalUntil::M163);
 +  // Clair: restoring may create a browser without asking, as while
 +  // onboarding refuses one (add-onboarding design D3).
 +  if (GetBrowserWindowCreationStatusForProfile(*profile) !=
