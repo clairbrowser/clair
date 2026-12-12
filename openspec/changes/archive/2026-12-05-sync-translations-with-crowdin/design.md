@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for why, `specs/translation-sync/spec.md` and `specs/localization/spec.md` for the behavior, and [ADR 0004](../../../../docs/adr/0004-how-clairs-interface-gets-its-translations.md) for the choice between a workflow, Crowdin's native integration and the ways of choosing what ships.
+See proposal.md for why, `specs/translation-sync/spec.md` and `specs/localization/spec.md` for the behavior, and [ADR 004](../../../../docs/adrs/004-how-clairs-interface-gets-its-translations.md) for the choice between a workflow, Crowdin's native integration and the ways of choosing what ships.
 
 **Today:**
 - **The catalog.** `native/ClairUI/Localizable.xcstrings`, format version 1.1, English source, about 280 entries, every one with a comment. It uses plural `variations`, `substitutions` and, on two entries, `extractionState`. It has no language but English.
@@ -72,7 +72,7 @@ See proposal.md for why, `specs/translation-sync/spec.md` and `specs/localizatio
 
 Crowdin lists `pt_BR` as Brazilian Portuguese's macOS locale, with an underscore, where Xcode writes `pt-BR`. FrontRow has no Brazilian Portuguese to show which Crowdin writes. Task 2.5's export (2026-12-05) settled it: Crowdin writes `pt-BR`, as Xcode does, so the file group needs no `languages_mapping`.
 
-*Alternative:* the languages as Crowdin project targets alone (ADR 0004's second option). Rejected there.
+*Alternative:* the languages as Crowdin project targets alone (ADR 004's second option). Rejected there.
 
 ### D3. One workflow, one job: upload, then download what's listed
 

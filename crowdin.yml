@@ -1,6 +1,6 @@
 # Crowdin CLI configuration: syncs ClairUI's String Catalog with the Crowdin
 # project "Clair Browser". .github/workflows/crowdin.yml runs it; see
-# "Translations" in docs/native-window.md and ADR 0004.
+# "Translations" in docs/native-window.md and ADR 004.
 "project_id": "951307"
 "api_token_env": "CROWDIN_PERSONAL_TOKEN"
 "base_path": "."
