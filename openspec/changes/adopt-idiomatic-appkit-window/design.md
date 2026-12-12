@@ -495,7 +495,7 @@ The phases run one at a time although some don't need each other: most edit `Bro
 
 ### D16. Docs
 
-- **Phase 1 adds `docs/adr/0005-how-the-browser-window-is-laid-out-and-kept-up-to-date.md`,** in the form of the others: the two earlier rules, why they were right then, why they are lifted, and what replaces them.
+- **Phase 1 adds `docs/adrs/005-how-the-browser-window-is-laid-out-and-kept-up-to-date.md`,** in the form of the others: the two earlier rules, why they were right then, why they are lifted, and what replaces them.
 - **Phase 1 rewrites the traps in `docs/native-window.md`,** "Layout" and "Observation", to D6, D7 and D9, and adds the island rule for as long as islands exist. Each later phase rewrites the paragraph about its surface. Phase 9 removes the island rule and the pointers to the migrations' designs that no longer describe the code.
 - **Phase 1 adds the rules for new window code to `CLAUDE.md`,** in a short section beside "Text in ClairUI": containers and anchors, intrinsic sizes, where to read the model, and the checks to run.
 - **Code comments that cite "migrate-…-to-appkit D<n>" for a rule this change lifts** are removed with the code they explain.

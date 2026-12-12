@@ -24,7 +24,7 @@ One pull request implements this change: tasks 1.x to 4.x. Tasks 5.x run after i
 ## 4. Docs
 
 - [x] 4.1 Update `docs/native-window.md`'s "Localization": add how the sync works, where translators work, the Crowdin and Xcode id table (D2), what a translation pull request is and how it merges, and replace "Adding a language" with D6's steps, including the Changie fragment and taking a language off. Verify that every command it gives runs as written.
-- [x] 4.2 Add the Crowdin CLI to "Development tools" in `docs/building.md` (D7), and describe the App and the `crowdin` environment wherever the repository's settings are described. Mark ADR 0004 `accepted`. Update `CLAUDE.md`'s "Text in ClairUI" to say that translations come from Crowdin through the sync's pull request and are never edited by hand, and that shipping a language follows `docs/native-window.md`. Add `crowdin.yml` to `README.md`'s layout if it lists root files. Verify that `openspec validate --all --strict` passes.
+- [x] 4.2 Add the Crowdin CLI to "Development tools" in `docs/building.md` (D7), and describe the App and the `crowdin` environment wherever the repository's settings are described. Mark ADR 004 `accepted`. Update `CLAUDE.md`'s "Text in ClairUI" to say that translations come from Crowdin through the sync's pull request and are never edited by hand, and that shipping a language follows `docs/native-window.md`. Add `crowdin.yml` to `README.md`'s layout if it lists root files. Verify that `openspec validate --all --strict` passes.
 
 ## 5. After merging
 

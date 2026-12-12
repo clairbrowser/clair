@@ -1,5 +1,5 @@
 # Syncs ClairUI's string catalog with the Crowdin project "Clair Browser"
-# (sync-translations-with-crowdin D3, D4; ADR 0004). Each run uploads the
+# (sync-translations-with-crowdin D3, D4; ADR 004). Each run uploads the
 # catalog's English, downloads the languages listed in crowdin.yml's
 # export_languages, and keeps one pull request from l10n_crowdin in step with
 # that download, as the translation GitHub App: a pull request opened with this

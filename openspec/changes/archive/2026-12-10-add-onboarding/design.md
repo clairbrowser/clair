@@ -26,7 +26,7 @@ See proposal.md for why, and `specs/onboarding/spec.md` for the behavior.
 
 **Non-Goals:**
 - Resuming onboarding at the screen the user left.
-- Applying the window layout rules of `adopt-idiomatic-appkit-window` (ADR 0005): they are the browser window's. Onboarding is a SwiftUI window, as Settings and About are.
+- Applying the window layout rules of `adopt-idiomatic-appkit-window` (ADR 005): they are the browser window's. Onboarding is a SwiftUI window, as Settings and About are.
 - A hidden browser window behind onboarding (see D3's alternatives).
 
 ## Decisions

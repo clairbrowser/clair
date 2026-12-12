@@ -8,7 +8,7 @@ decision-makers: itsjoshpark
 
 ## Context and Problem Statement
 
-Every change to Clair needs a Mac to check it: the native layer has to build and pass its tests, and the runtime suite has to drive the packaged app. [ADR 0001](0001-where-to-build-the-chromium-engine.md) keeps the Chromium build off those Macs, but everything else runs on GitHub's hosted macOS runners, which are slow and scarce:
+Every change to Clair needs a Mac to check it: the native layer has to build and pass its tests, and the runtime suite has to drive the packaged app. [ADR 001](001-where-to-build-the-chromium-engine.md) keeps the Chromium build off those Macs, but everything else runs on GitHub's hosted macOS runners, which are slow and scarce:
 
 * We can run at most 5 macOS jobs at once, sometimes fewer.
 * The image we need is a preview. About a quarter of our macOS jobs waited more than 2 minutes for a runner, and a few never got one.

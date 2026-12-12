@@ -252,7 +252,7 @@ jobs:
         run: ./.github/scripts/runner/select-xcode.sh
 
       # GetMac's Macs start each job with the display asleep, and AppKit then
-      # finishes no animation, such as a popover's close (ADR 0003). The
+      # finishes no animation, such as a popover's close (ADR 003). The
       # runner stops caffeinate when the job ends.
       - name: Keep the display awake
         run: caffeinate -d -u -t 1800 >/dev/null 2>&1 &
