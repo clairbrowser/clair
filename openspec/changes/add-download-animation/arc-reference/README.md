@@ -47,4 +47,4 @@ Positions of the glyph's centre in this recording, in points from the window's t
 
 ## What Clair takes from it
 
-Clair copies the toss, the glyph and its coming in, at about 0.8 s (`design.md` D4 and D5). It doesn't copy the tile: with the sidebar hidden, the glyph flies to the window's leading edge (D6). Clair's downloads button already draws the progress on its own ring, so it has no badge to land on, and the glyph shrinks to the button's glyph instead.
+Clair copies the toss, where it starts, the glyph and its coming in, at about 0.8 s (`design.md` D4 and D5). It doesn't copy the tile: with the sidebar hidden, the glyph flies to the window's leading edge (D6). Clair's downloads button already draws the progress on its own ring, so it has no badge to land on, and the glyph shrinks to the button's glyph instead, which dips to catch it (D8), a movement Arc doesn't have.

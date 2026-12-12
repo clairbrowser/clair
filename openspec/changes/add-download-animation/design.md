@@ -18,7 +18,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - A flight that is a pure function of its start, its end and the time, so its path is unit-tested without a window.
 
 **Non-Goals:**
-- Arc's exact curve, sizes or timing. Clair copies the toss's shape at about 0.8 s, tuned by hand in task 2.5.
+- Arc's exact curve, sizes or timing. Clair copies the toss's shape at about 0.8 s, tuned by hand in task 2.6.
 - A general "fly a view from here to there" helper. A second use would be the time to make one.
 - Fixing what the downloads list shows while the save dialog is open (see Open Questions).
 
@@ -73,7 +73,7 @@ It is sent directly, not through the batched `Flush`, and before the snapshot th
 
 - **Across:** linear from the start's x to the end's.
 - **Up and down:** the parabola through the start and the end whose top is `Metrics.DownloadFlight.rise` (120 pt) above the higher of the two. Arc's top is about 135 pt above its start with the button far below; measuring the rise from the higher point keeps a toss when the pointer is below the button.
-- **Start:** the pointer's place, `NSEvent.mouseLocation` converted to the window, read as the callback arrives. Arc starts about 40 pt above the pointer; Clair starts on it, which is what the owner asked for.
+- **Start:** Arc's: `Metrics.DownloadFlight.startOffset`, 40 pt above the pointer and 17 pt towards the landing point, from the pointer's place (`NSEvent.mouseLocation` converted to the window) as the callback arrives. Starting above the pointer keeps the glyph's first, faint frames clear of the pointer's own image.
 - **Length:** `Metrics.DownloadFlight.duration`, 0.8 s, linear in time: the toss's own shape gives the slowing at the top and the speeding into the button, as Arc's does.
 
 It runs as two keyframe animations of the layer's position, x and y, sampled from the function at 60 steps, so the layer follows the same curve the tests check.
@@ -92,7 +92,7 @@ Pure functions of `t` beside the path, with their numbers in `Metrics.DownloadFl
 | Width over height | 0.75 | 1 | 1 |
 | Turn | 25° towards the button | 0° | 0° |
 
-Arc's glyph lands at 11 pt, as a badge on its library button. Clair's button has no badge, so the glyph shrinks to the button's own glyph and fades out over it, and the button's ring, which already shows the download's progress, is what remains. No pulse: Arc has none.
+Arc's glyph lands at 11 pt, as a badge on its library button. Clair's button has no badge, so the glyph shrinks to the button's own glyph and fades out over it, and the button's ring, which already shows the download's progress, is what remains. The button catches it (D8).
 
 ### D6. Where it lands
 
@@ -112,11 +112,22 @@ Arc's glyph lands at 11 pt, as a badge on its library button. Clair's button has
 
 A window that isn't key still flies: the download came from it, and it may be in view.
 
+### D8. The button catches the glyph
+
+As the glyph lands, the downloads button's glyph dips `Metrics.DownloadFlight.catchDip` (3 pt) and comes back up: down over 80 ms, eased out, starting 50 ms before the flight ends, so it is moving as the glyph fades into it, then back on a spring with a little overshoot, about 0.3 s. Arc's button doesn't move; the owner asked for the catch.
+
+- It is a transform on the glyph view's layer inside `DownloadsButtonView` (`catchLanding()`), an animation transform, so no frame or constraint changes, the button's hover fill and hit area stay where they are, and the footer's layout isn't touched.
+- `DownloadFlightController` calls it on a timer from the flight's start, only when the flight lands on the button (D6): a flight to the window's edge catches nothing.
+- A second landing during a catch starts the dip again from where the glyph is; the spring settles at rest either way.
+- No catch without a flight, so none under Reduce Motion (D7).
+- **Alternative: scale the button (a pulse).** A pulse reads as "look here", not as taking a weight. Rejected for the dip the owner described.
+- **Alternative: move the whole button, fill included.** The hover fill moving under a resting pointer looks like a layout shift. Rejected.
+
 ## Risks / Trade-offs
 
 - **A link that opens a tab which closes as the download starts** (`target="_blank"` to a file). The item's `WebContents` may be gone, or be the closed tab's, by the time the path is decided, and then no window shows a flight. → Task 1.4 checks this case by hand. If it shows no flight, D2 falls back to the opener's window, and the spec's "no tab started it" scenario keeps holding for extensions.
 - **A slow first response.** The download starts when the server answers, which can be seconds after the click, and the pointer may be elsewhere by then. → Accepted: the glyph starts from the pointer as it is, which is the rule for the save dialog too.
-- **A large glow over the page costs a frame.** The glyph is drawn once into a small layer and only transformed, so the page isn't redrawn. → Task 2.5 records it at 60 fps over a playing video.
+- **A large glow over the page costs a frame.** The glyph is drawn once into a small layer and only transformed, so the page isn't redrawn. → Task 2.6 records it at 60 fps over a playing video.
 - **The contract changes**, so the engine key does, and every push before the engine is published re-runs the patch check. → Build the engine once the overlay code is right, and push `ClairUI` work and docs after it.
 
 ## Open Questions
