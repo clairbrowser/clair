@@ -450,6 +450,14 @@ gfx::Range ClairFindBar::GetSelectedRange() const {
   return selected_range_;
 }
 
+bool ClairFindBar::IsMatchCase() const {
+  return match_case_;
+}
+
+void ClairFindBar::SetMatchCase(bool match_case) {
+  match_case_ = match_case;
+}
+
 void ClairFindBar::UpdateUIForFindResult(
     const find_in_page::FindNotificationDetails& result,
     const std::u16string& find_text) {
@@ -519,7 +527,7 @@ void ClairFindBar::FindFromField(const std::u16string& text, bool forward) {
     ClearResults(helper->find_result());
     return;
   }
-  helper->StartFinding(text, forward, /*case_sensitive=*/false,
+  helper->StartFinding(text, forward, match_case_,
                        /*find_match=*/true);
 }
 
