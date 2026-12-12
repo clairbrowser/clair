@@ -17,7 +17,7 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** reload shows as stop until loading ends, and clicking it stops the load
 
 #### Scenario: Narrow sidebar
-- **WHEN** the toolbar is off and the user narrows the sidebar below 214 points
+- **WHEN** the toolbar is off and the user narrows the sidebar until the hide-sidebar button, back, forward and reload no longer fit after the window controls
 - **THEN** the top row shows back, forward and a "More" menu with Reload and Hide Sidebar
 
 #### Scenario: Toolbar shown
@@ -267,7 +267,7 @@ Hovering a Today tab's row SHALL show a close button, as large as Arc's, which h
 - **THEN** the third to fifth tabs close, each with its usual leave-page confirmation
 
 ### Requirement: Hiding the sidebar
-Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with a spring animation, and the card SHALL grow to fill the window, keeping a margin of about 10 points on every edge, as in Arc. Hiding SHALL also hide the window controls. The same commands SHALL show it again, and the View menu item SHALL read "Show Sidebar" while it is hidden. File > Save Page As… SHALL move to Shift+Cmd+S, as in Arc.
+Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with the system's animation for a collapsing pane, the page resizing with it as it moves, and the card SHALL grow to fill the window, keeping a margin of about 10 points on every edge, as in Arc. Hiding SHALL also hide the window controls. The same commands SHALL show it again, and the View menu item SHALL read "Show Sidebar" while it is hidden. File > Save Page As… SHALL move to Shift+Cmd+S, as in Arc.
 
 #### Scenario: Hiding and showing
 - **WHEN** the user presses Cmd+S twice
