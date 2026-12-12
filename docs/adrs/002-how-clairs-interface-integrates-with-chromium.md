@@ -8,7 +8,7 @@ decision-makers: itsjoshpark
 
 ## Context and Problem Statement
 
-Clair is a browser in Arc's style on ungoogled-chromium. Its window has to feel native on macOS, and Chromium's own window doesn't. Compiling Chromium takes hours ([ADR 0001](0001-where-to-build-the-chromium-engine.md)), so work on the interface must not need a compile.
+Clair is a browser in Arc's style on ungoogled-chromium. Its window has to feel native on macOS, and Chromium's own window doesn't. Compiling Chromium takes hours ([ADR 001](001-where-to-build-the-chromium-engine.md)), so work on the interface must not need a compile.
 
 The first plan, on 2026-10-29, was to build the interface in Chromium's C++ Views and WebUI, with no Swift. We replaced it the same day, after comparing Dia and Crest. Chromium has loaded our Swift framework since 2026-11-01, and that framework has drawn the browser window since 2026-11-07.
 

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Notifications</title>
+<style>
+  body { font: 16px -apple-system, sans-serif; margin: 40px; }
+  button { font-size: 16px; margin: 0 8px 12px 0; padding: 8px 14px; }
+  #log { white-space: pre-wrap; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Notifications</h1>
+<p>Chromium shows a notification that asks to stay on screen
+(<code>requireInteraction</code>) as an alert, from its Alerts helper; any
+other as a banner, from the app.</p>
+<button id="ask">Ask permission</button>
+<button id="banner">Banner</button>
+<button id="stay">Stays on screen</button>
+<div id="log"></div>
+<script>
+  const log = (text) => {
+    document.getElementById("log").textContent += text + "\n";
+  };
+  log("Permission: " + Notification.permission);
+  document.getElementById("ask").onclick = async () => {
+    log("Permission: " + await Notification.requestPermission());
+  };
+  const show = (title, options) => {
+    const notification = new Notification(title, options);
+    notification.onshow = () => log("Shown: " + title);
+    notification.onerror = () => log("Error: " + title);
+  };
+  document.getElementById("banner").onclick = () =>
+    show("Banner", { body: "A notification that times out." });
+  document.getElementById("stay").onclick = () =>
+    show("Stays on screen", {
+      body: "A notification with requireInteraction.",
+      requireInteraction: true,
+    });
+</script>
+</body>
+</html>

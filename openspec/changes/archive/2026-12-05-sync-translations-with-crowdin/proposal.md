@@ -4,7 +4,7 @@
 
 `add-localization-support` made every piece of `ClairUI`'s text a lookup in one String Catalog and left the translations, and the service that collects them, for later. Translators now have a Crowdin project, "Clair Browser" (file-based, English into 12 languages), with nothing in it, and nothing moves strings between it and the repository. Moving them by hand would mean someone uploading the catalog after every string change and copying translations back.
 
-Xcode compiles every language the catalog holds, whatever the project's `"supported"` list says. So whatever reaches the catalog ships, however little of it is translated. The sync has to let translators work in every language while a language ships only when the owner decides, after the checks `docs/native-window.md` asks for and with its own release note. [ADR 0004](../../../../docs/adr/0004-how-clairs-interface-gets-its-translations.md) records the choice.
+Xcode compiles every language the catalog holds, whatever the project's `"supported"` list says. So whatever reaches the catalog ships, however little of it is translated. The sync has to let translators work in every language while a language ships only when the owner decides, after the checks `docs/native-window.md` asks for and with its own release note. [ADR 004](../../../../docs/adrs/004-how-clairs-interface-gets-its-translations.md) records the choice.
 
 ## What Changes
 
@@ -34,7 +34,7 @@ Out of scope:
 
 ## Impact
 
-- **New files:** `crowdin.yml`, `.github/workflows/crowdin.yml`, `.github/scripts/crowdin/translation-pr.sh` with its test, and `docs/adr/0004-how-clairs-interface-gets-its-translations.md`.
+- **New files:** `crowdin.yml`, `.github/workflows/crowdin.yml`, `.github/scripts/crowdin/translation-pr.sh` with its test, and `docs/adrs/004-how-clairs-interface-gets-its-translations.md`.
 - **Workflows:** the new workflow runs on Linux (`crowdin/github-action` is a Docker action) and adds no macOS job. Its pull requests change only `native/ClairUI/Localizable.xcstrings`, so the merge gate runs its macOS jobs on them, as on any catalog change, and `scripts/check-localization.sh` checks each export. That script also gains a check that the catalog holds no language missing from `"supported"`, so a stale translation pull request can't bring back a language that was taken off.
 - **Repository settings (owner):** a GitHub App installed on this repository only, with read and write access to contents and pull requests; a `crowdin` environment limited to `main` holding the App's client ID, its private key and a Crowdin personal access token.
 - **Crowdin (owner):** the project's first source file, uploaded by the CLI. Its "skip untranslated strings" export setting is overridden by `crowdin.yml`.

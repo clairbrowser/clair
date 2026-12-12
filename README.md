@@ -1,8 +1,18 @@
+<img height="128" src="https://github.com/clairbrowser/clair/raw/main/resources/icon/logo-large.svg" />
+
 # Clair
+
+Clair is an open-source browser for Mac.
 
 [![Builds Powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io)
 
-## Repository layout
+## Getting started
+
+TODO
+
+## Documentation
+
+### Repository layout
 
 | Directory          | Purpose                                                                                |
 | ------------------ | -------------------------------------------------------------------------------------- |
@@ -17,7 +27,11 @@
 | scripts            | engine, packaging, release and development tooling, with tests                         |
 | tests              | the runtime suite, and tooling for driving Clair and Arc side by side                  |
 
-Architecturally significant decisions are recorded in [`docs/adr/`](docs/adr/): those that are hard to change later, or that commit the development team to supporting a new tool, technology or practice.
+### Architecture decision records
+
+Create an ADR for any important architectural decision. This includes, but is not limited to decisions that are hard to change later, or that commit the development team to supporting a new tool, technology, or practice.
+
+Architecture decisions live here: [docs/adrs/](docs/adrs/README.md).
 
 ## License & Branding
 
