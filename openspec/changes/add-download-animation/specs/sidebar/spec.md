@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Download start animation
-When a download starts from a tab of the window, a download glyph SHALL fly along a curved path into the sidebar's downloads button, shrinking as it lands, in about 0.8 seconds. As the glyph lands, the button's glyph SHALL dip a little and come back up, as if catching it. A download starts once where its file is saved is decided: at once when downloads are saved to a folder, and when the user confirms the save dialog when each download asks where to save. Each download SHALL have its own flight.
+When a download starts from a tab of the window, a download glyph SHALL fly along a curved path into the sidebar's downloads button, shrinking as it lands, in about 0.8 seconds. As the glyph lands, the button's glyph SHALL dip a little and come back up, as if catching it. A download starts once where its file is saved is decided: at once when downloads are saved to a folder, and when the user confirms the save dialog when each download asks where to save. Each download SHALL have its own flight, and only one, whichever window its tab is moved to afterwards.
 
 #### Scenario: Download saved to a folder
 - **WHEN** downloads are saved to a folder and the user clicks a link to a file
@@ -42,6 +42,10 @@ Only the window whose tab started the download SHALL show the flight, and a down
 #### Scenario: Two windows of one profile
 - **WHEN** a profile has two windows and a download starts from a tab of the first
 - **THEN** the first window shows the flight and the second shows none, and both downloads buttons show the download's progress
+
+#### Scenario: Tab moved to another window
+- **WHEN** a download's glyph has flown in one window and its tab is then moved to another window while the download runs
+- **THEN** no second glyph flies
 
 #### Scenario: Download that no tab started
 - **WHEN** a download starts that no tab of a window started, such as one an extension starts

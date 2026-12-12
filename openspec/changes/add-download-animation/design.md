@@ -26,7 +26,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 ### D1. A download starts when its save path is first decided
 
-`ClairDownloads` reports a download once: the first time it sees the item in progress, or already complete, with a non-empty `GetTargetFilePath()`, in `OnDownloadCreated` or `OnDownloadUpdated`. It keeps the GUIDs it has reported, as it keeps `seen_`, and forgets one in `OnDownloadRemoved`. Only downloads it already lists count (`IsFromThisSession`: not transient, not a store install).
+`ClairDownloads` reports a download once: the first time it sees the item in progress, or already complete, with a non-empty `GetTargetFilePath()`, in `OnDownloadCreated` or `OnDownloadUpdated`. The GUIDs already reported are kept once for the whole app, shared by every window's `ClairDownloads`, not per window as `seen_` is, and one is forgotten in `OnDownloadRemoved`. A window adds a GUID only as it sends the callback (D2), so a download is reported at most once, whichever window holds its tab then or later: a tab moved to another window mid-download finds its GUID already there. Only downloads it already lists count (`IsFromThisSession`: not transient, not a store install).
 
 ```
 click --> item created --> [save dialog, if asking] --> path decided --> bytes
