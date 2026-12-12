@@ -8,20 +8,20 @@
 
 --- a/ui/base/window_open_disposition_utils.cc
 +++ b/ui/base/window_open_disposition_utils.cc
-@@ -27,6 +27,13 @@
+@@ -28,6 +28,13 @@
    if (split_view_modifier && alt_key && !shift_key) {
-     return WindowOpenDisposition::NEW_SPLIT_VIEW;
+     return ui::mojom::WindowOpenDisposition::kNewSplitView;
    }
 +#if BUILDFLAG(IS_MAC)
 +  // Clair: Option+click opens a link in a split, as in Dia, instead of
 +  // downloading it.
 +  if (alt_key && !shift_key && !new_tab_modifier) {
-+    return WindowOpenDisposition::NEW_SPLIT_VIEW;
++    return ui::mojom::WindowOpenDisposition::kNewSplitView;
 +  }
 +#endif
    if (new_tab_modifier) {
-     return shift_key ? WindowOpenDisposition::NEW_FOREGROUND_TAB
-                      : WindowOpenDisposition::NEW_BACKGROUND_TAB;
+     return shift_key ? ui::mojom::WindowOpenDisposition::kNewForegroundTab
+                      : ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
 --- a/third_party/blink/renderer/core/loader/navigation_policy.cc
 +++ b/third_party/blink/renderer/core/loader/navigation_policy.cc
 @@ -61,6 +61,13 @@

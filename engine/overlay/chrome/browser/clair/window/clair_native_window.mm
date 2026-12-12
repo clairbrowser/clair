@@ -247,7 +247,7 @@ bool ExecuteCommand(ClairBrowserWindow* window,
 
 - (void)commandDispatch:(id)sender window:(NSWindow*)window {
   ExecuteCommand([self browserWindowFor:window], static_cast<int>([sender tag]),
-                 WindowOpenDisposition::CURRENT_TAB,
+                 WindowOpenDisposition::kCurrentTab,
                  /*is_before_first_responder=*/false);
 }
 
@@ -301,7 +301,7 @@ bool ExecuteCommand(ClairBrowserWindow* window,
   }
   const bool executed =
       ExecuteCommand([self browserWindowFor:window], result.chrome_command,
-                     WindowOpenDisposition::CURRENT_TAB,
+                     WindowOpenDisposition::kCurrentTab,
                      /*is_before_first_responder=*/true);
   return executed ? ui::PerformKeyEquivalentResult::kHandled
                   : ui::PerformKeyEquivalentResult::kUnhandled;
@@ -322,7 +322,7 @@ bool ExecuteCommand(ClairBrowserWindow* window,
     return ui::PerformKeyEquivalentResult::kPassToMainMenu;
   }
   ExecuteCommand([self browserWindowFor:window], result.chrome_command,
-                 WindowOpenDisposition::CURRENT_TAB,
+                 WindowOpenDisposition::kCurrentTab,
                  /*is_before_first_responder=*/false);
   return ui::PerformKeyEquivalentResult::kHandled;
 }

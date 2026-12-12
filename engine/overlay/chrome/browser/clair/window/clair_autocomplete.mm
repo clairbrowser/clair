@@ -760,23 +760,23 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
   NavigateParams params(browser, destination.url, destination.transition);
   switch (disposition) {
     case ClairOpenDispositionCurrentTab:
-      params.disposition = WindowOpenDisposition::CURRENT_TAB;
+      params.disposition = WindowOpenDisposition::kCurrentTab;
       break;
     case ClairOpenDispositionNewForegroundTab:
-      params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+      params.disposition = WindowOpenDisposition::kNewForegroundTab;
       break;
     case ClairOpenDispositionNewBackgroundTab:
-      params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+      params.disposition = WindowOpenDisposition::kNewBackgroundTab;
       break;
     case ClairOpenDispositionNewWindow:
-      params.disposition = WindowOpenDisposition::NEW_WINDOW;
+      params.disposition = WindowOpenDisposition::kNewWindow;
       break;
   }
   // add-pinned-tabs-and-favorites D7: another site leaves a favorite's page
   // as it is, in a new Today tab.
-  if (params.disposition == WindowOpenDisposition::CURRENT_TAB &&
+  if (params.disposition == WindowOpenDisposition::kCurrentTab &&
       clair::LeavesFavorite(_browserWindow.get(), destination.url)) {
-    params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+    params.disposition = WindowOpenDisposition::kNewForegroundTab;
   }
   params.window_action = NavigateParams::WindowAction::kShowWindow;
   Navigate(&params);

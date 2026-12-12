@@ -23,8 +23,6 @@
  
    return list;
  }
-# Reverts ungoogled-chromium disable-webstore-urls.patch, SanitizeUpdateURL's HTTPS rule. Its default update URL stays
-# removed, so an extension with no update URL is never checked against the store.
 --- a/extensions/browser/updater/extension_downloader.cc
 +++ b/extensions/browser/updater/extension_downloader.cc
 @@ -176,6 +176,11 @@
@@ -39,7 +37,6 @@
  
    return update_url;
  }
-# Reverts ungoogled-chromium disable-webstore-urls.patch, DoStartAllPending hunk.
 --- a/extensions/browser/updater/extension_downloader.cc
 +++ b/extensions/browser/updater/extension_downloader.cc
 @@ -352,6 +352,10 @@
@@ -53,9 +50,6 @@
  }
  
  void ExtensionDownloader::SetIdentityManager(
-# Not a revert: sends installed store extensions to UpdateService, which reports the store's
-# flags (disable-flagged-store-extensions, D1). An extension with no update URL is never checked
-# against the store, so only those that name the store's update URL go there.
 --- a/chrome/browser/extensions/updater/extension_updater.cc
 +++ b/chrome/browser/extensions/updater/extension_updater.cc
 @@ -803,8 +803,9 @@
@@ -70,7 +64,6 @@
  }
  
  void ExtensionUpdater::InstallCRXFile(FetchedCRXFile crx_file) {
-# Reverts ungoogled-chromium inox-patchset/0005-disable-default-extensions.patch, webstore_installer.cc download folder hunk.
 --- a/extensions/browser/webstore_installer.cc
 +++ b/extensions/browser/webstore_installer.cc
 @@ -97,10 +97,14 @@
@@ -89,7 +82,6 @@
  base::FilePath GetDownloadFilePath(const base::FilePath& download_directory,
                                     const ExtensionId& id) {
    // Ensure the download directory exists. TODO(asargent) - make this use
-# Reverts ungoogled-chromium inox-patchset/0005-disable-default-extensions.patch, DownloadCrx hunk.
 --- a/extensions/browser/webstore_installer.cc
 +++ b/extensions/browser/webstore_installer.cc
 @@ -481,6 +481,21 @@
@@ -114,7 +106,6 @@
  }
  
  // http://crbug.com/40957413
-# Reverts ungoogled-chromium inox-patchset/0005-disable-default-extensions.patch, StartCrxInstaller hunk.
 --- a/extensions/browser/webstore_installer.cc
 +++ b/extensions/browser/webstore_installer.cc
 @@ -650,6 +650,24 @@
@@ -142,12 +133,6 @@
  }
  
  void WebstoreInstaller::ReportFailure(const std::string& error,
-# Reverts ungoogled-chromium block-requests.patch, update_checker.cc hunk, and limits what it
-# lets through. The extension updater checks store extensions (disable-flagged-store-extensions,
-# D2). The component updater checks only the certificate revocation list, CRLSet, and the PKI
-# metadata component (keep-certificate-data-current, D1), and a component that requires network
-# encryption downloads over HTTPS only (restore-certificate-revocation, D1 and D3). With no ID left
-# to check, no request is sent.
 --- a/components/update_client/update_checker.cc
 +++ b/components/update_client/update_checker.cc
 @@ -38,12 +38,30 @@
@@ -237,8 +222,6 @@
                       ErrorCategory::kNone, 0, retry_after_sec);
  
    if (daynum != ProtocolParser::kNoDaystart) {
-# Not a revert: names the JSON update service that store extensions are checked with
-# (disable-flagged-store-extensions, D3). This file is left out of domain substitution.
 --- a/extensions/common/extension_urls.h
 +++ b/extensions/common/extension_urls.h
 @@ -110,6 +110,10 @@
@@ -252,11 +235,10 @@
  // Returns the url to visit to report abuse for the given `extension_id`
  // and `referrer_id`.
  GURL GetWebstoreReportAbuseUrl(const extensions::ExtensionId& extension_id,
-# Not a revert: the JSON update service's address, beside the store's other addresses (D3).
 --- a/extensions/common/extension_urls.cc
 +++ b/extensions/common/extension_urls.cc
-@@ -45,6 +45,9 @@
-     "build-with-ai#modern_web_guidance";
+@@ -64,6 +64,9 @@
+ const char kNewChromeWebstoreBaseURL[] = "https://chromewebstore.google.com/";
  const char kChromeWebstoreUpdateURL[] =
      "https://clients2.google.com/service/update2/crx";
 +// Clair: the JSON update service, which store extensions are checked with.
@@ -265,7 +247,7 @@
  const char kChromeWebstoreApiURL[] = "https://chromewebstore.googleapis.com/";
  
  const char kAppMenuUtmSource[] = "ext_app_menu";
-@@ -122,6 +125,10 @@
+@@ -137,6 +140,10 @@
    return GURL(kChromeWebstoreUpdateURL);
  }
  
@@ -276,8 +258,6 @@
  GURL GetWebstoreUpdateUrl() {
    extensions::ExtensionsClient* client = extensions::ExtensionsClient::Get();
    if (client)
-# Not a revert: store checks go to the JSON update service without url_override_, which would
-# turn off CUP signing (D3), and send no event pings (D4).
 --- a/chrome/browser/extensions/updater/chrome_update_client_config.cc
 +++ b/chrome/browser/extensions/updater/chrome_update_client_config.cc
 @@ -51,6 +51,7 @@
@@ -310,11 +290,6 @@
  }
  
  std::string ChromeUpdateClientConfig::GetProdId() const {
-# Not a revert: limits what store update checks send (disable-flagged-store-extensions, D4):
-# no hardware details, macOS version or managed state, and on each extension no install date,
-# install ID, install location, cohort, enabled state or activity ping. The update checker runs
-# only extension checks (D2) and the certificate revocation check, which this limits the same way
-# (restore-certificate-revocation, D4), so this applies to nothing else.
 --- a/components/update_client/protocol_serializer.cc
 +++ b/components/update_client/protocol_serializer.cc
 @@ -44,12 +44,12 @@
@@ -385,8 +360,6 @@
    return app;
  }
  
-# Reverts ungoogled-chromium fix-building-without-safebrowsing.patch, chrome/browser/extensions/BUILD.gn
-# hunk (disable-flagged-store-extensions, D5).
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
 @@ -388,6 +388,8 @@
@@ -398,7 +371,6 @@
      "open_tab_helper.cc",
      "open_tab_helper.h",
      "pack_extension_job.cc",
-# Reverts ungoogled-chromium fix-building-without-safebrowsing.patch, extension_service.h hunks.
 --- a/chrome/browser/extensions/extension_service.h
 +++ b/chrome/browser/extensions/extension_service.h
 @@ -24,6 +24,7 @@
@@ -429,9 +401,6 @@
  
    // Tracker of enterprise policy forced installation.
    ForceInstalledTracker force_installed_tracker_;
-# Reverts ungoogled-chromium fix-building-without-safebrowsing.patch, extension_service.cc include,
-# constructor and PerformActionBasedOnOmahaAttributes hunks, without the allowlist call (Enhanced
-# Safe Browsing). The --load-extension hunk stays applied.
 --- a/chrome/browser/extensions/extension_service.cc
 +++ b/chrome/browser/extensions/extension_service.cc
 @@ -52,6 +52,7 @@
@@ -469,7 +438,6 @@
  void ExtensionService::PerformActionBasedOnExtensionTelemetryServiceVerdicts(
      const Blocklist::BlocklistStateMap& blocklist_state_map) {
    CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-# Reverts ungoogled-chromium fix-building-without-safebrowsing.patch, chrome_extension_system.cc hunk.
 --- a/chrome/browser/extensions/chrome_extension_system.cc
 +++ b/chrome/browser/extensions/chrome_extension_system.cc
 @@ -478,6 +478,8 @@
@@ -481,8 +449,6 @@
  }
  
  }  // namespace extensions
-# Reverts ungoogled-chromium fix-building-without-safebrowsing.patch, extension_registrar.cc hunk, for
-# the four blocklist and greylist handlers. The test helpers stay empty.
 --- a/extensions/browser/extension_registrar.cc
 +++ b/extensions/browser/extension_registrar.cc
 @@ -892,18 +892,99 @@
@@ -585,7 +551,6 @@
  }
  
  void ExtensionRegistrar::BlocklistExtensionForTest(
-# Reverts ungoogled-chromium fix-building-without-safebrowsing.patch, update_service.cc hunks.
 --- a/extensions/browser/updater/update_service.cc
 +++ b/extensions/browser/updater/update_service.cc
 @@ -106,10 +106,15 @@

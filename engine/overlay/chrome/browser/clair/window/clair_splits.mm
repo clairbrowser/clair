@@ -206,7 +206,7 @@ void ClairSplits::MakeWithNewTab(tabs::TabInterface* tab) {
   // shows it.
   NavigateParams params(window_->browser(), GURL(chrome::kChromeUINewTabURL),
                         ui::PAGE_TRANSITION_TYPED);
-  params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+  params.disposition = WindowOpenDisposition::kNewBackgroundTab;
   params.tabstrip_index = index + 1;
   params.tabstrip_add_types = AddTabTypes::ADD_FORCE_INDEX;
   params.window_action = NavigateParams::WindowAction::kNoAction;
@@ -338,7 +338,7 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     NavigateParams nav_params(window_->browser(), params.url, params.transition);
     nav_params.FillNavigateParamsFromOpenURLParams(params);
     nav_params.source_contents = source;
-    nav_params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+    nav_params.disposition = WindowOpenDisposition::kNewBackgroundTab;
     nav_params.tabstrip_index = IndexOf(source_tab) + 1;
     nav_params.tabstrip_add_types =
         AddTabTypes::ADD_FORCE_INDEX | AddTabTypes::ADD_INHERIT_OPENER;
@@ -388,7 +388,7 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     nav_params.url = target_url;
     // Already past the popup blocker, as chrome::AddWebContents says.
     nav_params.user_gesture = true;
-    nav_params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+    nav_params.disposition = WindowOpenDisposition::kNewBackgroundTab;
     nav_params.tabstrip_index = IndexOf(source_tab) + 1;
     nav_params.tabstrip_add_types =
         AddTabTypes::ADD_FORCE_INDEX | AddTabTypes::ADD_INHERIT_OPENER;

@@ -136,6 +136,8 @@ class ClairFindBar : public FindBar {
                                    const gfx::Range& selected_range) override;
   std::u16string_view GetFindText() const override;
   gfx::Range GetSelectedRange() const override;
+  bool IsMatchCase() const override;
+  void SetMatchCase(bool match_case) override;
   void UpdateUIForFindResult(const find_in_page::FindNotificationDetails& result,
                              const std::u16string& find_text) override;
   void AudibleAlert() override;
@@ -162,6 +164,9 @@ class ClairFindBar : public FindBar {
   raw_ptr<FindBarController> controller_ = nullptr;
   std::u16string text_;
   gfx::Range selected_range_;
+  // ClairUI's field has no match-case toggle, so this stays what the tab's
+  // last search used, as FindBarController restores it.
+  bool match_case_ = false;
   bool visible_ = false;
 };
 

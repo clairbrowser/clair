@@ -53,7 +53,7 @@
 -import {assert} from 'chrome://resources/js/assert.js';
  import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
  
- import {BrowserProxy} from './browser_proxy.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
 @@ -24,9 +21,5 @@
    style.backgroundRepeat = theme.backgroundTiling;
    style.backgroundPosition = theme.backgroundPosition;

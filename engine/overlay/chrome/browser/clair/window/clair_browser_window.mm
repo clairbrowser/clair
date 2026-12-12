@@ -450,6 +450,14 @@ gfx::Range ClairFindBar::GetSelectedRange() const {
   return selected_range_;
 }
 
+bool ClairFindBar::IsMatchCase() const {
+  return match_case_;
+}
+
+void ClairFindBar::SetMatchCase(bool match_case) {
+  match_case_ = match_case;
+}
+
 void ClairFindBar::UpdateUIForFindResult(
     const find_in_page::FindNotificationDetails& result,
     const std::u16string& find_text) {
@@ -519,7 +527,7 @@ void ClairFindBar::FindFromField(const std::u16string& text, bool forward) {
     ClearResults(helper->find_result());
     return;
   }
-  helper->StartFinding(text, forward, /*case_sensitive=*/false,
+  helper->StartFinding(text, forward, match_case_,
                        /*find_match=*/true);
 }
 
@@ -1613,7 +1621,7 @@ void ClairBrowserWindow::OpenInShownSpace(const GURL& url) {
   }
   // At the top of the shown Space, as any new tab.
   NavigateParams params(browser_, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
-  params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+  params.disposition = WindowOpenDisposition::kNewForegroundTab;
   Navigate(&params);
 }
 
@@ -1724,14 +1732,14 @@ void ClairBrowserWindow::SeparateSplit(tabs::TabInterface* tab) {
 namespace {
 
 // The tabs named by `handles` that `strip` still holds.
-std::vector<tabs::TabInterface*> TabsInStrip(
+std::vector<tabs::TabHandle> TabsInStrip(
     TabStripModel* strip,
     const std::vector<tabs::TabHandle>& handles) {
-  std::vector<tabs::TabInterface*> tabs_to_close;
+  std::vector<tabs::TabHandle> tabs_to_close;
   for (const tabs::TabHandle& handle : handles) {
     tabs::TabInterface* tab = handle.Get();
     if (tab && strip->GetIndexOfTab(tab) != TabStripModel::kNoTab) {
-      tabs_to_close.push_back(tab);
+      tabs_to_close.push_back(handle);
     }
   }
   return tabs_to_close;

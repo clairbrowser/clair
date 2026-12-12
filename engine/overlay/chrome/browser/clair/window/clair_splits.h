@@ -78,7 +78,7 @@ class ClairSplits : public TabStripModelObserver {
   void SetRatio(tabs::TabInterface* tab, double ratio);
 
   // D6: a link Option+clicked in `source`, a page of this window, which
-  // reached the browser as NEW_SPLIT_VIEW: in a Peek it loads there, as a
+  // reached the browser as kNewSplitView: in a Peek it loads there, as a
   // plain click; in a split's pane it loads in the other pane, as a new
   // navigation, and focuses it; otherwise it opens in a new tab beside the
   // page, the trailing, focused pane of a split with it. Returns false when
