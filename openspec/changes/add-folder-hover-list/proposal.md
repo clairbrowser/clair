@@ -8,6 +8,7 @@ A closed folder lists only its tabs whose page is open, so reaching any other ta
 
 - **A list beside a closed folder.** While the pointer rests on a closed folder's row, a list of the folder's pinned tabs and pinned splits shows beside the sidebar, over the page, as Dia's does for a collapsed tab group (`dia-reference/`). It lists every tab of the folder in order, those already listed under the closed folder too, and marks the active one.
 - **Opening a tab from it.** A click on a row shows that tab, loading its page if it isn't open, and closes the list. The folder stays closed, and the tab then lists under it, as any open tab of a closed folder does.
+- **Removing a tab from it.** A row under the pointer shows the pinned row's own button, as Dia's rows show a ×: × ("Remove Pin") on a tab that isn't selected, − on the selected one. The list stays open.
 - **Staying and going.** The list stays while the pointer moves from the folder's row into it, and goes once the pointer has left both.
 - **When it doesn't show:** for an open folder, an empty folder, while a row is dragged, while the folder is renamed, while a menu is open, and when the window isn't key.
 - **A revealed sidebar stays.** With the sidebar hidden and revealed beside the window, it stays revealed while the list shows.
@@ -26,7 +27,7 @@ None.
 
 ### Modified Capabilities
 
-- `tab-folders`: adds "The list beside a closed folder", "Opening a tab from the folder's list" and "When the folder's list shows and goes".
+- `tab-folders`: adds "The list beside a closed folder", "Opening a tab from the folder's list", "Buttons on the rows of the folder's list" and "When the folder's list shows and goes".
 - `sidebar`: the requirement for a hidden sidebar revealed beside the window keeps it revealed while a folder's list shows.
 
 ## Impact

@@ -4,6 +4,7 @@ Seen on 2026-12-12 in the owner's Dia 1.61.0, from screen captures and 60 fps re
 
 Clair takes these from Dia:
 - a list of a collapsed group's tabs beside the sidebar while the pointer is on the group's row, and none for an expanded group (the owner checked the expanded case);
+- a × on the row under the pointer, which in Clair is the pinned row's own × ("Remove Pin"), or its − on the selected tab;
 - every tab listed in order, the active one included and highlighted;
 - the 300 ms rest before it shows, and its short fades;
 - its place: over the page, 4 pt from the sidebar's edge.
@@ -49,7 +50,6 @@ In points, from the screenshots' pixels halved.
 ## Not taken from Dia
 
 - The "New Tab" row: a Clair folder holds pinned tabs only.
-- The × on a row. Clair's rows are its own pinned rows (`design.md` D3).
 - The 41 pt rows and the look of the list: Clair uses its sidebar's row metrics and its popovers' surface.
 
 ## Probing Dia

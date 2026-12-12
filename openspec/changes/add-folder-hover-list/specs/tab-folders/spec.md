@@ -48,6 +48,29 @@ A click on a row of the folder's list SHALL show that tab, loading its page if i
 - **WHEN** the user right-clicks a row of the list
 - **THEN** no menu opens
 
+### Requirement: Buttons on the rows of the folder's list
+A row of the folder's list SHALL show, under the pointer, the buttons its row in the sidebar shows, with their tooltips: × ("Remove Pin") on a tab that isn't selected, whether its page is open or not, and − on the selected one, as `pinned-tabs` defines. A click on a button SHALL do what it does in the sidebar and SHALL NOT show the tab. The list SHALL stay open, without a removed tab's row, and go when the folder has no tabs left.
+
+#### Scenario: × on a tab that isn't open
+- **WHEN** the list of the closed folder "Docs" shows "Spec" and "Plan", neither open, and the pointer is on "Plan"
+- **THEN** the row of "Plan" shows ×, with the tooltip "Remove Pin"
+
+#### Scenario: Removing a tab
+- **WHEN** the user clicks × on "Plan" in the list
+- **THEN** "Plan" leaves the folder, the list stays open showing "Spec", and no page is shown or closed
+
+#### Scenario: The selected tab
+- **WHEN** "Spec" is the selected tab, and the pointer is on its row in the list
+- **THEN** the row shows −, and a click on it closes the page of "Spec" and keeps "Spec" in the folder and in the list
+
+#### Scenario: Removing the last tab
+- **WHEN** the list shows the folder's only tab, and the user clicks its ×
+- **THEN** the tab leaves the folder, and the list goes
+
+#### Scenario: Bringing it back
+- **WHEN** the user removed "Plan" with × in the list, and chooses Restore Last Closed Tab
+- **THEN** "Plan" is in "Docs" again, at its place
+
 ### Requirement: When the folder's list shows and goes
 The list SHALL show once the pointer has rested on the row for about 0.3 seconds, as in Dia, and stay while the pointer is on the row, in the list, or moving from one to the other. It SHALL go once the pointer has left both. It SHALL NOT show for an open or an empty folder, in a window that isn't key, during a drag, while a menu is open, or while the folder is renamed, and SHALL go when any of these begins. It SHALL fade in and out, and change at once with Reduce Motion.
 

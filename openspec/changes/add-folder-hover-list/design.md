@@ -62,6 +62,7 @@ The panel's content is a `ScrollView` holding a vertical `NSStackView` of `PinCe
 
 - **Rows:** `PinsLogic.folderListRows(_ folder:)`, every item of the folder as a row, in order. It differs from `pinnedRows` only in not filtering by open page.
 - **A click:** the content view takes `mouseUp` on a cell's `box` and calls the same select the table's press does (`openPin`, `SplitRows.open`), then tells the controller to close. No press animation, drag threshold or rename, so none of `TabListPress`.
+- **The rows' buttons** are the cells' own: × ("Remove Pin") on a tab that isn't selected, open or not, and − on the selected one (`PinsLogic.rowButton`). A click on one is the button's, not the row's, so it neither selects the tab nor closes the list. The list then follows the model (D2): the removed row goes, and the list with the folder's last tab.
 - **No menu:** the content view returns nil from `menu(for:)`.
 - **The size** is the stack's: `Metrics.FolderList.width` wide, 228 pt, the sidebar's default (`SidebarState.defaultWidth`), and as tall as its rows at `Metrics.Row.pitch`, plus 5 pt above and below, capped at the browser window's content height less 8 pt at each end. Past the cap, the scroll view scrolls.
 - **Alternative: a second `TabListTable`.** The table brings drags, drop places, presses, sliding folders and row reuse, all of which the list would have to switch off. Rejected.
