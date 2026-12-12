@@ -363,8 +363,10 @@ stage_configure() {
 
   # GN and bindgen are built for a new out/Default only: bindgen is an input
   # of the bindgen actions, so a new copy would rerun them all.
+  # Since Chromium 159, GN's bootstrap fetches its own clang with Google's
+  # cipd unless CXX names a compiler; build GN with Xcode's, as before.
   if $fresh_out || [[ ! -x out/Default/gn ]]; then
-    ./tools/gn/bootstrap/bootstrap.py -o out/Default/gn --skip-generate-buildfiles
+    CXX=clang++ ./tools/gn/bootstrap/bootstrap.py -o out/Default/gn --skip-generate-buildfiles
   fi
   if $fresh_out || [[ ! -x third_party/rust-toolchain/bin/bindgen ]]; then
     ./tools/rust/build_bindgen.py --skip-test
