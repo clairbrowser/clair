@@ -1,0 +1,23 @@
+# Clair lists once under Notifications in System Settings, as Arc and Dia do.
+# Chromium posts notifications that never time out, or show progress, from the
+# Alerts helper (com.clairbrowser.clair.framework.AlertNotificationService),
+# which macOS registers as a second Clair. Treating none as an alert keeps them
+# all in the app's own banner provider, so the helper never launches.
+
+--- a/chrome/browser/notifications/mac/notification_utils.cc
++++ b/chrome/browser/notifications/mac/notification_utils.cc
+@@ -195,9 +195,11 @@
+ }
+ 
+ bool IsAlertNotificationMac(const message_center::Notification& notification) {
+-  // Check if the |notification| should be shown as alert.
+-  return notification.never_timeout() ||
+-         notification.type() == message_center::NOTIFICATION_TYPE_PROGRESS;
++  // Clair: every notification is a banner from the app itself. Alerts came
++  // from the Alerts helper, which macOS lists as a second Clair under
++  // Notifications in System Settings. Someone who wants notifications to stay
++  // on screen chooses the Alerts style for Clair there.
++  return false;
+ }
+ 
+ mac_notifications::mojom::NotificationPtr CreateMacNotification(
