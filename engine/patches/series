@@ -53,6 +53,7 @@ clair/bookmarks-menu-root.patch
 clair/split-on-option-click.patch
 clair/esc-double-tap.patch
 clair/hide-import-menu-item.patch
+clair/hide-name-window-menu-item.patch
 clair/close-skipping-unload.patch
 clair/restore-download-without-asking.patch
 clair/no-web-store-top-site.patch
