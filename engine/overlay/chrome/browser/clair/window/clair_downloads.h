@@ -64,6 +64,8 @@ class ClairDownloads : public download::AllDownloadItemNotifier::Observer {
  private:
   download::DownloadItem* Find(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
+  // Tells the window a download from one of its pages started, once.
+  void ReportIfStarted(download::DownloadItem* item);
   void Changed();
   void Flush();
 

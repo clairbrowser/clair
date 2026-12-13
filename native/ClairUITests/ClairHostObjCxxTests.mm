@@ -268,6 +268,13 @@
        ]) {
     XCTAssertTrue(protocol_conformsToProtocol(protocol, @protocol(NSObject)));
   }
+  // add-download-animation D2: the overlay sends it to the window a download
+  // came from.
+  struct objc_method_description started = protocol_getMethodDescription(
+      @protocol(ClairWindow), @selector(downloadDidStart:), YES, YES);
+  XCTAssertTrue(started.name == @selector(downloadDidStart:));
+  // Returns nothing and takes one object, the download's ID.
+  XCTAssertEqual(std::string(started.types), "v24@0:8@16");
 }
 
 - (void)testFrameworkPrincipalClassConformsToEntryPoint {

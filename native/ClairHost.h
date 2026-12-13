@@ -1613,6 +1613,11 @@ NS_SWIFT_NAME(ClairWindow)
 // The app-wide progress changed: a download of any profile, whether or not
 // it has a window, started, progressed, paused or ended.
 - (void)downloadProgressDidChange:(ClairDownloadProgress)progress NS_SWIFT_NAME(downloadProgressDidChange(_:));
+// A download started from one of this window's tabs, split panes or Peeks:
+// where it's saved was just decided, after the save dialog when the profile
+// asks. Sent once per download, only to this window, and before the
+// snapshot that lists it. ClairUI flies a glyph to the downloads button.
+- (void)downloadDidStart:(NSString *)downloadID NS_SWIFT_NAME(downloadDidStart(_:));
 
 // --- The window ---
 // Chromium is closing the window. ClairUI lets go of its views and the

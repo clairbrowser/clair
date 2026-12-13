@@ -1098,6 +1098,12 @@ final class FakeBrowser: NSObject, ClairBrowser {
     clairWindow?.downloadsDidChange(downloads, progress: progress)
   }
 
+  /// Reports a download starting from this window, as Chromium does once its
+  /// save path is decided (add-download-animation D1).
+  func startDownload(_ downloadID: String) {
+    clairWindow?.downloadDidStart(downloadID)
+  }
+
   /// Closes the window as Chromium does once its tabs have closed.
   func closeWindow() {
     isClosed = true
@@ -1622,6 +1628,7 @@ final class RecordingWindow: NSObject, ClairWindow {
     calls.append("downloads \(downloads.count)")
   }
   func downloadProgressDidChange(_ progress: DownloadProgress) { calls.append("progress \(progress.count)") }
+  func downloadDidStart(_ downloadID: String) { calls.append("downloadStarted \(downloadID)") }
   func browserDidClose() { calls.append("closed") }
   func peekDidKeepEscape(for duration: TimeInterval) { calls.append("keptEscape \(duration)") }
   func showBookmarkDialog(_ bookmark: any ClairBookmark) { calls.append("bookmarkDialog \(bookmark.bookmarkID)") }

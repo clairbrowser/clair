@@ -22,6 +22,8 @@
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser.h"
 #include "components/download/public/common/download_item.h"
+#include "components/sessions/core/session_id.h"
+#include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
 
 @interface ClairChromiumDownload : NSObject <ClairDownload>
@@ -79,6 +81,24 @@ namespace {
 std::set<ClairDownloads*>& Instances() {
   static base::NoDestructor<std::set<ClairDownloads*>> instances;
   return *instances;
+}
+
+// The downloads a window has reported starting, shared by every window so
+// one is reported once, whichever window holds its tab then or later
+// (add-download-animation D1).
+std::set<std::string>& Started() {
+  static base::NoDestructor<std::set<std::string>> started;
+  return *started;
+}
+
+// The window whose page each download not yet reported was last seen in, by
+// its browser's session ID. A link with target="_blank" to a file opens a tab
+// that Chromium closes once the download starts, which can be before where
+// it's saved is decided; the download is then reported to the window that
+// held its page (add-download-animation D2).
+std::map<std::string, SessionID>& Origins() {
+  static base::NoDestructor<std::map<std::string, SessionID>> origins;
+  return *origins;
 }
 
 bool SameProgress(const ClairDownloadProgress& a,
@@ -339,9 +359,53 @@ void ClairDownloads::MarkSeen() {
   Changed();
 }
 
+// add-download-animation D1 and D2: a download starts once where it's
+// saved is decided, after the save dialog when the profile asks; a cancelled
+// dialog leaves the path empty. Only the window whose tab, split pane or Peek
+// holds the download's page reports it, directly rather than through Flush,
+// so the flight starts on this turn, before the snapshot that lists it.
+void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
+  const std::string& guid = item->GetGuid();
+  if (Started().contains(guid)) {
+    return;
+  }
+  content::WebContents* contents =
+      content::DownloadItemUtils::GetWebContents(item);
+  ClairBrowserWindow* holder =
+      contents ? ClairBrowserWindow::FromWebContents(contents) : nullptr;
+  if (holder) {
+    Origins().insert_or_assign(guid, holder->browser()->GetSessionID());
+  }
+  download::DownloadItem::DownloadState state = item->GetState();
+  if (state == download::DownloadItem::CANCELLED) {
+    Origins().erase(guid);
+    return;
+  }
+  if ((state != download::DownloadItem::IN_PROGRESS &&
+       state != download::DownloadItem::COMPLETE) ||
+      item->GetTargetFilePath().empty()) {
+    return;
+  }
+  // The window holding the page now, or, with the page gone, the one that
+  // last held it. A download no page of a window started has neither.
+  auto origin = Origins().find(guid);
+  bool here = holder ? holder == window_
+                     : origin != Origins().end() &&
+                           origin->second == window_->browser()->GetSessionID();
+  if (!here) {
+    return;
+  }
+  Started().insert(guid);
+  Origins().erase(guid);
+  if (id<ClairWindow> window = window_->clair_window()) {
+    [window downloadDidStart:base::SysUTF8ToNSString(guid)];
+  }
+}
+
 void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   if (IsFromThisSession(item)) {
+    ReportIfStarted(item);
     Changed();
   }
 }
@@ -349,6 +413,7 @@ void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
 void ClairDownloads::OnDownloadUpdated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   if (IsFromThisSession(item)) {
+    ReportIfStarted(item);
     Changed();
   }
 }
@@ -362,6 +427,8 @@ void ClairDownloads::OnDownloadOpened(content::DownloadManager* manager,
 void ClairDownloads::OnDownloadRemoved(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   seen_.erase(item->GetGuid());
+  Started().erase(item->GetGuid());
+  Origins().erase(item->GetGuid());
   Changed();
 }
 
