@@ -3,10 +3,10 @@
 ## ADDED Requirements
 
 ### Requirement: Download start animation
-When a download starts from a tab of the window, a download glyph SHALL fly along a curved path into the sidebar's downloads button, shrinking as it lands, in about 0.8 seconds. As the glyph lands, the button's glyph SHALL dip a little and come back up, as if catching it. A download starts once where its file is saved is decided: at once when downloads are saved to a folder, and when the user confirms the save dialog when each download asks where to save. Each download SHALL have its own flight.
+When a download starts from a tab of the window, a download glyph SHALL fly along a curved path, shrinking, in about 0.8 seconds, into the downloads button while it is on screen, whose glyph SHALL dip and come back up to catch it. A download starts once where its file is saved is decided: at once when saving to a folder, or when the user confirms the save dialog. Each download SHALL have its own flight.
 
 #### Scenario: Download saved to a folder
-- **WHEN** downloads are saved to a folder and the user clicks a link to a file
+- **WHEN** downloads are saved to a folder, the sidebar shows the downloads button, and the user clicks a link to a file
 - **THEN** a download glyph appears just above the pointer as the download starts and flies along a curved path into the downloads button, shrinking as it lands, and the button's glyph dips and comes back up as it lands
 
 #### Scenario: Asking where to save
