@@ -905,6 +905,9 @@ final class BoundaryCell: TabListCell {
     newTab.onClick = { [weak actions] in actions?.newTab() }
   }
 
+  /// A press draws "New Tab" smaller, not the divider and Clear above it.
+  override func updateScale() { newTab.isShrunk = isPressed }
+
   /// The table presses "New Tab"; Clear is a button.
   var isNewTabPressed: Bool {
     get { newTab.isPressed }
@@ -1079,6 +1082,11 @@ final class NewTabRowView: ElementView {
   var isPressed = false {
     didSet { if isPressed != oldValue { alphaValue = isPressed ? IconButton.pressedOpacity : 1 } }
   }
+  /// Whether it draws smaller about its middle, as a pressed row does
+  /// (migrate-sidebar-to-appkit D8).
+  var isShrunk = false {
+    didSet { if isShrunk != oldValue { updateScale() } }
+  }
 
   private let pill = PillView()
   private let plus = NSImageView.symbol("plus", size: 15, weight: .medium)
@@ -1118,6 +1126,19 @@ final class NewTabRowView: ElementView {
   }
 
   func updateHover() { hover.update() }
+
+  /// The press's scale is a transform of its layer about its middle, in its
+  /// own bounds (D6, rule 7).
+  override func layout() {
+    super.layout()
+    updateScale()
+  }
+
+  private func updateScale() {
+    guard let layer else { return }
+    layer.sublayerTransform = layer.scaling(
+      isShrunk ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
+  }
 
   override func updateTrackingAreas() {
     super.updateTrackingAreas()

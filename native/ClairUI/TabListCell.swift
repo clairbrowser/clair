@@ -169,8 +169,9 @@ class TabListCell: NSTableCellView {
     updateScale()
   }
 
-  /// Draws the row smaller while pressed, about its middle.
-  private func updateScale() {
+  /// Draws the row smaller while pressed, about its middle. A cell that
+  /// holds more than the pressed row scales only the row.
+  func updateScale() {
     guard let layer else { return }
     layer.sublayerTransform = layer.scaling(
       isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))

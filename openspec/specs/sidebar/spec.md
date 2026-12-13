@@ -600,7 +600,7 @@ A Today tab's or pinned tab's row SHALL select its tab when the primary mouse bu
 - **THEN** the tab isn't selected
 
 ### Requirement: Pressing a row
-While the primary mouse button is down on a Today tab's row, a pinned tab's row or the "New Tab" row, the row SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc. It SHALL return to its size when the button is released or a drag of the row starts. A folder's row SHALL keep its size, and a press on one of a row's buttons SHALL NOT shrink the row.
+While the primary mouse button is down on a Today tab's row, a pinned tab's row or the "New Tab" row, the row SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc. It SHALL return to its size when the button is released or a drag of the row starts. A folder's row SHALL keep its size, and a press on one of a row's buttons SHALL NOT shrink the row. Only "New Tab" SHALL shrink when it's pressed: the divider and Clear above it SHALL keep their size.
 
 #### Scenario: Pressing and releasing
 - **WHEN** the user presses the mouse button on a Today tab's row and releases it there
@@ -608,7 +608,7 @@ While the primary mouse button is down on a Today tab's row, a pinned tab's row 
 
 #### Scenario: New Tab
 - **WHEN** the user presses the mouse button on "New Tab" and holds it
-- **THEN** the row shrinks the same way, and the command bar opens only on release
+- **THEN** the row shrinks the same way, the divider and Clear above it keep their size, and the command bar opens only on release
 
 #### Scenario: Starting a drag
 - **WHEN** the user presses a row and drags it
