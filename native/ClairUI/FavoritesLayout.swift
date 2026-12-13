@@ -65,4 +65,18 @@ struct FavoritesLayout: Equatable {
     let column = min(max(Int(((point.x - Self.inset) + pitch / 2) / pitch), 0), columns)
     return min(row * columns + column, count)
   }
+
+  /// The slot a tile dropped at `point` takes among `count` favorites, with
+  /// the grid as it shows: with `openSlot`, the room a drag already opened,
+  /// as one of its cells. Over the open slot it stays there, even where the
+  /// slot adds a row; elsewhere it goes before the cell under it whose
+  /// leading half holds the point, or after it, and the open slot's own cell
+  /// doesn't count.
+  static func dropIndex(at point: CGPoint, count: Int, openSlot: Int?, width: CGFloat) -> Int {
+    guard let openSlot, (0...count).contains(openSlot) else {
+      return FavoritesLayout(count: count, width: width).dropIndex(at: point)
+    }
+    let index = FavoritesLayout(count: count + 1, width: width).dropIndex(at: point)
+    return min(index <= openSlot ? index : index - 1, count)
+  }
 }

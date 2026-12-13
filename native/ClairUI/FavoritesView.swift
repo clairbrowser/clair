@@ -389,9 +389,11 @@ final class FavoritesView: NSView, NSDraggingSource {
     switch section {
     case .grid(let count, _):
       guard grid.frame.contains(point) else { return nil }
+      // Through the cells as they show, the open slot's among them.
       return .slot(
-        FavoritesLayout(count: count, width: bounds.width)
-          .dropIndex(at: CGPoint(x: point.x - grid.frame.minX, y: point.y - grid.frame.minY)))
+        FavoritesLayout.dropIndex(
+          at: CGPoint(x: point.x - grid.frame.minX, y: point.y - grid.frame.minY), count: count, openSlot: shownSlot,
+          width: bounds.width))
     case .hint:
       guard let box, box.frame.contains(point) else { return nil }
       return .box

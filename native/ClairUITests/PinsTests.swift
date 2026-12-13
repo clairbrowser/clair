@@ -94,6 +94,43 @@ struct FavoritesLayoutTests {
     #expect(layout.dropIndex(at: CGPoint(x: 10, y: 20)) == 0)
   }
 
+  /// With a drag's slot open, the pointer finds its slot among the cells as
+  /// they show, the slot one of them: over the open slot it stays there,
+  /// even where the slot adds a row, and over a tile it goes before or after
+  /// it as without a slot.
+  @Test func anOpenSlotStaysUnderThePointer() {
+    // Three favorites at 180 pt and a slot at the end: two rows of two, the
+    // slot the second row's second cell.
+    let shown = FavoritesLayout(count: 4, width: 180)
+    let slot = shown.frame(of: 3)
+    #expect(slot.minY > shown.frame(of: 0).maxY)
+    #expect(FavoritesLayout.dropIndex(at: CGPoint(x: slot.midX, y: slot.midY), count: 3, openSlot: 3, width: 180) == 3)
+    #expect(FavoritesLayout.dropIndex(at: CGPoint(x: slot.minX + 2, y: slot.midY), count: 3, openSlot: 3, width: 180) == 3)
+    // Four favorites at 228 pt and a slot after the first: two rows of
+    // three, the tiles after it moved along.
+    let five = FavoritesLayout(count: 5, width: 228)
+    func at(_ cell: Int, _ x: (CGRect) -> CGFloat) -> Int {
+      let frame = five.frame(of: cell)
+      return FavoritesLayout.dropIndex(at: CGPoint(x: x(frame), y: frame.midY), count: 4, openSlot: 1, width: 228)
+    }
+    #expect(at(1, { $0.midX }) == 1)
+    #expect(at(0, { $0.minX + 2 }) == 0)
+    // The leading half of the tile after the slot keeps the slot; its
+    // trailing half moves it after the tile.
+    #expect(at(2, { $0.minX + 2 }) == 1)
+    #expect(at(2, { $0.maxX - 2 }) == 2)
+    // The second row's last tile, the fourth favorite: after it is the end.
+    #expect(at(4, { $0.maxX - 2 }) == 4)
+  }
+
+  @Test func withoutASlotTheDropIndexIsTheLayouts() {
+    let layout = FavoritesLayout(count: 4, width: 228)
+    for x in stride(from: 10.0, to: 220.0, by: 15) {
+      let point = CGPoint(x: x, y: 20)
+      #expect(FavoritesLayout.dropIndex(at: point, count: 4, openSlot: nil, width: 228) == layout.dropIndex(at: point))
+    }
+  }
+
   @Test func noFavoritesTakeNoRoom() {
     #expect(FavoritesLayout(count: 0, width: 228).height == 0)
   }

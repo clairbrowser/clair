@@ -45,7 +45,7 @@ Measured on 2026-12-13 in Arc's window with the probe (`tests/probe/`), dragging
 
 The columns now follow the view's width, so the view takes the count from `FavoritesLayout` for its width in `layout()`, before `super.layout()`, and builds the grid's rows again when the count, the tiles or the drag's slot changed (D6, rule 1). `updateConstraints()` still reads the model: it shows the tiles and finds the slot, and marks the view for layout when either changed. A new count changes the grid's height, and so the column's, which settles in one more pass, since the count depends on the width alone and nothing in the favorites sets the width.
 
-The room a drag opens is built the same way: the slot's cell joins the cells counted, so a drag in a narrow sidebar opens a slot on the row it would take, and the dragged tile is drawn the size of that slot, as now.
+The room a drag opens is built the same way: the slot's cell joins the cells counted, so a drag in a narrow sidebar opens a slot on the row it would take, and the dragged tile is drawn the size of that slot, as now. The pointer finds its slot through the cells as they show, the open slot one of them (`FavoritesLayout.dropIndex(at:count:openSlot:width:)`): over the open slot it stays there, even where the slot adds a row, which a layout of the favorites alone would put on another row.
 
 ### D3. A width change moves the rows without animation
 
