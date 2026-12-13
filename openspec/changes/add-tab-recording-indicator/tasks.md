@@ -3,7 +3,7 @@
 ## 1. Groundwork
 
 - [ ] 1.1 Add `tests/probe/pages/mic.html`, which keeps the microphone, and a `--microphone` option to `tests/probe/sidebar-state.sh` beside `--camera` (fake device, allowed for the page server), documented in `tests/probe/README.md`; verify the page reads "On" in the test copy
-- [ ] 1.2 In the test copy, open `camera.html` in a background tab and confirm from Clair's log or a debugger that `ClairUI` receives that tab with the camera bit when capture starts and without it when the tab navigates away; if it doesn't, stop and update `design.md` (D7 and the risks) before going on
+- [ ] 1.2 In the test copy, open `camera.html` and `mic.html` in background tabs and confirm from Clair's log or a debugger that `ClairUI` receives each tab with its camera or microphone bit when capture starts, and without it both when the page stops its stream without navigating and when the tab navigates away; if it doesn't, stop and update `design.md` (D7 and the risks) before going on
 - [ ] 1.3 Add `TabIndicators.isRecording` (camera or microphone) with a unit test over every combination of bits
 
 ## 2. The dot
@@ -31,9 +31,10 @@
 ## 6. Checks against the window and Arc
 
 - [ ] 6.1 In `tests/probe/compare.sh`, replace the `toolbar-camera` state with states for a Today row recording, selected and not, with the speaker, a pinned row, a split row, a favorite's tile and a favorited split's tile, in a new `recording` group, and document it in `tests/probe/README.md`; verify `compare.sh --group recording` runs and put its pixel report in the pull request
-- [ ] 6.2 Run `tests/probe/resize-walk.sh --states sidebar,toolbar,split` with a recording tab open and verify it reports no fault
-- [ ] 6.3 Record the dot in the test copy with `tests/probe/record.sh` and compare its size, place, colours and pulse with `arc-reference/README.md`, in Light and Dark Mode; verify each is within 1 px and the period within one frame, and note the result in the pull request
-- [ ] 6.4 Run `scripts/engine/engine-key.sh` on the branch and on `main` and verify the key is the same
+- [ ] 6.2 Give `tests/probe/resize-walk.sh` a `--recording` option, documented in `tests/probe/README.md`: it passes `--camera` to `sidebar-state.sh`, opens `camera.html` in the launched copy, and fails a state whose tree lacks `clair.recordingDot` while the sidebar shows; verify `resize-walk.sh --recording --states shown` passes with the dot and fails with task 3.1's dot hidden by hand
+- [ ] 6.3 Run `tests/probe/resize-walk.sh --recording --states shown,widest,toolbar,split` and verify it reports no fault
+- [ ] 6.4 Record the dot in the test copy with `tests/probe/record.sh` and compare its size, place, colours and pulse with `arc-reference/README.md`, in Light and Dark Mode; verify each is within 1 px and the period within one frame, and note the result in the pull request
+- [ ] 6.5 Run `scripts/engine/engine-key.sh` on the branch and on `main` and verify the key is the same
 
 ## Workflow follow-up
 
