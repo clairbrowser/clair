@@ -72,7 +72,14 @@ final class FavoriteTileView: ElementView {
   private let badge = PeekBadgeView()
   private lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateFill(animated: true) }
   /// Where the press that may click or drag began, in the window.
-  private var pressStart: NSPoint?
+  private var pressStart: NSPoint? {
+    didSet { isPressed = pressStart != nil }
+  }
+  /// Whether a press draws the tile smaller, as a pressed row
+  /// (sidebar, "Pressing a row"; migrate-sidebar-to-appkit D8).
+  private(set) var isPressed = false {
+    didSet { if isPressed != oldValue { updateScale() } }
+  }
 
   init() {
     super.init(.button, identifier: "clair.favoriteTile")
@@ -211,10 +218,11 @@ final class FavoriteTileView: ElementView {
     }
   }
 
-  /// The fill in the tile's bounds, and the badge drawn at a row's
-  /// badge's three quarters.
+  /// The fill in the tile's bounds, the press's scale about its middle,
+  /// and the badge drawn at a row's badge's three quarters.
   override func layout() {
     super.layout()
+    updateScale()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.frame = bounds
@@ -223,6 +231,14 @@ final class FavoriteTileView: ElementView {
     if let layer = badge.layer {
       layer.sublayerTransform = layer.scaling(Self.badgeScale, about: NSPoint(x: size / 2, y: size / 2))
     }
+  }
+
+  /// Draws the tile smaller while pressed, about its middle: a transform of
+  /// its layer in its own bounds (adopt-idiomatic-appkit-window D6).
+  private func updateScale() {
+    guard let layer else { return }
+    layer.sublayerTransform = layer.scaling(
+      isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
   }
 
   /// Each page's share of a tile `bounds` wide, with a 1 pt line between

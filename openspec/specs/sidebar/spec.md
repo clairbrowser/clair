@@ -600,7 +600,7 @@ A Today tab's or pinned tab's row SHALL select its tab when the primary mouse bu
 - **THEN** the tab isn't selected
 
 ### Requirement: Pressing a row
-While the primary mouse button is down on a Today tab's row, a pinned tab's row or the "New Tab" row, the row SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc. It SHALL return to its size when the button is released or a drag of the row starts. A folder's row SHALL keep its size, and a press on one of a row's buttons SHALL NOT shrink the row. Only "New Tab" SHALL shrink when it's pressed: the divider and Clear above it SHALL keep their size.
+While the primary mouse button is down on a Today tab's row, a pinned tab's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc, until the button is released or a drag of it starts. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.
 
 #### Scenario: Pressing and releasing
 - **WHEN** the user presses the mouse button on a Today tab's row and releases it there
@@ -610,9 +610,13 @@ While the primary mouse button is down on a Today tab's row, a pinned tab's row 
 - **WHEN** the user presses the mouse button on "New Tab" and holds it
 - **THEN** the row shrinks the same way, the divider and Clear above it keep their size, and the command bar opens only on release
 
+#### Scenario: A favorite
+- **WHEN** the user presses the mouse button on a favorite's tile and releases it there
+- **THEN** the tile shrinks the same way while the button is down, returns to its size on release, and the favorite opens on release
+
 #### Scenario: Starting a drag
-- **WHEN** the user presses a row and drags it
-- **THEN** the row returns to its size as the drag starts
+- **WHEN** the user presses a row or a favorite's tile and drags it
+- **THEN** the row or tile returns to its size as the drag starts
 
 #### Scenario: A folder
 - **WHEN** the user presses the mouse button on a folder's row
