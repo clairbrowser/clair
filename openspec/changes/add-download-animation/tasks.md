@@ -26,4 +26,4 @@
 
 ## Workflow follow-up
 
-- After the implementation PR merges, one docs-only PR ticks the tasks its last checks verified, syncs the delta spec and archives the change with its `arc-reference/`.
+- Before the implementation PR opens, tick the tasks, sync the delta spec and archive the change with its `arc-reference/`, all in that PR.

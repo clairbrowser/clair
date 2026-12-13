@@ -54,7 +54,7 @@ Arguments: `$ARGUMENTS`
 
 4. **Fix it.** Make the smallest change that removes the cause, not one that hides the symptom where the report happened to notice it. If the report names other places with the same cause, fix those too. Add the test that would have caught it, at the cheapest level that can express it: a script's `*.test.sh`, a `ClairUI` unit test against the fakes, or a runtime test only when it needs a running browser. If no test can express it, say why in the pull request.
 
-   If `CLAUDE.md` says the fix needs an OpenSpec change (new behaviour, a breaking `ClairHost.h` or data-format change, an architecture or security change), write no code: draft the change with the `openspec-propose` skill, phrased as design with nothing taken from the report's wording, and the pull request carries the proposal. If the fix needs a decision that is the owner's (a breaking change, a behaviour users will notice, a trade-off the report left open), ask before building on a guess.
+   If `CLAUDE.md` says the fix needs an OpenSpec change (new behaviour, a breaking `ClairHost.h` or data-format change, an architecture or security change), draft the change with the `openspec-propose` skill before writing any code, phrased as design with nothing taken from the report's wording, then implement and archive it in the same pull request, as `CLAUDE.md` describes. If the fix needs a decision that is the owner's (a breaking change, a behaviour users will notice, a trade-off the report left open), ask before building on a guess.
 
    If another open finding turns out to share the cause and this change settles it, it is part of this fix.
 
