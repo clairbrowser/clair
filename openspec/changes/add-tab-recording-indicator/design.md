@@ -29,7 +29,9 @@ See `proposal.md` for why. What shapes the approach:
 
 A small `NSView` with an 8 × 8 pt `intrinsicContentSize`: its own layer is the white disc, and a 6 pt sublayer, centred, is the red core. The colours are fixed, white and sRGB (255, 27, 26) as measured, and don't follow the appearance. Setting sublayer frames in the view's own bounds is one of the layout rules' exceptions.
 
-It is an accessibility image whose label is the tooltip's text, with the identifier `clair.recordingDot`. It takes no clicks (`hitTest` returns nil for it), so the row, chip or tile under it does, and its tooltip comes from a tooltip rectangle its owner adds for it.
+It is an accessibility image whose label is the tooltip's text, with the identifier `clair.recordingDot`. It takes no clicks (`hitTest` returns nil for it), so the row, chip or tile under it does.
+
+*As built:* its tooltip is its own, not a tooltip rectangle its owner adds: AppKit's tooltips never show in Chromium's window, so Clair draws its own through `TooltipCenter`, which gives the tooltip to the innermost hovered view. The dot keeps a `HoverTracker`, which tracks the pointer whatever `hitTest` says, and reports to `TooltipCenter`, so its tooltip shows over its row's.
 
 *Alternative:* a template image or an SF Symbol. Rejected: the ring must stay still while the core fades, which needs two layers anyway.
 
@@ -52,6 +54,8 @@ With Reduce Motion on (`NSWorkspace`'s setting, injected as elsewhere so tests c
 The new numbers go in `Metrics.Row`: the dot's 8 pt size and the 6 pt from it to the favicon.
 
 `SplitCell`'s chips do the same inside each chip, with the dot 5 pt into the chip and the favicon 6 pt after it, as measured in Arc. The dot resists compression at `.control`, as the favicon does, so the title is what truncates.
+
+*As built:* a chip's dot lies in the row's box over the chip, anchored to it, as the chip's × does, so VoiceOver reads it among the row's elements, before its chip; the chip moves its icon in by its stack's leading inset, which it sets in `updateConstraints()`, where a stack view's insets change. And since the speaker's slide lays the row out inside its animation group, the speaker's change lays the row out first, so a dot that comes with the sound takes its place at once.
 
 ### D5. A tile overlays the dot
 
