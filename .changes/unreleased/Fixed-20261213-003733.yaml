@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The Space switcher at the bottom of the sidebar now follows the sidebar''s width, as in Arc: with many Spaces in a narrow sidebar, other Spaces show as small dots beside the current one.'
+time: 2026-12-13T00:37:33.450739-05:00

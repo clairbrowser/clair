@@ -8,9 +8,11 @@ import ClairHost
 /// The sidebar's footer, as in Arc: a band at the bottom of the sidebar, with
 /// the downloads button leading, where Arc has its library button, the plus
 /// menu trailing and the Space switcher between them, in one row
-/// (adopt-idiomatic-appkit-window D6). The switcher's items narrow so that
-/// nine Spaces fit in the narrowest sidebar; more than fit at their narrowest
-/// push the plus button out past the sidebar's edge. The
+/// (adopt-idiomatic-appkit-window D6). The switcher has Arc's room, from
+/// 1 pt after the downloads button up to the plus, and its items narrow so
+/// that nine Spaces fit in the narrowest sidebar, the plus moving a few
+/// points towards the edge; more than fit at their narrowest push it out past
+/// the sidebar's edge. The
 /// line above the footer shows while the list scrolls, unless the update
 /// banner, which has its own, shows.
 ///
@@ -77,13 +79,14 @@ final class SidebarFooterView: NSView {
     }
     row.orientation = .horizontal
     row.alignment = .centerY
-    row.spacing = Metrics.Footer.switcherGap
     row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.Footer.inset, bottom: 0, right: Metrics.Footer.inset)
     // The buttons keep their places while the New Space form hides them.
     row.detachesHiddenViews = false
     row.addView(downloadsSlot, in: .leading)
     row.addView(switcher, in: .center)
     row.addView(plus, in: .trailing)
+    row.setCustomSpacing(Metrics.Footer.switcherLeadingGap, after: downloadsSlot)
+    row.setCustomSpacing(Metrics.Footer.switcherTrailingGap, after: switcher)
     addSubview(constrained: row)
     // A strip too long for the sidebar, even at its narrowest items, makes
     // the row longer than the footer, which pushes the plus button out past
