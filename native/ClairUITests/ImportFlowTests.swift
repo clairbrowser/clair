@@ -195,6 +195,30 @@ struct ImportFlowTests {
     #expect(flow.extensionRows.map(\.isTicked) == [false])
   }
 
+  @Test func anExtensionKeepsItsUntickWhileItsProfileIsUnticked() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    // Arc's "Your Arc" gets uBlock Origin, so the step still shows without "Work".
+    let securePreferences = fixture.applicationSupport.appending(path: "Arc/User Data/Default/Secure Preferences")
+    let settings = #"{"extensions":{"settings":{"cjpalhdlnbpafiamejdnhcphjbkeiagm":"#
+      + #"{"location":1,"from_webstore":true,"manifest":{"name":"uBlock Origin","manifest_version":3}}}}}"#
+    try Data(settings.utf8).write(to: securePreferences)
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.extensionInfo.name) == ["uBlock Origin", "Dark Reader"])
+    flow.setTicked(false, extensionAt: 1)
+    flow.back()
+    flow.setTicked(false, profileAt: 1)
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.extensionInfo.name) == ["uBlock Origin"])
+    flow.back()
+    flow.setTicked(true, profileAt: 1)
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.isTicked) == [true, false])
+  }
+
   @Test func untickingTheProfileWithExtensionsSkipsTheStep() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }

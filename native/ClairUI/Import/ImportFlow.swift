@@ -181,6 +181,9 @@ final class ImportFlow {
   var selectedIndex = 0
   private(set) var rows: [Row] = []
   private(set) var extensionRows: [ExtensionRow] = []
+  /// The user's ticks, by extension ID, for this source's details: kept while
+  /// an extension leaves the step because its profile was unticked.
+  private var extensionChoices: [String: Bool] = [:]
   /// The chosen Safari export, once it checked out.
   private(set) var safariExport: SafariExport?
   /// Why the chosen Safari file was refused.
@@ -238,6 +241,7 @@ final class ImportFlow {
     extensionsByProfile = Dictionary(
       uniqueKeysWithValues: sourceProfiles.map { ($0.key, source.storeExtensions(profileKeys: [$0.key])) })
     extensionRows = []
+    extensionChoices = [:]
     safariExport = nil
     safariError = nil
     step = .details
@@ -262,6 +266,7 @@ final class ImportFlow {
   func setTicked(_ ticked: Bool, extensionAt index: Int) {
     guard extensionRows.indices.contains(index) else { return }
     extensionRows[index].isTicked = ticked
+    extensionChoices[extensionRows[index].extensionInfo.id] = ticked
   }
 
   private var tickedKeys: [String] { rows.filter(\.isTicked).map(\.profile.key) }
@@ -318,9 +323,9 @@ final class ImportFlow {
   }
 
   private func showExtensions() {
-    // Each starts ticked; one the user already unticked, before going Back, stays so.
-    let shown = Dictionary(extensionRows.map { ($0.extensionInfo.id, $0.isTicked) }, uniquingKeysWith: { $1 })
-    extensionRows = offeredExtensions.map { ExtensionRow(extensionInfo: $0, isTicked: shown[$0.id] ?? true) }
+    // Each starts ticked; one the user already unticked stays so, even if it
+    // left the step for a while because its profile was unticked.
+    extensionRows = offeredExtensions.map { ExtensionRow(extensionInfo: $0, isTicked: extensionChoices[$0.id] ?? true) }
     step = .extensions
   }
 
