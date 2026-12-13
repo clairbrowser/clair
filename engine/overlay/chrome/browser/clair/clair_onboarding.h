@@ -22,7 +22,15 @@ namespace clair {
 // cleared by Get Started (-[ClairHost finishOnboarding]).
 inline constexpr char kOnboardingUnfinishedPref[] = "clair.onboarding_unfinished";
 
-// Registers the preference. clair::RegisterLocalStatePrefs calls it.
+// import-into-first-run-profile design D1: whether the profile and Space
+// Chromium's first run made are still unclaimed, so an import in onboarding
+// may make them its own. A Local State boolean, false by default, set with
+// kOnboardingUnfinishedPref on the first run, and cleared once an import
+// uses the default profile or onboarding is finished.
+inline constexpr char kFirstRunProfileUnclaimedPref[] =
+    "clair.first_run_profile_unclaimed";
+
+// Registers the preferences. clair::RegisterLocalStatePrefs calls it.
 void RegisterOnboardingPrefs(PrefRegistrySimple* registry);
 
 // clair::StartNativeLayer, once ClairUI has started: on Chromium's first run,
@@ -32,6 +40,12 @@ void StartOnboarding();
 
 // Whether onboarding is unfinished, as Local State says.
 bool IsOnboardingUnfinished();
+
+// import-into-first-run-profile D1: the import, about to use the default
+// profile. Returns whether onboarding is unfinished and the first run's
+// profile and Space were still unclaimed, in which case they're the import's
+// to take over, and marks them claimed either way, so it returns true once.
+bool ClaimFirstRunProfile();
 
 // D2: StartupBrowserCreator::LaunchBrowser, about to open a launch's
 // browser window. While onboarding is unfinished, keeps the launch to run

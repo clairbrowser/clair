@@ -124,7 +124,7 @@ While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> t
 - **THEN** the default button reads Continue, or Import when Chrome's profiles have no store extensions
 
 ### Requirement: Where profiles go
-Each ticked source profile SHALL import into the Clair profile of the same name (for Dia, the name of its first Dia profile), which the import SHALL create when Clair has none, so a repeat import reaches the profile an earlier one created. Safari's export SHALL import into Clair's profile when Clair has only one, and otherwise into the profile named "Safari". A profile the import creates and leaves with no Space SHALL get one Space named after it.
+Each ticked source profile SHALL import into the Clair profile of the same name (for Dia, the name of its first Dia profile), which the import SHALL create when Clair has none (in onboarding, see `onboarding`), so a repeat import reaches the profile an earlier one created. Safari's export SHALL import into Clair's profile when Clair has only one, and otherwise into the profile named "Safari". A profile the import creates and leaves with no Space SHALL get one Space named after it.
 
 #### Scenario: New profile
 - **WHEN** Clair has no profile "Work" and the user imports Arc's "Work"

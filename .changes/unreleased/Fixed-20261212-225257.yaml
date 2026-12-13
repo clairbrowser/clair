@@ -1,0 +1,3 @@
+kind: Fixed
+body: Importing from another browser during onboarding no longer leaves an empty Home Space and an extra profile beside the ones you imported.
+time: 2026-12-12T22:52:57.256708-05:00
