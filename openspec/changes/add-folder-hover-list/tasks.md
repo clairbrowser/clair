@@ -25,4 +25,4 @@
 
 ## Workflow follow-up
 
-- After the implementation PR merges, one docs-only PR ticks the tasks its last checks verified, syncs the delta specs and archives the change with its `dia-reference/`.
+- Before the implementation PR opens, tick the tasks, sync the delta specs and archive the change with its `dia-reference/`, all in that PR.

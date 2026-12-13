@@ -38,4 +38,4 @@
 
 ## Workflow follow-up
 
-- After the implementation pull request merges, one docs-only pull request ticks the remaining tasks, syncs the delta specs and archives the change.
+- Before the implementation pull request opens, tick the tasks, sync the delta specs and archive the change, all in that pull request.

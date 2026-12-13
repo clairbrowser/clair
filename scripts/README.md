@@ -13,7 +13,7 @@ Then, inside either folder:
 
 - Put the script in a group's folder when it belongs with the scripts there. Leave it at the top level when it doesn't: a folder for one script helps nobody.
 - Its test, `<name>.test.sh`, sits beside it.
-- A helper that only one Claude skill uses lives in that skill's folder, as [`.claude/skills/clair-review/review.sh`](../.claude/skills/clair-review/review.sh) does.
+- A helper that only one Claude skill uses lives in that skill's folder.
 - A script in `.github/scripts/` may call one here. A script here never calls one in `.github/scripts/`.
 - Add the script to its folder's `README.md`.
 
