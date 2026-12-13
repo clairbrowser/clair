@@ -590,3 +590,14 @@ A split's name SHALL last through pinning, unpinning, Pin to Favorites, Move to 
 #### Scenario: Separating
 - **WHEN** the user chooses Separate Tabs on the split named "Reading" and makes a split of the same two tabs again
 - **THEN** the new split has no name
+
+### Requirement: Recording dot on a split
+A split's row SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) in the chip of each page that uses the camera or the microphone, as in Arc: at the chip's leading end, with its favicon and title 6 points after the dot, placed at once without sliding. A favorited split's tile SHALL show no dot, as in Arc.
+
+#### Scenario: One pane in a call
+- **WHEN** the trailing page of a split in Today uses the camera and the leading page doesn't
+- **THEN** the row's trailing chip shows the dot left of its favicon, and the leading chip shows none
+
+#### Scenario: A favorited split
+- **WHEN** the leading page of a favorited split uses the microphone
+- **THEN** its tile shows no dot
