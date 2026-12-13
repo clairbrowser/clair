@@ -195,6 +195,11 @@ final class PeekTests: NativeWindowTestCase {
     inPeek.close()
     let inPeekAgain = try await browser.session(endingWith: "?next")
     defer { inPeekAgain.close() }
+    // The other tab's page has the same title as the one the link opens:
+    // retitle it, so only the new tab's row can pass below the parent's.
+    _ = try await other.evaluate("document.title = 'Clair other page'; 1")
+    let retitled = await browser.waitForTabs { $0.contains("Clair other page") }
+    try require(retitled, "The other tab's new title didn't reach the sidebar")
     try await inPeekAgain.shiftClick("out")
     let opened = await browser.waitForTabs { $0.count == rows + 1 }
     XCTAssertTrue(opened, "Shift+click inside the Peek opened no tab")
