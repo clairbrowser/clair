@@ -68,10 +68,12 @@ struct TabList {
     var pressKind: TabListPress.RowKind {
       switch self {
       case .pinned(.pin(let pin, _)): .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin))
+      case .pinned(.split(let split, _)) where split.name?.isEmpty == false: .namedSplit
       case .pinned(.split): .pinnedSplit
       case .pinned(.folder(let folder)): .folder(showsClose: PinsLogic.hasOpenTabs(folder))
       case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? Metrics.Divider.height : 0)
-      case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: .todaySplit
+      case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
+        tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit
       case .tab(let tab): .todayTab(showsSpeaker: tab.isAudible || tab.isMuted)
       }
     }

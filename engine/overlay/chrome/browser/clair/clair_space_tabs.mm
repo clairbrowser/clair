@@ -1235,18 +1235,15 @@ void ClairSpaceTabs::KeepSplitName(tabs::TabInterface* tab,
     return;
   }
   tag->split_name = name;
-  // Its snapshot and its session tags, with its list or its pin's.
+  // Its snapshot and its session tags, with its list, or for a bound tab, as
+  // a pinned tab's or favorite's page in a Today split, its own.
   if (IsListed(tab)) {
     SplitChanged(tab);
   }
-}
-
-void ClairSpaceTabs::MoveSplitName(tabs::TabInterface* from,
-                                   tabs::TabInterface* to) {
-  SpaceTag* tag = from ? GetTag(from->GetContents()) : nullptr;
-  const std::string name = tag ? tag->split_name : std::string();
-  KeepSplitName(to, name);
-  KeepSplitName(from, std::string());
+  if (!PinOf(tab).empty()) {
+    changed_bound_.insert(tab->GetHandle());
+    PostFlush();
+  }
 }
 
 bool ClairSpaceTabs::IsAtPinnedURL(const tabs::TabInterface* tab) const {
@@ -2322,6 +2319,7 @@ void ClairSpaceTabs::OnTabStripModelChanged(
         new_tag->rank = old_tag->rank;
         new_tag->pin = old_tag->pin;
         new_tag->name = old_tag->name;
+        new_tag->split_name = old_tag->split_name;
       }
       ListChanged(SpaceOf(replace->tab));
       BoundChanged(replace->tab);
@@ -2730,14 +2728,20 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               tabs::TabHandle lead;
               tabs::TabHandle trail;
               double ratio;
+              // add-split-view, "Naming a split".
+              std::string name;
             };
             std::vector<SplitPanes> splits;
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* partner = ClairSplits::PartnerOf(handle.Get());
               if (partner && ClairSplits::IsLeading(handle.Get()) &&
                   std::ranges::find(rows, partner->GetHandle()) != rows.end()) {
-                splits.push_back({handle, partner->GetHandle(),
-                                  ClairSplits::RatioOf(handle.Get())});
+                ClairSpaceTabs* lists =
+                    ClairSpaceTabs::ForWebContents(handle.Get()->GetContents());
+                splits.push_back(
+                    {handle, partner->GetHandle(),
+                     ClairSplits::RatioOf(handle.Get()),
+                     lists ? lists->SplitNameOf(handle.Get()) : std::string()});
               }
             }
             // Each row's reopened tab. The profile is loaded, so each member
@@ -2834,6 +2838,14 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 window->splits()->Make(lead_tab, trail_tab,
                                        /*other_leading=*/false, split.ratio,
                                        /*focus=*/nullptr);
+                // A pinned split's name stays its record's; a Today split's
+                // goes to the reopened panes.
+                ClairSpaceTabs* lists =
+                    ClairSpaceTabs::ForWebContents(lead_tab->GetContents());
+                if (lists && lists->SplitNameOf(lead_tab) != split.name) {
+                  lists->KeepSplitName(lead_tab, split.name);
+                  lists->KeepSplitName(trail_tab, split.name);
+                }
               }
             }
           },

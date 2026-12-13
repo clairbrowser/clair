@@ -176,10 +176,9 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // Names `tab`'s split, or clears its name with an empty one.
   void SetSplitName(tabs::TabInterface* tab, const std::string& name);
   // Gives `tab` `name` as its split's, as a pinned split becomes a Today
-  // split; an empty name, as it leaves a split, clears it.
+  // split or a pane takes another's place; an empty name, as it leaves a
+  // split, clears it.
   void KeepSplitName(tabs::TabInterface* tab, const std::string& name);
-  // `to` takes `from`'s place in its split, with its split's name.
-  void MoveSplitName(tabs::TabInterface* from, tabs::TabInterface* to);
   // D5: makes the Today row `tab` a pin at `index` in `container`, keeping
   // its page, its Peek and its name. Returns the pin's ID, or empty.
   std::string PinTab(tabs::TabInterface* tab,

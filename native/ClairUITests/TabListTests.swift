@@ -298,6 +298,16 @@ struct TabListPressTests {
     #expect(effect(.todaySplit, x: 114 - 1.5 - 10) == TabListPress.Effect())
   }
 
+  /// split-view spec, "The named split's row": one row, its button at its
+  /// trailing end, selected and dragged from anywhere else.
+  @Test func aNamedSplitIsOneRow() {
+    let selects = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
+    for x: CGFloat in [20, 105, 140, 228 - 8 - 5 - 27] {
+      #expect(effect(.namedSplit, x: x) == selects)
+    }
+    #expect(effect(.namedSplit, x: 228 - 8 - 5 - 10) == TabListPress.Effect())
+  }
+
   @Test func aFolderNeitherShrinksNorSelectsButDrags() {
     #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true))
     // Close This Folder takes its press; without it, the row's end drags.
