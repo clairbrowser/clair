@@ -35,6 +35,9 @@ extension Metrics {
     static let glowBlur: CGFloat = 14
     static let glowOpacity: CGFloat = 0.4
     static let glowMargin: CGFloat = 18
+    /// How long after the flight's end its view leaves the window, should
+    /// its animations' completion not come first.
+    static let endMargin: TimeInterval = 0.1
     /// How many steps the path's keyframes take, about one a frame.
     static let steps = 60
     /// The downloads button's catch: how far its glyph dips, how fast, how

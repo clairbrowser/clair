@@ -145,6 +145,10 @@ struct DownloadFlightWindowTests {
       pending = []
       for entry in due { entry.resume.resume() }
     }
+    /// A wait the test left is resumed as it ends, rather than leaked.
+    deinit {
+      for entry in pending { entry.resume.resume() }
+    }
   }
   let clock = Clock()
   var flights: DownloadFlightController { controller.downloadFlights }
@@ -209,19 +213,34 @@ struct DownloadFlightWindowTests {
     expectSoundLayout(of: root, sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)])
   }
 
-  /// Out of the window once its animation's completion runs.
+  /// Out of the window once the flight has ended: its animations'
+  /// completion, or failing that the controller's wait, whichever comes
+  /// first, ends it once.
   @Test func theGlyphLeavesAsItLands() async throws {
     point(at: NSPoint(x: 600, y: 500))
     let view = try #require(flights.fly())
-    var finished = false
-    view.onFinish = { finished = true }
-    let deadline = Date.now + M.duration + 2
-    while view.superview != nil, Date.now < deadline {
-      try await Task.sleep(for: .milliseconds(50))
-    }
+    var finishes = 0
+    view.onFinish = { finishes += 1 }
+    await turns()
+    #expect(clock.delays.contains(.seconds(M.duration + M.endMargin)))
+    clock.run()
+    await turns()
     #expect(view.superview == nil)
-    #expect(finished)
     #expect(overlays.downloadFlights.isEmpty)
+    view.finish()
+    #expect(finishes <= 1)
+  }
+
+  /// Ending a flight takes its view out and says so, once.
+  @Test func aFlightEndsOnce() throws {
+    point(at: NSPoint(x: 600, y: 500))
+    let view = try #require(flights.fly())
+    var finishes = 0
+    view.onFinish = { finishes += 1 }
+    view.finish()
+    view.finish()
+    #expect(view.superview == nil)
+    #expect(finishes == 1)
   }
 
   /// Its first keyframe is just above the pointer, in the overlays' flipped
@@ -245,7 +264,8 @@ struct DownloadFlightWindowTests {
 
   // MARK: The controller (2.5)
 
-  /// One download, one flight and a wait for the catch, as the glyph lands.
+  /// One download, one flight, and waits for the catch, as the glyph lands,
+  /// and for the flight's end.
   /// An off-screen window's animations end at once, so the flights are
   /// counted as they start.
   @Test func oneDownloadFliesOnceAndIsCaught() async {
@@ -253,7 +273,8 @@ struct DownloadFlightWindowTests {
     browser.startDownload("a")
     #expect(overlays.downloadFlights.count == 1)
     await turns()
-    #expect(clock.delays == [.seconds(M.duration - M.catchLead)])
+    #expect(Set(clock.delays) == [.seconds(M.duration - M.catchLead), .seconds(M.duration + M.endMargin)])
+    #expect(clock.pending.count == 2)
     clock.run()
   }
 
@@ -264,7 +285,7 @@ struct DownloadFlightWindowTests {
     browser.startDownload("b")
     #expect(overlays.downloadFlights.count == 2)
     await turns()
-    #expect(clock.pending.count == 2)
+    #expect(clock.delays.filter { $0 == .seconds(M.duration - M.catchLead) }.count == 2)
     clock.run()
   }
 
@@ -297,7 +318,8 @@ struct DownloadFlightWindowTests {
     browser.startDownload("a")
     #expect(overlays.downloadFlights.count == 1)
     await turns()
-    #expect(clock.pending.isEmpty)
+    #expect(clock.delays == [.seconds(M.duration + M.endMargin)])
+    clock.run()
     controller.model.sidebar.isRevealed = true
     settle()
     #expect(controller.downloadFlightLanding.isOnButton)

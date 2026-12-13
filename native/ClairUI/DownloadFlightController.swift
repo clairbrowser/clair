@@ -27,8 +27,9 @@ final class DownloadFlightController {
   /// Whether the window shows: visible, and not in the Dock (D7). A window
   /// that isn't key still flies.
   var windowShows: (NSWindow) -> Bool = { $0.isVisible && !$0.isMiniaturized }
-  /// Waits until the glyph lands, for the catch; tests replace it so they
-  /// don't depend on the clock.
+  /// Waits until the glyph lands, for the catch, and until the flight has
+  /// ended, for its view to leave; tests replace it so they don't depend on
+  /// the clock.
   var wait: (Duration) async -> Void = { duration in
     try? await Task.sleep(for: duration)
   }
@@ -54,10 +55,16 @@ final class DownloadFlightController {
     let view = DownloadFlightView()
     overlays.addDownloadFlight(view)
     view.fly(flight)
+    let wait = wait
+    // Out of the window as the flight ends, should its animations'
+    // completion not come, as in a window that isn't drawn.
+    Task { [weak view] in
+      await wait(.seconds(M.duration + M.endMargin))
+      view?.finish()
+    }
     if landing.isOnButton {
       // As the glyph fades into the button, so the glyph is moving as it
       // goes.
-      let wait = wait
       Task { [catchLanding] in
         await wait(.seconds(max(0, M.duration - M.catchLead)))
         catchLanding()

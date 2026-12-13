@@ -129,8 +129,10 @@ final class DownloadFlightView: NSView {
     return CATransform3DConcat(transform, CATransform3DMakeTranslation(point.x, point.y, 0))
   }
 
-  /// The flight has ended: out of the window.
-  private func finish() {
+  /// The flight has ended: out of the window, once, whichever of its
+  /// animations' completion and its controller's wait comes first.
+  func finish() {
+    guard superview != nil else { return }
     removeFromSuperview()
     onFinish?()
     onFinish = nil

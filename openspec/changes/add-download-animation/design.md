@@ -63,7 +63,7 @@ It is sent directly, not through the batched `Flush`, and before the snapshot th
 - `WindowOverlaysView` is above the page and the sidebar and pinned to the window's edges, so the flight crosses both, and is clipped at the window's edge for a pointer outside it with no code for that case.
 - The view takes no clicks (`hitTest` returns nil), isn't an accessibility element, and is pinned at the overlays' top-left corner at its fixed size, which a view without a place would leave ambiguous: its place on the path is its layer's animated transform. AppKit gives the flipped overlays' layer the view's own geometry, with the view's layer anchored at its top-left corner, so the transform turns and scales about the glyph's centre and then moves it to the path's point.
 - `BrowserWindowController.downloadDidStart(_:)` asks a small `DownloadFlightController` to fly. It is a callback for an event, so it needs no `ModelEffect` and no model state.
-- Several flights are several views; each removes itself.
+- Several flights are several views; each removes itself as its animations end. Core Animation doesn't run that completion in a window that isn't drawn, as CI's tests showed, so the controller also takes the view out 0.1 s after the flight's time is up (`endMargin`), through the same injected wait as the catch; whichever comes first ends it, once.
 - **Alternative: a transparent child window covering the pointer and the button**, so the glyph shows outside the window. More code and edge cases (another display, full screen) for a case Arc doesn't draw either. Rejected by the owner.
 - **Alternative: animate the downloads button's own glyph.** It can't leave the sidebar. Rejected.
 
