@@ -21,7 +21,7 @@ How do translations get from Crowdin into the catalog, and who decides when a la
 * A language ships when the owner chooses, after the checks `docs/native-window.md` asks for: the doubled-strings pass and a look under `launch-clair.sh --language`.
 * Shipping a language is a user-facing change with its own Changie fragment.
 * Translators can work in every language before it ships.
-* Translations reach `main` through a pull request that passes the merge gate and CodeRabbit's review, like any other change.
+* Translations reach `main` through a pull request that passes the merge gate and is approved, like any other change.
 * Nobody copies files by hand for routine updates.
 * The setup lives in version control, and secrets stay out of it.
 * A gap in a translation stays visible in the catalog and shows English, never a copy of the English marked as translated.

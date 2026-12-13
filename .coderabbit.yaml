@@ -1,4 +1,5 @@
-inheritance: true
+version: 2
+inheritance: false
 
 reviews:
   high_level_summary: false
@@ -6,8 +7,18 @@ reviews:
   review_status: false
   changed_files_summary: false
   review_details: false
+  review_info: false
   poem: false
   sequence_diagrams: false
+  auto_review:
+    enabled: false
+    auto_incremental_review: false
+    auto_pause_after_reviewed_commits: 0
+    labels:
+      - "ai-review"
+  auto_approvals:
+    enabled: true
+    allow_author_approval: true
 
 issue_enrichment:
   auto_enrich:
