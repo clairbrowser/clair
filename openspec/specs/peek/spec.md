@@ -80,7 +80,7 @@ While a Peek shows, the URL field, back, forward, reload and stop, Copy URL, fin
 - **THEN** the Peek goes back to its first page, and the parent page doesn't change
 
 ### Requirement: Links inside a Peek
-A link followed with a plain click inside a Peek SHALL navigate the Peek. A link Shift+clicked inside a Peek SHALL open as a normal new tab at the top of the tab list. Other ways of opening a link in a new tab SHALL open as from any page.
+A link followed with a plain click inside a Peek SHALL navigate the Peek. A link Shift+clicked inside a Peek SHALL open as a normal new active tab, directly below the Peek's parent tab, as a link opened in a new foreground tab from that tab (`sidebar`'s "Links opened in a new foreground tab"). Other ways of opening a link in a new tab SHALL open as from any page.
 
 #### Scenario: Plain click
 - **WHEN** the user clicks a link inside a Peek
@@ -88,7 +88,7 @@ A link followed with a plain click inside a Peek SHALL navigate the Peek. A link
 
 #### Scenario: Shift+click inside a Peek
 - **WHEN** the user Shift+clicks a link inside a Peek
-- **THEN** the link opens in a new active tab at the top of the tab list, and the Peek stays open on its tab
+- **THEN** the link opens in a new active tab directly below the Peek's parent tab, and the Peek stays open on its tab
 
 ### Requirement: Closing a Peek
 Clicking the Close button, pressing Cmd+W, clicking the parent page outside the card, or pressing Esc when the page doesn't use it SHALL close the Peek and show its parent tab's page as it was. Cmd+W SHALL close only the Peek, not the parent tab.

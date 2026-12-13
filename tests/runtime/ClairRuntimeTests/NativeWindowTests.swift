@@ -983,6 +983,49 @@ final class TabListTests: NativeWindowTestCase {
     try await expectTabs(["root", "A", "A1", "B", "C"] + others, in: browser, "Another link from root")
   }
 
+  /// sidebar, "Links opened in a new foreground tab": a link that opens a
+  /// new active tab, as a `target="_blank"` one does, opens directly below
+  /// the tab it was clicked in, before the tabs opened from that one in the
+  /// background, and counts as one of them for its next links.
+  func testLinksOpenedInTheForegroundFollowTheirTab() async throws {
+    let browser = try await startBrowser()
+    var tabs: [DevToolsSession] = []
+    for index in 1...2 {
+      tabs.append(try await browser.open(url("index.html?\(index)")))
+    }
+    let root = try await browser.open(url("links.html"))
+    defer {
+      tabs.forEach { $0.close() }
+      root.close()
+    }
+    browser.ui.activate()
+    let listed = await browser.waitForTabs { $0.first == "root" && $0.count >= 3 }
+    try require(listed, "The page of links isn't first: \(browser.tabTitles)")
+    try await select("root", root, in: browser)
+    let others = Array(browser.tabTitles.dropFirst())
+
+    try await root.click("link-A", modifiers: 4)
+    try await expectTabs(["root", "A"] + others, in: browser, "A link from root in the background")
+
+    // A plain click on a target="_blank" link: the new tab is active, right
+    // below root rather than at the top.
+    try await root.click("blank-B")
+    try await expectTabs(["root", "B", "A"] + others, in: browser, "A link from root in a new tab")
+    let b = try await browser.session(endingWith: "?B")
+    defer { b.close() }
+    let active = await Harness.wait(for: 15) { try await browser.visibility(of: b) == "visible" }
+    XCTAssertTrue(active, "The link's new tab isn't active")
+
+    // From that tab, its own goes right below it.
+    try await b.click("blank-1")
+    try await expectTabs(["root", "B", "B1", "A"] + others, in: browser, "A link from B in a new tab")
+
+    // Root's next link in the background follows all of them.
+    try await select("root", root, in: browser)
+    try await root.click("link-C", modifiers: 4)
+    try await expectTabs(["root", "B", "B1", "A", "C"] + others, in: browser, "Another link from root")
+  }
+
   /// Clicks the row titled `title` and waits for its page to show.
   private func select(_ title: String, _ page: DevToolsSession, in browser: Browser) async throws {
     let listed = await browser.waitForTabs { $0.contains(title) }

@@ -185,7 +185,7 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertEqual(clicksAfter, clicks, "The click beside the Peek reached the parent page")
 
     // Inside a Peek, a plain click navigates it and Shift+click opens a tab
-    // at the top.
+    // right below the Peek's parent, which is first.
     try await openPeek("plain", in: links, browser: browser, suffix: "?plain")
     let inPeek = try await browser.session(endingWith: "?plain")
     try await inPeek.click("next")
@@ -198,7 +198,8 @@ final class PeekTests: NativeWindowTestCase {
     try await inPeekAgain.shiftClick("out")
     let opened = await browser.waitForTabs { $0.count == rows + 1 }
     XCTAssertTrue(opened, "Shift+click inside the Peek opened no tab")
-    XCTAssertEqual(browser.tabTitles.first, "Clair runtime test page", "The tab from the Peek isn't first")
+    let below = await browser.waitForTabs { Array($0.prefix(2)) == [Self.links, "Clair runtime test page"] }
+    XCTAssertTrue(below, "The tab from the Peek isn't right below the Peek's parent: \(browser.tabTitles)")
     let peekStays = try await browser.target(endingWith: "?next") != nil
     XCTAssertTrue(peekStays, "Opening a tab from the Peek closed it")
 

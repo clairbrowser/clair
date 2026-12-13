@@ -340,7 +340,8 @@ content::WebContents* ClairPeeks::OpenURL(
   nav_params.source_contents = source;
 
   if (ParentOf(source_tab)) {
-    // From a Peek: a new active tab at the top of the list.
+    // From a Peek: a new active tab, which follows the Peek's parent in the
+    // list as any link opened in a new tab follows its tab (ClairSpaceTabs).
     nav_params.disposition = WindowOpenDisposition::kNewForegroundTab;
     nav_params.tabstrip_add_types = AddTabTypes::ADD_NONE;
     nav_params.window_action = NavigateParams::WindowAction::kShowWindow;
