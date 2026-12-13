@@ -15,10 +15,9 @@ When work needs a change, following OpenSpec's own guidance:
 - **A change is required for:** new features or behavior; breaking changes (the `ClairHost.h` contract, data formats, identifiers); architecture changes or new patterns; performance work that changes behavior; security changes; anything that takes several steps or touches several systems, such as `ClairUI` and the engine.
 - **No change is needed for:** bug fixes that restore specified behavior; typos, formatting and comments; non-breaking dependency updates; configuration and environment changes; tests for existing behavior; documentation fixes. Such work may still correct a spec directly where it was wrong.
 
-- A change is proposed, implemented and archived in one worktree, on one branch, in one pull request, unless the author says otherwise for that change. The pull request holds the change's artifacts, the code, the ticked tasks, the delta specs synced into `openspec/specs/`, and the change moved to `openspec/changes/archive/`. A change that needs several pull requests (phases, or an engine patch before its `ClairUI` work) is archived in its last one.
-- Read the relevant change's proposal, design and specs before implementing anything.
-- Mark a task `- [x]` once its work is done and whatever can check it locally has passed. A task whose verification is CI or the merge queue is ticked in the pull request without waiting for them: if they fail, push the fix, and the pull request can't merge until they pass. Only a task that can't be verified until after the merge stays unticked, with a note of what it waits for and who checks it.
-- If implementation contradicts the specs or design, update those artifacts rather than drifting from them silently.
+- A change is proposed, implemented and archived in one pull request, unless the author says otherwise for that change: its artifacts, the code, the ticked tasks, the delta specs synced into `openspec/specs/`, and the change moved to `openspec/changes/archive/`. Open the pull request once all of that is in it, since CodeRabbit reviews only what it holds then, and title it for what the implementation does (`feat(native): …`).
+- Read the change's proposal, design and specs before implementing anything. If implementation contradicts them, update them rather than drifting silently, archived or not.
+- Mark a task `- [x]` once its work is done and its local checks pass. Don't wait for CI or the merge queue to tick one: the pull request can't merge until they pass. A task that can only be verified after the merge stays unticked, with a note of what it waits for.
 
 ## Building: engine and app
 
@@ -72,7 +71,6 @@ The window is idiomatic AppKit (`adopt-idiomatic-appkit-window`, [ADR 005](docs/
 - Merge with `gh pr merge <number> --squash`. It adds the PR to `main`'s merge queue once its checks pass. The queue runs the merge gate and the quality checks on the commit that will land, then merges it. A merge group that fails removes the PR from the queue: fix it and queue it again. Afterwards, remove the worktree, then switch the main checkout to `main` and pull; if it has local changes, stop and ask the author rather than switching.
 - Before queueing a PR that changes the engine key, fetch `main` and check whether it has changed an engine input since the branch was cut (`git diff --name-only HEAD...origin/main`, against the inputs `scripts/engine/engine-key.sh` hashes). If it has, merge `main` into the branch and build that engine first: the queue checks the key of the merged result, not the branch's. A branch can't be pushed to while its PR is in the queue.
 - Every push to a PR that changes the engine key restarts the patch check, about 20 minutes, unless that key's engine is published. Build the engine first and push docs afterwards.
-- Open an OpenSpec change's PR only once its proposal, implementation and archive are all in it: CodeRabbit reviews only what the PR holds when it opens. Title it for what the implementation does (`feat(native): …`), not `docs(openspec): …`. When a later fix changes the behavior, correct the archived artifacts and the synced specs in the same push.
 
 ## Identifiers: never change these
 
