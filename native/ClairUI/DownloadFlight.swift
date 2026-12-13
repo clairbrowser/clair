@@ -32,9 +32,9 @@ extension Metrics {
     static let startOffset = CGSize(width: 17, height: 40)
     /// The glow around the glyph: its blur, and the room the view leaves for
     /// it on each side.
-    static let glowBlur: CGFloat = 10
-    static let glowOpacity: CGFloat = 0.5
-    static let glowMargin: CGFloat = 14
+    static let glowBlur: CGFloat = 14
+    static let glowOpacity: CGFloat = 0.4
+    static let glowMargin: CGFloat = 18
     /// How many steps the path's keyframes take, about one a frame.
     static let steps = 60
     /// The downloads button's catch: how far its glyph dips, how fast, how
