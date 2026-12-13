@@ -238,25 +238,34 @@ struct SidebarTopTests {
     #expect(try frame("clair.urlField").maxX == fieldFrame.maxX - URLFieldView.trailing)
   }
 
-  /// A page using the camera and the microphone shows their indicators, in
-  /// order, between the text and the buttons; the window finds them where
-  /// they are.
-  @Test func theIndicatorsShowInOrderAndAreControls() throws {
+  /// A page sharing the screen shows its indicator between the text and
+  /// the buttons; the window finds it where it is.
+  @Test func theScreenSharingIndicatorShowsAndIsAControl() throws {
     resize(to: 300)
-    browser.change(tab.with(indicators: [.microphone, .camera]))
+    browser.change(tab.with(indicators: .screenCapture))
     settle()
     let text = try frame("clair.urlField")
     let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)
     let frames = field.controlFrames()
-    let camera = try #require(frames[.indicator(TabIndicators.camera.rawValue)])
-    let microphone = try #require(frames[.indicator(TabIndicators.microphone.rawValue)])
-    #expect(camera.maxX == microphone.minX)
-    #expect(field.convert(camera, to: top).minX == text.maxX)
+    let screen = try #require(frames[.indicator(TabIndicators.screenCapture.rawValue)])
+    #expect(field.convert(screen, to: top).minX == text.maxX)
     // With an indicator, the buttons' trailing room.
-    #expect(microphone.maxX == field.bounds.maxX - URLFieldView.trailingWithButtons)
+    #expect(screen.maxX == field.bounds.maxX - URLFieldView.trailingWithButtons)
     browser.change(tab.with(indicators: []))
     settle()
     #expect(field.controlFrames().count == 1)
+  }
+
+  /// add-tab-recording-indicator: the camera, the microphone and location
+  /// show no indicator in the URL field (the tab's row shows the recording
+  /// dot instead).
+  @Test func theCameraMicrophoneAndLocationShowNoIndicator() throws {
+    resize(to: 300)
+    let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)
+    browser.change(tab.with(indicators: [.camera, .microphone, .location]))
+    settle()
+    #expect(field.controlFrames().count == 1)
+    #expect(!field.controlFrames().keys.contains { if case .indicator = $0 { true } else { false } })
   }
 
   // MARK: The pinned extensions

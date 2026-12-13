@@ -25,8 +25,8 @@
 
 ## 5. Removing the indicators
 
-- [ ] 5.1 Remove the camera, microphone and location entries from `URLFieldView.indicatorSymbols` and their three strings from the catalog (design D6); update the URL field, toolbar, pane header and anchor tests that use the camera indicator to use screen sharing, and add tests that a tab with the camera, microphone and location bits shows no indicator in the URL field or the toolbar and that a popover for those indicators anchors to the site-controls button; verify `ClairUI`'s unit tests and `scripts/check-localization.sh` pass
-- [ ] 5.2 Update `docs/native-window.md` where it describes the indicators and the tab rows, and add the Changie fragment (`changie new`); verify the merge gate's Changie check passes
+- [x] 5.1 Remove the camera, microphone and location entries from `URLFieldView.indicatorSymbols` and their three strings from the catalog (design D6); update the URL field, toolbar, pane header and anchor tests that use the camera indicator to use screen sharing, and add tests that a tab with the camera, microphone and location bits shows no indicator in the URL field or the toolbar and that a popover for those indicators anchors to the site-controls button; verify `ClairUI`'s unit tests and `scripts/check-localization.sh` pass
+- [x] 5.2 Update `docs/native-window.md` where it describes the indicators and the tab rows, and add the Changie fragment (`changie new`); verify the merge gate's Changie check passes
 
 ## 6. Checks against the window and Arc
 

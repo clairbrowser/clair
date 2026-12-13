@@ -56,7 +56,7 @@ struct URLDisplayTests {
 @MainActor
 struct AnchorResolverTests {
   let siteControls = CGRect(x: 20, y: 700, width: 24, height: 24)
-  let camera = CGRect(x: 160, y: 700, width: 20, height: 20)
+  let screen = CGRect(x: 160, y: 700, width: 20, height: 20)
   let pinned = CGRect(x: 40, y: 640, width: 28, height: 28)
   let card = CGRect(x: 228, y: 10, width: 962, height: 780)
 
@@ -65,7 +65,7 @@ struct AnchorResolverTests {
       sidebarInPlace: inPlace,
       controls: [
         .siteControls: siteControls,
-        .indicator(TabIndicators.camera.rawValue): camera,
+        .indicator(TabIndicators.screenCapture.rawValue): screen,
         .extensionAction("pinned"): pinned,
       ],
       card: card)
@@ -76,19 +76,23 @@ struct AnchorResolverTests {
     let site = resolver.anchor(for: .siteControls, indicator: [], extensionID: nil)
     #expect(site.rect == siteControls)
     #expect(site.edge == .trailing)
-    #expect(resolver.anchor(for: .indicator, indicator: .camera, extensionID: nil).rect == camera)
+    #expect(resolver.anchor(for: .indicator, indicator: .screenCapture, extensionID: nil).rect == screen)
     #expect(resolver.anchor(for: .extensionAction, indicator: [], extensionID: "pinned").rect == pinned)
   }
 
   @Test func missingControlsFallBackToTheirNeighbours() {
     let resolver = resolver(inPlace: true)
-    #expect(resolver.anchor(for: .indicator, indicator: .location, extensionID: nil).rect == siteControls)
+    // The camera, the microphone and location have no indicator to show
+    // (add-tab-recording-indicator D6).
+    for indicator in [TabIndicators.camera, .microphone, .location] {
+      #expect(resolver.anchor(for: .indicator, indicator: indicator, extensionID: nil).rect == siteControls)
+    }
     #expect(resolver.anchor(for: .extensionAction, indicator: [], extensionID: "unpinned").rect == siteControls)
   }
 
   @Test(arguments: [AnchorKind.siteControls, .indicator, .extensionAction, .downloads])
   func sidebarHiddenAnchorsToTheCardCorner(kind: AnchorKind) {
-    let anchor = resolver(inPlace: false).anchor(for: kind, indicator: .camera, extensionID: "pinned")
+    let anchor = resolver(inPlace: false).anchor(for: kind, indicator: .screenCapture, extensionID: "pinned")
     #expect(anchor.edge == .bottom)
     #expect(anchor.rect.origin == CGPoint(x: card.minX + AnchorResolver.fallbackInset, y: card.maxY))
   }

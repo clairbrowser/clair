@@ -44,7 +44,8 @@
 # above every page. --camera gives Clair a fake camera, which macOS doesn't
 # ask about, and allows it for the page server, so pages/camera.html keeps
 # the camera. --microphone does the same for the microphone and
-# pages/mic.html, though macOS asks once whether Clair may use the microphone.
+# pages/mic.html, though macOS asks on the owner's screen whether Clair may use
+# the microphone, again after the copy is rebuilt.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last

@@ -372,8 +372,9 @@ format when a change to the captures would make older ones compare falsely.
   `--camera` gives Clair a fake camera, which macOS doesn't ask about, and
   allows it for the page server, so `pages/camera.html` keeps the camera
   and its tab records. `--microphone` does the same for the microphone and
-  `pages/mic.html`, though macOS asks once, on the owner's screen, whether
-  the test copy may use the microphone. Either page, given `?stop=<s>`,
+  `pages/mic.html`, though macOS asks, on the owner's screen, whether the
+  test copy may use the microphone, and may ask again after the copy is
+  rebuilt: the scripted states use the camera. Either page, given `?stop=<s>`,
   stops using its device that many seconds after it started, and given
   `?leave=<s>`, goes to another page then, which a tab in the background
   does too.
