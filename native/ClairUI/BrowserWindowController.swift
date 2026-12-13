@@ -1053,6 +1053,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.setDownloadProgress(progress)
   }
 
+  func downloadDidStart(_ downloadID: String) {}
+
   func browserDidClose() {
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)

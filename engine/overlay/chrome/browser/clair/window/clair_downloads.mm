@@ -22,6 +22,7 @@
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser.h"
 #include "components/download/public/common/download_item.h"
+#include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
 
 @interface ClairChromiumDownload : NSObject <ClairDownload>
@@ -79,6 +80,14 @@ namespace {
 std::set<ClairDownloads*>& Instances() {
   static base::NoDestructor<std::set<ClairDownloads*>> instances;
   return *instances;
+}
+
+// The downloads a window has reported starting, shared by every window so
+// one is reported once, whichever window holds its tab then or later
+// (add-download-animation D1).
+std::set<std::string>& Started() {
+  static base::NoDestructor<std::set<std::string>> started;
+  return *started;
 }
 
 bool SameProgress(const ClairDownloadProgress& a,
@@ -339,9 +348,34 @@ void ClairDownloads::MarkSeen() {
   Changed();
 }
 
+// add-download-animation D1 and D2: a download starts once where it's
+// saved is decided, after the save dialog when the profile asks; a cancelled
+// dialog leaves the path empty. Only the window whose tab, split pane or Peek
+// holds the download's page reports it, directly rather than through Flush,
+// so the flight starts on this turn, before the snapshot that lists it.
+void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
+  download::DownloadItem::DownloadState state = item->GetState();
+  if ((state != download::DownloadItem::IN_PROGRESS &&
+       state != download::DownloadItem::COMPLETE) ||
+      item->GetTargetFilePath().empty() ||
+      Started().contains(item->GetGuid())) {
+    return;
+  }
+  content::WebContents* contents =
+      content::DownloadItemUtils::GetWebContents(item);
+  if (!contents || ClairBrowserWindow::FromWebContents(contents) != window_) {
+    return;
+  }
+  Started().insert(item->GetGuid());
+  if (id<ClairWindow> window = window_->clair_window()) {
+    [window downloadDidStart:base::SysUTF8ToNSString(item->GetGuid())];
+  }
+}
+
 void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   if (IsFromThisSession(item)) {
+    ReportIfStarted(item);
     Changed();
   }
 }
@@ -349,6 +383,7 @@ void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
 void ClairDownloads::OnDownloadUpdated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   if (IsFromThisSession(item)) {
+    ReportIfStarted(item);
     Changed();
   }
 }
@@ -362,6 +397,7 @@ void ClairDownloads::OnDownloadOpened(content::DownloadManager* manager,
 void ClairDownloads::OnDownloadRemoved(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   seen_.erase(item->GetGuid());
+  Started().erase(item->GetGuid());
   Changed();
 }
 
