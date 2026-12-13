@@ -29,7 +29,9 @@ import Foundation
 let arguments = Array(CommandLine.arguments.dropFirst())
 let numbers = arguments.dropFirst().compactMap { Double($0) }
 if arguments.first == "path" {
-  guard numbers.count == arguments.count - 1, numbers.count >= 3, numbers.count % 2 == 1, numbers[0] >= 0 else {
+  guard numbers.count == arguments.count - 1, numbers.count >= 3, numbers.count % 2 == 1,
+    numbers[0].isFinite, numbers[0] >= 0, numbers[0] * 1000 <= Double(UInt32.max)
+  else {
     FileHandle.standardError.write("usage: mouse path <ms> <x> <y> [<x> <y>]...\n".data(using: .utf8)!)
     exit(2)
   }
