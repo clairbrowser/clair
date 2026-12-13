@@ -47,17 +47,9 @@ extension Browser {
     try require(shown, "Continue didn't show the extensions step: \(dialogTitle ?? "no title")")
   }
 
-  /// Ticks or unticks a checkbox of the dialog.
-  func setImportCheckbox(_ identifier: String, to ticked: Bool) throws {
-    let box = importElement(identifier)
-    try require(box.waitForExistence(timeout: 10), "There's no \(identifier)")
-    if ((box.value as? NSNumber)?.boolValue ?? false) != ticked {
-      box.click()
-    }
-  }
-
   /// Clicks Import, after Continue when the ticked profiles have extensions,
-  /// which stay unticked, and waits for the summary; returns its counts.
+  /// leaving them as they're ticked, and waits for the summary; returns its
+  /// counts.
   func runImport(seconds: TimeInterval = 240) async throws -> String {
     if dialogButton("clair.dialogDefault").label == "Continue" {
       try await continueToExtensions()
@@ -415,9 +407,9 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(bookmarks.other, ["Chrome Bar Page", "Chrome News", "Chrome Other Page"])
   }
 
-  /// A Web Store extension, turned on and pinned in the source and ticked on
-  /// the extensions step, installs without a prompt, turned on and pinned
-  /// (task 5.3).
+  /// A Web Store extension, turned on and pinned in the source, starts ticked
+  /// on the extensions step and installs without a prompt, turned on and
+  /// pinned (task 5.3).
   func testAStoreExtensionInstallsWithoutAPrompt() async throws {
     // Dark Reader, with the manifest an installed copy keeps: its store
     // public key, and the permissions of its 4.9 releases, with a few more so
@@ -444,8 +436,8 @@ final class ImportTests: NativeWindowTestCase {
     try await browser.chooseImportSource("chrome", named: "Chrome")
     try await browser.continueToExtensions()
     let box = "clair.importExtension.\(darkReader)"
-    XCTAssertEqual((browser.importElement(box).value as? NSNumber)?.boolValue, false, "Dark Reader starts ticked")
-    try browser.setImportCheckbox(box, to: true)
+    try require(browser.importElement(box).waitForExistence(timeout: 10), "There's no \(box)")
+    XCTAssertEqual((browser.importElement(box).value as? NSNumber)?.boolValue, true, "Dark Reader starts unticked")
     let counts = try await browser.runImport(seconds: 300)
     XCTAssertTrue(counts.contains("1 extension"), "Summary: \(counts)")
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")

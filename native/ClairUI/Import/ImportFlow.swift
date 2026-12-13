@@ -133,7 +133,7 @@ final class ImportFlow {
   /// A store extension, ticked or not.
   struct ExtensionRow: Equatable {
     var extensionInfo: ImportPlan.Extension
-    var isTicked = false
+    var isTicked = true
   }
 
   static let readingPhase = "reading"
@@ -318,8 +318,9 @@ final class ImportFlow {
   }
 
   private func showExtensions() {
-    let ticked = Set(extensionRows.filter(\.isTicked).map(\.extensionInfo.id))
-    extensionRows = offeredExtensions.map { ExtensionRow(extensionInfo: $0, isTicked: ticked.contains($0.id)) }
+    // Each starts ticked; one the user already unticked, before going Back, stays so.
+    let shown = Dictionary(extensionRows.map { ($0.extensionInfo.id, $0.isTicked) }, uniquingKeysWith: { $1 })
+    extensionRows = offeredExtensions.map { ExtensionRow(extensionInfo: $0, isTicked: shown[$0.id] ?? true) }
     step = .extensions
   }
 

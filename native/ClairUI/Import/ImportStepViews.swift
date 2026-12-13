@@ -156,7 +156,7 @@ struct ProfileChecklist: View {
   }
 }
 
-/// The ticked profiles' store extensions, each with a checkbox, unticked
+/// The ticked profiles' store extensions, each with a checkbox, ticked
 /// (browser-import "Choosing extensions").
 struct ExtensionsList: View {
   @Bindable var flow: ImportFlow
