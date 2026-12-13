@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Probe microphone</title>
+<style>
+  body { margin: 0; font: 48px -apple-system, sans-serif; background: #2b6fd6; color: #fff; }
+  main { padding: 60px; }
+</style>
+<!--
+  Uses the microphone and keeps it, without playing it, so that the tab
+  records and nothing on the page moves. sidebar-state.sh's --microphone gives
+  the test copy a fake microphone and allows it for this server.
+
+  With ?stop=<s>, it stops using the microphone that many seconds after it
+  started, without leaving the page; with ?leave=<s>, it goes to
+  counter.html then. Either works in a tab in the background.
+-->
+<main>
+  <h1>Probe microphone</h1>
+  <p id="state">Asking…</p>
+</main>
+<script>
+  const query = new URLSearchParams(location.search);
+  const state = document.getElementById("state");
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(
+    (stream) => {
+      window.stream = stream;
+      state.textContent = "On";
+      if (query.has("stop")) {
+        setTimeout(() => {
+          for (const track of stream.getTracks()) track.stop();
+          state.textContent = "Stopped";
+        }, 1000 * Number(query.get("stop")));
+      }
+      if (query.has("leave")) {
+        setTimeout(() => { location.href = "counter.html?left"; }, 1000 * Number(query.get("leave")));
+      }
+    },
+    (error) => { state.textContent = error.name; });
+</script>

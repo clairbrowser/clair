@@ -7,6 +7,7 @@
 #                    [--extensions] [--more-extensions <n>] [--insecure-host]
 #                    [--spaces <n>] [--many-tabs] [--download running|done|failed]
 #                    [--update waiting|complete] [--guest] [--automation] [--camera]
+#                    [--microphone]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -41,8 +42,9 @@
 # a guest window has no Spaces, pinned tabs or favorites. --automation
 # launches Clair as automated test software, which puts an infobar saying so
 # above every page. --camera gives Clair a fake camera, which macOS doesn't
-# ask about, and allows it for the page server, so pages/camera.html shows
-# the camera's indicator.
+# ask about, and allows it for the page server, so pages/camera.html keeps
+# the camera. --microphone does the same for the microphone and
+# pages/mic.html, though macOS asks once whether Clair may use the microphone.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
@@ -60,7 +62,7 @@ hold_preferences "$@"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1 extensions="" more_extensions=0 camera="" spaces=2 many_tabs="" download="" update="" app="" guest=""
+width=228 favorites=2 hint=1 extensions="" more_extensions=0 camera="" microphone="" spaces=2 many_tabs="" download="" update="" app="" guest=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
@@ -76,7 +78,8 @@ while (($# > 0)); do
     --update) update="${2-}"; shift 2 || die "--update needs waiting or complete" ;;
     --guest) guest=1; shift ;;
     --automation) launch+=(--flag --enable-automation); shift ;;
-    --camera) camera=1; launch+=(--flag --use-fake-device-for-media-stream); shift ;;
+    --camera) camera=1; shift ;;
+    --microphone) microphone=1; shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
@@ -87,6 +90,9 @@ done
 [[ -z "$download" || "$download" =~ ^(running|done|failed)$ ]] || die "--download needs running, done or failed"
 [[ -z "$update" || "$update" == waiting || "$update" == complete ]] || die "--update needs waiting or complete"
 [[ "$update" != waiting || -n "$app" ]] || die "--update waiting needs --app"
+
+# A fake camera and microphone, which macOS doesn't ask about.
+[[ -z "$camera$microphone" ]] || launch+=(--flag --use-fake-device-for-media-stream)
 
 probe() { "$probe_dir/probe.sh" send "$@"; }
 
@@ -171,10 +177,13 @@ mkdir -p "$profile/Default"
 # Downloads go to the throwaway folder, not the owner's.
 mkdir -p "$work/downloads"
 rm -f "$work/downloads"/probe-download*
-# With --camera, the page server may use the camera without asking.
+# With --camera and --microphone, the page server may use them without asking.
+exceptions=""
+[[ -z "$camera" ]] || exceptions="\"media_stream_camera\":{\"$pages,*\":{\"setting\":1}}"
+[[ -z "$microphone" ]] || exceptions="${exceptions:+$exceptions,}\"media_stream_mic\":{\"$pages,*\":{\"setting\":1}}"
 content_settings=""
-[[ -z "$camera" ]] ||
-  content_settings=",\"profile\":{\"content_settings\":{\"exceptions\":{\"media_stream_camera\":{\"$pages,*\":{\"setting\":1}}}}}"
+[[ -z "$exceptions" ]] ||
+  content_settings=",\"profile\":{\"content_settings\":{\"exceptions\":{$exceptions}}}"
 echo "{\"search\":{\"suggest_enabled\":false},\"extensions\":{\"pinned_extensions\":[$pinned]},\"download\":{\"default_directory\":\"$work/downloads\",\"prompt_for_download\":false,\"directory_upgrade\":true}$content_settings}" \
   >"$profile/Default/Preferences"
 cat >"$profile/Local State" <<JSON

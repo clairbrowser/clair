@@ -370,8 +370,13 @@ format when a change to the captures would make older ones compare falsely.
   `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
   third on they have no icon, so their switcher items are dots.
   `--camera` gives Clair a fake camera, which macOS doesn't ask about, and
-  allows it for the page server, so `pages/camera.html` shows the camera's
-  indicator.
+  allows it for the page server, so `pages/camera.html` keeps the camera
+  and its tab records. `--microphone` does the same for the microphone and
+  `pages/mic.html`, though macOS asks once, on the owner's screen, whether
+  the test copy may use the microphone. Either page, given `?stop=<s>`,
+  stops using its device that many seconds after it started, and given
+  `?leave=<s>`, goes to another page then, which a tab in the background
+  does too.
   `--many-tabs` adds twelve Today tabs, so the list scrolls and the line
   above the footer shows. `--guest` opens the Today tabs in a guest window
   instead, which has no Spaces, pinned tabs or favorites (Chromium's `--guest`

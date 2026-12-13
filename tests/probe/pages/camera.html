@@ -9,13 +9,31 @@
   Uses the camera and keeps it, without showing it, so that the page has the
   camera's indicator and nothing on it moves. sidebar-state.sh's --camera gives
   the test copy a fake camera and allows it for this server.
+
+  With ?stop=<s>, it stops using the camera that many seconds after it
+  started, without leaving the page; with ?leave=<s>, it goes to
+  counter.html then. Either works in a tab in the background.
 -->
 <main>
   <h1>Probe camera</h1>
   <p id="state">Asking…</p>
 </main>
 <script>
+  const query = new URLSearchParams(location.search);
+  const state = document.getElementById("state");
   navigator.mediaDevices.getUserMedia({ video: true }).then(
-    (stream) => { window.stream = stream; document.getElementById("state").textContent = "On"; },
-    (error) => { document.getElementById("state").textContent = error.name; });
+    (stream) => {
+      window.stream = stream;
+      state.textContent = "On";
+      if (query.has("stop")) {
+        setTimeout(() => {
+          for (const track of stream.getTracks()) track.stop();
+          state.textContent = "Stopped";
+        }, 1000 * Number(query.get("stop")));
+      }
+      if (query.has("leave")) {
+        setTimeout(() => { location.href = "counter.html?left"; }, 1000 * Number(query.get("leave")));
+      }
+    },
+    (error) => { state.textContent = error.name; });
 </script>

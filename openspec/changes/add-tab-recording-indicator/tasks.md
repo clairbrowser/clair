@@ -2,14 +2,14 @@
 
 ## 1. Groundwork
 
-- [ ] 1.1 Add `tests/probe/pages/mic.html`, which keeps the microphone, and a `--microphone` option to `tests/probe/sidebar-state.sh` beside `--camera` (fake device, allowed for the page server), documented in `tests/probe/README.md`; verify the page reads "On" in the test copy
-- [ ] 1.2 In the test copy, open `camera.html` and `mic.html` in background tabs and confirm from Clair's log or a debugger that `ClairUI` receives each tab with its camera or microphone bit when capture starts, and without it both when the page stops its stream without navigating and when the tab navigates away; if it doesn't, stop and update `design.md` (D7 and the risks) before going on
-- [ ] 1.3 Add `TabIndicators.isRecording` (camera or microphone) with a unit test over every combination of bits
+- [x] 1.1 Add `tests/probe/pages/mic.html`, which keeps the microphone, and a `--microphone` option to `tests/probe/sidebar-state.sh` beside `--camera` (fake device, allowed for the page server), documented in `tests/probe/README.md`; verify the page reads "On" in the test copy
+- [x] 1.2 In the test copy, open `camera.html` and `mic.html` in background tabs and confirm from Clair's log or a debugger that `ClairUI` receives each tab with its camera or microphone bit when capture starts, and without it both when the page stops its stream without navigating and when the tab navigates away; if it doesn't, stop and update `design.md` (D7 and the risks) before going on
+- [x] 1.3 Add `TabIndicators.isRecording` (camera or microphone) with a unit test over every combination of bits
 
 ## 2. The dot
 
-- [ ] 2.1 Add `RecordingDotView` (design D1): the 8 pt white disc, the 6 pt red core, the fixed colours, the accessibility label and identifier, and the new string "This tab is using your camera or microphone" in `Localizable.xcstrings` with its translator comment; verify with a unit test of its intrinsic size, layers, label and that it takes no clicks, and with `scripts/check-localization.sh`
-- [ ] 2.2 Add the pulse (design D3): 1 to 0.36 and back in 1.5 s, in phase across dots, none under Reduce Motion, following the setting's changes; verify with unit tests of the animation's values, its begin time for two dots added at different times, and both Reduce Motion states
+- [x] 2.1 Add `RecordingDotView` (design D1): the 8 pt white disc, the 6 pt red core, the fixed colours, the accessibility label and identifier, and the new string "This tab is using your camera or microphone" in `Localizable.xcstrings` with its translator comment; verify with a unit test of its intrinsic size, layers, label and that it takes no clicks, and with `scripts/check-localization.sh`
+- [x] 2.2 Add the pulse (design D3): 1 to 0.36 and back in 1.5 s, in phase across dots, none under Reduce Motion, following the setting's changes; verify with unit tests of the animation's values, its begin time for two dots added at different times, and both Reduce Motion states
 
 ## 3. Tab rows
 
