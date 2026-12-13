@@ -33,6 +33,7 @@ Each script's test, `<name>.test.sh`, sits beside it and runs in the merge gate.
 | Script                      | Purpose                                                                                              | Run by                       |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `engine-update-status.sh`   | Follows the patch check on the engine update pull request: marks it ready or draft, and keeps its status comment. | [`.github/workflows/engine-update-status.yml`](../workflows/engine-update-status.yml) |
+| `wait-for-pr-event.sh`     | Waits for one event on a pull request through GitHub's event streams, and stops with status 3 when the stream reconnects, since events during the gap are lost. | Claude, while it waits on a pull request (`CLAUDE.md`) |
 
 ## `crowdin/`
 
