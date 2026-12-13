@@ -11,7 +11,7 @@ decision-makers: itsjoshpark
 The browser window moved from SwiftUI to AppKit in two changes, `migrate-sidebar-to-appkit` and `migrate-window-to-appkit`, whose bar was "the same pixels as `main`". Two rules held that in place:
 
 * **No Auto Layout constraint in the window** (`migrate-window-to-appkit` D5). Each view set its subviews' frames in `layout()`, stated its own size with a pure function, and put frames on whole pixels by hand. One constraint turns Auto Layout on for a whole window, and with it a view whose frame was set twice in one pass looped until AppKit threw (`migrate-sidebar-to-appkit` D18).
-* **Never rely on AppKit's own observation tracking** (`migrate-window-to-appkit` D4). Each view read the model in one `update()` that `ViewObservation` ran again a turn after anything it read changed. AppKit's tracking of what `layout()` reads was on by default only on macOS 27, and on macOS 15 rests on the `NSObservationTrackingEnabled` key, which nothing tested.
+* **Never rely on AppKit's own observation tracking** (`migrate-window-to-appkit` D4). Each view read the model in one `update()` that `ViewObservation` ran again a turn after anything it read changed. AppKit's tracking of what `layout()` reads was on by default only on macOS 27, and on macOS 15 rests on the `NSObservationTrackingEnabled` key.
 
 Both were right for a migration that had to reproduce SwiftUI's pixels. That migration is done. The rules now cost more than they protect: every new view repeats the frame arithmetic (about 340 frame assignments and 77 pixel-snapping calls across 41 views), a longer translation or a different system metric clips instead of reflowing, and the window, the sidebar pane and the page split are hand-built where AppKit has controllers for them.
 
@@ -52,7 +52,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * Good, because the window's structure is AppKit's: an `NSWindowController`, view controllers, split view controllers for the sidebar and the panes.
 * Bad, because the window no longer matches `main`'s pixels, nor Arc's to the point; `tests/probe/compare.sh` reports what moved for a person to look at.
 * Bad, because Auto Layout can be ambiguous or conflict at some size, which frames never were; the checks below are what keep that out.
-* Neutral, because AppKit's tracking on macOS 15 rests on `NSObservationTrackingEnabled`, which `package.sh` sets and `scripts/package/verify-app.sh` checks. Nobody here had seen it work on macOS 15 when this was decided; once the window was finished the owner ran Clair there (the change's task 9.8, December 2026) and it works well. No CI job runs macOS 15, so the launch check stays to log a later break.
+* Neutral, because AppKit's tracking on macOS 15 rests on `NSObservationTrackingEnabled`, which `package.sh` sets and `scripts/package/verify-app.sh` checks. No CI job runs macOS 15, so a launch check logs an error when the tracking doesn't work.
 
 ### Confirmation
 
@@ -60,7 +60,6 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * With `CLAIR_LAYOUT_CHECK` set, `ClairUI`'s `LayoutCheck` logs an error naming each ambiguous view it finds in a browser window. `tests/runtime/run.sh` and `tests/probe/launch-clair.sh` set it, and `run.sh` fails the suite when Clair's log has such an error or AppKit's "Unable to simultaneously satisfy constraints".
 * `tests/probe/resize-walk.sh` resizes the window from 500 × 300 to the screen's size and back in each of its states, and fails on a layout fault or an element past the window's edge.
 * At launch, `ObservationCheck` logs an error with the macOS version when AppKit doesn't lay out a view again after a value its `layout()` read changes.
-* The owner ran Clair on macOS 15 once the window was finished (the change's task 9.8, December 2026): it works well there.
 * For each converted view, a unit test changes what it shows in the model and finds it shown after a layout pass, with nothing telling the view.
 
 ## Pros and Cons of the Options
@@ -70,7 +69,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * Good, because it is AppKit's own way, documented and known.
 * Good, because it deletes code: frame arithmetic, size functions, `ViewObservation`.
 * Bad, because a view that reads the model in `layout()` lays out for every value it reads, so views must read narrowly.
-* Bad, because macOS 15's tracking was unproven here when this was decided; the owner has since run Clair on macOS 15, where it works well.
+* Bad, because macOS 15's tracking depends on a key in the app's Info.plist.
 
 ### Keep frames and `ViewObservation`
 
@@ -83,7 +82,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 
 * Good, because it doesn't depend on AppKit's tracking on macOS 15.
 * Bad, because each view keeps observation code of its own, which the owner wants gone.
-* Bad, because a second path for macOS 15 only couldn't be tested where it runs.
+* Bad, because a second path for macOS 15 only is one no CI job runs.
 
 ### SwiftUI for the window again
 
