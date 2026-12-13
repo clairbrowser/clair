@@ -23,6 +23,11 @@ enum Metrics {
     static let speakerLeading: CGFloat = 4.5
     static let speakerTrailing: CGFloat = 5.5
     static let titleGap: CGFloat = 8
+    /// The recording dot, where the favicon's frame starts without it, and
+    /// from it to the favicon's frame, which moves 14 pt in as in Arc
+    /// (add-tab-recording-indicator D4).
+    static let recordingDotSize = RecordingDotView.size
+    static let recordingDotGap: CGFloat = 6
     static let cornerRadius: CGFloat = 10
     /// The pill's inset from the list's edges.
     static let inset: CGFloat = 8
