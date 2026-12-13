@@ -198,6 +198,7 @@ extensions-press  LD  relaunched --extensions press clair.extensionAction
 extensions-inactive LD relaunched --extensions inactive
 menu-extension    L   relaunched --extensions menu clair.extensionAction
 favorites-1       LD  with_favorites 1 rest
+favorites-4       LDN with_favorites 4 rest
 favorites-5       LDN with_favorites 5 rest
 favorites-5-hover LD  with_favorites 5 hover clair.favoriteSplitTile
 drop-favorites-5  LD  with_favorites 5 drop clair.favoriteTile 4 30 0
