@@ -10,7 +10,9 @@
 #
 # The URL is https://github.com/<owner>/<repo>/pull/<number>. The event types
 # are gh's, such as com.github.pull_request.check_suite.status.changed.v1.
-# The timeout is gh's, such as 30m (default 30m). gh's own lines, such as
+# The timeout is gh's, such as 10m (default 5m): GitHub sometimes never
+# delivers an event on a stream that stays up, so the timeout bounds how long
+# a missed one goes unnoticed. gh's own lines, such as
 # "Listening for events.", go to stderr as they come.
 #
 # Exit status:
@@ -32,12 +34,12 @@ die() {
   exit 2
 }
 
-url="${1-}" events="${2-}" timeout="${3-30m}"
+url="${1-}" events="${2-}" timeout="${3-5m}"
 [[ $# -ge 2 && $# -le 3 ]] || die "usage: wait-for-pr-event.sh <pull request URL> <event type>[,<event type>]... [<timeout>]"
 [[ "$url" =~ ^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$ ]] ||
   die "not a pull request URL: $url"
 [[ "$events" =~ ^[a-z0-9._]+(,[a-z0-9._]+)*$ ]] || die "not a list of event types: $events"
-[[ "$timeout" =~ ^[0-9]+[smh]$ ]] || die "not a timeout such as 30m: $timeout"
+[[ "$timeout" =~ ^[0-9]+[smh]$ ]] || die "not a timeout such as 5m: $timeout"
 
 gh="${GH:-gh}"
 work="$(mktemp -d)"

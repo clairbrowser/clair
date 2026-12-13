@@ -66,10 +66,10 @@ if [[ $status -eq 0 && "$(cat "$work/out")" == '{"type":"com.github.pull_request
 else
   check "an event: prints its JSON line and exits 0, gh's lines on stderr (status $status)" fail
 fi
-if [[ "$(cat "$work/args")" == "event listen --resource $url --event $events --timeout 30m" ]]; then
-  check "passes the URL, the events and a 30m timeout to gh" pass
+if [[ "$(cat "$work/args")" == "event listen --resource $url --event $events --timeout 5m" ]]; then
+  check "passes the URL, the events and a 5m timeout to gh" pass
 else
-  check "passes the URL, the events and a 30m timeout to gh: $(cat "$work/args")" fail
+  check "passes the URL, the events and a 5m timeout to gh: $(cat "$work/args")" fail
 fi
 
 run event "$url" "$events" 10m
