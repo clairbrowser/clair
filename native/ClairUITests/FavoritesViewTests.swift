@@ -352,6 +352,108 @@ struct FavoritesViewTests {
       sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
   }
 
+  // MARK: The recording dot (add-tab-recording-indicator)
+
+  /// A favorite's tile showing `content`'s one page, recording or not.
+  private func recordingTile(_ isRecording: Bool) -> FavoriteTileView {
+    let tile = FavoriteTileView()
+    tile.show(
+      FavoriteTileView.Content(
+        id: "mail", pages: [FavoriteTileView.Page(title: "Mail", icon: nil, menu: { [] })], isSelected: true,
+        isLoading: false, peek: nil, isRecording: isRecording, dragItem: .pin("mail"), open: {}))
+    return tile
+  }
+
+  /// The smallest tile, four columns at the narrowest sidebar, (164 − 2 × 8
+  /// − 3 × 8) / 4, and the largest, one at the widest, 500 − 2 × 8; 47 pt
+  /// tall.
+  nonisolated private static let tileSizes = [NSSize(width: 31, height: 47), NSSize(width: 484, height: 47)]
+
+  @Test func aRecordingTileIsSound() {
+    expectSoundLayout(of: recordingTile(true), sizes: Self.tileSizes)
+  }
+
+  /// The dot's centre is 10 points from the tile's trailing and bottom
+  /// edges, and the icon keeps its place.
+  @Test(arguments: tileSizes)
+  func theDotSitsInTheTilesCornerAndTheIconStays(size: NSSize) throws {
+    func laidOut(_ isRecording: Bool) throws -> (tile: FavoriteTileView, icon: CGRect, window: NSWindow) {
+      let tile = recordingTile(isRecording)
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true)
+      window.isReleasedWhenClosed = false
+      let content = FlippedTestView(frame: NSRect(origin: .zero, size: size))
+      window.contentView = content
+      content.addSubview(constrained: tile)
+      NSLayoutConstraint.activate([
+        tile.leadingAnchor.constraint(equalTo: content.leadingAnchor), tile.topAnchor.constraint(equalTo: content.topAnchor),
+        tile.widthAnchor.constraint(equalToConstant: size.width),
+      ])
+      content.layoutSubtreeIfNeeded()
+      let icon = try #require(tile.subviews.first { $0 is PageIconView })
+      return (tile, icon.frame, window)
+    }
+    let plain = try laidOut(false), recording = try laidOut(true)
+    defer {
+      plain.window.contentView = nil
+      recording.window.contentView = nil
+    }
+    #expect(plain.tile.recordingDot.isHidden && !recording.tile.recordingDot.isHidden)
+    let dot = recording.tile.recordingDot.frame
+    #expect(dot.size == NSSize(width: 8, height: 8))
+    #expect(dot.midX == size.width - 10 && dot.midY == size.height - 10)
+    #expect(recording.icon == plain.icon)
+    // VoiceOver finds it in the tile, and it explains itself.
+    let children = (recording.tile.accessibilityChildren() ?? []).compactMap { $0 as? NSView }
+    #expect(children.map { $0.accessibilityIdentifier() } == ["clair.recordingDot"])
+    #expect(recording.tile.recordingDot.tooltip.text == "This tab is using your camera or microphone")
+    // A press on it is the tile's.
+    let middle = recording.tile.convert(NSPoint(x: dot.midX, y: dot.midY), to: recording.tile.superview)
+    #expect(recording.tile.superview?.hitTest(middle) === recording.tile)
+  }
+
+  /// favorites, "Recording dot on a favorite's tile": the tile follows its
+  /// page's camera and microphone, laid out again with nothing telling it,
+  /// whether it's selected or not.
+  @Test func aTileFollowsItsPagesRecording() throws {
+    let pinID = w.host.addPin(url: "https://call.example/", title: "Call", inSpace: nil)
+    let other = w.browser.addTab(title: "Other", url: "https://other.example/")
+    settle()
+    w.controller.openPin(pinID)
+    settle()
+    let tab = try #require(w.host.boundTab(of: pinID))
+    let tile = try #require(view.tiles.first)
+    #expect(tile.recordingDot.isHidden)
+    w.browser.change(tab.with(indicators: .camera))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(!tile.recordingDot.isHidden)
+    // No longer selected, it still shows it.
+    w.browser.setActive(other.tabID)
+    settle()
+    #expect(tile.isAccessibilitySelected() == false && !tile.recordingDot.isHidden)
+    w.browser.change(try #require(w.host.boundTab(of: pinID)).with(indicators: .screenCapture))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.recordingDot.isHidden)
+  }
+
+  /// split-view, "Recording dot on a split": a favorited split's tile shows
+  /// no dot while either of its pages records.
+  @Test func aFavoritedSplitsTileShowsNoDot() throws {
+    let pins = w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)
+    settle()
+    w.controller.openPin(pins[0])
+    settle()
+    let tile = try #require(view.tiles.first)
+    #expect(tile.accessibilityIdentifier() == "clair.favoriteSplitTile")
+    for (index, indicators) in [(0, TabIndicators.microphone), (1, .camera)] {
+      let tab = try #require(w.host.boundTab(of: pins[index]))
+      w.browser.change(tab.with(indicators: indicators))
+      settle()
+      #expect(tile.recordingDot.isHidden)
+      #expect(w.host.boundTab(of: pins[index])?.indicators == indicators)
+    }
+  }
+
   /// A mouse event at `point` of `tile`, in the test's window.
   private func event(
     _ type: NSEvent.EventType, at point: NSPoint, of tile: NSView, modifiers: NSEvent.ModifierFlags = []

@@ -20,8 +20,8 @@
 
 ## 4. Favorite tiles
 
-- [ ] 4.1 Show the dot on `FavoriteTileView`, its centre 10 pt from the trailing and bottom edges (design D5), with its tooltip; verify with `expectSoundLayout(of:sizes:)` at the smallest and largest tile, an observation test, and a test that the icon's frame is the same with and without the dot
-- [ ] 4.2 Add a test that a favorited split's tile shows no dot while either of its pages records; verify it passes
+- [x] 4.1 Show the dot on `FavoriteTileView`, its centre 10 pt from the trailing and bottom edges (design D5), with its tooltip; verify with `expectSoundLayout(of:sizes:)` at the smallest and largest tile, an observation test, and a test that the icon's frame is the same with and without the dot
+- [x] 4.2 Add a test that a favorited split's tile shows no dot while either of its pages records; verify it passes
 
 ## 5. Removing the indicators
 

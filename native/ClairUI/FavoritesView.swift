@@ -340,7 +340,8 @@ final class FavoritesView: NSView, NSDraggingSource {
               actions: actions)
           })
       ],
-      isSelected: isSelected, isLoading: tab?.isLoading == true, peek: peek, dragItem: .pin(pinID),
+      isSelected: isSelected, isLoading: tab?.isLoading == true, peek: peek,
+      isRecording: tab?.indicators.isRecording == true, dragItem: .pin(pinID),
       open: { [weak actions] in actions?.openPin(pinID) })
   }
 

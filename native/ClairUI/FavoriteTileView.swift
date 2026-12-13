@@ -35,6 +35,9 @@ final class FavoriteTileView: ElementView {
     /// Whether its page loads without an icon yet, which shows a spinner.
     let isLoading: Bool
     let peek: (any ClairTab)?
+    /// Whether its page uses the camera or the microphone, which shows the
+    /// recording dot; a favorited split's tile shows none, as in Arc.
+    var isRecording = false
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
     let open: () -> Void
@@ -55,6 +58,9 @@ final class FavoriteTileView: ElementView {
   /// tile's top-trailing corner.
   static let badgeScale: CGFloat = 0.75
   static let badgeInset: CGFloat = 6
+  /// The recording dot's centre, this far in from the tile's trailing and
+  /// bottom edges, as in Arc (add-tab-recording-indicator D5).
+  static let recordingDotInset: CGFloat = 10
 
   private(set) var content: Content?
   /// Starts a drag of the tile from a press that moved.
@@ -70,6 +76,8 @@ final class FavoriteTileView: ElementView {
   private var segments: [NSLayoutGuide] = []
   private var segmentConstraints: [NSLayoutConstraint] = []
   private let badge = PeekBadgeView()
+  /// Over the tile's content, clear of its icon, while its page records.
+  let recordingDot = RecordingDotView()
   private lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateFill(animated: true) }
   /// Where the press that may click or drag began, in the window.
   private var pressStart: NSPoint? {
@@ -93,6 +101,8 @@ final class FavoriteTileView: ElementView {
     badge.isHidden = true
     badge.wantsLayer = true
     addSubview(constrained: badge)
+    recordingDot.isHidden = true
+    addSubview(constrained: recordingDot)
     // A row's badge, drawn smaller about its middle, its middle 6 pt in from
     // the tile's top-trailing corner.
     let size = Metrics.PeekBadge.size
@@ -102,6 +112,8 @@ final class FavoriteTileView: ElementView {
       badge.centerXAnchor.constraint(equalTo: trailingAnchor, constant: Self.badgeInset - size / 2),
       badge.centerYAnchor.constraint(equalTo: topAnchor, constant: size / 2 - Self.badgeInset),
       badge.widthAnchor.constraint(equalToConstant: size), badge.heightAnchor.constraint(equalToConstant: size),
+      recordingDot.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -Self.recordingDotInset),
+      recordingDot.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Self.recordingDotInset),
       // A favorite tile's height, whatever room its grid has; its width is
       // its column's.
       heightAnchor.constraint(equalToConstant: FavoritesLayout.tileHeight),
@@ -121,6 +133,8 @@ final class FavoriteTileView: ElementView {
     ring.isHidden = !content.isSelected
     badge.isHidden = content.peek == nil
     if let peek = content.peek { badge.show(peek) }
+    let showsDot = content.isRecording && !content.isSplit
+    if recordingDot.isHidden == showsDot { recordingDot.isHidden = !showsDot }
     updateFill(animated: false)
   }
 
@@ -326,8 +340,12 @@ final class FavoriteTileView: ElementView {
 
   // MARK: Accessibility
 
-  /// A split's two pages; a single favorite's tile is one element.
-  override func accessibilityChildren() -> [Any]? { content?.isSplit == true ? chips : [] }
+  /// A split's two pages; a single favorite's tile is one element, with its
+  /// recording dot inside while it shows.
+  override func accessibilityChildren() -> [Any]? {
+    if content?.isSplit == true { return chips }
+    return recordingDot.isHidden ? [] : [recordingDot]
+  }
 
   // MARK: Images for drags
 
