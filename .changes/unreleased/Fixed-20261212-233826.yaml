@@ -1,3 +1,0 @@
-kind: Fixed
-body: A tab's row in the sidebar now fades in as the tab opens and fades out as it closes, the rows below sliding to make room or close the gap, as in Arc, instead of jumping.
-time: 2026-12-12T23:38:26.000000-05:00

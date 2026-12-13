@@ -1,3 +1,0 @@
-kind: Fixed
-body: The hidden sidebar now shows as soon as the pointer reaches the window's edge, as in Arc, instead of waiting for the pointer to stop moving.
-time: 2026-12-12T23:45:00.000000-05:00

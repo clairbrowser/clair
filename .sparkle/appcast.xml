@@ -8,6 +8,59 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>426</sparkle:version>
+      <sparkle:shortVersionString>0.7.0 (426)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.7.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Sun, 13 Dec 2026 14:29:11 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.7.0/Clair-0.7.0-arm64.dmg"
+        sparkle:edSignature="5zSWXtJDFClQU30yWntrGtQSJgIMvBJK+wOJGfUYIx7SdNRhFHAPaT8cvh+Ljvau5i+wK/SACnhHjgDA6e0mAg=="
+        length="179456839"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.0/Clair-415-426.delta"
+          sparkle:deltaFrom="415"
+          sparkle:edSignature="/aI1FDM+rk2OQE+i6cMVaFZPJk293j5X/9zwR1nyujznOLPVKTKLjkgKyyaolOIeUROLWYAYxNYLYOAKm7vtCQ=="
+          length="59497074"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.0/Clair-407-426.delta"
+          sparkle:deltaFrom="407"
+          sparkle:edSignature="GBwYGRjcVqNMR7pzRO2D0GkFLTs+7pWAiswlYT5XYAovv86CWAtXzs8ty44ldBa734kEaoUFbZJw75RAi4RTAQ=="
+          length="59588686"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.0/Clair-402-426.delta"
+          sparkle:deltaFrom="402"
+          sparkle:edSignature="+T8oVofZedrkAFmaVGRd4alVI9BWDeiO0x7GbmSE66quaBMi/cADDYTsPaaCcIY0uwLaiiZm9u/NHszsAMVUDg=="
+          length="59945734"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: When a download starts, a download glyph flies from the pointer into the downloads button, which catches it</li>
+      <li>New: A tab that uses the camera or the microphone shows a pulsing red dot beside its favicon in the sidebar, as in Arc, also on a split's page and a favorite's tile, whether the tab is selected or not</li>
+      <li>Changed: A link that opens a new tab and switches to it now puts that tab right below the tab you clicked it in, instead of at the top of the sidebar, as links opened in the background already did.</li>
+      <li>Changed: Importing from another browser now ticks its extensions by default, so they come over unless you untick them.</li>
+      <li>Changed: Rename… on a split view in the sidebar names the split as a whole, as in Arc: it shows as one row with its name, and clearing the name shows its tabs again</li>
+      <li>Changed: The camera, microphone and location icons no longer show in the URL field, the toolbar or a split's page headers; the recording dot on the tab's row shows a call instead, and the site controls still open the site's permissions</li>
+      <li>Fixed: Pressing New Tab in the sidebar no longer also presses the divider and Clear button above it.</li>
+      <li>Fixed: A favorite in the sidebar now draws smaller while it's pressed, as tabs do.</li>
+      <li>Fixed: Importing from another browser during onboarding no longer leaves an empty Home Space and an extra profile beside the ones you imported.</li>
+      <li>Fixed: A tab's row in the sidebar now fades in as the tab opens and fades out as it closes, the rows below sliding to make room or close the gap, as in Arc, instead of jumping.</li>
+      <li>Fixed: The hidden sidebar now shows as soon as the pointer reaches the window's edge, as in Arc, instead of waiting for the pointer to stop moving.</li>
+      <li>Fixed: The Space switcher at the bottom of the sidebar now follows the sidebar's width, as in Arc: with many Spaces in a narrow sidebar, other Spaces show as small dots beside the current one.</li>
+      <li>Updated: Update the engine to Chromium 159.0.8154.58 (ungoogled-chromium 159.0.8154.58-1)</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>415</sparkle:version>
       <sparkle:shortVersionString>0.6.0 (415)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
