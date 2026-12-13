@@ -9,7 +9,8 @@ import ClairHost
 /// Space's page hands to the table's coordinator (migrate-sidebar-to-appkit
 /// D1 to D8, D17, D18): one column as wide as the sidebar, a cell per row, in
 /// a scroll view that fills the room down to the footer. The table slides a
-/// folder's tabs and the pinned section in and out (D3), takes the mouse (D8,
+/// folder's tabs and the pinned section in and out, fades a tab's row in and
+/// out as the tab opens and closes (D3), takes the mouse (D8,
 /// D12), and is the source and the destination of drags, with Arc's places,
 /// line and band (D5 to D7).
 struct TabListTable {
@@ -78,6 +79,8 @@ struct TabListTable {
     weak var scroll: TabListScrollView?
     private var shown: TabListChange.State?
     private var heights: [CGFloat] = []
+    /// New rows to fade in once they're laid out.
+    private var fadingIn: IndexSet?
     private var overflows: Bool?
     /// The press in progress.
     private var press: Press?
@@ -240,6 +243,10 @@ struct TabListTable {
       // New cells lay their rows out now, so they draw on this frame rather
       // than a frame or two late, as they would sliding in with a Space.
       table.layoutSubtreeIfNeeded()
+      if let fading = fadingIn {
+        fadingIn = nil
+        fadeIn(fading, in: table)
+      }
       if bandView != nil || line.isShown, !isDropTargeted { clearFeedback() }
       updateHovers()
       reportOverflow()
@@ -284,6 +291,23 @@ struct TabListTable {
         } completionHandler: { [weak self] in
           MainActor.assumeIsolated { self?.updateHovers() }
         }
+      case .fade(opening: false):
+        NSAnimationContext.runAnimationGroup { context in
+          context.duration = TabListChange.fadeDuration
+          context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+          context.allowsImplicitAnimation = true
+          table.beginUpdates()
+          table.removeRows(at: change.removals, withAnimation: .effectFade)
+          table.endUpdates()
+        } completionHandler: { [weak self] in
+          MainActor.assumeIsolated { self?.updateHovers() }
+        }
+      case .fade(opening: true):
+        // The table's own insertions show the new row only once they end, or
+        // blank for a frame, so the rows go in at once and `fadeIn` animates
+        // them once they're laid out.
+        insert(change.insertions, in: table)
+        fadingIn = change.insertions
       case .atOnce:
         // Without reloading the rows that stay, so a row under a press, a
         // drag or a rename keeps its view.
@@ -295,6 +319,49 @@ struct TabListTable {
           table.endUpdates()
         }
       }
+    }
+
+    private func insert(_ indexes: IndexSet, in table: NSTableView) {
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0
+        table.insertRows(at: indexes, withAnimation: [])
+      }
+    }
+
+    /// Fades the new rows at `indexes` in where they stand, and slides the
+    /// rows below them down from where they were, as Arc does for a tab that
+    /// opens; once the rows are laid out, so their views are there.
+    private func fadeIn(_ indexes: IndexSet, in table: NSTableView) {
+      let timing = CAMediaTimingFunction(name: .easeOut)
+      CATransaction.begin()
+      CATransaction.setCompletionBlock { [weak self] in
+        MainActor.assumeIsolated { self?.updateHovers() }
+      }
+      table.enumerateAvailableRowViews { rowView, index in
+        rowView.wantsLayer = true
+        guard let layer = rowView.layer else { return }
+        if indexes.contains(index) {
+          let fade = CABasicAnimation(keyPath: "opacity")
+          fade.fromValue = 0
+          fade.toValue = 1
+          fade.duration = TabListChange.fadeDuration
+          fade.timingFunction = timing
+          layer.add(fade, forKey: "fadeIn")
+          return
+        }
+        // How far it moved down: the new rows above it.
+        let moved = indexes.filter { $0 < index }.reduce(CGFloat(0)) { $0 + table.rect(ofRow: $1).height }
+        guard moved > 0 else { return }
+        // Up is towards smaller y in a flipped layer.
+        let up = layer.superlayer?.contentsAreFlipped() == false ? moved : -moved
+        let slide = CABasicAnimation(keyPath: "transform.translation.y")
+        slide.fromValue = up
+        slide.toValue = 0
+        slide.duration = TabListChange.fadeDuration
+        slide.timingFunction = timing
+        layer.add(slide, forKey: "slideDown")
+      }
+      CATransaction.commit()
     }
 
     /// Reports whether the rows overflow, once it changes.
