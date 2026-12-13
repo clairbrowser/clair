@@ -31,6 +31,12 @@ class TabListTitleCell: TabListCell {
   private(set) var field: RenameField?
   /// Where the title starts, after the row's leading view.
   private(set) var titleStart: NSLayoutConstraint!
+  /// Where the row's leading view starts: further in while the recording dot
+  /// shows before it.
+  private(set) var leadingStart: NSLayoutConstraint!
+  /// The recording dot, made the first time the row needs it: most rows
+  /// never show it.
+  private(set) var recordingDot: RecordingDotView?
   /// The title's end and the badge's, by what shows after them.
   private var titleEnds: [Trailing: NSLayoutConstraint] = [:]
   private var badgeEnds: (beforeButton: NSLayoutConstraint, atEdge: NSLayoutConstraint)?
@@ -74,10 +80,33 @@ class TabListTitleCell: TabListCell {
   final func placeLeading(_ view: NSView, inset: CGFloat = Metrics.Row.horizontalPadding, gap: CGFloat) {
     box.addSubview(constrained: view, positioned: .below, relativeTo: column)
     titleStart = column.leadingAnchor.constraint(equalTo: view.trailingAnchor, constant: gap)
+    leadingStart = view.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: inset)
+    NSLayoutConstraint.activate([leadingStart, view.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titleStart])
+  }
+
+  /// Shows the recording dot where the leading view starts, and the leading
+  /// view and all after it 14 points further in, at once, without sliding,
+  /// as in Arc (add-tab-recording-indicator D4); or hides it. Called from the
+  /// row's layout, which reads whether its tab records.
+  final func showRecording(_ shows: Bool) {
+    guard shows || recordingDot != nil else { return }
+    let dot = recordingDot ?? makeRecordingDot()
+    if dot.isHidden == shows { dot.isHidden = !shows }
+    let start = Metrics.Row.iconStart(isRecording: shows)
+    if leadingStart.constant != start { leadingStart.constant = start }
+  }
+
+  /// The dot, where the leading view starts without it, in the pill's middle.
+  private func makeRecordingDot() -> RecordingDotView {
+    let dot = RecordingDotView()
+    dot.isHidden = true
+    box.addSubview(constrained: dot, positioned: .below, relativeTo: column)
     NSLayoutConstraint.activate([
-      view.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: inset),
-      view.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titleStart,
+      dot.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: Metrics.Row.horizontalPadding),
+      dot.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
+    recordingDot = dot
+    return dot
   }
 
   /// Puts `badge` between the title and the button, 8 points before the
@@ -289,7 +318,9 @@ final class TabCell: TabListTitleCell {
     placeLeading(icon, gap: Self.roomWithoutSpeaker)
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.tabRow")
-    box.elementOrder = { [unowned self] in [icon, speakerView, field, titleLabel, peekBadgeView, button] }
+    box.elementOrder = { [unowned self] in
+      [recordingDot, icon, speakerView, field, titleLabel, peekBadgeView, button]
+    }
     button.show(
       "xmark",
       help: String(localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
@@ -378,6 +409,7 @@ final class TabCell: TabListTitleCell {
       } else {
         .globe(size: PageIconView.symbolSize)
       }
+    showRecording(tab.indicators.isRecording)
     let title = Content.shownTitle(of: tab)
     showTitle(title)
     // The name, or the full title and the hint (design D18, tab-names spec),
@@ -422,6 +454,9 @@ final class TabCell: TabListTitleCell {
       speaker.isHidden = !shows
       return
     }
+    // What else the tab changed, as the recording dot, takes its place at
+    // once, outside the animation.
+    box.layoutSubtreeIfNeeded()
     if shows && speaker.isHidden {
       speaker.alphaValue = 0
       speaker.isHidden = false
@@ -612,6 +647,10 @@ final class PinCell: TabListTitleCell {
       comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page."),
     font: .systemFont(ofSize: 11), color: .secondaryLabelColor, takesClicks: false)
   private var backLabelEnd: NSLayoutConstraint!
+  /// Back to Pinned URL's place before the icon and its size, smaller while
+  /// the recording dot shows, so it never covers the dot.
+  private var backLeading: NSLayoutConstraint!
+  private var backSize: [NSLayoutConstraint] = []
   private let backFill = PillView()
   private let backButton = BackToPinnedURLButton()
   private let peekBadge = PeekBadgeView()
@@ -630,17 +669,18 @@ final class PinCell: TabListTitleCell {
     box.addSubview(constrained: slash)
     backLabelEnd = addLine(backLabel)
     box.addSubview(constrained: backButton)
-    let backSize = Metrics.PinnedRow.backButtonSize
-    NSLayoutConstraint.activate([
+    let size = Metrics.PinnedRow.backButtonSize
+    backLeading = backButton.leadingAnchor.constraint(
+      equalTo: icon.leadingAnchor, constant: -Metrics.PinnedRow.backButtonLeading)
+    backSize = [
+      backButton.widthAnchor.constraint(equalToConstant: size), backButton.heightAnchor.constraint(equalToConstant: size),
+    ]
+    NSLayoutConstraint.activate(backSize + [backLeading] + [
       // The "/" in the middle of its 10 points after the icon.
       slash.centerXAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.slashWidth / 2),
       slash.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
       // Arc's 38 pt button, from 10 pt before the icon to the title.
-      backButton.leadingAnchor.constraint(
-        equalTo: icon.leadingAnchor, constant: -Metrics.PinnedRow.backButtonLeading),
       backButton.centerYAnchor.constraint(equalTo: icon.centerYAnchor),
-      backButton.widthAnchor.constraint(equalToConstant: backSize),
-      backButton.heightAnchor.constraint(equalToConstant: backSize),
       backFill.leadingAnchor.constraint(equalTo: backButton.leadingAnchor),
       backFill.trailingAnchor.constraint(equalTo: backButton.trailingAnchor),
       backFill.topAnchor.constraint(equalTo: backButton.topAnchor),
@@ -648,7 +688,9 @@ final class PinCell: TabListTitleCell {
     ])
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.pinRow")
-    box.elementOrder = { [unowned self] in [icon, slash, field, titleLabel, backLabel, backButton, peekBadge, button] }
+    box.elementOrder = { [unowned self] in
+      [recordingDot, icon, slash, field, titleLabel, backLabel, backButton, peekBadge, button]
+    }
     peekBadge.isHidden = true
     slash.isHidden = true
     backButton.isHidden = true
@@ -708,6 +750,11 @@ final class PinCell: TabListTitleCell {
     let pin = content.pin, tab = content.currentTab
     let title = PinsLogic.title(of: pin, tab: tab)
     icon.icon = .pin(PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
+    let isRecording = tab?.indicators.isRecording == true
+    showRecording(isRecording)
+    let back = Metrics.PinnedRow.backButton(isRecording: isRecording)
+    if backLeading.constant != -back.leading { backLeading.constant = -back.leading }
+    for constraint in backSize where constraint.constant != back.size { constraint.constant = back.size }
     showTitle(title)
     // Worded again only when they change, as a tab's row's.
     let tooltipKey = TooltipKey(title: title, name: pin.name, canPin: true)

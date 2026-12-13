@@ -42,26 +42,11 @@ final class URLFieldView: NSView {
   static let magnifierTrailing: CGFloat = 3
 
   /// The permission indicators, in the order they show, with their symbols
-  /// and tooltips. The page toolbar shows them too.
+  /// and tooltips: screen sharing alone, since a tab that uses the camera or
+  /// the microphone shows the recording dot on its row instead, and location
+  /// shows nowhere but in page info (add-tab-recording-indicator D6). The
+  /// page toolbar and a split's pane headers show them too.
   static let indicatorSymbols: [(TabIndicators, String, String)] = [
-    (
-      .camera, "video.fill",
-      String(
-        localized: "Camera", bundle: #bundle,
-        comment: "Tooltip of the red camera icon in the URL field while the page uses the camera.")
-    ),
-    (
-      .microphone, "mic.fill",
-      String(
-        localized: "Microphone", bundle: #bundle,
-        comment: "Tooltip of the red microphone icon in the URL field while the page uses the microphone.")
-    ),
-    (
-      .location, "location.fill",
-      String(
-        localized: "Location", bundle: #bundle,
-        comment: "Tooltip of the red location icon in the URL field while the page uses the user's location.")
-    ),
     (
       .screenCapture, "rectangle.inset.filled.on.rectangle",
       String(

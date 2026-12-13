@@ -289,6 +289,31 @@ struct TabListPressTests {
     #expect(effect(.todayTab(showsSpeaker: true), x: 20) == selectsAndShrinks)
   }
 
+  /// add-tab-recording-indicator: while the row records, its icon, and the
+  /// speaker after it, are 14 pt further in, and so is the press the speaker
+  /// takes; a press on the icon selects the row.
+  @Test func aRecordingRowsSpeakerIsFurtherIn() {
+    let favicon: CGFloat = 8 + 23 + 9
+    let speaker: CGFloat = 8 + 23 + 18 + 4.5 + 13
+    #expect(effect(.todayTab(showsSpeaker: true, isRecording: true), x: favicon) == selectsAndShrinks)
+    #expect(effect(.todayTab(showsSpeaker: true, isRecording: true), x: speaker) == TabListPress.Effect())
+    // Not recording, the speaker is where the icon is then.
+    #expect(effect(.todayTab(showsSpeaker: true), x: favicon) == TabListPress.Effect())
+  }
+
+  /// A navigated pinned tab's Back to Pinned URL, 38 pt from 10 pt before
+  /// the icon, or while it records 30 pt from the dot's end: a press on the
+  /// dot selects the row.
+  @Test func aRecordingPinsBackButtonLeavesTheDotToTheRow() {
+    let dot: CGFloat = 8 + 9 + 4
+    #expect(effect(.pinnedTab(navigated: true), x: dot) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: dot) == selectsAndShrinks)
+    for x: CGFloat in [8 + 17, 8 + 32, 8 + 46.5] {
+      #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: x) == TabListPress.Effect(), "at \(x)")
+    }
+    #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: 8 + 47.5) == selectsAndShrinks)
+  }
+
   @Test func aSplitsChipIsTheHalfUnderThePress() {
     #expect(effect(.todaySplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
     #expect(effect(.todaySplit, x: 140) == TabListPress.Effect(shrinks: true, selects: .chip(1), drags: true))

@@ -4,7 +4,7 @@
 # window leaves it (tests/probe/README.md, adopt-idiomatic-appkit-window D12).
 #
 #   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>]
-#                  [--appearance light|dark] [--incognito] [--list]
+#                  [--appearance light|dark] [--incognito] [--recording] [--list]
 #
 # It launches the checkout's Clair, or the one --app names, in
 # sidebar-state.sh's state with its layout check on, and in each state
@@ -32,6 +32,12 @@
 # incognito window, which it opens after each launch: it has no Spaces, so
 # no Today split, and the split state is skipped.
 #
+# --recording launches Clair with sidebar-state.sh's --camera and turns the
+# Today tab "Renamed tab" into pages/camera.html, which keeps the camera, so
+# its row shows the recording dot (add-tab-recording-indicator); a state
+# whose tree lacks clair.recordingDot while the sidebar shows fails. It
+# doesn't go with --incognito.
+#
 # Each fault is printed, and the exit status is 1 when there is any. A few
 # that main has too, and that a later phase of the change fixes, are printed
 # as known and fail nothing (`known`). It drives Clair through the probe and
@@ -45,7 +51,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest"
 arguments=("$@")
-app="" states="$all_states" steps=6 appearance="" incognito=""
+app="" states="$all_states" steps=6 appearance="" incognito="" recording=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; shift 2 || die "--app needs a path" ;;
@@ -59,11 +65,13 @@ while (($# > 0)); do
       [[ "$appearance" == light || "$appearance" == dark ]] || die "--appearance needs light or dark"
       shift 2 ;;
     --incognito) incognito=1; shift ;;
+    --recording) recording=1; shift ;;
     --list) tr ' ' '\n' <<<"$all_states"; exit 0 ;;
     *) sed -n '/^#   resize-walk.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
 [[ "$steps" =~ ^[1-9][0-9]?$ ]] || die "--steps needs a number from 1 to 99"
+[[ -z "$recording" || -z "$incognito" ]] || die "--recording doesn't go with --incognito"
 for state in $states; do
   [[ " $all_states " == *" $state "* ]] || die "no state named $state; see --list"
 done
@@ -109,6 +117,7 @@ launched_width="" launched_pid=""
 launch() {
   local options=(--width "$1")
   [[ -z "$app" ]] || options+=(--app "$app")
+  [[ -z "$recording" ]] || options+=(--camera)
   "$probe_dir/sidebar-state.sh" "${options[@]}" >"$out/launch.log" 2>&1 ||
     { tail -3 "$out/launch.log" >&2; die "the state wasn't reached; see $out/launch.log"; }
   # The packaged copy, for the next launch.
@@ -119,6 +128,14 @@ launch() {
   # the first says nothing of the second.
   launched_pid="$(clair_pid)"
   [[ -n "$launched_pid" ]] || die "the test copy doesn't run after its launch"
+  if [[ -n "$recording" ]]; then
+    # "Renamed tab", the first Today tab, which no state uses, keeps the
+    # camera in the background, and the last Today tab shows again.
+    click "Renamed tab"
+    probe "sleep 1" "key l cmd" "sleep 1" "type localhost:8765/camera.html" "key return" "sleep 3" >/dev/null
+    click clair.tabRow left 4
+    probe "sleep 1" >/dev/null
+  fi
   if [[ -n "$incognito" ]]; then
     # In front of the window sidebar-state.sh set up: the probe's main
     # window, and System Events' first.
@@ -253,12 +270,21 @@ check_log() {
   fi
 }
 
+# With --recording, a fault unless the tree has the recording dot, while the
+# sidebar shows.
+check_recording() {
+  [[ -n "$recording" && "$state" != hidden ]] || return 0
+  grep -q "identifier: 'clair.recordingDot'" <<<"$(probe tree)" ||
+    fault "the tree has no clair.recordingDot, though a tab keeps the camera"
+}
+
 # Resizes the window through its sizes, checking the tree at each, and gives
 # it back its size, which the states' clicks are placed in.
 walk() {
   local pid width height before
   pid="$(clair_pid)"
   [[ -n "$pid" ]] || die "$state: the test copy doesn't run"
+  check_recording
   before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
   while read -r width height; do
     resize "$pid" "$width" "$height"

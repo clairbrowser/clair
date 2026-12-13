@@ -122,7 +122,7 @@ struct PageHeaderContentTests {
 struct ToolbarAnchorTests {
   let sidebarSite = CGRect(x: 20, y: 700, width: 24, height: 24)
   let toolbarSite = CGRect(x: 1160, y: 758, width: 32, height: 32)
-  let toolbarCamera = CGRect(x: 1052, y: 758, width: 32, height: 32)
+  let toolbarScreen = CGRect(x: 1052, y: 758, width: 32, height: 32)
   let toolbarPinned = CGRect(x: 1124, y: 760, width: 32, height: 28)
   let downloads = CGRect(x: 8, y: 9, width: 32, height: 32)
   let card = CGRect(x: 228, y: 10, width: 962, height: 780)
@@ -134,7 +134,7 @@ struct ToolbarAnchorTests {
       card: card, toolbarShown: toolbarShown,
       toolbarControls: [
         .siteControls: toolbarSite,
-        .indicator(TabIndicators.camera.rawValue): toolbarCamera,
+        .indicator(TabIndicators.screenCapture.rawValue): toolbarScreen,
         .extensionAction("pinned"): toolbarPinned,
       ],
       prefersSidebar: prefersSidebar)
@@ -160,7 +160,11 @@ struct ToolbarAnchorTests {
     let site = resolver.anchor(for: .siteControls, indicator: [], extensionID: nil)
     #expect(site.rect == toolbarSite)
     #expect(site.edge == .bottom)
-    #expect(resolver.anchor(for: .indicator, indicator: .camera, extensionID: nil).rect == toolbarCamera)
+    #expect(resolver.anchor(for: .indicator, indicator: .screenCapture, extensionID: nil).rect == toolbarScreen)
+    // The camera, the microphone and location have none: the site controls.
+    for indicator in [TabIndicators.camera, .microphone, .location] {
+      #expect(resolver.anchor(for: .indicator, indicator: indicator, extensionID: nil).rect == toolbarSite)
+    }
     #expect(resolver.anchor(for: .extensionAction, indicator: [], extensionID: "pinned").rect == toolbarPinned)
     // A left-out extension falls back to the site controls.
     #expect(resolver.anchor(for: .extensionAction, indicator: [], extensionID: "other").rect == toolbarSite)

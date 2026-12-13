@@ -23,6 +23,17 @@ enum Metrics {
     static let speakerLeading: CGFloat = 4.5
     static let speakerTrailing: CGFloat = 5.5
     static let titleGap: CGFloat = 8
+    /// The recording dot, where the favicon's frame starts without it, and
+    /// from it to the favicon's frame, which moves 14 pt in as in Arc
+    /// (add-tab-recording-indicator D4).
+    static let recordingDotSize = RecordingDotView.size
+    static let recordingDotGap: CGFloat = 6
+
+    /// Where a row's icon starts in its pill, after the recording dot while
+    /// it shows.
+    static func iconStart(isRecording: Bool) -> CGFloat {
+      horizontalPadding + (isRecording ? recordingDotSize + recordingDotGap : 0)
+    }
     static let cornerRadius: CGFloat = 10
     /// The pill's inset from the list's edges.
     static let inset: CGFloat = 8
@@ -36,6 +47,16 @@ enum Metrics {
     /// Arc's Back to Pinned URL button: 38 pt, 10 pt before the icon.
     static let backButtonSize: CGFloat = 38
     static let backButtonLeading: CGFloat = 10
+    /// While the row's recording dot shows, the button starts where the dot
+    /// ends, 6 pt before the icon, and is as far past the icon: it never
+    /// covers the dot (add-tab-recording-indicator).
+    static let recordingBackButtonSize: CGFloat = 30
+    static let recordingBackButtonLeading: CGFloat = 6
+
+    /// The button's size and its start before the icon.
+    static func backButton(isRecording: Bool) -> (size: CGFloat, leading: CGFloat) {
+      isRecording ? (recordingBackButtonSize, recordingBackButtonLeading) : (backButtonSize, backButtonLeading)
+    }
     /// The "/" between the icon and the title, which starts 10 pt after the
     /// icon, as Arc's at x=45.
     static let slashWidth: CGFloat = 10
@@ -55,6 +76,9 @@ enum Metrics {
     static let chipGap: CGFloat = 3
     /// The row's inset around its chips.
     static let inset: CGFloat = 4
+    /// The recording dot's place in a chip, as in Arc; the icon starts the
+    /// chip's spacing after it (add-tab-recording-indicator D4).
+    static let recordingDotInset: CGFloat = 5
   }
 
   /// A Peek's favicon on its tab's row: a 24 pt tile holding a 14 pt favicon,

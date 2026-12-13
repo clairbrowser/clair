@@ -206,18 +206,18 @@ struct PageHeaderTests {
   }
 
   /// From the trailing end: the split button, the site controls, the second
-  /// and first pinned extensions and the camera indicator, evenly spaced,
+  /// and first pinned extensions and the screen-sharing indicator, evenly spaced,
   /// the split button as far from the card's edge as the toggle is from its
   /// leading edge (`page-toolbar` delta, "Trailing controls").
   @Test func theTrailingControlsInOrder() {
-    let tab = browser.addTab(title: "Camera", url: "https://camera.example/")
-    browser.change(tab.with(indicators: .camera))
+    let tab = browser.addTab(title: "Screen", url: "https://screen.example/")
+    browser.change(tab.with(indicators: .screenCapture))
     controller.extensionActionsDidChange([
       FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
     ])
     let test = header(width: 962)
     let frames = test.frames
-    let order = ["split", "site", "ext:two", "ext:one", "ind:camera"].map { frames[$0]! }
+    let order = ["split", "site", "ext:two", "ext:one", "ind:screen sharing"].map { frames[$0]! }
     #expect(zip(order, order.dropFirst()).allSatisfy { $0.minX - $1.maxX == Metrics.PageHeader.spacing })
     #expect(962 - order[0].maxX == frames["toggle"]!.minX)
   }
@@ -271,13 +271,15 @@ struct PageHeaderTests {
       if place == .peek {
         read = try #require(browser.openPeek(of: tab.tabID, title: "Peek", url: "http://peek.example/"))
       }
-      browser.change(current(read).with(indicators: [.camera, .microphone], isNotSecure: true))
+      browser.change(current(read).with(indicators: [.camera, .microphone, .screenCapture], isNotSecure: true))
       slot = place == .peek ? .peek : .pane(0)
     case .leadingPane, .trailingPane:
       let (mail, docs) = split()
       let index = place == .leadingPane ? 0 : 1
       let read = index == 0 ? mail : docs
-      browser.change(current(read).with(url: "http://camera.example/", indicators: [.camera, .microphone], isNotSecure: true))
+      browser.change(
+        current(read).with(
+          url: "http://camera.example/", indicators: [.camera, .microphone, .screenCapture], isNotSecure: true))
       // Expanded: the focused pane's header, or the other's under the pointer.
       model.hoveredPane = index
       slot = .pane(index)
@@ -286,7 +288,7 @@ struct PageHeaderTests {
     let state = PageHeaderState(model: model, slot: slot)
     #expect(state.showsNotSecure)
     if place != .peek {
-      #expect(state.indicators == [.camera, .microphone])
+      #expect(state.indicators == [.screenCapture])
       #expect(state.content.showsIndicators && state.content.showsExtensions && state.content.showsReload)
     }
     let header = PageHeaderView(model: model, slot: slot)
@@ -335,30 +337,12 @@ struct PageHeaderTests {
     #expect(widening.last!.names == narrowing.first!.names)
   }
 
-  /// The trailing side out of room, with three indicators, cuts the host
-  /// while the leading side still has room: reload and the link icon stay
-  /// (`page-toolbar` delta, "Toolbar in a narrow window": controls leave
-  /// on the side that's too close).
-  @Test func theTrailingSideCutsTheHostAndTheLeadingKeepsReload() throws {
-    let tab = browser.addTab(title: "Example", url: "https://example.com/")
-    browser.change(current(tab).with(indicators: [.camera, .microphone, .location]))
-    controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
-    let test = header(width: 600)
-    let narrowing = test.walk(from: 600, to: 0)
-    for step in narrowing { test.expectWhole(step) }
-    let cut = narrowing.filter { $0["host"] != nil && !$0.hostIsWhole }
-    #expect(!cut.isEmpty)
-    #expect(cut.contains { $0["reload"] != nil && $0["link"] != nil })
-    #expect(cut.allSatisfy { $0["ext:one"] == nil })
-    let widening = test.walk(from: 0, to: 600)
-    for step in widening { test.expectWhole(step) }
-    test.expectEachChangesOnce(narrowing)
-    test.expectEachChangesOnce(widening)
-  }
-
-  /// The reverse: the leading side, with the lock beside the host once
-  /// reload is out, cuts the host, and the trailing side keeps its pinned
-  /// extension while it has room.
+  /// The leading side, with the lock beside the host once reload is out,
+  /// cuts the host, and the trailing side keeps its pinned extension while
+  /// it has room (`page-toolbar` delta, "Toolbar in a narrow window":
+  /// controls leave on the side that's too close). With screen sharing the
+  /// only indicator (add-tab-recording-indicator D6), the trailing side is
+  /// never the heavier one.
   @Test func theLeadingSideCutsTheHostAndTheTrailingKeepsItsExtension() throws {
     let tab = browser.addTab(title: "Example", url: "http://example.com/")
     browser.change(current(tab).with(isNotSecure: true))
@@ -436,7 +420,7 @@ struct PageHeaderTests {
   /// leaves out.
   @Test func aNarrowingPaneHeaderGoesToNothingAndBack() throws {
     let (mail, _) = split()
-    browser.change(current(mail).with(indicators: .camera))
+    browser.change(current(mail).with(indicators: .screenCapture))
     controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
     settle()
     // The leading pane, focused: everything shows.
@@ -447,7 +431,7 @@ struct PageHeaderTests {
     for step in narrowing { test.expectWhole(step) }
     #expect(narrowing.last!.names.isEmpty)
     let leadingCore = ["forward", "back", "toggle"]
-    let trailingCore = ["ind:camera", "site", "split", "close"]
+    let trailingCore = ["ind:screen sharing", "site", "split", "close"]
     let core = leadingCore + trailingCore
     let gone = test.order(ofLeaving: narrowing)
     #expect(gone.filter(leadingCore.contains) == leadingCore)
@@ -500,7 +484,7 @@ struct PageHeaderTests {
   /// and shows it under the pointer.
   @Test func aCollapsedPaneLeavesOutItsControls() {
     let (mail, _) = split()
-    browser.change(current(mail).with(indicators: .camera))
+    browser.change(current(mail).with(indicators: .screenCapture))
     controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
     settle()
     let header = controller.toolbar
@@ -569,17 +553,39 @@ struct PageHeaderTests {
   }
 
   @Test func theIndicatorsFollowTheTab() {
-    let tab = browser.addTab(title: "Camera", url: "https://camera.example/")
+    let tab = browser.addTab(title: "Screen", url: "https://screen.example/")
     settle()
     let header = controller.toolbar
-    let camera = header.indicators.first { $0.0 == .camera }!.1
-    #expect(!header.isShown(camera))
-    browser.change(current(tab).with(indicators: .camera))
+    let screen = header.indicators.first { $0.0 == .screenCapture }!.1
+    #expect(!header.isShown(screen))
+    browser.change(current(tab).with(indicators: .screenCapture))
     layOut(header)
-    #expect(header.isShown(camera))
+    #expect(header.isShown(screen))
     browser.change(current(tab).with(indicators: []))
     layOut(header)
-    #expect(!header.isShown(camera))
+    #expect(!header.isShown(screen))
+  }
+
+  /// add-tab-recording-indicator D6: the camera, the microphone and location
+  /// have no indicator in the toolbar or a pane's header, and a bubble for
+  /// one of them hangs from the site controls.
+  @Test func theCameraMicrophoneAndLocationShowNoIndicator() {
+    #expect(URLFieldView.indicatorSymbols.map(\.0) == [.screenCapture])
+    let tab = browser.addTab(title: "Call", url: "https://call.example/")
+    browser.change(current(tab).with(indicators: [.camera, .microphone, .location]))
+    settle()
+    let header = controller.toolbar
+    layOut(header)
+    #expect(header.indicators.allSatisfy { !header.isShown($0.1) })
+    #expect(!identifiers(header).contains(""))
+    let frames = header.controlFrames()
+    #expect(!frames.keys.contains { if case .indicator = $0 { true } else { false } })
+    let resolver = controller.anchorResolver
+    let site = resolver.anchor(for: .siteControls, indicator: [], extensionID: nil)
+    for indicator in [TabIndicators.camera, .microphone, .location] {
+      let anchor = resolver.anchor(for: .indicator, indicator: indicator, extensionID: nil)
+      #expect(anchor.rect == site.rect && anchor.edge == site.edge, "\(indicator.rawValue)")
+    }
   }
 
   /// The focused pane's header shows all its controls, and the other's
@@ -671,8 +677,8 @@ struct PageHeaderTests {
   @Test func theToolbarIsAGroupOfItsControlsInOrder() {
     browser.addTab(title: "Example", url: "https://example.com/")
     controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One", badge: "7")])
-    let tab = browser.addTab(title: "Camera", url: "https://camera.example/")
-    browser.change(tab.with(indicators: .camera, isNotSecure: true))
+    let tab = browser.addTab(title: "Screen", url: "https://screen.example/")
+    browser.change(tab.with(indicators: .screenCapture, isNotSecure: true))
     settle()
     let header = controller.toolbar
     #expect(header.isAccessibilityElement())
@@ -685,8 +691,8 @@ struct PageHeaderTests {
         "clair.copyURL", "", "clair.extensionAction", "clair.siteControls", "clair.splitButton",
       ])
     #expect(header.host.accessibilityRole() == .button)
-    #expect(header.host.accessibilityLabel() == "camera.example")
-    #expect(header.indicators[0].1.accessibilityLabel() == "Camera")
+    #expect(header.host.accessibilityLabel() == "screen.example")
+    #expect(header.indicators[0].1.accessibilityLabel() == "Screen sharing")
     #expect(header.extensions[0].accessibilityValue() as? String == "7")
     #expect(header.notSecure.accessibilityLabel() == "Site is not secure")
   }
@@ -802,13 +808,13 @@ struct PageHeaderTests {
   /// The frames the window pulls are the views' own, in its coordinates.
   @Test func thePulledFramesAreTheViews() throws {
     let tab = browser.addTab(title: "Example", url: "https://example.com/")
-    browser.change(tab.with(indicators: .camera))
+    browser.change(tab.with(indicators: .screenCapture))
     controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
     let header = controller.toolbar
     let frames = header.controlFrames()
     func inWindow(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
     #expect(frames[.siteControls] == inWindow(header.siteControls))
-    #expect(frames[.indicator(TabIndicators.camera.rawValue)] == inWindow(header.indicators[0].1))
+    #expect(frames[.indicator(TabIndicators.screenCapture.rawValue)] == inWindow(header.indicators[0].1))
     #expect(frames[.extensionAction("one")] == inWindow(header.extensions[0]))
     #expect(frames.count == 3)
     #expect(controller.anchorResolver.toolbarControls == frames)

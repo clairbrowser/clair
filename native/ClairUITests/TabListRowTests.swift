@@ -24,13 +24,15 @@ struct TabListRowLayoutTests {
   private static let long = String(repeating: "A long page title ", count: 6)
 
   /// A row with all it can show: the speaker, the Peek's badge and the
-  /// close button, and a title longer than the row.
-  private func fullTabCell() -> TabCell {
+  /// close button, and a title longer than the row; and the recording dot
+  /// with `indicators` that record.
+  private func fullTabCell(indicators: TabIndicators = [], isAudible: Bool = true) -> TabCell {
     let cell = TabCell(frame: .zero)
     cell.show(
       .tab(
         TabCell.Content(
-          tab: FakeTab(id: 1, title: Self.long, isAudible: true, peekID: 2), isActive: true, isWindowKey: true,
+          tab: FakeTab(id: 1, title: Self.long, isAudible: isAudible, indicators: indicators, peekID: 2),
+          isActive: true, isWindowKey: true,
           peek: FakeTab(id: 2, title: "Story", peekParentID: 1))), id: "tab", indent: 0)
     cell.setButtonHidden(false)
     return cell
@@ -120,6 +122,204 @@ struct TabListRowLayoutTests {
       .boundary(BoundaryCell.Content(showsDivider: true, showsClear: true, isHighlighted: false, menuItems: nil)),
       id: "boundary", indent: 0)
     expectSoundLayout(of: cell, sizes: sizes(height: Metrics.Row.pitch + Metrics.Divider.height))
+  }
+
+  /// add-tab-recording-indicator: a row that records is sound at the
+  /// sidebar's limits, with the speaker and without, and a pinned tab's too.
+  @Test func aRecordingRowIsSound() {
+    for isAudible in [true, false] {
+      expectSoundLayout(of: fullTabCell(indicators: [.camera, .microphone], isAudible: isAudible), sizes: sizes())
+    }
+    let call = FakeTab(id: 1, title: Self.long, indicators: .microphone)
+    let pin = FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call)
+    let cell = PinCell(frame: .zero)
+    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    cell.setButtonHidden(false)
+    expectSoundLayout(of: cell, sizes: sizes())
+  }
+
+  /// A cell laid out in a window `width` wide.
+  private func laidOut(_ cell: TabListCell, width: CGFloat) -> NSWindow {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: width, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    cell.frame = NSRect(x: 0, y: 0, width: width, height: 41)
+    window.contentView = cell
+    cell.layoutSubtreeIfNeeded()
+    return window
+  }
+
+  /// The dot shows where the favicon's frame starts without it, centred on
+  /// the pill, and the favicon, the speaker and the title are 14 points
+  /// further in, as in Arc.
+  @Test func theDotMovesTheFaviconAndTitle14PointsIn() throws {
+    func frames(recording: Bool) throws -> (dot: NSRect?, favicon: NSRect, speaker: NSRect, title: NSRect) {
+      let cell = fullTabCell(indicators: recording ? .camera : [])
+      let window = laidOut(cell, width: 300)
+      defer { window.contentView = nil }
+      return (
+        view("clair.recordingDot", in: cell).map { frame(of: $0, in: cell) },
+        frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell),
+        frame(of: try #require(view("clair.tabSpeaker", in: cell)), in: cell),
+        frame(of: cell.titleLabel, in: cell)
+      )
+    }
+    let plain = try frames(recording: false)
+    let recording = try frames(recording: true)
+    #expect(plain.dot == nil)
+    let dot = try #require(recording.dot)
+    #expect(dot.size == NSSize(width: 8, height: 8))
+    #expect(dot.minX == plain.favicon.minX && dot.minX == Metrics.Row.horizontalPadding)
+    #expect(nearly(dot.midY, Metrics.Row.pillInset + Metrics.Row.pillHeight / 2, in: NSView()))
+    #expect(recording.favicon.minX - dot.maxX == 6)
+    #expect(recording.favicon.minX - plain.favicon.minX == 14)
+    #expect(recording.speaker.minX - plain.speaker.minX == 14)
+    #expect(recording.title.minX - plain.title.minX == 14)
+    #expect(recording.favicon.midY == plain.favicon.midY)
+  }
+
+  /// At the narrowest sidebar a row that records keeps its dot and favicon
+  /// whole, and cuts its title short.
+  @Test func atTheNarrowestTheDotStaysWhole() throws {
+    let cell = fullTabCell(indicators: .microphone)
+    let window = laidOut(cell, width: 164)
+    defer { window.contentView = nil }
+    let dot = frame(of: try #require(view("clair.recordingDot", in: cell)), in: cell)
+    let favicon = frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell)
+    let title = frame(of: cell.titleLabel, in: cell)
+    #expect(dot.width == 8 && favicon.width == Metrics.Row.iconSize)
+    #expect(dot.maxX <= favicon.minX && favicon.maxX <= title.minX)
+    #expect(title.width < cell.titleLabel.intrinsicContentSize.width)
+  }
+
+  /// The dot comes first in the row for VoiceOver, before the favicon, and
+  /// says what it means in its tooltip.
+  @Test func theDotIsReadFirstAndExplainsItself() throws {
+    let cell = fullTabCell(indicators: .camera)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    let children = try #require(cell.box.accessibilityChildren()) as [Any]
+    let identifiers = children.compactMap { ($0 as? NSView)?.accessibilityIdentifier() }
+    #expect(Array(identifiers.prefix(2)) == ["clair.recordingDot", "clair.tabFavicon"], "\(identifiers)")
+    let dot = try #require(cell.recordingDot)
+    #expect(dot.tooltip.text == "This tab is using your camera or microphone")
+    #expect(dot.accessibilityLabel() == "This tab is using your camera or microphone")
+    // A pinned tab's row reads it first too.
+    let call = FakeTab(id: 2, title: "Call", indicators: .microphone)
+    let pin = PinCell(frame: .zero)
+    pin.show(
+      .pin(
+        PinCell.Content(
+          pin: FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call), tab: call, peek: nil,
+          isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    let pinWindow = laidOut(pin, width: 300)
+    defer { pinWindow.contentView = nil }
+    let pinChildren = try #require(pin.box.accessibilityChildren()) as [Any]
+    #expect((pinChildren.first as? NSView)?.accessibilityIdentifier() == "clair.recordingDot")
+  }
+
+  /// A split's row whose pages record, `recording` saying which.
+  private func splitCell(recording: [Bool]) -> SplitCell {
+    let cell = SplitCell(frame: .zero)
+    let pages = recording.enumerated().map { index, records in
+      SplitChipPage(
+        title: index == 0 ? Self.long : "B", icon: nil,
+        tab: FakeTab(id: index == 0 ? 1 : 2, title: "Page", indicators: records ? .camera : []), pin: nil)
+    }
+    cell.show(
+      .split(
+        SplitCell.Content(
+          pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
+          onChipClose: { _ in }, menuItems: { _ in [] })), id: "split", indent: 0)
+    cell.box.onHover?(true)
+    return cell
+  }
+
+  nonisolated static let splitRecordings: [[Bool]] = [[true, false], [false, true], [true, true]]
+
+  /// split-view, "Recording dot on a split": the row is sound at the
+  /// sidebar's limits with the leading chip's page recording, the trailing
+  /// one's, and both.
+  @Test(arguments: splitRecordings)
+  func aRecordingSplitsRowIsSound(recording: [Bool]) {
+    expectSoundLayout(of: splitCell(recording: recording), sizes: sizes())
+  }
+
+  /// Each chip shows the dot for its own page, 5 points into the chip, with
+  /// its favicon 6 points after the dot; a chip whose page doesn't record
+  /// starts its favicon 6 points in, as before.
+  @Test(arguments: splitRecordings)
+  func aChipShowsTheDotForItsOwnPage(recording: [Bool]) throws {
+    let cell = splitCell(recording: recording)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    for (index, records) in recording.enumerated() {
+      let chip = try #require(view("clair.splitChip.\(index)", in: cell) as? SplitChipView)
+      let chipFrame = frame(of: chip, in: cell)
+      let icon = try #require(chip.subviews.lazy.flatMap(\.subviews).first { $0 is PageIconView })
+      let iconFrame = frame(of: icon, in: cell)
+      #expect(chip.recordingDot.isHidden == !records, "chip \(index)")
+      if records {
+        let dot = frame(of: chip.recordingDot, in: cell)
+        #expect(dot.minX - chipFrame.minX == 5 && dot.size == NSSize(width: 8, height: 8))
+        #expect(nearly(dot.midY, chipFrame.midY, in: cell))
+        #expect(iconFrame.minX - dot.maxX == 6)
+      } else {
+        #expect(iconFrame.minX - chipFrame.minX == SplitChipView.inset)
+      }
+    }
+    // VoiceOver reads a chip's dot before the chip (the ×s show only under
+    // the pointer).
+    let identifiers = (cell.box.accessibilityChildren() ?? []).compactMap { ($0 as? NSView)?.accessibilityIdentifier() }
+    let expected = recording.enumerated().flatMap { index, records in
+      (records ? ["clair.recordingDot"] : []) + ["clair.splitChip.\(index)"]
+    }
+    #expect(identifiers == expected)
+  }
+
+  /// A navigated pinned tab that records: Back to Pinned URL starts where
+  /// the dot ends, 6 points before the icon, and is as far past it, so a
+  /// press on the dot reaches the row, not the button.
+  @Test func aRecordingPinsBackButtonLeavesTheDotUncovered() throws {
+    let call = FakeTab(id: 1, title: "Elsewhere", indicators: .camera)
+    let pin = FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call, isAtPinnedURL: false)
+    let cell = PinCell(frame: .zero)
+    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    let dot = frame(of: try #require(view("clair.recordingDot", in: cell)), in: cell)
+    let backView = try #require(view("clair.backToPinnedURL", in: cell))
+    let back = frame(of: backView, in: cell)
+    let icon = frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell)
+    #expect(back.minX == dot.maxX)
+    #expect(icon.minX - back.minX == 6 && back.maxX - icon.maxX == 6)
+    #expect(back.width == 30 && back.height == 30)
+    let middle = cell.box.convert(NSPoint(x: dot.midX, y: dot.midY), to: cell.box.superview)
+    #expect(cell.box.superview?.hitTest(middle) !== backView)
+    // Not recording, it's Arc's 38 pt from 10 pt before the icon.
+    let away = FakeTab(id: 2, title: "Elsewhere")
+    let plain = PinCell(frame: .zero)
+    plain.show(
+      .pin(
+        PinCell.Content(
+          pin: FakePin(id: "away", url: "https://away.example/", title: "Away", tab: away, isAtPinnedURL: false),
+          tab: away, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    let plainWindow = laidOut(plain, width: 300)
+    defer { plainWindow.contentView = nil }
+    let plainBack = frame(of: try #require(view("clair.backToPinnedURL", in: plain)), in: plain)
+    let plainIcon = frame(of: try #require(view("clair.tabFavicon", in: plain)), in: plain)
+    #expect(plainIcon.minX - plainBack.minX == 10 && plainBack.width == 38)
+  }
+
+  /// A press on the dot is the row's: it takes no clicks of its own.
+  @Test func theDotLeavesClicksToTheRow() throws {
+    let cell = fullTabCell(indicators: .camera)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    let dot = try #require(cell.recordingDot)
+    let middle = dot.superview!.convert(NSPoint(x: dot.frame.midX, y: dot.frame.midY), to: cell.superview)
+    let hit = cell.hitTest(middle)
+    #expect(hit !== dot)
   }
 
   /// At the narrowest sidebar the title is cut short, and the favicon, the
@@ -259,6 +459,34 @@ struct TabListRowLayoutTests {
     show(FakeTab(id: 2, title: "Quiet"), id: "b")
     #expect(!cell.showsSpeaker && view("clair.tabSpeaker", in: cell) == nil)
     #expect(cell.speakerRoom == TabCell.roomWithoutSpeaker)
+  }
+
+  /// Coming with the sound, the dot takes its place at once, the favicon
+  /// with it, while the speaker fades in and the title slides.
+  @Test func theDotDoesntSlideWithTheSpeaker() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
+    window.contentView = cell
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    cell.reducesMotion = { false }
+    let quiet = FakeTab(id: 1, title: "Call")
+    cell.show(.tab(TabCell.Content(tab: quiet, isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    cell.layoutSubtreeIfNeeded()
+    let icon = try #require(view("clair.tabFavicon", in: cell))
+    let start = icon.frame.minX
+    cell.show(
+      .tab(
+        TabCell.Content(
+          tab: quiet.with(isAudible: true, indicators: .microphone), isActive: false, isWindowKey: true)), id: "a",
+      indent: 0)
+    // The speaker is under way, and the favicon is already in its place.
+    #expect(cell.showsSpeaker && cell.recordingDot?.isHidden == false)
+    #expect(cell.speakerRoom < TabCell.roomWithSpeaker, "The title didn't slide")
+    #expect(icon.frame.minX == start + 14)
+    #expect(icon.layer?.animationKeys()?.isEmpty ?? true)
   }
 
   /// Clear stops acting as it starts to fade out, at its full opacity: not
@@ -434,6 +662,69 @@ struct TabListObservationTests {
     w.browser.change(mail.with(isAudible: false, isMuted: false))
     settle()
     #expect(!cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithoutSpeaker)
+  }
+
+  /// add-tab-recording-indicator: the row shows the recording dot while its
+  /// tab uses the camera or the microphone, laid out again with nothing
+  /// telling it, its favicon at its new place in that pass, without a slide.
+  @Test func aRowFollowsItsTabsRecording() throws {
+    let cell = try cell(mail)
+    let icon = try #require(try icon(of: cell))
+    let start = icon.frame.minX
+    #expect(cell.recordingDot.map(\.isHidden) ?? true)
+    w.browser.change(mail.with(indicators: .microphone))
+    settle()
+    let dot = try #require(cell.recordingDot)
+    #expect(!dot.isHidden)
+    #expect(icon.frame.minX == start + 14)
+    #expect(icon.layer?.animationKeys() == nil && dot.layer?.animationKeys() == nil)
+    #expect(cell.leadingStart.animations.isEmpty)
+    // Screen sharing alone shows none.
+    w.browser.change(mail.with(indicators: .screenCapture))
+    settle()
+    #expect(dot.isHidden && icon.frame.minX == start)
+    w.browser.change(mail.with(indicators: [.camera, .screenCapture]))
+    settle()
+    #expect(!dot.isHidden && icon.frame.minX == start + 14)
+    w.browser.change(mail.with(indicators: []))
+    settle()
+    #expect(dot.isHidden && icon.frame.minX == start)
+    #expect(icon.layer?.animationKeys() == nil)
+  }
+
+  /// split-view, "Recording dot on a split": each chip of a Today split's
+  /// row follows its own page, laid out again with nothing telling it.
+  @Test func aSplitsChipsFollowTheirPagesRecording() throws {
+    w.browser.split(tab: mail.tabID, with: news.tabID, side: .trailing)
+    settle()
+    let table = try table()
+    let split = try #require(
+      (0..<table.numberOfRows).lazy.compactMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) as? SplitCell }
+        .first)
+    func chip(_ title: String) throws -> SplitChipView {
+      func find(_ view: NSView) -> SplitChipView? {
+        if let chip = view as? SplitChipView, chip.accessibilityLabel() == title { return chip }
+        return view.subviews.lazy.compactMap(find).first
+      }
+      return try #require(find(split))
+    }
+    func current(_ tab: FakeTab) throws -> FakeTab {
+      try #require(w.browser.tabs.first { $0.tabID == tab.tabID } as? FakeTab)
+    }
+    let leading = try chip("Mail"), trailing = try chip("News")
+    #expect(leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
+    w.browser.change(try current(news).with(indicators: .camera))
+    settle()
+    #expect(leading.recordingDot.isHidden && !trailing.recordingDot.isHidden)
+    w.browser.change(try current(mail).with(indicators: .microphone))
+    settle()
+    #expect(!leading.recordingDot.isHidden && !trailing.recordingDot.isHidden)
+    w.browser.change(try current(news).with(indicators: []))
+    settle()
+    #expect(!leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
+    w.browser.change(try current(mail).with(indicators: .screenCapture))
+    settle()
+    #expect(leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
   }
 
   @Test func theSelectedRowFollowsTheActiveTab() throws {

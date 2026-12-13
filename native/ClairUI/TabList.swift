@@ -64,17 +64,18 @@ struct TabList {
       }
     }
 
-    /// The row as a press sees it (migrate-sidebar-to-appkit D8).
-    var pressKind: TabListPress.RowKind {
+    /// The row as a press sees it (migrate-sidebar-to-appkit D8), with
+    /// whether its tab records, which moves its icon in.
+    func pressKind(isRecording: Bool) -> TabListPress.RowKind {
       switch self {
-      case .pinned(.pin(let pin, _)): .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin))
+      case .pinned(.pin(let pin, _)): .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin), isRecording: isRecording)
       case .pinned(.split(let split, _)) where split.name?.isEmpty == false: .namedSplit
       case .pinned(.split): .pinnedSplit
       case .pinned(.folder(let folder)): .folder(showsClose: PinsLogic.hasOpenTabs(folder))
       case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? Metrics.Divider.height : 0)
       case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
         tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit
-      case .tab(let tab): .todayTab(showsSpeaker: tab.isAudible || tab.isMuted)
+      case .tab(let tab): .todayTab(showsSpeaker: tab.isAudible || tab.isMuted, isRecording: isRecording)
       }
     }
 
@@ -128,7 +129,8 @@ struct TabList {
       rows: listItems.map { item in
         TabListTable.Row(
           listRow: item.listRow, height: item.height, indent: item.indent, dropRow: dropRow(item),
-          pressKind: item.pressKind, isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
+          pressKind: item.pressKind(isRecording: isRecording(item)),
+          isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
           content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
       },
@@ -251,6 +253,16 @@ struct TabList {
   }
 
   // MARK: Rows
+
+  /// Whether the row's tab, or its pinned tab's, uses the camera or the
+  /// microphone (add-tab-recording-indicator).
+  private func isRecording(_ item: Item) -> Bool {
+    switch item {
+    case .pinned(.pin(let pin, _)): model.tab(ofPin: pin)?.indicators.isRecording == true
+    case .tab(let tab): tab.indicators.isRecording
+    default: false
+    }
+  }
 
   /// The chip of the row's own page in the split a drop on it would make.
   private func splitPage(of item: Item) -> SplitChipPage? {
