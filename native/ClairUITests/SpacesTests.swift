@@ -103,6 +103,19 @@ struct SpacesLogicTests {
     #expect(SpacesLogic.dragTarget(from: 0, translation: 16, pitch: 34, count: 5) == 0)
     #expect(SpacesLogic.dragTarget(from: 2, translation: 500, pitch: 34, count: 5) == 4)
     #expect(SpacesLogic.dragTarget(from: 2, translation: -500, pitch: 34, count: 5) == 0)
+    // From the centres: as the pitch for even ones, ties included.
+    let even: [CGFloat] = [18, 52, 86, 120, 154]
+    for (from, translation) in [(4, -136), (0, 18), (0, 16), (0, 17), (2, 500), (2, -500), (3, -17)] as [(Int, CGFloat)] {
+      #expect(
+        SpacesLogic.dragTarget(from: from, translation: translation, centers: even)
+          == SpacesLogic.dragTarget(from: from, translation: translation, pitch: 34, count: 5))
+    }
+    // A compact strip's: a 24 pt current item first, then 10 pt ones 8 pt
+    // apart. Dropped on the second item's centre, it lands there.
+    let compact: [CGFloat] = [12, 27, 35, 43, 51]
+    #expect(SpacesLogic.dragTarget(from: 0, translation: 15, centers: compact) == 1)
+    #expect(SpacesLogic.dragTarget(from: 0, translation: 23, centers: compact) == 2)
+    #expect(SpacesLogic.dragTarget(from: 2, translation: -23, centers: compact) == 0)
   }
 
   // MARK: The header's menu (spaces spec, "Space header", "Deleting a Space")

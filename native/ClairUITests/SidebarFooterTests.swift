@@ -196,6 +196,17 @@ struct SidebarFooterTests {
     if !compact { #expect(views.allSatisfy { nearly($0.frame.width, views[0].frame.width, in: footer) }) }
   }
 
+  /// The strip is compact from its room, not from its items' rounded
+  /// frames: nine Spaces in a 281 pt sidebar's 200 pt are 24 pt each, and
+  /// in a 284 pt sidebar's 203 pt 24.3 pt, which a 1x display rounds to 24.
+  @Test func compactnessComesFromTheRoom() {
+    #expect(SpaceSwitcherView.isCompact(stripWidth: 200, items: 9))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 203, items: 9))
+    #expect(SpaceSwitcherView.isCompact(stripWidth: 112, items: 5))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 114, items: 5))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 0, items: 0))
+  }
+
   /// Three Spaces never turn compact, even in the narrowest sidebar.
   @Test func threeSpacesStayWhole() throws {
     w.host.addSpaces("2", "3")

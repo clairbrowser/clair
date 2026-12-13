@@ -21,7 +21,7 @@ Another Space's item is as wide as the guide, as before. The current one's is at
 
 ### D2. The strip turns compact from the guide's width
 
-Each item decides in its own `layout()` whether it is compact: another Space's item whose guide is 24 pt or narrower. It reads the guide's width, not its own, which its pixels round, so the whole strip turns at once. A compact item draws a 4 pt dot in the other Spaces' colour and no icon, and doesn't dim, since its icon isn't shown.
+The switcher decides in its `layout()`, before its items are laid out, whether its strip is compact: whether its room, less the New Space form's dot, shared by its items with their 2 pt overlaps, gives each 24 pt or less (`SpaceSwitcherView.isCompact(stripWidth:items:)`), and tells every item. It reads its room rather than an item's or the guide's frame, which Auto Layout rounds to the backing's pixels: on a 1x display nine Spaces' 24.3 pt items in a 284 pt sidebar come out 24 pt, and would have turned compact where Arc's don't. Another Space's item in a compact strip is compact. A compact item draws a 4 pt dot in the other Spaces' colour and no icon, and doesn't dim, since its icon isn't shown.
 
 ### D3. Arc's room
 
@@ -30,4 +30,4 @@ The footer's row leaves 1 pt after the downloads button and none before the plus
 ## Risks / Trade-offs
 
 - [Nine Spaces at the narrowest sidebar need 88 pt and the room is 83] → the plus button moves 5 pt towards the sidebar's edge, still inside it; Arc lets the last item slide under its plus instead, which hides part of it.
-- [The drag's pitch is the other items', and the current one is wider in a compact strip] → a drop lands within a few points of where Arc's would; `SpacesLogic.dragTarget` rounds to the nearest slot.
+- [The current item is wider than the others in a compact strip, so the items' centres aren't evenly apart] → a drop finds its slot from the laid-out centres (`SpacesLogic.dragTarget(from:translation:centers:)`), the nearest one to where the dragged item's centre was let go, rather than from one pitch.

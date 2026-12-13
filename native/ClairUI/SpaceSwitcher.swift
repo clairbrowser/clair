@@ -138,11 +138,27 @@ final class SpaceSwitcherView: ElementView {
     return view
   }
 
-  /// The distance between the items' centres, as laid out: the current
-  /// one's, in a compact strip, is a little more.
-  private var pitch: CGFloat {
-    (views.isEmpty ? Self.itemWidth : itemGuide.frame.width) + Self.spacing
+  /// Whether items sharing a strip `width` wide, the New Space form's dot
+  /// left out, are `compactItemWidth` or narrower: from the strip's room, not
+  /// from an item's frame, which Auto Layout rounds to the backing's pixels,
+  /// a whole point on a 1x display, where 24.3 pt items would come out 24.
+  static func isCompact(stripWidth width: CGFloat, items count: Int) -> Bool {
+    guard count > 0 else { return false }
+    let each = (width - CGFloat(count - 1) * spacing) / CGFloat(count)
+    return each <= compactItemWidth + 0.001
   }
+
+  /// Tells the items whether the strip is compact, before they're laid out.
+  override func layout() {
+    super.layout()
+    let dot = newSpaceDot.isHidden ? 0 : Self.itemWidth + Self.spacing
+    let compact = Self.isCompact(stripWidth: bounds.width - dot, items: views.count)
+    for view in views { view.isInCompactStrip = compact }
+  }
+
+  /// The items' centres along the strip, as laid out: the current one is
+  /// wider than the others in a compact strip, so they aren't evenly apart.
+  private var centers: [CGFloat] { views.map(\.frame.midX) }
 
   // MARK: The reorder drag
 
@@ -159,16 +175,17 @@ final class SpaceSwitcherView: ElementView {
     dragged = spaceID
   }
 
-  /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`).
+  /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`),
+  /// from the items' centres.
   private func drop(_ spaceID: SpaceID, at translation: CGFloat) {
     // The order and the pitch from the same layout: an update may have
     // changed the Spaces since the last one.
     layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
-    let pitch = pitch
+    let centers = centers
     endDrag()
-    guard let from = order.firstIndex(of: spaceID) else { return }
-    let to = SpacesLogic.dragTarget(from: from, translation: translation, pitch: pitch, count: order.count)
+    guard let from = order.firstIndex(of: spaceID), centers.count == order.count else { return }
+    let to = SpacesLogic.dragTarget(from: from, translation: translation, centers: centers)
     if to != from { actions?.moveSpace(spaceID, to: to) }
   }
 
@@ -202,8 +219,11 @@ final class SpaceSwitcherItemView: NSView {
   var item: SpacesLogic.SwitcherItem? {
     didSet { if item != oldValue { itemChanged(from: oldValue) } }
   }
-  /// The switcher's items' width, which this one matches.
-  private weak var guide: NSLayoutGuide?
+  /// The switcher's items are `compactItemWidth` or narrower, which the
+  /// switcher says as it's laid out.
+  var isInCompactStrip = false {
+    didSet { if isInCompactStrip != oldValue { updateCompact() } }
+  }
   /// As wide as the guide: required for another Space's item, preferred for
   /// the current one's, which is also at least `compactItemWidth` and never
   /// narrower than the others.
@@ -282,7 +302,6 @@ final class SpaceSwitcherItemView: NSView {
   /// Matches the width of the switcher's items, once.
   func matchWidth(of guide: NSLayoutGuide) {
     guard widthConstraints == nil else { return }
-    self.guide = guide
     let alike = widthAnchor.constraint(equalTo: guide.widthAnchor)
     let atLeastGuide = widthAnchor.constraint(greaterThanOrEqualTo: guide.widthAnchor)
     let nearGuide = widthAnchor.constraint(equalTo: guide.widthAnchor)
@@ -310,9 +329,7 @@ final class SpaceSwitcherItemView: NSView {
   private func itemChanged(from old: SpacesLogic.SwitcherItem?) {
     toolTip = item?.name
     if old?.isCurrent != item?.isCurrent { updateWidthConstraints() }
-    // The current item is never compact; another one finds out as it's laid
-    // out.
-    if isCurrent { isCompact = false } else if old?.isCurrent != item?.isCurrent { needsLayout = true }
+    updateCompact()
     if old?.icon != item?.icon || old?.isCurrent != item?.isCurrent || old == nil {
       updateContent()
     }
@@ -324,11 +341,12 @@ final class SpaceSwitcherItemView: NSView {
   override func layout() {
     super.layout()
     placeLayers()
-    // From the items' width, not this item's own, which its pixels round:
-    // the whole strip turns compact at once.
-    let width = guide?.frame.width ?? bounds.width
-    isCompact = !isCurrent && width <= SpaceSwitcherView.compactItemWidth + 0.01
     updateContent()
+  }
+
+  /// The current item is never compact; the others are in a compact strip.
+  private func updateCompact() {
+    isCompact = !isCurrent && isInCompactStrip
   }
 
   /// The fill and the drawing in the item's bounds, where a drag has moved
