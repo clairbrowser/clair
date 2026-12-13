@@ -149,7 +149,7 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
-  with real mouse events, in screen points), `mouse` (a real pointer move, click, double-click or
+  with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click or
   middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
   Delete that an input method sees, and screenshots between them), `cdp` (DevTools

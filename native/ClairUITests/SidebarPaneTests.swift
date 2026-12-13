@@ -420,6 +420,30 @@ struct SidebarPaneTests {
     #expect(panel.width >= SidebarState.widthRange.lowerBound)
   }
 
+  /// Moves in the leading inset don't put the reveal off: the sidebar reveals
+  /// about 100 ms after the pointer arrives, while it still moves, as a hand
+  /// pushing against the screen's edge keeps sending moves
+  /// (reveal-sidebar-on-arrival).
+  @Test func movesInTheLeadingInsetDontPutTheRevealOff() async throws {
+    let (browser, controller) = makeWindow(hidden: true)
+    let reveal = try #require(controller.rootViewController.reveal)
+    let root = controller.rootViewController.view
+    let move = try #require(
+      NSEvent.mouseEvent(
+        with: .mouseMoved, location: root.convert(NSPoint(x: 2, y: root.bounds.midY), to: nil), modifierFlags: [],
+        timestamp: 0, windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
+        pressure: 0))
+    // A move every 10 ms, for up to 2 s: waiting for them to stop never
+    // revealed it.
+    let start = ContinuousClock.now
+    while !controller.model.sidebar.isRevealed, ContinuousClock.now - start < .seconds(2) {
+      reveal.mouseMoved(with: move)
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(controller.model.sidebar.isRevealed, "Moving in the leading inset never revealed the sidebar")
+    #expect(ContinuousClock.now - start < .seconds(1))
+  }
+
   // MARK: A state that changes again while the last one animates
 
   /// Runs the run loop, with the window's animations, until `condition`

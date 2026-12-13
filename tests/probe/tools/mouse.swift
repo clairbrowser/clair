@@ -6,6 +6,7 @@
 // mouse click <x> <y>
 // mouse doubleclick <x> <y>
 // mouse middleclick <x> <y>
+// mouse path <ms> <x> <y> [<x> <y>]...
 //
 // Moves the real pointer to a point in screen points (as `probe.sh send tree`
 // prints frames), and clicks there with `click`, twice with `doubleclick`, or
@@ -16,12 +17,38 @@
 // the probe's hover. Like `drag`, the shell needs permission to post events
 // (Privacy & Security > Accessibility). Bring the app forward first
 // (`probe.sh send activate`): the click lands on whatever is under the point.
+//
+// `path` posts one move to each point in turn, <ms> milliseconds apart, and
+// prints when it reached each, in milliseconds from the first, so a reveal
+// or a hover can be timed against a recording. A point repeated is a move
+// that goes nowhere, as a pointer pushed against the screen's edge sends.
 
 import CoreGraphics
 import Foundation
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let numbers = arguments.dropFirst().compactMap { Double($0) }
+if arguments.first == "path" {
+  guard numbers.count == arguments.count - 1, numbers.count >= 3, numbers.count % 2 == 1, numbers[0] >= 0 else {
+    FileHandle.standardError.write("usage: mouse path <ms> <x> <y> [<x> <y>]...\n".data(using: .utf8)!)
+    exit(2)
+  }
+  guard CGPreflightPostEventAccess() else {
+    FileHandle.standardError.write("mouse: this shell may not post events (Privacy & Security > Accessibility)\n".data(using: .utf8)!)
+    exit(1)
+  }
+  let interval = UInt32(numbers[0] * 1000)
+  let start = DispatchTime.now().uptimeNanoseconds
+  for index in stride(from: 1, to: numbers.count, by: 2) {
+    if index > 1 { usleep(interval) }
+    let point = CGPoint(x: numbers[index], y: numbers[index + 1])
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+      .post(tap: .cghidEventTap)
+    let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+    print(String(format: "%.0f %g %g", elapsed, point.x, point.y))
+  }
+  exit(0)
+}
 guard arguments.count == 3, ["move", "click", "doubleclick", "middleclick"].contains(arguments[0]), numbers.count == 2 else {
   FileHandle.standardError.write("usage: mouse move|click|doubleclick|middleclick <x> <y>\n".data(using: .utf8)!)
   exit(2)
