@@ -318,7 +318,14 @@ toolbar-truncated-split LD window_width 860 with_split rest
 toolbar-extensions LD relaunched --extensions rest
 toolbar-extensions-hover LD relaunched --extensions hover clair.extensionAction 2
 toolbar-narrow-extensions LD relaunched --extensions window_width 600 rest
-toolbar-camera    LD  relaunched --camera in_new_tab camera.html rest
+[recording]
+recording-row     LD  relaunched --camera,--favorites,3 in_new_tab camera.html rest
+recording-row-inactive LD relaunched --camera,--favorites,3 in_background_tab camera.html rest
+recording-row-speaker LD relaunched --camera,--favorites,3 in_background_tab camera.html?tone rest
+recording-pin     LD  relaunched --camera,--favorites,3 with_pin 1 recording camera.html rest
+recording-split   LD  relaunched --camera,--favorites,3 with_split recording camera.html rest
+recording-favorite LD relaunched --camera,--favorites,3 with_favorite 1 recording camera.html rest
+recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite split recording camera.html rest
 [popovers]
 popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
@@ -1035,6 +1042,42 @@ in_new_tab() {
   tree
   "${@:2}"
   probe "key w cmd" "sleep 1" >/dev/null
+  show_last_tab
+}
+# Loads pages/`$1` in the tab that shows, which keeps the camera, runs the
+# rest of the line, and goes back to the page before, which lets it go.
+recording() {
+  load "$1"
+  "${@:2}"
+  probe "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+}
+# Opens pages/`$1` in a new tab, at the top of Today, and shows the last
+# Today tab again, the fifth row now, so the new tab is in the background;
+# runs the rest of the line, then closes the new tab.
+in_background_tab() {
+  probe "key t cmd" "sleep 1" "type localhost:8765/$1" "key return" "sleep 3" >/dev/null
+  tree
+  find_spot clair.tabRow 5
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+  "${@:2}"
+  find_spot clair.tabRow 1
+  probe "click $x $y" "sleep 1" "key w cmd" "sleep 1" >/dev/null
+  away
+  tree
+  show_last_tab
+}
+# Opens the `$1`th favorite's tile, or with `split` the favorited split's,
+# runs the rest of the line, and shows the last Today tab again.
+with_favorite() {
+  if [[ "$1" == split ]]; then find_spot clair.favoriteSplitTile; else find_spot clair.favoriteTile "$1"; fi
+  probe "click $x $y" "sleep 1.5" >/dev/null
+  away
+  tree
+  "${@:2}"
   show_last_tab
 }
 # Opens the command bar with Cmd+T, types `$1` (- for nothing), and captures

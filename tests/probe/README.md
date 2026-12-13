@@ -287,10 +287,15 @@ format when a change to the captures would make older ones compare falsely.
   hovered, pressed and dragged, a download running and done, and the line
   above it while the list scrolls); `toolbar` the toolbar above the page, a split's pane headers
   and the Peek's toolbar (at rest, each button hovered and pressed, the host
-  under the pointer, its menus, a page loading, one that isn't secure, one
-  using the camera, pinned extensions, the Site Control Center opened from
+  under the pointer, its menus, a page loading, one that isn't secure,
+  pinned extensions, the Site Control Center opened from
   it, and windows narrow enough to leave controls out, with and without a
-  split); `foundations` has one state of each kind of
+  split); `recording` the recording dot (add-tab-recording-indicator), with
+  `--camera` and three favorites: a Today tab using the camera, selected,
+  in the background, and in the background with the speaker, a pinned tab, a
+  split's pane, a favorite and a favorited split's pane, which shows no dot,
+  each of them on `pages/camera.html` (its two captures 0.6 s apart catch the
+  dot's pulse at two points); `foundations` has one state of each kind of
   capture below; `overlays` what shows over the page and in the tooltip: a
   toast, the link status, each notice in the page's corner (Copied Current
   URL, the zoom level, a tab moved to another Space, the hidden pointer's
