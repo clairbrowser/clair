@@ -11,7 +11,8 @@ import Observation
 /// in `layout()` and the other methods AppKit tracks, and rely on AppKit
 /// laying them out again when what they read changes. On macOS 15 that
 /// depends on `NSObservationTrackingEnabled` in the app's Info.plist, which
-/// `package.sh` sets; nobody here has seen it work there. When it doesn't,
+/// `package.sh` sets; the owner has run Clair there and it works, but no CI
+/// job runs macOS 15. When it doesn't,
 /// the window still shows, but stops following its state, so the check logs
 /// an error with the macOS version.
 @MainActor

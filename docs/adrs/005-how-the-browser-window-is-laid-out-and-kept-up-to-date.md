@@ -52,7 +52,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * Good, because the window's structure is AppKit's: an `NSWindowController`, view controllers, split view controllers for the sidebar and the panes.
 * Bad, because the window no longer matches `main`'s pixels, nor Arc's to the point; `tests/probe/compare.sh` reports what moved for a person to look at.
 * Bad, because Auto Layout can be ambiguous or conflict at some size, which frames never were; the checks below are what keep that out.
-* Bad, because AppKit's tracking on macOS 15 rests on `NSObservationTrackingEnabled`, which `package.sh` sets and `scripts/package/verify-app.sh` checks, but which nobody here has seen work on macOS 15; a launch check logs it, and a packaged build is run there once the window is finished (the change's task 9.8, on a Mac the owner provides).
+* Neutral, because AppKit's tracking on macOS 15 rests on `NSObservationTrackingEnabled`, which `package.sh` sets and `scripts/package/verify-app.sh` checks. Nobody here had seen it work on macOS 15 when this was decided; once the window was finished the owner ran Clair there (the change's task 9.8, December 2026) and it works well. No CI job runs macOS 15, so the launch check stays to log a later break.
 
 ### Confirmation
 
@@ -60,6 +60,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * With `CLAIR_LAYOUT_CHECK` set, `ClairUI`'s `LayoutCheck` logs an error naming each ambiguous view it finds in a browser window. `tests/runtime/run.sh` and `tests/probe/launch-clair.sh` set it, and `run.sh` fails the suite when Clair's log has such an error or AppKit's "Unable to simultaneously satisfy constraints".
 * `tests/probe/resize-walk.sh` resizes the window from 500 × 300 to the screen's size and back in each of its states, and fails on a layout fault or an element past the window's edge.
 * At launch, `ObservationCheck` logs an error with the macOS version when AppKit doesn't lay out a view again after a value its `layout()` read changes.
+* The owner ran Clair on macOS 15 once the window was finished (the change's task 9.8, December 2026): it works well there.
 * For each converted view, a unit test changes what it shows in the model and finds it shown after a layout pass, with nothing telling the view.
 
 ## Pros and Cons of the Options
@@ -69,7 +70,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * Good, because it is AppKit's own way, documented and known.
 * Good, because it deletes code: frame arithmetic, size functions, `ViewObservation`.
 * Bad, because a view that reads the model in `layout()` lays out for every value it reads, so views must read narrowly.
-* Bad, because macOS 15's tracking is unproven here.
+* Bad, because macOS 15's tracking was unproven here when this was decided; the owner has since run Clair on macOS 15, where it works well.
 
 ### Keep frames and `ViewObservation`
 
