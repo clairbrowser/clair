@@ -92,7 +92,7 @@ class TabListTitleCell: TabListCell {
     guard shows || recordingDot != nil else { return }
     let dot = recordingDot ?? makeRecordingDot()
     if dot.isHidden == shows { dot.isHidden = !shows }
-    let start = Metrics.Row.horizontalPadding + (shows ? Metrics.Row.recordingDotSize + Metrics.Row.recordingDotGap : 0)
+    let start = Metrics.Row.iconStart(isRecording: shows)
     if leadingStart.constant != start { leadingStart.constant = start }
   }
 
@@ -647,6 +647,10 @@ final class PinCell: TabListTitleCell {
       comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page."),
     font: .systemFont(ofSize: 11), color: .secondaryLabelColor, takesClicks: false)
   private var backLabelEnd: NSLayoutConstraint!
+  /// Back to Pinned URL's place before the icon and its size, smaller while
+  /// the recording dot shows, so it never covers the dot.
+  private var backLeading: NSLayoutConstraint!
+  private var backSize: [NSLayoutConstraint] = []
   private let backFill = PillView()
   private let backButton = BackToPinnedURLButton()
   private let peekBadge = PeekBadgeView()
@@ -665,17 +669,18 @@ final class PinCell: TabListTitleCell {
     box.addSubview(constrained: slash)
     backLabelEnd = addLine(backLabel)
     box.addSubview(constrained: backButton)
-    let backSize = Metrics.PinnedRow.backButtonSize
-    NSLayoutConstraint.activate([
+    let size = Metrics.PinnedRow.backButtonSize
+    backLeading = backButton.leadingAnchor.constraint(
+      equalTo: icon.leadingAnchor, constant: -Metrics.PinnedRow.backButtonLeading)
+    backSize = [
+      backButton.widthAnchor.constraint(equalToConstant: size), backButton.heightAnchor.constraint(equalToConstant: size),
+    ]
+    NSLayoutConstraint.activate(backSize + [backLeading] + [
       // The "/" in the middle of its 10 points after the icon.
       slash.centerXAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.slashWidth / 2),
       slash.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
       // Arc's 38 pt button, from 10 pt before the icon to the title.
-      backButton.leadingAnchor.constraint(
-        equalTo: icon.leadingAnchor, constant: -Metrics.PinnedRow.backButtonLeading),
       backButton.centerYAnchor.constraint(equalTo: icon.centerYAnchor),
-      backButton.widthAnchor.constraint(equalToConstant: backSize),
-      backButton.heightAnchor.constraint(equalToConstant: backSize),
       backFill.leadingAnchor.constraint(equalTo: backButton.leadingAnchor),
       backFill.trailingAnchor.constraint(equalTo: backButton.trailingAnchor),
       backFill.topAnchor.constraint(equalTo: backButton.topAnchor),
@@ -745,7 +750,11 @@ final class PinCell: TabListTitleCell {
     let pin = content.pin, tab = content.currentTab
     let title = PinsLogic.title(of: pin, tab: tab)
     icon.icon = .pin(PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
-    showRecording(tab?.indicators.isRecording == true)
+    let isRecording = tab?.indicators.isRecording == true
+    showRecording(isRecording)
+    let back = Metrics.PinnedRow.backButton(isRecording: isRecording)
+    if backLeading.constant != -back.leading { backLeading.constant = -back.leading }
+    for constraint in backSize where constraint.constant != back.size { constraint.constant = back.size }
     showTitle(title)
     // Worded again only when they change, as a tab's row's.
     let tooltipKey = TooltipKey(title: title, name: pin.name, canPin: true)

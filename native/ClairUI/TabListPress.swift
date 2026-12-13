@@ -13,11 +13,13 @@ enum TabListPress {
 
   /// A row of the list, as a press sees it.
   enum RowKind: Equatable {
-    /// A Today tab's row; its speaker shows while the tab plays or is muted.
-    case todayTab(showsSpeaker: Bool)
+    /// A Today tab's row; its speaker shows while the tab plays or is muted,
+    /// 14 pt further in while it records (add-tab-recording-indicator D4).
+    case todayTab(showsSpeaker: Bool, isRecording: Bool = false)
     /// A pinned tab's row; navigated away from its pinned URL, its icon is
-    /// the Back to Pinned URL button.
-    case pinnedTab(navigated: Bool)
+    /// the Back to Pinned URL button, which moves in with the icon while it
+    /// records.
+    case pinnedTab(navigated: Bool, isRecording: Bool = false)
     /// A Today split's row, with a × on each chip.
     case todaySplit
     /// A pinned split's row, with − or × at its trailing end.
@@ -66,21 +68,24 @@ enum TabListPress {
     // The close, − or × button at the pill's trailing end.
     let trailingButton = point.x >= pillMaxX - Metrics.Row.closeTrailing - Metrics.Row.closeSize
     switch kind {
-    case .todayTab(let showsSpeaker):
+    case .todayTab(let showsSpeaker, let isRecording):
       if trailingButton { return Effect() }
       if showsSpeaker {
-        let speakerMinX = pillMinX + Metrics.Row.horizontalPadding + Metrics.Row.iconSize + Metrics.Row.speakerLeading
+        let speakerMinX =
+          pillMinX + Metrics.Row.iconStart(isRecording: isRecording) + Metrics.Row.iconSize + Metrics.Row.speakerLeading
         if point.x >= speakerMinX && point.x < speakerMinX + Metrics.Row.closeSize { return Effect() }
       }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .namedSplit:
       return trailingButton ? Effect() : Effect(shrinks: true, selects: .row, drags: true)
-    case .pinnedTab(let navigated):
+    case .pinnedTab(let navigated, let isRecording):
       if trailingButton { return Effect() }
       if navigated {
-        // Arc's 38 pt button, from 10 pt before the icon (PinRow).
-        let buttonMinX = pillMinX + Metrics.Row.horizontalPadding - Metrics.PinnedRow.backButtonLeading
-        if point.x >= buttonMinX && point.x < buttonMinX + Metrics.PinnedRow.backButtonSize { return Effect() }
+        // Arc's 38 pt button, from 10 pt before the icon (PinCell), or
+        // while it records, from the dot's end.
+        let button = Metrics.PinnedRow.backButton(isRecording: isRecording)
+        let buttonMinX = pillMinX + Metrics.Row.iconStart(isRecording: isRecording) - button.leading
+        if point.x >= buttonMinX && point.x < buttonMinX + button.size { return Effect() }
       }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .todaySplit, .pinnedSplit:

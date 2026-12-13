@@ -277,6 +277,40 @@ struct TabListRowLayoutTests {
     #expect(identifiers == expected)
   }
 
+  /// A navigated pinned tab that records: Back to Pinned URL starts where
+  /// the dot ends, 6 points before the icon, and is as far past it, so a
+  /// press on the dot reaches the row, not the button.
+  @Test func aRecordingPinsBackButtonLeavesTheDotUncovered() throws {
+    let call = FakeTab(id: 1, title: "Elsewhere", indicators: .camera)
+    let pin = FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call, isAtPinnedURL: false)
+    let cell = PinCell(frame: .zero)
+    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    let dot = frame(of: try #require(view("clair.recordingDot", in: cell)), in: cell)
+    let backView = try #require(view("clair.backToPinnedURL", in: cell))
+    let back = frame(of: backView, in: cell)
+    let icon = frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell)
+    #expect(back.minX == dot.maxX)
+    #expect(icon.minX - back.minX == 6 && back.maxX - icon.maxX == 6)
+    #expect(back.width == 30 && back.height == 30)
+    let middle = cell.box.convert(NSPoint(x: dot.midX, y: dot.midY), to: cell.box.superview)
+    #expect(cell.box.superview?.hitTest(middle) !== backView)
+    // Not recording, it's Arc's 38 pt from 10 pt before the icon.
+    let away = FakeTab(id: 2, title: "Elsewhere")
+    let plain = PinCell(frame: .zero)
+    plain.show(
+      .pin(
+        PinCell.Content(
+          pin: FakePin(id: "away", url: "https://away.example/", title: "Away", tab: away, isAtPinnedURL: false),
+          tab: away, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    let plainWindow = laidOut(plain, width: 300)
+    defer { plainWindow.contentView = nil }
+    let plainBack = frame(of: try #require(view("clair.backToPinnedURL", in: plain)), in: plain)
+    let plainIcon = frame(of: try #require(view("clair.tabFavicon", in: plain)), in: plain)
+    #expect(plainIcon.minX - plainBack.minX == 10 && plainBack.width == 38)
+  }
+
   /// A press on the dot is the row's: it takes no clicks of its own.
   @Test func theDotLeavesClicksToTheRow() throws {
     let cell = fullTabCell(indicators: .camera)
