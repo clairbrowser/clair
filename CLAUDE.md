@@ -16,7 +16,7 @@ When work needs a change, following OpenSpec's own guidance:
 - **No change is needed for:** bug fixes that restore specified behavior; typos, formatting and comments; non-breaking dependency updates; configuration and environment changes; tests for existing behavior; documentation fixes. Such work may still correct a spec directly where it was wrong.
 
 - A change is proposed, implemented and archived in one pull request, unless the author says otherwise for that change: its artifacts, the code, the ticked tasks, the delta specs synced into `openspec/specs/`, and the change moved to `openspec/changes/archive/`. Open the pull request once all of that is in it, since CodeRabbit reviews only what it holds then, and title it for what the implementation does (`feat(native): …`).
-- Read the change's proposal, design and specs before implementing anything. If implementation contradicts them, update them rather than drifting silently, archived or not.
+- Read the change's proposal, design and specs before implementing anything: they say what the code must do, archived or not. Where the code disagrees with them, fix the code. Changing what they specify needs the author's agreement first; an implementation detail in `design.md` that turned out different is corrected as the work goes and mentioned in the pull request.
 - Mark a task `- [x]` once its work is done and its local checks pass. Don't wait for CI or the merge queue to tick one: the pull request can't merge until they pass. A task that can only be verified after the merge stays unticked, with a note of what it waits for.
 
 ## Building: engine and app
