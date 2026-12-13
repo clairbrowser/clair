@@ -110,17 +110,17 @@ enum SidebarDropTarget: Equatable {
 
 extension PinMenus {
   /// A pinned tab's menu, with Move to Space's submenu; a pinned split's
-  /// chip's with `inSplit`.
+  /// chip's with `inSplit`, whose Rename… is `renameSplit`.
   static func pinnedItems(
     pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
-    inSplit: Bool = false
+    inSplit: Bool = false, renameSplit: (() -> Void)? = nil
   ) -> [MenuBuilder.Entry] {
     let menu = PinsLogic.pinnedMenu(
       isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit)
     // Move to Space's submenu, found by its command, since its title is in
     // the user's language.
     let pinID = pin.pinID
-    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions)).map { entry, item in
+    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions, renameSplit: renameSplit)).map { entry, item in
       guard entry?.command == .moveToSpace, case .action(let title, _) = item else { return item }
       return .submenu(
         title,
@@ -135,14 +135,19 @@ extension PinMenus {
 /// The context menus of pinned tabs and favorites, as `MenuBuilder` entries.
 @MainActor
 enum PinMenus {
-  static func items(_ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?)
-    -> [MenuBuilder.Entry]
-  {
+  /// `renameSplit`, in a split's menu, is what its Rename… does: it names
+  /// the split (split-view spec, "Naming a split").
+  static func items(
+    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?,
+    renameSplit: (() -> Void)? = nil
+  ) -> [MenuBuilder.Entry] {
     let pinID = pin.pinID
     return menu.map { item -> MenuBuilder.Entry in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
+      case .rename where renameSplit != nil:
+        return .action(item.title) { renameSplit?() }
       case .splitWithTab:
         // Disabled while the pin's page is in a split (add-split-view D9).
         if pin.tabs.contains(where: { $0.splitPartnerID != ClairTabIDNone }) {

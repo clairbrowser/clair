@@ -95,8 +95,9 @@ struct TabList {
       switch (self, row) {
       case (.pinned(.pin(let pin, _)), .pin(let pinID)): return pin.pinID == pinID
       case (.pinned(.split(let split, _)), .pin(let pinID)): return split.pins.contains { $0.pinID == pinID }
+      case (.pinned(.split(let split, _)), .pinnedSplit(let splitID)): return split.pinnedSplitID == splitID
       case (.pinned(.folder(let folder)), .folder(let folderID)): return folder.folderID == folderID
-      case (.tab, .tab(let tabID)): return panes.contains(tabID)
+      case (.tab, .tab(let tabID)), (.tab, .split(let tabID)): return panes.contains(tabID)
       case (.tab, .pin(let pinID)): return panePins.contains(pinID)
       default: return false
       }
@@ -279,8 +280,7 @@ struct TabList {
           rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil, actions: actions,
           tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:))))
     case .pinned(.split(let split, _)):
-      return .split(
-        SplitRows.pinned(split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions))
+      return SplitRows.pinned(split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
     case .pinned(.folder(let folder)):
       return .folder(
         FolderCell.Content(
@@ -297,8 +297,7 @@ struct TabList {
           menuItems: model.showsSpaces && actions != nil ? sidebarMenuItems : nil, actions: actions))
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
       // add-split-view D2: a split's row, its chips in pane order.
-      return .split(
-        SplitRows.today(tab, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions))
+      return SplitRows.today(tab, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
     case .tab(let tab):
       return .tab(
         TabCell.Content(

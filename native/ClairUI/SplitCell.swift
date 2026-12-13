@@ -13,27 +13,10 @@ struct SplitChipPage {
   let tab: (any ClairTab)?
   /// The pin, for a pinned or favorited split's page.
   let pin: (any ClairPin)?
-  /// The row Rename… edits for this chip: its tab's, or its pinned tab's; a
-  /// favorite's is a dialog.
-  var renameRow: RowRename.Row? = nil
-  /// The rename in progress in this chip, or nil.
-  var rename: RowRename? = nil
   /// The page's tab as it changes, which a chip reads as it lays out
   /// (adopt-idiomatic-appkit-window D9), and what the chip shows for it.
   var state: TabRowState? = nil
   var describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
-
-  /// `page`'s chip, with its rename while `renaming` is its row's.
-  static func editable(
-    title: String, icon: NSImage?, tab: (any ClairTab)?, pin: (any ClairPin)?, renaming: RowRename?,
-    state: TabRowState? = nil, describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
-  ) -> SplitChipPage {
-    let row: RowRename.Row? =
-      if let pin { pin.isFavorite ? nil : .pin(pin.pinID) } else { tab.map { .tab($0.tabID) } }
-    return SplitChipPage(
-      title: title, icon: icon, tab: tab, pin: pin, renameRow: row,
-      rename: row != nil && renaming?.row == row ? renaming : nil, state: state, describe: describe)
-  }
 
   /// What the chip shows now: the page's tab as it is, or as the list gave
   /// it.
@@ -52,7 +35,7 @@ struct SplitChipPage {
 /// a chip per page with its favicon and title, a thin line between them while
 /// not selected, a grey pill each while selected. In Today, hovering the row
 /// shows a × on each chip, which closes that page; in the pinned section, the
-/// row shows − or ×.
+/// row shows − or ×. A split the user named shows as a `NamedSplitCell`.
 final class SplitCell: TabListCell {
   struct Content {
     let pages: [SplitChipPage]
@@ -69,17 +52,21 @@ final class SplitCell: TabListCell {
     var focusedIndex: Int?
     /// Each chip's context menu, by its index.
     let menuItems: (Int) -> [MenuBuilder.Entry]
-    /// Ends a chip's rename in place.
-    var onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
   }
 
   /// The button the row shows on hover.
   enum Button: Equatable {
     case closeKeepingPins
     case removePin
+    /// A named Today split's ×, which closes both its pages.
+    case closeSplit
 
     var help: String {
       switch self {
+      case .closeSplit:
+        String(
+          localized: "Close Split View", bundle: #bundle,
+          comment: "Tooltip of the × on a named split view's row in the sidebar's Today section. Closes both its tabs.")
       case .closeKeepingPins:
         String(
           localized: "Close and Keep Pinned", bundle: #bundle,
@@ -92,11 +79,12 @@ final class SplitCell: TabListCell {
     }
 
     var systemImage: String { self == .closeKeepingPins ? "minus" : "xmark" }
-    var shortcut: [String] { self == .removePin ? [] : ["⌘", "W"] }
+    var shortcut: [String] { self == .closeKeepingPins ? ["⌘", "W"] : [] }
     var identifier: String {
       switch self {
       case .closeKeepingPins: "clair.pinClose"
       case .removePin: "clair.pinRemove"
+      case .closeSplit: "clair.splitRowClose"
       }
     }
   }
@@ -146,7 +134,7 @@ final class SplitCell: TabListCell {
     }
     makeChips(content.pages.count)
     for (index, page) in content.pages.enumerated() {
-      chips[index].show(page, isActive: content.isActive, onRenameEnd: content.onRenameEnd)
+      chips[index].show(page, isActive: content.isActive)
       chips[index].close.onClick = { content.onChipClose?(index) }
       chips[index].close.shortcut = content.focusedIndex == index ? ["⌘", "W"] : []
     }
@@ -157,7 +145,6 @@ final class SplitCell: TabListCell {
       self.button.onClick = content.onButton
     }
     box.setAccessibilitySelected(content.isActive)
-    box.setAccessibilityFocused(content.pages.contains { $0.rename != nil })
     box.onAccessibilityPress = content.onActivate
     hoverChanged()
   }
@@ -261,7 +248,6 @@ final class SplitChipView: ElementView {
   private let row = NSStackView()
   private let icon = PageIconView()
   private let titleLabel = NSTextField.label(font: Metrics.Row.titleFont, color: .labelColor, takesClicks: false)
-  private var field: RenameField?
   private var page: SplitChipPage?
 
   init(index: Int) {
@@ -299,9 +285,7 @@ final class SplitChipView: ElementView {
 
   override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
 
-  func show(
-    _ page: SplitChipPage, isActive: Bool, onRenameEnd: ((RowRename.Row, PinsLogic.NameChange) -> Void)?
-  ) {
+  func show(_ page: SplitChipPage, isActive: Bool) {
     let previous = self.page
     self.page = page
     if previous?.state !== page.state
@@ -311,34 +295,7 @@ final class SplitChipView: ElementView {
     {
       needsLayout = true
     }
-    setAccessibilityFocused(page.rename != nil)
     pill.fill = isActive ? SidebarFill.chipColor : nil
-    if let rename = page.rename, let row = page.renameRow {
-      let content = RenameField.Content(
-        rename: rename, text: page.title, placeholder: page.pin?.title ?? page.tab?.title ?? "",
-        current: page.pin == nil ? page.tab?.name : nil
-      ) { change in onRenameEnd?(row, change) }
-      if let field, field.content.rename.id == rename.id {
-        field.content = content
-      } else {
-        removeField()
-        let field = RenameField(content)
-        field.setContentHuggingPriority(.init(1), for: .horizontal)
-        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        self.row.insertArrangedSubview(field, at: 1)
-        self.field = field
-      }
-    } else {
-      removeField()
-    }
-    titleLabel.setHidden(field != nil)
-  }
-
-  private func removeField() {
-    guard let field else { return }
-    row.removeArrangedSubview(field)
-    field.removeFromSuperview()
-    self.field = nil
   }
 
   /// Reads the page's tab as it is now (D9).
@@ -390,7 +347,7 @@ final class TabListSplitPreview: ElementView {
 
   func show(_ page: SplitChipPage, side: SplitSide) {
     setAccessibilityLabel(page.title)
-    chip.show(page, isActive: false, onRenameEnd: nil)
+    chip.show(page, isActive: false)
     guard side != self.side else { return }
     self.side = side
     halves.setViews(side == .leading ? [accent, chip] : [chip, accent], in: .leading)

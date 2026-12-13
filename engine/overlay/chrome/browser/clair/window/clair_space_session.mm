@@ -64,6 +64,15 @@ void ReadSpaceExtraData(content::WebContents* contents,
     if (!pin.empty() || !name.empty()) {
       ClairSpaceTabs::SetRestoredPinTag(contents, pin, name);
     }
+    // add-split-view, "Naming a split".
+    if (auto found = extra_data.find(kSplitNameSessionKey);
+        found != extra_data.end() && base::IsStringUTF8(found->second)) {
+      std::string split_name;
+      base::TruncateUTF8ToByteSize(found->second, 200, &split_name);
+      if (!split_name.empty()) {
+        ClairSpaceTabs::SetRestoredSplitName(contents, split_name);
+      }
+    }
   }
   // auto-close-unpinned-tabs D3: when it was last in use, if it's a time.
   if (auto found = extra_data.find(kLastUsedSessionKey);

@@ -396,6 +396,7 @@ final class FakeHost: NSObject, ClairHost {
     var profileID: ProfileID
     var folderID: FolderID?
     var ratio: Double
+    var name: String? = nil
   }
 
   /// A folder as the engine's store keeps it.
@@ -513,7 +514,8 @@ final class FakeHost: NSObject, ClairHost {
   private func snapshot(_ split: SplitRecord) -> FakePinnedSplit {
     FakePinnedSplit(
       id: split.id, isFavorite: split.spaceID == nil, spaceID: split.spaceID, folderID: split.folderID,
-      profileID: split.profileID, pins: pinRecords(ofSplit: split.id).map(snapshot), ratio: split.ratio)
+      profileID: split.profileID, pins: pinRecords(ofSplit: split.id).map(snapshot), ratio: split.ratio,
+      name: split.name)
   }
 
   /// The snapshot of an order list's item.
@@ -1231,6 +1233,27 @@ final class FakeHost: NSObject, ClairHost {
     record.name = name?.isEmpty == true ? nil : name
     records[pinID] = record
     pinsChanged(of: pinID)
+  }
+
+  func setSplitName(_ name: String?, forTab tabID: TabID) {
+    commands.append("nameSplit \(tabID) \(name ?? "-")")
+    guard let tab = tab(tabID), let partner = self.tab(tab.splitPartnerID) else { return }
+    let name = name?.isEmpty == true ? nil : name
+    if let splitID = tab.pinID.flatMap({ records[$0]?.splitID }),
+      partner.pinID.flatMap({ records[$0]?.splitID }) == splitID
+    {
+      setName(name, forPinnedSplit: splitID)
+      return
+    }
+    replace(tab.with(splitName: .some(name)))
+    replace(partner.with(splitName: .some(name)))
+  }
+
+  func setName(_ name: String?, forPinnedSplit splitID: PinnedSplitID) {
+    commands.append("namePinnedSplit \(splitID) \(name ?? "-")")
+    guard splitRecords[splitID] != nil, let first = pinRecords(ofSplit: splitID).first else { return }
+    splitRecords[splitID]?.name = name?.isEmpty == true ? nil : name
+    pinsChanged(of: first.id)
   }
 
   func clearToday(inSpace spaceID: SpaceID) {

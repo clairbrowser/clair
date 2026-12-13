@@ -286,6 +286,14 @@ NS_SWIFT_NAME(ClairHost)
 // name that is empty once trimmed, clears it. A bound tab's name is its pin's.
 - (void)setName:(nullable NSString *)name forTab:(ClairTabID)tabID NS_SWIFT_NAME(setName(_:forTab:));
 - (void)setName:(nullable NSString *)name forPin:(ClairPinID)pinID NS_SWIFT_NAME(setName(_:forPin:));
+// Names the split holding the tab, as Arc does: its row shows the name in
+// place of its pages' chips (add-split-view, "Naming a split"). A pinned or
+// favorited split's name is its own, which -setName:forPinnedSplit: sets
+// while its pages are closed. Nil, or a name that is empty once trimmed,
+// clears it. Ignored outside a split.
+- (void)setSplitName:(nullable NSString *)name forTab:(ClairTabID)tabID NS_SWIFT_NAME(setSplitName(_:forTab:));
+- (void)setName:(nullable NSString *)name
+    forPinnedSplit:(ClairPinnedSplitID)splitID NS_SWIFT_NAME(setName(_:forPinnedSplit:));
 // Closes every Today tab of the Space in every window, each with its
 // leave-page confirmation, as Close Tabs Below does. Pinned tabs and favorites
 // stay as they are (D4).
@@ -720,6 +728,10 @@ NS_SWIFT_NAME(ClairTab)
 // The leading pane's share of the page area's width, from 0 to 1, the same for
 // both tabs of a split: 0.5 for a new split. 0.5 outside a split.
 @property(nonatomic, readonly) double splitRatio;
+// The name of the tab's split, the same for both its tabs, or nil: unnamed or
+// outside a split. A pinned or favorited split's is its own
+// (add-split-view, "Naming a split").
+@property(nonatomic, readonly, copy, nullable) NSString *splitName;
 @end
 
 // A pinned tab or favorite, as a snapshot (add-pinned-tabs-and-favorites design
@@ -781,6 +793,8 @@ NS_SWIFT_NAME(ClairPinnedSplit)
 // The leading pane's share of the width, from 0 to 1, as -[ClairTab
 // splitRatio].
 @property(nonatomic, readonly) double ratio;
+// Its name, or nil (add-split-view, "Naming a split").
+@property(nonatomic, readonly, copy, nullable) NSString *name;
 @end
 
 // A folder in a Space's pinned section, as a snapshot (add-tab-folders design

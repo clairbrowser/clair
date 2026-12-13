@@ -266,6 +266,16 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     host?.setName(name, forPin: pinID)
   }
 
+  /// Names a Today split by one of its tabs (split-view spec, "Naming a
+  /// split"); nil clears the name.
+  func setSplitName(_ name: String?, forTab tabID: TabID) {
+    host?.setSplitName(name, forTab: tabID)
+  }
+
+  func setName(_ name: String?, forPinnedSplit splitID: PinnedSplitID) {
+    host?.setName(name, forPinnedSplit: splitID)
+  }
+
   func clearToday(inSpace spaceID: SpaceID) {
     host?.clearToday(inSpace: spaceID)
   }

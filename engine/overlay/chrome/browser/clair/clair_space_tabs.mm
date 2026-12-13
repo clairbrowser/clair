@@ -119,6 +119,11 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // What the session holds for the two; nullopt when unknown.
   std::optional<std::string> written_pin;
   std::optional<std::string> written_name;
+  // add-split-view, "Naming a split": the name of the split the tab is a pane
+  // of, which its partner carries too, and what the session holds for it. A
+  // tab that left its split by closing its partner keeps it, unshown.
+  std::string split_name;
+  std::optional<std::string> written_split_name;
   // add-split-view D7: when the tab was first listed, by a count; a split's
   // row keeps the place of the pane listed first.
   uint64_t listed = 0;
@@ -256,7 +261,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                             name:(NSString*)name
                   splitPartnerID:(ClairTabID)splitPartnerID
                    isLeadingPane:(BOOL)isLeadingPane
-                      splitRatio:(double)splitRatio;
+                      splitRatio:(double)splitRatio
+                       splitName:(NSString*)splitName;
 @end
 
 @implementation ClairChromiumTab
@@ -286,6 +292,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize splitPartnerID = _splitPartnerID;
 @synthesize isLeadingPane = _isLeadingPane;
 @synthesize splitRatio = _splitRatio;
+@synthesize splitName = _splitName;
 
 - (instancetype)initWithContents:(content::WebContents*)contents
                     peekParentID:(ClairTabID)peekParentID
@@ -296,11 +303,13 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                             name:(NSString*)name
                   splitPartnerID:(ClairTabID)splitPartnerID
                    isLeadingPane:(BOOL)isLeadingPane
-                      splitRatio:(double)splitRatio {
+                      splitRatio:(double)splitRatio
+                       splitName:(NSString*)splitName {
   if ((self = [super init])) {
     _splitPartnerID = splitPartnerID;
     _isLeadingPane = isLeadingPane;
     _splitRatio = splitRatio;
+    _splitName = [splitName copy];
     _peekParentID = peekParentID;
     _peekID = peekID;
     _spaceID = [spaceID copy];
@@ -450,6 +459,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize profileID = _profileID;
 @synthesize pins = _pins;
 @synthesize ratio = _ratio;
+@synthesize name = _name;
 
 - (instancetype)initWithSplit:(const clair::PinnedSplit&)split
                          pins:(NSArray<id<ClairPin>>*)pins {
@@ -467,6 +477,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                           split.container.space));
     _pins = [pins copy] ?: @[];
     _ratio = split.ratio;
+    _name = split.name.empty() ? nil : base::SysUTF8ToNSString(split.name);
   }
   return self;
 }
@@ -716,6 +727,17 @@ void ClairSpaceTabs::SetRestoredPinTag(content::WebContents* contents,
 }
 
 // static
+void ClairSpaceTabs::SetRestoredSplitName(content::WebContents* contents,
+                                          const std::string& name) {
+  if (!contents) {
+    return;
+  }
+  SpaceTag* tag = EnsureTag(contents);
+  tag->split_name = name;
+  tag->written_split_name = name;
+}
+
+// static
 void ClairSpaceTabs::SetPendingPin(content::WebContents* contents,
                                    const std::string& pin) {
   if (!contents) {
@@ -788,6 +810,10 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   }
   if (std::string name = lists->NameOf(tab); !name.empty()) {
     tags[clair::kNameSessionKey] = name;
+  }
+  // add-split-view, "Naming a split".
+  if (!tag->split_name.empty()) {
+    tags[clair::kSplitNameSessionKey] = tag->split_name;
   }
   // auto-close-unpinned-tabs D3.
   if (!tag->last_used.is_null()) {
@@ -1143,6 +1169,83 @@ void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
   tag->name = cut;
   TabChanged(tab->GetContents());
   // Its session tags are written with its list.
+}
+
+namespace {
+
+// add-split-view D10: the pinned or favorited split whose pages `tab` and
+// `partner` are, or empty.
+std::string PinnedSplitOf(const ClairSpaceTabs& lists,
+                          const tabs::TabInterface* tab,
+                          const tabs::TabInterface* partner) {
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* pin = store->Find(lists.PinOf(tab));
+  const clair::Pin* other = store->Find(lists.PinOf(partner));
+  return pin && other && !pin->split.empty() && pin->split == other->split
+             ? pin->split
+             : std::string();
+}
+
+}  // namespace
+
+std::string ClairSpaceTabs::SplitNameOf(const tabs::TabInterface* tab) const {
+  const tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
+  if (!partner) {
+    return std::string();
+  }
+  if (std::string split = PinnedSplitOf(*this, tab, partner); !split.empty()) {
+    const clair::PinnedSplit* record =
+        clair::ClairPinStore::Get()->FindSplit(split);
+    return record ? record->name : std::string();
+  }
+  // Both panes carry it: a pane whose partner closed keeps its own, which
+  // names no split with another tab.
+  SpaceTag* tag = GetTag(tab->GetContents());
+  SpaceTag* other = GetTag(partner->GetContents());
+  return tag && other && tag->split_name == other->split_name
+             ? tag->split_name
+             : std::string();
+}
+
+void ClairSpaceTabs::SetSplitName(tabs::TabInterface* tab,
+                                  const std::string& name) {
+  tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
+  if (!partner || !is_regular()) {
+    return;
+  }
+  std::string cleaned(base::TrimWhitespaceASCII(name, base::TRIM_ALL));
+  std::string cut;
+  base::TruncateUTF8ToByteSize(cleaned, clair::ClairPinStore::kMaxNameLength,
+                               &cut);
+  if (std::string split = PinnedSplitOf(*this, tab, partner); !split.empty()) {
+    clair::ClairPinStore::Get()->SetName(split, cut);
+    TabChanged(tab->GetContents());
+    TabChanged(partner->GetContents());
+    return;
+  }
+  KeepSplitName(tab, cut);
+  KeepSplitName(partner, cut);
+}
+
+void ClairSpaceTabs::KeepSplitName(tabs::TabInterface* tab,
+                                   const std::string& name) {
+  SpaceTag* tag = tab ? EnsureTag(tab->GetContents()) : nullptr;
+  if (!tag || tag->split_name == name) {
+    return;
+  }
+  tag->split_name = name;
+  // Its snapshot and its session tags, with its list or its pin's.
+  if (IsListed(tab)) {
+    SplitChanged(tab);
+  }
+}
+
+void ClairSpaceTabs::MoveSplitName(tabs::TabInterface* from,
+                                   tabs::TabInterface* to) {
+  SpaceTag* tag = from ? GetTag(from->GetContents()) : nullptr;
+  const std::string name = tag ? tag->split_name : std::string();
+  KeepSplitName(to, name);
+  KeepSplitName(from, std::string());
   ListChanged(SpaceOf(tab));
 }
 
@@ -1246,6 +1349,7 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
   }
   const std::string pin = PinOf(tab);
   const std::string name = NameOf(tab);
+  const std::string split_name = SplitNameOf(tab);
   // add-split-view D2.
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   return [[ClairChromiumTab alloc]
@@ -1259,7 +1363,10 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
         splitPartnerID:partner ? clair::TabIDOf(partner->GetContents())
                                : ClairTabIDNone
          isLeadingPane:partner && ClairSplits::IsLeading(tab)
-            splitRatio:ClairSplits::RatioOf(tab)];
+            splitRatio:ClairSplits::RatioOf(tab)
+             splitName:split_name.empty()
+                            ? nil
+                            : base::SysUTF8ToNSString(split_name)];
 }
 
 id<ClairPin> ClairSpaceTabs::PinSnapshot(const clair::Pin& pin) const {
@@ -1579,7 +1686,8 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const std::string split = store->CreateSplit(
       container, index, ClairSplits::RatioOf(lead),
-      NewPinFrom(lead, lead_tag->name), NewPinFrom(trail, trail_tag->name));
+      NewPinFrom(lead, lead_tag->name), NewPinFrom(trail, trail_tag->name),
+      SplitNameOf(lead));
   const std::vector<const clair::Pin*> pins = store->PinsOfSplit(split);
   if (pins.size() != 2) {
     return std::string();
@@ -1590,6 +1698,9 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
   TakeIcon(trail, trail_pin);
   lead_tag->name.clear();
   trail_tag->name.clear();
+  // The split's name is the pinned split's now.
+  lead_tag->split_name.clear();
+  trail_tag->split_name.clear();
   Bind(lead, lead_pin);
   Bind(trail, trail_pin);
   return split;
@@ -2127,7 +2238,8 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   if (!service || !browser ||
       (tag->written_space == space && tag->written_rank == rank &&
        tag->written_window == group && tag->written_pin == pin &&
-       tag->written_name == name)) {
+       tag->written_name == name &&
+       tag->written_split_name == tag->split_name)) {
     return;
   }
   const SessionID window_id = browser->GetSessionID();
@@ -2150,11 +2262,15 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   // with what it had.
   service->AddTabExtraData(window_id, tab_id, clair::kPinSessionKey, pin);
   service->AddTabExtraData(window_id, tab_id, clair::kNameSessionKey, name);
+  // add-split-view, "Naming a split".
+  service->AddTabExtraData(window_id, tab_id, clair::kSplitNameSessionKey,
+                           tag->split_name);
   tag->written_space = space;
   tag->written_rank = rank;
   tag->written_window = group;
   tag->written_pin = pin;
   tag->written_name = name;
+  tag->written_split_name = tag->split_name;
 }
 
 // --- TabStripModelObserver ---
@@ -3373,6 +3489,8 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   // opening when they aren't.
   if (const PinnedSplit* split = store->FindSplit(record->split)) {
     const double ratio = split->ratio;
+    // add-split-view, "Naming a split": its name goes with its pages.
+    const std::string split_name = split->name;
     std::vector<tabs::TabHandle> panes;
     std::vector<const Pin*> pins = store->PinsOfSplit(split->id);
     // A page that isn't open opens in the window of the one that is, so the
@@ -3398,6 +3516,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
                              pins[i]->name);
       }
       if (tab) {
+        lists->KeepSplitName(tab, split_name);
         panes.push_back(tab->GetHandle());
       }
     }

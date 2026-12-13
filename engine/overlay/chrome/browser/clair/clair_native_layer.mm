@@ -378,6 +378,25 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   clair::SetPinName(PinIDOf(pinID), base::SysNSStringToUTF8(name ?: @""));
 }
 
+// add-split-view, "Naming a split".
+- (void)setSplitName:(NSString*)name forTab:(ClairTabID)tabID {
+  CHECK([NSThread isMainThread]);
+  tabs::TabInterface* tab = TabOf(tabID);
+  if (ClairSpaceTabs* lists =
+          tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr) {
+    lists->SetSplitName(tab, base::SysNSStringToUTF8(name ?: @""));
+  }
+}
+
+- (void)setName:(NSString*)name forPinnedSplit:(ClairPinnedSplitID)splitID {
+  CHECK([NSThread isMainThread]);
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const std::string id = base::SysNSStringToUTF8(splitID ?: @"");
+  if (store->FindSplit(id)) {
+    store->SetName(id, base::SysNSStringToUTF8(name ?: @""));
+  }
+}
+
 - (void)clearTodayInSpace:(ClairSpaceID)spaceID {
   CHECK([NSThread isMainThread]);
   clair::ClearToday(base::SysNSStringToUTF8(spaceID ?: @""));

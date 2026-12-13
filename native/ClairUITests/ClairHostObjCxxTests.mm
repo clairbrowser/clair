@@ -106,6 +106,10 @@
 }
 - (void)setName:(NSString*)name forPin:(ClairPinID)pinID {
 }
+- (void)setSplitName:(NSString*)name forTab:(ClairTabID)tabID {
+}
+- (void)setName:(NSString*)name forPinnedSplit:(ClairPinnedSplitID)splitID {
+}
 - (void)clearTodayInSpace:(ClairSpaceID)spaceID {
 }
 - (ClairFolderID)createFolderNamed:(NSString*)name inSpace:(ClairSpaceID)spaceID atIndex:(NSInteger)index {

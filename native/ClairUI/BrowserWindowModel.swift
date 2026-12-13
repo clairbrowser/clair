@@ -499,6 +499,10 @@ struct RowRename: Equatable {
     case pin(PinID)
     /// A folder's name (add-tab-folders D6).
     case folder(FolderID)
+    /// A Today split's name, by one of its tabs, and a pinned split's
+    /// (split-view spec, "Naming a split").
+    case split(TabID)
+    case pinnedSplit(PinnedSplitID)
   }
 
   let row: Row

@@ -846,6 +846,29 @@
         }
       }
     },
+    "%lld Tabs" : {
+      "comment" : "What the field that names a split view in the sidebar holds while the split has no name yet. The placeholder is the number of its tabs.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tabs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Today tabs" : {
       "comment" : "The import dialog's summary: how many unpinned tabs it brought, or Clair had already. Today is the sidebar's section of unpinned tabs. The placeholder is that number.",
       "localizations" : {
@@ -8151,6 +8174,9 @@
           }
         }
       }
+    },
+    "Close Split View" : {
+      "comment" : "Tooltip of the × on a named split view's row in the sidebar's Today section. Closes both its tabs."
     },
     "Close Tab" : {
       "comment" : "Menu item of a tab in the sidebar. Closes that tab.",
@@ -28368,6 +28394,9 @@
           }
         }
       }
+    },
+    "Title" : {
+      "comment" : "Placeholder of the field that names a split view in the sidebar, while it's empty, as in Arc."
     },
     "Today Tabs" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox. Today is the sidebar's section of unpinned tabs.",

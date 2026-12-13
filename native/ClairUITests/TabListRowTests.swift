@@ -98,6 +98,22 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: cell, sizes: sizes())
   }
 
+  /// split-view spec, "Naming a split".
+  @Test func aNamedSplitsRowIsSound() {
+    let cell = NamedSplitCell(frame: .zero)
+    func content(rename: RowRename?) -> TabListContent {
+      .namedSplit(
+        NamedSplitCell.Content(
+          name: Self.long, pageCount: 2, isActive: true, isWindowKey: true, button: .closeSplit, rename: rename,
+          renameRow: .split(1), onActivate: {}, onButton: {}, menuItems: { [] }, onRenameEnd: { _, _ in }))
+    }
+    cell.show(content(rename: nil), id: "split", indent: 0)
+    cell.box.onHover?(true)
+    expectSoundLayout(of: cell, sizes: sizes())
+    cell.show(content(rename: RowRename(row: .split(1), selectsAll: true, caret: nil)), id: "split", indent: 0)
+    expectSoundLayout(of: cell, sizes: sizes())
+  }
+
   @Test func theBoundaryIsSound() {
     let cell = BoundaryCell(frame: .zero)
     cell.show(

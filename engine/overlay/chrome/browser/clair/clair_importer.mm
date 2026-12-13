@@ -1362,7 +1362,7 @@ class ClairImport {
         }
         const std::string split = store->CreateSplit(
             container, end, item.ratio, {lead.url, lead.title, lead.name},
-            {trail.url, trail.title, trail.name});
+            {trail.url, trail.title, trail.name}, std::string_view());
         if (split.empty()) {
           continue;
         }

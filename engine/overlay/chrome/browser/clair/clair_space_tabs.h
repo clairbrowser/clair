@@ -93,6 +93,10 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                                 const std::string& name);
   static void SetPendingPin(content::WebContents* contents,
                             const std::string& pin);
+  // add-split-view, "Naming a split": the name of the split a restored tab
+  // was a pane of, read from the session before the tab joins a strip.
+  static void SetRestoredSplitName(content::WebContents* contents,
+                                   const std::string& name);
   static std::string WindowTag(content::WebContents* contents);
   // add-profiles D6: the restored tab a window selected in place of the new
   // tab page session restore dropped. Taking it forgets it.
@@ -165,6 +169,17 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::string NameOf(const tabs::TabInterface* tab) const;
   // Sets a Today tab's name, or its pin's while bound.
   void SetName(tabs::TabInterface* tab, const std::string& name);
+  // add-split-view, "Naming a split": the name of `tab`'s split, or empty
+  // outside one: a pinned or favorited split's own, or else the one both its
+  // panes carry in their tags, which ride in the session.
+  std::string SplitNameOf(const tabs::TabInterface* tab) const;
+  // Names `tab`'s split, or clears its name with an empty one.
+  void SetSplitName(tabs::TabInterface* tab, const std::string& name);
+  // Gives `tab` `name` as its split's, as a pinned split becomes a Today
+  // split; an empty name, as it leaves a split, clears it.
+  void KeepSplitName(tabs::TabInterface* tab, const std::string& name);
+  // `to` takes `from`'s place in its split, with its split's name.
+  void MoveSplitName(tabs::TabInterface* from, tabs::TabInterface* to);
   // D5: makes the Today row `tab` a pin at `index` in `container`, keeping
   // its page, its Peek and its name. Returns the pin's ID, or empty.
   std::string PinTab(tabs::TabInterface* tab,
