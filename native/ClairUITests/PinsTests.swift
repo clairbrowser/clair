@@ -52,6 +52,29 @@ struct FavoritesLayoutTests {
     #expect(abs(layout.height - height) < 0.01, "height \(layout.height)")
   }
 
+  /// Arc's measurements at other widths (wrap-favorites-to-sidebar-width,
+  /// "Arc, measured"): at most four across, and fewer once a tile would be
+  /// under 47 pt wide.
+  @Test(arguments: [
+    (4, 228.0, 4, 1, 47.0), (4, 220.0, 2, 2, 98.0), (4, 164.0, 2, 2, 70.0), (4, 500.0, 4, 1, 115.0),
+    (3, 173.0, 3, 1, 47.0), (3, 172.0, 2, 2, 74.0), (3, 164.0, 2, 2, 70.0),
+    (5, 500.0, 3, 2, 156.0), (5, 228.0, 3, 2, 65.333), (5, 180.0, 3, 2, 49.333), (5, 172.0, 2, 3, 74.0),
+    (5, 164.0, 2, 3, 70.0), (9, 164.0, 2, 5, 70.0),
+  ])
+  func wrapsToTheWidthAsArcDoes(count: Int, width: Double, columns: Int, rows: Int, tileWidth: Double) {
+    let layout = FavoritesLayout(count: count, width: width)
+    #expect(layout.columns == columns)
+    #expect(layout.rows == rows)
+    #expect(abs(layout.tileWidth - tileWidth) < 0.01, "tile \(layout.tileWidth)")
+  }
+
+  @Test(arguments: [164.0, 228.0, 500.0])
+  func oneFavoriteFillsTheRowAtAnyWidth(width: Double) {
+    let layout = FavoritesLayout(count: 1, width: width)
+    #expect(layout.columns == 1)
+    #expect(abs(layout.tileWidth - (width - 2 * FavoritesLayout.inset)) < 0.01)
+  }
+
   @Test func eightFavoritesAreSquare() {
     let layout = FavoritesLayout(count: 8, width: SidebarState.defaultWidth)
     #expect(layout.tileWidth == FavoritesLayout.tileHeight)
@@ -69,6 +92,43 @@ struct FavoritesLayoutTests {
     #expect(layout.dropIndex(at: CGPoint(x: layout.frame(of: 1).minX - 2, y: 20)) == 1)
     #expect(layout.dropIndex(at: CGPoint(x: 220, y: 20)) == 2)
     #expect(layout.dropIndex(at: CGPoint(x: 10, y: 20)) == 0)
+  }
+
+  /// With a drag's slot open, the pointer finds its slot among the cells as
+  /// they show, the slot one of them: over the open slot it stays there,
+  /// even where the slot adds a row, and over a tile it goes before or after
+  /// it as without a slot.
+  @Test func anOpenSlotStaysUnderThePointer() {
+    // Three favorites at 180 pt and a slot at the end: two rows of two, the
+    // slot the second row's second cell.
+    let shown = FavoritesLayout(count: 4, width: 180)
+    let slot = shown.frame(of: 3)
+    #expect(slot.minY > shown.frame(of: 0).maxY)
+    #expect(FavoritesLayout.dropIndex(at: CGPoint(x: slot.midX, y: slot.midY), count: 3, openSlot: 3, width: 180) == 3)
+    #expect(FavoritesLayout.dropIndex(at: CGPoint(x: slot.minX + 2, y: slot.midY), count: 3, openSlot: 3, width: 180) == 3)
+    // Four favorites at 228 pt and a slot after the first: two rows of
+    // three, the tiles after it moved along.
+    let five = FavoritesLayout(count: 5, width: 228)
+    func at(_ cell: Int, _ x: (CGRect) -> CGFloat) -> Int {
+      let frame = five.frame(of: cell)
+      return FavoritesLayout.dropIndex(at: CGPoint(x: x(frame), y: frame.midY), count: 4, openSlot: 1, width: 228)
+    }
+    #expect(at(1, { $0.midX }) == 1)
+    #expect(at(0, { $0.minX + 2 }) == 0)
+    // The leading half of the tile after the slot keeps the slot; its
+    // trailing half moves it after the tile.
+    #expect(at(2, { $0.minX + 2 }) == 1)
+    #expect(at(2, { $0.maxX - 2 }) == 2)
+    // The second row's last tile, the fourth favorite: after it is the end.
+    #expect(at(4, { $0.maxX - 2 }) == 4)
+  }
+
+  @Test func withoutASlotTheDropIndexIsTheLayouts() {
+    let layout = FavoritesLayout(count: 4, width: 228)
+    for x in stride(from: 10.0, to: 220.0, by: 15) {
+      let point = CGPoint(x: x, y: 20)
+      #expect(FavoritesLayout.dropIndex(at: point, count: 4, openSlot: nil, width: 228) == layout.dropIndex(at: point))
+    }
   }
 
   @Test func noFavoritesTakeNoRoom() {

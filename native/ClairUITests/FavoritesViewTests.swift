@@ -142,25 +142,97 @@ struct FavoritesViewTests {
     #expect(Set(frames.map { ($0.minX * 2).rounded() }).count == columns)
   }
 
-  /// The rows are built again only when the favorites or a drag's slot
-  /// change, not as the sidebar's width or a tile's state does.
-  @Test func theGridIsRebuiltOnlyWhenTheFavoritesChange() {
+  /// The rows are built again only when the favorites, a drag's slot or the
+  /// columns the width allows change, not as the sidebar's width changes
+  /// within them or a tile's state does.
+  @Test func theGridIsRebuiltOnlyWhenTheFavoritesOrTheirColumnsChange() {
     addFavorites(3)
     let builds = view.builds
     width.constant = 400
     settle()
+    width.constant = 180
+    settle()
+    #expect(view.builds == builds)
+    // Three across needs 173 pt.
     width.constant = SidebarState.widthRange.lowerBound
     settle()
-    #expect(view.builds == builds)
-    w.model.isWindowKey.toggle()
-    settle()
-    #expect(view.builds == builds)
-    w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
-    settle()
     #expect(view.builds == builds + 1)
-    w.model.favoritesDropSlot = 1
+    width.constant = SidebarState.defaultWidth
     settle()
     #expect(view.builds == builds + 2)
+    w.model.isWindowKey.toggle()
+    settle()
+    #expect(view.builds == builds + 2)
+    w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
+    settle()
+    #expect(view.builds == builds + 3)
+    w.model.favoritesDropSlot = 1
+    settle()
+    #expect(view.builds == builds + 4)
+  }
+
+  /// Favorites coming and going never leave the grid holding cells whose
+  /// tiles are gone, whose empty columns AppKit would ask to be no width at
+  /// all, against the grid's own.
+  @Test func favoritesComingAndGoingLogNoLayoutErrors() throws {
+    let start = Date()
+    let pins = (0..<3).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
+    settle()
+    w.host.removePin(pins[1])
+    settle()
+    w.host.removePin(pins[0])
+    w.host.removePin(pins[2])
+    settle()
+    addFavorites(4)
+    w.model.favoritesDropSlot = 2
+    settle()
+    w.model.favoritesDropSlot = nil
+    settle()
+    let errors = try appKitLayoutErrors(since: start)
+    #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
+  }
+
+  /// The favorites wrap to the width as Arc's do: four square tiles across
+  /// at 228 pt, two rows of two at 220, and back, with nothing but the width
+  /// telling the view (wrap-favorites-to-sidebar-width).
+  @Test func fourFavoritesWrapAndUnwrapWithTheWidth() {
+    addFavorites(4)
+    func rows() -> Int { Set(view.tiles.map { frame(of: $0).minY }).count }
+    #expect(rows() == 1)
+    #expect(view.frame.height == 63)
+    width.constant = 220
+    settle()
+    #expect(rows() == 2)
+    #expect(view.frame.height == 118)
+    let layout = FavoritesLayout(count: 4, width: 220)
+    for (index, tile) in view.tiles.enumerated() {
+      let frame = frame(of: tile)
+      let expected = layout.frame(of: index)
+      #expect(abs(frame.minX - expected.minX) <= pixel && abs(frame.minY - expected.minY) <= pixel, "tile \(index)")
+      #expect(abs(frame.width - expected.width) <= pixel, "tile \(index)")
+    }
+    width.constant = SidebarState.defaultWidth
+    settle()
+    #expect(rows() == 1)
+    #expect(view.frame.height == 63)
+  }
+
+  /// In the narrowest sidebar a drag's slot is on the row it would take:
+  /// four favorites and a slot after the first are three rows of two, the
+  /// second tile at the start of the second row.
+  @Test func aDragInANarrowSidebarOpensItsSlotOnItsRow() {
+    width.constant = SidebarState.widthRange.lowerBound
+    addFavorites(4)
+    w.model.favoritesDropSlot = 1
+    settle(for: 0.5)
+    let layout = FavoritesLayout(count: 5, width: SidebarState.widthRange.lowerBound)
+    #expect(layout.columns == 2)
+    for (tile, slot) in zip(view.tiles, [0, 2, 3, 4]) {
+      let frame = frame(of: tile)
+      let expected = layout.frame(of: slot)
+      #expect(abs(frame.minX - expected.minX) <= pixel && abs(frame.minY - expected.minY) <= pixel, "slot \(slot)")
+    }
+    #expect(view.frame.height == layout.height)
   }
 
   @Test func tilesMakeRoomForADrag() {
@@ -328,7 +400,7 @@ struct FavoritesViewTests {
 
   /// At both sidebar limits and in a window too short for them, whatever
   /// the favorites show.
-  @Test(arguments: [0, 1, 4, 5, 9])
+  @Test(arguments: [0, 1, 3, 4, 5, 9])
   func theLayoutIsSound(count: Int) {
     addFavorites(count)
     for size in [NSSize(width: 164, height: 300), NSSize(width: 500, height: 300), NSSize(width: 164, height: 40)] {

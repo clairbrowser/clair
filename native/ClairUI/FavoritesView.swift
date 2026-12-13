@@ -15,12 +15,15 @@ import ClairHost
 /// tiles make room for it. Its tiles' drags start here too.
 ///
 /// The tiles are a grid view (adopt-idiomatic-appkit-window D6, rule 1),
-/// whose columns follow how many tiles there are, not the width, so its rows
-/// are built again only when the tiles or the slot a drag makes room for
-/// change. The view is as tall as what it shows, which the sidebar's column
-/// lets it give up, clipped, in a window too short for it. It reads the
-/// model in `updateConstraints()` (D9); the room's opening, an animation,
-/// and what it writes back to the model are effects of the model.
+/// whose columns follow the width and how many tiles there are
+/// (wrap-favorites-to-sidebar-width D2): `layout()` takes the column count
+/// from `FavoritesLayout` for its width, before its views are laid out, and
+/// builds the rows again only when the count, the tiles or the slot a drag
+/// makes room for change, which settles in one more pass. The view is as
+/// tall as what it shows, which the sidebar's column lets it give up,
+/// clipped, in a window too short for it. It reads the model in
+/// `updateConstraints()` (D9); the room's opening, an animation, and what it
+/// writes back to the model are effects of the model.
 final class FavoritesView: NSView, NSDraggingSource {
   /// What the favorites show.
   enum Section: Equatable {
@@ -86,8 +89,12 @@ final class FavoritesView: NSView, NSDraggingSource {
   private var noHeight: NSLayoutConstraint!
   /// What makes each cell as wide as the first, for the rows built.
   private var equalWidths: [NSLayoutConstraint] = []
-  /// The tiles and the slot the grid's rows were built for.
-  private var built: (tiles: [ObjectIdentifier], slot: Int?)?
+  /// The column count, the tiles and the slot the grid's rows were built
+  /// for.
+  private var built: (columns: Int, tiles: [ObjectIdentifier], slot: Int?)?
+  /// The slot the tiles show, among the tiles there are, which
+  /// `updateConstraints()` finds and `layout()` builds.
+  private var shownSlot: Int?
   /// How many times the rows were built, for tests.
   private(set) var builds = 0
   /// The slot the tiles make room for, which the room's effect sets as the
@@ -171,13 +178,13 @@ final class FavoritesView: NSView, NSDraggingSource {
     } else {
       showTiles([])
     }
-    // The slot the room effect last set, among the tiles there are.
-    let slot = roomSlot.map { min($0, tiles.count) }
-    let ids = tiles.map(ObjectIdentifier.init)
-    if built?.tiles != ids || built?.slot != slot {
-      build(slot: slot)
-      built = (ids, slot)
-    }
+    // The slot the room effect last set, among the tiles there are. New
+    // tiles or a new slot are built at once, for the width the view has, so
+    // the grid never keeps a cell whose tile is gone: its empty column would
+    // ask for no width, against the grid's. `layout()` builds again if the
+    // width then allows another count.
+    shownSlot = roomSlot.map { min($0, tiles.count) }
+    buildIfNeeded()
     grid.isHidden = tiles.isEmpty
     switch section {
     case .hint: showBox(isDropZone: false)
@@ -192,6 +199,24 @@ final class FavoritesView: NSView, NSDraggingSource {
     boxHeight?.isActive = box != nil && tiles.isEmpty
     noHeight.isActive = tiles.isEmpty && box == nil
     super.updateConstraints()
+  }
+
+  /// Builds the rows again when the columns the width allows changed, before
+  /// the grid is laid out.
+  override func layout() {
+    buildIfNeeded()
+    super.layout()
+  }
+
+  /// Builds the rows again when the columns the width allows, the tiles or
+  /// the slot changed.
+  private func buildIfNeeded() {
+    let slot = shownSlot
+    let columns = FavoritesLayout(count: tiles.count + (slot == nil ? 0 : 1), width: bounds.width).columns
+    let ids = tiles.map(ObjectIdentifier.init)
+    guard built?.columns != columns || built?.tiles != ids || built?.slot != slot else { return }
+    build(columns: columns, slot: slot)
+    built = (columns, ids, slot)
   }
 
   /// What isn't drawing or layout: the zone closes once a favorite is there,
@@ -271,10 +296,9 @@ final class FavoritesView: NSView, NSDraggingSource {
     tiles = shown
   }
 
-  /// Puts the tiles in rows of as many columns as `FavoritesLayout` gives
-  /// them, with an empty cell at `slot`, in order, which is also VoiceOver's,
-  /// each cell as wide as the first.
-  private func build(slot: Int?) {
+  /// Puts the tiles in rows of `columns`, with an empty cell at `slot`, in
+  /// order, which is also VoiceOver's, each cell as wide as the first.
+  private func build(columns: Int, slot: Int?) {
     builds += 1
     NSLayoutConstraint.deactivate(equalWidths)
     equalWidths = []
@@ -285,7 +309,6 @@ final class FavoritesView: NSView, NSDraggingSource {
     for view in [slotCell] + tiles where view.superview != nil && !cells.contains(where: { $0 === view }) {
       view.removeFromSuperview()
     }
-    let columns = FavoritesLayout(count: cells.count, width: bounds.width).columns
     guard columns > 0, let first = cells.first else { return }
     for start in stride(from: 0, to: cells.count, by: columns) {
       let row = Array(cells[start..<min(start + columns, cells.count)])
@@ -374,9 +397,11 @@ final class FavoritesView: NSView, NSDraggingSource {
     switch section {
     case .grid(let count, _):
       guard grid.frame.contains(point) else { return nil }
+      // Through the cells as they show, the open slot's among them.
       return .slot(
-        FavoritesLayout(count: count, width: bounds.width)
-          .dropIndex(at: CGPoint(x: point.x - grid.frame.minX, y: point.y - grid.frame.minY)))
+        FavoritesLayout.dropIndex(
+          at: CGPoint(x: point.x - grid.frame.minX, y: point.y - grid.frame.minY), count: count, openSlot: shownSlot,
+          width: bounds.width))
     case .hint:
       guard let box, box.frame.contains(point) else { return nil }
       return .box
