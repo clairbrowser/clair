@@ -171,6 +171,27 @@ struct FavoritesViewTests {
     #expect(view.builds == builds + 4)
   }
 
+  /// Favorites coming and going never leave the grid holding cells whose
+  /// tiles are gone, whose empty columns AppKit would ask to be no width at
+  /// all, against the grid's own.
+  @Test func favoritesComingAndGoingLogNoLayoutErrors() throws {
+    let start = Date()
+    let pins = (0..<3).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
+    settle()
+    w.host.removePin(pins[1])
+    settle()
+    w.host.removePin(pins[0])
+    w.host.removePin(pins[2])
+    settle()
+    addFavorites(4)
+    w.model.favoritesDropSlot = 2
+    settle()
+    w.model.favoritesDropSlot = nil
+    settle()
+    let errors = try appKitLayoutErrors(since: start)
+    #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
+  }
+
   /// The favorites wrap to the width as Arc's do: four square tiles across
   /// at 228 pt, two rows of two at 220, and back, with nothing but the width
   /// telling the view (wrap-favorites-to-sidebar-width).

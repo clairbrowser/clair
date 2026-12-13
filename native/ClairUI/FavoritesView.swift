@@ -178,10 +178,13 @@ final class FavoritesView: NSView, NSDraggingSource {
     } else {
       showTiles([])
     }
-    // The slot the room effect last set, among the tiles there are; the
-    // rows are built for it in the next layout.
+    // The slot the room effect last set, among the tiles there are. New
+    // tiles or a new slot are built at once, for the width the view has, so
+    // the grid never keeps a cell whose tile is gone: its empty column would
+    // ask for no width, against the grid's. `layout()` builds again if the
+    // width then allows another count.
     shownSlot = roomSlot.map { min($0, tiles.count) }
-    if built?.tiles != tiles.map(ObjectIdentifier.init) || built?.slot != shownSlot { needsLayout = true }
+    buildIfNeeded()
     grid.isHidden = tiles.isEmpty
     switch section {
     case .hint: showBox(isDropZone: false)
@@ -198,17 +201,22 @@ final class FavoritesView: NSView, NSDraggingSource {
     super.updateConstraints()
   }
 
-  /// Builds the rows again when the columns the width allows, the tiles or
-  /// the slot changed, before the grid is laid out.
+  /// Builds the rows again when the columns the width allows changed, before
+  /// the grid is laid out.
   override func layout() {
+    buildIfNeeded()
+    super.layout()
+  }
+
+  /// Builds the rows again when the columns the width allows, the tiles or
+  /// the slot changed.
+  private func buildIfNeeded() {
     let slot = shownSlot
     let columns = FavoritesLayout(count: tiles.count + (slot == nil ? 0 : 1), width: bounds.width).columns
     let ids = tiles.map(ObjectIdentifier.init)
-    if built?.columns != columns || built?.tiles != ids || built?.slot != slot {
-      build(columns: columns, slot: slot)
-      built = (columns, ids, slot)
-    }
-    super.layout()
+    guard built?.columns != columns || built?.tiles != ids || built?.slot != slot else { return }
+    build(columns: columns, slot: slot)
+    built = (columns, ids, slot)
   }
 
   /// What isn't drawing or layout: the zone closes once a favorite is there,
