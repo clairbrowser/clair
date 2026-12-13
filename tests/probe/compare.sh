@@ -325,7 +325,7 @@ recording-row-speaker LD relaunched --camera,--favorites,3 in_background_tab cam
 recording-pin     LD  relaunched --camera,--favorites,3 with_pin 1 recording camera.html rest
 recording-split   LD  relaunched --camera,--favorites,3 with_split recording camera.html rest
 recording-favorite LD relaunched --camera,--favorites,3 with_favorite 1 recording camera.html rest
-recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite split recording camera.html rest
+recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite_split recording camera.html rest
 [popovers]
 popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
@@ -1068,16 +1068,6 @@ in_background_tab() {
   probe "click $x $y" "sleep 1" "key w cmd" "sleep 1" >/dev/null
   away
   tree
-  show_last_tab
-}
-# Opens the `$1`th favorite's tile, or with `split` the favorited split's,
-# runs the rest of the line, and shows the last Today tab again.
-with_favorite() {
-  if [[ "$1" == split ]]; then find_spot clair.favoriteSplitTile; else find_spot clair.favoriteTile "$1"; fi
-  probe "click $x $y" "sleep 1.5" >/dev/null
-  away
-  tree
-  "${@:2}"
   show_last_tab
 }
 # Opens the command bar with Cmd+T, types `$1` (- for nothing), and captures

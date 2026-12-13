@@ -30,7 +30,7 @@
 
 ## 6. Checks against the window and Arc
 
-- [ ] 6.1 In `tests/probe/compare.sh`, replace the `toolbar-camera` state with states for a Today row recording, selected and not, with the speaker, a pinned row, a split row, a favorite's tile and a favorited split's tile, in a new `recording` group, and document it in `tests/probe/README.md`; verify `compare.sh --group recording` runs and put its pixel report in the pull request
+- [x] 6.1 In `tests/probe/compare.sh`, replace the `toolbar-camera` state with states for a Today row recording, selected and not, with the speaker, a pinned row, a split row, a favorite's tile and a favorited split's tile, in a new `recording` group, and document it in `tests/probe/README.md`; verify `compare.sh --group recording` runs and put its pixel report in the pull request
 - [x] 6.2 Give `tests/probe/resize-walk.sh` a `--recording` option, documented in `tests/probe/README.md`: it passes `--camera` to `sidebar-state.sh`, opens `camera.html` in the launched copy, and fails a state whose tree lacks `clair.recordingDot` while the sidebar shows; verify `resize-walk.sh --recording --states shown` passes with the dot and fails with task 3.1's dot hidden by hand
 - [x] 6.3 Run `tests/probe/resize-walk.sh --recording --states shown,widest,toolbar,split` and verify it reports no fault
 - [x] 6.4 Record the dot in the test copy with `tests/probe/record.sh` and compare its size, place, colours and pulse with `arc-reference/README.md`, in Light and Dark Mode; verify each is within 1 px and the period within one frame, and note the result in the pull request
