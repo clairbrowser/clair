@@ -16,7 +16,7 @@
 - [x] 3.1 Show the dot on `TabCell` and `PinCell` rows and make room for it (design D4), with the numbers in `Metrics.Row`; verify with `expectSoundLayout(of:sizes:)` at the narrowest and widest sidebar, with and without the speaker, and a test that the favicon and title are 14 pt further in
 - [x] 3.2 Add the observation test: change a tab's indicators in the model and find the row showing and hiding the dot after a layout pass with nothing telling it, with no animation on the favicon's constraint
 - [x] 3.3 Add the dot's tooltip on the row and its place in the row's accessibility order, before the favicon; verify with a unit test of the order and the tooltip's text
-- [ ] 3.4 Show the dot in a split row's chips (`SplitCell`), each chip for its own page; verify with layout and observation tests as in 3.1 and 3.2, for the leading chip, the trailing chip and both
+- [x] 3.4 Show the dot in a split row's chips (`SplitCell`), each chip for its own page; verify with layout and observation tests as in 3.1 and 3.2, for the leading chip, the trailing chip and both
 
 ## 4. Favorite tiles
 

@@ -218,6 +218,65 @@ struct TabListRowLayoutTests {
     #expect((pinChildren.first as? NSView)?.accessibilityIdentifier() == "clair.recordingDot")
   }
 
+  /// A split's row whose pages record, `recording` saying which.
+  private func splitCell(recording: [Bool]) -> SplitCell {
+    let cell = SplitCell(frame: .zero)
+    let pages = recording.enumerated().map { index, records in
+      SplitChipPage(
+        title: index == 0 ? Self.long : "B", icon: nil,
+        tab: FakeTab(id: index == 0 ? 1 : 2, title: "Page", indicators: records ? .camera : []), pin: nil)
+    }
+    cell.show(
+      .split(
+        SplitCell.Content(
+          pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
+          onChipClose: { _ in }, menuItems: { _ in [] })), id: "split", indent: 0)
+    cell.box.onHover?(true)
+    return cell
+  }
+
+  nonisolated static let splitRecordings: [[Bool]] = [[true, false], [false, true], [true, true]]
+
+  /// split-view, "Recording dot on a split": the row is sound at the
+  /// sidebar's limits with the leading chip's page recording, the trailing
+  /// one's, and both.
+  @Test(arguments: splitRecordings)
+  func aRecordingSplitsRowIsSound(recording: [Bool]) {
+    expectSoundLayout(of: splitCell(recording: recording), sizes: sizes())
+  }
+
+  /// Each chip shows the dot for its own page, 5 points into the chip, with
+  /// its favicon 6 points after the dot; a chip whose page doesn't record
+  /// starts its favicon 6 points in, as before.
+  @Test(arguments: splitRecordings)
+  func aChipShowsTheDotForItsOwnPage(recording: [Bool]) throws {
+    let cell = splitCell(recording: recording)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    for (index, records) in recording.enumerated() {
+      let chip = try #require(view("clair.splitChip.\(index)", in: cell) as? SplitChipView)
+      let chipFrame = frame(of: chip, in: cell)
+      let icon = try #require(chip.subviews.lazy.flatMap(\.subviews).first { $0 is PageIconView })
+      let iconFrame = frame(of: icon, in: cell)
+      #expect(chip.recordingDot.isHidden == !records, "chip \(index)")
+      if records {
+        let dot = frame(of: chip.recordingDot, in: cell)
+        #expect(dot.minX - chipFrame.minX == 5 && dot.size == NSSize(width: 8, height: 8))
+        #expect(nearly(dot.midY, chipFrame.midY, in: cell))
+        #expect(iconFrame.minX - dot.maxX == 6)
+      } else {
+        #expect(iconFrame.minX - chipFrame.minX == SplitChipView.inset)
+      }
+    }
+    // VoiceOver reads a chip's dot before the chip (the ×s show only under
+    // the pointer).
+    let identifiers = (cell.box.accessibilityChildren() ?? []).compactMap { ($0 as? NSView)?.accessibilityIdentifier() }
+    let expected = recording.enumerated().flatMap { index, records in
+      (records ? ["clair.recordingDot"] : []) + ["clair.splitChip.\(index)"]
+    }
+    #expect(identifiers == expected)
+  }
+
   /// A press on the dot is the row's: it takes no clicks of its own.
   @Test func theDotLeavesClicksToTheRow() throws {
     let cell = fullTabCell(indicators: .camera)
@@ -597,6 +656,41 @@ struct TabListObservationTests {
     settle()
     #expect(dot.isHidden && icon.frame.minX == start)
     #expect(icon.layer?.animationKeys() == nil)
+  }
+
+  /// split-view, "Recording dot on a split": each chip of a Today split's
+  /// row follows its own page, laid out again with nothing telling it.
+  @Test func aSplitsChipsFollowTheirPagesRecording() throws {
+    w.browser.split(tab: mail.tabID, with: news.tabID, side: .trailing)
+    settle()
+    let table = try table()
+    let split = try #require(
+      (0..<table.numberOfRows).lazy.compactMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) as? SplitCell }
+        .first)
+    func chip(_ title: String) throws -> SplitChipView {
+      func find(_ view: NSView) -> SplitChipView? {
+        if let chip = view as? SplitChipView, chip.accessibilityLabel() == title { return chip }
+        return view.subviews.lazy.compactMap(find).first
+      }
+      return try #require(find(split))
+    }
+    func current(_ tab: FakeTab) throws -> FakeTab {
+      try #require(w.browser.tabs.first { $0.tabID == tab.tabID } as? FakeTab)
+    }
+    let leading = try chip("Mail"), trailing = try chip("News")
+    #expect(leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
+    w.browser.change(try current(news).with(indicators: .camera))
+    settle()
+    #expect(leading.recordingDot.isHidden && !trailing.recordingDot.isHidden)
+    w.browser.change(try current(mail).with(indicators: .microphone))
+    settle()
+    #expect(!leading.recordingDot.isHidden && !trailing.recordingDot.isHidden)
+    w.browser.change(try current(news).with(indicators: []))
+    settle()
+    #expect(!leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
+    w.browser.change(try current(mail).with(indicators: .screenCapture))
+    settle()
+    #expect(leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
   }
 
   @Test func theSelectedRowFollowsTheActiveTab() throws {

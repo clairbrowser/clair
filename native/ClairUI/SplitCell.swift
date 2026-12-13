@@ -29,6 +29,11 @@ struct SplitChipPage {
     }
     return (title, icon, tab?.isLoading == true)
   }
+
+  /// Whether the page uses the camera or the microphone now, which shows the
+  /// recording dot in its chip (add-tab-recording-indicator).
+  @MainActor
+  var isRecording: Bool { (state?.tab ?? tab)?.indicators.isRecording == true }
 }
 
 /// A split as one row in the sidebar, as in Arc (add-split-view design D13):
@@ -164,6 +169,7 @@ final class SplitCell: TabListCell {
       chipRow.removeArrangedSubview(view)
       view.removeFromSuperview()
       view.close.removeFromSuperview()
+      view.recordingDot.removeFromSuperview()
     }
     for view in dividers { view.removeFromSuperview() }
     chips = (0..<count).map { SplitChipView(index: $0) }
@@ -180,6 +186,7 @@ final class SplitCell: TabListCell {
         chip.close.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -SplitChipView.closeTrailing),
         chip.close.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
       ])
+      chip.placeRecordingDot(in: box)
     }
     // In the gap without taking room, behind the chips, so the chips stay
     // as close as Arc's and don't move as it hides while selected.
@@ -193,8 +200,8 @@ final class SplitCell: TabListCell {
         divider.heightAnchor.constraint(equalToConstant: Self.dividerHeight),
       ])
     }
-    // VoiceOver reads each chip, then its ×.
-    box.elementOrder = { [unowned self] in chips.flatMap { [$0, $0.close] } + [button] }
+    // VoiceOver reads each chip, after its recording dot, then its ×.
+    box.elementOrder = { [unowned self] in chips.flatMap { [$0.recordingDot, $0, $0.close] } + [button] }
   }
 
   override func hoverChanged() {
@@ -235,6 +242,9 @@ final class SplitChipView: ElementView {
 
   /// The chip's ×, which the row places over its end.
   let close = RowButton()
+  /// The recording dot, which the row places at the chip's start, in front
+  /// of it, while the page records; the icon and title then start after it.
+  let recordingDot = RecordingDotView()
   var showsClose = false {
     didSet {
       close.setHidden(!showsClose)
@@ -275,6 +285,7 @@ final class SplitChipView: ElementView {
     setContentHuggingPriority(.defaultHigh, for: .vertical)
     setContentCompressionResistancePriority(.control, for: .vertical)
     close.isHidden = true
+    recordingDot.isHidden = true
     close.show(
       "xmark",
       help: String(
@@ -285,17 +296,39 @@ final class SplitChipView: ElementView {
 
   override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
 
+  /// Puts the recording dot in `container`, which holds the chip, 5 points
+  /// into the chip and in its middle, as in Arc.
+  func placeRecordingDot(in container: NSView) {
+    container.addSubview(constrained: recordingDot)
+    NSLayoutConstraint.activate([
+      recordingDot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Split.recordingDotInset),
+      recordingDot.centerYAnchor.constraint(equalTo: centerYAnchor),
+    ])
+  }
+
   func show(_ page: SplitChipPage, isActive: Bool) {
     let previous = self.page
     self.page = page
     if previous?.state !== page.state
       || page.state == nil
         && (previous?.title != page.title || previous?.icon !== page.icon
-          || previous?.tab?.isLoading != page.tab?.isLoading)
+          || previous?.tab?.isLoading != page.tab?.isLoading || previous?.tab?.indicators != page.tab?.indicators)
     {
       needsLayout = true
+      needsUpdateConstraints = true
     }
     pill.fill = isActive ? SidebarFill.chipColor : nil
+  }
+
+  /// Shows the recording dot, and starts the icon after it, while the page
+  /// records, reading its tab as it is now (D9): in the constraints pass,
+  /// where a stack view's insets change.
+  override func updateConstraints() {
+    let isRecording = page?.isRecording == true
+    if recordingDot.isHidden == isRecording { recordingDot.isHidden = !isRecording }
+    let leading = isRecording ? Metrics.Split.recordingDotInset + RecordingDotView.size + Self.inset : Self.inset
+    if row.edgeInsets.left != leading { row.edgeInsets.left = leading }
+    super.updateConstraints()
   }
 
   /// Reads the page's tab as it is now (D9).
@@ -333,6 +366,7 @@ final class TabListSplitPreview: ElementView {
     halves.spacing = Metrics.Split.chipGap
     halves.setViews([accent, chip], in: .leading)
     addSubview(constrained: halves)
+    chip.placeRecordingDot(in: self)
     NSLayoutConstraint.activate([
       halves.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Split.inset),
       halves.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Split.inset),

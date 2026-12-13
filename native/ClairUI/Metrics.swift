@@ -60,6 +60,9 @@ enum Metrics {
     static let chipGap: CGFloat = 3
     /// The row's inset around its chips.
     static let inset: CGFloat = 4
+    /// The recording dot's place in a chip, as in Arc; the icon starts the
+    /// chip's spacing after it (add-tab-recording-indicator D4).
+    static let recordingDotInset: CGFloat = 5
   }
 
   /// A Peek's favicon on its tab's row: a 24 pt tile holding a 14 pt favicon,
