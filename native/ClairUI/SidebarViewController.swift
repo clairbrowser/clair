@@ -440,6 +440,12 @@ final class SidebarRootView: NSView {
     return frames
   }
 
+  /// A download's glyph lands on the footer's downloads button
+  /// (add-download-animation D8).
+  func catchDownloadLanding() {
+    footer?.catchDownloadLanding()
+  }
+
   // MARK: The window drag
 
   /// A press on the column's own room, between the sections, is the root's.

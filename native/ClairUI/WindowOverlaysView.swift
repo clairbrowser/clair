@@ -7,7 +7,8 @@ import ClairHost
 
 /// What shows over the page and the window (adopt-idiomatic-appkit-window
 /// D2): find, the link status, the toast, the notice, and the command bar
-/// with its scrim, above the sidebar.
+/// with its scrim, above the sidebar; and a download's glyph on its way to
+/// the downloads button.
 ///
 /// Pinned to the window's edges, it places its overlays by constraints to
 /// the root's layout guides (D6, rule 3): find and the notice at the focused
@@ -210,6 +211,21 @@ final class WindowOverlaysView: NSView {
     default:
       return []
     }
+  }
+
+  // MARK: Download flights (add-download-animation D3)
+
+  /// The glyphs flying to the downloads button, each until it lands.
+  var downloadFlights: [DownloadFlightView] { subviews.compactMap { $0 as? DownloadFlightView } }
+
+  /// Adds a download's glyph above every overlay, at the top-left corner,
+  /// in a right-to-left layout too, where its animation's transform moves it
+  /// from; it leaves as it lands.
+  func addDownloadFlight(_ view: DownloadFlightView) {
+    addSubview(constrained: view)
+    NSLayoutConstraint.activate([
+      view.leftAnchor.constraint(equalTo: leftAnchor), view.topAnchor.constraint(equalTo: topAnchor),
+    ])
   }
 
   // MARK: Following the model (D9)

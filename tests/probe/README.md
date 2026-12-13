@@ -190,6 +190,9 @@ These come from the add-peek change (its design.md has the numbers):
   download: half of it, then the rest S seconds later, so a download can be
   held at 50%. With `&fail=1` it closes the connection after the first
   half, so the download fails, and `&name=F` names the file F.
+  `downloads.html` links to four: one held at 50% for 30 s, one that fails
+  halfway, a quick one, and one with `target="_blank"`, whose new tab closes
+  as the download starts; its title counts the presses that reach it.
 - **Clicks.** `clicks.html` counts the presses that reach the page in its
   title, which `tree` shows as the window's, so a probe can tell whether
   something over the page took a click. Its first link shows the link

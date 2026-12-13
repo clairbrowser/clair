@@ -50,7 +50,7 @@ click --> item created --> [save dialog, if asking] --> path decided --> bytes
 - (void)downloadDidStart:(NSString *)downloadID NS_SWIFT_NAME(downloadDidStart(_:));
 ```
 
-Each window's `ClairDownloads` sends it only when the item's `WebContents` (`content::DownloadItemUtils::GetWebContents`) is one of its own window's: a tab's, a split pane's or a Peek's. An item with no `WebContents`, or one in no window, is reported by none, which is the spec's "no tab started it".
+Each window's `ClairDownloads` sends it only when the item's `WebContents` (`content::DownloadItemUtils::GetWebContents`) is one of its own window's: a tab's, a split pane's or a Peek's. An item with no `WebContents`, or one in no window, is reported by none, which is the spec's "no tab started it", unless a window held its page earlier in the download's life: then that window reports it (see "Risks", the `target="_blank"` link).
 
 It is sent directly, not through the batched `Flush`, and before the snapshot that follows, so the flight starts on the same turn as the path is decided. It carries only the ID: the flight needs nothing else, and a later use can look the download up in the model.
 
@@ -61,9 +61,9 @@ It is sent directly, not through the batched `Flush`, and before the snapshot th
 `DownloadFlightView`, a layer-backed view the size of the glyph at its largest, added to `WindowOverlaysView` for the length of one flight and removed when it ends. It draws the glyph once (`SymbolDrawing`, `arrow.down.circle` in the accent colour on a white disc, with a soft accent shadow) and is moved, scaled, squeezed, turned and faded by layer animations, which ADR 005 allows as animation transforms.
 
 - `WindowOverlaysView` is above the page and the sidebar and pinned to the window's edges, so the flight crosses both, and is clipped at the window's edge for a pointer outside it with no code for that case.
-- The view takes no clicks (`hitTest` returns nil), isn't an accessibility element, and has no constraints beyond its fixed size: its position is the animation's.
+- The view takes no clicks (`hitTest` returns nil), isn't an accessibility element, and is pinned at the overlays' top-left corner at its fixed size, which a view without a place would leave ambiguous: its place on the path is its layer's animated transform. AppKit gives the flipped overlays' layer the view's own geometry, with the view's layer anchored at its top-left corner, so the transform turns and scales about the glyph's centre and then moves it to the path's point.
 - `BrowserWindowController.downloadDidStart(_:)` asks a small `DownloadFlightController` to fly. It is a callback for an event, so it needs no `ModelEffect` and no model state.
-- Several flights are several views; each removes itself.
+- Several flights are several views; each removes itself as its animations end. Core Animation doesn't run that completion in a window that isn't drawn, as CI's tests showed, so the controller also takes the view out 0.1 s after the flight's time is up (`endMargin`), through the same injected wait as the catch; whichever comes first ends it, once.
 - **Alternative: a transparent child window covering the pointer and the button**, so the glyph shows outside the window. More code and edge cases (another display, full screen) for a case Arc doesn't draw either. Rejected by the owner.
 - **Alternative: animate the downloads button's own glyph.** It can't leave the sidebar. Rejected.
 
@@ -91,6 +91,8 @@ Pure functions of `t` beside the path, with their numbers in `Metrics.DownloadFl
 | Opacity | 0, to 1 over the first 70 ms | 1 | 1, to 0 over the last 50 ms |
 | Width over height | 0.75 | 1 | 1 |
 | Turn | 25° towards the button | 0° | 0° |
+
+The glow is the disc's shadow in the accent colour at 40% opacity with a 14 pt blur, which the view leaves 18 pt for on each side: tuned by hand beside `arc-reference/glyph-closeups.jpg`, where a 10 pt blur at 50% looked tighter and stronger than Arc's.
 
 Arc's glyph lands at 11 pt, as a badge on its library button. Clair's button has no badge, so the glyph shrinks to the button's own glyph and fades out over it, and the button's ring, which already shows the download's progress, is what remains. The button catches it (D8).
 
@@ -125,7 +127,7 @@ As the glyph lands, the downloads button's glyph dips `Metrics.DownloadFlight.ca
 
 ## Risks / Trade-offs
 
-- **A link that opens a tab which closes as the download starts** (`target="_blank"` to a file). The item's `WebContents` may be gone, or be the closed tab's, by the time the path is decided, and then no window shows a flight. → Task 1.4 checks this case by hand. If it shows no flight, D2 falls back to the opener's window, and the spec's "no tab started it" scenario keeps holding for extensions.
+- **A link that opens a tab which closes as the download starts** (`target="_blank"` to a file). The item's `WebContents` may be gone, or be the closed tab's, by the time the path is decided, and then no window shows a flight. → Task 1.4 checked this case by hand: with only D2, the download started, its tab closed, and no window was told. So each window's `ClairDownloads` also remembers, shared by every window, which window last held the page of each download not yet reported, by its browser's session ID, and with the page gone the download is reported to that window. The new tab is in the opener's window, so this is the opener's window. Checked again with it: the download reported once, to that window, both saved to a folder and after the save dialog. A download no page of a window ever held, such as an extension's, has no such window and still flies nowhere.
 - **A slow first response.** The download starts when the server answers, which can be seconds after the click, and the pointer may be elsewhere by then. → Accepted: the glyph starts from the pointer as it is, which is the rule for the save dialog too.
 - **A large glow over the page costs a frame.** The glyph is drawn once into a small layer and only transformed, so the page isn't redrawn. → Task 2.6 records it at 60 fps over a playing video.
 - **The contract changes**, so the engine key does, and every push before the engine is published re-runs the patch check. → Build the engine once the overlay code is right, and push `ClairUI` work and docs after it.
