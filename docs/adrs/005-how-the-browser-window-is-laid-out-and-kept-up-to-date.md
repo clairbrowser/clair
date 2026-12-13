@@ -69,7 +69,7 @@ The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pu
 * Good, because it is AppKit's own way, documented and known.
 * Good, because it deletes code: frame arithmetic, size functions, `ViewObservation`.
 * Bad, because a view that reads the model in `layout()` lays out for every value it reads, so views must read narrowly.
-* Bad, because macOS 15's tracking depends on a key in the app's Info.plist.
+* Neutral, because macOS 15's tracking depends on a key in the app's Info.plist.
 
 ### Keep frames and `ViewObservation`
 
