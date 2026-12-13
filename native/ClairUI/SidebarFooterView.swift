@@ -198,6 +198,12 @@ final class SidebarFooterView: NSView {
     [.downloads: downloads.convert(downloads.bounds, to: self)]
   }
 
+  /// A download's glyph lands on the downloads button, which catches it
+  /// (add-download-animation D8).
+  func catchDownloadLanding() {
+    downloads.catchLanding()
+  }
+
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     updateLine()
@@ -225,8 +231,11 @@ private final class DownloadsSlot: NSView {}
 
 /// The downloads button, 32 pt as in Arc's footer, with the running
 /// downloads' progress on the glyph's circle and a dot for unseen downloads.
+/// Its glyph dips to catch a download's glyph as it lands.
 final class DownloadsButtonView: IconButton {
   private let glyphView: DownloadsGlyph
+  /// The catch, under this key on the glyph's layer.
+  static let catchKey = "clair.catch"
 
   /// The running downloads' progress, 0 to 1, or nil for no ring.
   var progress: Double? {
@@ -247,6 +256,41 @@ final class DownloadsButtonView: IconButton {
       localized: "Downloads", bundle: #bundle,
       comment: "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads.")
     setAccessibilityIdentifier("clair.downloads")
+    // Its own layer, which the catch moves.
+    glyph.wantsLayer = true
+  }
+
+  /// The glyph's layer, which the catch moves.
+  var glyphLayer: CALayer? { glyphView.layer }
+
+  /// Catches a download's glyph (add-download-animation D8): the glyph dips
+  /// `catchDip` over `catchDown`, eased out, then springs back with a little
+  /// overshoot. A transform on its layer, so the button's frame, its fill
+  /// and the footer's layout stay as they are. A second catch dips again
+  /// from where the glyph is.
+  func catchLanding() {
+    guard let layer = glyphView.layer else { return }
+    typealias M = Metrics.DownloadFlight
+    let keyPath = "transform.translation.y"
+    // Down the screen, in the button's coordinates, which its glyph's layer
+    // is placed in.
+    let dip = (isFlipped ? 1 : -1) * M.catchDip
+    let from = (layer.presentation()?.value(forKeyPath: keyPath) as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
+    let down = CABasicAnimation(keyPath: keyPath)
+    down.fromValue = from
+    down.toValue = dip
+    down.duration = M.catchDown
+    down.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    let back = CASpringAnimation(perceptualDuration: M.catchResponse, bounce: M.catchBounce)
+    back.keyPath = keyPath
+    back.fromValue = dip
+    back.toValue = 0
+    back.beginTime = M.catchDown
+    back.duration = back.settlingDuration
+    let group = CAAnimationGroup()
+    group.animations = [down, back]
+    group.duration = M.catchDown + back.settlingDuration
+    layer.add(group, forKey: Self.catchKey)
   }
 
   override func accessibilityValue() -> Any? {

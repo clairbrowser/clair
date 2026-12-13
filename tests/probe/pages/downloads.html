@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>downloads</title>
+<style>
+  body { font: 20px -apple-system, sans-serif; margin: 300px 24px 24px 400px; }
+  a { display: block; padding: 12px; margin: 8px 0; width: 320px; background: #eef; }
+</style>
+<!--
+  Links to files from the page server, for the download animation
+  (add-download-animation): a file held at 50% for 30 s, one that fails
+  halfway, a quick one, and one in a new tab (target="_blank"), whose tab
+  closes as the download starts; and this page again, to Shift+click into a
+  Peek. They sit 300 pt down and 400 pt in, so the
+  toss from a link to the downloads button stays in the window.
+-->
+<a id="held" href="/download?bytes=200000&hold=30&name=held.txt">Held at 50%</a>
+<a id="fails" href="/download?bytes=200000&hold=2&fail=1&name=fails.txt">Fails halfway</a>
+<a id="quick" href="/download?bytes=2000&hold=0&name=quick.txt">Quick</a>
+<a id="blank" href="/download?bytes=200000&hold=30&name=blank.txt" target="_blank">In a new tab</a>
+<a id="self" href="downloads.html">This page, for a Peek</a>

@@ -99,6 +99,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   var pendingRecent: TabID = ClairTabIDNone
   /// Ctrl+Tab's switcher (D2).
   private(set) lazy var tabSwitcher = TabSwitcher(host: self)
+  /// The glyphs that fly to the downloads button as downloads start
+  /// (add-download-animation D3).
+  private(set) lazy var downloadFlights = DownloadFlightController(
+    overlays: overlays, landing: { [weak self] in self?.downloadFlightLanding },
+    catchLanding: { [weak self] in self?.sidebar.sidebarView.catchDownloadLanding() })
   /// Add Split View and New Tab open the command bar on the new pane once
   /// it's active.
   var opensCommandBarOnNewPane = false
@@ -1053,7 +1058,20 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.setDownloadProgress(progress)
   }
 
-  func downloadDidStart(_ downloadID: String) {}
+  func downloadDidStart(_ downloadID: String) {
+    downloadFlights.fly()
+  }
+
+  /// Where a download's glyph lands (add-download-animation D6): on the
+  /// downloads button while the sidebar shows it, in place or revealed, else
+  /// on the window's leading edge at the button's height.
+  var downloadFlightLanding: DownloadFlightLanding {
+    let button = controlFrames[.downloads].map { sidebar.view.convert($0, to: nil) }
+    let onScreen = !model.isPageFullscreen && (model.sidebar.isShownInPlace || model.sidebar.isRevealed)
+    return .resolve(
+      buttonFrame: button, buttonOnScreen: onScreen, window: overlays.convert(overlays.bounds, to: nil),
+      layoutDirection: overlays.userInterfaceLayoutDirection)
+  }
 
   func browserDidClose() {
     // The pages belong to Chromium; let go of them and of the browser.
