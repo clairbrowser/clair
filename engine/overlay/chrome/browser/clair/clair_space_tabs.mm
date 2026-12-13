@@ -1169,6 +1169,7 @@ void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
   tag->name = cut;
   TabChanged(tab->GetContents());
   // Its session tags are written with its list.
+  ListChanged(SpaceOf(tab));
 }
 
 namespace {
@@ -1246,7 +1247,6 @@ void ClairSpaceTabs::MoveSplitName(tabs::TabInterface* from,
   const std::string name = tag ? tag->split_name : std::string();
   KeepSplitName(to, name);
   KeepSplitName(from, std::string());
-  ListChanged(SpaceOf(tab));
 }
 
 bool ClairSpaceTabs::IsAtPinnedURL(const tabs::TabInterface* tab) const {
