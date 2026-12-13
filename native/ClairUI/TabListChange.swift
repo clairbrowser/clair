@@ -23,6 +23,14 @@ struct TabListRow: Equatable {
   let id: String
   let kind: Kind
 
+  /// Whether it's a tab's or a split's row, not a folder's or the boundary.
+  var isTab: Bool {
+    switch kind {
+    case .pinned, .inFolder, .today: true
+    case .folder, .boundary: false
+    }
+  }
+
   /// Whether it's a row of the pinned section.
   var isPinned: Bool {
     switch kind {
@@ -35,12 +43,16 @@ struct TabListRow: Equatable {
 /// The difference between the tab list's rows before and after an update,
 /// and how the table shows it (migrate-sidebar-to-appkit D3): a slide for a
 /// folder opening or closing and for the pinned section collapsing or
-/// expanding, at once for everything else.
+/// expanding, a fade for tabs that come or go, at once for everything else.
 struct TabListChange: Equatable {
   enum Style: Equatable {
     /// The rows that go slide up under the row above them, and the rows that
     /// come slide down from under it, the rows below following.
     case slide(opening: Bool)
+    /// The rows that come fade in where they go, and the rows that go fade
+    /// out where they were, the rows below sliding to make room or close the
+    /// gap, as Arc does when a tab opens or closes.
+    case fade(opening: Bool)
     case atOnce
   }
 
@@ -66,6 +78,9 @@ struct TabListChange: Equatable {
   /// 200 ms opening and 250 ms closing, ease-out.
   static let openingDuration: TimeInterval = 0.2
   static let closingDuration: TimeInterval = 0.22
+  /// Arc's length for a tab's row coming or going, as recorded at 60 fps:
+  /// about 100 ms, ease-out.
+  static let fadeDuration: TimeInterval = 0.1
 
   /// The change from `old` to `new`; `animates` is false with Reduce Motion,
   /// out of a window, and for the page sliding out between Spaces.
@@ -86,10 +101,10 @@ struct TabListChange: Equatable {
     let removedIDs = Set(removed.map(\.id))
     guard !inserted.contains(where: { removedIDs.contains($0.id) }) else { return change }
     let slides: (TabListRow) -> Bool
+    let toggled = toggledFolders(old.rows, new.rows)
     if old.pinsCollapsed != new.pinsCollapsed {
       slides = \.isPinned
     } else {
-      let toggled = toggledFolders(old.rows, new.rows)
       slides = { row in
         if case .inFolder(let folderID) = row.kind { return toggled.contains(folderID) }
         return false
@@ -97,6 +112,11 @@ struct TabListChange: Equatable {
     }
     if removed.allSatisfy(slides) && inserted.allSatisfy(slides) {
       change.style = .slide(opening: !inserted.isEmpty)
+    } else if old.pinsCollapsed == new.pinsCollapsed, toggled.isEmpty, removed.isEmpty || inserted.isEmpty,
+      (removed + inserted).allSatisfy(\.isTab)
+    {
+      // Tabs that only open or only close, nothing else changing with them.
+      change.style = .fade(opening: !inserted.isEmpty)
     }
     return change
   }

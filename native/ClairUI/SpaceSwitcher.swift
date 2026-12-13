@@ -16,6 +16,11 @@ import ClairHost
 /// room, narrowing down to 10 pt each before anything else in the footer
 /// gives way, so nine Spaces fit beside the buttons in the narrowest
 /// sidebar. The New Space form's dot after them is always 36 pt.
+///
+/// As in Arc, the items change with the room: once they narrow to 24 pt,
+/// the strip turns compact. Every other Space's item is then a 4 pt dot,
+/// its icon too, and the current Space's keeps its 24 pt, its icon and its
+/// 8 pt dot, while the others narrow further.
 final class SpaceSwitcherView: ElementView {
   static let itemWidth: CGFloat = 36
   static let itemHeight: CGFloat = 34
@@ -28,6 +33,10 @@ final class SpaceSwitcherView: ElementView {
   static let minimumItemWidth: CGFloat = 10
   static let dotSize: CGFloat = 8
   static let iconSize: CGFloat = 15
+  /// Items this narrow or narrower make the strip compact, as Arc's: the
+  /// current Space's item stays this wide, and the others show a smaller dot.
+  static let compactItemWidth: CGFloat = 24
+  static let compactDotSize: CGFloat = 4
 
   private weak var actions: (any SpaceActions)?
   private var items: [SpacesLogic.SwitcherItem] = []
@@ -98,12 +107,9 @@ final class SpaceSwitcherView: ElementView {
     // VoiceOver reads the items in the subviews' order, which arranging
     // doesn't change: the dot, the first view added, would come first.
     if strip.subviews != order { strip.orderSubviews(order) }
-    // Each item as wide as the others, once it's in the strip.
-    for view in views where view.widthToGuide == nil {
-      let width = view.widthAnchor.constraint(equalTo: itemGuide.widthAnchor)
-      width.isActive = true
-      view.widthToGuide = width
-    }
+    // Each item as wide as the others, once it's in the strip; the current
+    // one no narrower than a compact strip's.
+    for view in views { view.matchWidth(of: itemGuide) }
     newSpaceDot.isHidden = !shows
     if dragged.map({ id in !items.contains { $0.spaceID == id } }) ?? false { endDrag() }
   }
@@ -132,10 +138,27 @@ final class SpaceSwitcherView: ElementView {
     return view
   }
 
-  /// The distance between the items' centres, as laid out.
-  private var pitch: CGFloat {
-    (views.first?.bounds.width ?? Self.itemWidth) + Self.spacing
+  /// Whether items sharing a strip `width` wide, the New Space form's dot
+  /// left out, are `compactItemWidth` or narrower: from the strip's room, not
+  /// from an item's frame, which Auto Layout rounds to the backing's pixels,
+  /// a whole point on a 1x display, where 24.3 pt items would come out 24.
+  static func isCompact(stripWidth width: CGFloat, items count: Int) -> Bool {
+    guard count > 0 else { return false }
+    let each = (width - CGFloat(count - 1) * spacing) / CGFloat(count)
+    return each <= compactItemWidth + 0.001
   }
+
+  /// Tells the items whether the strip is compact, before they're laid out.
+  override func layout() {
+    super.layout()
+    let dot = newSpaceDot.isHidden ? 0 : Self.itemWidth + Self.spacing
+    let compact = Self.isCompact(stripWidth: bounds.width - dot, items: views.count)
+    for view in views { view.isInCompactStrip = compact }
+  }
+
+  /// The items' centres along the strip, as laid out: the current one is
+  /// wider than the others in a compact strip, so they aren't evenly apart.
+  private var centers: [CGFloat] { views.map(\.frame.midX) }
 
   // MARK: The reorder drag
 
@@ -152,16 +175,17 @@ final class SpaceSwitcherView: ElementView {
     dragged = spaceID
   }
 
-  /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`).
+  /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`),
+  /// from the items' centres.
   private func drop(_ spaceID: SpaceID, at translation: CGFloat) {
     // The order and the pitch from the same layout: an update may have
     // changed the Spaces since the last one.
     layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
-    let pitch = pitch
+    let centers = centers
     endDrag()
-    guard let from = order.firstIndex(of: spaceID) else { return }
-    let to = SpacesLogic.dragTarget(from: from, translation: translation, pitch: pitch, count: order.count)
+    guard let from = order.firstIndex(of: spaceID), centers.count == order.count else { return }
+    let to = SpacesLogic.dragTarget(from: from, translation: translation, centers: centers)
     if to != from { actions?.moveSpace(spaceID, to: to) }
   }
 
@@ -195,8 +219,25 @@ final class SpaceSwitcherItemView: NSView {
   var item: SpacesLogic.SwitcherItem? {
     didSet { if item != oldValue { itemChanged(from: oldValue) } }
   }
-  /// Makes it as wide as the switcher's other items.
-  var widthToGuide: NSLayoutConstraint?
+  /// The switcher's items are `compactItemWidth` or narrower, which the
+  /// switcher says as it's laid out.
+  var isInCompactStrip = false {
+    didSet { if isInCompactStrip != oldValue { updateCompact() } }
+  }
+  /// As wide as the guide: required for another Space's item, preferred for
+  /// the current one's, which is also at least `compactItemWidth` and never
+  /// narrower than the others.
+  private var widthConstraints: (alike: NSLayoutConstraint, atLeastGuide: NSLayoutConstraint,
+    nearGuide: NSLayoutConstraint, atLeastCompact: NSLayoutConstraint)?
+  /// Another Space's item in a compact strip: a smaller dot, its icon too.
+  private(set) var isCompact = false {
+    didSet {
+      if isCompact != oldValue {
+        updateContent()
+        updateOpacities()
+      }
+    }
+  }
   /// How far along the strip a drag has moved it: its drawing follows the
   /// pointer, while the view keeps its place in the strip.
   var dragOffset: CGFloat = 0 {
@@ -258,8 +299,37 @@ final class SpaceSwitcherItemView: NSView {
     item == nil ? nil : super.hitTest(point)
   }
 
+  /// Matches the width of the switcher's items, once.
+  func matchWidth(of guide: NSLayoutGuide) {
+    guard widthConstraints == nil else { return }
+    let alike = widthAnchor.constraint(equalTo: guide.widthAnchor)
+    let atLeastGuide = widthAnchor.constraint(greaterThanOrEqualTo: guide.widthAnchor)
+    let nearGuide = widthAnchor.constraint(equalTo: guide.widthAnchor)
+    // Below the end of the footer's row, so the current item rather keeps
+    // its least width than pushes the plus out; above the items' own
+    // narrowing, so it narrows with them down to that width.
+    nearGuide.priority = .sidebarWidth - 50
+    let atLeastCompact = widthAnchor.constraint(greaterThanOrEqualToConstant: SpaceSwitcherView.compactItemWidth)
+    widthConstraints = (alike, atLeastGuide, nearGuide, atLeastCompact)
+    updateWidthConstraints()
+  }
+
+  private func updateWidthConstraints() {
+    guard let constraints = widthConstraints else { return }
+    let current = [constraints.atLeastGuide, constraints.nearGuide, constraints.atLeastCompact]
+    if isCurrent {
+      constraints.alike.isActive = false
+      NSLayoutConstraint.activate(current)
+    } else {
+      NSLayoutConstraint.deactivate(current)
+      constraints.alike.isActive = true
+    }
+  }
+
   private func itemChanged(from old: SpacesLogic.SwitcherItem?) {
     toolTip = item?.name
+    if old?.isCurrent != item?.isCurrent { updateWidthConstraints() }
+    updateCompact()
     if old?.icon != item?.icon || old?.isCurrent != item?.isCurrent || old == nil {
       updateContent()
     }
@@ -272,6 +342,11 @@ final class SpaceSwitcherItemView: NSView {
     super.layout()
     placeLayers()
     updateContent()
+  }
+
+  /// The current item is never compact; the others are in a compact strip.
+  private func updateCompact() {
+    isCompact = !isCurrent && isInCompactStrip
   }
 
   /// The fill and the drawing in the item's bounds, where a drag has moved
@@ -308,7 +383,7 @@ final class SpaceSwitcherItemView: NSView {
   /// Space that isn't current shows less of itself.
   private func updateOpacities() {
     let pressed = isPressed ? IconButton.pressedOpacity : 1
-    let icon = item?.icon != nil && !isCurrent ? Self.otherOpacity : 1
+    let icon = shownIcon != nil && !isCurrent ? Self.otherOpacity : 1
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.opacity = Float(pressed)
@@ -327,12 +402,13 @@ final class SpaceSwitcherItemView: NSView {
     }
     var image: CGImage?
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      if let icon = item?.icon {
+      if let icon = shownIcon {
         image = Self.image(
           of: icon, size: size, scale: scale, saturation: isCurrent ? 1 : Self.otherSaturation, left: left)
       } else {
         let color = NSColor.primary(opacity: isCurrent ? Self.currentDotOpacity : Self.otherDotOpacity)
-        image = Self.dot(color: color, size: size, scale: scale, left: left(Self.dotSize))
+        let diameter = isCompact ? SpaceSwitcherView.compactDotSize : Self.dotSize
+        image = Self.dot(color: color, diameter: diameter, size: size, scale: scale, left: left(diameter))
       }
     }
     CATransaction.begin()
@@ -356,11 +432,15 @@ final class SpaceSwitcherItemView: NSView {
     return context
   }
 
-  /// The dot, 8 pt across, in the middle, from `left`.
-  private static func dot(color: NSColor, size: CGSize, scale: CGFloat, left: CGFloat) -> CGImage? {
+  /// The icon the item shows: none for a Space without one, nor for another
+  /// Space's in a compact strip, which shows a dot.
+  private var shownIcon: String? { isCompact ? nil : item?.icon }
+
+  /// The dot, `diameter` across, in the middle, from `left`.
+  private static func dot(color: NSColor, diameter: CGFloat, size: CGSize, scale: CGFloat, left: CGFloat) -> CGImage? {
     bitmap(size: size, scale: scale) { context in
       context.setFillColor(color.cgColor)
-      context.fillEllipse(in: CGRect(x: left, y: (size.height - dotSize) / 2, width: dotSize, height: dotSize))
+      context.fillEllipse(in: CGRect(x: left, y: (size.height - diameter) / 2, width: diameter, height: diameter))
     }?.makeImage()
   }
 

@@ -12,10 +12,11 @@ import ClairHost
 enum TabMenus {
   /// A Today tab's menu (sidebar spec, "Today tab menu"), with Rename… and the
   /// pin items only where the window shows pins; or a Today split's chip's
-  /// with `inSplit` (add-split-view, "The split row's menu").
+  /// with `inSplit` (add-split-view, "The split row's menu"), whose Rename…
+  /// is `renameSplit`, naming the split ("Naming a split").
   static func items(
     tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
-    inSplit: Bool = false
+    inSplit: Bool = false, renameSplit: (() -> Void)? = nil
   ) -> [MenuBuilder.Entry] {
     let tabID = tab.tabID, isMuted = tab.isMuted
     let menu = PinsLogic.todayMenu(
@@ -25,6 +26,7 @@ enum TabMenus {
       switch item.command {
       case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
       case .rename:
+        if let renameSplit { return .action(item.title, renameSplit) }
         return .action(item.title) {
           actions?.beginRenaming(RowRename(row: .tab(tabID), selectsAll: true, caret: nil))
         }

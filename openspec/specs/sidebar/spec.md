@@ -226,7 +226,7 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 - **THEN** the second window's list shows it too
 
 ### Requirement: New tabs at the top
-Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, a link opened in a new foreground tab, or an extension or page that doesn't ask for a position, except a link opened in the background ("Links opened in the background"). Whether a new tab becomes active SHALL follow Chromium. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
+Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, or an extension or page that doesn't ask for a position, except a link opened in a new tab ("Links opened in the background", "Links opened in a new foreground tab"). Whether a new tab becomes active SHALL follow Chromium. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
 
 #### Scenario: Command bar tab
 - **WHEN** the user opens a URL from the command bar with Cmd+T
@@ -255,6 +255,25 @@ A link opened in the background, as with Cmd-click, a middle click or Open Link 
 - **WHEN** the user Cmd-clicks one link and then another in a pinned tab
 - **THEN** the two new tabs are at the top of the tab list, in the order they were clicked
 
+### Requirement: Links opened in a new foreground tab
+A link opened in a new active tab, as a `target="_blank"` link or Cmd+Shift-click, SHALL be inserted directly below the row of the tab it was clicked in, before the rows that came from that tab, as Chromium places it, and SHALL count as having come from that tab ("Links opened in the background"). A tab, its Peek and its split are one row. From a tab not in the list, as a pinned tab or a favorite, it SHALL go at the top of the list.
+
+#### Scenario: A link with a target
+- **WHEN** the user clicks a `target="_blank"` link in the third tab of five
+- **THEN** the new tab is fourth in the list, directly below the third, and active
+
+#### Scenario: Before the tabs opened in the background
+- **WHEN** tab "Root" opened "A" in the background, and the user clicks a `target="_blank"` link to "B" in "Root"
+- **THEN** the list reads "Root", "B", "A"
+
+#### Scenario: Another link from the first tab
+- **WHEN** "Root" is followed by "B", opened from it in the foreground, and "A", opened from it in the background, and the user Cmd-clicks a link in "Root"
+- **THEN** the new tab follows "A"
+
+#### Scenario: A link with a target from a pinned tab
+- **WHEN** the user clicks a `target="_blank"` link in a pinned tab
+- **THEN** the new tab is at the top of the tab list, and active
+
 ### Requirement: Closing, reordering and tab menu
 Hovering a Today tab's row SHALL show a close button, as large as Arc's, which highlights under the pointer. Clicking it, or middle-clicking the row, SHALL close the tab. Tabs SHALL be reorderable by dragging, and draggable between Today, the pinned section and favorites. A row's context menu SHALL offer the items of its kind (Today tab menu, `pinned-tabs`, `favorites`), and opening it SHALL draw no selection ring around the row.
 
@@ -278,14 +297,18 @@ Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with th
 - **THEN** Cmd+S hides the sidebar without opening a save panel, and Shift+Cmd+S opens the save panel for the page
 
 ### Requirement: Revealing the hidden sidebar
-While the sidebar is hidden, the pointer coming to rest in the key window's leading inset, with no move for about 80 ms, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page, as in Arc. A pointer moving through without stopping SHALL NOT reveal it. Once the pointer leaves the overlay, the sidebar SHALL slide back out about 100 ms later. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
+While the sidebar is hidden, the pointer staying in the key window's leading inset for about 100 ms from its arrival, moving or not, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page, as in Arc; one that leaves sooner SHALL NOT. Once the pointer leaves the overlay, the sidebar SHALL slide back out about 100 ms later. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
 
 #### Scenario: Hover reveal
-- **WHEN** the sidebar is hidden and the pointer comes to rest at the window's leading edge
-- **THEN** the sidebar slides in over the page, the page keeps its size, and moving the pointer off the overlay hides it again
+- **WHEN** the sidebar is hidden and the pointer reaches the window's leading edge
+- **THEN** the sidebar slides in over the page about 100 ms after the pointer arrives, the page keeps its size, and moving the pointer off the overlay hides it again
+
+#### Scenario: Pushing against the screen's edge
+- **WHEN** the sidebar is hidden, the window's leading edge is the screen's, and the pointer keeps moving against it
+- **THEN** the sidebar is revealed about 100 ms after the pointer arrived, without waiting for the moves to stop
 
 #### Scenario: Passing through
-- **WHEN** the sidebar is hidden and the pointer moves through the leading inset, or the area beside the window, without stopping
+- **WHEN** the sidebar is hidden and the pointer crosses the leading inset in less than about 100 ms, or moves through the area beside the window without stopping
 - **THEN** the sidebar isn't revealed
 
 #### Scenario: Showing a revealed sidebar
@@ -293,7 +316,7 @@ While the sidebar is hidden, the pointer coming to rest in the key window's lead
 - **THEN** the sidebar stays where it is and becomes the docked sidebar, and the card narrows to make room
 
 ### Requirement: Overshooting the window's edge
-The area outside the key window's leading edge, as tall as the window, SHALL count as the leading inset, as in Arc. It SHALL be 50 points wide, and 250 points wide while the pointer was last in the window or is in that area, so a pointer that overshoots the inset still reveals the sidebar, and the revealed sidebar stays while the pointer is there. Only pointer moves count, not drags.
+The area outside the key window's leading edge, as tall as the window, SHALL count as the leading inset, as in Arc: 50 points wide, or 250 while the pointer was last in the window or is in that area, so a pointer that overshoots the inset still reveals the sidebar, which stays while the pointer is there. There it SHALL reveal once the pointer rests for about 80 ms, a move that goes nowhere not counting. Only pointer moves count, not drags.
 
 #### Scenario: Overshooting the inset
 - **WHEN** the sidebar is hidden and the pointer leaves the window through its leading edge and comes to rest up to 250 points beyond it, level with the window
@@ -454,7 +477,7 @@ A Peek SHALL NOT have a row of its own: its parent tab's row SHALL show the Peek
 - **THEN** that row is highlighted and the card shows the tab's page with its Peek
 
 ### Requirement: An expanded Peek goes below its tab
-A Peek expanded into a tab SHALL be inserted directly below its parent tab, the one exception to new tabs going to the top of the list. A Peek of a pinned tab or favorite SHALL be expanded into a Today tab at the top of the list.
+A Peek expanded into a tab SHALL be inserted directly below its parent tab, an exception to new tabs going to the top of the list, as links opened in a new tab are. A Peek of a pinned tab or favorite SHALL be expanded into a Today tab at the top of the list.
 
 #### Scenario: Expanded Peek
 - **WHEN** the user expands a Peek open on the third tab of five
@@ -600,7 +623,7 @@ A Today tab's or pinned tab's row SHALL select its tab when the primary mouse bu
 - **THEN** the tab isn't selected
 
 ### Requirement: Pressing a row
-While the primary mouse button is down on a Today tab's row, a pinned tab's row or the "New Tab" row, the row SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc. It SHALL return to its size when the button is released or a drag of the row starts. A folder's row SHALL keep its size, and a press on one of a row's buttons SHALL NOT shrink the row.
+While the primary mouse button is down on a Today tab's row, a pinned tab's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc, until the button is released or a drag of it starts. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.
 
 #### Scenario: Pressing and releasing
 - **WHEN** the user presses the mouse button on a Today tab's row and releases it there
@@ -608,11 +631,15 @@ While the primary mouse button is down on a Today tab's row, a pinned tab's row 
 
 #### Scenario: New Tab
 - **WHEN** the user presses the mouse button on "New Tab" and holds it
-- **THEN** the row shrinks the same way, and the command bar opens only on release
+- **THEN** the row shrinks the same way, the divider and Clear above it keep their size, and the command bar opens only on release
+
+#### Scenario: A favorite
+- **WHEN** the user presses the mouse button on a favorite's tile and releases it there
+- **THEN** the tile shrinks the same way while the button is down, returns to its size on release, and the favorite opens on release
 
 #### Scenario: Starting a drag
-- **WHEN** the user presses a row and drags it
-- **THEN** the row returns to its size as the drag starts
+- **WHEN** the user presses a row or a favorite's tile and drags it
+- **THEN** the row or tile returns to its size as the drag starts
 
 #### Scenario: A folder
 - **WHEN** the user presses the mouse button on a folder's row
@@ -704,3 +731,33 @@ Only the window whose tab started the download SHALL show the flight, and a down
 #### Scenario: Clicking under the glyph
 - **WHEN** the user clicks a link in the page while the glyph passes over it
 - **THEN** the page takes the click
+
+### Requirement: Tab rows coming and going
+When a tab opens in the Space shown, its row SHALL fade in where it goes while the rows below slide down to make room; when a tab closes, its row SHALL fade out while the rows below slide up into its place; each in about 0.1 seconds, as in Arc. Other changes to the list, such as a reorder or a row replaced by another, SHALL stay at once. With Reduce Motion, the rows SHALL change at once.
+
+#### Scenario: Opening a tab
+- **WHEN** the Today list holds "Mail" and the user opens a URL from the command bar with Cmd+T
+- **THEN** the new tab's row fades in at the top of the list while "Mail" slides down below it, within about 0.1 seconds
+
+#### Scenario: Closing a tab
+- **WHEN** the Today list holds "Mail" and "Docs" and the user closes "Mail"
+- **THEN** "Mail"'s row fades out while "Docs" slides up into its place, within about 0.1 seconds
+
+#### Scenario: Reordering
+- **WHEN** the user drags the third tab above the first
+- **THEN** the rows change at once, without fading
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the user opens or closes a tab
+- **THEN** the rows change at once
+
+### Requirement: Space switcher follows the sidebar's width
+As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they are 24 points wide or narrower, every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 24 points and show its icon or its dot.
+
+#### Scenario: Switcher in a narrow sidebar
+- **WHEN** there are nine Spaces, the second with an icon, the window shows the first, and the user narrows the sidebar from 400 to 228 points
+- **THEN** the switcher's items narrow, and at 228 points the second Space's item and the seven without an icon are small dots, and the first's is a larger, darker dot
+
+#### Scenario: Switcher in a wide sidebar
+- **WHEN** there are three Spaces, or nine in a sidebar of 300 points or wider
+- **THEN** each item shows its Space's icon, or a dot for a Space without one

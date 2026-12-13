@@ -327,80 +327,124 @@ enum DraggedPageCard {
 /// What a split's row in Today or the pinned section shows.
 @MainActor
 enum SplitRows {
-  /// A Today split's row, its chips in pane order. A chip holding a pinned
-  /// tab's or favorite's page has that pin's menu.
+  /// A Today split's row, its chips in pane order, or its name once named
+  /// (split-view spec, "Naming a split"). A chip holding a pinned tab's or
+  /// favorite's page has that pin's menu, whose Rename… names the split.
   static func today(
     _ tab: any ClairTab, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any WindowActions)?
-  ) -> SplitCell.Content {
+  ) -> TabListContent {
     let panes = TabListLogic.panes(of: tab, in: model.allTabs).map { [$0.leading, $0.trailing] } ?? [tab]
     let pages = panes.map { pane in
-      SplitChipPage.editable(
+      SplitChipPage(
         title: SplitLogic.title(of: pane), icon: pane.favicon, tab: pane, pin: model.pin(ofTab: pane.tabID),
-        renaming: model.renaming, state: model.rowState(of: pane), describe: { (SplitLogic.title(of: $0), $0.favicon) })
+        state: model.rowState(of: pane), describe: { (SplitLogic.title(of: $0), $0.favicon) })
     }
     let tabID = tab.tabID
+    let renameRow = RowRename.Row.split(tabID)
+    let rename = model.renaming.flatMap { rename -> RowRename? in
+      guard case .split(let renamed) = rename.row, panes.contains(where: { $0.tabID == renamed }) else { return nil }
+      return rename
+    }
+    let renameSplit: () -> Void = { [weak actions] in
+      actions?.beginRenaming(RowRename(row: renameRow, selectsAll: true, caret: nil))
+    }
     let focusedIndex = model.shownSplit.flatMap { split in
       panes.contains { $0.tabID == split.paneIDs[split.focusedIndex] } ? split.focusedIndex : nil
     }
-    return SplitCell.Content(
-      pages: pages, isActive: panes.contains { $0.tabID == highlighted }, isWindowKey: model.isWindowKey,
-      button: nil,
-      onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
-      onButton: {},
-      // Each chip's × closes its page only, as a pane's × does.
-      onChipClose: { [weak actions] index in actions?.close(tab: panes[index].tabID) },
-      focusedIndex: focusedIndex,
-      menuItems: { [weak actions] index in
-        let page = pages[index]
-        guard let pane = page.tab else { return [] }
-        if let pin = page.pin {
-          return pin.isFavorite
-            ? PinMenus.items(
-              PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: pane.isMuted, inSplit: true), pin: pin,
-              actions: actions)
-            : PinMenus.pinnedItems(pin: pin, tab: pane, moveTargets: moveTargets, actions: actions, inSplit: true)
-        }
-        return TabMenus.items(
-          tab: pane, canPin: model.showsPins, moveTargets: moveTargets, actions: actions, inSplit: true)
-      },
-      onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) })
+    let isActive = panes.contains { $0.tabID == highlighted }
+    let menuItems = { [weak actions] (index: Int) -> [MenuBuilder.Entry] in
+      let page = pages[index]
+      guard let pane = page.tab else { return [] }
+      if let pin = page.pin {
+        return pin.isFavorite
+          ? PinMenus.items(
+            PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: pane.isMuted, inSplit: true), pin: pin,
+            actions: actions, renameSplit: renameSplit)
+          : PinMenus.pinnedItems(
+            pin: pin, tab: pane, moveTargets: moveTargets, actions: actions, inSplit: true, renameSplit: renameSplit)
+      }
+      return TabMenus.items(
+        tab: pane, canPin: model.showsPins, moveTargets: moveTargets, actions: actions, inSplit: true,
+        renameSplit: renameSplit)
+    }
+    let name = panes.lazy.compactMap(\.splitName).first { !$0.isEmpty }
+    if name != nil || rename != nil {
+      let close: () -> Void = { [weak actions] in actions?.closeSplit(of: tabID) }
+      return .namedSplit(
+        NamedSplitCell.Content(
+          name: name, pageCount: panes.count, isActive: isActive, isWindowKey: model.isWindowKey,
+          button: .closeSplit, rename: rename, renameRow: renameRow,
+          onActivate: { [weak actions] in actions?.showSplit(of: tabID) }, onButton: close, onMiddleClick: close,
+          // The menu of the pane focused while the split shows, or of its
+          // leading pane.
+          menuItems: { menuItems(focusedIndex ?? 0) },
+          onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) }))
+    }
+    return .split(
+      SplitCell.Content(
+        pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
+        button: nil,
+        onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
+        onButton: {},
+        // Each chip's × closes its page only, as a pane's × does.
+        onChipClose: { [weak actions] index in actions?.close(tab: panes[index].tabID) },
+        focusedIndex: focusedIndex,
+        menuItems: menuItems))
   }
 
   /// A pinned split's row: its pages' titles from when they were last open,
-  /// − while selected and × otherwise (split-view spec, "The pinned split
-  /// row").
+  /// or its name once named, − while selected and × otherwise (split-view
+  /// spec, "The pinned split row").
   static func pinned(
     _ split: any ClairPinnedSplit, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any WindowActions)?
-  ) -> SplitCell.Content {
+  ) -> TabListContent {
     let pins = split.pins
     let pages = pins.map { pin in
       let tab = model.tab(ofPin: pin)
-      return SplitChipPage.editable(
+      return SplitChipPage(
         title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin,
-        renaming: model.renaming, state: tab.map(model.rowState(of:)),
+        state: tab.map(model.rowState(of:)),
         describe: { (PinsLogic.title(of: pin, tab: $0), PinsLogic.icon(of: pin, tab: $0)) })
     }
     let isActive = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
     let openTab = pins.first { $0.tabID != ClairTabIDNone }?.tabID
     let firstPin = pins.first?.pinID
-    return SplitCell.Content(
-      pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
-      button: isActive ? .closeKeepingPins : .removePin,
-      onActivate: { [weak actions] in open(split, actions: actions) },
-      onButton: { [weak actions] in
-        if isActive, let openTab {
-          actions?.closeSplit(of: openTab)
-        } else if let firstPin {
-          actions?.removePin(firstPin)
-        }
-      },
-      menuItems: { [weak actions] index in
-        PinMenus.pinnedItems(
-          pin: pages[index].pin!, tab: pages[index].tab, moveTargets: moveTargets, actions: actions, inSplit: true)
-      },
-      onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) })
+    let renameRow = RowRename.Row.pinnedSplit(split.pinnedSplitID)
+    let rename = model.renaming?.row == renameRow ? model.renaming : nil
+    let renameSplit: () -> Void = { [weak actions] in
+      actions?.beginRenaming(RowRename(row: renameRow, selectsAll: true, caret: nil))
+    }
+    let button: SplitCell.Button = isActive ? .closeKeepingPins : .removePin
+    let onButton: () -> Void = { [weak actions] in
+      if isActive, let openTab {
+        actions?.closeSplit(of: openTab)
+      } else if let firstPin {
+        actions?.removePin(firstPin)
+      }
+    }
+    let menuItems = { [weak actions] (index: Int) -> [MenuBuilder.Entry] in
+      PinMenus.pinnedItems(
+        pin: pages[index].pin!, tab: pages[index].tab, moveTargets: moveTargets, actions: actions, inSplit: true,
+        renameSplit: renameSplit)
+    }
+    let name = split.name.flatMap { $0.isEmpty ? nil : $0 }
+    if name != nil || rename != nil {
+      let focusedIndex = model.shownSplit.flatMap { shown in
+        pins.contains { $0.tabID == shown.paneIDs[shown.focusedIndex] } ? shown.focusedIndex : nil
+      }
+      return .namedSplit(
+        NamedSplitCell.Content(
+          name: name, pageCount: pins.count, isActive: isActive, isWindowKey: model.isWindowKey, button: button,
+          rename: rename, renameRow: renameRow, onActivate: { [weak actions] in open(split, actions: actions) },
+          onButton: onButton, menuItems: { menuItems(focusedIndex ?? 0) },
+          onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) }))
+    }
+    return .split(
+      SplitCell.Content(
+        pages: pages, isActive: isActive, isWindowKey: model.isWindowKey, button: button,
+        onActivate: { [weak actions] in open(split, actions: actions) }, onButton: onButton, menuItems: menuItems))
   }
 
   /// Shows an open pinned split with the pane focused last, or opens its

@@ -103,6 +103,8 @@ struct PinnedSplit {
   std::string order;
   // The leading pane's share of the width.
   double ratio = 0.5;
+  // Its custom name, or empty (add-split-view, "Naming a split").
+  std::string name;
 };
 
 // A folder of pinned tabs in a Space's pinned section (add-tab-folders D1).
@@ -131,7 +133,7 @@ struct Folder {
 //                               "order": "a0", … },
 //                   "<uuid>": { "kind": "split", "space": "<space uuid>",
 //                               "group": "<group uuid>", "order": "a1",
-//                               "ratio": 0.5 },
+//                               "ratio": 0.5, "name": "…" },
 //                   "<uuid>": { "kind": "pin", "split": "<split uuid>",
 //                               "index": 0, "url": "https://…", … } } }
 //   clair.closed_groups  ["<group uuid>", …]   // this Mac's (D3)
@@ -255,14 +257,15 @@ class ClairPinStore {
     std::string title;
     std::string name;
   };
-  // Adds a split of two new pins, leading pane first, at `index` in
-  // `container`, and returns its ID, or an empty string for an invalid URL or
-  // an unknown container.
+  // Adds a split of two new pins, leading pane first, named `name`, at
+  // `index` in `container`, and returns its ID, or an empty string for an
+  // invalid URL or an unknown container.
   std::string CreateSplit(const PinContainer& container,
                           size_t index,
                           double ratio,
                           const NewPin& leading,
-                          const NewPin& trailing);
+                          const NewPin& trailing,
+                          std::string_view name);
   // Separate Tabs: the split's pins take its place, in pane order.
   void SeparateSplit(std::string_view id);
   // One pane of the split holding `pin` closed (Arc's behaviour): the other
@@ -272,7 +275,7 @@ class ClairPinStore {
   void SetSplitRatio(std::string_view id, double ratio);
   // Move Left and Move Right on an open pinned split: its pins swap panes.
   void SwapSplitPanes(std::string_view id);
-  // An empty name clears it.
+  // Names a pin or a split; an empty name clears it.
   void SetName(std::string_view id, std::string_view name);
   void SetTitle(std::string_view id, std::string_view title);
   // Sets the pinned URL; ignored for an invalid one.

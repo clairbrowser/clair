@@ -9,7 +9,8 @@
   Where new tabs go: the page is titled by its name, from the query (root
   when there is none), and links to three children named after it, so the
   sidebar's order shows which tab opened which. Root links to A, B and C; A
-  links to A1, A2 and A3.
+  links to A1, A2 and A3. Each child has a second link, with
+  target="_blank", that opens it in a new foreground tab.
 -->
 <div id="links"></div>
 <script>
@@ -23,6 +24,11 @@
     link.id = "link-" + label;
     link.href = "links.html?" + child;
     link.textContent = child;
-    document.getElementById("links").append(link);
+    const blank = document.createElement("a");
+    blank.id = "blank-" + label;
+    blank.href = link.href;
+    blank.target = "_blank";
+    blank.textContent = child + " in a new tab";
+    document.getElementById("links").append(link, blank);
   }
 </script>

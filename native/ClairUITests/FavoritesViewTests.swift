@@ -352,6 +352,48 @@ struct FavoritesViewTests {
       sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
   }
 
+  /// A mouse event at `point` of `tile`, in the test's window.
+  private func event(
+    _ type: NSEvent.EventType, at point: NSPoint, of tile: NSView, modifiers: NSEvent.ModifierFlags = []
+  ) throws -> NSEvent {
+    let window = try #require(tile.window)
+    return try #require(
+      NSEvent.mouseEvent(
+        with: type, location: tile.convert(point, to: nil), modifierFlags: modifiers, timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+  }
+
+  /// A pressed tile draws smaller about its middle, as a pressed row does,
+  /// and back at its size once the button is released or a drag starts
+  /// (sidebar, "Pressing a row").
+  @Test func aPressedTileShrinksUntilReleasedOrDragged() throws {
+    addFavorites(1)
+    let tile = try #require(view.tiles.first)
+    let layer = try #require(tile.layer)
+    let middle = NSPoint(x: tile.bounds.midX, y: tile.bounds.midY)
+    var drags = 0
+    tile.onDrag = { _, _ in drags += 1 }
+
+    tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile))
+    #expect(tile.isPressed)
+    #expect(!CATransform3DIsIdentity(layer.sublayerTransform))
+    // The scale survives a layout pass.
+    tile.needsLayout = true
+    tile.layoutSubtreeIfNeeded()
+    #expect(!CATransform3DIsIdentity(layer.sublayerTransform))
+    tile.mouseUp(with: try event(.leftMouseUp, at: middle, of: tile))
+    #expect(!tile.isPressed)
+    #expect(CATransform3DIsIdentity(layer.sublayerTransform))
+
+    // A drag lifts it at its size.
+    tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile))
+    #expect(tile.isPressed)
+    tile.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: middle.x + 10, y: middle.y), of: tile))
+    #expect(drags == 1)
+    #expect(!tile.isPressed)
+    #expect(CATransform3DIsIdentity(layer.sublayerTransform))
+  }
+
   /// The segments the lifted image draws a split's pages in: equal shares
   /// of the tile with a 1 pt line between them.
   @Test func aSplitTilesSegmentsShareItsWidth() {

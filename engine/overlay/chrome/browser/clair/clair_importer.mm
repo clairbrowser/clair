@@ -1121,7 +1121,9 @@ class ClairImport {
     const PlanProfile& planned = plan_.profiles[index_];
     Report("profiles");
     created_ = false;
+    first_run_space_.clear();
     if (!planned.existing.empty()) {
+      ClaimIfDefault(planned.existing);
       LoadProfile(planned.existing);
       return;
     }
@@ -1130,14 +1132,42 @@ class ClairImport {
         planned.new_name.empty() ? "Imported" : planned.new_name;
     for (const ClairProfiles::Info& info : ClairProfiles::Get()->List()) {
       if (info.name == name) {
+        ClaimIfDefault(info.id);
         LoadProfile(info.id);
         return;
       }
     }
     created_ = true;
+    // import-into-first-run-profile D1: in onboarding, the profile the first
+    // run made becomes this one, renamed, in place of a new profile, so only
+    // what the import brings is left.
+    const std::string default_id = ClairProfiles::DefaultID();
+    if (ClaimIfDefault(default_id)) {
+      ClairProfiles::Get()->Rename(default_id, name);
+      LoadProfile(default_id);
+      return;
+    }
     ClairProfiles::Get()->Create(
         name,
         base::BindOnce(&ClairImport::LoadProfile, weak_factory_.GetWeakPtr()));
+  }
+
+  // import-into-first-run-profile D1: the import is about to use `id`. When
+  // it's the default profile, the first run's profile and Space are claimed,
+  // and returns whether they were unclaimed in onboarding: the first Space
+  // the import brings into the profile then takes over the first run's.
+  bool ClaimIfDefault(const std::string& id) {
+    if (id != ClairProfiles::DefaultID() ||
+        !ClairProfiles::Get()->Exists(id) || !ClaimFirstRunProfile()) {
+      return false;
+    }
+    // The first run's Space: the only one, in the default profile, since no
+    // window has opened and no import has used the profile.
+    const std::vector<Space>& spaces = ClairSpaceStore::Get()->spaces();
+    if (spaces.size() == 1 && spaces.front().profile == id) {
+      first_run_space_ = spaces.front().id;
+    }
+    return true;
   }
 
   void LoadProfile(const std::string& id) {
@@ -1204,9 +1234,11 @@ class ClairImport {
   void WriteSidebar() {
     Report("sidebar");
     PlanProfile& planned = plan_.profiles[index_];
-    // A new profile left with no Space gets one named after it.
+    // A new profile left with no Space gets one named after it; one that
+    // took over the first run's profile, the first run's Space renamed.
     if (planned.spaces.empty() && created_ &&
-        ClairSpaceStore::Get()->SpaceCountOf(profile_id_) == 0) {
+        (ClairSpaceStore::Get()->SpaceCountOf(profile_id_) == 0 ||
+         !first_run_space_.empty())) {
       planned.spaces.push_back({ProfileName(), "", {}, {}});
     }
     space_ids_.clear();
@@ -1241,6 +1273,16 @@ class ClairImport {
   std::string FindOrCreateSpace(const PlanSpace& space) {
     ClairSpaceStore* store = ClairSpaceStore::Get();
     const std::string name = space.name.empty() ? "Imported" : space.name;
+    // import-into-first-run-profile D2: the first Space the import brings
+    // into the first run's profile is the first run's Space, renamed and
+    // given its icon, so no other is left beside the imported ones.
+    if (const std::string id = std::exchange(first_run_space_, std::string());
+        !id.empty() && store->ProfileOf(id) == profile_id_) {
+      store->Rename(id, name);
+      store->SetIcon(id, space.icon);
+      ++summary_.imported.spaces;
+      return id;
+    }
     for (const Space& existing : store->spaces()) {
       if (existing.profile == profile_id_ && existing.name == name) {
         ++summary_.already.spaces;
@@ -1320,7 +1362,7 @@ class ClairImport {
         }
         const std::string split = store->CreateSplit(
             container, end, item.ratio, {lead.url, lead.title, lead.name},
-            {trail.url, trail.title, trail.name});
+            {trail.url, trail.title, trail.name}, std::string_view());
         if (split.empty()) {
           continue;
         }
@@ -1869,8 +1911,12 @@ class ClairImport {
   size_t index_ = 0;
   raw_ptr<Profile> profile_ = nullptr;
   std::string profile_id_;
-  // Whether the import created the current profile.
+  // Whether the import created the current profile, or took over the first
+  // run's in its place.
   bool created_ = false;
+  // import-into-first-run-profile D2: the first run's Space, until the first
+  // Space the import brings into the current profile takes it over.
+  std::string first_run_space_;
   // Each planned Space's ID, or empty when it couldn't be made.
   std::vector<std::string> space_ids_;
   // Every profile's Spaces by (source key, planned name), for link rules.

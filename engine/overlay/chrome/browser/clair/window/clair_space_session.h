@@ -42,6 +42,9 @@ inline constexpr char kWindowSessionKey[] = "clair_window";
 // or empty, and the tab's custom name, or empty.
 inline constexpr char kPinSessionKey[] = "clair_pin";
 inline constexpr char kNameSessionKey[] = "clair_name";
+// add-split-view, "Naming a split": the name of the split the tab is a pane
+// of, or empty. Both panes carry it.
+inline constexpr char kSplitNameSessionKey[] = "clair_split_name";
 // auto-close-unpinned-tabs D3: when the tab was last in use, in microseconds
 // since the Windows epoch.
 inline constexpr char kLastUsedSessionKey[] = "clair_last_used";

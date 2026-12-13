@@ -78,16 +78,18 @@ const void* const kSpaceTagKey = &kSpaceTagKey;
 const void* const kSpaceTabsKey = &kSpaceTabsKey;
 const void* const kPlaceholderKey = &kPlaceholderKey;
 
-const void* const kOpenedInBackgroundKey = &kOpenedInBackgroundKey;
+const void* const kOpenedFromLinkKey = &kOpenedFromLinkKey;
 
 // share-tabs-across-windows D2: marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
 
-// Marks a link opened in the background, with the tab it was opened from,
-// until it joins its Space's list.
-struct OpenedInBackgroundMark : public base::SupportsUserData::Data {
-  explicit OpenedInBackgroundMark(tabs::TabHandle opener) : opener(opener) {}
+// Marks a link opened in a new tab, with the tab it was opened from and
+// whether it opened in the background, until it joins its Space's list.
+struct OpenedFromLinkMark : public base::SupportsUserData::Data {
+  OpenedFromLinkMark(tabs::TabHandle opener, bool in_background)
+      : opener(opener), in_background(in_background) {}
   tabs::TabHandle opener;
+  bool in_background;
 };
 
 // A tab's Space, kept on its WebContents so it follows the tab between
@@ -117,6 +119,11 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // What the session holds for the two; nullopt when unknown.
   std::optional<std::string> written_pin;
   std::optional<std::string> written_name;
+  // add-split-view, "Naming a split": the name of the split the tab is a pane
+  // of, which its partner carries too, and what the session holds for it. A
+  // tab that left its split by closing its partner keeps it, unshown.
+  std::string split_name;
+  std::optional<std::string> written_split_name;
   // add-split-view D7: when the tab was first listed, by a count; a split's
   // row keeps the place of the pane listed first.
   uint64_t listed = 0;
@@ -124,8 +131,8 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // session holds for it.
   base::Time last_used;
   base::Time written_last_used;
-  // The tab a link opened in the background was opened from: the tabs
-  // opened from a tab, and from those, follow it in its list, as in Arc.
+  // The tab a link opened in a new tab was opened from: the tabs opened from
+  // a tab, and from those, follow it in its list, as in Arc.
   tabs::TabHandle opener;
 };
 
@@ -254,7 +261,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                             name:(NSString*)name
                   splitPartnerID:(ClairTabID)splitPartnerID
                    isLeadingPane:(BOOL)isLeadingPane
-                      splitRatio:(double)splitRatio;
+                      splitRatio:(double)splitRatio
+                       splitName:(NSString*)splitName;
 @end
 
 @implementation ClairChromiumTab
@@ -284,6 +292,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize splitPartnerID = _splitPartnerID;
 @synthesize isLeadingPane = _isLeadingPane;
 @synthesize splitRatio = _splitRatio;
+@synthesize splitName = _splitName;
 
 - (instancetype)initWithContents:(content::WebContents*)contents
                     peekParentID:(ClairTabID)peekParentID
@@ -294,11 +303,13 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                             name:(NSString*)name
                   splitPartnerID:(ClairTabID)splitPartnerID
                    isLeadingPane:(BOOL)isLeadingPane
-                      splitRatio:(double)splitRatio {
+                      splitRatio:(double)splitRatio
+                       splitName:(NSString*)splitName {
   if ((self = [super init])) {
     _splitPartnerID = splitPartnerID;
     _isLeadingPane = isLeadingPane;
     _splitRatio = splitRatio;
+    _splitName = [splitName copy];
     _peekParentID = peekParentID;
     _peekID = peekID;
     _spaceID = [spaceID copy];
@@ -448,6 +459,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize profileID = _profileID;
 @synthesize pins = _pins;
 @synthesize ratio = _ratio;
+@synthesize name = _name;
 
 - (instancetype)initWithSplit:(const clair::PinnedSplit&)split
                          pins:(NSArray<id<ClairPin>>*)pins {
@@ -465,6 +477,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                           split.container.space));
     _pins = [pins copy] ?: @[];
     _ratio = split.ratio;
+    _name = split.name.empty() ? nil : base::SysUTF8ToNSString(split.name);
   }
   return self;
 }
@@ -714,6 +727,17 @@ void ClairSpaceTabs::SetRestoredPinTag(content::WebContents* contents,
 }
 
 // static
+void ClairSpaceTabs::SetRestoredSplitName(content::WebContents* contents,
+                                          const std::string& name) {
+  if (!contents) {
+    return;
+  }
+  SpaceTag* tag = EnsureTag(contents);
+  tag->split_name = name;
+  tag->written_split_name = name;
+}
+
+// static
 void ClairSpaceTabs::SetPendingPin(content::WebContents* contents,
                                    const std::string& pin) {
   if (!contents) {
@@ -787,6 +811,10 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   if (std::string name = lists->NameOf(tab); !name.empty()) {
     tags[clair::kNameSessionKey] = name;
   }
+  // add-split-view, "Naming a split".
+  if (!tag->split_name.empty()) {
+    tags[clair::kSplitNameSessionKey] = tag->split_name;
+  }
   // auto-close-unpinned-tabs D3.
   if (!tag->last_used.is_null()) {
     tags[clair::kLastUsedSessionKey] = base::NumberToString(
@@ -808,13 +836,14 @@ bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
 }
 
 // static
-void ClairSpaceTabs::MarkOpenedInBackground(content::WebContents* contents,
-                                           tabs::TabInterface* opener) {
+void ClairSpaceTabs::MarkOpenedFromLink(content::WebContents* contents,
+                                       tabs::TabInterface* opener,
+                                       bool in_background) {
   if (contents) {
     contents->SetUserData(
-        kOpenedInBackgroundKey,
-        std::make_unique<OpenedInBackgroundMark>(
-            opener ? opener->GetHandle() : tabs::TabHandle()));
+        kOpenedFromLinkKey,
+        std::make_unique<OpenedFromLinkMark>(
+            opener ? opener->GetHandle() : tabs::TabHandle(), in_background));
   }
 }
 
@@ -943,17 +972,14 @@ bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
   return SameRow(pane, opener) || OpenedFrom(pane, opener);
 }
 
-// Where a link opened in the background from `opener`, a row tab, joins
-// `list`: after the opener's row and every row after it that was opened from
-// it. The row is where either pane is listed, as a pinned tab's page in a
-// Today split is only through its partner; with neither listed, as for a
-// pinned tab or a favorite, the walk starts at the top of the list.
-size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
-                        tabs::TabInterface* opener) {
+// Where the row of `opener`, a row tab, starts in `list`: where either pane
+// is listed, as a pinned tab's page in a Today split is only through its
+// partner. Nothing when neither is, as for a pinned tab or a favorite.
+std::optional<size_t> RowIndex(const std::vector<tabs::TabHandle>& list,
+                               tabs::TabInterface* opener) {
   if (!opener) {
-    return 0;
+    return std::nullopt;
   }
-  size_t at = 0;
   for (const tabs::TabInterface* pane :
        {static_cast<const tabs::TabInterface*>(opener),
         static_cast<const tabs::TabInterface*>(
@@ -963,10 +989,42 @@ size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
     }
     auto it = std::ranges::find(list, pane->GetHandle());
     if (it != list.end()) {
-      at = static_cast<size_t>(it - list.begin());
-      break;
+      return static_cast<size_t>(it - list.begin());
     }
   }
+  return std::nullopt;
+}
+
+// Where a link opened in a new foreground tab from `opener`, a row tab,
+// joins `list`: directly after the opener's row, its Peek and split
+// included, or at the top of the list when the row isn't in it.
+size_t PlaceAfterRow(const std::vector<tabs::TabHandle>& list,
+                     tabs::TabInterface* opener) {
+  std::optional<size_t> row = RowIndex(list, opener);
+  if (!row) {
+    return 0;
+  }
+  size_t at = *row;
+  while (at < list.size()) {
+    tabs::TabInterface* tab = list[at].Get();
+    if (!tab || !SameRow(RowTabOf(tab), opener)) {
+      break;
+    }
+    ++at;
+  }
+  return at;
+}
+
+// Where a link opened in the background from `opener`, a row tab, joins
+// `list`: after the opener's row and every row after it that was opened from
+// it. With the row not listed (RowIndex), the walk starts at the top of the
+// list.
+size_t PlaceAfterFamily(const std::vector<tabs::TabHandle>& list,
+                        tabs::TabInterface* opener) {
+  if (!opener) {
+    return 0;
+  }
+  size_t at = RowIndex(list, opener).value_or(0);
   while (at < list.size()) {
     tabs::TabInterface* tab = list[at].Get();
     if (!tab || !InFamilyOf(tab, opener)) {
@@ -1114,6 +1172,80 @@ void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
   ListChanged(SpaceOf(tab));
 }
 
+namespace {
+
+// add-split-view D10: the pinned or favorited split whose pages `tab` and
+// `partner` are, or empty.
+std::string PinnedSplitOf(const ClairSpaceTabs& lists,
+                          const tabs::TabInterface* tab,
+                          const tabs::TabInterface* partner) {
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* pin = store->Find(lists.PinOf(tab));
+  const clair::Pin* other = store->Find(lists.PinOf(partner));
+  return pin && other && !pin->split.empty() && pin->split == other->split
+             ? pin->split
+             : std::string();
+}
+
+}  // namespace
+
+std::string ClairSpaceTabs::SplitNameOf(const tabs::TabInterface* tab) const {
+  const tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
+  if (!partner) {
+    return std::string();
+  }
+  if (std::string split = PinnedSplitOf(*this, tab, partner); !split.empty()) {
+    const clair::PinnedSplit* record =
+        clair::ClairPinStore::Get()->FindSplit(split);
+    return record ? record->name : std::string();
+  }
+  // Both panes carry it: a pane whose partner closed keeps its own, which
+  // names no split with another tab.
+  SpaceTag* tag = GetTag(tab->GetContents());
+  SpaceTag* other = GetTag(partner->GetContents());
+  return tag && other && tag->split_name == other->split_name
+             ? tag->split_name
+             : std::string();
+}
+
+void ClairSpaceTabs::SetSplitName(tabs::TabInterface* tab,
+                                  const std::string& name) {
+  tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
+  if (!partner || !is_regular()) {
+    return;
+  }
+  std::string cleaned(base::TrimWhitespaceASCII(name, base::TRIM_ALL));
+  std::string cut;
+  base::TruncateUTF8ToByteSize(cleaned, clair::ClairPinStore::kMaxNameLength,
+                               &cut);
+  if (std::string split = PinnedSplitOf(*this, tab, partner); !split.empty()) {
+    clair::ClairPinStore::Get()->SetName(split, cut);
+    TabChanged(tab->GetContents());
+    TabChanged(partner->GetContents());
+    return;
+  }
+  KeepSplitName(tab, cut);
+  KeepSplitName(partner, cut);
+}
+
+void ClairSpaceTabs::KeepSplitName(tabs::TabInterface* tab,
+                                   const std::string& name) {
+  SpaceTag* tag = tab ? EnsureTag(tab->GetContents()) : nullptr;
+  if (!tag || tag->split_name == name) {
+    return;
+  }
+  tag->split_name = name;
+  // Its snapshot and its session tags, with its list, or for a bound tab, as
+  // a pinned tab's or favorite's page in a Today split, its own.
+  if (IsListed(tab)) {
+    SplitChanged(tab);
+  }
+  if (!PinOf(tab).empty()) {
+    changed_bound_.insert(tab->GetHandle());
+    PostFlush();
+  }
+}
+
 bool ClairSpaceTabs::IsAtPinnedURL(const tabs::TabInterface* tab) const {
   const std::string pin = PinOf(tab);
   const clair::Pin* record =
@@ -1214,6 +1346,7 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
   }
   const std::string pin = PinOf(tab);
   const std::string name = NameOf(tab);
+  const std::string split_name = SplitNameOf(tab);
   // add-split-view D2.
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   return [[ClairChromiumTab alloc]
@@ -1227,7 +1360,10 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
         splitPartnerID:partner ? clair::TabIDOf(partner->GetContents())
                                : ClairTabIDNone
          isLeadingPane:partner && ClairSplits::IsLeading(tab)
-            splitRatio:ClairSplits::RatioOf(tab)];
+            splitRatio:ClairSplits::RatioOf(tab)
+             splitName:split_name.empty()
+                            ? nil
+                            : base::SysUTF8ToNSString(split_name)];
 }
 
 id<ClairPin> ClairSpaceTabs::PinSnapshot(const clair::Pin& pin) const {
@@ -1264,11 +1400,12 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
     return;
   }
   content::WebContents* contents = tab->GetContents();
-  auto* mark = static_cast<OpenedInBackgroundMark*>(
-      contents->GetUserData(kOpenedInBackgroundKey));
-  const bool in_background = mark != nullptr;
+  auto* mark = static_cast<OpenedFromLinkMark*>(
+      contents->GetUserData(kOpenedFromLinkKey));
+  const bool from_link = mark != nullptr;
+  const bool in_background = mark && mark->in_background;
   const tabs::TabHandle opener = mark ? mark->opener : tabs::TabHandle();
-  contents->RemoveUserData(kOpenedInBackgroundKey);
+  contents->RemoveUserData(kOpenedFromLinkKey);
   Remove(tab);
   ClairBrowserWindow* window = WindowFor(model);
   // share-tabs-across-windows D2: a placeholder, marked before it joined the
@@ -1328,14 +1465,17 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
         break;
       }
     }
-  } else if (in_background) {
+  } else if (from_link) {
     // A link opened in the background follows the tab it was opened from
-    // and the tabs opened from that one before it, as in Arc.
+    // and the tabs opened from that one before it, as in Arc; one opened in
+    // the foreground directly follows that tab. Either is one of the tabs
+    // opened from it, which later links from it follow.
     // From a Peek, its parent's: a Peek opens with a forced index, so it has
     // no opener of its own to follow.
     tabs::TabInterface* row_opener = RowTabOf(opener.Get());
     tag->opener = row_opener ? row_opener->GetHandle() : tabs::TabHandle();
-    at = PlaceAfterFamily(list, row_opener);
+    at = in_background ? PlaceAfterFamily(list, row_opener)
+                       : PlaceAfterRow(list, row_opener);
   } else if (index > 0) {
     // Directly after the nearest tab before it in the strip that belongs to
     // the same Space, which keeps a Peek being expanded below its parent.
@@ -1543,7 +1683,8 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const std::string split = store->CreateSplit(
       container, index, ClairSplits::RatioOf(lead),
-      NewPinFrom(lead, lead_tag->name), NewPinFrom(trail, trail_tag->name));
+      NewPinFrom(lead, lead_tag->name), NewPinFrom(trail, trail_tag->name),
+      SplitNameOf(lead));
   const std::vector<const clair::Pin*> pins = store->PinsOfSplit(split);
   if (pins.size() != 2) {
     return std::string();
@@ -1554,6 +1695,9 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
   TakeIcon(trail, trail_pin);
   lead_tag->name.clear();
   trail_tag->name.clear();
+  // The split's name is the pinned split's now.
+  lead_tag->split_name.clear();
+  trail_tag->split_name.clear();
   Bind(lead, lead_pin);
   Bind(trail, trail_pin);
   return split;
@@ -2091,7 +2235,8 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   if (!service || !browser ||
       (tag->written_space == space && tag->written_rank == rank &&
        tag->written_window == group && tag->written_pin == pin &&
-       tag->written_name == name)) {
+       tag->written_name == name &&
+       tag->written_split_name == tag->split_name)) {
     return;
   }
   const SessionID window_id = browser->GetSessionID();
@@ -2114,11 +2259,15 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   // with what it had.
   service->AddTabExtraData(window_id, tab_id, clair::kPinSessionKey, pin);
   service->AddTabExtraData(window_id, tab_id, clair::kNameSessionKey, name);
+  // add-split-view, "Naming a split".
+  service->AddTabExtraData(window_id, tab_id, clair::kSplitNameSessionKey,
+                           tag->split_name);
   tag->written_space = space;
   tag->written_rank = rank;
   tag->written_window = group;
   tag->written_pin = pin;
   tag->written_name = name;
+  tag->written_split_name = tag->split_name;
 }
 
 // --- TabStripModelObserver ---
@@ -2170,6 +2319,7 @@ void ClairSpaceTabs::OnTabStripModelChanged(
         new_tag->rank = old_tag->rank;
         new_tag->pin = old_tag->pin;
         new_tag->name = old_tag->name;
+        new_tag->split_name = old_tag->split_name;
       }
       ListChanged(SpaceOf(replace->tab));
       BoundChanged(replace->tab);
@@ -2578,14 +2728,20 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               tabs::TabHandle lead;
               tabs::TabHandle trail;
               double ratio;
+              // add-split-view, "Naming a split".
+              std::string name;
             };
             std::vector<SplitPanes> splits;
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* partner = ClairSplits::PartnerOf(handle.Get());
               if (partner && ClairSplits::IsLeading(handle.Get()) &&
                   std::ranges::find(rows, partner->GetHandle()) != rows.end()) {
-                splits.push_back({handle, partner->GetHandle(),
-                                  ClairSplits::RatioOf(handle.Get())});
+                ClairSpaceTabs* lists =
+                    ClairSpaceTabs::ForWebContents(handle.Get()->GetContents());
+                splits.push_back(
+                    {handle, partner->GetHandle(),
+                     ClairSplits::RatioOf(handle.Get()),
+                     lists ? lists->SplitNameOf(handle.Get()) : std::string()});
               }
             }
             // Each row's reopened tab. The profile is loaded, so each member
@@ -2682,6 +2838,14 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 window->splits()->Make(lead_tab, trail_tab,
                                        /*other_leading=*/false, split.ratio,
                                        /*focus=*/nullptr);
+                // A pinned split's name stays its record's; a Today split's
+                // goes to the reopened panes.
+                ClairSpaceTabs* lists =
+                    ClairSpaceTabs::ForWebContents(lead_tab->GetContents());
+                if (lists && lists->SplitNameOf(lead_tab) != split.name) {
+                  lists->KeepSplitName(lead_tab, split.name);
+                  lists->KeepSplitName(trail_tab, split.name);
+                }
               }
             }
           },
@@ -3337,6 +3501,8 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   // opening when they aren't.
   if (const PinnedSplit* split = store->FindSplit(record->split)) {
     const double ratio = split->ratio;
+    // add-split-view, "Naming a split": its name goes with its pages.
+    const std::string split_name = split->name;
     std::vector<tabs::TabHandle> panes;
     std::vector<const Pin*> pins = store->PinsOfSplit(split->id);
     // A page that isn't open opens in the window of the one that is, so the
@@ -3362,6 +3528,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
                              pins[i]->name);
       }
       if (tab) {
+        lists->KeepSplitName(tab, split_name);
         panes.push_back(tab->GetHandle());
       }
     }

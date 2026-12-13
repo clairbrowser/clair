@@ -59,6 +59,13 @@ void SetUnfinished(bool unfinished) {
   }
 }
 
+// import-into-first-run-profile D1.
+void SetFirstRunProfileUnclaimed(bool unclaimed) {
+  if (PrefService* state = LocalState()) {
+    state->SetBoolean(kFirstRunProfileUnclaimedPref, unclaimed);
+  }
+}
+
 // Runs the held launches, as Chromium's OpenNewWindowForFirstRun does after
 // its own first run flow: a new StartupBrowserCreator each, with the
 // arguments kept, "process startup" included, so session restore and the
@@ -103,6 +110,7 @@ void RunHeldLaunches() {
 
 void RegisterOnboardingPrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(kOnboardingUnfinishedPref, false);
+  registry->RegisterBooleanPref(kFirstRunProfileUnclaimedPref, false);
 }
 
 void StartOnboarding() {
@@ -114,18 +122,31 @@ void StartOnboarding() {
       LOG(WARNING) << "Onboarding: ClairUI can't show it; marking it finished";
     }
     SetUnfinished(false);
+    SetFirstRunProfileUnclaimed(false);
     return;
   }
   // D1: only Chromium's first run of the data folder makes it unfinished;
   // --force-first-run counts as one, --no-first-run never does.
   if (first_run::IsChromeFirstRun()) {
     SetUnfinished(true);
+    // import-into-first-run-profile D1: the profile and Space this run makes
+    // are placeholders until an import or Get Started claims them.
+    SetFirstRunProfileUnclaimed(true);
   }
 }
 
 bool IsOnboardingUnfinished() {
   PrefService* state = LocalState();
   return state && state->GetBoolean(kOnboardingUnfinishedPref);
+}
+
+bool ClaimFirstRunProfile() {
+  PrefService* state = LocalState();
+  if (!state || !state->GetBoolean(kFirstRunProfileUnclaimedPref)) {
+    return false;
+  }
+  SetFirstRunProfileUnclaimed(false);
+  return IsOnboardingUnfinished();
 }
 
 bool HoldsStartupLaunch(const base::CommandLine& command_line,
@@ -170,6 +191,9 @@ void FinishOnboarding() {
     return;
   }
   SetUnfinished(false);
+  // import-into-first-run-profile D1: without an import that took them over,
+  // the first run's profile and Space are the user's.
+  SetFirstRunProfileUnclaimed(false);
   // Written now, so a crash right after Get Started doesn't bring onboarding
   // back.
   LocalState()->CommitPendingWrite();

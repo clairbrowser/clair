@@ -402,6 +402,14 @@ struct TabListTableMouseTests {
     #expect(!coordinator.isOnNewTab(try event(.leftMouseDown, row: 1, y: 8)))
     _ = coordinator.mouseDown(try event(.leftMouseDown, row: 1, y: 40), isFirstClick: false)
     #expect(boundary.isPressed && boundary.isNewTabPressed)
+    // Only "New Tab" draws smaller, not the divider and Clear above it.
+    func newTabRow(in view: NSView) -> NewTabRowView? {
+      view as? NewTabRowView ?? view.subviews.lazy.compactMap(newTabRow).first
+    }
+    let newTab = try #require(newTabRow(in: boundary))
+    #expect(newTab.isShrunk)
+    #expect(CATransform3DIsIdentity(try #require(boundary.layer).sublayerTransform))
+    #expect(!CATransform3DIsIdentity(try #require(newTab.layer).sublayerTransform))
     #expect(w.model.commandBar == nil)
     // Out of it and back.
     coordinator.mouseDragged(try event(.leftMouseDragged, row: 1, y: 8))
@@ -409,7 +417,8 @@ struct TabListTableMouseTests {
     coordinator.mouseDragged(try event(.leftMouseDragged, row: 1, y: 40))
     #expect(boundary.isNewTabPressed)
     coordinator.mouseUp(try event(.leftMouseUp, row: 1, y: 40))
-    #expect(!boundary.isPressed && !boundary.isNewTabPressed)
+    #expect(!boundary.isPressed && !boundary.isNewTabPressed && !newTab.isShrunk)
+    #expect(CATransform3DIsIdentity(try #require(newTab.layer).sublayerTransform))
     #expect(w.model.commandBar?.mode == .newTab)
   }
 

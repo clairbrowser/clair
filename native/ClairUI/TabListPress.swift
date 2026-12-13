@@ -22,6 +22,9 @@ enum TabListPress {
     case todaySplit
     /// A pinned split's row, with − or × at its trailing end.
     case pinnedSplit
+    /// A named split's row, Today's or pinned, one row with its button at
+    /// its trailing end (split-view spec, "The named split's row").
+    case namedSplit
     /// A folder's row; while any of its tabs is open, Close This Folder (−)
     /// shows at its trailing end on hover.
     case folder(showsClose: Bool)
@@ -70,6 +73,8 @@ enum TabListPress {
         if point.x >= speakerMinX && point.x < speakerMinX + Metrics.Row.closeSize { return Effect() }
       }
       return Effect(shrinks: true, selects: .row, drags: true)
+    case .namedSplit:
+      return trailingButton ? Effect() : Effect(shrinks: true, selects: .row, drags: true)
     case .pinnedTab(let navigated):
       if trailingButton { return Effect() }
       if navigated {

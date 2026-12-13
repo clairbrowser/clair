@@ -153,18 +153,20 @@ int NewTabIndex(const TabStripModel& model,
   const bool forced = add_types & AddTabTypes::ADD_FORCE_INDEX;
   const bool link = ui::PageTransitionTypeIncludingQualifiersIs(
       transition, ui::PAGE_TRANSITION_LINK);
-  // A link opened in the background, as with Cmd-click, follows the tab it
-  // was opened from, the active one, in the sidebar (ClairSpaceTabs); its
-  // place in the strip means nothing to the user.
-  if (link && !forced && !(add_types & AddTabTypes::ADD_ACTIVE)) {
-    ClairSpaceTabs::MarkOpenedInBackground(tab.GetContents(),
-                                           model.GetActiveTab());
+  // A link opened in a new tab, in the background as with Cmd-click or in
+  // the foreground as a `target="_blank"` link, follows the tab it was opened
+  // from, the active one, in the sidebar (ClairSpaceTabs), as Chromium takes
+  // it to be; its place in the strip means nothing to the user.
+  if (link && !forced) {
+    ClairSpaceTabs::MarkOpenedFromLink(
+        tab.GetContents(), model.GetActiveTab(),
+        /*in_background=*/!(add_types & AddTabTypes::ADD_ACTIVE));
     return model.count();
   }
-  // Any other link without a forced position, or any tab with none, goes to
-  // the top. Session restore and Reopen Closed Tab insert at their old
-  // positions and don't come through here.
-  if ((link && !forced) || index < 0) {
+  // Any other tab without a position goes to the top. Session restore and
+  // Reopen Closed Tab insert at their old positions and don't come through
+  // here.
+  if (index < 0) {
     return 0;
   }
   return -1;

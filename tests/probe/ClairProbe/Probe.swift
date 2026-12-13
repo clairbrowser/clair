@@ -97,6 +97,8 @@ final class Probe: XCTestCase {
       XCUIElement.perform(withKeyModifiers: flags) { target.click() }
     case "rclick":
       try point(0).rightClick()
+    case "dclick":
+      try point(0).doubleClick()
     case "hover":
       try point(0).hover()
     case "scroll":

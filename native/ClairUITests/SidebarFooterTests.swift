@@ -111,13 +111,13 @@ struct SidebarFooterTests {
   }
 
   /// Too many Spaces for the room: the items narrow, and the strip fills the
-  /// room, 2 pt clear of each button.
+  /// room, 1 pt clear of the downloads button and up to the plus, as Arc's.
   @Test func theStripNarrowsBetweenTheButtons() throws {
     w.host.addSpaces("Work", "Travel")
     setWidth(180)
     let strip = try switcher
-    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
-    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
+    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherLeadingGap)
+    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherTrailingGap)
     #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
     #expect(strip.width < 3 * SpaceSwitcherView.itemWidth + 2 * SpaceSwitcherView.spacing)
     // Evenly spaced, each as wide as the others within the backing pixel
@@ -127,13 +127,18 @@ struct SidebarFooterTests {
 
   /// The items alike and evenly spaced, each overlapping the next by the
   /// strip's spacing, within one backing pixel, and none outside the strip
-  /// or the footer.
+  /// or the footer. The current Space's item, at `current`, may be wider.
   private func expectEvenlySpaced(
-    _ items: [NSRect], in strip: NSRect, sourceLocation: SourceLocation = #_sourceLocation
+    _ items: [NSRect], in strip: NSRect, current: Int? = nil, sourceLocation: SourceLocation = #_sourceLocation
   ) throws {
-    let first = try #require(items.first, sourceLocation: sourceLocation)
-    for item in items {
-      #expect(nearly(item.width, first.width, in: footer), "\(items)", sourceLocation: sourceLocation)
+    let others = items.enumerated().filter { $0.offset != current }.map(\.element)
+    let first = try #require(others.first, sourceLocation: sourceLocation)
+    for (index, item) in items.enumerated() {
+      if index == current {
+        #expect(item.width >= first.width, "\(items)", sourceLocation: sourceLocation)
+      } else {
+        #expect(nearly(item.width, first.width, in: footer), "\(items)", sourceLocation: sourceLocation)
+      }
       #expect(item.minX >= strip.minX && item.maxX <= strip.maxX, "\(items) in \(strip)", sourceLocation: sourceLocation)
       #expect(item.maxX <= footer.bounds.maxX, sourceLocation: sourceLocation)
     }
@@ -149,22 +154,80 @@ struct SidebarFooterTests {
   }
 
   /// Nine Spaces fit between the buttons in the narrowest sidebar, their
-  /// items narrowed alike, none narrower than its least.
+  /// items narrowed alike, none narrower than its least, and the current
+  /// Space's, the first, at a compact strip's width. In the narrowest the
+  /// plus moves a few points towards the edge to make room.
   @Test(arguments: [164, 180] as [CGFloat])
   func nineSpacesFitBetweenTheButtons(width: CGFloat) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
     setWidth(width)
     let strip = try switcher
-    #expect(try strip.minX - downloads.maxX >= Metrics.Footer.switcherGap)
-    #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherGap)
-    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
+    #expect(try strip.minX - downloads.maxX >= Metrics.Footer.switcherLeadingGap)
+    #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherTrailingGap)
     let items = try items(9)
-    try expectEvenlySpaced(items, in: strip)
+    try expectEvenlySpaced(items, in: strip, current: 0)
     // The plus stays inside the sidebar.
-    #expect(try plus.maxX <= footer.bounds.maxX - Metrics.Footer.inset)
-    #expect(items[0].width >= SpaceSwitcherView.minimumItemWidth)
-    #expect(items[0].width < SpaceSwitcherView.itemWidth)
+    #expect(try plus.maxX <= footer.bounds.maxX)
+    #expect(items[0].width == SpaceSwitcherView.compactItemWidth)
+    #expect(items[1].width >= SpaceSwitcherView.minimumItemWidth)
+    #expect(items[1].width < SpaceSwitcherView.compactItemWidth)
     #expect(zip(items, items.dropFirst()).allSatisfy { $0.minX < $1.minX })
+  }
+
+  private var itemViews: [SpaceSwitcherItemView] {
+    func find(in view: NSView) -> [SpaceSwitcherItemView] {
+      ((view as? SpaceSwitcherItemView).map { [$0] } ?? []) + view.subviews.flatMap(find)
+    }
+    return find(in: footer).filter { $0.item != nil }.sorted { $0.frame.minX < $1.frame.minX }
+  }
+
+  /// As in Arc, nine Spaces' items turn compact once they narrow to 24 pt,
+  /// at a 281 pt sidebar, and not in a wider one: the others then show a
+  /// small dot, and the current one keeps its 24 pt.
+  @Test(arguments: [(164, true), (228, true), (281, true), (284, false), (400, false)] as [(CGFloat, Bool)])
+  func nineSpacesTurnCompactInANarrowSidebar(width: CGFloat, compact: Bool) throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    setWidth(width)
+    let views = itemViews
+    #expect(views.count == 9)
+    #expect(!views[0].isCompact)
+    #expect(views.dropFirst().allSatisfy { $0.isCompact == compact })
+    #expect(views[0].frame.width >= SpaceSwitcherView.compactItemWidth)
+    if !compact { #expect(views.allSatisfy { nearly($0.frame.width, views[0].frame.width, in: footer) }) }
+  }
+
+  /// The strip is compact from its room, not from its items' rounded
+  /// frames: nine Spaces in a 281 pt sidebar's 200 pt are 24 pt each, and
+  /// in a 284 pt sidebar's 203 pt 24.3 pt, which a 1x display rounds to 24.
+  @Test func compactnessComesFromTheRoom() {
+    #expect(SpaceSwitcherView.isCompact(stripWidth: 200, items: 9))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 203, items: 9))
+    #expect(SpaceSwitcherView.isCompact(stripWidth: 112, items: 5))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 114, items: 5))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 0, items: 0))
+  }
+
+  /// Three Spaces never turn compact, even in the narrowest sidebar.
+  @Test func threeSpacesStayWhole() throws {
+    w.host.addSpaces("2", "3")
+    setWidth(SidebarState.widthRange.lowerBound)
+    #expect(itemViews.allSatisfy { !$0.isCompact })
+  }
+
+  /// Showing another Space in a compact strip: its item widens to 24 pt and
+  /// shows itself whole, and the one it leaves narrows to a dot, after a
+  /// layout pass, with nothing telling the switcher.
+  @Test func anotherSpaceShownInACompactStripTakesTheWideItem() throws {
+    let ids = w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    setWidth(SidebarState.defaultWidth)
+    w.controller.showSpace(ids[3])
+    settle()
+    let views = itemViews
+    #expect(views[4].item?.isCurrent == true)
+    #expect(!views[4].isCompact)
+    #expect(views[4].frame.width == SpaceSwitcherView.compactItemWidth)
+    #expect(views[0].isCompact)
+    #expect(views[0].frame.width < SpaceSwitcherView.compactItemWidth)
   }
 
   /// More than fit at their narrowest: the plus button goes out past the
@@ -173,9 +236,9 @@ struct SidebarFooterTests {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9", "10", "11")
     setWidth(SidebarState.widthRange.lowerBound)
     let strip = try switcher
-    #expect(try items(11).allSatisfy { nearly($0.width, SpaceSwitcherView.minimumItemWidth, in: footer) })
-    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherGap)
-    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherGap)
+    #expect(try items(11).dropFirst().allSatisfy { nearly($0.width, SpaceSwitcherView.minimumItemWidth, in: footer) })
+    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherLeadingGap)
+    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherTrailingGap)
     #expect(try plus.maxX > footer.bounds.maxX - Metrics.Footer.inset)
     #expect(footer.frame.width == SidebarState.widthRange.lowerBound)
   }

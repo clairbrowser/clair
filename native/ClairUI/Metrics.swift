@@ -108,7 +108,10 @@ enum Metrics {
   enum Footer {
     static let height: CGFloat = 50
     static let inset: CGFloat = 8
-    static let switcherGap: CGFloat = 2
+    /// The Space switcher's room between the buttons, as Arc's: it starts
+    /// 1 pt after the downloads button and may reach the plus button.
+    static let switcherLeadingGap: CGFloat = 1
+    static let switcherTrailingGap: CGFloat = 0
     static let glyphSize: CGFloat = 18
     static let glyphWeight = NSFont.Weight.medium
   }

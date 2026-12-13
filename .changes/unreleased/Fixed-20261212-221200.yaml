@@ -1,0 +1,3 @@
+kind: Fixed
+body: Pressing New Tab in the sidebar no longer also presses the divider and Clear button above it.
+time: 2026-12-12T22:12:00.617155-05:00

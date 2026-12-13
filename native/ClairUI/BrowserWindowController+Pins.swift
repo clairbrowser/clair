@@ -51,6 +51,11 @@ extension BrowserWindowController {
     case .tab(let tabID): model.tabs.contains { $0.tabID == tabID }
     case .pin(let pinID): model.pins.contains { $0.pinID == pinID } || model.favorites.contains { $0.pinID == pinID }
     case .folder(let folderID): model.pinnedItems.contains { $0.folder?.folderID == folderID }
+    case .split(let tabID): model.tabs.contains { $0.tabID == tabID }
+    case .pinnedSplit(let splitID):
+      model.pinnedItems.contains { item in
+        item.split?.pinnedSplitID == splitID || item.folder?.items.contains { $0.split?.pinnedSplitID == splitID } == true
+      }
     }
   }
 
@@ -209,6 +214,8 @@ extension BrowserWindowController {
     switch row {
     case .tab(let tabID): model.spaces.setName(name, forTab: tabID)
     case .pin(let pinID): model.spaces.setName(name, forPin: pinID)
+    case .split(let tabID): model.spaces.setSplitName(name, forTab: tabID)
+    case .pinnedSplit(let splitID): model.spaces.setName(name, forPinnedSplit: splitID)
     case .folder(let folderID):
       // An empty name keeps the folder's (add-tab-folders D6).
       if let name { model.spaces.renameFolder(folderID, to: name) }

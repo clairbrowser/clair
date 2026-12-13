@@ -36,6 +36,7 @@ final class FakeTab: NSObject, ClairTab {
   let splitPartnerID: TabID
   let isLeadingPane: Bool
   let splitRatio: Double
+  let splitName: String?
 
   init(
     id: TabID, title: String = "", url: String? = nil, isLoading: Bool = false, loadProgress: Double = 0,
@@ -43,9 +44,10 @@ final class FakeTab: NSObject, ClairTab {
     indicators: TabIndicators = [], infobars: [any ClairInfobar] = [], isNotSecure: Bool = false,
     peekParentID: TabID = ClairTabIDNone, peekID: TabID = ClairTabIDNone, spaceID: SpaceID = FakeHost.homeID,
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
-    isLeadingPane: Bool = false, splitRatio: Double = 0.5, favicon: NSImage? = nil
+    isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil
   ) {
     tabID = id
+    self.splitName = splitPartnerID != ClairTabIDNone ? splitName : nil
     self.favicon = favicon
     self.splitPartnerID = splitPartnerID
     self.isLeadingPane = splitPartnerID != ClairTabIDNone && isLeadingPane
@@ -80,7 +82,8 @@ final class FakeTab: NSObject, ClairTab {
     isCrashed: Bool? = nil, indicators: TabIndicators? = nil, isNotSecure: Bool? = nil,
     peekParentID: TabID? = nil, peekID: TabID? = nil, spaceID: SpaceID? = nil, browserID: BrowserID? = nil,
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
-    splitRatio: Double? = nil, infobars: [any ClairInfobar]? = nil, favicon: NSImage?? = nil
+    splitRatio: Double? = nil, splitName: String?? = nil, infobars: [any ClairInfobar]? = nil,
+    favicon: NSImage?? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -94,12 +97,12 @@ final class FakeTab: NSObject, ClairTab {
       spaceID: spaceID ?? self.spaceID, browserID: browserID ?? self.browserID, pinID: pinID ?? self.pinID,
       name: name ?? self.name, splitPartnerID: splitPartnerID ?? self.splitPartnerID,
       isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
-      favicon: favicon ?? self.favicon)
+      splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon)
   }
 
   /// A copy outside any split.
   func unsplit() -> FakeTab {
-    with(splitPartnerID: ClairTabIDNone, isLeadingPane: false, splitRatio: 0.5)
+    with(splitPartnerID: ClairTabIDNone, isLeadingPane: false, splitRatio: 0.5, splitName: .some(nil))
   }
 }
 
@@ -174,12 +177,14 @@ final class FakePinnedSplit: NSObject, ClairPinnedSplit {
   let profileID: ProfileID
   let pins: [any ClairPin]
   let ratio: Double
+  let name: String?
 
   init(
     id: PinnedSplitID, isFavorite: Bool = false, spaceID: SpaceID? = FakeHost.homeID, folderID: FolderID? = nil,
-    profileID: ProfileID = FakeHost.defaultProfileID, pins: [any ClairPin], ratio: Double = 0.5
+    profileID: ProfileID = FakeHost.defaultProfileID, pins: [any ClairPin], ratio: Double = 0.5, name: String? = nil
   ) {
     pinnedSplitID = id
+    self.name = name
     self.isFavorite = isFavorite
     self.spaceID = isFavorite ? nil : spaceID
     self.folderID = isFavorite ? nil : folderID

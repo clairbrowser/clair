@@ -75,6 +75,27 @@ enum SpacesLogic {
     return min(max(target, 0), count - 1)
   }
 
+  /// Where the item at `index`, dragged `translation` points along a strip
+  /// whose items' centres are `centers`, lands: the slot whose centre is
+  /// nearest where its own centre was dropped, the farther one from `index`
+  /// at a tie, as `dragTarget(from:translation:pitch:count:)` rounds. For a
+  /// strip whose items aren't all as wide, as a compact switcher's.
+  static func dragTarget(from index: Int, translation: CGFloat, centers: [CGFloat]) -> Int {
+    guard centers.indices.contains(index) else { return index }
+    let dropped = centers[index] + translation
+    var best = index
+    for slot in centers.indices {
+      let distance = abs(centers[slot] - dropped)
+      let bestDistance = abs(centers[best] - dropped)
+      if distance < bestDistance - 0.001
+        || (abs(distance - bestDistance) <= 0.001 && abs(slot - index) > abs(best - index))
+      {
+        best = slot
+      }
+    }
+    return best
+  }
+
   // MARK: Menus
 
   /// An item of the Space header's menu (spaces spec, "Space header").

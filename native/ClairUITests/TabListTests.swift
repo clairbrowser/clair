@@ -95,15 +95,50 @@ struct TabListChangeTests {
     #expect(change.style == .atOnce)
   }
 
+  @Test func aTabOpeningFadesIn() {
+    let two = state([pin("a"), boundary, today(1), today(2)])
+    let opened = TabListChange.between(
+      two, state([pin("a"), boundary, today(3), today(1), today(2)]), animates: true)
+    #expect(opened.insertions == IndexSet([2]))
+    #expect(opened.style == .fade(opening: true))
+    let pinned = TabListChange.between(
+      two, state([pin("a"), pin("b"), boundary, today(1), today(2)]), animates: true)
+    #expect(pinned.style == .fade(opening: true))
+  }
+
+  @Test func aTabClosingFadesOut() {
+    let three = state([folder("f", open: true), pin("b", in: "f"), boundary, today(1), today(2), today(3)])
+    let closing = TabListChange.between(
+      three, state([folder("f", open: true), pin("b", in: "f"), boundary, today(1), today(3)]), animates: true)
+    #expect(closing.removals == IndexSet([4]))
+    #expect(closing.style == .fade(opening: false))
+    let cleared = TabListChange.between(
+      three, state([folder("f", open: true), pin("b", in: "f"), boundary]), animates: true)
+    #expect(cleared.removals == IndexSet([3, 4, 5]))
+    #expect(cleared.style == .fade(opening: false))
+  }
+
+  @Test func aTabReduceMotionOrAnotherSpaceIsAtOnce() {
+    let one = state([boundary, today(1)])
+    let two = state([boundary, today(2), today(1)])
+    #expect(TabListChange.between(one, two, animates: false).style == .atOnce)
+    let elsewhere = state([boundary, today(2), today(1)], space: "s2")
+    #expect(TabListChange.between(one, elsewhere, animates: true).style == .atOnce)
+    #expect(TabListChange.between(two, one, animates: true).style == .fade(opening: false))
+  }
+
   @Test func otherChangesAreAtOnce() {
-    // A tab closing, a reorder, and the first rows of a new list.
+    // A reorder, a tab replaced by another (as tabs joining a split), a
+    // folder coming, and the first rows of a new list.
     let three = state([boundary, today(1), today(2), today(3)])
-    let closing = TabListChange.between(three, state([boundary, today(1), today(3)]), animates: true)
-    #expect(closing.removals == IndexSet([2]))
-    #expect(closing.style == .atOnce)
     let moved = TabListChange.between(three, state([boundary, today(3), today(1), today(2)]), animates: true)
     #expect(!moved.isEmpty)
     #expect(moved.style == .atOnce)
+    let replaced = TabListChange.between(three, state([boundary, today(4), today(3)]), animates: true)
+    #expect(replaced.style == .atOnce)
+    let folderAdded = TabListChange.between(
+      three, state([folder("f", open: false), boundary, today(1), today(2), today(3)]), animates: true)
+    #expect(folderAdded.style == .atOnce)
     #expect(TabListChange.between(state([]), three, animates: true).style == .atOnce)
     #expect(TabListChange.between(three, three, animates: true).isEmpty)
   }
@@ -261,6 +296,16 @@ struct TabListPressTests {
     // Each Today chip's × at its trailing end.
     #expect(effect(.todaySplit, x: 228 - 8 - 4 - 10) == TabListPress.Effect())
     #expect(effect(.todaySplit, x: 114 - 1.5 - 10) == TabListPress.Effect())
+  }
+
+  /// split-view spec, "The named split's row": one row, its button at its
+  /// trailing end, selected and dragged from anywhere else.
+  @Test func aNamedSplitIsOneRow() {
+    let selects = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
+    for x: CGFloat in [20, 105, 140, 228 - 8 - 5 - 27] {
+      #expect(effect(.namedSplit, x: x) == selects)
+    }
+    #expect(effect(.namedSplit, x: 228 - 8 - 5 - 10) == TabListPress.Effect())
   }
 
   @Test func aFolderNeitherShrinksNorSelectsButDrags() {

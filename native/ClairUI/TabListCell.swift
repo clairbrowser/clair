@@ -12,6 +12,8 @@ enum TabListContent {
   case pin(PinCell.Content)
   case folder(FolderCell.Content)
   case split(SplitCell.Content)
+  /// A split the user named (split-view spec, "Naming a split").
+  case namedSplit(NamedSplitCell.Content)
   case boundary(BoundaryCell.Content)
 
   /// The kind of cell that shows it, and its reuse identifier.
@@ -22,6 +24,7 @@ enum TabListContent {
     case .pin: PinCell.self
     case .folder: FolderCell.self
     case .split: SplitCell.self
+    case .namedSplit: NamedSplitCell.self
     case .boundary: BoundaryCell.self
     }
   }
@@ -169,8 +172,9 @@ class TabListCell: NSTableCellView {
     updateScale()
   }
 
-  /// Draws the row smaller while pressed, about its middle.
-  private func updateScale() {
+  /// Draws the row smaller while pressed, about its middle. A cell that
+  /// holds more than the pressed row scales only the row.
+  func updateScale() {
     guard let layer else { return }
     layer.sublayerTransform = layer.scaling(
       isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))

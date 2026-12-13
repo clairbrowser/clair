@@ -115,7 +115,7 @@ Coordinates are in points from the top-left corner of the app's main window
 | `app-path <path>` | attach to the app at that path, as `probe.sh start` does for the test copy of Clair, since an installed Clair shares its bundle ID |
 | `activate` | bring the app forward; this may switch Spaces |
 | `click x y [mods]` | click, holding `shift`, `cmd`, `opt`, `ctrl` (comma-separated) |
-| `rclick x y`, `hover x y` | right-click, move the pointer |
+| `rclick x y`, `dclick x y`, `hover x y` | right-click, double-click, move the pointer |
 | `scroll x y dy` | scroll by `dy` |
 | `drag x1 y1 x2 y2 [hold]` | click and hold, then drag at a hand's speed and hold before letting go, 0.3 s or `hold` seconds; Clair takes it as a drag of the mouse |
 | `key <name> [mods]` | a single character, or `return`, `escape`, `tab`, `space`, `delete`, `forwarddelete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown` |
@@ -149,7 +149,7 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
-  with real mouse events, in screen points), `mouse` (a real pointer move, click, double-click or
+  with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click or
   middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
   Delete that an input method sees, and screenshots between them), `cdp` (DevTools

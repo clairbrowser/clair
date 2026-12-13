@@ -93,6 +93,10 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                                 const std::string& name);
   static void SetPendingPin(content::WebContents* contents,
                             const std::string& pin);
+  // add-split-view, "Naming a split": the name of the split a restored tab
+  // was a pane of, read from the session before the tab joins a strip.
+  static void SetRestoredSplitName(content::WebContents* contents,
+                                   const std::string& name);
   static std::string WindowTag(content::WebContents* contents);
   // add-profiles D6: the restored tab a window selected in place of the new
   // tab page session restore dropped. Taking it forgets it.
@@ -114,13 +118,16 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // tags. MarkPlaceholder() runs before the tab joins a strip.
   static void MarkPlaceholder(content::WebContents* contents);
   static bool IsPlaceholder(content::WebContents* contents);
-  // A link opened in the background from `opener`, as with Cmd-click: it
-  // joins its Space's list after the opener and the tabs opened from it, and
-  // from those, that follow it, rather than at the top, as in Arc; at the
-  // top of the list, after those, when the opener isn't in it. Runs before
-  // the tab joins a strip.
-  static void MarkOpenedInBackground(content::WebContents* contents,
-                                     tabs::TabInterface* opener);
+  // A link opened in a new tab from `opener`, rather than at the top of its
+  // Space's list. In the background, as with Cmd-click, it joins the list
+  // after the opener and the tabs opened from it, and from those, that follow
+  // it, as in Arc; at the top of the list, after those, when the opener isn't
+  // in it. In the foreground, as a `target="_blank"` link, it joins directly
+  // after the opener's row, or at the top when the opener isn't in the list.
+  // Runs before the tab joins a strip.
+  static void MarkOpenedFromLink(content::WebContents* contents,
+                                 tabs::TabInterface* opener,
+                                 bool in_background);
 
   explicit ClairSpaceTabs(Profile* profile);
   ClairSpaceTabs(const ClairSpaceTabs&) = delete;
@@ -162,6 +169,16 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::string NameOf(const tabs::TabInterface* tab) const;
   // Sets a Today tab's name, or its pin's while bound.
   void SetName(tabs::TabInterface* tab, const std::string& name);
+  // add-split-view, "Naming a split": the name of `tab`'s split, or empty
+  // outside one: a pinned or favorited split's own, or else the one both its
+  // panes carry in their tags, which ride in the session.
+  std::string SplitNameOf(const tabs::TabInterface* tab) const;
+  // Names `tab`'s split, or clears its name with an empty one.
+  void SetSplitName(tabs::TabInterface* tab, const std::string& name);
+  // Gives `tab` `name` as its split's, as a pinned split becomes a Today
+  // split or a pane takes another's place; an empty name, as it leaves a
+  // split, clears it.
+  void KeepSplitName(tabs::TabInterface* tab, const std::string& name);
   // D5: makes the Today row `tab` a pin at `index` in `container`, keeping
   // its page, its Peek and its name. Returns the pin's ID, or empty.
   std::string PinTab(tabs::TabInterface* tab,

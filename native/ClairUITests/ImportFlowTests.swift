@@ -163,7 +163,7 @@ struct ImportFlowTests {
     #expect(flow.step == .details)
   }
 
-  @Test func storeExtensionsGetAStepOfTheirOwnUnticked() throws {
+  @Test func storeExtensionsGetAStepOfTheirOwnTicked() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     let flow = flow(fixture)
@@ -175,10 +175,48 @@ struct ImportFlowTests {
     #expect(flow.step == .extensions)
     #expect(flow.title == "Import your extensions")
     #expect(flow.extensionRows.map(\.extensionInfo.name) == ["Dark Reader"])
-    #expect(flow.extensionRows.allSatisfy { !$0.isTicked })
+    #expect(flow.extensionRows.allSatisfy { $0.isTicked })
     #expect(flow.defaultButtonTitle == "Import")
     flow.back()
     #expect(flow.step == .details)
+  }
+
+  @Test func anExtensionUntickedBeforeBackStaysUnticked() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    flow.setTicked(false, extensionAt: 0)
+    flow.back()
+    flow.proceed()
+    #expect(flow.step == .extensions)
+    #expect(flow.extensionRows.map(\.isTicked) == [false])
+  }
+
+  @Test func anExtensionKeepsItsUntickWhileItsProfileIsUnticked() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    // Arc's "Your Arc" gets uBlock Origin, so the step still shows without "Work".
+    let securePreferences = fixture.applicationSupport.appending(path: "Arc/User Data/Default/Secure Preferences")
+    let settings = #"{"extensions":{"settings":{"cjpalhdlnbpafiamejdnhcphjbkeiagm":"#
+      + #"{"location":1,"from_webstore":true,"manifest":{"name":"uBlock Origin","manifest_version":3}}}}}"#
+    try Data(settings.utf8).write(to: securePreferences)
+    let flow = flow(fixture)
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.extensionInfo.name) == ["uBlock Origin", "Dark Reader"])
+    flow.setTicked(false, extensionAt: 1)
+    flow.back()
+    flow.setTicked(false, profileAt: 1)
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.extensionInfo.name) == ["uBlock Origin"])
+    flow.back()
+    flow.setTicked(true, profileAt: 1)
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.isTicked) == [true, false])
   }
 
   @Test func untickingTheProfileWithExtensionsSkipsTheStep() throws {
@@ -330,7 +368,7 @@ struct ImportFlowTests {
     select("arc", in: flow)
     flow.continueToDetails()
     flow.proceed()
-    flow.setTicked(true, extensionAt: 0)
+    // Dark Reader starts ticked.
     flow.proceed()
     #expect(flow.step == .importing)
     #expect(flow.defaultButtonTitle == nil)
@@ -405,7 +443,7 @@ struct ImportFlowTests {
     flow.continueToDetails()
     flow.setTicked(false, profileAt: 0)
     flow.proceed()
-    // Dark Reader left unticked.
+    flow.setTicked(false, extensionAt: 0)
     flow.proceed()
     try await waitForPlan()
     let plan = try #require(host.importPlans.first)

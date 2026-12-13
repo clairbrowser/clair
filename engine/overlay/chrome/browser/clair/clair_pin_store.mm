@@ -340,6 +340,9 @@ void ClairPinStore::Load() {
       split.container = *place;
       split.order = *order;
       split.ratio = ClampRatio(item->FindDouble(kRatioKey).value_or(0.5));
+      if (const std::string* name = item->FindString(kNameKey)) {
+        split.name = Clean(*name, kMaxNameLength);
+      }
       splits_[id] = std::move(split);
     }
     for (const auto [id, value] : *items) {
@@ -485,6 +488,9 @@ void ClairPinStore::Save() {
     set_place(item, split.container);
     item.Set(kOrderKey, split.order);
     item.Set(kRatioKey, split.ratio);
+    if (!split.name.empty()) {
+      item.Set(kNameKey, split.name);
+    }
     items.Set(id, std::move(item));
   }
   for (const auto& [id, pin] : pins_) {
@@ -952,7 +958,8 @@ std::string ClairPinStore::CreateSplit(const PinContainer& container,
                                        size_t index,
                                        double ratio,
                                        const NewPin& leading,
-                                       const NewPin& trailing) {
+                                       const NewPin& trailing,
+                                       std::string_view name) {
   if (!IsPinnableURL(leading.url) || !IsPinnableURL(trailing.url) ||
       !IsValid(container)) {
     return std::string();
@@ -962,6 +969,7 @@ std::string ClairPinStore::CreateSplit(const PinContainer& container,
   split.container = container;
   split.order = KeyAt(container, index, std::string());
   split.ratio = ClampRatio(ratio);
+  split.name = Clean(name, kMaxNameLength);
   int pane = 0;
   for (const NewPin* source : {&leading, &trailing}) {
     Pin pin;
@@ -1078,8 +1086,16 @@ void ClairPinStore::SwapSplitPanes(std::string_view id) {
 }
 
 void ClairPinStore::SetName(std::string_view id, std::string_view name) {
-  auto found = pins_.find(std::string(id));
   std::string cleaned = Clean(name, kMaxNameLength);
+  // add-split-view, "Naming a split".
+  if (auto split = splits_.find(std::string(id)); split != splits_.end()) {
+    if (split->second.name != cleaned) {
+      split->second.name = std::move(cleaned);
+      Changed(split->second.container);
+    }
+    return;
+  }
+  auto found = pins_.find(std::string(id));
   if (found == pins_.end() || found->second.name == cleaned) {
     return;
   }

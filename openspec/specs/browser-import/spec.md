@@ -124,7 +124,7 @@ While Arc, Dia or Chrome is running, its second step SHALL say "Quit <browser> t
 - **THEN** the default button reads Continue, or Import when Chrome's profiles have no store extensions
 
 ### Requirement: Where profiles go
-Each ticked source profile SHALL import into the Clair profile of the same name (for Dia, the name of its first Dia profile), which the import SHALL create when Clair has none, so a repeat import reaches the profile an earlier one created. Safari's export SHALL import into Clair's profile when Clair has only one, and otherwise into the profile named "Safari". A profile the import creates and leaves with no Space SHALL get one Space named after it.
+Each ticked source profile SHALL import into the Clair profile of the same name (for Dia, the name of its first Dia profile), which the import SHALL create when Clair has none (in onboarding, see `onboarding`), so a repeat import reaches the profile an earlier one created. Safari's export SHALL import into Clair's profile when Clair has only one, and otherwise into the profile named "Safari". A profile the import creates and leaves with no Space SHALL get one Space named after it.
 
 #### Scenario: New profile
 - **WHEN** Clair has no profile "Work" and the user imports Arc's "Work"
@@ -158,19 +158,23 @@ Dia's second step SHALL say, above its columns: "Choose Allow when your Mac asks
 - **THEN** Dia's bookmarks, history and extensions are still imported, and its link rules aren't
 
 ### Requirement: Choosing extensions
-When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, unticked. Its buttons SHALL be Cancel, Back and Import. Only ticked extensions SHALL be installed, in each ticked profile that had them. Without such extensions, the step SHALL NOT show.
+When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, ticked. Its buttons SHALL be Cancel, Back and Import. Only ticked extensions SHALL be installed, in each ticked profile that had them. Without such extensions, the step SHALL NOT show.
+
+#### Scenario: Ticked by default
+- **WHEN** Arc's "Work" has Dark Reader and uBlock Origin Lite, and the user reaches the extensions step and clicks Import
+- **THEN** both are installed
 
 #### Scenario: Picking an extension
-- **WHEN** Arc's "Work" has Dark Reader and uBlock Origin Lite, and the user ticks Dark Reader and clicks Import
+- **WHEN** Arc's "Work" has Dark Reader and uBlock Origin Lite, and the user unticks uBlock Origin Lite and clicks Import
 - **THEN** Dark Reader is installed and uBlock Origin Lite isn't
 
 #### Scenario: None ticked
-- **WHEN** the user ticks no extension and clicks Import
+- **WHEN** the user unticks every extension and clicks Import
 - **THEN** everything else is imported, and no extension is installed
 
 #### Scenario: Back
-- **WHEN** the user clicks Back on the extensions step
-- **THEN** the second step shows, with the profiles as they were ticked
+- **WHEN** the user unticks an extension, clicks Back on the extensions step, then Continue
+- **THEN** Back shows the second step, with the profiles as they were ticked, and Continue shows the extensions step with that extension still unticked
 
 #### Scenario: No store extensions
 - **WHEN** the ticked profiles have no store extension

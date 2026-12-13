@@ -188,10 +188,19 @@ final class OnboardingTests: NativeWindowTestCase {
     let browser = try await startFirstRun()
     let counts = try await importArc(browser)
     XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
+    XCTAssertTrue(counts.contains("3 Spaces"), "The summary doesn't count Arc's Spaces: \(counts)")
     try browser.clickOnboarding("clair.onboarding.continue")
     try browser.clickOnboarding("clair.onboarding.getStarted")
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
     try await expectTodayTabs(browser)
+
+    // Only what Arc brought (import-into-first-run-profile D1, D2): the first
+    // run's profile and Space became Arc's, with no "Home" beside them.
+    try await browser.quit()
+    let profiles = try browser.profileNames().values.sorted()
+    XCTAssertEqual(profiles, ["Work", "Your Arc"], "Profiles after an import in onboarding: \(profiles)")
+    let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }.sorted()
+    XCTAssertEqual(spaces, ["Space 1", "Space 2", "Space 3"], "Spaces after an import in onboarding: \(spaces)")
   }
 
   func testTodayTabsKeptAcrossAQuitBeforeGetStarted() async throws {

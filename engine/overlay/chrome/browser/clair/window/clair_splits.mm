@@ -240,6 +240,10 @@ void ClairSplits::Replace(tabs::TabInterface* pane,
   const bool pane_leading = IsLeading(pane);
   const split_tabs::SplitTabId split = *pane->GetSplit();
   const double ratio = RatioOf(pane);
+  ClairSpaceTabs* lists = window_->space_tabs();
+  // add-split-view, "Naming a split": the split keeps its name, a Today
+  // split's or a pinned split's, whose record the replacement isn't in.
+  const std::string name = lists ? lists->SplitNameOf(pane) : std::string();
   std::vector<tabs::TabInterface*> panes;
   {
     base::AutoReset<bool> changing(&changing_, true);
@@ -257,9 +261,13 @@ void ClairSplits::Replace(tabs::TabInterface* pane,
     panes = strip()->GetSplitData(split)->ListTabs();
   }
   ActivateTab(replacement);
+  if (lists) {
+    lists->KeepSplitName(pane, std::string());
+    lists->KeepSplitName(partner, name);
+    lists->KeepSplitName(replacement, name);
+  }
   // D8: the replaced tab is the row right below the split's.
-  if (ClairSpaceTabs* lists = window_->space_tabs();
-      lists && !lists->SpaceOf(pane).empty() && lists->PinOf(pane).empty()) {
+  if (lists && !lists->SpaceOf(pane).empty() && lists->PinOf(pane).empty()) {
     tabs::TabInterface* anchor = panes.back();
     if (!lists->SpaceOf(anchor).empty() && lists->PinOf(anchor).empty()) {
       lists->MoveTabBeside(pane, anchor, /*after=*/true);
@@ -300,6 +308,12 @@ void ClairSplits::Separate(tabs::TabInterface* tab) {
   {
     base::AutoReset<bool> changing(&changing_, true);
     strip()->RemoveSplit(*tab->GetSplit());
+  }
+  // add-split-view, "Naming a split": its name goes with it.
+  if (ClairSpaceTabs* lists = window_->space_tabs()) {
+    for (tabs::TabInterface* pane : panes) {
+      lists->KeepSplitName(pane, std::string());
+    }
   }
   UpdateVisibility(panes);
   Changed(panes);
