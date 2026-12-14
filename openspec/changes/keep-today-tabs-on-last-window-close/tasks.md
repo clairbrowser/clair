@@ -4,9 +4,9 @@ No C++, Objective-C++, patch or test file is changed before the author has revie
 
 ## 1. Confirm the findings on a built engine
 
-- [ ] 1.1 Add `last-window-reopen.patch` with only the `session_service.cc` line (design D5), list it in `engine/patches/series`, push the branch and start `gh workflow run engine.yml -f ref=<branch>`; done when the engine for the branch's key is published — pending (patch written with every hunk, not only `session_service.cc`, and listed in the series; waiting on the push and the engine build, which the author starts)
-- [ ] 1.2 With `tests/probe/launch-clair.sh`, close the last window and press Cmd+T: confirm in the probe that the window opens and the kept Today tabs come back (finding 1(b)), and note in `design.md` whether they arrive in held browsers or in the open one before D6 is written — pending (waits for 1.1's engine)
-- [ ] 1.3 Close the last window, quit, relaunch with two profiles' tabs: confirm that only the last used profile's tabs are back until the other's Space is shown (finding 1(c)), and correct `design.md` if not — pending (waits for 1.1's engine)
+- [x] 1.1 Add `last-window-reopen.patch` with only the `session_service.cc` line (design D5), list it in `engine/patches/series`, push the branch and start `gh workflow run engine.yml -f ref=<branch>`; done when the engine for the branch's key is published — built by engine.yml run 49416943986; `chromium-engine-4946083d78b7f54c` is published. The patch holds every hunk, not only `session_service.cc`
+- [x] 1.2 With `tests/probe/launch-clair.sh`, close the last window and press Cmd+T: confirm in the probe that the window opens and the kept Today tabs come back (finding 1(b)), and note in `design.md` whether they arrive in held browsers or in the open one before D6 is written — with the probe: one window opened on Cmd+T's new tab page, with both kept Today tabs listed in Home; they arrive in held browsers that join the window (D6), recorded in `design.md`
+- [x] 1.3 Close the last window, quit, relaunch with two profiles' tabs: confirm that only the last used profile's tabs are back until the other's Space is shown (finding 1(c)), and correct `design.md` if not — with the probe, after a quit with no window open: both profiles' Today tabs came back in one window on Work, through D6's `clair.reopen_profiles`; recorded in `design.md`
 
 ## 2. The Space last shown across a close (design D1)
 
@@ -20,7 +20,7 @@ No C++, Objective-C++, patch or test file is changed before the author has revie
 
 - [x] 3.1 Split `CloseByUser`'s no-target path for regular groups into the ask phase (`RunBeforeUnloadForShutdown` per member, hidden first, `ShowMember` for one that asks) and the close phase (`CloseNext()`), with `ResetBeforeUnloadForShutdown()` on the members that agreed when one refuses; verified by 3.2
 - [x] 3.2 Extend `ProfilesTests.testStayingOnAPageStopsTheWindowsClose`: with a counter page in the hidden profile and a page that asks in the shown one, Stay leaves the counter's value unchanged and both profiles' tabs listed; Leave then closes the window
-- [ ] 3.3 Run `PeekTests.testThePeekComesBackSurvivesACancelledCloseAndMovesWithItsTab` and `TabCloseTests.testStayingOnTheSpacesLastTab` unchanged against the branch's engine and confirm they pass — pending (waits for the branch's engine)
+- [ ] 3.3 Run `PeekTests.testThePeekComesBackSurvivesACancelledCloseAndMovesWithItsTab` and `TabCloseTests.testStayingOnTheSpacesLastTab` unchanged against the branch's engine and confirm they pass — pending: run by the quality checks on the branch; 6.4 updated the Peek test, so it runs as updated
 
 ## 4. Marking the close and dropping pins (design D3, D4)
 
@@ -36,11 +36,11 @@ No C++, Objective-C++, patch or test file is changed before the author has revie
 - [x] 5.2 Make `ShouldRestoreToExistingBrowser()` false for a regular native window (`space-session.patch`); verified by 5.7
 - [x] 5.3 In `ClairWindowGroup`: set `RestoreGroup()` in `Join` for the first regular window session restore didn't create, and move the join-the-group branch of `ArrangeRestoredWindows` above the restoring-windows branch; verified by 5.7 and by `RestoreTests`' existing restoring-on tests passing unchanged
 - [x] 5.4 After an arrangement, `EnsureMember` each profile in `clair.reopen_profiles` the group has no member for, and take an id out when its restore finishes; verified by 5.8
-- [ ] 5.5 Build the branch's engine (`gh workflow run engine.yml -f ref=<branch>`) once groups 2 to 5's engine changes are in; done when it is published — pending (the author starts it; the key is `935fb5912009abb9`)
+- [x] 5.5 Build the branch's engine (`gh workflow run engine.yml -f ref=<branch>`) once groups 2 to 5's engine changes are in; done when it is published — `chromium-engine-4946083d78b7f54c`, published by engine.yml run 49416943986
 - [x] 5.6 Add `RestoreTests.testReopeningTheLastWindow`: close the last window on a Today tab, then, in turn, click the Dock icon and press Cmd+N; expect one window, the Space and tab it showed, its Today tabs in order, no new tab page and the command bar closed; and, closed on an open pinned tab, the Space's last active Today tab, or a new tab page with the command bar when there is none
 - [x] 5.7 Extend `LinkRulesTests.testLinksFromOtherApps` and `ProfilesTests.testASettingsLinkWithNoWindowOpen`: after the link opens its window, the kept Today tabs are listed in their Space, the link's page is still active and one window is open; and repeat the link case with restoring windows on
 - [x] 5.8 Extend `ProfilesTests.testSharedTabsAndClosingWindowsAcrossProfiles`: after the last window closes and reopens, both profiles' Today tabs are listed without their Spaces having been shown, and the same after a quit with no window open and a relaunch
-- [ ] 5.9 By hand with the probe: crash Clair with tabs open, relaunch, and use the crash bubble's Restore if it shows; confirm the tabs come back in one window (design, Risks) — pending (waits for the branch's engine)
+- [x] 5.9 By hand with the probe: crash Clair with tabs open, relaunch, and use the crash bubble's Restore if it shows; confirm the tabs come back in one window (design, Risks) — with the probe: after `kill -9` and a relaunch, no crash bubble showed (tabs always come back) and both tabs came back in one window
 
 ## 6. Restore Last Closed Tab, Peeks and splits (design D7)
 
@@ -56,7 +56,7 @@ No C++, Objective-C++, patch or test file is changed before the author has revie
 - [x] 7.2 Describe the last-window close and the reopen in `docs/native-window.md` where it describes window groups and session restore; verified by its text matching design D2 to D7
 - [x] 7.3 Add a Changie fragment (`changie new`) for the kept Today tabs and the Space last shown; verified by the merge gate's Changie check
 - [x] 7.4 Correct `design.md` wherever the implementation differed, and list those differences for the pull request
-- [ ] 7.5 Run `openspec validate --all --strict`, `shellcheck -S warning` on any script touched, and `scripts/engine/engine-key.sh`, and confirm the engine for that key is published before pushing documentation — pending (`openspec validate --all --strict` passes and no script changed; waits for the engine to be published)
+- [x] 7.5 Run `openspec validate --all --strict`, `shellcheck -S warning` on any script touched, and `scripts/engine/engine-key.sh`, and confirm the engine for that key is published before pushing documentation — `openspec validate --all --strict` passes, no script changed, and `chromium-engine-4946083d78b7f54c` (the committed branch's key) is published
 
 ## Workflow follow-up
 
