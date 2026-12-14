@@ -1019,6 +1019,11 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     for (ClairBrowserWindow* other : regular) {
       earlier->TakeIn(other, /*at_frame=*/true);
     }
+    // refine-tab-close-and-launch D10: with restoring off, the window may
+    // have opened on a new tab page before the Space's tabs came back.
+    if (ClairBrowserWindow* shown = earlier->shown()) {
+      shown->ShowTabRestoredAfterLaunch();
+    }
   } else if (!regular.empty()) {
     // Off, as Arc by default: one window, at the frame of the one last
     // active, on the Space last shown, on its tab last active, or a new tab

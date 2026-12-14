@@ -98,10 +98,6 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   static void SetRestoredSplitName(content::WebContents* contents,
                                    const std::string& name);
   static std::string WindowTag(content::WebContents* contents);
-  // add-profiles D6: the restored tab a window selected in place of the new
-  // tab page session restore dropped. Taking it forgets it.
-  static void SetRestoredNewTabWasSelected(content::WebContents* contents);
-  static bool TakeRestoredNewTabWasSelected(content::WebContents* contents);
   // auto-close-unpinned-tabs D3: when `contents` was last in use, as Clair
   // records it, or a null time. A restored tab's comes from the session.
   static base::Time LastUsed(content::WebContents* contents);

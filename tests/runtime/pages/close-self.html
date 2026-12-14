@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair close-self page</title>
+<script>
+  // refine-tab-close-and-launch runtime tests: a page that closes its own
+  // tab, as window.close() does. A page may close only a tab opened for it
+  // alone, with no history before it. The title names the page by its query.
+  document.title = "Close " + (location.search.slice(1) || "page");
+</script>
+<button id="close" onclick="window.close()">Close this tab</button>

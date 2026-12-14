@@ -889,6 +889,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
   }
 
+  /// Whether the command bar is open with something the user did in it
+  /// (refine-tab-close-and-launch D10).
+  var commandBarIsTouched: Bool {
+    model.commandBar?.isTouched ?? false
+  }
+
   /// Whether the find field has the keyboard, which Chromium keeps for the
   /// tab it leaves (D14).
   var findHasKeyboard: Bool {

@@ -229,6 +229,34 @@ bool ContentsMouseEvent(content::WebContents* source, bool exited) {
   return true;
 }
 
+void WillCloseContents(BrowserWindowInterface* browser,
+                       content::WebContents* contents) {
+  ClairBrowserWindow* window = ClairBrowserWindow::FromBrowser(browser);
+  // A member its group has ordered out shows no tab, and closes as
+  // Chromium's own window does once its last tab goes (add-profiles D5).
+  if (!window || !contents || !window->space_tabs() ||
+      !window->space_tabs()->is_regular() || window->IsHiddenMember() ||
+      ClairSpaceTabs::IsPlaceholder(contents)) {
+    return;
+  }
+  TabStripModel* strip = window->browser()->tab_strip_model();
+  tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+  // Only the window's own row, as it shows it: not while every tab closes or
+  // while Clair activates a tab itself, not a Peek, which returns to its
+  // parent as it closes (add-peek), and not a tab it doesn't show, which
+  // leaves the window as it is. A tab whose next one already shows, as on a
+  // page's second close once it agreed to leave, isn't the active row.
+  if (!tab || strip->GetIndexOfWebContents(contents) == TabStripModel::kNoTab ||
+      strip->closing_all() || window->choosing_next() ||
+      (window->peeks() && window->peeks()->ParentOf(tab)) ||
+      !window->IsActiveRow(tab)) {
+    return;
+  }
+  // No `then`: the next tab is active on return, and Chromium, which looks
+  // the tab up by its contents, closes a tab that's no longer active.
+  window->PrepareClose(tab, nullptr);
+}
+
 namespace {
 
 // The native window whose page `source` is, when Shift+click opens Peeks in

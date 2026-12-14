@@ -11,6 +11,7 @@
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#import "chrome/browser/clair/clair_pin_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/sessions/core/session_types.h"
@@ -43,9 +44,6 @@ void ReadSpaceExtraData(content::WebContents* contents,
       contents && group != extra_data.end() &&
       base::Uuid::ParseLowercase(group->second).is_valid()) {
     ClairSpaceTabs::SetRestoredWindowTag(contents, group->second);
-  }
-  if (contents && extra_data.contains(kNewTabWasSelectedKey)) {
-    ClairSpaceTabs::SetRestoredNewTabWasSelected(contents);
   }
   // add-pinned-tabs-and-favorites D3: the tab binds to its pin once it joins
   // a strip, if the pin has no tab; and it keeps its name.
@@ -113,6 +111,16 @@ bool IsOnNewTabPage(const sessions::SessionTab& tab) {
   return IsNewTabPageURL(tab.navigations[index].virtual_url());
 }
 
+// Whether the tab is a favorite's, by the pin its session holds.
+bool IsFavoritesTab(const sessions::SessionTab& tab) {
+  auto pin = tab.extra_data.find(kPinSessionKey);
+  if (pin == tab.extra_data.end()) {
+    return false;
+  }
+  const Pin* record = ClairPinStore::Get()->Find(pin->second);
+  return record && record->container.is_favorites();
+}
+
 }  // namespace
 
 bool IsNewTabPageURL(const GURL& url) {
@@ -147,14 +155,29 @@ void DropNewTabPages(
         kept.push_back(std::move(window->tabs[i]));
       }
     }
-    // A window whose selected tab was a new tab page selects its first kept
-    // one, marked, so that with the restore setting on the window opens a
-    // new tab page in its Space again (ClairBrowserWindow::ShowRestoredSpace).
+    // A window whose selected tab was a new tab page selects its most
+    // recently active kept one, a favorite's only when it holds no other:
+    // with the restore setting on, the window shows that tab when it's of
+    // its Space, a favorite's coming after the Space's tabs; or else
+    // another tab of the Space (ClairBrowserWindow::ShowRestoredSpace,
+    // refine-tab-close-and-launch D5, D6).
+    if (selected_dropped) {
+      auto later = [&kept](size_t i, int than) {
+        const bool favorite = IsFavoritesTab(*kept[i]);
+        const bool than_favorite = IsFavoritesTab(*kept[than]);
+        if (favorite != than_favorite) {
+          return than_favorite;
+        }
+        return kept[i]->last_active_time > kept[than]->last_active_time;
+      };
+      for (size_t i = 1; i < kept.size(); ++i) {
+        if (later(i, new_selected)) {
+          new_selected = static_cast<int>(i);
+        }
+      }
+    }
     window->tabs = std::move(kept);
     window->selected_tab_index = window->tabs.empty() ? -1 : new_selected;
-    if (selected_dropped && !window->tabs.empty()) {
-      window->tabs[new_selected]->extra_data[kNewTabWasSelectedKey] = "1";
-    }
   }
   std::erase_if(*windows, [](const std::unique_ptr<sessions::SessionWindow>& w) {
     return w->type == sessions::SessionWindow::TYPE_NORMAL && w->tabs.empty();

@@ -120,8 +120,9 @@ final class RestoreTests: NativeWindowTestCase {
   }
 
   /// With restoring on, two windows of one profile come back where they
-  /// were, at their size, on two relaunches: A on the tab it showed, B on a
-  /// new tab page, though new tab pages themselves aren't restored, and the
+  /// were, at their size, on two relaunches: A on the tab it showed, B, which
+  /// showed a new tab page, on its Space's most recently active tab A doesn't
+  /// show (refine-tab-close-and-launch D5), with no new tab page, and the
   /// Space's tabs, opened in both, in order.
   func testRestoringOnKeepsTwoWindows() async throws {
     try Harness.setRestoreWindows(true)
@@ -164,10 +165,12 @@ final class RestoreTests: NativeWindowTestCase {
       }
       let aActive = await restored[0].waitForActiveRow("Counter h2", seconds: 30)
       XCTAssertTrue(aActive, "A came back on \(restored[0].activeRow ?? "none") (\(launch) relaunch)")
-      let bActive = await restored[1].waitForActiveRow("New Tab", seconds: 30)
+      let bActive = await restored[1].waitForActiveRow("Counter b-home", seconds: 30)
       XCTAssertTrue(bActive, "B came back on \(restored[1].activeRow ?? "none") (\(launch) relaunch)")
-      let rows = await restored[1].waitForTabs(30) { $0.filter { $0 != "New Tab" } == homeRows }
+      let rows = await restored[1].waitForTabs(30) { $0 == homeRows }
       XCTAssertTrue(rows, "Home's tabs didn't come back in order (\(launch) relaunch): \(restored[1].tabTitles) vs \(homeRows)")
+      let newTabPages = try await browser.newTabPageCount()
+      XCTAssertEqual(newTabPages, 0, "A new tab page came back or opened (\(launch) relaunch)")
       // Let session restore write the restored windows before quitting again.
       if launch == "first" {
         try await Task.sleep(for: .seconds(3))
@@ -389,6 +392,212 @@ final class RestoreTests: NativeWindowTestCase {
       browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
     let newTabPages = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://newtab") }.count
     XCTAssertEqual(newTabPages, 0, "The launch opened a new tab page in a Space with tabs")
+    XCTAssertFalse(browser.tabTitles.contains("New Tab"), "Home lists a new tab page: \(browser.tabTitles)")
+  }
+
+  /// With restoring off (refine-tab-close-and-launch D5): a relaunch onto a
+  /// Space with tabs, while another Space has tabs too, shows a restored tab
+  /// with no new tab page in either list; a relaunch onto an empty Space
+  /// while a favorite is open shows the favorite, with no new tab page and
+  /// the command bar closed (browser-window spec, "Windows restored at
+  /// launch").
+  func testRelaunchWithRestoringOffPrefersARestoredTabOrAFavorite() async throws {
+    executionTimeAllowance = 300
+    try Harness.setRestoreWindows(false)
+    let (browser, home) = try await startWithPage("counter.html?a")
+    _ = await browser.waitForActiveRow("Counter a")
+    try await browser.createSpace("Work")
+    let work = try await browser.open(counter("w"))
+    _ = await browser.waitForActiveRow("Counter w")
+    browser.tabRow("New Tab")?.click()
+    if browser.tabTitles.count > 1 {
+      browser.ui.typeKey("w", modifierFlags: .command)
+    }
+    let workRows = await browser.waitForTabs { $0 == ["Counter w"] }
+    try require(workRows, "Work doesn't list Counter w alone: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(3))
+    [home, work].forEach { $0.close() }
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window doesn't show the Space last shown: \(browser.spaceName)")
+    let shown = await browser.waitForActiveRow("Counter w", seconds: 30)
+    XCTAssertTrue(shown, "The relaunch doesn't show Work's restored tab: \(browser.activeRow ?? "none")")
+    XCTAssertFalse(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
+    var newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 0, "The launch opened a new tab page in a Space with tabs")
+    XCTAssertEqual(browser.tabTitles, ["Counter w"], "Work's list isn't its restored tab")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let homeRows = await browser.waitForTabs { $0 == ["Counter a"] }
+    XCTAssertTrue(homeRows, "Home doesn't list its restored tab alone: \(browser.tabTitles)")
+
+    // An empty Space last shown, with an open favorite.
+    let fav = try await browser.open(counter("fav"))
+    _ = await browser.waitForActiveRow("Counter fav")
+    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
+    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try await browser.createSpace("Travel")
+    let empty = await browser.waitForTabs { $0 == ["New Tab"] }
+    try require(empty, "Travel doesn't list its new tab page alone: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(3))
+    fav.close()
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    let onTravel = await browser.waitForSpace("Travel", seconds: 30)
+    XCTAssertTrue(onTravel, "The window doesn't show the empty Space last shown: \(browser.spaceName)")
+    var favoritePage: DevToolsSession?
+    let favShown = await Harness.wait(for: 30) {
+      guard let target = try await browser.target(endingWith: "?fav") else { return false }
+      favoritePage = try await browser.session(onTarget: target.id)
+      return try await browser.visibility(of: try XCTUnwrap(favoritePage)) == "visible"
+    }
+    favoritePage?.close()
+    XCTAssertTrue(favShown, "The relaunch onto the empty Space doesn't show the open favorite")
+    XCTAssertFalse(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 3), "The launch opened the command bar")
+    newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 0, "The launch opened a new tab page beside the favorite")
+    XCTAssertTrue(browser.tabTitles.isEmpty, "Travel lists \(browser.tabTitles)")
+  }
+
+  /// With restoring on, a window quit on a new tab page comes back on its
+  /// Space's restored tab; with none, on one new tab page with the command
+  /// bar; with none but an open favorite, on the favorite (browser-window
+  /// spec, "New tab pages aren't restored").
+  func testRestoringOnAWindowQuitOnANewTabPage() async throws {
+    executionTimeAllowance = 400
+    try Harness.setRestoreWindows(true)
+    let (browser, docs) = try await startWithPage("counter.html?docs")
+    _ = await browser.waitForActiveRow("Counter docs")
+    // Home lists Docs and the launch's new tab page, which the window shows.
+    try require(browser.tabRow("New Tab") != nil, "Home lists no new tab page: \(browser.tabTitles)")
+    browser.tabRow("New Tab")?.click()
+    let onNewTab = await browser.waitForActiveRow("New Tab")
+    try require(onNewTab, "The window doesn't show its new tab page: \(browser.activeRow ?? "none")")
+    try await Task.sleep(for: .seconds(3))
+    docs.close()
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
+    let onDocs = await browser.waitForActiveRow("Counter docs", seconds: 30)
+    XCTAssertTrue(onDocs, "The window came back on \(browser.activeRow ?? "none"), not Docs")
+    var newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 0, "A new tab page came back or opened beside Docs")
+    XCTAssertEqual(browser.tabTitles, ["Counter docs"], "Home doesn't list Docs alone")
+
+    // A Space with no other tab, and no open favorite.
+    try await browser.createSpace("Work")
+    let onlyPage = await browser.waitForTabs { $0 == ["New Tab"] }
+    try require(onlyPage, "Work doesn't list its new tab page alone: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(3))
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window doesn't show Work: \(browser.spaceName)")
+    let one = await browser.waitForTabs(30) { $0 == ["New Tab"] }
+    XCTAssertTrue(one, "Work doesn't list one new tab page: \(browser.tabTitles)")
+    newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 1, "\(newTabPages) new tab pages are open")
+    XCTAssertTrue(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 10), "The command bar isn't open")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let homeRows = await browser.waitForTabs { $0 == ["Counter docs"] }
+    XCTAssertTrue(homeRows, "Home doesn't list Docs: \(browser.tabTitles)")
+
+    // A Space with no other tab, while a favorite is open.
+    let fav = try await browser.open(counter("fav"))
+    _ = await browser.waitForActiveRow("Counter fav")
+    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
+    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    browser.ui.typeKey("2", modifierFlags: .control)
+    _ = await browser.waitForSpace("Work")
+    let workPage = await browser.waitForActiveRow("New Tab")
+    try require(workPage, "Work doesn't show its new tab page: \(browser.activeRow ?? "none")")
+    try await Task.sleep(for: .seconds(3))
+    fav.close()
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
+    let backOnWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(backOnWork, "The window doesn't show Work: \(browser.spaceName)")
+    var favoritePage: DevToolsSession?
+    let favShown = await Harness.wait(for: 30) {
+      guard let target = try await browser.target(endingWith: "?fav") else { return false }
+      favoritePage = try await browser.session(onTarget: target.id)
+      return try await browser.visibility(of: try XCTUnwrap(favoritePage)) == "visible"
+    }
+    favoritePage?.close()
+    XCTAssertTrue(favShown, "The window didn't come back on the open favorite")
+    newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 0, "A new tab page opened beside the favorite")
+  }
+
+  /// With restoring off and two profiles, the start-up profile's Spaces
+  /// empty and the last Space the other profile's: the window shows that
+  /// Space's restored tab, with the command bar closed, though that profile
+  /// restores after the window shows (D10), and the first profile's Space
+  /// then shows one new tab page, not two (refine-tab-close-and-launch D9).
+  func testRelaunchOntoAnotherProfilesSpace() async throws {
+    executionTimeAllowance = 300
+    try Harness.setRestoreWindows(false)
+    let (browser, home) = try await startWithPage("counter.html?home")
+    try await addWorkSpace(browser)
+    let work = try await browser.open(counter("work"))
+    _ = await browser.waitForActiveRow("Counter work")
+    browser.tabRow("New Tab")?.click()
+    if browser.tabTitles.count > 1 {
+      browser.ui.typeKey("w", modifierFlags: .command)
+    }
+    let workRows = await browser.waitForTabs { $0 == ["Counter work"] }
+    try require(workRows, "Work doesn't list Counter work alone: \(browser.tabTitles)")
+    // Home keeps only the launch's new tab page, which isn't restored.
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    browser.tabRow("Counter home")?.click()
+    _ = await browser.waitForActiveRow("Counter home")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let emptied = await browser.waitForTabs { $0 == ["New Tab"] }
+    try require(emptied, "Home doesn't list a new tab page alone: \(browser.tabTitles)")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("2", modifierFlags: .control)
+    _ = await browser.waitForSpace("Work")
+    try await Task.sleep(for: .seconds(3))
+    [home, work].forEach { $0.close() }
+    try await browser.quit()
+    try await browser.start()
+
+    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    // Each profile restores in turn; give the later one time to join.
+    try await Task.sleep(for: .seconds(5))
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window doesn't show Work: \(browser.spaceName)")
+    let shown = await browser.waitForActiveRow("Counter work", seconds: 30)
+    XCTAssertTrue(shown, "The relaunch doesn't show Work's restored tab: \(browser.activeRow ?? "none")")
+    let barClosed = browser.element("clair.commandBarField").waitForNonExistence(timeout: 10)
+    XCTAssertTrue(barClosed, "The launch's command bar stays open over Work's restored tab")
+    XCTAssertFalse(browser.tabTitles.contains("New Tab"), "Work lists a new tab page: \(browser.tabTitles)")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let onHome = await browser.waitForSpace("Home")
+    try require(onHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")
+    let one = await browser.waitForTabs(30) { $0 == ["New Tab"] }
+    XCTAssertTrue(one, "Home doesn't list one new tab page: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(2))
+    let newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 1, "\(newTabPages) new tab pages are open")
   }
 
   /// A launch with nothing to restore, and a relaunch after quitting on only

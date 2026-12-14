@@ -181,6 +181,23 @@ struct CommandBarTests {
     #expect(browser.autocomplete?.queries == ["", "exa"])
   }
 
+  /// Suggestions arriving leave the bar untouched; typing or moving the
+  /// selection touches it, and a launch then leaves it open
+  /// (refine-tab-close-and-launch D10).
+  @Test func typingOrMovingTouchesTheBar() {
+    let (browser, model, _) = open(.currentTab)
+    browser.autocomplete?.post(suggestions)
+    #expect(!model.isTouched)
+    model.setText("e")
+    #expect(model.isTouched)
+
+    let (other, moved, _) = open(.newTab)
+    other.autocomplete?.post(suggestions)
+    #expect(!moved.isTouched)
+    moved.moveSelection(by: 1)
+    #expect(moved.isTouched)
+  }
+
   @Test func firstRowIsSelectedAndArrowsMove() {
     let (browser, model, _) = open(.newTab)
     browser.autocomplete?.post(suggestions)

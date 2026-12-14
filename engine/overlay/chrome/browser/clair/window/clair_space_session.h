@@ -48,9 +48,6 @@ inline constexpr char kSplitNameSessionKey[] = "clair_split_name";
 // auto-close-unpinned-tabs D3: when the tab was last in use, in microseconds
 // since the Windows epoch.
 inline constexpr char kLastUsedSessionKey[] = "clair_last_used";
-// add-profiles D6: set at restore, never saved, on the tab a window selects
-// in place of a new tab page DropNewTabPages() dropped.
-inline constexpr char kNewTabWasSelectedKey[] = "clair_new_tab_was_selected";
 
 // session_service_base.cc, in the rebuild: the tags to write for `contents`.
 std::map<std::string, std::string> SpaceSessionData(
@@ -68,7 +65,9 @@ void ReadSpaceExtraData(content::WebContents* contents,
 
 // session_restore.cc, beside DropPeeks: drops the tabs on the new tab page and
 // the windows left without tabs, so the new tab page a launch opens is the
-// only one (add-profiles design D6).
+// only one (add-profiles design D6). A window whose selected tab is dropped
+// selects its most recently active kept one (refine-tab-close-and-launch
+// design D6).
 void DropNewTabPages(
     std::vector<std::unique_ptr<sessions::SessionWindow>>* windows);
 

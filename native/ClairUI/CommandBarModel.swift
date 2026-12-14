@@ -30,6 +30,10 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   private(set) var keywordIcon: NSImage?
   /// Set once the bar closed; it does nothing more.
   private(set) var isClosed = false
+  /// Set once the user typed, moved the selection or deleted a suggestion:
+  /// a launch no longer closes the bar to show a tab restored after it
+  /// (refine-tab-close-and-launch D10).
+  @ObservationIgnored private(set) var isTouched = false
 
   @ObservationIgnored private var keyword: String?
   /// The row to select on the update after a deletion, instead of the first.
@@ -79,6 +83,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
 
   func setText(_ newText: String) {
     guard !isClosed, newText != text else { return }
+    isTouched = true
     text = newText
     selectionAfterDeletion = nil
     session?.query(newText)
@@ -87,12 +92,14 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   /// Up and Down.
   func moveSelection(by delta: Int) {
     guard !suggestions.isEmpty else { return }
+    isTouched = true
     selection = min(max(selection + delta, 0), suggestions.count - 1)
   }
 
   /// Picks a row with the pointer.
   func select(_ index: Int) {
     if suggestions.indices.contains(index) {
+      isTouched = true
       selection = index
     }
   }
@@ -125,6 +132,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
       rest = String(rest.dropFirst(offered.count))
     }
     rest = rest.trimmingCharacters(in: .whitespaces)
+    isTouched = true
     keyword = offered
     keywordName = suggestion.keywordName ?? offered
     keywordIcon = suggestion.keywordIcon
@@ -144,6 +152,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     else {
       return false
     }
+    isTouched = true
     // Set first: Chromium sends the shorter list during the call.
     selectionAfterDeletion = index < selection ? selection - 1 : selection
     session?.delete(suggestion: suggestion.suggestionID)
@@ -164,6 +173,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     guard !isClosed, let keyword, text.isEmpty else {
       return false
     }
+    isTouched = true
     self.keyword = nil
     keywordName = nil
     keywordIcon = nil

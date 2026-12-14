@@ -59,3 +59,4 @@ clair/restore-download-without-asking.patch
 clair/no-web-store-top-site.patch
 clair/onboarding.patch
 clair/single-notification-entry.patch
+clair/page-close-next-tab.patch

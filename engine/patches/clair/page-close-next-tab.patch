@@ -1,0 +1,30 @@
+# A tab a page closes (window.close()) or an extension removes
+# (chrome.tabs.remove) reaches UnloadController::CloseContents, never Clair's
+# own close, so Chromium activated the next tab by strip order, which could be
+# a tab of another Space, and the native window followed it there
+# (refine-tab-close-and-launch design D7).
+# - unload_controller.cc: before Chromium closes such a tab, a native window
+#   that shows it first shows the tab a close by the user would, in the same
+#   Space, or opens a new tab page there. chrome::CloseWebContents looks the
+#   tab up by its contents afterwards, and closes a tab that is no longer
+#   active. The call does nothing for Chromium's own windows.
+
+--- a/chrome/browser/ui/unload_controller.cc
++++ b/chrome/browser/ui/unload_controller.cc
+@@ -12,6 +12,7 @@
+ #include "base/task/single_thread_task_runner.h"
+ #include "chrome/browser/actor/actor_tab_close_skip_beforeunload_user_data.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/clair/window/clair_window_hooks.h"  // nogncheck
+ #include "chrome/browser/devtools/devtools_window.h"
+ #include "chrome/browser/download/download_core_service.h"
+ #include "chrome/browser/download/download_core_service_factory.h"
+@@ -288,6 +289,8 @@
+     ClearUnloadState(contents, true);
+   }
+   if (CanCloseContents(contents)) {
++    // Clair: a native window picks the tab it shows next, in its Space.
++    clair::WillCloseContents(browser_, contents);
+     chrome::CloseWebContents(browser_, contents, true);
+   }
+ }
