@@ -10,6 +10,10 @@
 # - browser_live_tab_context.cc: tags a Peek's extra data for tab restore.
 # - tab_restore_service_helper.cc: a closing window's entry leaves tagged tabs
 #   out. The key is spelled out here, since components can't include chrome.
+#   The same hunk keeps no entry at all for a window whose extra data has
+#   clair_reopen, the last window's close, which session restore reopens
+#   (keep-today-tabs-on-last-window-close design D7; browser_live_tab_context.cc
+#   adds the key in last-window-reopen.patch).
 
 --- a/chrome/browser/sessions/session_service_base.cc
 +++ b/chrome/browser/sessions/session_service_base.cc
@@ -76,7 +80,20 @@
  }
 --- a/components/sessions/core/tab_restore_service_helper.cc
 +++ b/components/sessions/core/tab_restore_service_helper.cc
-@@ -325,6 +325,17 @@
+@@ -367,11 +367,30 @@
+   window->workspace = context->GetWorkspace();
+   window->user_title = context->GetUserTitle();
+   window->extra_data = context->GetExtraDataForWindow();
++  // Clair: the last window's close, tagged by
++  // chrome/browser/clair/window/clair_space_session, is reopened by session
++  // restore, so it leaves no entry; the context stays in closing_contexts_,
++  // so its tabs leave none either (keep-today-tabs-on-last-window-close D7).
++  if (auto reopen = window->extra_data.find("clair_reopen");
++      reopen != window->extra_data.end() && reopen->second == "1") {
++    return std::nullopt;
++  }
+ 
+   for (int tab_index = 0; tab_index < context->GetTabCount(); ++tab_index) {
      auto tab = std::make_unique<Tab>();
      PopulateTab(tab.get(), tab_index, context,
                  context->GetLiveTabAt(tab_index));

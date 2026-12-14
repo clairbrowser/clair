@@ -249,6 +249,38 @@ final class LinkRulesTests: NativeWindowTestCase {
       browser.visibleNativeWindowCount == 1 && browser.spaceName == "Work" && browser.activeRow == "Counter meet-new"
     }
     XCTAssertTrue(reopened, "The link didn't open a window showing Work: \(browser.spaceName), \(browser.tabTitles)")
+    // keep-today-tabs-on-last-window-close D6: the Today tabs the last window
+    // kept come back in their Spaces behind the link's page.
+    let workKept = await browser.waitForTabs(30) { $0.contains("Counter meet-abc") }
+    XCTAssertTrue(workKept, "Work's kept tabs didn't come back behind the link: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(2))
+    XCTAssertEqual(browser.activeRow, "Counter meet-new", "The kept tabs took the window from the link's page")
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The kept tabs opened a second window")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let homeKept = await browser.waitForTabs(30) { $0.contains("Counter docs-inside") }
+    XCTAssertTrue(homeKept, "Home's kept tabs didn't come back: \(browser.tabTitles)")
+
+    // With restoring windows on, the link opens one window, not two.
+    try Harness.setRestoreWindows(true)
+    try await Task.sleep(for: .seconds(3))
+    try await browser.quit()
+    try await browser.start()
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
+    try await Task.sleep(for: .seconds(3))
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
+    let closedAgain = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 0 }
+    try require(closedAgain, "Shift+Cmd+W didn't close the window with restoring on")
+    try await browser.openFromAnotherApp(counter("meet-on"))
+    let opened = await Harness.wait(for: 30) {
+      browser.visibleNativeWindowCount == 1 && browser.activeRow == "Counter meet-on"
+    }
+    XCTAssertTrue(opened, "The link didn't open a window with restoring on: \(browser.tabTitles)")
+    let workBack = await browser.waitForTabs(30) { $0.contains("Counter meet-new") }
+    XCTAssertTrue(workBack, "Work's kept tabs didn't come back with restoring on: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(3))
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The link opened two windows with restoring on")
+    XCTAssertEqual(browser.activeRow, "Counter meet-on", "The kept tabs took the window from the link's page")
   }
 
   /// Rules kept across launches and following their Space (link-rules'

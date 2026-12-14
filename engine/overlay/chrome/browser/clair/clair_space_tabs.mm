@@ -26,6 +26,7 @@
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
+#include "chrome/browser/clair/window/clair_peek_session.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
 #include "chrome/browser/clair/window/clair_space_session.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -797,6 +798,15 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   if (!tag->last_used.is_null()) {
     tags[clair::kLastUsedSessionKey] = base::NumberToString(
         tag->last_used.ToDeltaSinceWindowsEpoch().InMicroseconds());
+  }
+  // keep-today-tabs-on-last-window-close D3: a pin's or favorite's tab the
+  // last window's close unloads keeps its mark through a rebuild.
+  if (!pin.empty() && tab) {
+    ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+    ClairWindowGroup* group = holder ? ClairWindowGroup::Of(holder) : nullptr;
+    if (group && group->IsLastWindowCloseCommitted()) {
+      tags[clair::kUnloadSessionKey] = "1";
+    }
   }
   return tags;
 }
@@ -2156,6 +2166,51 @@ void ClairSpaceTabs::Flush() {
       clair::NotifyTab(Snapshot(tab->GetContents()));
     }
   }
+}
+
+// --- The last window's close (keep-today-tabs-on-last-window-close D3) ---
+
+void ClairSpaceTabs::WriteUnloadTags(ClairBrowserWindow* window, bool unload) {
+  SessionService* service =
+      window && is_regular()
+          ? SessionServiceFactory::GetForProfileIfExisting(profile_)
+          : nullptr;
+  if (!service) {
+    return;
+  }
+  // Before the window's close reaches SessionService::WindowClosing, which
+  // keeps its tabs as they are in the session for the next window.
+  const SessionID window_id = window->browser()->GetSessionID();
+  TabStripModel* strip = window->browser()->tab_strip_model();
+  for (int i = 0; i < strip->count(); ++i) {
+    tabs::TabInterface* tab = strip->GetTabAtIndex(i);
+    if (!tab || SessionPinOf(tab).empty()) {
+      continue;
+    }
+    const SessionID tab_id =
+        sessions::SessionTabHelper::IdForTab(tab->GetContents());
+    if (window_id.is_valid() && tab_id.is_valid()) {
+      service->AddTabExtraData(window_id, tab_id, clair::kUnloadSessionKey,
+                               unload ? "1" : "0");
+    }
+  }
+}
+
+bool ClairSpaceTabs::HoldsTabsToKeep(ClairBrowserWindow* window) const {
+  if (!window || !is_regular()) {
+    return false;
+  }
+  TabStripModel* strip = window->browser()->tab_strip_model();
+  for (int i = 0; i < strip->count(); ++i) {
+    tabs::TabInterface* tab = strip->GetTabAtIndex(i);
+    content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+    if (contents && !IsPlaceholder(contents) && !clair::IsPeekTab(contents) &&
+        !clair::IsNewTabPageURL(contents->GetVisibleURL()) &&
+        SessionPinOf(tab).empty()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // --- Sessions (D6) ---

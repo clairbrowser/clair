@@ -113,7 +113,24 @@ final class TabCloseTests: NativeWindowTestCase {
     browser.ui.typeKey(.escape, modifierFlags: [])
     browser.ui.typeKey("w", modifierFlags: .command)
     let closed = await Harness.wait(for: 15) { browser.visibleNativeWindowCount == 0 }
-    XCTAssertTrue(closed, "Closing the emptied Space's clean new tab page didn't close the window")
+    try require(closed, "Closing the emptied Space's clean new tab page didn't close the window")
+
+    // keep-today-tabs-on-last-window-close: reopened, the window shows Work
+    // on one new tab page, and Home lists the tab it kept.
+    try browser.clickDockIcon()
+    let reopened = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
+    try require(reopened, "The Dock icon didn't reopen the window")
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window reopened on \(browser.spaceName), not Work")
+    let reopenedOnNewTab = await browser.waitForTabs(30) { $0 == ["New Tab"] }
+    XCTAssertTrue(reopenedOnNewTab, "Work doesn't show one new tab page: \(browser.tabTitles)")
+    let newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 1, "The reopened window has more than one new tab page")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let homeKept = await browser.waitForTabs(30) { $0 == ["Counter home"] }
+    XCTAssertTrue(homeKept, "Home doesn't list the tab it kept: \(browser.tabTitles)")
   }
 
   /// A new tab page that isn't clean closes as any tab does, and leaves one

@@ -507,6 +507,14 @@ class ClairBrowserWindow : public BrowserWindow {
   void CloseTabWithoutChoosing(tabs::TabInterface* tab);
   // Whether a tab's page would ask before the window closes.
   bool NeedsBeforeUnload() const;
+  // keep-today-tabs-on-last-window-close D1: whether the window is closing
+  // for good: Chromium is closing its browser, or its group is closing. Its
+  // Spaces are then shown without being written as the Space last shown or
+  // the group's.
+  bool IsClosingForGood() const;
+  // D1: a close that stopped leaves the window on what it shows: it becomes
+  // the Space last shown, when the window is key, and the group's.
+  void SyncShownSpace();
   // Whether the window holds a tab other than its placeholder.
   bool HasRealTabs() const;
   // The URLs of its pages, new tab pages and the placeholder left out.

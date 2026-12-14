@@ -319,4 +319,45 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertEqual(browser.spaceName, "Home", "The close left the Space")
   }
 
+  /// keep-today-tabs-on-last-window-close D1: closing the window, whose tabs
+  /// close one by one as their unload listeners answer, shows no other Space
+  /// while it closes, and leaves the Space it showed as the one a relaunch
+  /// opens on: the middle of three, not the one whose tab closed last.
+  func testClosingTheWindowKeepsTheSpaceLastShown() async throws {
+    try Harness.setRestoreWindows(false)
+    let (browser, home) = try await startWithPage("unload.html?home")
+    home.close()
+    for name in ["Work", "Travel"] {
+      try await createSpace(name, in: browser)
+      try await browser.open(url("unload.html?\(name.lowercased())")).close()
+    }
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let onWork = await browser.waitForSpace("Work")
+    try require(onWork, "Ctrl+2 didn't show Work: \(browser.spaceName)")
+    // Let session restore write the tabs.
+    try await Task.sleep(for: .seconds(3))
+
+    var shown: Set<String> = []
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
+    let closed = await Harness.wait(for: 30) {
+      let name = browser.spaceName
+      if !name.isEmpty {
+        shown.insert(name)
+      }
+      return browser.visibleNativeWindowCount == 0
+    }
+    try require(closed, "Shift+Cmd+W didn't close the window")
+    XCTAssertEqual(shown, ["Work"], "The sidebar showed other Spaces while the window closed")
+
+    try await Task.sleep(for: .seconds(2))
+    try await browser.quit()
+    try await browser.start()
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
+    let back = await browser.waitForSpace("Work", seconds: 60)
+    XCTAssertTrue(back, "Clair came back on \(browser.spaceName), not the Space the window showed")
+    for name in ["home", "work", "travel"] {
+      let kept = await browser.waitForTarget("?\(name)", seconds: 30)
+      XCTAssertTrue(kept, "Unload \(name) didn't come back")
+    }
+  }
 }

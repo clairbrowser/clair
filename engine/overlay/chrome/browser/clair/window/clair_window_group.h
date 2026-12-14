@@ -106,11 +106,23 @@ class ClairWindowGroup {
   // and the emptied members close. With no other group, every member closes
   // through Chromium's close flow, hidden ones first. `closing`, if any, is a
   // tab that closes with the window instead of being handed on (D13).
+  //
+  // keep-today-tabs-on-last-window-close D2: the last regular window, outside
+  // a quit, first asks every member's pages, hidden members first, and only
+  // once all have agreed commits the close: it marks it (D3) and closes the
+  // members.
   void CloseByUser(tabs::TabInterface* closing = nullptr);
   // `member`'s close was cancelled, as by staying on a page that asked or
   // declining a warning: the group's close stops, and the members still
   // open stay.
   void CloseCancelled(ClairBrowserWindow* member);
+  // Whether the group is closing through Chromium's close flow: a close it
+  // started hasn't been cancelled (CloseCancelled()).
+  bool IsClosing() const { return closing_; }
+  // keep-today-tabs-on-last-window-close D3, D7: whether the group is the
+  // last regular window, closing with every page agreed: its Today tabs are
+  // kept for the window that opens next, and its pins' tabs unloaded.
+  bool IsLastWindowCloseCommitted() const { return closing_ && committed_; }
   // A hidden member whose tabs have all gone closes.
   void MaybeCloseEmptyHiddenMember(ClairBrowserWindow* member);
 
@@ -148,6 +160,15 @@ class ClairWindowGroup {
   // Called once, when ClairUI starts.
   static void Start();
 
+  // --- Reopening (keep-today-tabs-on-last-window-close D5, D7) ---
+  // The Dock icon, File > New Window or Restore Last Closed Tab with no
+  // regular window open: session restore brings back what the last window
+  // kept, which the arrangement shows as a launch does. True when it did,
+  // or when a window is already on its way; the caller then opens nothing.
+  static bool ReopenLastWindow(Profile* profile);
+  // Whether the last window's close kept tabs to bring back.
+  static bool CanReopenLastWindow();
+
  private:
   explicit ClairWindowGroup(std::string id);
   ~ClairWindowGroup();
@@ -172,9 +193,21 @@ class ClairWindowGroup {
   // Closes the next member through Chromium's close flow, hidden ones
   // first.
   void CloseNext();
-  // Whether the group is closing through Chromium's close flow: a close it
-  // started hasn't been cancelled (CloseCancelled()).
-  bool IsClosing() const { return closing_; }
+  // keep-today-tabs-on-last-window-close D2: asks the next member's pages
+  // whether they may close, without closing any; commits once all agreed.
+  void AskNext();
+  // A member's pages answered; `generation` names the close that asked.
+  void MemberAnswered(int generation, bool proceed);
+  // D3: every page agreed: the close is marked and the members close.
+  void CommitClose();
+  // The close stopped: the marks are taken back, the members that agreed
+  // ask again next time, and the Space shown is the one last shown (D1).
+  void CancelClose();
+  // A member left while the group closes: the close goes on.
+  void ContinueClose();
+  // D6: each profile in clair.reopen_profiles the group has no member for
+  // gets one, whose creation restores the profile's kept tabs.
+  void ReopenProfiles();
 
   // D6.
   static void SessionRestored(Profile* profile, int tab_count);
@@ -188,6 +221,15 @@ class ClairWindowGroup {
   raw_ptr<ClairBrowserWindow> fullscreen_owner_ = nullptr;
   // Closing through Chromium's close flow, one member after another.
   bool closing_ = false;
+  // keep-today-tabs-on-last-window-close D2: asking the members' pages, in
+  // `to_ask_`'s order, `asked_` last; then committed (D3).
+  bool asking_ = false;
+  bool committed_ = false;
+  std::vector<base::WeakPtr<ClairBrowserWindow>> to_ask_;
+  base::WeakPtr<ClairBrowserWindow> asked_;
+  // Each close the group starts, or stops, has its own number, so a late
+  // answer to an earlier one is ignored.
+  int close_generation_ = 0;
   // D8: handing its pages over; it takes no part any more.
   bool handing_over_ = false;
   // D6: the members session restore arranged, until the group switches; a

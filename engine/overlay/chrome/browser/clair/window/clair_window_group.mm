@@ -20,6 +20,7 @@
 #include "base/timer/timer.h"
 #include "base/uuid.h"
 #include "chrome/browser/clair/clair_importer.h"
+#include "chrome/browser/clair/clair_native_layer.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -30,10 +31,14 @@
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
+#include "chrome/browser/sessions/session_service.h"
+#include "chrome/browser/sessions/session_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
+#include "chrome/browser/ui/startup/startup_tab.h"
+#include "chrome/browser/ui/unload_controller.h"
 #include "url/gurl.h"
 
 namespace {
@@ -152,18 +157,27 @@ void ClairWindowGroup::Join(ClairBrowserWindow* window) {
     g_joining->Add(window);
     return;
   }
+  Profile* profile = window->browser()->GetProfile();
+  // Asked before the window joins a group, which counts as regular only once
+  // the window has its lists.
+  const bool others_open = !RegularByActivation().empty();
   auto* group =
       new ClairWindowGroup(base::Uuid::GenerateRandomV4().AsLowercaseString());
   group->Add(window);
   group->shown_ = window;
   // D6: session restore's windows wait until it has finished.
-  if (SessionRestore::IsRestoring(window->browser()->GetProfile())) {
+  if (SessionRestore::IsRestoring(profile)) {
     Restored().push_back(window->GetWeakPtr());
     if (!ArrangeFallback().IsRunning()) {
       ArrangeFallback().Start(
           FROM_HERE, base::Seconds(15),
           base::BindOnce(&ClairWindowGroup::ArrangeRestoredWindows));
     }
+  } else if (!others_open && ClairSpaceTabs::ForProfile(profile)->is_regular()) {
+    // keep-today-tabs-on-last-window-close D6: a window opened for a page with
+    // no other open, as by a link from another app, takes in what the
+    // session restore its creation starts brings back, behind its page.
+    RestoreGroup() = group->weak_factory_.GetWeakPtr();
   }
 }
 
@@ -188,7 +202,7 @@ void ClairWindowGroup::Leave(ClairBrowserWindow* window) {
   }
   if (group->closing_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&ClairWindowGroup::CloseNext, weak));
+        FROM_HERE, base::BindOnce(&ClairWindowGroup::ContinueClose, weak));
   } else if (was_shown) {
     // D13: a shown member that closes, as by a close Clair didn't start of
     // its only tab, closes its group as the user's close does.
@@ -456,11 +470,17 @@ void ClairWindowGroup::SwapTo(ClairBrowserWindow* member,
   if (!member || member == shown_ || Of(member) != this) {
     return;
   }
+  // keep-today-tabs-on-last-window-close D1: a page that asks as the
+  // window closes shows in its member; the Space last shown stays the one
+  // the user closed the window on.
+  const bool closing = member->IsClosingForGood();
   if (IsFullscreen()) {
     Cover(member);
     // The cover took the key window.
-    clair::ClairSpaceStore::Get()->SetLastSpace(member->shown_space());
-    ShownSpaceChanged(member);
+    if (!closing) {
+      clair::ClairSpaceStore::Get()->SetLastSpace(member->shown_space());
+      ShownSpaceChanged(member);
+    }
     return;
   }
   ClairBrowserWindow* old = shown_;
@@ -489,6 +509,9 @@ void ClairWindowGroup::SwapTo(ClairBrowserWindow* member,
   out.animationBehavior = out_behavior;
   // The Space a new window shows (add-spaces D1): the swap took the key
   // window, whether or not AppKit reports the key change.
+  if (closing) {
+    return;
+  }
   if (make_key) {
     clair::ClairSpaceStore::Get()->SetLastSpace(member->shown_space());
   }
@@ -638,6 +661,24 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
     // leaves closes the next. Handing tabs on isn't closing: each member
     // closes once its strip empties.
     closing_ = true;
+    committed_ = false;
+    ++close_generation_;
+    if (is_regular() && !browser_shutdown::IsTryingToQuit()) {
+      // keep-today-tabs-on-last-window-close D2: the last window asks every
+      // page first, hidden members first, so staying keeps every tab.
+      asking_ = true;
+      to_ask_.clear();
+      for (ClairBrowserWindow* member : members_) {
+        if (member != shown_) {
+          to_ask_.push_back(member->GetWeakPtr());
+        }
+      }
+      if (shown_) {
+        to_ask_.push_back(shown_->GetWeakPtr());
+      }
+      AskNext();
+      return;
+    }
     CloseNext();
     return;
   }
@@ -676,12 +717,146 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
 
 void ClairWindowGroup::CloseCancelled(ClairBrowserWindow* member) {
   if (Of(member) == this) {
-    closing_ = false;
+    CancelClose();
+  }
+}
+
+void ClairWindowGroup::AskNext() {
+  if (!closing_ || !asking_) {
+    return;
+  }
+  while (!to_ask_.empty()) {
+    base::WeakPtr<ClairBrowserWindow> next = to_ask_.front();
+    to_ask_.erase(to_ask_.begin());
+    if (!next || Of(next.get()) != this ||
+        next->browser()->IsDeleteScheduled()) {
+      continue;
+    }
+    // A page that asks before leaving asks where the user can see it.
+    if (next.get() != shown_ && next->NeedsBeforeUnload()) {
+      ShowMember(next.get());
+    }
+    asked_ = next;
+    // Chromium's two steps for a quit: the pages are asked, and the member
+    // waits at kBeforeUnloadConfirmed without unloading any until its
+    // Close() (UnloadController::HandleBeforeClose()) or a reset.
+    if (UnloadController::From(next->browser())
+            ->RunBeforeUnloadForShutdown(
+                /*skip_beforeunload=*/false,
+                base::BindRepeating(&ClairWindowGroup::MemberAnswered,
+                                    weak_factory_.GetWeakPtr(),
+                                    close_generation_))) {
+      // Its answer goes on, or stops the close.
+      return;
+    }
+  }
+  asked_ = nullptr;
+  CommitClose();
+}
+
+void ClairWindowGroup::MemberAnswered(int generation, bool proceed) {
+  if (generation != close_generation_ || !closing_) {
+    return;
+  }
+  if (!proceed) {
+    // Staying on a page, or a warning declined after the commit.
+    CancelClose();
+    return;
+  }
+  if (!asking_) {
+    return;
+  }
+  asked_ = nullptr;
+  // Not from inside the member's UnloadController, which may still be
+  // running the callback.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&ClairWindowGroup::AskNext, weak_factory_.GetWeakPtr()));
+}
+
+void ClairWindowGroup::CommitClose() {
+  asking_ = false;
+  committed_ = true;
+  // D3: before any member's close reaches SessionService::WindowClosing,
+  // which keeps its tabs as the session has them for the next window.
+  std::vector<std::string> reopen;
+  for (ClairBrowserWindow* member : members()) {
+    ClairSpaceTabs* lists = member->space_tabs();
+    if (!lists || member->browser()->IsDeleteScheduled()) {
+      continue;
+    }
+    lists->WriteUnloadTags(member, /*unload=*/true);
+    if (lists->HoldsTabsToKeep(member)) {
+      reopen.push_back(ProfileIDOf(member));
+    }
+  }
+  clair::ClairSpaceStore::Get()->SetReopenProfiles(reopen);
+  CloseNext();
+}
+
+void ClairWindowGroup::CancelClose() {
+  if (!closing_) {
+    return;
+  }
+  const bool was_committed = committed_;
+  // Only the last regular window's close asks the pages before closing.
+  const bool asked_pages = asking_ || committed_;
+  closing_ = false;
+  asking_ = false;
+  committed_ = false;
+  to_ask_.clear();
+  asked_ = nullptr;
+  const int generation = ++close_generation_;
+  if (was_committed) {
+    // D3: the members still open keep their pins' tabs, and no profile's
+    // tabs wait for a reopen; a member that already closed comes back when
+    // the group next needs it.
+    for (ClairBrowserWindow* member : members()) {
+      if (member->space_tabs() && !member->browser()->IsDeleteScheduled()) {
+        member->space_tabs()->WriteUnloadTags(member, /*unload=*/false);
+      }
+    }
+    clair::ClairSpaceStore::Get()->SetReopenProfiles({});
+  }
+  // D2: the members whose pages agreed stop waiting to close, once the one
+  // that refused has heard its answer; their answers to this close are
+  // ignored by its number. A close started meanwhile keeps its own.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<ClairWindowGroup> group, int generation,
+                        bool asked_pages) {
+                       if (!group || group->close_generation_ != generation) {
+                         return;
+                       }
+                       for (ClairBrowserWindow* member : group->members()) {
+                         if (asked_pages &&
+                             !member->browser()->IsDeleteScheduled()) {
+                           UnloadController::From(member->browser())
+                               ->ResetBeforeUnloadForShutdown();
+                         }
+                       }
+                       // D1: the window stays on what it shows now.
+                       if (ClairBrowserWindow* shown = group->shown()) {
+                         shown->SyncShownSpace();
+                       }
+                     },
+                     weak_factory_.GetWeakPtr(), generation, asked_pages));
+}
+
+void ClairWindowGroup::ContinueClose() {
+  if (!closing_) {
+    return;
+  }
+  if (!asking_) {
+    CloseNext();
+  } else if (!asked_) {
+    // The member being asked left without answering.
+    AskNext();
   }
 }
 
 void ClairWindowGroup::CloseNext() {
-  if (!closing_) {
+  if (!closing_ || asking_) {
     return;
   }
   ClairBrowserWindow* next = nullptr;
@@ -697,8 +872,9 @@ void ClairWindowGroup::CloseNext() {
   if (!next) {
     return;
   }
-  // A page that asks before leaving asks where the user can see it.
-  if (next != shown_ && next->NeedsBeforeUnload()) {
+  // A page that asks before leaving asks where the user can see it. Once
+  // the last window's close is committed, every page has answered.
+  if (!committed_ && next != shown_ && next->NeedsBeforeUnload()) {
     ShowMember(next);
   }
   next->Close();
@@ -899,6 +1075,12 @@ void ClairWindowGroup::NoteRestoreActivation(ClairBrowserWindow* window) {
 
 // static
 void ClairWindowGroup::SessionRestored(Profile* profile, int tab_count) {
+  // keep-today-tabs-on-last-window-close D6: the profile's kept tabs are
+  // back, or there were none.
+  if (profile && !profile->IsOffTheRecord()) {
+    clair::ClairSpaceStore::Get()->TakeReopenProfile(
+        clair::ClairProfiles::IDOf(profile));
+  }
   // After the current task, when every profile session restore started on
   // has been restored.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -935,7 +1117,25 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     }
   }
 
-  if (g_restore_windows) {
+  // keep-today-tabs-on-last-window-close D6: the group that takes in each
+  // profile the last window's close kept, once this arrangement is done.
+  ClairWindowGroup* arranged = nullptr;
+  if (ClairWindowGroup* earlier = RestoreGroup().get();
+      earlier && earlier->shown_ && !regular.empty()) {
+    // A later profile's session restore: its browsers join the window the
+    // first arrangement made, hidden. So do the browsers of a restore that a
+    // window opened for a page started, whatever the restore setting
+    // (keep-today-tabs-on-last-window-close D6).
+    for (ClairBrowserWindow* other : regular) {
+      earlier->TakeIn(other, /*at_frame=*/true);
+    }
+    // refine-tab-close-and-launch D10: with restoring off, the window may
+    // have opened on a new tab page before the Space's tabs came back.
+    if (ClairBrowserWindow* shown = earlier->shown()) {
+      shown->ShowTabRestoredAfterLaunch();
+    }
+    arranged = earlier;
+  } else if (g_restore_windows) {
     // On: each window comes back as it was, its members gathered by the
     // group's tag on their tabs.
     std::map<std::string, std::vector<ClairBrowserWindow*>> by_tag;
@@ -978,6 +1178,10 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
       if (!group) {
         continue;
       }
+      if (!arranged ||
+          std::ranges::find(members, last_active) != members.end()) {
+        arranged = group;
+      }
       if (std::ranges::none_of(Groups(), [&tag](ClairWindowGroup* other) {
             return other->id_ == tag;
           })) {
@@ -1012,18 +1216,6 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
         group->ShownSpaceChanged(shown);
       }
     }
-  } else if (ClairWindowGroup* earlier = RestoreGroup().get();
-             earlier && earlier->shown_ && !regular.empty()) {
-    // A later profile's session restore: its browsers join the window the
-    // first arrangement made, hidden.
-    for (ClairBrowserWindow* other : regular) {
-      earlier->TakeIn(other, /*at_frame=*/true);
-    }
-    // refine-tab-close-and-launch D10: with restoring off, the window may
-    // have opened on a new tab page before the Space's tabs came back.
-    if (ClairBrowserWindow* shown = earlier->shown()) {
-      shown->ShowTabRestoredAfterLaunch();
-    }
   } else if (!regular.empty()) {
     // Off, as Arc by default: one window, at the frame of the one last
     // active, on the Space last shown, on its tab last active, or a new tab
@@ -1035,6 +1227,7 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     ClairWindowGroup* group = Of(lead);
     if (group) {
       RestoreGroup() = group->weak_factory_.GetWeakPtr();
+      arranged = group;
     }
     for (ClairBrowserWindow* other : regular) {
       if (group) {
@@ -1088,4 +1281,74 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
   }
   store->KeepWindows(ids);
   ScheduleKeptToday();
+
+  // A restore that brought nothing back, as of a profile whose tabs were all
+  // pins', still lets the window opened for a page take in the others'.
+  if (ClairWindowGroup* earlier = RestoreGroup().get();
+      !arranged && earlier && earlier->shown_ && !earlier->IsClosing()) {
+    arranged = earlier;
+  }
+  if (arranged) {
+    arranged->ReopenProfiles();
+  }
+}
+
+void ClairWindowGroup::ReopenProfiles() {
+  for (const std::string& profile_id :
+       clair::ClairSpaceStore::Get()->reopen_profiles()) {
+    if (ClairBrowserWindow* member = MemberFor(profile_id)) {
+      // Its session restore has run, the member's creation's or the
+      // launch's, or is running and takes it out when it finishes.
+      if (!SessionRestore::IsRestoring(member->browser()->GetProfile())) {
+        clair::ClairSpaceStore::Get()->TakeReopenProfile(profile_id);
+      }
+      continue;
+    }
+    // The member's creation restores the profile's session, whose browsers
+    // join the group (ArrangeRestoredWindows), and SessionRestored() takes
+    // the profile out of the list. A profile that can't be loaded, or whose
+    // member restored nothing, leaves it now.
+    EnsureMember(profile_id,
+                 base::BindOnce(
+                     [](std::string profile_id, ClairBrowserWindow* member) {
+                       if (!member || !SessionRestore::IsRestoring(
+                                          member->browser()->GetProfile())) {
+                         clair::ClairSpaceStore::Get()->TakeReopenProfile(
+                             profile_id);
+                       }
+                     },
+                     profile_id));
+  }
+}
+
+// --- Reopening (keep-today-tabs-on-last-window-close D5, D7) ---
+
+// static
+bool ClairWindowGroup::ReopenLastWindow(Profile* profile) {
+  if (!profile || profile->IsOffTheRecord() || profile->IsGuestSession() ||
+      !clair::IsNativeLayerRunning() || !RegularByActivation().empty()) {
+    return false;
+  }
+  // A window is on its way: the one session restore's arrangement shows. A
+  // second Cmd+N opens no second window.
+  if (!Restored().empty() || SessionRestore::IsRestoring(profile)) {
+    return true;
+  }
+  if (!CanCreateBrowser(*profile)) {
+    return false;
+  }
+  // Outside AppController's new-window flag, so Chromium's own rule decides:
+  // with no tracked browser of the profile, its session, which holds what
+  // the last window kept, is restored, browser-less, as a launch's; or one
+  // window opens on a new tab page when nothing comes back.
+  SessionService* service =
+      SessionServiceFactory::GetForProfileForSessionRestore(profile);
+  return service &&
+         service->RestoreIfNecessary(StartupTabs(), /*restore_apps=*/false);
+}
+
+// static
+bool ClairWindowGroup::CanReopenLastWindow() {
+  return clair::IsNativeLayerRunning() && RegularByActivation().empty() &&
+         !clair::ClairSpaceStore::Get()->reopen_profiles().empty();
 }

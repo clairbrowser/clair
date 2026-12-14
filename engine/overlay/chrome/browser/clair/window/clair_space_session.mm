@@ -5,6 +5,7 @@
 #include "chrome/browser/clair/window/clair_space_session.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 
 #include "base/strings/string_number_conversions.h"
@@ -13,6 +14,8 @@
 #include "base/uuid.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
+#include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/sessions/core/session_types.h"
 #include "components/tabs/public/tab_interface.h"
@@ -111,6 +114,13 @@ bool IsOnNewTabPage(const sessions::SessionTab& tab) {
   return IsNewTabPageURL(tab.navigations[index].virtual_url());
 }
 
+// keep-today-tabs-on-last-window-close D4: whether the tab is a pin's or
+// favorite's that the last window's close unloaded.
+bool IsUnloaded(const sessions::SessionTab& tab) {
+  auto unload = tab.extra_data.find(kUnloadSessionKey);
+  return unload != tab.extra_data.end() && unload->second == "1";
+}
+
 // Whether the tab is a favorite's, by the pin its session holds.
 bool IsFavoritesTab(const sessions::SessionTab& tab) {
   auto pin = tab.extra_data.find(kPinSessionKey);
@@ -129,7 +139,7 @@ bool IsNewTabPageURL(const GURL& url) {
           url.host() == chrome::kChromeUINewTabPageHost);
 }
 
-void DropNewTabPages(
+void DropTabsNotRestored(
     std::vector<std::unique_ptr<sessions::SessionWindow>>* windows) {
   if (!windows) {
     return;
@@ -143,7 +153,8 @@ void DropNewTabPages(
     int new_selected = 0;
     bool selected_dropped = false;
     for (size_t i = 0; i < window->tabs.size(); ++i) {
-      const bool drop = IsOnNewTabPage(*window->tabs[i]);
+      const bool drop =
+          IsOnNewTabPage(*window->tabs[i]) || IsUnloaded(*window->tabs[i]);
       if (static_cast<int>(i) == selected) {
         if (drop) {
           selected_dropped = true;
@@ -178,10 +189,37 @@ void DropNewTabPages(
     }
     window->tabs = std::move(kept);
     window->selected_tab_index = window->tabs.empty() ? -1 : new_selected;
+    // Chromium restores a split only with both its tabs (D4): a tab left
+    // alone of one comes back as a Today tab, without the split's name.
+    std::map<split_tabs::SplitTabId, int> panes;
+    for (const std::unique_ptr<sessions::SessionTab>& tab : window->tabs) {
+      if (tab->split_id) {
+        ++panes[*tab->split_id];
+      }
+    }
+    for (std::unique_ptr<sessions::SessionTab>& tab : window->tabs) {
+      if (tab->split_id && panes[*tab->split_id] < 2) {
+        tab->extra_data.erase(kSplitNameSessionKey);
+      }
+    }
   }
   std::erase_if(*windows, [](const std::unique_ptr<sessions::SessionWindow>& w) {
     return w->type == sessions::SessionWindow::TYPE_NORMAL && w->tabs.empty();
   });
+}
+
+bool RestoresBesideBrowser(const BrowserWindowInterface* browser) {
+  return browser && ClairBrowserWindow::FromBrowser(browser);
+}
+
+void AddReopenExtraData(const BrowserWindowInterface* browser,
+                        std::map<std::string, std::string>* extra_data) {
+  ClairBrowserWindow* window =
+      browser ? ClairBrowserWindow::FromBrowser(browser) : nullptr;
+  ClairWindowGroup* group = window ? ClairWindowGroup::Of(window) : nullptr;
+  if (extra_data && group && group->IsLastWindowCloseCommitted()) {
+    (*extra_data)[kReopenWindowKey] = "1";
+  }
 }
 
 }  // namespace clair

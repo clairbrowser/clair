@@ -79,6 +79,7 @@ void ClairSpaceStore::RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(kSpacesPref);
   registry->RegisterStringPref(kLastSpacePref, std::string());
   registry->RegisterDictionaryPref(kWindowsPref);
+  registry->RegisterListPref(kReopenProfilesPref);
 }
 
 // static
@@ -336,6 +337,47 @@ void ClairSpaceStore::KeepWindows(const std::set<std::string>& groups) {
     }
   }
   prefs_->SetDict(kWindowsPref, std::move(windows));
+}
+
+std::vector<std::string> ClairSpaceStore::reopen_profiles() const {
+  // Saved by the profiles' own IDs (add-tab-folders D13); a profile this Mac
+  // no longer has is left out.
+  std::vector<std::string> profiles;
+  ClairProfiles* known = ClairProfiles::Get();
+  for (const base::Value& stored : prefs_->GetList(kReopenProfilesPref)) {
+    if (!stored.is_string()) {
+      continue;
+    }
+    std::string directory = known->DirectoryOf(stored.GetString());
+    if (!directory.empty() && !std::ranges::contains(profiles, directory)) {
+      profiles.push_back(std::move(directory));
+    }
+  }
+  return profiles;
+}
+
+void ClairSpaceStore::SetReopenProfiles(
+    const std::vector<std::string>& profiles) {
+  base::ListValue stored;
+  ClairProfiles* known = ClairProfiles::Get();
+  for (const std::string& profile : profiles) {
+    std::string id = known->StoredIDOf(profile);
+    if (!id.empty() && !std::ranges::contains(stored, base::Value(id))) {
+      stored.Append(std::move(id));
+    }
+  }
+  if (prefs_->GetList(kReopenProfilesPref) != stored) {
+    prefs_->SetList(kReopenProfilesPref, std::move(stored));
+  }
+}
+
+bool ClairSpaceStore::TakeReopenProfile(std::string_view profile) {
+  std::vector<std::string> profiles = reopen_profiles();
+  if (std::erase(profiles, std::string(profile)) == 0) {
+    return false;
+  }
+  SetReopenProfiles(profiles);
+  return true;
 }
 
 std::string ClairSpaceStore::last_space() const {
