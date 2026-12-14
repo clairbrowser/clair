@@ -800,8 +800,10 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
         tag->last_used.ToDeltaSinceWindowsEpoch().InMicroseconds());
   }
   // keep-today-tabs-on-last-window-close D3: a pin's or favorite's tab the
-  // last window's close unloads keeps its mark through a rebuild.
-  if (!pin.empty() && tab) {
+  // last window's close unloads keeps its mark through a rebuild. Only a
+  // tab bound to its pin now: one that kept a removed pin's ID for Restore
+  // Last Closed Tab is a Today tab.
+  if (tab && !lists->PinOf(tab).empty()) {
     ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
     ClairWindowGroup* group = holder ? ClairWindowGroup::Of(holder) : nullptr;
     if (group && group->IsLastWindowCloseCommitted()) {
@@ -2184,7 +2186,9 @@ void ClairSpaceTabs::WriteUnloadTags(ClairBrowserWindow* window, bool unload) {
   TabStripModel* strip = window->browser()->tab_strip_model();
   for (int i = 0; i < strip->count(); ++i) {
     tabs::TabInterface* tab = strip->GetTabAtIndex(i);
-    if (!tab || SessionPinOf(tab).empty()) {
+    // Bound to a pin or favorite now; a removed pin's ID kept for Restore
+    // Last Closed Tab doesn't count.
+    if (!tab || PinOf(tab).empty()) {
       continue;
     }
     const SessionID tab_id =
@@ -2206,7 +2210,7 @@ bool ClairSpaceTabs::HoldsTabsToKeep(ClairBrowserWindow* window) const {
     content::WebContents* contents = tab ? tab->GetContents() : nullptr;
     if (contents && !IsPlaceholder(contents) && !clair::IsPeekTab(contents) &&
         !clair::IsNewTabPageURL(contents->GetVisibleURL()) &&
-        SessionPinOf(tab).empty()) {
+        PinOf(tab).empty()) {
       return true;
     }
   }

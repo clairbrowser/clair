@@ -263,12 +263,12 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
 
   // --- The last window's close (keep-today-tabs-on-last-window-close D3) ---
   // Records in the session, on each tab of `window` bound to a pin or
-  // favorite, whether the last window's close unloads it: "1" once the close
+  // favorite now (PinOf, not a removed pin's ID SessionPinOf keeps), whether the last window's close unloads it: "1" once the close
   // is committed, "0" when it is taken back.
   void WriteUnloadTags(ClairBrowserWindow* window, bool unload);
   // Whether `window` holds a tab that comes back after the last window's
-  // close: one that isn't a new tab page, a Peek, a placeholder or a pin's
-  // or favorite's.
+  // close: one that isn't a new tab page, a Peek, a placeholder or bound to
+  // a pin or favorite.
   bool HoldsTabsToKeep(ClairBrowserWindow* window) const;
 
   // TabStripModelObserver:

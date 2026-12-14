@@ -198,8 +198,11 @@ class ClairWindowGroup {
   void AskNext();
   // A member's pages answered; `generation` names the close that asked.
   void MemberAnswered(int generation, bool proceed);
-  // D3: every page agreed: the close is marked and the members close.
+  // D3: every page agreed: the members close, each marked as it does.
   void CommitClose();
+  // D3: `member` is about to close as part of the committed close: its pins'
+  // tabs are tagged to unload, and its profile listed when it keeps tabs.
+  void MarkClosingMember(ClairBrowserWindow* member);
   // The close stopped: the marks are taken back, the members that agreed
   // ask again next time, and the Space shown is the one last shown (D1).
   void CancelClose();
@@ -227,6 +230,11 @@ class ClairWindowGroup {
   bool committed_ = false;
   std::vector<base::WeakPtr<ClairBrowserWindow>> to_ask_;
   base::WeakPtr<ClairBrowserWindow> asked_;
+  // The members whose pages this close asked.
+  std::vector<base::WeakPtr<ClairBrowserWindow>> agreed_;
+  // D3: clair.reopen_profiles as the commit found it, put back if the close
+  // stops after it.
+  std::vector<std::string> reopen_before_commit_;
   // Each close the group starts, or stops, has its own number, so a late
   // answer to an earlier one is ignored.
   int close_generation_ = 0;

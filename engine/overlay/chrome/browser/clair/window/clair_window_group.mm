@@ -226,6 +226,11 @@ ClairWindowGroup* ClairWindowGroup::Of(const ClairBrowserWindow* window) {
 void ClairWindowGroup::Add(ClairBrowserWindow* window) {
   members_.push_back(window);
   Membership()[window] = this;
+  // keep-today-tabs-on-last-window-close D2: a member that joins while the
+  // close asks, as a restore's browser, is asked before the commit.
+  if (asking_) {
+    to_ask_.push_back(window->GetWeakPtr());
+  }
   ScheduleKeptToday();
 }
 
@@ -440,7 +445,9 @@ void ClairWindowGroup::EnsureMember(
           [](base::WeakPtr<ClairWindowGroup> group, std::string profile_id,
              base::OnceCallback<void(ClairBrowserWindow*)> done,
              Profile* profile) {
-            if (!group || !profile || !group->shown_ ||
+            // keep-today-tabs-on-last-window-close D2: no member joins a
+            // group that is closing.
+            if (!group || !profile || !group->shown_ || group->IsClosing() ||
                 !CanCreateBrowser(*profile)) {
               std::move(done).Run(nullptr);
               return;
@@ -668,6 +675,8 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
       // page first, hidden members first, so staying keeps every tab.
       asking_ = true;
       to_ask_.clear();
+      asked_ = nullptr;
+      agreed_.clear();
       for (ClairBrowserWindow* member : members_) {
         if (member != shown_) {
           to_ask_.push_back(member->GetWeakPtr());
@@ -722,7 +731,8 @@ void ClairWindowGroup::CloseCancelled(ClairBrowserWindow* member) {
 }
 
 void ClairWindowGroup::AskNext() {
-  if (!closing_ || !asking_) {
+  // Not while a member's pages are being asked: its answer goes on.
+  if (!closing_ || !asking_ || asked_) {
     return;
   }
   while (!to_ask_.empty()) {
@@ -737,6 +747,7 @@ void ClairWindowGroup::AskNext() {
       ShowMember(next.get());
     }
     asked_ = next;
+    agreed_.push_back(next);
     // Chromium's two steps for a quit: the pages are asked, and the member
     // waits at kBeforeUnloadConfirmed without unloading any until its
     // Close() (UnloadController::HandleBeforeClose()) or a reset.
@@ -749,8 +760,8 @@ void ClairWindowGroup::AskNext() {
       // Its answer goes on, or stops the close.
       return;
     }
+    asked_ = nullptr;
   }
-  asked_ = nullptr;
   CommitClose();
 }
 
@@ -777,21 +788,30 @@ void ClairWindowGroup::MemberAnswered(int generation, bool proceed) {
 void ClairWindowGroup::CommitClose() {
   asking_ = false;
   committed_ = true;
-  // D3: before any member's close reaches SessionService::WindowClosing,
+  // D3: the profiles an earlier reopen hasn't brought back yet, as one whose
+  // member was still loading, stay listed; CloseNext() adds each member's.
+  clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+  reopen_before_commit_ = store->reopen_profiles();
+  CloseNext();
+}
+
+void ClairWindowGroup::MarkClosingMember(ClairBrowserWindow* member) {
+  ClairSpaceTabs* lists = member->space_tabs();
+  if (!lists) {
+    return;
+  }
+  // D3: before the member's close reaches SessionService::WindowClosing,
   // which keeps its tabs as the session has them for the next window.
-  std::vector<std::string> reopen;
-  for (ClairBrowserWindow* member : members()) {
-    ClairSpaceTabs* lists = member->space_tabs();
-    if (!lists || member->browser()->IsDeleteScheduled()) {
-      continue;
-    }
-    lists->WriteUnloadTags(member, /*unload=*/true);
-    if (lists->HoldsTabsToKeep(member)) {
-      reopen.push_back(ProfileIDOf(member));
+  lists->WriteUnloadTags(member, /*unload=*/true);
+  if (lists->HoldsTabsToKeep(member)) {
+    clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+    std::vector<std::string> reopen = store->reopen_profiles();
+    const std::string profile = ProfileIDOf(member);
+    if (!std::ranges::contains(reopen, profile)) {
+      reopen.push_back(profile);
+      store->SetReopenProfiles(reopen);
     }
   }
-  clair::ClairSpaceStore::Get()->SetReopenProfiles(reopen);
-  CloseNext();
 }
 
 void ClairWindowGroup::CancelClose() {
@@ -807,17 +827,19 @@ void ClairWindowGroup::CancelClose() {
   to_ask_.clear();
   asked_ = nullptr;
   const int generation = ++close_generation_;
+  agreed_.clear();
   if (was_committed) {
-    // D3: the members still open keep their pins' tabs, and no profile's
-    // tabs wait for a reopen; a member that already closed comes back when
-    // the group next needs it.
+    // D3: the members still open keep their pins' tabs, and the profiles
+    // waiting for a reopen are those that waited before the commit; a member
+    // that already closed comes back when the group next needs it.
     for (ClairBrowserWindow* member : members()) {
       if (member->space_tabs() && !member->browser()->IsDeleteScheduled()) {
         member->space_tabs()->WriteUnloadTags(member, /*unload=*/false);
       }
     }
-    clair::ClairSpaceStore::Get()->SetReopenProfiles({});
+    clair::ClairSpaceStore::Get()->SetReopenProfiles(reopen_before_commit_);
   }
+  reopen_before_commit_.clear();
   // D2: the members whose pages agreed stop waiting to close, once the one
   // that refused has heard its answer; their answers to this close are
   // ignored by its number. A close started meanwhile keeps its own.
@@ -873,9 +895,15 @@ void ClairWindowGroup::CloseNext() {
     return;
   }
   // A page that asks before leaving asks where the user can see it. Once
-  // the last window's close is committed, every page has answered.
-  if (!committed_ && next != shown_ && next->NeedsBeforeUnload()) {
+  // the last window's close is committed, the members asked have answered;
+  // one that joined since asks as it closes.
+  const bool agreed = committed_ && std::ranges::any_of(
+      agreed_, [next](const auto& weak) { return weak.get() == next; });
+  if (!agreed && next != shown_ && next->NeedsBeforeUnload()) {
     ShowMember(next);
+  }
+  if (committed_) {
+    MarkClosingMember(next);
   }
   next->Close();
 }
@@ -1308,16 +1336,22 @@ void ClairWindowGroup::ReopenProfiles() {
     // join the group (ArrangeRestoredWindows), and SessionRestored() takes
     // the profile out of the list. A profile that can't be loaded, or whose
     // member restored nothing, leaves it now.
+    // A group that closes meanwhile refuses the member, and the profile
+    // stays listed for the next reopen.
     EnsureMember(profile_id,
                  base::BindOnce(
-                     [](std::string profile_id, ClairBrowserWindow* member) {
+                     [](base::WeakPtr<ClairWindowGroup> group,
+                        std::string profile_id, ClairBrowserWindow* member) {
+                       if (!group || group->IsClosing()) {
+                         return;
+                       }
                        if (!member || !SessionRestore::IsRestoring(
                                           member->browser()->GetProfile())) {
                          clair::ClairSpaceStore::Get()->TakeReopenProfile(
                              profile_id);
                        }
                      },
-                     profile_id));
+                     weak_factory_.GetWeakPtr(), profile_id));
   }
 }
 

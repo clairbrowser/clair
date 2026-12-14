@@ -337,7 +337,9 @@ final class SpacesTests: NativeWindowTestCase {
     // Let session restore write the tabs.
     try await Task.sleep(for: .seconds(3))
 
-    var shown: Set<String> = []
+    // The Space shown before the close: a close faster than the first poll
+    // samples none.
+    var shown: Set<String> = ["Work"]
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closed = await Harness.wait(for: 30) {
       let name = browser.spaceName

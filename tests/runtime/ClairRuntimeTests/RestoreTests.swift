@@ -875,7 +875,7 @@ final class RestoreTests: NativeWindowTestCase {
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     let oldBack = await browser.waitForTarget("?old", seconds: 30)
     XCTAssertTrue(oldBack, "The second Cmd+Shift+T didn't bring back Counter old")
-    let both = await browser.waitForTabs { Set($0) == ["Counter docs", "Counter old"] }
+    let both = await browser.waitForTabs { $0.sorted() == ["Counter docs", "Counter old"] }
     XCTAssertTrue(both, "Home doesn't list each tab once: \(browser.tabTitles)")
     XCTAssertEqual(browser.tabTitles.filter { $0 == "Counter docs" }.count, 1, "Counter docs is listed twice")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Cmd+Shift+T opened a second window")
@@ -885,7 +885,7 @@ final class RestoreTests: NativeWindowTestCase {
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     let one = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
     XCTAssertTrue(one, "Cmd+Shift+T alone didn't reopen the window")
-    let reopened = await browser.waitForTabs(30) { Set($0) == ["Counter docs", "Counter old"] }
+    let reopened = await browser.waitForTabs(30) { $0.sorted() == ["Counter docs", "Counter old"] }
     XCTAssertTrue(reopened, "The reopened window doesn't list its tabs once: \(browser.tabTitles)")
   }
 
