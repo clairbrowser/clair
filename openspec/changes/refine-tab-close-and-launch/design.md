@@ -105,7 +105,7 @@ clair::WillCloseContents(browser_, contents);
 
 `clair::WillCloseContents` (`clair_window_hooks`) finds the tab's `ClairBrowserWindow` and calls `PrepareClose(tab, nullptr)`, the part of `CloseTab` that runs before the tab goes, moved into one function both use.
 
-Its guards. It does nothing unless: the window is native and its profile regular; the tab is in this strip; `!strip->closing_all()`; `!choosing_next_`; the tab is neither a Peek nor a placeholder; and `IsActiveRow(tab)`.
+Its guards. It does nothing unless: the window is native and its profile regular; the window isn't a member its group has ordered out, which shows no tab and closes as Chromium's own window does once its last tab goes (*found while implementing*: a full-screen window under another profile's cover); the tab is in this strip; `!strip->closing_all()`; `!choosing_next_`; the tab is neither a Peek nor a placeholder; and `IsActiveRow(tab)`.
 
 What `PrepareClose` does, in `CloseTab`'s order:
 

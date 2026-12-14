@@ -308,7 +308,7 @@ final class UpdateMenuTests: RuntimeTestCase {
     // would hold the relaunch, since nothing here answers one. The second
     // window closes first: it may cover the first one's pill, so the pointer
     // would land on the window in front.
-    try await second.send("Page.close")
+    try await browser.closeWindow(showing: second)
     let one = await Harness.wait(for: 30) { windows.count == 1 }
     try require(one, "The second window didn't close")
     makeKey(windows.firstMatch, of: browser.ui)

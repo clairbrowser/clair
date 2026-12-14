@@ -113,11 +113,18 @@ final class PeekTests: NativeWindowTestCase {
   /// which a tab's close by its page leaves alone (refine-tab-close-and-launch
   /// D7).
   func testAPeekThatClosesItself() async throws {
-    let (browser, links, other) = try await startWithLinks()
+    let browser = try await startBrowser()
+    let other = try await browser.open(url("index.html?other"))
+    let links = try await browser.open(url("peek-close.html"))
     defer {
       links.close()
       other.close()
     }
+    browser.ui.activate()
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    let title = "Clair Peek close links"
+    let active = await browser.waitForActiveRow(title)
+    try require(active, "The page of links isn't active: \(browser.activeRow ?? "none")")
     let rows = browser.tabTitles
     let space = browser.spaceName
     try await openPeek("closes", in: links, browser: browser, suffix: "?peek")
@@ -130,7 +137,7 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "The Peek's page didn't close")
     let parent = await Harness.wait(for: 15) { try await browser.visibility(of: links) == "visible" }
     XCTAssertTrue(parent, "The Peek's close didn't return to its tab")
-    XCTAssertEqual(browser.activeRow, Self.links, "The Peek's close showed another row")
+    XCTAssertEqual(browser.activeRow, title, "The Peek's close showed another row")
     XCTAssertEqual(browser.tabTitles, rows, "The Peek's close changed the rows")
     XCTAssertEqual(browser.spaceName, space, "The Peek's close left the Space")
     let newTabPages = try await browser.newTabPageCount()
@@ -401,9 +408,9 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertTrue(window, "Shift+click with the setting off didn't open a window")
     XCTAssertFalse(browser.peek.exists, "Shift+click with the setting off opened a Peek")
     if let opened = try await browser.target(endingWith: "?window") {
-      let session = try await browser.browserSession()
-      _ = try? await session.send("Target.closeTarget", ["targetId": opened.id])
-      session.close()
+      let page = try await browser.session(onTarget: opened.id)
+      defer { page.close() }
+      try await browser.closeWindow(showing: page)
     }
     toggle.click()
     XCTAssertEqual(Self.isOn(toggle), true, "The Peek toggle didn't turn back on")

@@ -232,8 +232,10 @@ bool ContentsMouseEvent(content::WebContents* source, bool exited) {
 void WillCloseContents(BrowserWindowInterface* browser,
                        content::WebContents* contents) {
   ClairBrowserWindow* window = ClairBrowserWindow::FromBrowser(browser);
+  // A member its group has ordered out shows no tab, and closes as
+  // Chromium's own window does once its last tab goes (add-profiles D5).
   if (!window || !contents || !window->space_tabs() ||
-      !window->space_tabs()->is_regular() ||
+      !window->space_tabs()->is_regular() || window->IsHiddenMember() ||
       ClairSpaceTabs::IsPlaceholder(contents)) {
     return;
   }

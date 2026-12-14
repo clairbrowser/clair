@@ -172,6 +172,42 @@ extension Browser {
     return session
   }
 
+  /// Closes the native window that shows `tab` with its close button, as the
+  /// user does: a page or DevTools closing the window's last tab leaves the
+  /// window open on another tab (refine-tab-close-and-launch D7). The window
+  /// first moves, over DevTools, to where no other window starts, so its
+  /// frame tells it apart.
+  func closeWindow(showing tab: DevToolsSession) async throws {
+    let lefts = ui.nativeWindowQuery.allElementsBoundByIndex.map(\.frame.minX)
+    let left = [300, 20, 500, 150].first { candidate in
+      !lefts.contains { abs($0 - CGFloat(candidate)) < 50 }
+    } ?? 300
+    let session = try await browserSession()
+    defer { session.close() }
+    let id = try await tab.targetID(in: self) ?? ""
+    let window = try await session.send("Browser.getWindowForTarget", ["targetId": id])
+    try await session.send(
+      "Browser.setWindowBounds",
+      [
+        "windowId": window["windowId"] as? Int ?? 0,
+        "bounds": ["left": left, "top": 40, "width": 600, "height": 560],
+      ])
+    var target: XCUIElement?
+    let moved = await Harness.wait(for: 15) {
+      target = self.ui.nativeWindowQuery.allElementsBoundByIndex.first {
+        abs($0.frame.minX - CGFloat(left)) <= 2
+      }
+      return target != nil
+    }
+    try require(moved, "The window showing the tab didn't move to \(left)")
+    let count = ui.nativeWindowQuery.count
+    let close = try XCTUnwrap(target).buttons[XCUIIdentifierCloseWindow]
+    try require(close.waitForExistence(timeout: 5), "The window has no close button")
+    close.click()
+    let closed = await Harness.wait(for: 15) { self.ui.nativeWindowQuery.count == count - 1 }
+    try require(closed, "The window's close button didn't close it")
+  }
+
   /// A point in the card, as a fraction of its size.
   func cardPoint(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
     card.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
