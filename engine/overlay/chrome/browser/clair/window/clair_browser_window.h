@@ -765,6 +765,10 @@ class ClairBrowserWindow : public BrowserWindow {
   // holds, or null.
   tabs::TabInterface* LatestFavorite(
       base::FunctionRef<bool(tabs::TabInterface*)> usable) const;
+  // Closes `page`, a clean new tab page a launch left, once another tab shows
+  // in its place, as no page the user opened (refine-tab-close-and-launch
+  // D5). Does nothing while it's the active tab.
+  void CloseLaunchPage(tabs::TabInterface* page);
   // Shows `target`, a tab TabToShowIn() picked.
   void ShowTabOfSpace(tabs::TabInterface* target);
   // share-tabs-across-windows D3: shows `row` as Clair's choice of the next

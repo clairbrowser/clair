@@ -2125,11 +2125,33 @@ void ClairBrowserWindow::ShowRestoredSpace(const std::string& space) {
     return;
   }
   SetShownSpace(space);
+  // A clean new tab page the window shows, as Chromium's own at launch, goes
+  // once a tab shows in its place, or stays as the Space's page.
+  tabs::TabInterface* launch_page =
+      active && IsCleanNewTabPage(active) ? active : nullptr;
   if (tabs::TabInterface* target = TabToShowAtLaunch(space)) {
     ShowTabOfSpace(target);
+    CloseLaunchPage(launch_page);
+    return;
+  }
+  if (launch_page && space_tabs_->IntendedSpaceOf(launch_page) == space) {
+    [clair_window_ showCommandBarWithMode:ClairCommandBarModeCurrentTab];
     return;
   }
   OpenNewTabPage(/*show_command_bar=*/true);
+}
+
+void ClairBrowserWindow::CloseLaunchPage(tabs::TabInterface* page) {
+  TabStripModel* strip = browser_->tab_strip_model();
+  const int index =
+      page ? strip->GetIndexOfTab(page) : TabStripModel::kNoTab;
+  if (index == TabStripModel::kNoTab || strip->GetActiveTab() == page) {
+    return;
+  }
+  // As no page the user opened: not kept for Restore Last Closed Tab, and
+  // remembered as no tab come from.
+  base::AutoReset<bool> choosing(&choosing_next_, true);
+  strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
 }
 
 void ClairBrowserWindow::ShowSpaceOnNewTab(const std::string& space,
@@ -2168,8 +2190,7 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // a window on a new tab page (SessionRestoreImpl::FinishedTabCreation),
   // which joined the Space the window shows. Restored tabs are never on one
   // (clair::DropNewTabPages), so that page is the launch's.
-  TabStripModel* strip = browser_->tab_strip_model();
-  tabs::TabInterface* active = strip->GetActiveTab();
+  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
   // refine-tab-close-and-launch D5: a tab that came back, or an open
   // favorite, shows before a new tab page: the one last active in the Space,
   // as switching to it would.
@@ -2182,15 +2203,7 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
                                                                    : nullptr;
       SetShownSpace(space);
       ShowTabOfSpace(target);
-      // The launch's new tab page goes, as no page the user opened: not kept
-      // for Restore Last Closed Tab, and remembered as no tab come from.
-      const int index = launch_page ? strip->GetIndexOfTab(launch_page)
-                                    : TabStripModel::kNoTab;
-      if (index != TabStripModel::kNoTab &&
-          strip->GetActiveTab() != launch_page) {
-        base::AutoReset<bool> choosing(&choosing_next_, true);
-        strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
-      }
+      CloseLaunchPage(launch_page);
       return false;
     }
   }
