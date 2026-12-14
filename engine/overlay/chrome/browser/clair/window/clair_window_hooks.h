@@ -130,6 +130,15 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
                    bool user_gesture,
                    content::WebContents** result);
 
+// unload_controller.cc, from engine/patches/clair/page-close-next-tab.patch:
+// `contents`, a tab of `browser`, is about to close because its page or an
+// extension closed it (window.close(), chrome.tabs.remove). When a native
+// window shows it, the window first shows the tab a close by the user would,
+// in the same Space, or opens a new tab page there, so Chromium picks none
+// by strip order (refine-tab-close-and-launch D7). Does nothing otherwise.
+void WillCloseContents(BrowserWindowInterface* browser,
+                       content::WebContents* contents);
+
 // download_ui_controller.cc: hands a new download to the sidebar of the
 // native window it belongs to (D7). False when it belongs to none, and
 // Chromium shows its own download UI.

@@ -106,9 +106,6 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // and the group the session holds for it.
   std::string window;
   std::string written_window;
-  // add-profiles D6: the window selected this restored tab in place of a new
-  // tab page it dropped.
-  bool new_tab_was_selected = false;
   // add-pinned-tabs-and-favorites D2, D3: the pin the tab is bound to, is to
   // be bound to as it joins a strip, or was bound to before Remove Pin, so
   // that Restore Last Closed Tab binds it again. Bound or not is
@@ -751,25 +748,6 @@ void ClairSpaceTabs::SetPendingPin(content::WebContents* contents,
   if (record && !record->container.is_favorites()) {
     tag->space = record->container.space;
   }
-}
-
-// static
-void ClairSpaceTabs::SetRestoredNewTabWasSelected(
-    content::WebContents* contents) {
-  if (contents) {
-    EnsureTag(contents)->new_tab_was_selected = true;
-  }
-}
-
-// static
-bool ClairSpaceTabs::TakeRestoredNewTabWasSelected(
-    content::WebContents* contents) {
-  SpaceTag* tag = GetTag(contents);
-  if (!tag || !tag->new_tab_was_selected) {
-    return false;
-  }
-  tag->new_tab_was_selected = false;
-  return true;
 }
 
 // static

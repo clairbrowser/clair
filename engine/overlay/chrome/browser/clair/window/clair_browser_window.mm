@@ -1330,15 +1330,18 @@ void ClairBrowserWindow::ChooseRow(tabs::TabInterface* row,
   ActivateRow(row, std::move(options));
 }
 
-bool ClairBrowserWindow::ShowNextRow(tabs::TabInterface* row,
-                                     base::OnceClosure* then) {
+tabs::TabInterface* ClairBrowserWindow::NextAfterClose(
+    tabs::TabInterface* row) const {
+  if (!row) {
+    return nullptr;
+  }
   const std::vector<tabs::TabInterface*> rows = Rows();
   auto it = std::ranges::find(rows, row);
   // add-pinned-tabs-and-favorites D4: a favorite's tab is no row, but its
   // close shows the tab it was selected from, or else the first row.
   const bool favorite = space_tabs_ && space_tabs_->IsFavoriteTab(row);
   if (it == rows.end() && !favorite) {
-    return false;
+    return nullptr;
   }
   // share-tabs-across-windows D3: from every row, a row another window shows
   // included; it's taken from there. A close another window started takes
@@ -1347,39 +1350,79 @@ bool ClairBrowserWindow::ShowNextRow(tabs::TabInterface* row,
   auto usable = [&](tabs::TabInterface* candidate) {
     return candidate != row && (!avoid_shown || !IsShownElsewhere(candidate));
   };
-  tabs::TabInterface* next = nullptr;
-  tabs::TabInterface* came_from = came_from_.Get();
   // A favorite counts as the tab the user came from, though it's no row.
+  tabs::TabInterface* came_from = came_from_.Get();
   const bool came_from_listed =
       came_from && (std::ranges::find(rows, came_from) != rows.end() ||
                     (space_tabs_ && space_tabs_->IsFavoriteTab(came_from)));
   if (came_from_listed && usable(came_from)) {
-    next = came_from;
-  } else if (favorite) {
+    return came_from;
+  }
+  if (favorite) {
     for (tabs::TabInterface* candidate : rows) {
       if (usable(candidate)) {
-        next = candidate;
-        break;
+        return candidate;
       }
     }
   } else {
-    for (auto above = it; !next && above != rows.begin();) {
+    for (auto above = it; above != rows.begin();) {
       --above;
       if (usable(*above)) {
-        next = *above;
+        return *above;
       }
     }
-    for (auto below = it + 1; !next && below != rows.end(); ++below) {
+    for (auto below = it + 1; below != rows.end(); ++below) {
       if (usable(*below)) {
-        next = *below;
+        return *below;
       }
     }
   }
+  // refine-tab-close-and-launch D1: with no row, an open favorite, before a
+  // new tab page. A pinned tab whose page isn't open is no row, and opens
+  // nothing.
+  return LatestFavorite(usable);
+}
+
+tabs::TabInterface* ClairBrowserWindow::LatestFavorite(
+    base::FunctionRef<bool(tabs::TabInterface*)> usable) const {
+  if (!space_tabs_) {
+    return nullptr;
+  }
+  tabs::TabInterface* latest = nullptr;
+  for (tabs::TabInterface* favorite : space_tabs_->FavoriteTabs()) {
+    // A favorited split's row is its leading pane's.
+    if (RowOf(favorite) != favorite || !usable(favorite)) {
+      continue;
+    }
+    if (!latest || ClairBrowserWindow::LastActiveTime(favorite) >
+                       ClairBrowserWindow::LastActiveTime(latest)) {
+      latest = favorite;
+    }
+  }
+  return latest;
+}
+
+bool ClairBrowserWindow::ShowNextRow(tabs::TabInterface* row,
+                                     base::OnceClosure* then) {
+  tabs::TabInterface* next = NextAfterClose(row);
   if (!next) {
     return false;
   }
   ChooseRow(next, then);
   return true;
+}
+
+bool ClairBrowserWindow::IsCleanNewTabPage(tabs::TabInterface* tab) const {
+  if (!tab || !space_tabs_ || !space_tabs_->PinOf(tab).empty()) {
+    return false;
+  }
+  // The visible URL always: a new tab loading a typed URL shows that URL.
+  content::WebContents* contents = tab->GetContents();
+  const GURL& committed = contents->GetLastCommittedURL();
+  const content::NavigationController& controller = contents->GetController();
+  return clair::IsNewTabPageURL(contents->GetVisibleURL()) &&
+         (committed.is_empty() || clair::IsNewTabPageURL(committed)) &&
+         !controller.CanGoBack() && !controller.CanGoForward();
 }
 
 bool ClairBrowserWindow::IsEmptiedSpacePage(tabs::TabInterface* row) const {
@@ -1389,10 +1432,11 @@ bool ClairBrowserWindow::IsEmptiedSpacePage(tabs::TabInterface* row) const {
       ClairSplits::PartnerOf(row)) {
     return false;
   }
+  // refine-tab-close-and-launch D3: only a clean one, and only when the
+  // close would show nothing else, as an open favorite.
   const std::vector<tabs::TabInterface*> rows = Rows();
-  const GURL& url = row->GetContents()->GetVisibleURL();
-  return rows.size() == 1 && rows.front() == row &&
-         clair::IsNewTabPageURL(url);
+  return rows.size() == 1 && rows.front() == row && IsCleanNewTabPage(row) &&
+         !NextAfterClose(row);
 }
 
 bool ClairBrowserWindow::KeepEmptiedSpace(tabs::TabInterface* row) {
@@ -1424,6 +1468,19 @@ void ClairBrowserWindow::CloseTab(tabs::TabInterface* tab) {
     holder->CloseTab(tab);
     return;
   }
+  // The tab closes once the next one shows, which may wait for a page's copy
+  // in another window (share-tabs-across-windows D2): closing first would
+  // close a window holding no other tab.
+  base::OnceClosure close =
+      base::BindOnce(&ClairBrowserWindow::CloseTabNow,
+                     weak_factory_.GetWeakPtr(), tab->GetHandle());
+  if (PrepareClose(tab, &close) && close) {
+    std::move(close).Run();
+  }
+}
+
+bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
+                                      base::OnceClosure* then) {
   // add-split-view D12: a pane of the shown split closes alone, and the other
   // pane shows by itself in the split's place. A pane of a pinned or
   // favorited split takes its pin out of the split, as in Arc (D10), which
@@ -1451,42 +1508,42 @@ void ClairBrowserWindow::CloseTab(tabs::TabInterface* tab) {
       options.choosing = true;
       ActivateTab(partner, std::move(options));
     }
-    CloseTabNow(tab->GetHandle());
-    return;
+    return true;
   }
   // D4: Clair picks the next tab first; without one in the Space, a new tab
   // page takes its place (add-profiles D13).
-  if (IsActiveRow(tab)) {
-    // D13: the emptied Space's own new tab page closes the window, whatever
-    // the page answers about unloading.
-    if (IsEmptiedSpacePage(tab)) {
-      KeepEmptiedSpace(tab);
-      return;
-    }
-    if (tab->GetContents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
-      // Chromium asks the page before it closes the tab, and its leave-page
-      // confirmation makes the tab active again. The choice waits for the
-      // page's answer, in BeforeUnloadFired().
-      pending_close_ = tab->GetHandle();
-      pending_close_for_another_window_ = closing_for_another_window_;
-    } else {
-      // The tab closes once the next one shows, which may wait for a page's
-      // copy in another window (share-tabs-across-windows D2): closing first
-      // would close a window holding no other tab.
-      base::OnceClosure close =
-          base::BindOnce(&ClairBrowserWindow::CloseTabNow,
-                         weak_factory_.GetWeakPtr(), tab->GetHandle());
-      if (!ShowNextRow(tab, &close) && RowOf(tab) == tab &&
-          KeepEmptiedSpace(tab)) {
-        return;
-      }
-      if (close) {
-        std::move(close).Run();
-      }
-      return;
-    }
+  if (!IsActiveRow(tab)) {
+    return true;
   }
-  CloseTabNow(tab->GetHandle());
+  // refine-tab-close-and-launch D7: a page or an extension never closes the
+  // window by closing a tab.
+  const bool by_user = then != nullptr;
+  // D13: the emptied Space's own new tab page closes the window, whatever the
+  // page answers about unloading.
+  if (by_user && IsEmptiedSpacePage(tab)) {
+    KeepEmptiedSpace(tab);
+    return false;
+  }
+  if (tab->GetContents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
+    // Chromium asks the page before it closes the tab, and its leave-page
+    // confirmation makes the tab active again. The choice waits for the
+    // page's answer, in BeforeUnloadFired().
+    pending_close_ = tab->GetHandle();
+    pending_close_for_another_window_ = closing_for_another_window_;
+    return true;
+  }
+  if (ShowNextRow(tab, then) || RowOf(tab) != tab) {
+    return true;
+  }
+  if (by_user) {
+    return !KeepEmptiedSpace(tab);
+  }
+  // The window stays on its Space, as Arc keeps an empty Space; the page
+  // opens before Chromium closes the tab, which leaves it nothing to pick.
+  if (space_tabs_ && space_tabs_->is_regular()) {
+    OpenNewTabPage(/*show_command_bar=*/true);
+  }
+  return true;
 }
 
 void ClairBrowserWindow::CloseTabNow(tabs::TabHandle handle) {
@@ -1767,8 +1824,16 @@ void ClairBrowserWindow::CloseTabsNow(std::vector<tabs::TabHandle> handles) {
 }
 
 void ClairBrowserWindow::CloseTabsAutomatically(
-    const std::vector<tabs::TabHandle>& rows) {
+    const std::vector<tabs::TabHandle>& idle) {
   TabStripModel* strip = browser_->tab_strip_model();
+  // refine-tab-close-and-launch D8: idle rows are never the window's shown
+  // ones; as a guard, a row it shows stays, so no shown Space is emptied.
+  std::vector<tabs::TabHandle> rows;
+  for (const tabs::TabHandle& handle : idle) {
+    if (!IsActiveRow(handle.Get())) {
+      rows.push_back(handle);
+    }
+  }
   // A Peek ends with its tab and isn't kept for Restore Last Closed Tab, as
   // when its parent closes (add-peek).
   std::vector<tabs::TabHandle> peeks;
@@ -2044,24 +2109,26 @@ void ClairBrowserWindow::ShowRestoredSpace(const std::string& space) {
   if (ShowLaunchPage(space)) {
     return;
   }
-  // D6: a selected new tab page isn't restored; the tab selected in its
-  // place says so.
-  const bool new_tab_was_selected =
-      active &&
-      ClairSpaceTabs::TakeRestoredNewTabWasSelected(active->GetContents());
   // A favorite's tab belongs to no Space, and shows in any of its profile's
   // (add-pinned-tabs-and-favorites D2).
-  if (active && !new_tab_was_selected &&
+  if (active && !IsCleanNewTabPage(active) &&
       (space_tabs_->IntendedSpaceOf(active) == space ||
        space_tabs_->IsFavoriteTab(active))) {
     SetShownSpace(space);
     return;
   }
-  // D6: the selected tab didn't come back, as a new tab page: one opens.
+  // D6: the selected tab didn't come back, as a new tab page, or is of
+  // another Space: the Space's tab that did, or an open favorite, shows in
+  // its place; with neither, a new tab page opens
+  // (refine-tab-close-and-launch D5).
   if (!clair::ClairSpaceStore::Get()->Contains(space)) {
     return;
   }
   SetShownSpace(space);
+  if (tabs::TabInterface* target = TabToShowAtLaunch(space)) {
+    ShowTabOfSpace(target);
+    return;
+  }
   OpenNewTabPage(/*show_command_bar=*/true);
 }
 
@@ -2101,23 +2168,37 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // a window on a new tab page (SessionRestoreImpl::FinishedTabCreation),
   // which joined the Space the window shows. Restored tabs are never on one
   // (clair::DropNewTabPages), so that page is the launch's.
-  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
+  TabStripModel* strip = browser_->tab_strip_model();
+  tabs::TabInterface* active = strip->GetActiveTab();
+  // refine-tab-close-and-launch D5: a tab that came back, or an open
+  // favorite, shows before a new tab page: the one last active in the Space,
+  // as switching to it would.
+  if (space_tabs_ && space_tabs_->is_regular() &&
+      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
+          clair::ClairProfiles::IDOf(browser_->GetProfile())) {
+    if (tabs::TabInterface* target = TabToShowAtLaunch(space)) {
+      tabs::TabInterface* launch_page =
+          active && active != target && IsCleanNewTabPage(active) ? active
+                                                                   : nullptr;
+      SetShownSpace(space);
+      ShowTabOfSpace(target);
+      // The launch's new tab page goes, as no page the user opened: not kept
+      // for Restore Last Closed Tab, and remembered as no tab come from.
+      const int index = launch_page ? strip->GetIndexOfTab(launch_page)
+                                    : TabStripModel::kNoTab;
+      if (index != TabStripModel::kNoTab &&
+          strip->GetActiveTab() != launch_page) {
+        base::AutoReset<bool> choosing(&choosing_next_, true);
+        strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
+      }
+      return false;
+    }
+  }
   if (active && space_tabs_ && space_tabs_->is_regular() &&
       space_tabs_->SpaceOf(active) == space &&
       clair::IsNewTabPageURL(active->GetContents()->GetVisibleURL())) {
     SetShownSpace(space);
     return false;
-  }
-  // A Space with an open tab shows the one last active in it, as switching
-  // to it would.
-  if (space_tabs_ && space_tabs_->is_regular() &&
-      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
-          clair::ClairProfiles::IDOf(browser_->GetProfile())) {
-    if (tabs::TabInterface* target = TabToShowIn(space)) {
-      SetShownSpace(space);
-      ShowTabOfSpace(target);
-      return false;
-    }
   }
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
   return true;
@@ -2349,6 +2430,39 @@ tabs::TabInterface* ClairBrowserWindow::TabToShowIn(const std::string& space) {
     }
   }
   return target;
+}
+
+tabs::TabInterface* ClairBrowserWindow::TabToShowAtLaunch(
+    const std::string& space) {
+  if (!space_tabs_ || !space_tabs_->is_regular()) {
+    return nullptr;
+  }
+  // refine-tab-close-and-launch D4: TabToShowIn() keeps an emptied Space's
+  // new tab page for a switch to it; a launch looks past it.
+  if (tabs::TabInterface* target = TabToShowIn(space);
+      target && !IsCleanNewTabPage(target)) {
+    return target;
+  }
+  std::vector<tabs::TabInterface*> rows = space_tabs_->PinnedTabsIn(space);
+  for (tabs::TabInterface* tab : space_tabs_->TabsIn(space)) {
+    if (RowOf(tab) == tab) {
+      rows.push_back(tab);
+    }
+  }
+  tabs::TabInterface* target = nullptr;
+  for (tabs::TabInterface* row : rows) {
+    if (!IsCleanNewTabPage(row) && !IsShownElsewhere(row) &&
+        (!target || ClairBrowserWindow::LastActiveTime(row) >
+                        ClairBrowserWindow::LastActiveTime(target))) {
+      target = row;
+    }
+  }
+  if (target) {
+    return target;
+  }
+  return LatestFavorite([this](tabs::TabInterface* favorite) {
+    return !IsShownElsewhere(favorite);
+  });
 }
 
 void ClairBrowserWindow::ShowTabOfSpace(tabs::TabInterface* target) {

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Clair Test Tab Remover",
+  "version": "1.0",
+  "description": "Removes the active tab with chrome.tabs.remove, for Clair's runtime suite.",
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

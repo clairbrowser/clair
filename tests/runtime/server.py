@@ -7,6 +7,8 @@ their updates, plus a download that stays in progress until it's told to finish.
     GET /slow-download         sends a chunk at a time until /slow-download/finish
     GET /slow-download/finish  lets every slow download end
     GET /download/clair.txt    a small text file, as a download
+    GET /slow-page             a page that answers only after 20 seconds, so a
+                               test can act while a tab is still loading it
     GET /hits?<text>           how many requests so far had <text> in their path,
                                as plain text, so a test can tell a page loaded
 
@@ -46,6 +48,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_slow_download()
         elif self.path == "/download/clair.txt":
             self.send_text_download()
+        elif self.path == "/slow-page":
+            self.send_slow_page()
         else:
             super().do_GET()
 
@@ -73,6 +77,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def send_slow_page(self):
+        time.sleep(20)
+        body = b"<!doctype html><title>Clair slow page</title><p>Loaded late.</p>"
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            # The tab that asked closed meanwhile.
+            pass
 
     def send_slow_download(self):
         finished.clear()

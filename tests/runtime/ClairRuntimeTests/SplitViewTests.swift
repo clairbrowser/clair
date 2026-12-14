@@ -209,6 +209,43 @@ final class SplitViewTests: NativeWindowTestCase {
   /// A split from the menus: both pages visible, one row, focus by click,
   /// Move Right, "Cannot Add New Pane", Ctrl+Tab, Separate Tabs and Cmd+W
   /// on a pane.
+  /// A pane of the shown split whose page closes itself (window.close()):
+  /// the other pane shows by itself, in the same Space (spaces spec, "A pane
+  /// of the shown split").
+  func testAPaneThatClosesItself() async throws {
+    let browser = try await startBrowser()
+    let u = try await browser.open(url("counter.html?U"))
+    let t = try await browser.openAlone(url("close-self.html?T"))
+    defer {
+      u.close()
+      t.close()
+    }
+    browser.ui.activate()
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    let active = await browser.waitForActiveRow("Close T")
+    try require(active, "The page that closes itself isn't active: \(browser.activeRow ?? "none")")
+    let space = browser.spaceName
+    try browser.splitWithTab("Counter U", inMenuOf: try XCTUnwrap(browser.tabRow("Close T")))
+    let split = "Close T, Counter U"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Split with Tab made no split row: \(browser.splitRows)")
+    let others = browser.tabTitles
+
+    try await t.click("close")
+    let separated = await browser.waitForSplitRows { $0.isEmpty }
+    XCTAssertTrue(separated, "The split stayed: \(browser.splitRows)")
+    let alone = await browser.waitForActiveRow("Counter U")
+    XCTAssertTrue(alone, "The other pane isn't the active row: \(browser.activeRow ?? "none")")
+    let shown = try await browser.visibility(of: u)
+    XCTAssertEqual(shown, "visible", "The other pane's page isn't shown")
+    XCTAssertFalse(browser.element("clair.pane.1").exists, "The window still shows two panes")
+    XCTAssertEqual(browser.spaceName, space, "The pane's close left the Space")
+    let rows = browser.tabTitles
+    XCTAssertEqual(
+      rows.filter { $0 != "Counter U" }, others, "The pane's close changed the other rows: \(rows)")
+    XCTAssertEqual(rows.filter { $0 == "Counter U" }.count, 1, "The other pane has no row of its own: \(rows)")
+  }
+
   func testMakingAndRearrangingASplit() async throws {
     executionTimeAllowance = 300
     let (browser, links, counter) = try await startWithLinks()

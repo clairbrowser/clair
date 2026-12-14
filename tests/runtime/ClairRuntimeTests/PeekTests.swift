@@ -109,6 +109,35 @@ final class PeekTests: NativeWindowTestCase {
     try require(browser.peek.waitForExistence(timeout: 15), "Shift+clicking #\(id) shows no Peek")
   }
 
+  /// A Peek whose page closes itself (window.close()) returns to its tab,
+  /// which a tab's close by its page leaves alone (refine-tab-close-and-launch
+  /// D7).
+  func testAPeekThatClosesItself() async throws {
+    let (browser, links, other) = try await startWithLinks()
+    defer {
+      links.close()
+      other.close()
+    }
+    let rows = browser.tabTitles
+    let space = browser.spaceName
+    try await openPeek("closes", in: links, browser: browser, suffix: "?peek")
+    let peek = try await browser.session(endingWith: "?peek")
+    defer { peek.close() }
+    try await peek.click("close")
+    let gone = await Harness.wait(for: 15) { !browser.peek.exists }
+    XCTAssertTrue(gone, "The Peek that closed itself is still shown")
+    let closed = await browser.waitForTarget("?peek", open: false)
+    XCTAssertTrue(closed, "The Peek's page didn't close")
+    let parent = await Harness.wait(for: 15) { try await browser.visibility(of: links) == "visible" }
+    XCTAssertTrue(parent, "The Peek's close didn't return to its tab")
+    XCTAssertEqual(browser.activeRow, Self.links, "The Peek's close showed another row")
+    XCTAssertEqual(browser.tabTitles, rows, "The Peek's close changed the rows")
+    XCTAssertEqual(browser.spaceName, space, "The Peek's close left the Space")
+    let newTabPages = try await browser.newTabPageCount()
+    let before = rows.filter { $0 == "New Tab" }.count
+    XCTAssertEqual(newTabPages, before, "The Peek's close opened a new tab page")
+  }
+
   func testPeekOpensClosesAndExpands() async throws {
     let (browser, links, other) = try await startWithLinks()
     defer {
