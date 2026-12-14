@@ -1543,6 +1543,12 @@ NS_SWIFT_NAME(ClairWindow)
 // --- Commands ---
 // Opens the command bar.
 - (void)showCommandBarWithMode:(ClairCommandBarMode)mode NS_SWIFT_NAME(showCommandBar(mode:));
+// Whether the command bar is open and the user has typed, moved its selection
+// or deleted a suggestion in it. A tab restored after the launch takes the
+// place of the launch's new tab page only while this is NO; showing it closes
+// the command bar, as any change of the active tab does
+// (refine-tab-close-and-launch D10).
+@property(nonatomic, readonly) BOOL commandBarIsTouched;
 
 // --- Find ---
 // Shows the find field holding `text` (migrate-window-to-appkit design D14).

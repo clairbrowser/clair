@@ -15,6 +15,10 @@ With "When opening Clair, restore windows from previous session" (`settings-wind
 - **WHEN** the setting is off, and the user quits with the window showing "Travel", which has no open tab, while the favorite "Mail" is open, and relaunches
 - **THEN** one window opens, showing "Travel" on "Mail", with no new tab page and the command bar closed
 
+#### Scenario: Off, the last Space another profile's
+- **WHEN** the setting is off, and the user quits with the window showing "Work", a Space of a profile other than the one Clair starts with, on a tab "Docs", and relaunches
+- **THEN** one window opens, showing "Work" on "Docs", with no new tab page and the command bar closed, even when that profile's tabs come back after the window has shown; once the user has typed in the command bar or left its new tab page, the window stays where the user is
+
 #### Scenario: On, two windows
 - **WHEN** the setting is on, and the user quits with one window showing the tab "Docs" in "Work" and another showing "Maps" in "Travel", and relaunches
 - **THEN** two windows open, one showing "Docs" in "Work" and the other "Maps" in "Travel"

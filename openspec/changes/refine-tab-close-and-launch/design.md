@@ -84,7 +84,7 @@ A new `TabToShowAtLaunch(space)`, used only by `ShowSpaceAtLaunch` and `ShowRest
 - Else `TabToShowAtLaunch(space)` shows.
 - Else `OpenNewTabPage(/*show_command_bar=*/true)`.
 
-`ClairWindowGroup::ArrangeRestoredWindows` needs no change. `EnsureMember` creates its browser with `CreateBrowserWindow` and no tab, and `ShowSpaceAtLaunch` already takes a null active tab, so a member made at launch has no new tab page to leak.
+`EnsureMember` creates its browser with `CreateBrowserWindow` and no tab, and `ShowSpaceAtLaunch` already takes a null active tab, so a member made at launch has no new tab page to leak. `ClairWindowGroup::ArrangeRestoredWindows` changes only for a profile whose session restores after the window has shown (D10).
 
 ### D6. The mark for a selected new tab page goes
 
@@ -93,6 +93,8 @@ A new `TabToShowAtLaunch(space)`, used only by `ShowSpaceAtLaunch` and `ShowRest
 With D5 the mark has no reader. What it stood for, "the selected tab is arbitrary", is replaced in `DropNewTabPages`: when the selected tab is dropped, the window selects its kept tab with the latest `last_active_time`, not its first.
 
 *Found while implementing:* a favorite's tab among the kept ones would stay active under D5's first rule, though the spec puts the Space's restored tabs before an open favorite. So `DropNewTabPages` passes over the kept tabs bound to a favorite, by the pin in their session data, and selects one only when the window kept nothing else.
+
+**Known gap.** Restoring on, a window that quit on a new tab page, kept only a favorite's tab, and whose Space's restored tabs all came back in another window, shows that favorite: D5's first rule can't tell it from a window that really showed the favorite, which "On, two windows" says comes back on it. Telling them apart needs the mark again. It wasn't brought back: hitting this takes several windows and one Space's tabs spread across their strips, and the favorite it shows is one the user had open.
 
 ### D7. A close by a page or an extension: `page-close-next-tab.patch`
 
@@ -137,6 +139,14 @@ Checked: nothing closes it, and nothing needs to. The start-up profile's session
 Closing it at launch was rejected: it would empty that browser's strip and close the start-up profile's browser while Chromium's start-up still holds it.
 
 One difference remains from a Space emptied by hand: the first switch to it doesn't open the command bar, since no page is opened. A runtime test covers the count of pages (tasks 3.5).
+
+### D10. A profile whose session restores after the window shows
+
+*Found while implementing.* With restoring off, when the last Space is a profile's other than the start-up one, `EnsureMember` makes that profile's member with no tab, and `ShowSpaceAtLaunch` finds nothing to show and opens a new tab page with the command bar. Chromium restores that profile's session only afterwards; its browsers reach `ArrangeRestoredWindows`' branch for a later profile, and `TakeIn` hands their tabs to the member through `HandTabsTo`, behind the new tab page.
+
+- `ShowSpaceAtLaunch` remembers the page it leaves the window on (`launch_page_`, `launch_space_`) when it's a clean new tab page in the Space shown.
+- After that branch's `TakeIn`s, `ShowTabRestoredAfterLaunch()` on the group's shown member shows `TabToShowAtLaunch(launch_space_)` and closes the page with `CloseLaunchPage`, but only while the page is still the active tab, clean, in the Space the launch showed, the member isn't hidden, and nothing was done in the command bar. Any of those failing means the user moved on: the mark is dropped and nothing switches again. When the tabs that came back are all another Space's, the mark stays for a later restore.
+- The command bar. ClairUI already closes it whenever the active tab changes, so no call closes it. What the engine needs is whether the user has typed, moved the selection or deleted a suggestion in it: `-[ClairWindow commandBarIsTouched]`, an addition to `ClairHost.h`. `OpenCommandBarWhenShown` drops its wait for key, and its posted task opens the bar only on the tab that was active when it was posted, so a bar asked for the new tab page never opens on the tab shown in its place.
 
 ## Risks / Trade-offs
 

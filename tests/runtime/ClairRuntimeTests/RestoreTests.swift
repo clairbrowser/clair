@@ -548,8 +548,9 @@ final class RestoreTests: NativeWindowTestCase {
 
   /// With restoring off and two profiles, the start-up profile's Spaces
   /// empty and the last Space the other profile's: the window shows that
-  /// Space's restored tab, and the first profile's Space then shows one new
-  /// tab page, not two (refine-tab-close-and-launch D9).
+  /// Space's restored tab, with the command bar closed, though that profile
+  /// restores after the window shows (D10), and the first profile's Space
+  /// then shows one new tab page, not two (refine-tab-close-and-launch D9).
   func testRelaunchOntoAnotherProfilesSpace() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(false)
@@ -586,6 +587,9 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(onWork, "The window doesn't show Work: \(browser.spaceName)")
     let shown = await browser.waitForActiveRow("Counter work", seconds: 30)
     XCTAssertTrue(shown, "The relaunch doesn't show Work's restored tab: \(browser.activeRow ?? "none")")
+    let barClosed = browser.element("clair.commandBarField").waitForNonExistence(timeout: 10)
+    XCTAssertTrue(barClosed, "The launch's command bar stays open over Work's restored tab")
+    XCTAssertFalse(browser.tabTitles.contains("New Tab"), "Work lists a new tab page: \(browser.tabTitles)")
     browser.ui.typeKey("1", modifierFlags: .control)
     let onHome = await browser.waitForSpace("Home")
     try require(onHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")

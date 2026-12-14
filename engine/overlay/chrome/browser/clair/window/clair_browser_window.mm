@@ -2211,10 +2211,48 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
       space_tabs_->SpaceOf(active) == space &&
       clair::IsNewTabPageURL(active->GetContents()->GetVisibleURL())) {
     SetShownSpace(space);
+    NoteLaunchPage(space);
     return false;
   }
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
+  NoteLaunchPage(space);
   return true;
+}
+
+void ClairBrowserWindow::NoteLaunchPage(const std::string& space) {
+  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
+  if (!active || shown_space_ != space || !IsCleanNewTabPage(active)) {
+    return;
+  }
+  launch_page_ = active->GetHandle();
+  launch_space_ = space;
+}
+
+void ClairBrowserWindow::ShowTabRestoredAfterLaunch() {
+  tabs::TabInterface* page = launch_page_.Get();
+  if (!page) {
+    return;
+  }
+  // The user moved on: to another tab or Space, by a navigation, or by
+  // typing in the command bar.
+  if (browser_->tab_strip_model()->GetActiveTab() != page ||
+      shown_space_ != launch_space_ || !IsCleanNewTabPage(page) ||
+      IsHiddenMember() || [clair_window_ commandBarIsTouched]) {
+    launch_page_ = tabs::TabHandle::Null();
+    return;
+  }
+  // The tabs restored may all be another Space's: a later restore may still
+  // bring one of this Space's.
+  tabs::TabInterface* target = TabToShowAtLaunch(launch_space_);
+  if (!target || target == page) {
+    return;
+  }
+  launch_page_ = tabs::TabHandle::Null();
+  // The command bar the launch opened, or was to open, was the page's:
+  // ClairUI closes it as the active tab changes.
+  command_bar_when_key_ = false;
+  ShowTabOfSpace(target);
+  CloseLaunchPage(page);
 }
 
 void ClairBrowserWindow::OpenCommandBarWhenShown() {
@@ -2224,15 +2262,21 @@ void ClairBrowserWindow::OpenCommandBarWhenShown() {
     command_bar_when_key_ = true;
     return;
   }
+  // For the tab active now: not for one shown in its place meanwhile (D10).
+  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(
-                     [](base::WeakPtr<ClairBrowserWindow> window) {
-                       if (window && window->clair_window() && window->IsVisible()) {
-                         [window->clair_window()
-                             showCommandBarWithMode:ClairCommandBarModeCurrentTab];
-                       }
-                     },
-                     weak_factory_.GetWeakPtr()));
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<ClairBrowserWindow> window, tabs::TabHandle tab) {
+            if (window && window->clair_window() && window->IsVisible() &&
+                window->browser()->tab_strip_model()->GetActiveTab() ==
+                    tab.Get()) {
+              [window->clair_window()
+                  showCommandBarWithMode:ClairCommandBarModeCurrentTab];
+            }
+          },
+          weak_factory_.GetWeakPtr(),
+          active ? active->GetHandle() : tabs::TabHandle::Null()));
 }
 
 void ClairBrowserWindow::FollowActiveTab() {

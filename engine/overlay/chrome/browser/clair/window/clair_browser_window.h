@@ -541,6 +541,11 @@ class ClairBrowserWindow : public BrowserWindow {
   // Opens the command bar on the active tab once the window has shown, as a
   // window opened on a new tab page does.
   void OpenCommandBarWhenShown();
+  // refine-tab-close-and-launch D10: a later profile's session restore gave
+  // the window tabs. While it still shows the launch's new tab page, clean and
+  // in the Space the launch showed, with nothing done in the command bar, the
+  // tab TabToShowAtLaunch() finds shows in its place, and the page closes.
+  void ShowTabRestoredAfterLaunch();
   // add-profiles D9: the active tab moved to another Space of the profile;
   // the window shows that Space, the tab staying active.
   void FollowActiveTab();
@@ -769,6 +774,9 @@ class ClairBrowserWindow : public BrowserWindow {
   // in its place, as no page the user opened (refine-tab-close-and-launch
   // D5). Does nothing while it's the active tab.
   void CloseLaunchPage(tabs::TabInterface* page);
+  // D10: remembers the active tab as the launch's new tab page, when it's a
+  // clean one in `space`, for ShowTabRestoredAfterLaunch().
+  void NoteLaunchPage(const std::string& space);
   // Shows `target`, a tab TabToShowIn() picked.
   void ShowTabOfSpace(tabs::TabInterface* target);
   // share-tabs-across-windows D3: shows `row` as Clair's choice of the next
@@ -883,6 +891,10 @@ class ClairBrowserWindow : public BrowserWindow {
   bool hands_over_ = false;
   // add-profiles D6: the command bar opens when the window next becomes key.
   bool command_bar_when_key_ = false;
+  // D10: the new tab page ShowSpaceAtLaunch() left the window on, and its
+  // Space, until a tab restored later shows in its place or the user moves on.
+  tabs::TabHandle launch_page_;
+  std::string launch_space_;
   // Whether Show() recorded the frame the window was created at.
   bool placement_recorded_ = false;
   // The show state session restore asked for, applied when first shown.

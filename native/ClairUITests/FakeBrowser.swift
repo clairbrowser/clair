@@ -1601,6 +1601,7 @@ final class RecordingWindow: NSObject, ClairWindow {
   func devToolsDidChange() { calls.append("devtools") }
   func showQuitConfirmation() { calls.append("quit?") }
   func showCommandBar(mode: CommandBarMode) { calls.append("commandBar \(mode.rawValue)") }
+  var commandBarIsTouched = false
   func showFind(text: String, focus: Bool) { calls.append("find \(text)\(focus ? "" : " unfocused")") }
   var findHasKeyboard = false
   func hideFind() { calls.append("hideFind") }
