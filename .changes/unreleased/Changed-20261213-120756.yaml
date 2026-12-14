@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Favorites in the sidebar now wrap to its width, as in Arc: once a tile would be narrower than it is tall, the row holds one fewer, so four favorites show as two rows of two in a narrow sidebar instead of four thin tiles.'
-time: 2026-12-13T12:07:56.438251-05:00

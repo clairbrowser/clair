@@ -8,6 +8,48 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>431</sparkle:version>
+      <sparkle:shortVersionString>0.7.1 (431)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.7.1</sparkle:fullReleaseNotesLink>
+      <pubDate>Mon, 14 Dec 2026 03:24:23 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.7.1/Clair-0.7.1-arm64.dmg"
+        sparkle:edSignature="S3ONPWczmOC3YpUCvZkmmtu5UqCx+4zfVyy0OAGGWrn1ECWqqN4YdYmiMZoQkhvIWrfFtIkehOip1nEMO2nMDg=="
+        length="179459398"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.1/Clair-426-431.delta"
+          sparkle:deltaFrom="426"
+          sparkle:edSignature="wv8QjpnzvRu7oFMN8QOTYKvDwELAvPiI8wmFATg/qybXEo14cXHEhMs5HuHWTZzQEf6c+Zyu7SKuTryioVVgBA=="
+          length="494294"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.1/Clair-415-431.delta"
+          sparkle:deltaFrom="415"
+          sparkle:edSignature="uOfBkb+icQG1iguNkj+OyFLklBcEhmvJ9BfMID4/8EtggQiejtolSOQeWhRKG40Qx/4ByhmD0h0QlbBQNSA2CA=="
+          length="59501990"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.1/Clair-407-431.delta"
+          sparkle:deltaFrom="407"
+          sparkle:edSignature="51albSmemhshcrN6gvlfNZ09tWlpIbyNxzXedBwT29XIYxrZLQEE+vJ+3EP0Lo6JTIkznwSAM42Wb/H7dCiZCA=="
+          length="59643926"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Changed: Clair now checks for updates every 2 hours instead of every 6.</li>
+      <li>Changed: Favorites in the sidebar now wrap to its width, as in Arc: once a tile would be narrower than it is tall, the row holds one fewer, so four favorites show as two rows of two in a narrow sidebar instead of four thin tiles.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>426</sparkle:version>
       <sparkle:shortVersionString>0.7.0 (426)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
