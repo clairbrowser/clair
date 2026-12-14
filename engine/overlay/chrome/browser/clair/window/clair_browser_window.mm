@@ -1419,7 +1419,7 @@ bool ClairBrowserWindow::IsCleanNewTabPage(tabs::TabInterface* tab) const {
   // The visible URL always: a new tab loading a typed URL shows that URL.
   content::WebContents* contents = tab->GetContents();
   const GURL& committed = contents->GetLastCommittedURL();
-  const content::NavigationController& controller = contents->GetController();
+  content::NavigationController& controller = contents->GetController();
   return clair::IsNewTabPageURL(contents->GetVisibleURL()) &&
          (committed.is_empty() || clair::IsNewTabPageURL(committed)) &&
          !controller.CanGoBack() && !controller.CanGoForward();
