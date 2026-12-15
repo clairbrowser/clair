@@ -9,6 +9,7 @@ Keep these screenshots. They move with the change when it's archived.
 | new-nested-folder.jpg | New Nested Folder… in the menu of "N1": an open folder "Untitled" in it, its name in a field with the text selected. |
 | menu-at-limit.jpg | Seven folders, each in the one before, "N1" to "N7", each 16 pt further in. In the menu of "N7", the seventh counting the outermost, New Nested Folder… is disabled. It comes before Turn into Space, in the same group. |
 | nested-folder-added-last.jpg | New Nested Folder… on "N1", which holds "N2": the new folder "M" is last in "N1". |
+| narrowest-sidebar.jpg | The author's screenshot: seven nested folders, and two tabs in the seventh, with the sidebar at its narrowest, 164 pt. Every level keeps its 16 pt. The tabs show their icon alone, the selected one in a pill 36 pt wide. |
 | tab-in-nested-folder.jpg | A Today tab dropped on the lower half of the row of the open folder "N3": its first item, before the folder "N4". |
 | outer-folder-closed.jpg | "N1" closed while that tab is selected: the tab is listed right under "N1", 16 pt in, without the folders between them, and the icon of "N1" shows "•••". |
 | drops-over-open-empty-folder.jpg | A tab dragged up over the row of "N2", open and empty (its centre is at 343). Within about 11 pt of the centre, the band covers the row. Further out, the line shows above or below it, as far in as "N2" itself. The last frame is a drop on the lower edge: the tab is after "N2", in "N1". |
@@ -46,5 +47,5 @@ By hand, on 2026-12-15, since Arc doesn't start a drag of a folder from syntheti
 
 ## Not observed
 
-- Seven levels in a sidebar narrower than 228 pt, Turn into Space with nested folders, and Restore.
+- A tab's button under the pointer when the row has room for the icon alone, Turn into Space with nested folders, and Restore.
 - Dia, other than its limit.

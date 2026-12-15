@@ -66,9 +66,9 @@ The store gains `PinsUnder(folder)`, every pin at any depth in the sidebar's ord
 - **Listed under** (`listedIn`) is the outermost closed folder around it. It sets the indent and which folder's click slides the row.
 - **Held by** (`parent`) is its own folder. It sets where a drop beside it goes.
 
-The indent is `depth × Metrics.Folder.indent`, capped so that the row's box keeps `Metrics.Folder.minimumRowWidth` (80 pt) of the list's width. The cell caps it in its layout pass, from its own width, so resizing the sidebar needs no new rows. The lifted row's pill, `TabListPress` and the insertion line read the cell's capped indent, so there is one calculation.
+The indent is `depth × Metrics.Folder.indent`, at every width, as in Arc (`narrowest-sidebar.jpg`). At the narrowest sidebar, 164 pt, a tab under seven folders has a box 36 pt wide (164, less 8 pt at each side and 112 pt of indent), which is exactly its 18 pt icon and 9 pt of padding on either side. So the icon always fits, and nothing needs a cap. The title's width may go to 0, and the row's button is left out when the box has no room for it beside the icon. The button's press area goes with it (`TabListPress`). A split's chips shrink to what's left.
 
-- **Alternative: a smaller step in a narrow sidebar.** It would shift every nested row, even one level deep, as the sidebar is resized. Rejected: the cap only touches rows that would have no title.
+- **Alternative: cap the indent so a title always shows, or use a smaller step in a narrow sidebar.** Rows at different depths would line up, or every nested row would shift as the sidebar is resized, and neither is Arc's. Rejected.
 - **Alternative: a wider minimum sidebar.** It would cost everyone width for a rare case. Rejected.
 
 ### D6. Drops

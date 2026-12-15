@@ -15,10 +15,10 @@
 
 - [ ] 2.1 Carry nested folders in `SpacesModel`, `FakeHost` and `FakeBrowser`: finding a folder at any depth, and counting every folder of a Space for its deletion message. Verify with unit tests in `SpacesTests`.
 - [ ] 2.2 List nested rows in `PinsLogic.pinnedRows`, with each row's depth, the folder it's listed in and the one that holds it (D5). Verify with unit tests in `FoldersTests`, on the same cases as 1.5: open in open, closed in open, open in closed with listed and unlisted tabs, a split, seven deep, and a collapsed section.
-- [ ] 2.3 Indent rows by depth, capped in the cell's layout pass, and use that indent for presses, the lifted row and the insertion line (D5). Verify with unit tests in `TabListCellTests`: `expectSoundLayout(of:sizes:)` for a folder's, a pin's and a split's row seven deep at 164 and 500 pt, and the cap following the width after a layout pass.
+- [ ] 2.3 Indent rows by depth, use that indent for presses, the lifted row and the insertion line, and leave out a row's button where it has no room beside the icon (D5). Verify with unit tests in `TabListCellTests`: `expectSoundLayout(of:sizes:)` for a folder's, a pin's and a split's row seven deep at 164 and 500 pt, the icon whole at 164 pt, and the button there again once the sidebar is wide enough.
 - [ ] 2.4 Slide nested rows with the outer folder (D7). Verify with unit tests of `TabListChange` in `TabListTests`: closing and opening an outer folder with an open and a closed folder in it, with and without a listed tab.
 - [ ] 2.5 Show "•••" and Close This Folder only while a closed folder lists a tab (D10). Verify with unit tests in `TabListCellTests` and `FoldersTests`: open with open pages, closed with a listed tab, and closed with an open one it doesn't list.
-- [ ] 2.6 Update `docs/native-window.md` where it describes the tab list's rows, for depth and the capped indent. Verify that every type it names exists.
+- [ ] 2.6 Update `docs/native-window.md` where it describes the tab list's rows, for depth and the indent. Verify that every type it names exists.
 
 ## 3. Commands and drags
 

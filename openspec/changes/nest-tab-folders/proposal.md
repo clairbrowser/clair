@@ -13,7 +13,7 @@ Arc and Dia nest folders (Dia's tab groups) up to 7 deep. Clair's folders hold n
 - **Drops on a folder's row follow Arc's:** an open, empty folder takes a drop on its middle with the band, as a closed one does, and a closed folder that lists a tab takes it on its lower half with the line, as an open one does.
 - **Duplicate, Move to Space, Turn into Space, Delete, Restore and relaunch** take everything in the folder, at every depth. A duplicate is closed, as Arc's is, not open.
 - **Import keeps the nesting** from Arc and Dia, and a folder that holds only folders comes over. Folders are no longer renamed with their path, except any deeper than 7.
-- **Deep rows in a narrow sidebar** stop indenting before their title disappears.
+- **Deep rows in a narrow sidebar** keep their indent and shrink to their icon, as in Arc.
 - **BREAKING** (`ClairHost.h`): a `ClairFolder` can hold folders, and the calls that create and move a folder take the folder to put it in.
 
 **Out of scope:**
