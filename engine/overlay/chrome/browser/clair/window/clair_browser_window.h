@@ -507,6 +507,14 @@ class ClairBrowserWindow : public BrowserWindow {
   void CloseTabWithoutChoosing(tabs::TabInterface* tab);
   // Whether a tab's page would ask before the window closes.
   bool NeedsBeforeUnload() const;
+  // keep-today-tabs-on-last-window-close D1: whether the window is closing
+  // for good: Chromium is closing its browser, or its group is closing. Its
+  // Spaces are then shown without being written as the Space last shown or
+  // the group's.
+  bool IsClosingForGood() const;
+  // D1: a close that stopped leaves the window on what it shows: it becomes
+  // the Space last shown, when the window is key, and the group's.
+  void SyncShownSpace();
   // Whether the window holds a tab other than its placeholder.
   bool HasRealTabs() const;
   // The URLs of its pages, new tab pages and the placeholder left out.
@@ -530,9 +538,11 @@ class ClairBrowserWindow : public BrowserWindow {
   // opened in it, as it does when there was nothing to restore, or else a
   // new one, without the command bar (refine-tab-close-and-launch D5). A
   // page the launch was asked to open shows instead, in its Space. Returns
-  // whether it opened a new tab page; on Chromium's, the Space's only tab,
-  // ClairUI opens the command bar once the window is key
-  // (replace-browser-window D18).
+  // whether the caller should open the command bar: it opened a new tab page
+  // in a Space that lists other tabs. On a new tab page the Space lists alone,
+  // Chromium's or its own, ClairUI opens the command bar once the window is
+  // key (replace-browser-window D18), and asking as well would close it
+  // again (keep-today-tabs-on-last-window-close).
   bool ShowSpaceAtLaunch(const std::string& space);
   // When the active tab is a page the launch was asked to open, as a link
   // from another app, shows its Space, or `space` when it has none, and

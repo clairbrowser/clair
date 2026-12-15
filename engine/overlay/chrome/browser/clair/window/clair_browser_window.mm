@@ -1086,13 +1086,39 @@ void ClairBrowserWindow::SetShownSpace(const std::string& space) {
   }
   const std::string previous = shown_space_;
   shown_space_ = space;
-  if (IsActive() && space_tabs_ && space_tabs_->is_regular()) {
-    clair::ClairSpaceStore::Get()->SetLastSpace(space);
+  // keep-today-tabs-on-last-window-close D1: a page that asks as the window
+  // closes shows its Space, which stays out of what the next window opens on.
+  if (!IsClosingForGood()) {
+    if (IsActive() && space_tabs_ && space_tabs_->is_regular()) {
+      clair::ClairSpaceStore::Get()->SetLastSpace(space);
+    }
+    if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
+      group->ShownSpaceChanged(this);
+    }
+  }
+  [bridge_ shownSpaceChangedFrom:previous];
+}
+
+bool ClairBrowserWindow::IsClosingForGood() const {
+  const UnloadController* unload = UnloadController::From(browser_);
+  if (unload && unload->is_attempting_to_close_browser()) {
+    return true;
+  }
+  ClairWindowGroup* group = ClairWindowGroup::Of(this);
+  return group && group->IsClosing();
+}
+
+void ClairBrowserWindow::SyncShownSpace() {
+  if (detached_ || browser_->IsDeleteScheduled() || IsClosingForGood() ||
+      !space_tabs_ || !space_tabs_->is_regular()) {
+    return;
+  }
+  if (IsActive()) {
+    clair::ClairSpaceStore::Get()->SetLastSpace(shown_space_);
   }
   if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
     group->ShownSpaceChanged(this);
   }
-  [bridge_ shownSpaceChangedFrom:previous];
 }
 
 namespace {
@@ -2189,7 +2215,7 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // With every tab of the session dropped or none to restore, Chromium opens
   // a window on a new tab page (SessionRestoreImpl::FinishedTabCreation),
   // which joined the Space the window shows. Restored tabs are never on one
-  // (clair::DropNewTabPages), so that page is the launch's.
+  // (clair::DropTabsNotRestored), so that page is the launch's.
   tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
   // refine-tab-close-and-launch D5: a tab that came back, or an open
   // favorite, shows before a new tab page: the one last active in the Space,
@@ -2214,9 +2240,15 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
     NoteLaunchPage(space);
     return false;
   }
+  // A Space that lists no tab shows the new tab page alone, for which ClairUI
+  // opens the command bar itself once the window is key: asking as well
+  // would close it again, as when the Dock reopens the last window into an
+  // already key window.
+  const bool alone = space_tabs_ && space_tabs_->is_regular() &&
+                     space_tabs_->TabsIn(space).empty();
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
   NoteLaunchPage(space);
-  return true;
+  return !alone;
 }
 
 void ClairBrowserWindow::NoteLaunchPage(const std::string& space) {
@@ -3106,8 +3138,9 @@ void ClairBrowserWindow::WindowDidBecomeKey() {
     command_bar_when_key_ = false;
     OpenCommandBarWhenShown();
   }
-  // add-spaces D1: the Space a new window shows.
-  if (space_tabs_ && space_tabs_->is_regular()) {
+  // add-spaces D1: the Space a new window shows; not one shown while the
+  // window closes (keep-today-tabs-on-last-window-close D1).
+  if (space_tabs_ && space_tabs_->is_regular() && !IsClosingForGood()) {
     clair::ClairSpaceStore::Get()->SetLastSpace(shown_space_);
   }
   // share-tabs-across-windows D2: a window showing a still takes its tab
@@ -3548,6 +3581,21 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
       new_contents->Resize(gfx::Rect(size));
     }
   }
+  tabs::TabInterface* old_tab =
+      old_contents ? tabs::TabInterface::MaybeGetFromContents(old_contents)
+                   : nullptr;
+  const bool old_closed =
+      !old_tab || browser_->tab_strip_model()->GetIndexOfTab(old_tab) ==
+                      TabStripModel::kNoTab;
+  // keep-today-tabs-on-last-window-close D1: the window's tabs are closing
+  // one by one as it goes. A tab made active between two closes shows
+  // nothing, neither its Space nor its page. A page that asks before the
+  // window closes becomes active with the tab it replaces still there, and
+  // shows as usual.
+  const UnloadController* unload = UnloadController::From(browser_);
+  if (old_closed && unload && unload->is_attempting_to_close_browser()) {
+    return;
+  }
   // add-spaces D3: the window shows the active tab's Space. Chromium tells
   // the window before the lists hear of a new tab: a restored one already
   // carries its Space, and a new one joins the shown Space.
@@ -3567,12 +3615,6 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
   }
   // D4: the row the user came from, unless a close or Clair's own choice
   // changed the active tab.
-  tabs::TabInterface* old_tab =
-      old_contents ? tabs::TabInterface::MaybeGetFromContents(old_contents)
-                   : nullptr;
-  const bool old_closed =
-      !old_tab || browser_->tab_strip_model()->GetIndexOfTab(old_tab) ==
-                      TabStripModel::kNoTab;
   if (new_is_placeholder) {
     // The still keeps the row the user came to it from.
   } else if (old_is_placeholder) {

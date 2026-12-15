@@ -335,17 +335,21 @@ final class PeekTests: NativeWindowTestCase {
     let peekKept = try await browser.target(endingWith: "?plain") != nil
     XCTAssertTrue(parentKept && peekKept, "Closing the parent's window closed the parent or its Peek")
 
-    // Closing the last window closes them; Reopen Closed Window brings the
-    // parent back without its Peek (D9).
+    // Closing the last window keeps the parent; reopening the window with
+    // Cmd+Shift+T brings it back once, without its Peek (D9,
+    // keep-today-tabs-on-last-window-close D7).
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closedWindow = await browser.waitForTarget("peek.html", open: false)
     try require(closedWindow, "Cmd+Shift+W didn't close the last window")
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     let reopened = await browser.waitForTarget("peek.html", seconds: 30)
-    XCTAssertTrue(reopened, "Reopen Closed Window didn't bring the parent back")
+    XCTAssertTrue(reopened, "Reopening the window didn't bring the parent back")
     try await Task.sleep(for: .seconds(2))
     let peekReopened = try await browser.target(endingWith: "?plain") != nil
-    XCTAssertFalse(peekReopened, "Reopen Closed Window brought the Peek back")
+    XCTAssertFalse(peekReopened, "Reopening the window brought the Peek back")
+    let parents = try await browser.pageTargets().filter { $0.url.hasSuffix("peek.html") }.count
+    XCTAssertEqual(parents, 1, "The parent came back \(parents) times")
+    XCTAssertEqual(browser.tabTitles.filter { $0 == Self.links }.count, 1, "The parent isn't listed once")
   }
 
   func testEscapeTheLinksSettingAndQuitting() async throws {

@@ -26,6 +26,7 @@
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #import "chrome/browser/clair/window/clair_native_window.h"
+#include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/headless/headless_mode_util.h"
@@ -135,6 +136,14 @@ bool ShowQuitConfirmation() {
   }
   [clair_window showQuitConfirmation];
   return true;
+}
+
+bool ReopenLastWindow(Profile* profile) {
+  return ClairWindowGroup::ReopenLastWindow(profile);
+}
+
+bool CanReopenLastWindow() {
+  return ClairWindowGroup::CanReopenLastWindow();
 }
 
 bool IsNativeWindow(const BrowserWindowInterface* browser) {

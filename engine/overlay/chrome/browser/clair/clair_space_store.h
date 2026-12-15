@@ -26,6 +26,9 @@ inline constexpr char kSpacesPref[] = "clair.spaces";
 inline constexpr char kLastSpacePref[] = "clair.last_space";
 // add-profiles design D2: each window group's UUID and the Space it shows.
 inline constexpr char kWindowsPref[] = "clair.windows";
+// keep-today-tabs-on-last-window-close design D3: the profiles whose member
+// closed with the last window holding tabs that come back, until each has.
+inline constexpr char kReopenProfilesPref[] = "clair.reopen_profiles";
 
 // One Space: a named set of tabs with an optional emoji icon, using one
 // profile (add-profiles design D2).
@@ -52,6 +55,7 @@ struct Space {
 //                                               "order": "a0" } } }
 //   clair.last_space  "<uuid>"   // the Space last shown in a key window
 //   clair.windows     { "<group uuid>": "<space uuid>" }
+//   clair.reopen_profiles  [ "<profile ID>" ]
 //
 // Each Space carries its own place, a sort key, and the Spaces are sorted by
 // it, then by ID, so a move rewrites only the Space that moved. "profile" is
@@ -126,6 +130,15 @@ class ClairSpaceStore {
   // Drops the entries of groups not in `groups`, once session restore has
   // finished.
   void KeepWindows(const std::set<std::string>& groups);
+
+  // keep-today-tabs-on-last-window-close D3, D6: the profiles, by
+  // ClairProfiles::IDOf, whose member the last window's close left with tabs
+  // that come back, until each profile's have.
+  std::vector<std::string> reopen_profiles() const;
+  // Replaces the list; empty clears it.
+  void SetReopenProfiles(const std::vector<std::string>& profiles);
+  // Takes `profile` out of the list. Returns whether it was in it.
+  bool TakeReopenProfile(std::string_view profile);
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);

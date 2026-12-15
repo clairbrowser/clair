@@ -12,9 +12,14 @@
 # - browser_tabrestore.cc: CreateRestoredTab, which session restore and Reopen
 #   Closed Tab both use, reads the tags onto the new WebContents before it
 #   joins a tab strip.
-# - session_restore.cc: beside DropPeeks, drops the tabs on the new tab page
-#   and the windows left empty, so a launch adds only its own new tab page
-#   (add-profiles design D6).
+# - session_restore.cc: beside DropPeeks, DropTabsNotRestored drops the tabs
+#   on the new tab page and the windows left empty, so a launch adds only its
+#   own new tab page (add-profiles design D6), and the pins' and favorites'
+#   tabs the last window's close unloaded, tagged clair_unload
+#   (keep-today-tabs-on-last-window-close design D4). A second hunk makes
+#   ShouldRestoreToExistingBrowser() false for a native window, so a restore
+#   its creation starts makes browsers of its own, which its group takes in
+#   behind its page (D6).
 #
 # The tags include the window's group (add-profiles design D6), which the
 # same calls carry.
@@ -93,13 +98,31 @@
  #include "chrome/browser/browser_process.h"
  #include "chrome/browser/buildflags.h"
  #include "chrome/browser/page_content_annotations/page_content_extraction_service_factory.h"
-@@ -812,6 +813,9 @@
+@@ -812,6 +813,11 @@
      PruneWindows(windows);
      // Clair: Peeks end with the session (add-peek design D9).
      clair::DropPeeks(windows);
-+    // Clair: new tab pages don't come back, and a window holding nothing
-+    // else doesn't either (add-profiles design D6).
-+    clair::DropNewTabPages(windows);
++    // Clair: new tab pages don't come back, nor the pins' and favorites'
++    // tabs the last window's close unloaded, and a window holding nothing
++    // else doesn't either (add-profiles design D6,
++    // keep-today-tabs-on-last-window-close D4).
++    clair::DropTabsNotRestored(windows);
  
      if (windows->empty()) {
        // Restore was unsuccessful. The cookie/storage systems can also delete
+@@ -1533,10 +1539,14 @@
+     // Assume that if the window is not-visible the browser is about to
+     // be deleted. This is necessitated by browser destruction first hiding
+     // the window, and then asynchronously deleting it.
++    // Clair: a native window's group takes in the browsers the restore
++    // makes, behind the page the window opened for
++    // (keep-today-tabs-on-last-window-close D6).
+     return browser_ &&
+            browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
+            !browser_->GetProfile()->IsOffTheRecord() &&
+-           browser_->GetWindow()->IsVisible();
++           browser_->GetWindow()->IsVisible() &&
++           !clair::RestoresBesideBrowser(browser_);
+   }
+ 
+   // The profile to create the sessions for.

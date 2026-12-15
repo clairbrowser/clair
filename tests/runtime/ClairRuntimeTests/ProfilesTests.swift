@@ -264,6 +264,26 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     let closed = await Harness.wait(for: 30) { try await browser.windowCount() < windowsBefore }
     XCTAssertTrue(closed, "Closing an emptied Space's new tab page didn't close the window")
+
+    // keep-today-tabs-on-last-window-close: the window reopens on the
+    // emptied Space's one new tab page, and Home's tabs were kept.
+    let gone = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 0 }
+    try require(gone, "The window is still on screen")
+    try browser.clickDockIcon()
+    let windowBack = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
+    try require(windowBack, "The Dock icon didn't reopen the window")
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window reopened on \(browser.spaceName), not Work")
+    let newTab = await browser.waitForTabs(30) { $0 == ["New Tab"] }
+    XCTAssertTrue(newTab, "Work doesn't show one new tab page: \(browser.tabTitles)")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    // A new tab page doesn't come back (browser-window, "New tab pages aren't
+    // restored").
+    let kept = before.filter { $0 != "New Tab" }
+    let homeKept = await browser.waitForTabs(30) { $0 == kept }
+    XCTAssertTrue(homeKept, "Home doesn't list the tabs it had: \(browser.tabTitles) vs \(kept)")
   }
 
   /// Move to Space within a profile keeps the page; across profiles it
@@ -520,7 +540,9 @@ final class ProfilesTests: NativeWindowTestCase {
   /// Taking a tab of another profile between windows keeps its page and
   /// leaves a still; closing a window with tabs of two profiles keeps them
   /// all, without a reload or a page asking (design D5). Closing the last
-  /// window closes its tabs, and Reopen Closed Window brings them back.
+  /// window keeps both profiles' Today tabs, which come back when it reopens,
+  /// and after a quit with no window open, without their Spaces being shown
+  /// (keep-today-tabs-on-last-window-close D6).
   func testSharedTabsAndClosingWindowsAcrossProfiles() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -584,18 +606,32 @@ final class ProfilesTests: NativeWindowTestCase {
     let askingKept = try await browser.target(endingWith: "beforeunload.html")
     XCTAssertNotNil(askingKept, "Closing B closed the page that asks")
 
-    // Closing the last window closes its tabs; Reopen Closed Window brings
-    // them back.
-    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
-    let leave = browser.ui.buttons["Leave"]
-    if leave.waitForExistence(timeout: 10) {
-      leave.click()
+    // Closing the last window keeps both profiles' Today tabs: the Dock
+    // icon brings back both, though only one Space shows.
+    try await Task.sleep(for: .seconds(3))
+    try await browser.closeLastWindow()
+    try browser.clickDockIcon()
+    let reopened = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
+    try require(reopened, "The Dock icon didn't reopen the window")
+    let shownSpace = browser.spaceName
+    for suffix in ["?w", "?home"] {
+      let back = await browser.waitForTarget(suffix, seconds: 30)
+      XCTAssertTrue(back, "Counter \(suffix.dropFirst()) didn't come back with the window")
     }
-    let closed = await browser.waitForTarget("?w", open: false, seconds: 30)
-    try require(closed, "Closing the last window didn't close its tabs")
-    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
-    let back = await browser.waitForTarget("?w", seconds: 30)
-    XCTAssertTrue(back, "Reopen Closed Window didn't bring the tabs back")
+    XCTAssertEqual(browser.spaceName, shownSpace, "Bringing the other profile's tabs back switched Space")
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The reopen showed a second window")
+
+    // And after a quit with no window open.
+    try await Task.sleep(for: .seconds(3))
+    try await browser.closeLastWindow()
+    try await browser.quit()
+    try await browser.start()
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
+    for suffix in ["?w", "?home"] {
+      let back = await browser.waitForTarget(suffix, seconds: 60)
+      XCTAssertTrue(back, "Counter \(suffix.dropFirst()) didn't come back after the relaunch")
+    }
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The relaunch showed more than one window")
   }
 
   /// A data folder from before profiles, whose Spaces name no profile, loads
@@ -631,7 +667,8 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// A Settings link for a profile opens with no window open: a new window,
-  /// on a Space of that profile (design D7).
+  /// on a Space of that profile (design D7), behind which the Today tabs the
+  /// last window kept come back (keep-today-tabs-on-last-window-close D6).
   func testASettingsLinkWithNoWindowOpen() async throws {
     let (browser, home) = try await startWithWorkProfile()
     home.close()
@@ -652,10 +689,23 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(window, "No window opened for the link")
     let shown = await browser.waitForSpace("Work", seconds: 15)
     XCTAssertTrue(shown, "The settings page isn't in a Space of Work: \(browser.spaceName)")
+    let kept = await browser.waitForTarget("?home", seconds: 30)
+    XCTAssertTrue(kept, "Home's Today tab didn't come back behind the link's window")
+    try await Task.sleep(for: .seconds(2))
+    let settings = try await browser.session(endingWith: "settings/privacy")
+    defer { settings.close() }
+    let visible = try await browser.visibility(of: settings)
+    XCTAssertEqual(visible, "visible", "The kept tabs took the window from the settings page")
+    XCTAssertEqual(browser.spaceName, "Work", "The kept tabs switched the window's Space")
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The kept tabs opened a second window")
   }
 
   /// Staying on a page that asks stops the window's close, and every member
   /// stays; closing again, and leaving, closes all of it (design D5, #147).
+  /// keep-today-tabs-on-last-window-close: the page asks in its own Space,
+  /// which staying leaves shown and a new window opens on (D1); a hidden
+  /// member's pages stay as they were while the shown one's page asks (D2);
+  /// and the window reopens on the Space it was closed on.
   func testStayingOnAPageStopsTheWindowsClose() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -674,19 +724,60 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
     let cancel = browser.ui.buttons["Cancel"]
     try require(cancel.waitForExistence(timeout: 15), "Closing the window didn't ask about Home's page")
+    XCTAssertEqual(browser.spaceName, "Home", "The page asked without its Space shown")
     cancel.click()
     try await Task.sleep(for: .seconds(2))
     let urls = try await browser.pageTargets().map(\.url)
     XCTAssertTrue(urls.contains { $0.hasSuffix("beforeunload.html") }, "Staying on the page closed it: \(urls)")
     XCTAssertTrue(urls.contains { $0.hasPrefix("chrome://newtab") }, "Staying on the page closed Work's tab: \(urls)")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Staying on the page didn't keep one window")
+    XCTAssertEqual(browser.spaceName, "Home", "Staying on the page left its Space")
 
+    // The Space the page asked in is the Space last shown: a new window
+    // opens on it.
+    browser.ui.typeKey("n", modifierFlags: .command)
+    let windows = try await browser.waitForNativeWindows(2)
+    let onHome = await Harness.wait(for: 15) { windows.allSatisfy { $0.spaceName == "Home" } }
+    XCTAssertTrue(onHome, "A new window after staying didn't open on Home: \(windows.map(\.spaceName))")
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
+    _ = try await browser.waitForNativeWindows(1)
+
+    // Work's member, hidden, holds a counter; the page that asks is the shown
+    // member's. Staying keeps the counter's page as it was: no tab closed
+    // before the page asked.
+    browser.ui.typeKey("2", modifierFlags: .control)
+    _ = await browser.waitForSpace("Work")
+    let workCounter = try await browser.open(counter("w"))
+    defer { workCounter.close() }
+    _ = try await workCounter.evaluate("window.counter = 7; 1")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let backHome = await browser.waitForSpace("Home")
+    try require(backHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")
+    browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
+    try require(cancel.waitForExistence(timeout: 15), "Closing the window didn't ask about Home's page again")
+    cancel.click()
+    try await Task.sleep(for: .seconds(2))
+    let count = try await workCounter.evaluate("window.counter") as? Double
+    XCTAssertEqual(count, 7, "Staying on the page reloaded or closed the hidden member's counter")
+    let stayed = try await browser.pageTargets().map(\.url)
+    XCTAssertTrue(
+      stayed.contains { $0.hasSuffix("?w") } && stayed.contains { $0.hasSuffix("beforeunload.html") },
+      "Staying didn't keep both profiles' tabs: \(stayed)")
+
+    // Closed showing Work, leaving the page that asks in Home: the window
+    // reopens on Work.
+    browser.ui.typeKey("2", modifierFlags: .control)
+    _ = await browser.waitForSpace("Work")
     browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
     let leave = browser.ui.buttons["Leave"]
     try require(leave.waitForExistence(timeout: 15), "Closing the window again didn't ask about Home's page")
+    XCTAssertEqual(browser.spaceName, "Home", "The page asked without its Space shown")
     leave.click()
     let closed = await Harness.wait(for: 30) { try await browser.pageTargets().isEmpty }
     try require(closed, "The window didn't close: \(try await browser.pageTargets().map(\.url))")
+    try browser.clickDockIcon()
+    let reopened = await browser.waitForSpace("Work", seconds: 60)
+    XCTAssertTrue(reopened, "The window reopened on \(browser.spaceName), not on Work, where it was closed")
   }
 
   /// Settings act for a profile: Work's download location applies to Work only,

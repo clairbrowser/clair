@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+class BrowserWindowInterface;
 class GURL;
 
 namespace content {
@@ -48,6 +49,15 @@ inline constexpr char kSplitNameSessionKey[] = "clair_split_name";
 // auto-close-unpinned-tabs D3: when the tab was last in use, in microseconds
 // since the Windows epoch.
 inline constexpr char kLastUsedSessionKey[] = "clair_last_used";
+// keep-today-tabs-on-last-window-close D3: "1" on a tab bound to a pin or
+// favorite once the last window's close is committed, which session restore
+// then leaves out (DropTabsNotRestored); "0" when the close is taken back.
+inline constexpr char kUnloadSessionKey[] = "clair_unload";
+// D7: "1" in the extra data of a closing window whose close is the last
+// window's, committed: Restore Last Closed Tab reopens it through session
+// restore, so the tab restore service keeps no entry for it. Spelled out
+// again in components/sessions, which can't include this.
+inline constexpr char kReopenWindowKey[] = "clair_reopen";
 
 // session_service_base.cc, in the rebuild: the tags to write for `contents`.
 std::map<std::string, std::string> SpaceSessionData(
@@ -65,11 +75,25 @@ void ReadSpaceExtraData(content::WebContents* contents,
 
 // session_restore.cc, beside DropPeeks: drops the tabs on the new tab page and
 // the windows left without tabs, so the new tab page a launch opens is the
-// only one (add-profiles design D6). A window whose selected tab is dropped
-// selects its most recently active kept one (refine-tab-close-and-launch
-// design D6).
-void DropNewTabPages(
+// only one (add-profiles design D6), and the tabs of pins and favorites the
+// last window's close unloaded (keep-today-tabs-on-last-window-close D4). A
+// window whose selected tab is dropped selects its most recently active kept
+// one (refine-tab-close-and-launch design D6). A tab left alone of its split
+// forgets the split's name.
+void DropTabsNotRestored(
     std::vector<std::unique_ptr<sessions::SessionWindow>>* windows);
+
+// session_restore.cc, in ShouldRestoreToExistingBrowser: whether a restore
+// started by `browser`'s creation makes browsers of its own instead of adding
+// tabs to it, as for a native window, whose group takes them in
+// (keep-today-tabs-on-last-window-close D6).
+bool RestoresBesideBrowser(const BrowserWindowInterface* browser);
+
+// browser_live_tab_context.cc, in GetExtraDataForWindow: adds
+// kReopenWindowKey when `browser` closes as part of the last window's
+// committed close (keep-today-tabs-on-last-window-close D7).
+void AddReopenExtraData(const BrowserWindowInterface* browser,
+                        std::map<std::string, std::string>* extra_data);
 
 // Whether `url` is the new tab page.
 bool IsNewTabPageURL(const GURL& url);

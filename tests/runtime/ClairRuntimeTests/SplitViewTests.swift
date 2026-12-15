@@ -470,8 +470,9 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "A click in the other pane didn't close the Peek")
   }
 
-  /// A chip's × closes its page only; a split survives Reopen Closed Window
-  /// and a relaunch with its ratio.
+  /// A chip's × closes its page only; a split survives a relaunch with its
+  /// ratio, and the last window's close, reopened with Cmd+Shift+T or from
+  /// the Dock, as one row (keep-today-tabs-on-last-window-close).
   func testASplitComesBack() async throws {
     try Harness.setRestoreWindows(true)
     let (browser, links, counter) = try await startWithLinks()
@@ -528,35 +529,42 @@ final class SplitViewTests: NativeWindowTestCase {
       XCTAssertEqual(shown.frame.midX, moved.midX, accuracy: 3, "The ratio changed across a relaunch")
     }
 
-    // Reopen Closed Window brings it back too. Closing the last window
-    // closes its tabs; with another window open, they'd move there
-    // (share-tabs-across-windows D4).
-    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
-    for page in ["split.html", "?split-same"] {
-      let gone = await browser.waitForTarget(page, open: false, seconds: 30)
-      try require(gone, "The split's page \(page) is still open after its window closed")
-    }
-    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
-    for page in ["split.html", "?split-same"] {
-      let reopened = await browser.waitForTarget(page, seconds: 30)
-      XCTAssertTrue(reopened, "Reopen Closed Window didn't bring \(page) back")
-    }
-    // As the split: one row, and both panes with the divider between them.
-    made = await browser.waitForSplitRows(30) { $0 == [split] }
-    XCTAssertTrue(made, "The reopened window doesn't list the split: \(browser.splitRows)")
-    browser.splitRow(split).click()
-    XCTAssertTrue(
-      browser.element("clair.splitDivider").waitForExistence(timeout: 15), "The reopened split shows no divider")
-    for pane in 0..<2 {
+    // The last window's close keeps the Today split, which comes back with
+    // the window, by Cmd+Shift+T or from the Dock. With another window open,
+    // its tabs would move there (share-tabs-across-windows D4).
+    for (way, reopen) in [
+      ("with Cmd+Shift+T", { browser.ui.typeKey("t", modifierFlags: [.command, .shift]) }),
+      ("from the Dock", { try browser.clickDockIcon() }),
+    ] as [(String, () throws -> Void)] {
+      try await Task.sleep(for: .seconds(3))
+      try await browser.closeLastWindow()
+      try reopen()
+      for page in ["split.html", "?split-same"] {
+        let reopened = await browser.waitForTarget(page, seconds: 30)
+        XCTAssertTrue(reopened, "Reopening the window \(way) didn't bring \(page) back")
+      }
+      // As the split: one row, once, and both panes with the divider
+      // between them.
+      made = await browser.waitForSplitRows(30) { $0 == [split] }
+      XCTAssertTrue(made, "The window reopened \(way) doesn't list the split once: \(browser.splitRows)")
+      browser.splitRow(split).click()
       XCTAssertTrue(
-        browser.element("clair.paneToolbar.\(pane)").waitForExistence(timeout: 10),
-        "The reopened split shows no pane \(pane)")
+        browser.element("clair.splitDivider").waitForExistence(timeout: 15),
+        "The split reopened \(way) shows no divider")
+      for pane in 0..<2 {
+        XCTAssertTrue(
+          browser.element("clair.paneToolbar.\(pane)").waitForExistence(timeout: 10),
+          "The split reopened \(way) shows no pane \(pane)")
+      }
     }
   }
 
   /// A pinned split: Cmd+D pins both as one item, closing one pane takes it
-  /// out and Restore brings it back, favoriting and a relaunch keep it, and
-  /// Separate Tabs leaves two pins in its place.
+  /// out and Restore brings it back, the last window's close leaves it
+  /// listed and not open, favoriting and a relaunch keep it, and Separate
+  /// Tabs leaves two pins in its place; a Today split with a favorite's page
+  /// comes back from the last window's close as its Today tab alone
+  /// (keep-today-tabs-on-last-window-close).
   func testPinnedSplits() async throws {
     executionTimeAllowance = 420
     let (browser, links, counter) = try await startWithLinks()
@@ -598,6 +606,18 @@ final class SplitViewTests: NativeWindowTestCase {
     back = await browser.waitForSplitRows { $0 == [split] }
     XCTAssertTrue(back, "Restore Last Closed Tab didn't bring the pinned split back: \(browser.splitRows)")
 
+    // The last window's close leaves the open pinned split listed, not open.
+    try await Task.sleep(for: .seconds(3))
+    try await browser.closeLastWindow()
+    try browser.clickDockIcon()
+    back = await browser.waitForSplitRows(60) { $0 == [split] }
+    XCTAssertTrue(back, "The pinned split isn't listed after the reopen: \(browser.splitRows)")
+    try await Task.sleep(for: .seconds(2))
+    for page in ["split.html", "?split-same"] {
+      let open = try await browser.target(endingWith: page) != nil
+      XCTAssertFalse(open, "The pinned split's page \(page) came back open")
+    }
+
     // Pin to Favorites makes one tile, which a relaunch keeps.
     try browser.choose("Pin to Favorites", inMenuOf: browser.element("clair.splitChip.0"))
     let tile = browser.element("clair.favoriteSplitTile")
@@ -615,5 +635,26 @@ final class SplitViewTests: NativeWindowTestCase {
     let separated = await browser.waitForFavorites { $0.count == 2 }
     XCTAssertTrue(separated, "Separate Tabs didn't leave two favorites: \(browser.favoriteTitles)")
     XCTAssertFalse(browser.element("clair.favoriteSplitTile").exists, "The split tile stayed")
+
+    // A Today split with the links favorite's page comes back from the last
+    // window's close as its Today tab alone, the favorite not open.
+    browser.favoriteTile(Self.links).click()
+    let favoriteOpen = await browser.waitForTarget("split.html")
+    try require(favoriteOpen, "The links favorite didn't open")
+    let favorite = try await browser.session(endingWith: "split.html")
+    defer { favorite.close() }
+    try await favorite.optionClick("second")
+    let todayTitle = "Counter split-second"
+    let today = await browser.waitForSplitRows { $0.contains { $0.contains(todayTitle) } }
+    try require(today, "Option+click in the favorite made no split: \(browser.splitRows)")
+    try await Task.sleep(for: .seconds(3))
+    try await browser.closeLastWindow()
+    try browser.clickDockIcon()
+    let alone = await browser.waitForTabs(60) { $0.contains(todayTitle) }
+    XCTAssertTrue(alone, "The split's Today tab didn't come back: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(2))
+    XCTAssertTrue(browser.splitRows.isEmpty, "The split with a favorite came back as a split: \(browser.splitRows)")
+    let linksOpen = try await browser.target(endingWith: "split.html") != nil
+    XCTAssertFalse(linksOpen, "The favorite's page came back open")
   }
 }

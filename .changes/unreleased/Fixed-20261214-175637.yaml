@@ -1,0 +1,3 @@
+kind: Fixed
+body: Closing a window no longer flickers through its Spaces or changes the Space the next window opens on, and staying on a page that asks keeps every tab of every profile in the window.
+time: 2026-12-14T17:56:37.57322-05:00

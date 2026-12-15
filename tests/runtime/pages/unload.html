@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair unload page</title>
+<script>
+  // keep-today-tabs-on-last-window-close runtime tests: a page with unload
+  // listeners that never asks. Its tab closes on its own once its renderer
+  // answers, so a window's tabs close one by one. The title names the page
+  // by its query.
+  document.title = "Unload " + (location.search.slice(1) || "page");
+  window.addEventListener('beforeunload', () => {});
+  window.addEventListener('unload', () => {});
+</script>
