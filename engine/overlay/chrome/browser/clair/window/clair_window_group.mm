@@ -725,9 +725,24 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
 }
 
 void ClairWindowGroup::CloseCancelled(ClairBrowserWindow* member) {
-  if (Of(member) == this) {
-    CancelClose();
+  if (Of(member) != this) {
+    return;
   }
+  if (!closing_) {
+    // keep-today-tabs-on-last-window-close D1: a close the group didn't
+    // start, as an extension's, stopped too: once Chromium is done with it,
+    // the window stays on what it shows.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](base::WeakPtr<ClairBrowserWindow> member) {
+                         if (member) {
+                           member->SyncShownSpace();
+                         }
+                       },
+                       member->GetWeakPtr()));
+    return;
+  }
+  CancelClose();
 }
 
 void ClairWindowGroup::AskNext() {
@@ -829,15 +844,23 @@ void ClairWindowGroup::CancelClose() {
   const int generation = ++close_generation_;
   agreed_.clear();
   if (was_committed) {
-    // D3: the members still open keep their pins' tabs, and the profiles
-    // waiting for a reopen are those that waited before the commit; a member
-    // that already closed comes back when the group next needs it.
+    // D3: the members still open keep their pins' tabs. The profiles waiting
+    // for a reopen are those that waited before the commit, and those of the
+    // members that already closed keeping tabs, which stay in their
+    // profile's session until its member is next made.
     for (ClairBrowserWindow* member : members()) {
       if (member->space_tabs() && !member->browser()->IsDeleteScheduled()) {
         member->space_tabs()->WriteUnloadTags(member, /*unload=*/false);
       }
     }
-    clair::ClairSpaceStore::Get()->SetReopenProfiles(reopen_before_commit_);
+    clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+    std::vector<std::string> reopen = reopen_before_commit_;
+    for (const std::string& profile : store->reopen_profiles()) {
+      if (!MemberFor(profile) && !std::ranges::contains(reopen, profile)) {
+        reopen.push_back(profile);
+      }
+    }
+    store->SetReopenProfiles(reopen);
   }
   reopen_before_commit_.clear();
   // D2: the members whose pages agreed stop waiting to close, once the one
