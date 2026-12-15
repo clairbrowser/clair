@@ -98,12 +98,11 @@ struct ToolbarPreferenceTests {
 
 /// What each page header holds (add-page-toolbar D3, D4).
 struct PageHeaderContentTests {
-  @Test func aPeekHasNoToggleExtensionsIndicatorsOrSiteControls() {
+  @Test func aPeekHasExtensionsAndSiteControlsButNoToggleIndicatorsOrSplitButton() {
     let peek = PageHeaderContent.peek
+    #expect(peek.showsExtensions && peek.showsSiteControls)
     #expect(!peek.showsSidebarToggle)
-    #expect(!peek.showsExtensions)
     #expect(!peek.showsIndicators)
-    #expect(!peek.showsSiteControls)
     #expect(!peek.showsSplitButton && !peek.showsClose)
     #expect(peek.showsReload)
     #expect(peek.identifier == "clair.peekToolbar")

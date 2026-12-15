@@ -235,17 +235,68 @@ struct PageHeaderTests {
     #expect(abs(frames["host"]!.midX - 481) <= 1)
   }
 
+  /// A Peek of `peek.example` over a new tab.
+  @discardableResult
+  private func openPeek() throws -> (parent: FakeTab, peek: FakeTab) {
+    let parent = browser.addTab(title: "Parent", url: "https://parent.example/")
+    let peek = try #require(browser.openPeek(of: parent.tabID, title: "Peek", url: "https://peek.example/"))
+    settle()
+    return (parent, peek)
+  }
+
   /// The Peek's toolbar: back, forward, reload, the link icon and the host,
   /// at the same places from its leading edge as the tab's toolbar's back,
-  /// forward and reload are from the toggle's.
+  /// forward and reload are from the toggle's, and the site controls at its
+  /// trailing end.
   @Test func thePeeksToolbar() throws {
-    let parent = browser.addTab(title: "Parent", url: "https://parent.example/")
-    try #require(browser.openPeek(of: parent.tabID, title: "Peek", url: "https://peek.example/") != nil)
-    settle()
+    try openPeek()
     let frames = header(width: 700, slot: .peek).frames
-    #expect(Set(frames.keys) == ["back", "forward", "reload", "link", "host"])
+    #expect(Set(frames.keys) == ["back", "forward", "reload", "link", "host", "site"])
     #expect(frames["back"]!.minX == Metrics.PageHeader.margin)
+    #expect(abs(frames["site"]!.maxX - (700 - Metrics.PageHeader.margin)) <= 1)
     #expect(abs(frames["host"]!.midX - 350) <= 1)
+  }
+
+  /// The pinned extensions before the Peek's site controls, in their order,
+  /// which follow a pin while the Peek shows (`page-toolbar`, "Pinned
+  /// extensions in a Peek").
+  @Test func thePeeksToolbarShowsThePinnedExtensions() throws {
+    try openPeek()
+    let test = header(width: 700, slot: .peek)
+    #expect(test.header.extensions.isEmpty)
+    controller.extensionActionsDidChange([
+      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
+    ])
+    test.resize(to: 700)
+    test.expectWhole(test.step)
+    let frames = test.frames
+    let one = try #require(frames["ext:one"])
+    let two = try #require(frames["ext:two"])
+    let site = try #require(frames["site"])
+    #expect(one.maxX < two.minX && two.maxX < site.minX)
+    #expect(abs((two.minX - one.maxX) - (site.minX - two.maxX)) <= 1)
+    // Its tile runs the action on the active tab, which the Peek is.
+    test.header.extensions[0].onClick()
+    #expect(browser.commands.last == "runExtension one \(AnchorKind.extensionAction.rawValue)")
+    #expect(model.activeTabID == model.shownPeek?.peekID)
+  }
+
+  /// A narrowing Peek leaves its extensions out from the first, then its
+  /// site controls once the host is gone, as the tab's toolbar does.
+  @Test func aNarrowingPeeksToolbarLeavesItsExtensionsOut() throws {
+    try openPeek()
+    controller.extensionActionsDidChange([
+      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
+    ])
+    let test = header(width: 600, slot: .peek)
+    let narrowing = test.walk(from: 600, to: 0)
+    for step in narrowing { test.expectWhole(step) }
+    #expect(test.order(ofLeaving: narrowing).filter(["ext:one", "ext:two", "site"].contains) == ["ext:one", "ext:two", "site"])
+    let widening = test.walk(from: 0, to: 600)
+    for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
+    #expect(widening.last!.names == narrowing.first!.names)
   }
 
   /// Where a header shows: a page's toolbar outside a split, a split's
@@ -287,9 +338,10 @@ struct PageHeaderTests {
     settle()
     let state = PageHeaderState(model: model, slot: slot)
     #expect(state.showsNotSecure)
+    #expect(state.content.showsExtensions && state.content.showsSiteControls && state.content.showsReload)
     if place != .peek {
       #expect(state.indicators == [.screenCapture])
-      #expect(state.content.showsIndicators && state.content.showsExtensions && state.content.showsReload)
+      #expect(state.content.showsIndicators)
     }
     let header = PageHeaderView(model: model, slot: slot)
     expectSoundLayout(
@@ -833,6 +885,58 @@ struct PageHeaderTests {
     #expect(anchor.rect == leading.siteControls.convert(leading.siteControls.bounds, to: nil))
   }
 
+  /// The resolver's card, whose corner extension popups open by, is the
+  /// focused pane's where the window shows it (`extensions`, "A popup
+  /// from the trailing pane").
+  @Test func theAnchorsCardIsTheFocusedPanes() {
+    let (mail, _) = split()
+    func inWindow(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
+    #expect(controller.anchorResolver.card == inWindow(controller.pageArea.secondCard))
+    #expect(abs(controller.anchorResolver.card.maxX - inWindow(controller.secondToolbar).maxX) <= 1)
+    browser.activate(tab: mail.tabID)
+    settle()
+    #expect(controller.anchorResolver.card == inWindow(controller.pageArea.card))
+  }
+
+  /// While a Peek shows, bubbles hang from its toolbar, and extension
+  /// popups from its card's corner, not the toolbar's behind it
+  /// (`browser-window`, "Chromium bubbles over a Peek"; `extensions`,
+  /// "Extension popups over a Peek").
+  @Test func theAnchorsFollowThePeek() throws {
+    controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
+    let (parent, _) = try openPeek()
+    func inWindow(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
+    let header = controller.peekToolbar
+    let resolver = controller.anchorResolver
+    #expect(resolver.toolbarControls == header.controlFrames())
+    #expect(resolver.anchor(for: .siteControls, indicator: [], extensionID: nil).rect == inWindow(header.siteControls))
+    #expect(
+      resolver.anchor(for: .extensionAction, indicator: [], extensionID: "one").rect == inWindow(header.extensions[0]))
+    // Screen sharing has no icon there: its bubble hangs from the site
+    // controls.
+    #expect(
+      resolver.anchor(for: .indicator, indicator: .screenCapture, extensionID: nil).rect
+        == inWindow(header.siteControls))
+    #expect(resolver.card == inWindow(controller.pageArea.card.peek.card))
+    #expect(abs(resolver.card.maxX - inWindow(header).maxX) <= 1 && abs(resolver.card.maxY - inWindow(header).maxY) <= 1)
+    browser.closePeek(of: parent.tabID)
+    settle()
+    #expect(controller.anchorResolver.toolbarControls == controller.toolbar.controlFrames())
+    #expect(controller.anchorResolver.card == inWindow(controller.pageArea.card))
+  }
+
+  /// A Peek from the trailing pane of a split: its own toolbar anchors, in
+  /// the card that shows it.
+  @Test func theAnchorsFollowAPeekInASplit() throws {
+    let (_, docs) = split()
+    try #require(browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/") != nil)
+    settle()
+    let card = controller.pageArea.secondCard.peek.card
+    #expect(controller.peekToolbar.isDescendant(of: card))
+    #expect(controller.anchorResolver.card == card.convert(card.bounds, to: nil))
+    #expect(controller.anchorResolver.toolbarControls == controller.peekToolbar.controlFrames())
+  }
+
   // MARK: The Site Control Center (site-control-center, D12)
 
   /// Clicks the toolbar's site-controls button of `header`, and waits for
@@ -928,6 +1032,38 @@ struct PageHeaderTests {
     #expect(model.shownSplit?.focusedIndex == 0)
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     #expect(controller.secondToolbar.siteControlsAnchor.popover == nil)
+    controller.toolbar.siteControlsAnchor.popover?.close()
+    settle()
+  }
+
+  /// The Peek's button presents it, and the toolbar's behind it never does.
+  /// It goes with the Peek, closed, expanded or left for another tab, and
+  /// the toolbar's button then opens it with one click.
+  @Test(arguments: ["close", "expand", "leave"])
+  func itGoesWithThePeek(how: String) throws {
+    let other = browser.addTab(title: "Other", url: "https://other.example/")
+    let (parent, _) = try openPeek()
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    settle()
+    let peek = controller.peekToolbar
+    openSiteControlCenter(from: peek)
+    #expect(model.isSiteControlCenterOpen && model.siteControlCenterPlace == .peek)
+    #expect(peek.siteControlsAnchor.popover?.isShown == true)
+    #expect(controller.toolbar.siteControlsAnchor.popover == nil)
+    switch how {
+    case "close": browser.closePeek(of: parent.tabID)
+    case "expand": browser.expandPeek(of: parent.tabID)
+    default: browser.activate(tab: other.tabID)
+    }
+    settle()
+    settle()
+    #expect(model.shownPeek == nil)
+    #expect(peek.siteControlsAnchor.popover == nil)
+    #expect(controller.toolbar.siteControlsAnchor.popover == nil)
+    #expect(!model.isSiteControlCenterOpen)
+    openSiteControlCenter(from: controller.toolbar)
+    #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     controller.toolbar.siteControlsAnchor.popover?.close()
     settle()
   }

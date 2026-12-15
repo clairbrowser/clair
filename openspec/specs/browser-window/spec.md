@@ -705,3 +705,10 @@ The sidebar's top-row buttons SHALL be vertically centred on the window controls
 #### Scenario: Toolbar shown
 - **WHEN** a native window opens with the sidebar and the toolbar shown
 - **THEN** the sidebar's top row shows the window controls at their place and no buttons
+
+### Requirement: Chromium bubbles over a Peek
+While a Peek shows its own toolbar (`page-toolbar`), Chromium's bubbles SHALL attach below their control in that toolbar, not in the tab's toolbar behind the Peek.
+
+#### Scenario: Permission prompt from a Peek
+- **WHEN** a Peek shows its toolbar and its page asks for the user's location
+- **THEN** Chromium's permission prompt opens below the site-controls button in the Peek's toolbar, and choosing Allow grants the permission to the Peek's page
