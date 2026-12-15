@@ -111,6 +111,10 @@ final class SpacePagerView: NSView {
     ])
   }
 
+  /// Keeps the list's last tab in view, if it is, through the layout that
+  /// takes room from the list.
+  func keepLastTabInView() { page?.keepLastTabInView() }
+
   // MARK: The slide between Spaces
 
   /// Starts the slide once the pager has its width: a window a group swaps in
@@ -306,6 +310,8 @@ final class SpacePageView: NSView {
   private func updateList() {
     list.update(Self.table(model: model, slide: slide, actions: actions, isSidebarHovered: isSidebarHovered))
   }
+
+  func keepLastTabInView() { scroll.keepEndInView() }
 
   override func hitTest(_ point: NSPoint) -> NSView? { slide == nil ? super.hitTest(point) : nil }
   override func accessibilityChildren() -> [Any]? { slide == nil ? super.accessibilityChildren() : [] }
