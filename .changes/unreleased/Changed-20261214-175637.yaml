@@ -1,3 +1,0 @@
-kind: Changed
-body: Closing the last window keeps its Today tabs, which come back when the window reopens from the Dock, with Cmd+N or Cmd+Shift+T, or after Clair quits with no window open; open pinned tabs and favorites come back not open, as in Arc.
-time: 2026-12-14T17:56:37.562686-05:00

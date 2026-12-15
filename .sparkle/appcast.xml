@@ -8,6 +8,49 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>435</sparkle:version>
+      <sparkle:shortVersionString>0.7.2 (435)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.7.2</sparkle:fullReleaseNotesLink>
+      <pubDate>Tue, 15 Dec 2026 11:58:36 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.7.2/Clair-0.7.2-arm64.dmg"
+        sparkle:edSignature="RBVEeSeXR9Fapy10WydW8C7C+ae0UOhabZeLVz8t609k4tZ8dfmCQS3/0Jv/OBDfAVE05DpRln5vh6gHGIx0Cw=="
+        length="179531591"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.2/Clair-431-435.delta"
+          sparkle:deltaFrom="431"
+          sparkle:edSignature="wkqwPrWE5QVKOUncH/ZQjZZnHdQDVfwJEnh8WeqKf2aLEXN0ryMqd5LWG+2NJOy23NuaGdLPHI2vXUMdn8fxBA=="
+          length="9175262"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.2/Clair-426-435.delta"
+          sparkle:deltaFrom="426"
+          sparkle:edSignature="k8ybPm7CCI3rrd/WSG3NCD+RN7JRYy1l/TViXGdTOhsKQGHlV3AXLOc26SXGe7bV2SlUktGbsjIE334MBJf8Dg=="
+          length="9227782"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.7.2/Clair-415-435.delta"
+          sparkle:deltaFrom="415"
+          sparkle:edSignature="KPe7lxR+hm6nsZpJ4sh7ulp0LSRoQX+c8Yq+SA57BorqxovjX0rLusl+yuLKbdifMt9/cPMyIg8w29L172RnCw=="
+          length="59556726"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Changed: Closing the last window keeps its Today tabs, which come back when the window reopens from the Dock, with Cmd+N or Cmd+Shift+T, or after Clair quits with no window open; open pinned tabs and favorites come back not open, as in Arc.</li>
+      <li>Fixed: Closing a Space's last tab, or launching Clair, shows an open favorite or a tab that came back before it opens a new tab page, and a tab closed by its page or an extension keeps the window on its Space.</li>
+      <li>Fixed: Closing a window no longer flickers through its Spaces or changes the Space the next window opens on, and staying on a page that asks keeps every tab of every profile in the window.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>431</sparkle:version>
       <sparkle:shortVersionString>0.7.1 (431)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

@@ -1,3 +1,0 @@
-kind: Fixed
-body: Closing a Space's last tab, or launching Clair, shows an open favorite or a tab that came back before it opens a new tab page, and a tab closed by its page or an extension keeps the window on its Space.
-time: 2026-12-13T23:09:40.051012-05:00
