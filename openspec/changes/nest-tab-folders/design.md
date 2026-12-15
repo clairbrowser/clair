@@ -1,0 +1,117 @@
+# Design
+
+## Context
+
+See `proposal.md` for the motivation and `arc-reference/README.md` for Arc's behavior. `add-tab-folders` D1 left room for this: a folder's record could name a folder of its own, but the store refuses to write it and ignores it on load.
+
+- **The store** (`clair_pin_store`) keeps flat records. A pin or split names its Space and, in a folder, its `group`. `PinContainer` is a Space's section, a folder or a profile's favorites; `children_` indexes each container's children by sort key. A `Folder` has only a `space`.
+- **One level is assumed** in `AllPinsIn`, `FoldersIn`, `Move`, `DuplicateFolder`, `RemoveFolder`, `Restore` and `Removal` (store); `MoveFolder`, `DeleteFolder`, `CloseTabsInFolder`, `TurnFolderIntoSpace` and the snapshots (`clair_space_tabs`); `RowPins` (browser window); and `WritePinned` (importer).
+- **`ClairUI`:** `allPins` and `split(containing:)` already recurse. `pinnedRows`, `pinnedDrop`, `SpacesModel.folder(_:)` and `folders(inSpace:)`, `isListed`, `TabListRow`, `TabListDropPlace`, `TabList.Item.indent` and the insertion line assume one level.
+
+## Goals / Non-Goals
+
+**Goals:**
+- The behavior in `specs/`.
+- One place that knows the limit, and one that enforces it.
+
+**Non-Goals:**
+- Converting saved data, or folders an earlier import flattened.
+- A general tree for Today tabs or favorites.
+
+## Decisions
+
+### D1. A folder's record names the folder it's in
+
+```
+"<uuid>": { "kind": "group", "space": "<space uuid>", "group": "<outer group uuid>", "order": "a0", "name": "Drafts" }
+```
+
+- `Folder` trades its `space` for a `PinContainer container`, as a pin has. `group` is written only for a nested folder, so a store without nesting is saved as before, and `version` stays 1.
+- A move rewrites the folder's own record. To another Space it also rewrites `space` on everything in it, at every depth, as it does for pins now.
+- **On load**, folders are placed before splits and pins. A folder goes to its Space's top level when its outer folder is missing, when following `group` comes back to itself, or when it would be more than seventh deep. A nested folder's Space is its outermost folder's. Loading only places records; it saves nothing.
+- **Alternative: a list of children on each folder.** Rejected in `add-tab-folders` D1, for the same reasons.
+
+### D2. The store enforces the limit
+
+`ClairHost.h` declares `ClairMaxFolderDepth = 7`, counting the outermost. The store's `DepthOf(folder)` and `HeightOf(folder)` (1 for a folder that holds none) decide every write:
+
+- `CreateFolder` takes a `PinContainer`, and refuses one that is seventh deep.
+- `Move` refuses a folder into itself or into one it holds, and any place where the container's depth plus the folder's height passes 7.
+- `Restore` puts a folder back in its outer folder while that exists and has room, and otherwise at the end of the Space's section.
+
+`ClairUI` uses the same constant to disable New Nested Folder… and to refuse a drop before it's made, so no band or line shows for one. The store's check is the one that counts.
+
+- **Alternative: only `ClairUI` checks.** The importer and a later sync write to the store without it. Rejected.
+
+### D3. The contract
+
+- `ClairFolder` gains `parentFolderID`, nil at the top level, and its `items` may hold folders.
+- `createFolderNamed:inSpace:atIndex:` becomes `createFolderNamed:inSpace:folder:atIndex:`, and `moveFolder:toSpace:atIndex:` becomes `moveFolder:toSpace:folder:atIndex:`, with a nullable folder, as `movePin:toSpace:folder:atIndex:` has.
+- The other folder calls keep their signatures and act on everything in the folder.
+- An index still counts a container's own items, so a nested folder counts as one.
+
+### D4. Walking a folder
+
+The store gains `PinsUnder(folder)`, every pin at any depth in the sidebar's order, and `FoldersUnder(folder)`. `AllPinsIn` and the calls in `clair_space_tabs` that close, move or delete bound tabs use them in place of `PinsIn(OfFolder(…))`.
+
+- **Rows** (`RowPins` in the engine, `PinsLogic.pinnedRows` in `ClairUI`) follow one rule: walk the items in order; in an open folder, list each item and walk each folder; in a closed one, list only the pins and splits under it whose page is open, at any depth. Both sides get the same test cases, since Cmd+number is wrong where they differ.
+- **`Removal`** holds a list of folders, outermost first, each with whether it was closed, in place of one folder. Its pins and splits keep their own containers, so Restore puts the records back as they were.
+- **Duplicate** gives every record in the tree a new ID, maps the containers, and copies the closed state of the folders inside. The copy itself is open.
+- **Turn into Space** moves the folder's own children to the new Space's top level with `Move`, which brings along what each holds. Every folder rises one level, so the limit can't be passed.
+
+### D5. Rows and their indent
+
+`PinnedRow`'s `folder:` becomes the row's place in the list: the folder whose items it's listed among, and its depth. The two differ for a tab listed under a closed outer folder:
+
+- **Listed under** (`listedIn`) is the outermost closed folder around it. It sets the indent and which folder's click slides the row.
+- **Held by** (`parent`) is its own folder. It sets where a drop beside it goes.
+
+The indent is `depth × Metrics.Folder.indent`, capped so that the row's box keeps `Metrics.Folder.minimumRowWidth` (80 pt) of the list's width. The cell caps it in its layout pass, from its own width, so resizing the sidebar needs no new rows. The lifted row's pill, `TabListPress` and the insertion line read the cell's capped indent, so there is one calculation.
+
+- **Alternative: a smaller step in a narrow sidebar.** It would shift every nested row, even one level deep, as the sidebar is resized. Rejected: the cap only touches rows that would have no title.
+- **Alternative: a wider minimum sidebar.** It would cost everyone width for a rare case. Rejected.
+
+### D6. Drops
+
+`pinnedDrop` keeps its rules and applies them to the row above and the row below the gap, at any depth:
+
+| Above the gap | The drop goes |
+|---|---|
+| an open folder's row | first in that folder |
+| a closed folder's row that lists no tabs | right after it, in the folder that holds it |
+| an item of an open folder | right after it in that folder, the innermost where several end |
+| a tab a closed folder lists, another of its tabs below | before the lower one, in the lower one's own folder |
+| the last tab a closed folder lists | right after that closed folder, in the folder that holds it |
+
+- **The pointer's horizontal place doesn't count,** as in Arc for a folder's last tab (`add-tab-folders`, `drop-below-last-tab.jpg`, dropped from the sidebar's leading edge), and the innermost folder takes the drop, as the author checked. To drop after an open folder that ends its outer one, close it first.
+- **A dragged folder** leaves the list with all the rows under it before the gap is worked out, so a drop among them is its own place and moves nothing.
+- **Into a closed folder's middle:** `TabListDropPlace` allows it for a folder too when the folder fits. When it doesn't, the row's middle is no place at all (a new `TabListDropPlace` case, `.none`): no band, no line, and a drop does nothing, as in Arc. The row's edges are still the gaps above and below it. `Dragged.folder` carries the dragged folder's height, and `Row.Kind.folder` its depth.
+- **A gap that can't take the folder** gives no target, so no line shows and the drop does nothing.
+- **Alternative: the pointer's horizontal place picks the level,** as `NSOutlineView` does. It reaches every place directly, but it's neither Arc's behavior nor what Clair's folders do now. Rejected.
+
+### D7. Sliding
+
+`TabListRow.Kind` carries the folders a row is listed under, outermost first, for tabs and for folders. A row slides when any of them was opened or closed. A tab that stays listed when an outer folder closes keeps its row, and its indent changes with the slide.
+
+### D8. New Nested Folder…
+
+The menu item is first, before Turn into Space, as in Arc. It opens the folder with `setFolder:open:`, creates the folder at its end with `createFolderNamed:inSpace:folder:atIndex:`, and then uses the same wait and rename as New Folder (`pendingNewFolder`). `isListed` looks at the listed rows rather than the top-level items, so the rename starts once the row is there.
+
+### D9. Import
+
+- **`ImportShape.pinned`** keeps folders as they are down to the seventh. A deeper one becomes a folder in the sixth, right after the seventh, named with its path from the seventh. It keeps the one-level pass's rule there: a folder at that depth holding only folders doesn't come over itself. Splits are shaped at every depth as now.
+- **`WritePinned`** in the importer recurses with the container. A folder merges into one of the same name in the same container, and a new one is closed. `WritePins` already skips a URL that's in the same container.
+- **Folders from a flat import** aren't matched. A folder named "A / B" may be the user's own, and moving it would change what they arranged since. The cost is a second copy of those tabs when they import again.
+- **Alternative: match "A / B" by its path and nest it.** Rejected for that reason; it can be offered later without changing what is saved.
+
+## Risks / Trade-offs
+
+- **[`RowPins` and `pinnedRows` disagree]** → D4's shared cases, and a runtime test that presses Cmd+number in nested folders.
+- **[A loop in saved or, later, synced records hangs a walk]** → load breaks every loop (D1) and `Move` refuses to make one, so walks never meet one. A runtime test loads a store with a loop.
+- **[Going back to an older Clair flattens the folders, and its next save drops the nesting]** → no tab is lost. Accepted, and stated in the proposal.
+- **[Importing again after a flat import duplicates tabs]** → specified ("Folders from an import before nesting"), and named in the release note.
+- **[`add-folder-hover-list` lists "every tab of the folder"]** → it lists the tabs of every nested folder flat, in the sidebar's order, as a closed folder does here. Whichever lands second writes that into its specs.
+
+## Migration Plan
+
+Nothing is converted. The engine and `ClairUI` change together with the contract, so the branch's engine is built before its app jobs can pass.
