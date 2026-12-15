@@ -1,0 +1,3 @@
+kind: Fixed
+body: Pinned extensions no longer show twice in the sidebar, drawn over each other, after the toolbar is shown and hidden again or an extension is unpinned.
+time: 2026-12-15T13:48:40.685613-05:00

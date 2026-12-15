@@ -562,6 +562,9 @@ final class PinnedExtensionsView: NSView {
       tile.show(action)
       shown.append(tile)
     }
+    // The grid keeps the views of the rows it removes, so a tile no longer
+    // shown would stay under the others.
+    for tile in kept.values { tile.removeFromSuperview() }
     tiles = shown
     // Rebuilt in the next layout only if the tiles changed: a tile taken out
     // of its window, even for a moment, loses the press it's tracking, as

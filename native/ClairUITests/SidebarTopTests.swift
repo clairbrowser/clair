@@ -309,6 +309,42 @@ struct SidebarTopTests {
     #expect(tiles.isEmpty)
   }
 
+  /// Every extension tile in the sidebar's top, hidden or not.
+  private var allTiles: [PinnedExtensionTile] {
+    func find(in view: NSView) -> [PinnedExtensionTile] {
+      [view as? PinnedExtensionTile].compactMap(\.self) + view.subviews.flatMap(find)
+    }
+    return find(in: top)
+  }
+
+  /// "Extension actions": showing the toolbar takes the tiles out of the
+  /// sidebar, and hiding it again brings each back once, where it was.
+  @Test func theTilesShowOnceAfterTheToolbarShowsAndHides() throws {
+    resize(to: 228)
+    pin(3)
+    let frames = tiles.map { $0.convert($0.bounds, to: top) }
+    #expect(frames.count == 3)
+    for _ in 0..<2 {
+      toolbar.isOn = true
+      settle()
+      #expect(tiles.isEmpty)
+      toolbar.isOn = false
+      settle()
+      #expect(allTiles.map(\.extensionID) == ["ext0", "ext1", "ext2"])
+      #expect(tiles.map { $0.convert($0.bounds, to: top) } == frames)
+    }
+  }
+
+  /// An unpinned extension's tile leaves the sidebar, and the others take
+  /// its room.
+  @Test func anUnpinnedExtensionsTileLeaves() throws {
+    resize(to: 228)
+    pin(3)
+    pin(2)
+    #expect(allTiles.map(\.extensionID) == ["ext0", "ext1"])
+    #expect(tiles.map { $0.convert($0.bounds, to: top) }.last?.maxX == 228 - SidebarTopView.inset)
+  }
+
   /// A resize within one column count builds no rows; crossing a count
   /// builds them once.
   @Test func theRowsAreBuiltOnlyWhenTheCountOrTheTilesChange() throws {
