@@ -2240,9 +2240,15 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
     NoteLaunchPage(space);
     return false;
   }
+  // A Space that lists no tab shows the new tab page alone, for which ClairUI
+  // opens the command bar itself once the window is key: asking as well
+  // would close it again, as when the Dock reopens the last window into an
+  // already key window.
+  const bool alone = space_tabs_ && space_tabs_->is_regular() &&
+                     space_tabs_->TabsIn(space).empty();
   ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
   NoteLaunchPage(space);
-  return true;
+  return !alone;
 }
 
 void ClairBrowserWindow::NoteLaunchPage(const std::string& space) {
