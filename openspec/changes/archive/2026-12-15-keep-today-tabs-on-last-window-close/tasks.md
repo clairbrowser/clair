@@ -20,7 +20,7 @@ No C++, Objective-C++, patch or test file is changed before the author has revie
 
 - [x] 3.1 Split `CloseByUser`'s no-target path for regular groups into the ask phase (`RunBeforeUnloadForShutdown` per member, hidden first, `ShowMember` for one that asks) and the close phase (`CloseNext()`), with `ResetBeforeUnloadForShutdown()` on the members that agreed when one refuses; verified by 3.2
 - [x] 3.2 Extend `ProfilesTests.testStayingOnAPageStopsTheWindowsClose`: with a counter page in the hidden profile and a page that asks in the shown one, Stay leaves the counter's value unchanged and both profiles' tabs listed; Leave then closes the window
-- [ ] 3.3 Run `PeekTests.testThePeekComesBackSurvivesACancelledCloseAndMovesWithItsTab` and `TabCloseTests.testStayingOnTheSpacesLastTab` unchanged against the branch's engine and confirm they pass — pending: run by the quality checks on the branch; 6.4 updated the Peek test, so it runs as updated
+- [x] 3.3 Run `PeekTests.testThePeekComesBackSurvivesACancelledCloseAndMovesWithItsTab` and `TabCloseTests.testStayingOnTheSpacesLastTab` unchanged against the branch's engine and confirm they pass — passed in the quality checks on the branch (run 49470947072); 6.4 updated the Peek test, so it ran as updated
 
 ## 4. Marking the close and dropping pins (design D3, D4)
 
