@@ -176,8 +176,8 @@ While a closed folder lists a tab, hovering the folder's row SHALL show a − bu
 - **THEN** both pages close, "Spec" stays in "Docs" and "Plan" in "Drafts"
 
 #### Scenario: An open tab it doesn't list
-- **WHEN** the closed folder "Docs" lists "Spec", the page of "Plan" in it is open but not listed, and the user clicks −
-- **THEN** the page of "Spec" closes, and the page of "Plan" stays open
+- **WHEN** the pages of "Spec" and "Plan" in the open folder "Docs" are open, the window shows "Spec", the user closes "Docs", which then lists only "Spec", and clicks −
+- **THEN** the page of "Spec" closes, the page of "Plan" stays open, and "Docs" lists nothing
 
 #### Scenario: An open folder
 - **WHEN** "Docs" is open, the page of "Spec" is open, and the pointer is over the row of "Docs"

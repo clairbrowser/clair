@@ -42,7 +42,7 @@ By hand, on 2026-12-15, since Arc doesn't start a drag of a folder from syntheti
 ## What Clair doesn't copy
 
 - **Clicks on a closed folder that lists tabs.** The author takes Arc's behavior for a bug. In Clair the click opens the folder.
-- **× on a loaded pinned tab that isn't selected.** Clair shows − while a pinned tab's page is open (`pinned-tabs`, "Closing a pinned tab keeps it pinned"). In the probe Arc showed ×, at the top level too; the author has seen − there.
+- **× and − on a pinned tab's row.** Arc shows − only on the selected tab, and × on every other one, loaded or not, in a folder or outside (the probe, confirmed by the author). Clair shows − on any pinned tab whose page is open, selected or not, and × on one whose page isn't (`pinned-tabs`). That is the author's choice for now; Clair may take Arc's way later.
 
 ## Not observed
 
