@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Dragging a row
-A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop, as in Arc. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting as far in as the items of the folder that place is in, if any. No line SHALL show while the drop would land in a closed folder by its row or make a split (`split-view`).
+A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop, as in Arc. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting as far in as the items of the folder that place is in, if any. No line SHALL show while the drop would land in a folder by the middle of its row or make a split (`split-view`).
 
 #### Scenario: Lifting a row
 - **WHEN** the user starts dragging the second Today tab

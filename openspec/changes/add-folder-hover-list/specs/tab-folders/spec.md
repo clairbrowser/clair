@@ -30,7 +30,7 @@ While the pointer rests on a closed folder's row, a list of the folder's pinned 
 - **THEN** the list shows beside the revealed sidebar
 
 ### Requirement: Opening a tab from the folder's list
-A click on a row of the folder's list SHALL show that tab, loading its page if it isn't open, and close the list. A click on a split's row SHALL show the split. The folder SHALL stay closed, and the tab SHALL then be listed under it as `tab-folders` lists a closed folder's open tabs. A row SHALL show the hover pill under the pointer. The rows SHALL offer no menu and SHALL NOT be draggable.
+A click on a row of the folder's list SHALL show that tab, loading its page if it isn't open, and close the list. A click on a split's row SHALL show the split. The folder SHALL stay closed, and the tab SHALL then be listed under it as `tab-folders` lists a tab the window shows. A row SHALL show the hover pill under the pointer. The rows SHALL offer no menu and SHALL NOT be draggable.
 
 #### Scenario: A tab that isn't open
 - **WHEN** the list of the closed folder "Docs" shows "Spec", whose page isn't open, and the user clicks it

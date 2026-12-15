@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Tab commands and folders
-The rows the tab commands act on SHALL include the tabs of open folders, at every depth, in the sidebar's order, and SHALL leave out the tabs a closed folder hides, those in it at any depth whose page isn't open. Ctrl+Shift+PageDown and Ctrl+Shift+PageUp SHALL move a folder's tab within its folder, past a folder in it as past one tab, stopping at its ends.
+The rows the tab commands act on SHALL include the tabs of open folders, at every depth, in the sidebar's order, and SHALL leave out the tabs a closed folder doesn't list (`tab-folders`). Ctrl+Shift+PageDown and Ctrl+Shift+PageUp SHALL move a folder's tab within its folder, past a folder in it as past one tab, stopping at its ends.
 
 #### Scenario: A closed folder
 - **WHEN** "Work" has the pinned tab P, then the closed folder "Docs" holding S, whose page isn't open, then the Today tab X, P is active, and the user presses Opt+Cmd+Down
@@ -22,7 +22,7 @@ The rows the tab commands act on SHALL include the tabs of open folders, at ever
 - **THEN** T is active
 
 #### Scenario: An open folder in a closed one
-- **WHEN** "Docs" is closed instead, and the page of T isn't open
+- **WHEN** "Docs" is closed instead, and doesn't list T, though its page is open
 - **THEN** Opt+Cmd+Down passes over T
 
 #### Scenario: Moving past a nested folder

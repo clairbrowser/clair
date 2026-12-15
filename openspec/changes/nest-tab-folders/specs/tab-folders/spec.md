@@ -10,7 +10,7 @@ Folders SHALL nest up to 7 deep, counting the outermost folder, as in Arc and Di
 - **THEN** "G" is in "F", and can hold pinned tabs and splits
 
 #### Scenario: An eighth
-- **WHEN** the user drags the folder "Trip" over the middle of the row of the closed folder "G", the seventh deep
+- **WHEN** the user drags the folder "Trip" over the middle of the row of "G", the seventh deep, closed and listing no tab
 - **THEN** neither a band nor an insertion line shows, and a drop there leaves "Trip" where it was
 
 #### Scenario: Beside the seventh
@@ -26,15 +26,57 @@ Folders SHALL nest up to 7 deep, counting the outermost folder, as in Arc and Di
 - **THEN** "Docs" stays where it was
 
 ### Requirement: Drops where nested folders end
-A drop just below the last row of an open folder SHALL go into that folder, at its end. Where several open folders end at that row, it SHALL go into the innermost. A drop just below the row of a closed folder that lists no tabs SHALL go right after it, in the folder that holds it.
+A drop just below the last row listed under a folder, open or closed, SHALL go right after that row's item, in the folder that holds it, as in Arc. Where several open folders end at that row, that is the innermost. A drop just below the row of a folder that lists nothing, closed or open and empty, SHALL go right after that folder, outside it.
 
 #### Scenario: Below the last tab of a nested folder
 - **WHEN** the open folder "Docs" holds the open folder "Drafts" last, which holds "Plan", and the user drops a Today tab just below "Plan"
 - **THEN** the tab is the second in "Drafts"
 
+#### Scenario: Below a closed folder's listed tab
+- **WHEN** the closed folder "Docs" holds "Spec" and "Plan" and lists only "Spec", and the user drops a Today tab just below "Spec"
+- **THEN** the tab is in "Docs", between "Spec" and "Plan"
+
+#### Scenario: Below an open, empty folder
+- **WHEN** the open folder "Docs" holds the open, empty folder "Drafts" last, and the user drops a Today tab on the lower edge of the row of "Drafts"
+- **THEN** the insertion line showed as far in as the row of "Drafts", and the tab is in "Docs", after "Drafts"
+
 #### Scenario: Below a closed nested folder
-- **WHEN** the open folder "Docs" holds the closed folder "Drafts" last, none of whose tabs is open, and the user drops a Today tab just below the row of "Drafts"
+- **WHEN** the open folder "Docs" holds the closed folder "Drafts" last, which lists no tab, and the user drops a Today tab just below the row of "Drafts"
 - **THEN** the tab is in "Docs", after "Drafts"
+
+### Requirement: What a closed folder lists
+A closed folder SHALL list under it, as in Arc, the open tabs in it, at any depth, that a window shows or has shown since the folder closed. They SHALL be indented as its own tabs, without the rows of the folders in it. A folder that closes SHALL list only those a window shows, and so SHALL a relaunch. The pages of the tabs it doesn't list SHALL stay open.
+
+#### Scenario: The tab the window shows
+- **WHEN** the pages of "Spec" and "Plan" in the open folder "Docs" are open, the window shows "Spec", and the user closes "Docs"
+- **THEN** "Docs" lists "Spec" only, and the page of "Plan" stays open
+
+#### Scenario: Another tab selected since
+- **WHEN** the closed folder "Docs" lists "Spec", which the window shows, and the user selects a Today tab
+- **THEN** "Docs" still lists "Spec"
+
+#### Scenario: Closing it from another tab
+- **WHEN** the page of "Spec" in the open folder "Docs" is open, the window shows a Today tab, and the user closes "Docs"
+- **THEN** "Docs" lists nothing, and the page of "Spec" stays open
+
+#### Scenario: A tab shown from elsewhere
+- **WHEN** the closed folder "Docs" lists nothing, and the user switches to its tab "Plan" from the command bar
+- **THEN** "Docs" stays closed and lists "Plan"
+
+#### Scenario: A listed page closes
+- **WHEN** the closed folder "Docs" lists "Spec", and the page of "Spec" closes
+- **THEN** "Docs" no longer lists "Spec"
+
+### Requirement: Clicking a closed folder that lists tabs
+A click on the row of a closed folder that lists tabs SHALL leave listed only those a window shows, as in Arc, and SHALL NOT open the folder. A click on one that lists nothing SHALL open it.
+
+#### Scenario: Tabs shown before
+- **WHEN** the closed folder "Docs" lists "Spec", the window shows a Today tab, and the user clicks the row of "Docs"
+- **THEN** "Docs" lists nothing and stays closed, and another click opens it
+
+#### Scenario: The tab the window shows
+- **WHEN** the closed folder "Docs" lists "Spec" and "Plan", the window shows "Plan", and the user clicks the row of "Docs"
+- **THEN** "Docs" lists "Plan" only and stays closed, and another click changes nothing
 
 ### Requirement: New Nested Folder
 New Nested Folder… in a folder's menu SHALL open the folder if it's closed, add an open, empty folder named "Untitled" at its end, and show its name in its field as New Folder does. The item SHALL be disabled on a folder that is seventh deep.
@@ -80,14 +122,14 @@ A Space's pinned section SHALL hold pinned tabs, pinned splits (`split-view`) an
 - **THEN** under "Docs" the sidebar lists "Spec" and "Drafts", and under "Drafts" "Plan"
 
 ### Requirement: The folder row
-A folder's row SHALL show a folder icon and its name, bold, as in Arc. Its items SHALL be listed under it while it's open, indented 16 pt from it. The icon SHALL be drawn open while the folder is open, closed while it's closed, and closed with "•••" while it's closed and any tab in it, at any depth, is open.
+A folder's row SHALL show a folder icon and its name, bold, as in Arc. Its items SHALL be listed under it while it's open, indented 16 pt from it. The icon SHALL be drawn open while the folder is open, closed while it's closed, and closed with "•••" while it's closed and lists a tab.
 
 #### Scenario: Open
 - **WHEN** the folder "Docs" holds "Spec" and "Plan" and is open
 - **THEN** its row shows the open icon, and "Spec" and "Plan" are listed under it, indented
 
 #### Scenario: Closed with an open tab
-- **WHEN** "Docs" is closed and the page of "Spec" is open
+- **WHEN** "Docs" is closed and lists "Spec"
 - **THEN** its icon shows "•••"
 
 #### Scenario: Nested
@@ -95,18 +137,22 @@ A folder's row SHALL show a folder icon and its name, bold, as in Arc. Its items
 - **THEN** the row of "Drafts" is indented 16 pt, and the row of "Plan" 32 pt
 
 #### Scenario: An open tab deeper in
-- **WHEN** "Docs" is closed and holds "Drafts", which holds "Plan", whose page is open
+- **WHEN** "Docs" is closed and holds "Drafts", which holds "Plan", and the window shows "Plan"
 - **THEN** the icon of "Docs" shows "•••"
 
+#### Scenario: Closed with an open tab it doesn't list
+- **WHEN** "Docs" is closed and lists nothing, though the page of "Spec" is open
+- **THEN** its icon is the closed one, without "•••"
+
 ### Requirement: Opening and closing a folder
-A click on a folder's row SHALL open it if it's closed and close it if it's open. A closed folder SHALL list under it only the tabs in it, at any depth, whose page is open, indented as its own tabs, and hide the rest and its folders' rows. Each folder SHALL remember whether it's open, in every window of the Mac and across relaunches, without changing it on other Macs. A new folder SHALL be open.
+A click on a folder's row SHALL close it if it's open, and open it if it's closed and lists no tab ("Clicking a closed folder that lists tabs"). A closed folder SHALL hide its items, except the tabs of "What a closed folder lists". Each folder SHALL remember whether it's open, in every window of the Mac and across relaunches, without changing it on other Macs. A new folder SHALL be open.
 
 #### Scenario: Closing
 - **WHEN** the open folder "Docs" holds "Spec" and "Plan", neither page open, and the user clicks its row
 - **THEN** neither tab is listed
 
 #### Scenario: Open tabs
-- **WHEN** the page of "Spec" is open, though another tab is selected, the page of "Plan" isn't, and the user closes "Docs"
+- **WHEN** the window shows "Spec", the page of "Plan" isn't open, and the user closes "Docs"
 - **THEN** "Spec" stays listed under "Docs", and "Plan" isn't
 
 #### Scenario: After a relaunch
@@ -114,7 +160,7 @@ A click on a folder's row SHALL open it if it's closed and close it if it's open
 - **THEN** "Docs" is closed in every window
 
 #### Scenario: An open tab in a nested folder
-- **WHEN** "Docs" holds the folder "Drafts", which holds "Plan", whose page is open, and the user closes "Docs"
+- **WHEN** "Docs" holds the folder "Drafts", which holds "Plan", the window shows "Plan", and the user closes "Docs"
 - **THEN** "Plan" is listed right under "Docs", indented 16 pt, and "Drafts" isn't listed
 
 #### Scenario: Opening the outer folder again
@@ -122,10 +168,10 @@ A click on a folder's row SHALL open it if it's closed and close it if it's open
 - **THEN** "Drafts" is closed and "Notes" is open
 
 ### Requirement: Close This Folder
-While any tab in a folder, at any depth, is open, hovering the folder's row SHALL show a − button with the tooltip "Close This Folder". Clicking it SHALL close the pages of all of them, each with its leave-page confirmation, and keep the tabs where they are. The window SHALL then show the next tab as `spaces` defines.
+While a closed folder lists a tab, hovering the folder's row SHALL show a − button with the tooltip "Close This Folder", as in Arc. Clicking it SHALL close the pages of every open tab in the folder, at any depth, each with its leave-page confirmation, and keep the tabs where they are. The window SHALL then show the next tab as `spaces` defines.
 
 #### Scenario: Closing the folder's pages
-- **WHEN** "Spec" and "Plan" in "Docs" are open, "Spec" is selected, and the user clicks −
+- **WHEN** "Spec" and "Plan" in the closed folder "Docs" are open, "Spec" is selected and listed, and the user clicks −
 - **THEN** both pages close, both tabs stay in "Docs", and the window shows the next tab
 
 #### Scenario: No open tabs
@@ -133,22 +179,34 @@ While any tab in a folder, at any depth, is open, hovering the folder's row SHAL
 - **THEN** the row shows no − button
 
 #### Scenario: A nested folder's pages
-- **WHEN** "Docs" holds "Spec" and the folder "Drafts" with "Plan", both pages are open, and the user clicks − on "Docs"
+- **WHEN** "Docs" holds "Spec" and the folder "Drafts" with "Plan", both pages are open, "Docs" is closed and lists "Plan", and the user clicks − on "Docs"
 - **THEN** both pages close, "Spec" stays in "Docs" and "Plan" in "Drafts"
 
+#### Scenario: An open folder
+- **WHEN** "Docs" is open, the page of "Spec" is open, and the pointer is over the row of "Docs"
+- **THEN** the row shows no − button
+
 ### Requirement: Dragging tabs into a folder
-A Today tab, pinned tab or favorite dropped on the middle of a closed folder's row, or on the lower half of an open folder's row, SHALL become the folder's first item, keeping its page and selection, as in Arc. Dropped between an open folder's items, or just below its last tab, it SHALL go there in the folder. A Today tab or favorite SHALL become a pinned tab. While a drag is over the middle of a closed folder's row, an accent band SHALL cover the row.
+As in Arc, a Today tab, pinned tab or favorite SHALL become a folder's first item, keeping its page and selection, when dropped on the middle of the row of a folder that lists nothing, closed or open and empty, or on the lower half of the row of one that lists something. Dropped between the rows listed under a folder, it SHALL go there in it. A Today tab or favorite SHALL become a pinned tab. Over the first kind of row's middle, an accent band SHALL cover the row.
 
 #### Scenario: On the row
 - **WHEN** the closed folder "Docs" holds "Spec", and the user drops a Today tab on the middle of its row
-- **THEN** the tab is pinned, first in "Docs", before "Spec", with its page
+- **THEN** the tab is pinned, first in "Docs", before "Spec", with its page, and "Docs" lists it if the window shows it
+
+#### Scenario: On an open, empty folder's row
+- **WHEN** the user drags a Today tab over the middle of the row of the open, empty folder "Ideas" and drops it
+- **THEN** the band covered the row, and the tab is pinned in "Ideas"
+
+#### Scenario: On the row of a closed folder that lists a tab
+- **WHEN** the closed folder "Docs" lists "Plan", and the user drags a Today tab over the lower half of its row and drops it
+- **THEN** the insertion line showed under the row, as far in as "Plan", with no band, and the tab is in "Docs", just before "Plan"
 
 #### Scenario: On an open folder's row
 - **WHEN** the open folder "Docs" holds "Spec", and the user drops a Today tab on the lower half of its row
 - **THEN** the tab is pinned, first in "Docs", before "Spec"
 
 #### Scenario: The upper half of an open folder's row
-- **WHEN** the user drops a Today tab on the upper half of the row of the open folder "Docs"
+- **WHEN** the open folder "Docs" holds "Spec", and the user drops a Today tab on the upper half of its row
 - **THEN** the tab is pinned just above "Docs", outside it
 
 #### Scenario: Below the last tab
@@ -164,7 +222,7 @@ A Today tab, pinned tab or favorite dropped on the middle of a closed folder's r
 - **THEN** a band in the accent color covers the row across the sidebar, with no hover pill and no insertion line
 
 #### Scenario: No band over an open folder
-- **WHEN** the user drags a Today tab over the lower half of the row of the open folder "Docs"
+- **WHEN** the user drags a Today tab over the lower half of the row of the open folder "Docs", which holds "Spec"
 - **THEN** the insertion line shows under the row, as far in as the folder's tabs, and no band shows
 
 #### Scenario: A folder dragged over a folder
@@ -221,14 +279,14 @@ A folder's context menu SHALL offer New Nested Folder… and Turn "<name>" into 
 - **THEN** the folder's row reads "Specs"
 
 ### Requirement: Duplicating a folder
-Duplicate SHALL add a folder with the same name directly after the folder, holding a copy of everything in it, at every depth and in order, the tabs with their pinned URLs and names, none of them open. The copy SHALL be open, and each folder in it open or closed as the one it copies.
+Duplicate SHALL add a folder with the same name directly after the folder, holding a copy of everything in it, at every depth and in order, the tabs with their pinned URLs and names, none of them open. The copy and every folder in it SHALL be closed, as in Arc.
 
 #### Scenario: Duplicate
 - **WHEN** the folder "Docs" holds "Spec", which is open, and the user chooses Duplicate
-- **THEN** a second "Docs" follows the first, holding "Spec" not open, and the first "Spec" stays as it was
+- **THEN** a second "Docs", closed, follows the first, holding "Spec" not open, and the first "Spec" stays as it was
 
 #### Scenario: With a nested folder
-- **WHEN** "Docs" holds the closed folder "Drafts" with "Plan", and the user chooses Duplicate on "Docs"
+- **WHEN** "Docs" holds the open folder "Drafts" with "Plan", and the user chooses Duplicate on "Docs"
 - **THEN** the second "Docs" holds a closed folder "Drafts" with "Plan", not open
 
 ### Requirement: Moving a folder to another Space
@@ -322,7 +380,7 @@ Opening a folder SHALL slide the rows it shows, its folders' and their tabs' inc
 - **THEN** "Spec" and "Plan" slide up under "Docs" with their titles showing, and the rows below follow them up
 
 #### Scenario: Closing with an open tab
-- **WHEN** the page of "Spec" is open, the page of "Plan" isn't, and the user closes "Docs"
+- **WHEN** the window shows "Spec", the page of "Plan" isn't open, and the user closes "Docs"
 - **THEN** "Plan" slides away, and "Spec" stays listed under "Docs"
 
 #### Scenario: A list that scrolls

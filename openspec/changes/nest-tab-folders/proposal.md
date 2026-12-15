@@ -9,11 +9,12 @@ Arc and Dia nest folders (Dia's tab groups) up to 7 deep. Clair's folders hold n
 - **Folders in folders.** A folder holds pinned tabs, pinned splits and folders, up to 7 deep counting the outermost, as in Arc (`arc-reference/`).
 - **New Nested Folder…** in a folder's menu adds one at the end of that folder, with its name in a field. It's disabled on a folder that is seventh deep.
 - **Dragging folders** into, within and out of folders, by the same places as tabs. A drop that would pass the limit, or put a folder inside itself, does nothing.
-- **A closed folder stands for everything in it:** it lists the open tabs of the folders in it too, its icon shows "•••" for them, and "Close This Folder" closes them.
-- **Duplicate, Move to Space, Turn into Space, Delete, Restore and relaunch** take everything in the folder, at every depth.
+- **A closed folder lists what Arc's lists:** the tabs in it, at any depth, that a window shows or has shown since it closed, instead of every open one. Clicking it again leaves only those shown now, and it opens only once it lists nothing. Its icon shows "•••", and its row "Close This Folder", only while it lists a tab.
+- **Drops on a folder's row follow Arc's:** an open, empty folder takes a drop on its middle with the band, as a closed one does, and a closed folder that lists a tab takes it on its lower half with the line, as an open one does.
+- **Duplicate, Move to Space, Turn into Space, Delete, Restore and relaunch** take everything in the folder, at every depth. A duplicate is closed, as Arc's is, not open.
 - **Import keeps the nesting** from Arc and Dia, and a folder that holds only folders comes over. Folders are no longer renamed with their path, except any deeper than 7.
 - **Deep rows in a narrow sidebar** stop indenting before their title disappears.
-- **BREAKING** (`ClairHost.h`): a `ClairFolder` can hold folders, and the calls that create and move a folder take the folder to put it in.
+- **BREAKING** (`ClairHost.h`): a `ClairFolder` can hold folders, and the calls that create and move a folder take the folder to put it in. A click on a folder goes through a new call.
 
 **Out of scope:**
 - Nesting folders that an earlier import flattened. They stay as they are, and importing again brings the nested ones beside them.
@@ -29,10 +30,11 @@ None.
 
 ### Modified Capabilities
 
-- `tab-folders`: folders hold folders, up to 7 deep. Adds the limit, New Nested Folder…, drops where nested folders end, and deep rows in a narrow sidebar; changes what each folder command and drag does with nested folders.
+- `tab-folders`: folders hold folders, up to 7 deep. Adds the limit, New Nested Folder…, drops where nested folders end, and deep rows in a narrow sidebar, and what a closed folder lists and does when clicked; changes what each folder command and drag does with nested folders.
 - `browser-import`: nested folders come over nested, and merge by name at every depth on a second import.
 - `sidebar`: the insertion line starts as far in as the items of the folder it's in, at any depth.
-- `spaces`: the tab commands count the tabs of open folders at every depth.
+- `spaces`: the tab commands count the tabs of open folders at every depth, and those a closed folder lists.
+- `split-view`: leaves drops on a folder's row to `tab-folders`.
 
 ## Impact
 

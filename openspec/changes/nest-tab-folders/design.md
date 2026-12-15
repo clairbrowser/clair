@@ -54,9 +54,9 @@ See `proposal.md` for the motivation and `arc-reference/README.md` for Arc's beh
 
 The store gains `PinsUnder(folder)`, every pin at any depth in the sidebar's order, and `FoldersUnder(folder)`. `AllPinsIn` and the calls in `clair_space_tabs` that close, move or delete bound tabs use them in place of `PinsIn(OfFolder(…))`.
 
-- **Rows** (`RowPins` in the engine, `PinsLogic.pinnedRows` in `ClairUI`) follow one rule: walk the items in order; in an open folder, list each item and walk each folder; in a closed one, list only the pins and splits under it whose page is open, at any depth. Both sides get the same test cases, since Cmd+number is wrong where they differ.
+- **Rows** (`RowPins` in the engine, `PinsLogic.pinnedRows` in `ClairUI`) follow one rule: walk the items in order; in an open folder, list each item and walk each folder; in a closed one, list only the pins and splits under it that D10 marks as listed, at any depth. Both sides get the same test cases, since Cmd+number is wrong where they differ.
 - **`Removal`** holds a list of folders, outermost first, each with whether it was closed, in place of one folder. Its pins and splits keep their own containers, so Restore puts the records back as they were.
-- **Duplicate** gives every record in the tree a new ID, maps the containers, and copies the closed state of the folders inside. The copy itself is open.
+- **Duplicate** gives every record in the tree a new ID, maps the containers, and closes the copy and every folder in it, as Arc does. `add-tab-folders` left the copy open; that changes.
 - **Turn into Space** moves the folder's own children to the new Space's top level with `Move`, which brings along what each holds. Every folder rises one level, so the limit can't be passed.
 
 ### D5. Rows and their indent
@@ -77,15 +77,14 @@ The indent is `depth × Metrics.Folder.indent`, capped so that the row's box kee
 
 | Above the gap | The drop goes |
 |---|---|
-| an open folder's row | first in that folder |
-| a closed folder's row that lists no tabs | right after it, in the folder that holds it |
-| an item of an open folder | right after it in that folder, the innermost where several end |
-| a tab a closed folder lists, another of its tabs below | before the lower one, in the lower one's own folder |
-| the last tab a closed folder lists | right after that closed folder, in the folder that holds it |
+| the row of a folder that lists something | an open one: first in that folder; a closed one: before its first listed tab, in that tab's own folder |
+| the row of a folder that lists nothing, closed or open and empty | right after it, in the folder that holds it |
+| an item listed under a folder, open or closed | right after it, in its own folder, the innermost where several end |
 
 - **The pointer's horizontal place doesn't count,** as in Arc for a folder's last tab (`add-tab-folders`, `drop-below-last-tab.jpg`, dropped from the sidebar's leading edge), and the innermost folder takes the drop, as the author checked. To drop after an open folder that ends its outer one, close it first.
 - **A dragged folder** leaves the list with all the rows under it before the gap is worked out, so a drop among them is its own place and moves nothing.
-- **Into a closed folder's middle:** `TabListDropPlace` allows it for a folder too when the folder fits. When it doesn't, the row's middle is no place at all (a new `TabListDropPlace` case, `.none`): no band, no line, and a drop does nothing, as in Arc. The row's edges are still the gaps above and below it. `Dragged.folder` carries the dragged folder's height, and `Row.Kind.folder` its depth.
+- **A folder's middle** takes a drop, with the band, only while the folder lists nothing under it, closed or open and empty. One that lists something has two halves, as an open folder has now. `Row.Kind.folder(isOpen:)` becomes `folder(listsItems:)`.
+- **A dragged folder in the middle:** `TabListDropPlace` allows it when the folder fits. When it doesn't, the row's middle is no place at all (a new `TabListDropPlace` case, `.none`): no band, no line, and a drop does nothing, as in Arc. The row's edges are still the gaps above and below it. `Dragged.folder` carries the dragged folder's height, and `Row.Kind.folder` the row's depth.
 - **A gap that can't take the folder** gives no target, so no line shows and the drop does nothing.
 - **Alternative: the pointer's horizontal place picks the level,** as `NSOutlineView` does. It reaches every place directly, but it's neither Arc's behavior nor what Clair's folders do now. Rejected.
 
@@ -104,9 +103,25 @@ The menu item is first, before Turn into Space, as in Arc. It opens the folder w
 - **Folders from a flat import** aren't matched. A folder named "A / B" may be the user's own, and moving it would change what they arranged since. The cost is a second copy of those tabs when they import again.
 - **Alternative: match "A / B" by its path and nest it.** Rejected for that reason; it can be offered later without changing what is saved.
 
+### D10. What a closed folder lists
+
+Clair lists every open tab under a closed folder. Arc lists those shown since it closed, and a click on the folder shortens the list before it opens the folder (`arc-reference/README.md`).
+
+- **`ClairPinStore` keeps a set of listed pins**, in memory only, beside `closed_`. A pin joins it when a window shows its tab (the browser window's activation, and a drop or move that binds a shown tab) and leaves it when its page closes or the pin is removed. Either pin of a split lists the split.
+- **`SetOpen(folder, false)`** keeps, of the pins under the folder, only those a window shows. So does a click on a closed folder that lists a pin.
+- **The contract:** `toggleFolder:` replaces `setFolder:open:` for a click, and the engine decides between closing, shortening and opening, since it knows every window's shown tab. `setFolder:open:` stays for New Nested Folder…. `ClairPin` gains `isListed`, which means something only under a closed folder.
+- **`ClairUI`:** `hasOpenTabs` becomes `listsTabs` for the icon's "•••" and the − button, which an open folder no longer shows. Shortening the list slides like closing: `TabListChange` slides the rows that go when the folder's state is unchanged and nothing comes.
+- **After a relaunch** the set starts empty and fills with the tabs the restored windows show.
+- **Every window agrees**, as with a folder's open state (`add-tab-folders` D3), so a tab another window shows stays listed.
+- **The pages it stops listing stay open.** Arc's sidebar doesn't tell whether it closes them, and closing pages on a click that only folds a row could lose what they hold. They still show in the tab switcher and the command bar.
+- **Alternative: keep every open tab listed.** Simpler, but not Arc's, and a folder closed to tidy the sidebar stays as long as its open tabs.
+- **Alternative: open the folder on a click even while it lists the shown tab.** In Arc that click does nothing, so a folder can't be opened from its row while the window shows a tab in it. Clair follows Arc, at the author's direction to match what was observed.
+
 ## Risks / Trade-offs
 
 - **[`RowPins` and `pinnedRows` disagree]** → D4's shared cases, and a runtime test that presses Cmd+number in nested folders.
+- **[A folder can't be opened from its row while the window shows a tab in it]** → Arc's behavior (D10), specified in "Clicking a closed folder that lists tabs". Letting that click open it is a change to `toggleFolder:` alone.
+- **[An open page is out of sight in a closed folder that doesn't list it]** → it's in the tab switcher and the command bar, and Close This Folder closes it with the listed ones.
 - **[A loop in saved or, later, synced records hangs a walk]** → load breaks every loop (D1) and `Move` refuses to make one, so walks never meet one. A runtime test loads a store with a loop.
 - **[Going back to an older Clair flattens the folders, and its next save drops the nesting]** → no tab is lost. Accepted, and stated in the proposal.
 - **[Importing again after a flat import duplicates tabs]** → specified ("Folders from an import before nesting"), and named in the release note.

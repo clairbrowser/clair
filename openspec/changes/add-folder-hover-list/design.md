@@ -5,7 +5,7 @@
 See `proposal.md` for the motivation, and `dia-reference/README.md` for what Dia does and its measurements.
 
 - **The folder's row** is `FolderCell`, a cell of the sidebar's table. Its `box` hovers through a `HoverTracker`, which ends the hover when the row moves from under the pointer, is hidden, or its window stops being key, and keeps it through a drag. `hoverChanged()` shows the pill and the − button.
-- **The folder's tabs** are in the `ClairFolder` snapshot (`items`: pins and splits, in order). `PinsLogic.pinnedRows` lists under a closed folder only those whose page is open.
+- **The folder's tabs** are in the `ClairFolder` snapshot (`items`: pins and splits, in order). `PinsLogic.pinnedRows` lists under a closed folder only some of them (`tab-folders`, "What a closed folder lists", from `nest-tab-folders`).
 - **Rows** are `PinCell` and `SplitCell`, given a `TabListContent`. A press on a row goes through the table (`TabListPress`), which calls `PinActions.openPin` or `SplitRows.open`.
 - **Windows over the browser window** are child windows of it: the tooltip (`TooltipWindow`, which ignores the mouse), the tab switcher's panel and the extension popup. `TooltipCenter` has the pattern for one thing shown after a rest: one owner, a pending task, and a click that puts it away.
 - **A revealed sidebar** conceals when the pointer leaves it, unless `BrowserWindowModel.isSidebarPopoverOpen` (`SidebarRevealController`).
