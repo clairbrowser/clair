@@ -220,7 +220,9 @@ struct SidebarRootTests {
     card.region.hover.pointerIsOverForTests = { false }
     card.region.hover.update()
     settle()
-    #expect(clip.bounds.minY == before)
+    // Within a point: on a 1x display AppKit rounds the table's height up past
+    // its last row, and the list's end with it.
+    #expect(abs(clip.bounds.minY - before) <= 1)
   }
 
   /// Tabs that come as the banner does, as at launch, leave the list at its
