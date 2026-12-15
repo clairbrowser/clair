@@ -52,7 +52,7 @@ See `proposal.md` for the motivation and `arc-reference/README.md` for Arc's beh
 
 ### D4. Walking a folder
 
-The store gains `PinsUnder(folder)`, every pin at any depth in the sidebar's order, and `FoldersUnder(folder)`. `AllPinsIn` and the calls in `clair_space_tabs` that close, move or delete bound tabs use them in place of `PinsIn(OfFolder(…))`.
+The store gains `PinsUnder(folder)`, every pin at any depth in the sidebar's order, and `FoldersUnder(folder)`. `AllPinsIn` and the calls in `clair_space_tabs` that move or delete bound tabs use them in place of `PinsIn(OfFolder(…))`.
 
 - **Rows** (`RowPins` in the engine, `PinsLogic.pinnedRows` in `ClairUI`) follow one rule: walk the items in order; in an open folder, list each item and walk each folder; in a closed one, list only the pins and splits under it that D10 marks as listed, at any depth. Both sides get the same test cases, since Cmd+number is wrong where they differ.
 - **`Removal`** holds a list of folders, outermost first, each with whether it was closed, in place of one folder. Its pins and splits keep their own containers, so Restore puts the records back as they were.
@@ -105,23 +105,22 @@ The menu item is first, before Turn into Space, as in Arc. It opens the folder w
 
 ### D10. What a closed folder lists
 
-Clair lists every open tab under a closed folder. Arc lists those shown since it closed, and a click on the folder shortens the list before it opens the folder (`arc-reference/README.md`).
+Clair lists every open tab under a closed folder. Arc lists those shown since it closed (`arc-reference/README.md`).
 
 - **`ClairPinStore` keeps a set of listed pins**, in memory only, beside `closed_`. A pin joins it when a window shows its tab (the browser window's activation, and a drop or move that binds a shown tab) and leaves it when its page closes or the pin is removed. Either pin of a split lists the split.
-- **`SetOpen(folder, false)`** keeps, of the pins under the folder, only those a window shows. So does a click on a closed folder that lists a pin.
-- **The contract:** `toggleFolder:` replaces `setFolder:open:` for a click, and the engine decides between closing, shortening and opening, since it knows every window's shown tab. `setFolder:open:` stays for New Nested Folder…. `ClairPin` gains `isListed`, which means something only under a closed folder.
-- **`ClairUI`:** `hasOpenTabs` becomes `listsTabs` for the icon's "•••" and the − button, which an open folder no longer shows. Shortening the list slides like closing: `TabListChange` slides the rows that go when the folder's state is unchanged and nothing comes.
+- **`SetOpen(folder, false)`** keeps, of the pins under the folder, only those a window shows.
+- **A click still toggles the folder** through `setFolder:open:`. In Arc, a click on a closed folder that lists tabs only drops those the window doesn't show, so a folder can't be opened while the window shows a tab in it. The author confirmed that and takes it for a bug: Clair doesn't copy it.
+- **The contract:** `ClairPin` gains `isListed`, which means something only under a closed folder. `closeTabsInFolder:` closes the listed tabs only, as Arc does.
+- **`ClairUI`:** `hasOpenTabs` becomes `listsTabs` for the icon's "•••" and the − button, which an open folder no longer shows.
 - **After a relaunch** the set starts empty and fills with the tabs the restored windows show.
 - **Every window agrees**, as with a folder's open state (`add-tab-folders` D3), so a tab another window shows stays listed.
-- **The pages it stops listing stay open.** Arc's sidebar doesn't tell whether it closes them, and closing pages on a click that only folds a row could lose what they hold. They still show in the tab switcher and the command bar.
+- **The pages it stops listing stay open,** as in Arc, where the page didn't load again when its tab was next selected. They still show in the tab switcher and the command bar.
 - **Alternative: keep every open tab listed.** Simpler, but not Arc's, and a folder closed to tidy the sidebar stays as long as its open tabs.
-- **Alternative: open the folder on a click even while it lists the shown tab.** In Arc that click does nothing, so a folder can't be opened from its row while the window shows a tab in it. Clair follows Arc, at the author's direction to match what was observed.
 
 ## Risks / Trade-offs
 
 - **[`RowPins` and `pinnedRows` disagree]** → D4's shared cases, and a runtime test that presses Cmd+number in nested folders.
-- **[A folder can't be opened from its row while the window shows a tab in it]** → Arc's behavior (D10), specified in "Clicking a closed folder that lists tabs". Letting that click open it is a change to `toggleFolder:` alone.
-- **[An open page is out of sight in a closed folder that doesn't list it]** → it's in the tab switcher and the command bar, and Close This Folder closes it with the listed ones.
+- **[An open page is out of sight in a closed folder that doesn't list it]** → it's in the tab switcher and the command bar, and back in view when the folder opens.
 - **[A loop in saved or, later, synced records hangs a walk]** → load breaks every loop (D1) and `Move` refuses to make one, so walks never meet one. A runtime test loads a store with a loop.
 - **[Going back to an older Clair flattens the folders, and its next save drops the nesting]** → no tab is lost. Accepted, and stated in the proposal.
 - **[Importing again after a flat import duplicates tabs]** → specified ("Folders from an import before nesting"), and named in the release note.

@@ -67,17 +67,6 @@ A closed folder SHALL list under it, as in Arc, the open tabs in it, at any dept
 - **WHEN** the closed folder "Docs" lists "Spec", and the page of "Spec" closes
 - **THEN** "Docs" no longer lists "Spec"
 
-### Requirement: Clicking a closed folder that lists tabs
-A click on the row of a closed folder that lists tabs SHALL leave listed only those a window shows, as in Arc, and SHALL NOT open the folder. A click on one that lists nothing SHALL open it.
-
-#### Scenario: Tabs shown before
-- **WHEN** the closed folder "Docs" lists "Spec", the window shows a Today tab, and the user clicks the row of "Docs"
-- **THEN** "Docs" lists nothing and stays closed, and another click opens it
-
-#### Scenario: The tab the window shows
-- **WHEN** the closed folder "Docs" lists "Spec" and "Plan", the window shows "Plan", and the user clicks the row of "Docs"
-- **THEN** "Docs" lists "Plan" only and stays closed, and another click changes nothing
-
 ### Requirement: New Nested Folder
 New Nested Folder… in a folder's menu SHALL open the folder if it's closed, add an open, empty folder named "Untitled" at its end, and show its name in its field as New Folder does. The item SHALL be disabled on a folder that is seventh deep.
 
@@ -145,7 +134,7 @@ A folder's row SHALL show a folder icon and its name, bold, as in Arc. Its items
 - **THEN** its icon is the closed one, without "•••"
 
 ### Requirement: Opening and closing a folder
-A click on a folder's row SHALL close it if it's open, and open it if it's closed and lists no tab ("Clicking a closed folder that lists tabs"). A closed folder SHALL hide its items, except the tabs of "What a closed folder lists". Each folder SHALL remember whether it's open, in every window of the Mac and across relaunches, without changing it on other Macs. A new folder SHALL be open.
+A click on a folder's row SHALL open it if it's closed, whether or not it lists tabs, and close it if it's open. A closed folder SHALL hide its items, except the tabs of "What a closed folder lists". Each folder SHALL remember whether it's open, in every window of the Mac and across relaunches, without changing it on other Macs. A new folder SHALL be open.
 
 #### Scenario: Closing
 - **WHEN** the open folder "Docs" holds "Spec" and "Plan", neither page open, and the user clicks its row
@@ -154,6 +143,10 @@ A click on a folder's row SHALL close it if it's open, and open it if it's close
 #### Scenario: Open tabs
 - **WHEN** the window shows "Spec", the page of "Plan" isn't open, and the user closes "Docs"
 - **THEN** "Spec" stays listed under "Docs", and "Plan" isn't
+
+#### Scenario: Opening a folder that lists the shown tab
+- **WHEN** the closed folder "Docs" holds "Spec" and "Plan" and lists "Spec", which the window shows, and the user clicks the row of "Docs"
+- **THEN** "Docs" is open and lists "Spec" and "Plan"
 
 #### Scenario: After a relaunch
 - **WHEN** the user closes "Docs", quits and relaunches
@@ -168,10 +161,10 @@ A click on a folder's row SHALL close it if it's open, and open it if it's close
 - **THEN** "Drafts" is closed and "Notes" is open
 
 ### Requirement: Close This Folder
-While a closed folder lists a tab, hovering the folder's row SHALL show a − button with the tooltip "Close This Folder", as in Arc. Clicking it SHALL close the pages of every open tab in the folder, at any depth, each with its leave-page confirmation, and keep the tabs where they are. The window SHALL then show the next tab as `spaces` defines.
+While a closed folder lists a tab, hovering the folder's row SHALL show a − button with the tooltip "Close This Folder", as in Arc. Clicking it SHALL close the pages of the tabs it lists, each with its leave-page confirmation, and keep the tabs where they are. The window SHALL then show the next tab as `spaces` defines.
 
 #### Scenario: Closing the folder's pages
-- **WHEN** "Spec" and "Plan" in the closed folder "Docs" are open, "Spec" is selected and listed, and the user clicks −
+- **WHEN** the closed folder "Docs" lists "Spec", which is selected, and "Plan", and the user clicks −
 - **THEN** both pages close, both tabs stay in "Docs", and the window shows the next tab
 
 #### Scenario: No open tabs
@@ -179,8 +172,12 @@ While a closed folder lists a tab, hovering the folder's row SHALL show a − bu
 - **THEN** the row shows no − button
 
 #### Scenario: A nested folder's pages
-- **WHEN** "Docs" holds "Spec" and the folder "Drafts" with "Plan", both pages are open, "Docs" is closed and lists "Plan", and the user clicks − on "Docs"
+- **WHEN** "Docs" holds "Spec" and the folder "Drafts" with "Plan", "Docs" is closed and lists both, and the user clicks − on "Docs"
 - **THEN** both pages close, "Spec" stays in "Docs" and "Plan" in "Drafts"
+
+#### Scenario: An open tab it doesn't list
+- **WHEN** the closed folder "Docs" lists "Spec", the page of "Plan" in it is open but not listed, and the user clicks −
+- **THEN** the page of "Spec" closes, and the page of "Plan" stays open
 
 #### Scenario: An open folder
 - **WHEN** "Docs" is open, the page of "Spec" is open, and the pointer is over the row of "Docs"

@@ -19,6 +19,7 @@ Keep these screenshots. They move with the change when it's archived.
 | drop-below-listed-tab.jpg | Clicks on the icon of "N1" do the same as on its name. A drop just below the tab the closed "N1" lists goes into "N1", after that tab, and is listed. |
 | close-this-folder.jpg | The − on the closed "N1" while it lists a tab, and the folder after a click on it. |
 | duplicate.jpg | Duplicate on the open "N1": the copy follows it, closed, and the folder "N2" in it, open in the original, is closed too. |
+| folder-closed-keeps-pages.jpg | Tabs of a server that logs each load. "N1" closed with "pga" loaded and not selected, then opened: selecting "pga" loaded nothing, so its page had stayed. After Close This Folder, selecting "pga" loaded it again. "pgb", which the folder wasn't listing then, didn't load again. A loaded tab that isn't selected shows ×. |
 | delete-nested-tab.jpg | Delete on "N1", whose only tab is in "M": Arc asks first. |
 
 Also seen, without a screenshot:
@@ -36,10 +37,14 @@ By hand, on 2026-12-15, since Arc doesn't start a drag of a folder from syntheti
 - **A drop just below the last tab of "Drafts"**, an open folder that ends the open folder "Docs", goes into "Drafts": the insertion line shows there.
 - **A closed folder that holds folders** shows their tabs as one flat list.
 - **Dia's limit** is seven folders too.
+- **A click on a closed folder that lists the selected tab** does nothing, as in closed-folder-clicked-selected.jpg.
+
+## What Clair doesn't copy
+
+- **Clicks on a closed folder that lists tabs.** The author takes Arc's behavior for a bug. In Clair the click opens the folder.
+- **× on a loaded pinned tab that isn't selected.** Clair shows − while a pinned tab's page is open (`pinned-tabs`, "Closing a pinned tab keeps it pinned"). In the probe Arc showed ×, at the top level too; the author has seen − there.
 
 ## Not observed
 
-- Whether the pages of tabs a closed folder stops listing stay open. The × or − on a row doesn't tell: Arc shows × on any pinned tab that isn't selected.
-- How to open a folder in Arc while the window shows a tab in it, other than by selecting another tab first.
 - Seven levels in a sidebar narrower than 228 pt, Turn into Space with nested folders, and Restore.
 - Dia, other than its limit.
