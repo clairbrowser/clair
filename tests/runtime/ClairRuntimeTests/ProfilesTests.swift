@@ -279,8 +279,11 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.ui.typeKey(.escape, modifierFlags: [])
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
-    let homeKept = await browser.waitForTabs(30) { $0 == before }
-    XCTAssertTrue(homeKept, "Home doesn't list the tabs it had: \(browser.tabTitles) vs \(before)")
+    // A new tab page doesn't come back (browser-window, "New tab pages aren't
+    // restored").
+    let kept = before.filter { $0 != "New Tab" }
+    let homeKept = await browser.waitForTabs(30) { $0 == kept }
+    XCTAssertTrue(homeKept, "Home doesn't list the tabs it had: \(browser.tabTitles) vs \(kept)")
   }
 
   /// Move to Space within a profile keeps the page; across profiles it
