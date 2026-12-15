@@ -97,6 +97,31 @@ struct NamedSplitTests {
     #expect(w.host.tab(news.tabID)?.splitName == nil && w.host.tab(docs.tabID)?.splitName == nil)
   }
 
+  /// split-view spec, "The pinned split row": − while its pages are open,
+  /// selected or not, and × once they're closed.
+  @Test func aPinnedSplitsButtonFollowsItsPages() throws {
+    let ids = w.host.addSplit(("https://mail.example/", "Mail"), ("https://cal.example/", "Calendar"))
+    func row() throws -> SplitCell.Content {
+      let split = try #require(w.model.pinnedItems.compactMap(\.split).first)
+      let content = SplitRows.pinned(
+        split, model: w.model, highlighted: w.model.highlightedTab, moveTargets: [], actions: w.controller)
+      guard case .split(let chips) = content else { throw NotChips() }
+      return chips
+    }
+    #expect(try row().button == .removePin)
+    w.controller.openPin(ids[0])
+    #expect(try row().isActive && row().button == .closeKeepingPins)
+    w.browser.setActive(docs.tabID)
+    let open = try row()
+    #expect(!open.isActive && open.button == .closeKeepingPins)
+    open.onButton()
+    #expect(try row().button == .removePin)
+    #expect(w.model.pinnedItems.compactMap(\.split).first?.pins.allSatisfy { $0.tabID == ClairTabIDNone } == true)
+    #expect(w.model.activeTabID == docs.tabID)
+  }
+
+  private struct NotChips: Error {}
+
   @Test func aPinnedSplitTakesItsOwnName() throws {
     w.host.addSplit(("https://mail.example/", "Mail"), ("https://cal.example/", "Calendar"))
     let split = try #require(w.host.pinnedItems(inSpace: FakeHost.homeID).compactMap(\.split).first)

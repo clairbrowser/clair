@@ -144,12 +144,15 @@ struct PinsLogicTests {
     FakePin(id: title, url: "https://\(title.lowercased()).example/", title: title, name: name, tab: tab, isAtPinnedURL: atPinnedURL)
   }
 
-  @Test func theSelectedPinnedTabShowsMinusAndTheOthersCross() {
-    #expect(PinsLogic.rowButton(isSelected: true) == .closeKeepingPin)
-    #expect(PinsLogic.rowButton(isSelected: false) == .removePin)
+  @Test func anOpenPinnedTabShowsMinusAndAClosedOneCross() {
+    #expect(PinsLogic.rowButton(isOpen: true) == .closeKeepingPin)
+    #expect(PinsLogic.rowButton(isOpen: false) == .removePin)
     #expect(PinsLogic.RowButton.closeKeepingPin.help == "Close and Keep Pinned")
-    #expect(PinsLogic.RowButton.closeKeepingPin.shortcut == ["⌘", "W"])
     #expect(PinsLogic.RowButton.removePin.help == "Remove Pin")
+    // Cmd+W closes the selected tab, so only its button shows it.
+    #expect(PinsLogic.RowButton.closeKeepingPin.shortcut(isSelected: true) == ["⌘", "W"])
+    #expect(PinsLogic.RowButton.closeKeepingPin.shortcut(isSelected: false) == [])
+    #expect(PinsLogic.RowButton.removePin.shortcut(isSelected: false) == [])
   }
 
   @Test func aNavigatedPinnedTabReadsItsCurrentTitle() {
@@ -489,6 +492,19 @@ struct FakePinsTests {
     // Selecting it again opens its pinned URL.
     w.controller.openPin(w.model.pins[0].pinID)
     #expect(w.model.activeTab?.url?.absoluteString == "https://mail.example/")
+  }
+
+  /// pinned-tabs spec, "Closing one that isn't selected".
+  @Test func closingAnUnselectedPinnedTabKeepsItsRowAndTheShownTab() {
+    let w = PinWindow()
+    let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
+    w.controller.pin(tab: mail.tabID)
+    let news = w.browser.addTab(title: "News")
+    #expect(w.model.activeTabID == news.tabID)
+    w.controller.closeKeepingPin(w.model.pins[0].pinID)
+    #expect(w.pinTitles == ["Mail"])
+    #expect(w.model.pins[0].tabID == ClairTabIDNone)
+    #expect(w.model.activeTabID == news.tabID)
   }
 
   @Test func theNextTabPassesOverPinsWithoutAPage() {
