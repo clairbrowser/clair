@@ -84,7 +84,8 @@ final class SplitCell: TabListCell {
     }
 
     var systemImage: String { self == .closeKeepingPins ? "minus" : "xmark" }
-    var shortcut: [String] { self == .closeKeepingPins ? ["⌘", "W"] : [] }
+    /// Cmd+W, which acts on the selected row.
+    func shortcut(isSelected: Bool) -> [String] { self == .closeKeepingPins && isSelected ? ["⌘", "W"] : [] }
     var identifier: String {
       switch self {
       case .closeKeepingPins: "clair.pinClose"
@@ -146,7 +147,8 @@ final class SplitCell: TabListCell {
     for divider in dividers { divider.setHidden(content.isActive) }
     if let button = content.button {
       self.button.show(
-        button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
+        button.systemImage, help: button.help, shortcut: button.shortcut(isSelected: content.isActive),
+        identifier: button.identifier)
       self.button.onClick = content.onButton
     }
     box.setAccessibilitySelected(content.isActive)

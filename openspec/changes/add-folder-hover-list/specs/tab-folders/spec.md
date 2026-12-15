@@ -49,22 +49,26 @@ A click on a row of the folder's list SHALL show that tab, loading its page if i
 - **THEN** no menu opens
 
 ### Requirement: Buttons on the rows of the folder's list
-A row of the folder's list SHALL show, under the pointer, the buttons its row in the sidebar shows, with their tooltips: × ("Remove Pin") on a tab that isn't selected, whether its page is open or not, and − on the selected one, as `pinned-tabs` defines. A click on a button SHALL do what it does in the sidebar and SHALL NOT show the tab. The list SHALL stay open, without a removed tab's row, and go when the folder has no tabs left.
+A row of the folder's list SHALL show, under the pointer, the buttons its row in the sidebar shows, with their tooltips: − ("Close and Keep Pinned") on a tab whose page is open, selected or not, and × ("Remove Pin") on one whose page isn't, as `pinned-tabs` defines. A click on a button SHALL do what it does in the sidebar and SHALL NOT show the tab. The list SHALL stay open, without a removed tab's row, and go when the folder has no tabs left.
 
 #### Scenario: × on a tab that isn't open
 - **WHEN** the list of the closed folder "Docs" shows "Spec" and "Plan", neither open, and the pointer is on "Plan"
 - **THEN** the row of "Plan" shows ×, with the tooltip "Remove Pin"
 
 #### Scenario: Removing a tab
-- **WHEN** the user clicks × on "Plan" in the list
+- **WHEN** the user clicks × on "Plan", whose page isn't open, in the list
 - **THEN** "Plan" leaves the folder, the list stays open showing "Spec", and no page is shown or closed
 
 #### Scenario: The selected tab
 - **WHEN** "Spec" is the selected tab, and the pointer is on its row in the list
 - **THEN** the row shows −, and a click on it closes the page of "Spec" and keeps "Spec" in the folder and in the list
 
+#### Scenario: An open tab that isn't selected
+- **WHEN** the page of "Plan" is open, another tab is selected, and the user clicks − on "Plan" in the list
+- **THEN** the page of "Plan" closes, "Plan" stays in the folder and in the list, and the window keeps its tab
+
 #### Scenario: Removing the last tab
-- **WHEN** the list shows the folder's only tab, and the user clicks its ×
+- **WHEN** the list shows the folder's only tab, whose page isn't open, and the user clicks its ×
 - **THEN** the tab leaves the folder, and the list goes
 
 #### Scenario: Bringing it back

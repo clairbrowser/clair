@@ -93,7 +93,7 @@ Dropping a Today tab, a pinned tab or a favorite on the header of the Space the 
 - **THEN** "Calendar" leaves the grid and is the Space's last pinned tab, with its page
 
 ### Requirement: Closing a pinned tab keeps it pinned
-On the selected pinned tab, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W. The button, Cmd+W and Close Tab in its menu SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines.
+On a pinned tab whose page is open, selected or not, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned", and with Cmd+W on the selected one only. The button, Close Tab in its menu and, on the selected one, Cmd+W SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines if the tab was selected, and otherwise keep its tab.
 
 #### Scenario: Close and Keep Pinned
 - **WHEN** the user selects the pinned tab "Mail" from the Today tab "News", and presses Cmd+W
@@ -103,16 +103,20 @@ On the selected pinned tab, hovering its row SHALL show a − button with the to
 - **WHEN** the user then clicks "Mail"
 - **THEN** its pinned URL loads again
 
+#### Scenario: Closing one that isn't selected
+- **WHEN** the window shows the Today tab "News", the page of the pinned tab "Docs" is open, and the user hovers the row of "Docs" and clicks its −
+- **THEN** the page of "Docs" closes, its row stays in place and shows × under the pointer, and the window keeps "News"
+
 #### Scenario: From its menu
 - **WHEN** the user right-clicks the open pinned tab "Docs", which isn't shown, and chooses Close Tab
 - **THEN** its page closes, its row stays, and the window keeps its tab
 
 ### Requirement: Removing a pin
-On a pinned tab that isn't selected, hovering its row SHALL show an × button with the tooltip "Remove Pin", which removes the pinned tab and closes its page if open. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place, in its folder if it was in one that still exists, and otherwise at the end of the pinned section.
+On a pinned tab whose page isn't open, hovering its row SHALL show an × button with the tooltip "Remove Pin", which removes the pinned tab. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place, in its folder if it was in one that still exists, and otherwise at the end of the pinned section.
 
 #### Scenario: × on a pinned tab
-- **WHEN** the user clicks × on the pinned tab "Docs", which isn't selected
-- **THEN** "Docs" leaves the pinned section and its page closes
+- **WHEN** the user clicks × on the pinned tab "Docs", whose page isn't open
+- **THEN** "Docs" leaves the pinned section, and the window keeps its tab
 
 #### Scenario: Bringing it back
 - **WHEN** the user removed "Docs", second of three pinned tabs, and chooses Restore Last Closed Tab

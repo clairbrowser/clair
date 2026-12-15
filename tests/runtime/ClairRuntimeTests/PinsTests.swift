@@ -80,9 +80,10 @@ final class PinsTests: NativeWindowTestCase {
   }
 
   /// A pin's life: pinning keeps the page; Cmd+1 counts the pin first and
-  /// opens it when closed; Cmd+W closes its page and keeps it; Clear
-  /// Unpinned Tabs leaves it; × removes it, open or closed, and Restore Last Closed Tab
-  /// brings it back as it was; a tab's name survives navigation and pinning;
+  /// opens it when closed; Cmd+W closes its page and keeps it, as − does
+  /// while another tab is selected; Clear Unpinned Tabs leaves it; × removes
+  /// it once closed, and Restore Last Closed Tab brings it back still closed;
+  /// a tab's name survives navigation and pinning;
   /// and unpinning and Pin to Favorites keep the page.
   func testPinLifecycle() async throws {
     let (browser, tab) = try await startPinned()
@@ -131,30 +132,23 @@ final class PinsTests: NativeWindowTestCase {
     try require(one, "Restore Last Closed Tab didn't bring back a Today tab")
     let today = try XCTUnwrap(browser.tabTitles.first { $0.hasPrefix("Counter") })
 
-    // × on the open, unselected pin closes its page; Restore Last Closed Tab
-    // brings both back.
+    // − on the open, unselected pin closes its page and keeps its row and the
+    // tab the window shows.
     browser.tabRow(today)?.click()
     _ = await browser.waitForActiveRow(today)
     browser.pinRow(pinsTitle).hover()
-    let remove = browser.element("clair.pinRemove")
-    try require(remove.waitForExistence(timeout: 5), "The open, unselected pin shows no ×")
-    remove.click()
+    let close = browser.element("clair.pinClose")
+    try require(close.waitForExistence(timeout: 5), "The open, unselected pin shows no −")
+    close.click()
     let gone = await browser.waitForTarget("pins.html", open: false)
-    let removed = await browser.waitForPins { $0.isEmpty }
-    XCTAssertTrue(gone && removed, "× didn't remove the pin and close its page")
-    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
-    let both = await browser.waitForPins { $0 == [self.pinsTitle] }
-    let reopened = await browser.waitForTarget("pins.html")
-    try require(both && reopened, "Restore Last Closed Tab didn't bring the pin back with its page")
+    XCTAssertTrue(gone, "− didn't close the unselected pin's page")
+    XCTAssertEqual(browser.pinTitles, [pinsTitle], "− removed the pin")
+    XCTAssertEqual(browser.activeRow, today, "− on an unselected pin changed the shown tab")
 
     // × on the closed pin removes it; it comes back still closed.
-    browser.pinRow(pinsTitle).click()
-    try await Task.sleep(for: .seconds(1))
-    browser.ui.typeKey("w", modifierFlags: .command)
-    _ = await browser.waitForTarget("pins.html", open: false)
-    _ = await browser.waitForActiveRow(today)
     browser.pinRow(pinsTitle).hover()
-    try require(remove.waitForExistence(timeout: 5), "The unselected pin shows no ×")
+    let remove = browser.element("clair.pinRemove")
+    try require(remove.waitForExistence(timeout: 5), "The closed pin shows no ×")
     remove.click()
     let removedClosed = await browser.waitForPins { $0.isEmpty }
     XCTAssertTrue(removedClosed, "× didn't remove the closed pin")

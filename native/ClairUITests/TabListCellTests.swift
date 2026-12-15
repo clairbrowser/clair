@@ -190,7 +190,14 @@ struct TabListCellTests {
     let active = cell(
       FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: FakeTab(id: 1)), isActive: true)
     #expect(active.button.accessibilityIdentifier() == "clair.pinClose")
+    #expect(active.button.shortcut == ["⌘", "W"])
     #expect(active.box.isAccessibilitySelected())
+    // Open but not selected: − too, without Cmd+W, which closes another tab.
+    let open = cell(
+      FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: FakeTab(id: 1)), isActive: false)
+    #expect(open.button.accessibilityIdentifier() == "clair.pinClose")
+    #expect(open.button.shortcut.isEmpty)
+    #expect(!open.box.isAccessibilitySelected())
   }
 
   @Test func aPinAwayFromItsPageGoesBackToIt() throws {
