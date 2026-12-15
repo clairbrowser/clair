@@ -319,6 +319,7 @@ toolbar-truncated-split LD window_width 860 with_split rest
 toolbar-extensions LD relaunched --extensions rest
 toolbar-extensions-hover LD relaunched --extensions hover clair.extensionAction 2
 toolbar-narrow-extensions LD relaunched --extensions window_width 600 rest
+page-toolbar-peek-extensions LD relaunched --extensions with_link_peek rest
 [recording]
 recording-row     LD  relaunched --camera,--favorites,3 in_new_tab camera.html rest
 recording-row-inactive LD relaunched --camera,--favorites,3 in_background_tab camera.html rest

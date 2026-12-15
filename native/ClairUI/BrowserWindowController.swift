@@ -983,24 +983,38 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   /// The controls' frames, each source's in window coordinates, and where
   /// the window shows them now: the sidebar's and the focused pane's
-  /// header's, asked now (migrate-window-to-appkit D11).
+  /// header's, or the Peek's toolbar's, asked now (migrate-window-to-appkit
+  /// D11).
   var anchorResolver: AnchorResolver {
     var controls: [AnchorControl: CGRect] = [:]
     for (control, frame) in controlFrames {
       controls[control] = sidebar.view.convert(frame, to: nil)
     }
     let toolbarControls = focusedToolbar.controlFrames()
+    let card = focusedCardView
     return AnchorResolver(
       sidebarInPlace: model.sidebar.isShownInPlace && !model.isPageFullscreen && !isWindowFullscreen,
       controls: controls,
-      card: pageArea.convert(pageArea.focusedCard.frame, to: nil),
+      card: card.convert(card.bounds, to: nil),
       toolbarShown: isToolbarShown, toolbarControls: toolbarControls, prefersSidebar: model.bubblesInSidebar)
   }
 
-  /// The focused pane's header, or the page's toolbar.
+  /// The header above the page the window acts on: the Peek's toolbar while
+  /// one shows, else the focused pane's header, or the page's toolbar.
   var focusedToolbar: PageHeaderView {
-    model.shownSplit?.focusedIndex == 1 ? secondToolbar : toolbar
+    if showsPeek { return peekToolbar }
+    return model.shownSplit?.focusedIndex == 1 ? secondToolbar : toolbar
   }
+
+  /// The card under `focusedToolbar`: the Peek's, or the focused pane's.
+  private var focusedCardView: NSView {
+    guard showsPeek, let parentID = model.shownPeek?.parentID else { return pageArea.focusedCard }
+    return pageArea.card(showing: parentID).peek.card
+  }
+
+  /// Whether a Peek and its toolbar, if the window shows any, are over the
+  /// page: not while a still shows.
+  private var showsPeek: Bool { model.shownPeek != nil && !model.isShowingStill }
 
   /// Whether the toolbar shows above the page: not while a page is in full
   /// screen.

@@ -11,7 +11,8 @@ enum PageHeaderContent: Equatable {
   /// The tab's toolbar: everything, with the split button at the trailing
   /// end.
   case tab
-  /// A Peek's: back, forward, reload, the link icon and the host.
+  /// A Peek's: back, forward, reload, the link icon, the host, the pinned
+  /// extensions and the site controls.
   case peek
   /// A split's pane's header: the sidebar toggle with `toggle` (the leading
   /// pane's, while the toolbar preference is on), back, forward, the link
@@ -33,17 +34,13 @@ enum PageHeaderContent: Equatable {
     if case .pane(_, _, let expanded) = self { return expanded }
     return true
   }
-  private var showsAll: Bool {
-    switch self {
-    case .tab: true
-    case .peek: false
-    case .pane(_, _, let expanded): expanded
-    }
+  var showsSiteControls: Bool {
+    if case .pane(_, _, let expanded) = self { return expanded }
+    return true
   }
-  var showsSiteControls: Bool { showsAll }
-  var showsExtensions: Bool { showsAll }
-  var showsIndicators: Bool { showsAll }
-  var showsSplitButton: Bool { showsAll }
+  var showsExtensions: Bool { showsSiteControls }
+  var showsIndicators: Bool { self != .peek && showsSiteControls }
+  var showsSplitButton: Bool { self != .peek && showsSiteControls }
   var showsClose: Bool {
     if case .pane = self { return true }
     return false
@@ -98,10 +95,12 @@ enum PageHeaderSlot: Equatable {
 }
 
 /// The site-controls button that opened the Site Control Center: the
-/// sidebar's, or a page header's by its pane (migrate-window-to-appkit D12).
+/// sidebar's, a page header's by its pane, or the Peek's toolbar's
+/// (migrate-window-to-appkit D12).
 enum SiteControlCenterPlace: Equatable {
   case sidebar
   case pane(Int)
+  case peek
 }
 
 /// The toolbar's fills (add-page-toolbar D4): Arc's fixed grey, the line

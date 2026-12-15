@@ -134,9 +134,9 @@ final class PageHeaderView: TitleBarAreaView {
       "slider.horizontal.2.square", size: Metrics.IconButton.toolbarSiteControlsGlyph, weight: .regular),
     size: PageHeaderView.buttonSize)
   /// Where the Site Control Center hangs, over the site-controls button,
-  /// while this header's button opened it and its pane is the focused one
-  /// (D12). It closes the popover when the button is left out or the header
-  /// is hidden or leaves its window.
+  /// while this header's button opened it and its pane is the focused one,
+  /// or its Peek shows (D12). It closes the popover when the button is left
+  /// out or the header is hidden or leaves its window.
   private(set) lazy var siteControlsAnchor = PopoverAnchorView(
     edge: .maxY,
     wants: { [weak self] in
@@ -300,11 +300,11 @@ final class PageHeaderView: TitleBarAreaView {
         Tooltip of the toolbar button that opens the Site Control Center, the page's extensions and site settings.
         """)
     siteControls.onClick = { [weak self] in
-      guard let self, case .pane(let index) = self.slot else { return }
+      guard let self else { return }
       self.onPane { _ in
         // This button presents it, from the turn it's clicked: the header
         // focused a moment ago never shows it (D12).
-        self.model.siteControlCenterPlace = .pane(index)
+        self.model.siteControlCenterPlace = Self.siteControlCenterPlace(for: self.slot)
         self.model.isSiteControlCenterOpen = true
       }
     }
@@ -386,12 +386,29 @@ final class PageHeaderView: TitleBarAreaView {
   }
 
   /// Whether the header's site-controls button shows the Site Control
-  /// Center: it opened it, and its pane is the focused one.
+  /// Center: it opened it, and its pane is the focused one, or its Peek
+  /// shows.
   static func presentsSiteControlCenter(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
-    guard case .pane(let index) = slot, model.isSiteControlCenterOpen,
-      model.siteControlCenterPlace == .pane(index)
-    else { return false }
-    return (model.shownSplit?.focusedIndex ?? 0) == index
+    guard model.isSiteControlCenterOpen, model.siteControlCenterPlace == siteControlCenterPlace(for: slot) else {
+      return false
+    }
+    return holdsSiteControlCenter(model: model, slot: slot)
+  }
+
+  private static func siteControlCenterPlace(for slot: PageHeaderSlot) -> SiteControlCenterPlace {
+    switch slot {
+    case .pane(let index): .pane(index)
+    case .peek: .peek
+    }
+  }
+
+  /// Whether the header in `slot` is the one whose button may show it: the
+  /// focused pane's, or the Peek's while it shows.
+  private static func holdsSiteControlCenter(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
+    switch slot {
+    case .pane(let index): (model.shownSplit?.focusedIndex ?? 0) == index
+    case .peek: model.shownPeek != nil
+    }
   }
 
   // MARK: The groups
@@ -752,12 +769,12 @@ final class PageHeaderView: TitleBarAreaView {
   /// The pane's focus and the pointer, as `PageHeaderContent` reads them: a
   /// change fades the pane header's controls in and out (add-split-view
   /// D9). Also closes the Site Control Center when its pane stops being the
-  /// focused one; nothing hands it over (D12).
+  /// focused one, or its Peek goes; nothing hands it over (D12).
   private func followContent() {
     let content = PageHeaderState.content(model: model, slot: slot)
     let paneIDs = model.shownSplit?.paneIDs
-    if case .pane(let index) = slot, model.isSiteControlCenterOpen, model.siteControlCenterPlace == .pane(index),
-      (model.shownSplit.map { $0.focusedIndex != index } ?? (index != 0))
+    if model.isSiteControlCenterOpen, model.siteControlCenterPlace == Self.siteControlCenterPlace(for: slot),
+      !Self.holdsSiteControlCenter(model: model, slot: slot)
     {
       model.isSiteControlCenterOpen = false
     }
@@ -834,9 +851,9 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// The frames of the controls Chromium's bubbles hang from, in the
   /// window's coordinates: the site controls, each indicator and each
-  /// extension shown. The window asks the focused pane's header when it
-  /// needs an anchor (D11), so the header lays itself out first, which reads
-  /// the model as it is.
+  /// extension shown. The window asks the focused pane's header, or the
+  /// Peek's, when it needs an anchor (D11), so the header lays itself out
+  /// first, which reads the model as it is.
   func controlFrames() -> [AnchorControl: CGRect] {
     if let window { window.layoutIfNeeded() } else { layoutSubtreeIfNeeded() }
     var frames: [AnchorControl: CGRect] = [:]

@@ -163,8 +163,11 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertTrue(browser.peekBadge.waitForExistence(timeout: 10), "The parent's row shows no badge")
     XCTAssertEqual(browser.tabRow(Self.links)?.isSelected, true, "The parent's row isn't highlighted")
     // The Peek's own toolbar (add-page-toolbar D3).
-    let peekHost = browser.element("clair.urlField", in: browser.element("clair.peekToolbar"))
+    let peekToolbar = browser.element("clair.peekToolbar")
+    let peekHost = browser.element("clair.urlField", in: peekToolbar)
     XCTAssertEqual(peekHost.label, "127.0.0.1", "The Peek's toolbar doesn't show the Peek's site")
+    XCTAssertTrue(
+      browser.element("clair.siteControls", in: peekToolbar).exists, "The Peek's toolbar has no site controls")
     let peek = try await browser.session(endingWith: "?plain")
     defer { peek.close() }
     var parentVisibility = try await browser.visibility(of: links)
