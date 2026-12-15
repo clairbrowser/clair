@@ -692,10 +692,42 @@ struct TabListTable {
 /// The scroll view around the table, which reports its size changing.
 final class TabListScrollView: NSScrollView {
   var onResize: (() -> Void)?
+  /// Where the rows ended as `keepEndInView` found their end in view, until
+  /// the next layout keeps it there.
+  private var keptEnd: CGFloat?
 
   override func layout() {
     super.layout()
+    if let keptEnd {
+      self.keptEnd = nil
+      // Rows that came meanwhile, as at launch, don't scroll the list.
+      if rowsEnd == keptEnd { scrollToEnd() }
+    }
     onResize?()
+  }
+
+  /// Where the last row ends, or nil without rows.
+  private var rowsEnd: CGFloat? {
+    guard let table = documentView as? NSTableView, table.numberOfRows > 0 else { return nil }
+    return table.rect(ofRow: table.numberOfRows - 1).maxY
+  }
+
+  /// Keeps the last row in view, if it is, through the next layout, which
+  /// makes the list shorter. A taller list needs nothing: AppKit leaves no
+  /// room below the rows that it can fill by scrolling back.
+  func keepEndInView() {
+    guard let rowsEnd, contentView.bounds.height > 0, rowsEnd <= contentView.bounds.maxY + 0.5 else { return }
+    keptEnd = rowsEnd
+  }
+
+  /// Scrolls down to the last row and the slack below it, if they're out of
+  /// view.
+  private func scrollToEnd() {
+    guard let rowsEnd else { return }
+    let y = rowsEnd + contentInsets.bottom - contentView.bounds.height
+    guard y > contentView.bounds.minY else { return }
+    contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: y))
+    reflectScrolledClipView(contentView)
   }
 }
 

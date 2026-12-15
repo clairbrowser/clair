@@ -159,7 +159,7 @@ struct WindowControlsPlacement: Equatable {
 /// It also holds what lies between them: the pointer being over the sidebar,
 /// which shows the URL field's buttons and Clear; the window drag from its
 /// empty areas; the favorites' drop zone's opener above the Space header; the
-/// banner, which reaches up over the list from its slot, sliding in and out;
+/// banner, whose slot is as tall as its pill or card, sliding in and out;
 /// and the controls' frames for Chromium's bubbles, which the window asks
 /// for when it needs one.
 ///
@@ -183,13 +183,14 @@ final class SidebarRootView: NSView {
   private var openerBottom: NSLayoutConstraint?
   private var pager: SpacePagerView?
   private var footer: SidebarFooterView?
-  /// The banner's slot, between the list and the footer: as tall as the
-  /// pill's slot while a banner shows, and no height without one.
+  /// The banner's slot, between the list and the footer: as tall as what the
+  /// banner shows, so the list ends above it (keep-update-cards-off-tabs
+  /// D1), and no height without one.
   private let slot = NSView()
   private lazy var slotHeight = slot.heightAnchor.constraint(equalToConstant: 0)
   /// The banner's view, while its slot shows or slides out. It keeps the
-  /// last banner as it slides out, and reaches up over the list from the
-  /// slot's bottom, where its cards grow from.
+  /// last banner as it slides out, and stands on the slot's bottom, where its
+  /// cards grow from.
   private var banner: UpdateBannerView?
   private var bannerBottom: NSLayoutConstraint?
   private var bannerEffect: ModelEffect?
@@ -340,11 +341,16 @@ final class SidebarRootView: NSView {
         // A new view in a new slot: no card fades from the last one.
         banner?.removeFromSuperview()
         let view = UpdateBannerView(actions: actions)
+        view.onRoomChange = { [weak self, weak view] in
+          guard let self, let view, self.banner === view, !view.isLeaving else { return }
+          self.setSlotHeight(view.room)
+        }
         addBanner(view)
         banner = view
       }
       banner?.show(shown)
-      if isNew { moveSlot(in: true, animated: animated) }
+      // Its room in, or the room another card takes.
+      if isNew || slotHeight.constant != banner?.room { moveSlot(in: true, animated: animated) }
     } else if let banner, !banner.isLeaving {
       banner.isLeaving = true
       // Under the list while it leaves, so the list's rows show over the
@@ -380,13 +386,22 @@ final class SidebarRootView: NSView {
     isIn || reducesMotion() ? 0 : Self.slotSlide
   }
 
+  /// Gives the slot `height`, which the list gives up or takes back. A list
+  /// that shows its last tab goes on showing it (keep-update-cards-off-tabs
+  /// D2).
+  private func setSlotHeight(_ height: CGFloat) {
+    guard slotHeight.constant != height else { return }
+    if height > slotHeight.constant { pager?.keepLastTabInView() }
+    slotHeight.constant = height
+  }
+
   /// Gives the slot its room, sliding the banner in and fading it, or takes
   /// the room back, sliding the banner out and taking it away.
   private func moveSlot(in isIn: Bool, animated: Bool) {
     slotMotion += 1
     let motion = slotMotion
     let changes = { [self] in
-      slotHeight.constant = isIn ? UpdateBannerView.slotHeight : 0
+      setSlotHeight(isIn ? banner?.room ?? 0 : 0)
       bannerBottom?.constant = slide(isIn: isIn)
     }
     guard animated else {
