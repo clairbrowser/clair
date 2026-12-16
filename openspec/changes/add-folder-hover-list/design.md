@@ -7,7 +7,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **The folder's row** is `FolderCell`, a cell of the sidebar's table. Its `box` hovers through a `HoverTracker`, which ends the hover when the row moves from under the pointer or is hidden, and, unless it `staysWithoutKey`, when its window stops being key.
 - **The folder's tabs** are in the `ClairFolder` snapshot. `PinsLogic.allPins` already walks nested folders and splits, in the sidebar's order.
 - **A child window that takes the keyboard** exists: `ExtensionPopupWindow` can become key but not main, and watches for Esc and for clicks outside it. The tooltip's and the tab switcher's panels never become key.
-- **A pinned row's button** is `PinsLogic.rowButton`, drawn by `RowButton`: − (`closeKeepingPin`) on the selected tab, × (`removePin`) on any other, once `nest-tab-folders` D11 is in. A pinned split's row has one for both its pages.
+- **A pinned row's button** is `PinsLogic.rowButton`, drawn by `RowButton`: − (`closeKeepingPin`) on the selected tab, × (`removePin`) on any other. A pinned split's row has one for both its pages.
 - **A revealed sidebar** conceals when the pointer leaves it, unless `BrowserWindowModel.isSidebarPopoverOpen` (`SidebarRevealController`).
 
 ## Goals / Non-Goals

@@ -39,7 +39,7 @@ None.
 
 - **`ClairUI` only.** No `ClairHost.h` or engine change, so the engine key stays: the popover reads the folder from the snapshots and acts through the existing `WindowActions`.
 - **New and changed:** a new child panel with the field and the list, and a controller for when it shows. `FolderCell` reports its hover, and `BrowserWindowModel.isSidebarPopoverOpen` counts the popover.
-- **`nest-tab-folders`:** either can land first. It also makes the sidebar's × and − follow the selection, and the popover's follow the sidebar's. The popover reads a folder at any depth, so without nested folders it lists the folder's own tabs.
+- **`nest-tab-folders`:** either can land first. The popover reads a folder at any depth, so without nested folders it lists the folder's own tabs.
 - **Text:** "Search <folder>…" and "No tabs matching that search".
 - **Tests:** unit tests for the list, the search, the buttons, the place and when it shows; runtime tests for searching, choosing and the buttons; a `compare.sh` state.
 - **Release notes:** a Changie fragment (New).

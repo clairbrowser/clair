@@ -18,8 +18,7 @@
 - [ ] 2.3 Indent rows by depth, use that indent for presses, the lifted row and the insertion line, and let a hovered row's button move the icon where there's no room for both (D5). Verify with unit tests in `TabListCellTests`: `expectSoundLayout(of:sizes:)` for a folder's, a pin's and a split's row seven deep at 164 and 500 pt, the icon whole at 164 pt, hovered or not, and a press on the icon selecting the tab while one on the button doesn't.
 - [ ] 2.4 Slide nested rows with the outer folder (D7). Verify with unit tests of `TabListChange` in `TabListTests`: closing and opening an outer folder with an open and a closed folder in it, with and without a listed tab.
 - [ ] 2.5 Show "•••" and Close This Folder only while a closed folder lists a tab (D10). Verify with unit tests in `TabListCellTests` and `FoldersTests`: open with open pages, closed with a listed tab, and closed with an open one it doesn't list.
-- [ ] 2.6 Choose a pinned tab's and a pinned split's button by the selection (D11), and correct the comments that give the old rule, the string catalog's included. Verify with unit tests in `PinsTests`, `TabListCellTests.aPinnedTab` and `NamedSplitTests`: selected, open but not selected, and closed, for a tab and a split, and × on an open one removing it while the window keeps its tab; and with `scripts/check-localization.sh`.
-- [ ] 2.7 Update `docs/native-window.md` where it describes the tab list's rows, for depth and the indent. Verify that every type it names exists.
+- [ ] 2.6 Update `docs/native-window.md` where it describes the tab list's rows, for depth and the indent. Verify that every type it names exists.
 
 ## 3. Commands and drags
 
@@ -28,8 +27,7 @@
 - [ ] 3.3 Give a folder's row a middle only while it lists nothing, closed or open and empty, and halves otherwise; let a folder into that middle when it fits, and make the middle no place at all, with no band, line or drop, where it doesn't (D6), in `TabListDropPlace`, `TabList` and `BrowserWindowController+Pins`. Verify with unit tests in `TabListTests` at depths 6 and 7, with folders that hold none and one, over the row's middle and both its edges, and with a tab over the four kinds of folder row.
 - [ ] 3.4 Ask before deleting a folder only when a tab is in it at some depth. Verify with unit tests in `FoldersTests`: a nested tab asks, nested empty folders don't.
 - [ ] 3.5 Add runtime tests to `FoldersTests.swift`: make a folder with New Nested Folder…, nest to the limit, drag a tab into and out of a nested folder and a folder into a folder, and run Close This Folder, Duplicate, Move to Space, Turn into Space, Delete and Restore on a folder that holds one, then relaunch. Verify that they pass in `quality.yml` on the branch, and compare the three groups' durations.
-- [ ] 3.6 Change `PinsTests.testPinLifecycle` in the runtime suite to D11: − on the selected pin keeps its row, × on an open pin that isn't selected removes it and closes its page, and Restore Last Closed Tab brings it back. Verify that it passes in `quality.yml` on the branch.
-- [ ] 3.7 Check by hand with `tests/probe/` against `specs/` and `arc-reference/`. Add the states `nested-folders` and `nested-folders-closed` to `compare.sh`'s `[sidebar]` group. Verify with `compare.sh --states` for both, whose pixel report goes in the pull request, and `resize-walk.sh --states` for the sidebar's states.
+- [ ] 3.6 Check by hand with `tests/probe/` against `specs/` and `arc-reference/`. Add the states `nested-folders` and `nested-folders-closed` to `compare.sh`'s `[sidebar]` group. Verify with `compare.sh --states` for both, whose pixel report goes in the pull request, and `resize-walk.sh --states` for the sidebar's states.
 
 ## 4. Import
 
@@ -38,7 +36,7 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Add a Changie fragment (New): folders can hold folders, up to 7 deep, and an import from Arc or Dia keeps them; a closed folder lists only the tabs shown since it closed, as in Arc; folders imported before stay as they are. Delete #456's unreleased fragment, `Changed-20261215-141738.yaml`, whose rule D11 takes back; if a release has shipped it by then, add a Changed fragment instead. Verify that both are in the pull request.
+- [ ] 5.1 Add a Changie fragment (New): folders can hold folders, up to 7 deep, and an import from Arc or Dia keeps them; a closed folder lists only the tabs shown since it closed, as in Arc; folders imported before stay as they are. Verify that it's in the pull request.
 - [ ] 5.2 Rewrite the Purpose of `openspec/specs/tab-folders/spec.md`, which says a folder holds pinned tabs only. Verify by reading it against the synced requirements.
 - [ ] 5.3 Run `scripts/check-localization.sh`, `openspec validate --all --strict` and the merge gate. Verify that CI passes on the last commit.
 

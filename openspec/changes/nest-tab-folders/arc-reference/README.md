@@ -28,7 +28,7 @@ Also seen, without a screenshot:
 
 - **Close This Folder** (−) on "N1" closed the page of the tab in "N3". The tab stayed in "N3".
 - **Opening "N1" again** showed the folders in it open or closed as they were.
-- **× and − on a pinned tab's row.** − shows only on the selected tab, and × on every other one, loaded or not, in a folder or outside. The author confirmed it, and Clair does the same.
+- **× and − on a pinned tab's row.** − shows only on the selected tab, and × on every other one, loaded or not, in a folder or outside. The author confirmed it, and Clair does the same (`pinned-tabs`).
 - **Delete** on "N2", which held five nested folders and no tab, removed them all without asking.
 
 ## Checked by the author
