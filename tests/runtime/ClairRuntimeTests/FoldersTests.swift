@@ -1078,9 +1078,13 @@ final class NestedFoldersTests: NativeWindowTestCase {
     let song = "Clair runtime audio page"
     records.pin(song, url("audio.html"), in: media)
     records.pin("Counter call", counter("call"), in: media)
-    let browser = try await start(
-      with: records,
-      arguments: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+    let browser = try await start(with: records, arguments: ["--use-fake-device-for-media-stream"])
+    // Allowed here rather than with Chromium's fake prompt, which leaves the
+    // tab without its recording indicator.
+    let permissions = try await browser.browserSession()
+    defer { permissions.close() }
+    _ = try await permissions.send(
+      "Browser.grantPermissions", ["permissions": ["videoCapture"], "origin": fixture.baseURL])
     await expect(["[Media]", "  \(song)", "  Counter call"], in: browser, "Media lists")
     try await select(song, in: browser)
     let audio = try await browser.session(endingWith: "audio.html")
