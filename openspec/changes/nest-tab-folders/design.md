@@ -118,10 +118,22 @@ Clair lists every open tab under a closed folder. Arc lists those shown since it
 - **The pages it stops listing stay open,** as in Arc, where the page didn't load again when its tab was next selected. They still show in the tab switcher and the command bar.
 - **Alternative: keep every open tab listed.** Simpler, but not Arc's, and a folder closed to tidy the sidebar stays as long as its open tabs.
 
+### D11. × and − follow the selection
+
+Arc shows − only on the selected tab (`arc-reference/README.md`). #456 (`keep-open-pins-on-close`) had made Clair's follow whether the page is open; the author chose Arc's rule instead.
+
+- **`PinsLogic.rowButton(isOpen:)`** becomes `rowButton(isSelected:)`, given the row's `isActive`, and `SplitRows.pinned` chooses by its `isActive`. A selected pin always has an open page, so − always has one to close. Both tooltips' `shortcut` no longer needs the selection: − always shows ⌘W.
+- **× on an open page** needs no engine change: `RemovePin` already removes the pin or the split, then closes its bound tabs wherever they are.
+- **Each window goes by its own selection.** A tab that only another window shows has × here, which removes it and closes it there.
+- **Under a closed folder** the rule is the same, also for a tab listed because it plays or records.
+- **Alternative: keep #456's rule.** A page in the background closes from its row without losing the pin. It isn't Arc's, whose users expect one click on × to remove a tab. Rejected; Close Tab in the menu does it.
+
 ## Risks / Trade-offs
 
 - **[`RowPins` and `pinnedRows` disagree]** → D4's shared cases, and a runtime test that presses Cmd+number in nested folders.
 - **[An open page is out of sight in a closed folder that doesn't list it]** → it's in the tab switcher and the command bar, and back in view when the folder opens.
+- **[× on a tab whose page is open loses the pin, where − kept it]** → Arc's behavior. Restore Last Closed Tab brings the pin back in its place, with its page.
+- **[After −, the button under the pointer becomes ×, so a second click removes the pin]** → as now and in Arc, with the same way back.
 - **[A loop in saved or, later, synced records hangs a walk]** → load breaks every loop (D1) and `Move` refuses to make one, so walks never meet one. A runtime test loads a store with a loop.
 - **[Going back to an older Clair flattens the folders, and its next save drops the nesting]** → no tab is lost. Accepted, and stated in the proposal.
 - **[Importing again after a flat import duplicates tabs]** → specified ("Folders from an import before nesting"), and named in the release note.

@@ -28,6 +28,7 @@ Also seen, without a screenshot:
 
 - **Close This Folder** (−) on "N1" closed the page of the tab in "N3". The tab stayed in "N3".
 - **Opening "N1" again** showed the folders in it open or closed as they were.
+- **× and − on a pinned tab's row.** − shows only on the selected tab, and × on every other one, loaded or not, in a folder or outside. The author confirmed it, and Clair does the same.
 - **Delete** on "N2", which held five nested folders and no tab, removed them all without asking.
 
 ## Checked by the author
@@ -45,7 +46,6 @@ By hand, on 2026-12-15, since Arc doesn't start a drag of a folder from syntheti
 
 - **Hiding a tab that plays sound.** Probed with a page playing a tone: once another tab was selected and the folder closed, nothing in the sidebar showed the sound, though it went on. Clair keeps such a tab listed, and one using the camera or the microphone, which wasn't probed.
 - **Clicks on a closed folder that lists tabs.** The author takes Arc's behavior for a bug. In Clair the click opens the folder.
-- **× and − on a pinned tab's row.** Arc shows − only on the selected tab, and × on every other one, loaded or not, in a folder or outside (the probe, confirmed by the author). Clair shows − on any pinned tab whose page is open, selected or not, and × on one whose page isn't (`pinned-tabs`). That is the author's choice for now; Clair may take Arc's way later.
 
 ## Not observed
 

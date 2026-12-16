@@ -33,7 +33,7 @@ The popover SHALL list every pinned tab in the folder, at any depth, in the side
 - **THEN** the popover lists "News" and "Plan" in a row each
 
 ### Requirement: Buttons on the popover's rows
-A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") while the tab's page is open, selected or not, and × ("Remove Pin") while it isn't, as `pinned-tabs` defines. On a split's page it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
+A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") on the selected tab and × ("Remove Pin") on any other, its page open or not, as `pinned-tabs` defines. On a split's page it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
 
 #### Scenario: A tab that isn't open
 - **WHEN** the popover of "Docs" shows "Spec" and "Plan", neither open, and the pointer is on "Plan"
@@ -43,12 +43,16 @@ A row under the pointer SHALL show the button its tab's row shows in the sidebar
 - **WHEN** the user clicks × on "Plan" in the popover
 - **THEN** "Plan" leaves the folder and the popover, which stays open showing "Spec", and the window keeps its tab
 
-#### Scenario: An open tab
-- **WHEN** the page of "Plan" is open, another tab is selected, and the user clicks − on "Plan" in the popover
-- **THEN** the page of "Plan" closes, "Plan" stays in the popover and shows × under the pointer, and the window keeps its tab
+#### Scenario: The selected tab
+- **WHEN** the window shows "Plan", and the user clicks − on "Plan" in the popover
+- **THEN** its page closes, the window shows the next tab, and "Plan" stays in the popover and shows × under the pointer
+
+#### Scenario: An open tab that isn't selected
+- **WHEN** the page of "Plan" is open, another tab is selected, and the user clicks × on "Plan" in the popover
+- **THEN** "Plan" leaves the folder and the popover, its page closes, and the window keeps its tab
 
 #### Scenario: A page of a split
-- **WHEN** "News" and "Plan" are a pinned split whose pages are open, and the user clicks − on "News" in the popover
+- **WHEN** the window shows the pinned split of "News" and "Plan", and the user clicks − on "News" in the popover
 - **THEN** both pages close, and both rows stay
 
 #### Scenario: While searching
@@ -56,7 +60,7 @@ A row under the pointer SHALL show the button its tab's row shows in the sidebar
 - **THEN** it lists "Planner", with "pl" still in the field and the keyboard still there
 
 #### Scenario: The last tab
-- **WHEN** the popover shows the folder's only tab, whose page isn't open, and the user clicks its ×
+- **WHEN** the popover shows the folder's only tab, which isn't selected, and the user clicks its ×
 - **THEN** the tab leaves the folder, and the popover goes
 
 ### Requirement: The popover's place and size

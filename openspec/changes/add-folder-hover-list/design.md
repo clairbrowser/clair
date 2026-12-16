@@ -7,7 +7,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **The folder's row** is `FolderCell`, a cell of the sidebar's table. Its `box` hovers through a `HoverTracker`, which ends the hover when the row moves from under the pointer or is hidden, and, unless it `staysWithoutKey`, when its window stops being key.
 - **The folder's tabs** are in the `ClairFolder` snapshot. `PinsLogic.allPins` already walks nested folders and splits, in the sidebar's order.
 - **A child window that takes the keyboard** exists: `ExtensionPopupWindow` can become key but not main, and watches for Esc and for clicks outside it. The tooltip's and the tab switcher's panels never become key.
-- **A pinned row's button** is `PinsLogic.rowButton`, drawn by `RowButton`: − (`closeKeepingPin`) while the page is open, × (`removePin`) while it isn't. A pinned split's row has one for both its pages.
+- **A pinned row's button** is `PinsLogic.rowButton`, drawn by `RowButton`: − (`closeKeepingPin`) on the selected tab, × (`removePin`) on any other, once `nest-tab-folders` D11 is in. A pinned split's row has one for both its pages.
 - **A revealed sidebar** conceals when the pointer leaves it, unless `BrowserWindowModel.isSidebarPopoverOpen` (`SidebarRevealController`).
 
 ## Goals / Non-Goals
@@ -61,10 +61,10 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 ### D4. The buttons
 
-A row shows `RowButton` with `PinsLogic.rowButton`'s glyph and tooltip under the pointer, without the ⌘W hint, since the keyboard is in the field. Arc's rows have none; the author chose to keep them.
+A row shows `RowButton` with `PinsLogic.rowButton`'s glyph and tooltip under the pointer, without the ⌘W hint, since the keyboard is in the field. Arc's popover has no buttons; the author chose to have them, by the rule of Arc's sidebar. "Selected" is the tab the window shows, not the popover's highlighted row.
 
 - **A click** calls `closeKeepingPin` or `removePin`, and nothing else: the panel refuses first responder for the button, so the field keeps the keyboard and its text. The list then follows the model (D2).
-- **The page of a split** has the split's button. `removePin` on either of its pins removes the split, and − closes both pages, as on the split's row in the sidebar. A button for one page would need a way to close one page of a pinned split and keep it, which Clair doesn't have: closing a pane takes it out of the split.
+- **The page of a split** has the split's button. `removePin` on either of its pins removes the split and closes its open pages, and − closes both and keeps it, as on the split's row in the sidebar. A button for one page would need a way to close one page of a pinned split and keep it, which Clair doesn't have: closing a pane takes it out of the split.
 - **Removing the selected tab's page** with − changes the window's tab (`pinned-tabs`), and the popover stays: the new tab's page doesn't take the keyboard while the panel is key.
 
 ### D5. Its place and size

@@ -43,7 +43,7 @@ In points.
 ## What Clair doesn't copy
 
 - **The time since a tab was last used, and the order by it.** Clair lists the tabs in the sidebar's order, with one line each.
-- **No buttons.** Clair's rows show × or − under the pointer, as its sidebar's do.
+- **No buttons.** Clair's rows show × or − under the pointer, by the rule of Arc's sidebar: − on the selected tab, × on any other.
 - The emoji.
 
 ## Not observed
