@@ -19,6 +19,11 @@ final class HoverTracker: NSObject {
   private let staysWithoutKey: Bool
   private let onChange: (Bool) -> Void
   private var area: NSTrackingArea?
+  /// The part of the view at its leading end that hovers as another's, which
+  /// covers it there: 0 for most.
+  var coveredLeading: CGFloat = 0 {
+    didSet { if coveredLeading != oldValue { update() } }
+  }
 
   private(set) var isHovered = false {
     didSet {
@@ -68,7 +73,10 @@ final class HoverTracker: NSObject {
   /// with `inVisibleRect`, reaches beyond a view that doesn't clip.
   private var trackedRect: NSRect {
     guard let view else { return .zero }
-    return view.bounds.intersection(view.visibleRect)
+    var rect = view.bounds.intersection(view.visibleRect)
+    rect.size.width = max(0, rect.width - coveredLeading)
+    rect.origin.x += coveredLeading
+    return rect
   }
 
   /// Whether the view shows, in its key window unless it `staysWithoutKey`.

@@ -49,10 +49,9 @@ class TabListCell: NSTableCellView {
   /// The row's ID in the list. Another row's ID means the cell is reused.
   private(set) var rowID: String?
 
-  /// How far the row is indented: a folder's tabs are (add-tab-folders D4).
-  private(set) var indent: CGFloat = 0 {
-    didSet { if indent != oldValue { boxLeading.constant = Metrics.Row.inset + indent } }
-  }
+  /// How far the row is indented: a step for each folder it's listed under
+  /// (nest-tab-folders D5).
+  private(set) var indent: CGFloat = 0
 
   /// Whether a press draws the row smaller (D8).
   var isPressed = false {
@@ -89,15 +88,32 @@ class TabListCell: NSTableCellView {
 
   /// Shows `content` as the row `id`. A cell given another row's content
   /// shows it at once, without the animations a row's own changes get.
-  final func show(_ content: TabListContent, id: String, indent: CGFloat) {
+  /// Its own indent changes over `slide`, with a folder that opens or closes
+  /// around it (nest-tab-folders D7).
+  final func show(_ content: TabListContent, id: String, indent: CGFloat, slide: TimeInterval? = nil) {
     let isSameRow = id == rowID
     rowID = id
-    self.indent = indent
+    if indent != self.indent {
+      self.indent = indent
+      setBoxLeading(Metrics.Row.inset + indent, over: isSameRow ? slide : nil)
+    }
     if !isSameRow {
       setSplitPreview(nil, side: .leading)
       isPressed = false
     }
     show(content, isSameRow: isSameRow)
+  }
+
+  private func setBoxLeading(_ leading: CGFloat, over duration: TimeInterval?) {
+    guard let duration else {
+      boxLeading.constant = leading
+      return
+    }
+    WindowMotion.run({ context in
+      context.duration = duration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      boxLeading.animator().constant = leading
+    }) {}
   }
 
   /// Shows `content`, which is another row's than before unless `isSameRow`.
@@ -201,6 +217,8 @@ extension CALayer {
 /// front).
 final class TabListRowBox: ElementView {
   var onLayout: (() -> Void)?
+  /// Runs once the box has laid out its views.
+  var onLaidOut: (() -> Void)?
   var onHover: ((Bool) -> Void)?
   /// The row's full title, once the pointer has rested on it.
   var tooltip: String? { makeTooltip?() }
@@ -237,6 +255,7 @@ final class TabListRowBox: ElementView {
   override func layout() {
     onLayout?()
     super.layout()
+    onLaidOut?()
   }
 
   override func updateTrackingAreas() {

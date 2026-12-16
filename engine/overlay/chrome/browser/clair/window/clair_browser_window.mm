@@ -1214,41 +1214,44 @@ std::vector<tabs::TabInterface*> ClairBrowserWindow::SpaceTabs() const {
 std::vector<const clair::Pin*> ClairBrowserWindow::RowPins(
     const std::string& space) const {
   std::vector<const clair::Pin*> pins;
-  if (!space_tabs_ || !space_tabs_->is_regular()) {
-    return pins;
-  }
-  // add-tab-folders D9: the Space's items in order: each pinned tab, and a
-  // folder's pinned tabs while it's open, or those whose page is open while
-  // it's closed, as the sidebar lists them.
-  clair::ClairPinStore* store = clair::ClairPinStore::Get();
-  for (const std::string& id :
-       store->ChildrenOf(clair::PinContainer::OfSpace(space))) {
-    if (const clair::Pin* pin = store->Find(id)) {
-      pins.push_back(pin);
-      continue;
-    }
-    // add-split-view D10: a pinned split's two, in pane order.
-    if (store->FindSplit(id)) {
-      for (const clair::Pin* pane : store->PinsOfSplit(id)) {
-        pins.push_back(pane);
-      }
-      continue;
-    }
-    const bool open = store->IsOpen(id);
-    for (const clair::Pin* pin :
-         store->PinsIn(clair::PinContainer::OfFolder(space, id))) {
-      if (open || space_tabs_->BoundTab(pin->id)) {
-        pins.push_back(pin);
-      }
-    }
+  if (space_tabs_ && space_tabs_->is_regular()) {
+    AddRowPins(clair::PinContainer::OfSpace(space), /*closed=*/false, pins);
   }
   return pins;
 }
 
+void ClairBrowserWindow::AddRowPins(
+    const clair::PinContainer& container,
+    bool closed,
+    std::vector<const clair::Pin*>& pins) const {
+  // add-tab-folders D9, nest-tab-folders D4: the items in order, as
+  // PinsLogic.pinnedRows lists them in the sidebar: each pinned tab, a pinned
+  // split's two in pane order, and what each folder lists; under a closed
+  // folder, at any depth, only the open tabs it lists.
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  auto add = [&](const clair::Pin* pin) {
+    if (!closed ||
+        (space_tabs_->BoundTab(pin->id) && space_tabs_->IsPinListed(*pin))) {
+      pins.push_back(pin);
+    }
+  };
+  for (const std::string& id : store->ChildrenOf(container)) {
+    if (const clair::Pin* pin = store->Find(id)) {
+      add(pin);
+    } else if (store->FindSplit(id)) {
+      for (const clair::Pin* pane : store->PinsOfSplit(id)) {
+        add(pane);
+      }
+    } else if (const clair::Folder* folder = store->FindFolder(id)) {
+      AddRowPins(folder->Contents(), closed || !store->IsOpen(id), pins);
+    }
+  }
+}
+
 std::vector<tabs::TabInterface*> ClairBrowserWindow::Rows() const {
   // add-pinned-tabs-and-favorites D4: the open pinned tabs, then the Today
-  // tabs. Favorites are never rows. add-tab-folders D9: a closed folder's
-  // tabs aren't, except the highlighted one.
+  // tabs. Favorites are never rows. nest-tab-folders D10: a closed folder's
+  // tabs aren't, except those it lists.
   std::vector<tabs::TabInterface*> rows;
   for (const clair::Pin* pin : RowPins(shown_space_)) {
     // add-split-view: a pinned split's row is its leading pane's.
@@ -2579,8 +2582,7 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
     // taken from it (share-tabs-across-windows D3). Every pinned tab is a
     // row, open or not, and landing on one that isn't opens it; favorites
     // are none (add-pinned-tabs-and-favorites D4). A closed folder's pinned
-    // tabs are none either, except those whose page is open
-    // (add-tab-folders D9).
+    // tabs are none either, except those it lists (nest-tab-folders D10).
     struct Slot {
       raw_ptr<tabs::TabInterface> tab;
       std::string pin;
@@ -2651,7 +2653,7 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
         if (!record || !index || record->container.is_favorites()) {
           return true;
         }
-        // A top-level pin steps over a folder as over a pin.
+        // A pin steps over a folder beside it as over a pin.
         const size_t count = store->ChildrenOf(record->container).size();
         if (down ? *index + 1 < count : *index > 0) {
           store->Move(pin, record->container, down ? *index + 1 : *index - 1);
@@ -3607,6 +3609,9 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
   const bool old_is_placeholder =
       old_contents && ClairSpaceTabs::IsPlaceholder(old_contents);
   if (space_tabs_ && new_tab && !new_is_placeholder) {
+    // nest-tab-folders D10: before ClairUI hears of the Space or the tab, so
+    // a closed folder lists its row by then.
+    space_tabs_->TabShown(new_tab);
     const std::string space = space_tabs_->IntendedSpaceOf(new_tab);
     if (!space.empty() && space != shown_space_) {
       SetShownSpace(space);

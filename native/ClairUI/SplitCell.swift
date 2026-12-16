@@ -278,9 +278,12 @@ final class SplitChipView: ElementView {
         view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
       ])
     }
+    // Deep in folders in a narrow sidebar, the chips shrink to what's left,
+    // and their icons with them (nest-tab-folders D5).
+    let iconWidth = icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize)
+    iconWidth.priority = .control
     NSLayoutConstraint.activate([
-      icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
-      icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+      iconWidth, icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
     ])
     setContentHuggingPriority(.defaultHigh, for: .vertical)
     setContentCompressionResistancePriority(.control, for: .vertical)

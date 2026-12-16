@@ -48,6 +48,8 @@ protocol PinActions: AnyObject {
   func toggleFolder(_ folderID: FolderID)
   /// Close This Folder.
   func closeTabs(inFolder folderID: FolderID)
+  /// New Nested Folder…: adds a folder at the end of this one.
+  func newNestedFolder(in folderID: FolderID)
   func turnFolderIntoSpace(_ folderID: FolderID)
   func duplicateFolder(_ folderID: FolderID)
   func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID)
@@ -61,9 +63,14 @@ protocol PinActions: AnyObject {
 enum SidebarDragItem: Equatable {
   case tab(TabID)
   case pin(PinID)
-  /// A folder, which moves only within its Space's pinned section
-  /// (add-tab-folders D4).
+  /// A folder, with everything in it, which moves only within its Space's
+  /// pinned section (add-tab-folders D4).
   case folder(FolderID)
+
+  var isFolder: Bool {
+    if case .folder = self { return true }
+    return false
+  }
 
   /// Its own type, so a page's text or link dropped on the sidebar is
   /// ignored. It's text, which `package.sh` declares too: a list row dragged
@@ -96,7 +103,7 @@ enum SidebarDragItem: Equatable {
 enum SidebarDropTarget: Equatable {
   /// At this index among the Space's pinned items, pinned tabs and folders.
   case pinned(Int)
-  /// At this index among a folder's pinned tabs (add-tab-folders D4, D5).
+  /// At this index among a folder's items (add-tab-folders D4, D5).
   case folder(FolderID, Int)
   case today(Int)
   case favorites(Int)
@@ -200,7 +207,7 @@ enum PinMenus {
     case .closeTab: actions?.closeKeepingPin(pinID)
     case .removeFavorite: actions?.removePin(pinID)
     case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
-      .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs:
+      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs:
       break
     }
   }

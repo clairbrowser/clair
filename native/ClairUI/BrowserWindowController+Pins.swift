@@ -50,12 +50,13 @@ extension BrowserWindowController {
     switch row {
     case .tab(let tabID): model.tabs.contains { $0.tabID == tabID }
     case .pin(let pinID): model.pins.contains { $0.pinID == pinID } || model.favorites.contains { $0.pinID == pinID }
-    case .folder(let folderID): model.pinnedItems.contains { $0.folder?.folderID == folderID }
-    case .split(let tabID): model.tabs.contains { $0.tabID == tabID }
-    case .pinnedSplit(let splitID):
-      model.pinnedItems.contains { item in
-        item.split?.pinnedSplitID == splitID || item.folder?.items.contains { $0.split?.pinnedSplitID == splitID } == true
+    case .folder(let folderID):
+      // A folder in a closed one has no row.
+      PinsLogic.pinnedRows(model.pinnedItems, collapsed: false, highlighted: ClairTabIDNone).contains {
+        $0.itemID == folderID
       }
+    case .split(let tabID): model.tabs.contains { $0.tabID == tabID }
+    case .pinnedSplit(let splitID): model.pins.contains { $0.pinnedSplitID == splitID }
     }
   }
 
@@ -279,10 +280,12 @@ extension BrowserWindowController {
         index -= 1
       }
       model.spaces.movePin(pinID, toFavoritesAt: index)
-    // add-tab-folders D4: a folder moves only within the pinned section's
-    // top level; dropped anywhere else, it stays where it was.
+    // add-tab-folders D4: a folder moves only within the pinned section;
+    // dropped anywhere else, it stays where it was.
     case (.folder(let folderID), .pinned(let index)):
       model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, at: index)
+    case (.folder(let folderID), .folder(let outerID, let index)):
+      model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, folder: outerID, at: index)
     case (.folder, _), (_, .split):
       break
     }
@@ -303,6 +306,22 @@ extension BrowserWindowController {
         named: PinsLogic.newFolderName, inSpace: model.shownSpaceID, at: model.pinnedItems.count)
     else { return }
     pendingNewFolder = folderID
+    beginNamingNewFolder()
+  }
+
+  /// nest-tab-folders D8, New Nested Folder…: an open folder named "Untitled"
+  /// at the end of `folderID`, which opens, with its name field once it's
+  /// listed.
+  func newNestedFolder(in folderID: FolderID) {
+    guard model.showsPins, let outer = model.spaces.folder(folderID) else { return }
+    if !outer.isOpen {
+      model.spaces.setFolder(folderID, open: true)
+    }
+    guard
+      let nested = model.spaces.createFolder(
+        named: PinsLogic.newFolderName, inSpace: outer.spaceID, folder: folderID, at: outer.items.count)
+    else { return }
+    pendingNewFolder = nested
     beginNamingNewFolder()
   }
 
@@ -353,7 +372,8 @@ extension BrowserWindowController {
     }
   }
 
-  /// D7: an empty folder goes at once; one with tabs asks first.
+  /// D7: a folder without tabs goes at once; one with tabs, at any depth,
+  /// asks first.
   func deleteFolder(_ folderID: FolderID) {
     guard let folder = model.spaces.folder(folderID) else { return }
     let spaces = model.spaces

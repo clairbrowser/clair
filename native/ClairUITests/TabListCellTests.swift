@@ -231,6 +231,89 @@ struct TabListCellTests {
     #expect(element("clair.folderIcon", in: cell)?.accessibilityLabel() == "Open")
   }
 
+  /// nest-tab-folders D10: "•••" and − only while a closed folder lists a
+  /// tab.
+  @Test func aFolderClosesWhatItLists() {
+    let listed = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1))
+    let unlisted = FakePin(id: "plan", url: "https://plan.example/", title: "Plan", tab: FakeTab(id: 2), isListed: false)
+    func states(isOpen: Bool, _ pin: FakePin) -> (icon: String?, closes: Bool) {
+      let folder = FakeFolder(id: "docs", name: "Docs", isOpen: isOpen, pins: [pin])
+      let cell = cell(FolderCell.self, .folder(FolderCell.Content(folder: folder)))
+      cell.setButtonHidden(!PinsLogic.showsCloseFolder(folder, isHovered: true))
+      return (element("clair.folderIcon", in: cell)?.accessibilityLabel(), element("clair.folderClose", in: cell) != nil)
+    }
+    #expect(states(isOpen: true, listed) == ("Open", false))
+    #expect(states(isOpen: false, listed) == ("Closed, with open tabs", true))
+    #expect(states(isOpen: false, unlisted) == ("Closed", false))
+  }
+
+  /// A pinned tab that plays sound shows the speaker a Today tab does.
+  @Test func aPinnedTabsSpeaker() throws {
+    func content(_ tab: FakeTab, navigated: Bool = false) -> TabListContent {
+      .pin(
+        PinCell.Content(
+          pin: FakePin(id: "song", url: "https://song.example/", title: "Song", tab: tab, isAtPinnedURL: !navigated),
+          tab: tab, peek: nil, isActive: false, isWindowKey: true))
+    }
+    let cell = cell(PinCell.self, content(FakeTab(id: 1, title: "Song", isAudible: true)))
+    let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
+    #expect(speaker.help == "Mute this tab")
+    #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
+    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 27 + TabCell.roomWithSpeaker)
+    // After the "/", which starts 10 pt after the icon.
+    cell.show(content(FakeTab(id: 1, title: "Song", isMuted: true), navigated: true), id: "row", indent: 0)
+    lay(out: cell)
+    #expect(speaker.help == "Unmute this tab")
+    #expect(frame(of: speaker, in: cell).minX == 37)
+    cell.show(content(FakeTab(id: 1, title: "Song"), navigated: true), id: "row", indent: 0)
+    lay(out: cell)
+    #expect(element("clair.tabSpeaker", in: cell) == nil)
+    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 37)
+  }
+
+  /// nest-tab-folders D5: at the narrowest sidebar, seven folders deep.
+  @Test func theDeepestRowKeepsItsIconWhole() throws {
+    let pin = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1, title: "Spec"))
+    // A list as wide as the sidebar holds the cell to its width.
+    let list = NSView(frame: NSRect(x: 0, y: 0, width: 164, height: Metrics.Row.pitch))
+    let cell = PinCell(frame: .zero)
+    list.addSubview(constrained: cell)
+    NSLayoutConstraint.activate([
+      list.widthAnchor.constraint(equalToConstant: 164), list.heightAnchor.constraint(equalToConstant: Metrics.Row.pitch),
+      cell.leadingAnchor.constraint(equalTo: list.leadingAnchor), cell.trailingAnchor.constraint(equalTo: list.trailingAnchor),
+      cell.topAnchor.constraint(equalTo: list.topAnchor), cell.bottomAnchor.constraint(equalTo: list.bottomAnchor),
+    ])
+    cell.show(
+      .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: true, isWindowKey: true)), id: "row",
+      indent: 7 * Metrics.Folder.indent)
+    list.layoutSubtreeIfNeeded()
+    let icon = try #require(element("clair.pageIcon", in: cell) ?? cell.box.subviews.first { $0 is PageIconView })
+    #expect(cell.box.frame.width == 36)
+    #expect(frame(of: icon, in: cell) == NSRect(x: 9, y: 11, width: 18, height: 18))
+    // Hovered, it moves past the pill's edge beside the button.
+    cell.setButtonHidden(false)
+    list.layoutSubtreeIfNeeded()
+    let button = try #require(element("clair.pinClose", in: cell))
+    #expect(frame(of: icon, in: cell) == NSRect(x: -4, y: 11, width: 18, height: 18))
+    #expect(frame(of: button, in: cell).minX == 5)
+    #expect(!cell.clipsToBounds && !cell.box.clipsToBounds)
+    // A Peek's badge has no room, and leaves the icon where it is.
+    let parent = FakeTab(id: 1, title: "Spec", peekID: 2)
+    cell.show(
+      .pin(
+        PinCell.Content(
+          pin: pin, tab: parent, peek: FakeTab(id: 2, title: "Story", peekParentID: 1), isActive: true,
+          isWindowKey: true)), id: "row", indent: 7 * Metrics.Folder.indent)
+    cell.setButtonHidden(false)
+    list.needsLayout = true
+    list.layoutSubtreeIfNeeded()
+    #expect(frame(of: icon, in: cell) == NSRect(x: -4, y: 11, width: 18, height: 18))
+    #expect(cell.badge?.alphaValue == 0)
+    // Where the two overlap, the icon's press isn't the button's.
+    #expect(button.hitTest(NSPoint(x: 10, y: 20)) == nil)
+    #expect(button.hitTest(NSPoint(x: 20, y: 20)) != nil)
+  }
+
   @Test func aSplitsChips() throws {
     var closed: [Int] = []
     let content = SplitCell.Content(
@@ -329,7 +412,7 @@ struct TabListTableMouseTests {
     let rows: [TabListTable.Row] = [
       TabListTable.Row(
         listRow: TabListRow(id: "folder", kind: .folder(folder, isOpen: true)), height: 41, indent: 0,
-        dropRow: TabListDropPlace.Row(kind: .folder(isOpen: true)), pressKind: .folder(showsClose: false),
+        dropRow: TabListDropPlace.Row(kind: .folder(listsItems: false)), pressKind: .folder(showsClose: false),
         isRenaming: false, dragItem: .folder(folder), splitPage: nil,
         content: .folder(FolderCell.Content(folder: folderItem, actions: w.controller))),
       TabListTable.Row(

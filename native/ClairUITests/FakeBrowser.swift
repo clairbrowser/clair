@@ -119,13 +119,16 @@ final class FakePin: NSObject, ClairPin {
   let tabID: TabID
   let tabs: [any ClairTab]
   let isAtPinnedURL: Bool
+  let isListed: Bool
   let folderID: FolderID?
   let pinnedSplitID: PinnedSplitID?
 
+  /// `isListed` is whether its page is open, unless it's given.
   init(
     id: PinID, isFavorite: Bool = false, spaceID: SpaceID? = FakeHost.homeID,
     profileID: ProfileID = FakeHost.defaultProfileID, url: String, title: String = "", name: String? = nil,
-    tab: FakeTab? = nil, isAtPinnedURL: Bool = true, folderID: FolderID? = nil, pinnedSplitID: PinnedSplitID? = nil
+    tab: FakeTab? = nil, isAtPinnedURL: Bool = true, isListed: Bool? = nil, folderID: FolderID? = nil,
+    pinnedSplitID: PinnedSplitID? = nil
   ) {
     pinID = id
     self.pinnedSplitID = pinnedSplitID
@@ -139,6 +142,7 @@ final class FakePin: NSObject, ClairPin {
     tabID = tab?.tabID ?? ClairTabIDNone
     tabs = tab.map { [$0] } ?? []
     self.isAtPinnedURL = isAtPinnedURL
+    self.isListed = isListed ?? (tab != nil)
   }
 }
 
@@ -146,15 +150,17 @@ final class FakePin: NSObject, ClairPin {
 final class FakeFolder: NSObject, ClairFolder {
   let folderID: FolderID
   let spaceID: SpaceID
+  let parentFolderID: FolderID?
   let name: String
   let isOpen: Bool
   let items: [any ClairPinnedItem]
 
   init(
-    id: FolderID, spaceID: SpaceID = FakeHost.homeID, name: String, isOpen: Bool = true,
-    items: [any ClairPinnedItem] = []
+    id: FolderID, spaceID: SpaceID = FakeHost.homeID, parentFolderID: FolderID? = nil, name: String,
+    isOpen: Bool = true, items: [any ClairPinnedItem] = []
   ) {
     folderID = id
+    self.parentFolderID = parentFolderID
     self.spaceID = spaceID
     self.name = name
     self.isOpen = isOpen
@@ -612,10 +618,11 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// The rows of open tabs Clair picks the next tab from: open pinned tabs,
-  /// a closed folder's included, as the sidebar lists them
-  /// (add-tab-folders D9), then Today rows.
+  /// of a closed folder's those it lists (nest-tab-folders D10), then Today
+  /// rows.
   var openRows: [TabID] {
-    pinnedTabs.map(\.tabID) + TabListLogic.rows(tabs).map(\.tabID)
+    let listed = profileKind == .regular ? host.rowPins(inSpace: shownSpaceID) : []
+    return listed.compactMap { host.boundTab(of: $0)?.tabID } + TabListLogic.rows(tabs).map(\.tabID)
   }
 
   /// The window holding a tab.
@@ -743,6 +750,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
       activeTabID = tabID
       if tabID != placeholderID, let tab = tab(tabID) {
         host.stamp(tabID)
+        host.tabShown(tab)
         if previous != ClairTabIDNone, previous == placeholderID {
           // Taking the still's tab back keeps the came-from; moving on doesn't.
           let row = tab.peekParentID != ClairTabIDNone ? tab.peekParentID : tab.tabID

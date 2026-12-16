@@ -169,6 +169,17 @@ final class ImportTests: NativeWindowTestCase {
     return browser
   }
 
+  /// Each folder's path from its Space's top level, by its ID, read while
+  /// Clair isn't running.
+  private func folderPaths(in browser: Browser) throws -> [String: String] {
+    let folders = try browser.pinRecords().filter { $0.value["kind"] as? String == "group" }
+    func path(_ id: String) -> String {
+      let name = folders[id]?["name"] as? String ?? "?"
+      return (folders[id]?["group"] as? String).map { "\(path($0)) > \(name)" } ?? name
+    }
+    return Dictionary(uniqueKeysWithValues: folders.keys.map { ($0, path($0)) })
+  }
+
   private func leftoverFolders() -> [String] {
     ((try? FileManager.default.contentsOfDirectory(atPath: userTemporaryDirectory.path)) ?? [])
       .filter { $0.hasPrefix("clair-import-") }
@@ -207,7 +218,7 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(browser.importElement("clair.importProfile.1").exists)
     let counts = try await browser.runImport()
     for count in [
-      "3 Spaces", "3 favorites", "3 pinned tabs", "8 Today tabs", "2 bookmarks", "1 history entry", "2 link rules",
+      "3 Spaces", "3 favorites", "4 pinned tabs", "8 Today tabs", "2 bookmarks", "1 history entry", "2 link rules",
     ] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
@@ -245,6 +256,28 @@ final class ImportTests: NativeWindowTestCase {
     let rulesAgain = try await browser.linkRuleList()
     XCTAssertEqual(rulesAgain, rules, "The second import changed the link rules")
 
+    // Once more beside a folder an earlier version named with its path, which
+    // stays as it is (browser-import spec, "Folders from an import before
+    // nesting").
+    let flatName = "Parent Folder / Child Folder"
+    try await browser.relaunch {
+      let space1 = try XCTUnwrap(try browser.spaceRecords().first { $0.value["name"] as? String == "Space 1" }?.key)
+      try browser.editClairState { clair in
+        var pins = clair["pins"] as? [String: Any] ?? [:]
+        var items = pins["items"] as? [String: Any] ?? [:]
+        items["00000000-0000-4000-8000-000000000001"] = [
+          "kind": "group", "space": space1, "order": "a9", "name": flatName,
+        ]
+        pins["items"] = items
+        clair["pins"] = pins
+      }
+    }
+    try browser.openImportDialog()
+    try await browser.chooseImportSource("arc", named: "Arc")
+    let third = try await browser.runImport()
+    XCTAssertTrue(third.contains("0 pinned tabs"), "The third import says \(third)")
+    try await browser.finishImport()
+
     try await browser.quit()
     let profiles = try browser.profileNames()
     XCTAssertEqual(profiles.values.filter { $0.hasPrefix("Work") }, ["Work"], "Profiles: \(profiles)")
@@ -256,14 +289,27 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(spaces.filter { $0["name"] as? String == "Space 3" }.count, 1)
 
     let pins = try browser.pinRecords().values
-    let folders = pins.filter { $0["kind"] as? String == "group" }.compactMap { $0["name"] as? String }.sorted()
-    XCTAssertEqual(folders, ["Parent Folder", "Parent Folder / Child Folder"])
+    // nest-tab-folders D9: nested as Arc has them, once each, and the folder
+    // named with a path still empty beside them.
+    let paths = try folderPaths(in: browser)
+    let nested = ["Parent Folder", "Child Folder", "Level 3", "Level 4", "Level 5", "Level 6", "Level 7"]
+    XCTAssertEqual(
+      Set(paths.values), Set((1...7).map { nested.prefix($0).joined(separator: " > ") } + [flatName]),
+      "The folders aren't nested as Arc's")
+    XCTAssertEqual(paths.count, 8, "An import added a folder again: \(paths.values.sorted())")
+    let records = try browser.pinRecords()
+    let place = { (url: String) in
+      (records.values.first { $0["url"] as? String == url }?["group"] as? String).flatMap { paths[$0] }
+    }
+    XCTAssertEqual(place("https://example.org/deep"), nested.joined(separator: " > "))
+    XCTAssertEqual(place("https://www.bbc.com/news"), "Parent Folder > Child Folder")
     XCTAssertTrue(pins.contains { $0["name"] as? String == "RENAMED TAB" }, "The renamed pin lost its name")
     XCTAssertEqual(pins.filter { $0["kind"] as? String == "split" }.count, 1, "The pinned split isn't one split")
     let favorites = pins.filter { $0["profile"] != nil }.compactMap { $0["url"] as? String }.sorted()
     XCTAssertEqual(favorites, ["https://example.com/", "https://www.wikipedia.org/", "https://www.wiktionary.org/"])
     let closed = (try browser.clairState()["closed_groups"] as? [String]) ?? []
-    XCTAssertEqual(closed.count, 2, "The imported folders aren't closed")
+    XCTAssertEqual(
+      Set(closed.compactMap { paths[$0] }), Set(paths.values).subtracting([flatName]), "The imported folders aren't closed")
 
     let bookmarks = try browser.bookmarks(ofProfile: work)
     XCTAssertEqual(bookmarks.other, ["Google", "Docs"], "Work's bookmarks aren't as Arc had them")
@@ -280,7 +326,7 @@ final class ImportTests: NativeWindowTestCase {
     let row = browser.importElement("clair.importProfile.0")
     XCTAssertTrue(row.label.contains("Profile 2, Profile 3") || row.staticTexts["Profile 2, Profile 3"].exists)
     let counts = try await browser.runImport()
-    for count in ["2 Spaces", "1 favorite", "1 pinned tab", "4 Today tabs", "3 link rules"] {
+    for count in ["2 Spaces", "1 favorite", "2 pinned tabs", "4 Today tabs", "3 link rules"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
     try await browser.finishImport()
@@ -310,7 +356,10 @@ final class ImportTests: NativeWindowTestCase {
     let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }
     XCTAssertTrue(spaces.contains("Profile 2") && spaces.contains("Profile 3"), "Spaces: \(spaces)")
     let pins = try browser.pinRecords().values
-    XCTAssertTrue(pins.contains { $0["kind"] as? String == "group" && $0["name"] as? String == "Outer / Inner" })
+    let nested = ["Outer", "Inner", "Deep 3", "Deep 4", "Deep 5", "Deep 6", "Deep 7"]
+    XCTAssertEqual(
+      Set(try folderPaths(in: browser).values), Set((1...7).map { nested.prefix($0).joined(separator: " > ") }),
+      "The folders aren't nested as Dia's groups")
     XCTAssertTrue(pins.contains { $0["name"] as? String == "Dia Renamed" })
     XCTAssertEqual(leftoverFolders(), [])
   }

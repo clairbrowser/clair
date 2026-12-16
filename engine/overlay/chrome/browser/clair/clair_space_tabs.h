@@ -194,6 +194,12 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                      int index);
   // D2: whether `tab`'s page is at its pin's pinned URL.
   bool IsAtPinnedURL(const tabs::TabInterface* tab) const;
+  // nest-tab-folders D10: a window shows `tab`, with its split's other pane
+  // and its Peek's parent: a closed folder holding one of their pins lists it.
+  void TabShown(tabs::TabInterface* tab);
+  // Whether a closed folder lists `pin`, one of the profile's: as
+  // -[ClairPin isListed].
+  bool IsPinListed(const clair::Pin& pin) const;
   // D7: the Peek of the bound `parent` was expanded into a tab: it joins the
   // top of the Today list of `space`.
   void PeekExpanded(tabs::TabInterface* peek, const std::string& space);
@@ -311,6 +317,12 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::string SessionPinOf(const tabs::TabInterface* tab) const;
   // Takes `tab` out of its Space's list, leaving it bound; returns the Space.
   std::string RemoveFromLists(const tabs::TabInterface* tab);
+  // nest-tab-folders D10: whether the page of `tab`, a bound tab, or of its
+  // Peek plays sound or uses the camera or the microphone.
+  bool RowPlaysOrRecords(tabs::TabInterface* tab) const;
+  // nest-tab-folders D10: forgets that the profile's bound tabs were shown,
+  // except those a window shows now.
+  void KeepOnlyShownListed();
   // Forgets `tab`'s binding. `keep_tag` keeps the pin in its tag, for
   // Restore Last Closed Tab.
   void Unbind(const tabs::TabInterface* tab, bool keep_tag);
@@ -358,6 +370,9 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::map<std::string, std::vector<tabs::TabHandle>> lists_;
   // add-pinned-tabs-and-favorites D2: each bound pin's tab.
   std::map<std::string, tabs::TabHandle> bound_;
+  // nest-tab-folders D10: the pins whose page plays or records, as last
+  // pushed.
+  std::set<std::string> playing_;
   // Bound tabs whose session tags may have changed.
   std::set<tabs::TabHandle> changed_bound_;
   std::vector<raw_ptr<ClairBrowserWindow>> windows_;
@@ -441,8 +456,9 @@ void JoinPinnedSplit(const std::string& pin);
 void SeparatePinnedSplit(const std::string& split);
 void MovePin(const std::string& pin, const PinContainer& to, size_t index);
 // add-tab-folders D7, D8, D11: the host's folder calls that reach tabs.
+void SetFolderOpen(const std::string& folder, bool open);
 void MoveFolder(const std::string& folder,
-                const std::string& space,
+                const PinContainer& to,
                 size_t index);
 void DuplicateFolder(const std::string& folder);
 void DeleteFolder(const std::string& folder);

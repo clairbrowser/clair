@@ -18385,6 +18385,9 @@
         }
       }
     },
+    "New Nested Folder…" : {
+      "comment" : "Menu item of a folder in the sidebar. Adds a folder inside it, with its name in a field."
+    },
     "New Profile…" : {
       "comment" : "Last item of a menu of profiles. Makes a profile for the Space.",
       "localizations" : {

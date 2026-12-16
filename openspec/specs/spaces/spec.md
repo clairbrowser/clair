@@ -518,7 +518,7 @@ For the tab chosen after a close, a favorite the user came from SHALL count as t
 - **THEN** the window stays on the Space, on a fresh new tab page with the command bar
 
 ### Requirement: Tab commands and folders
-The rows the tab commands act on SHALL include the tabs of open folders, in the sidebar's order, and SHALL leave out the tabs a closed folder hides, those whose page isn't open. Ctrl+Shift+PageDown and Ctrl+Shift+PageUp SHALL move a folder's tab within its folder, stopping at its ends.
+The rows the tab commands act on SHALL include the tabs of open folders, at every depth, in the sidebar's order, and SHALL leave out the tabs a closed folder doesn't list (`tab-folders`). Ctrl+Shift+PageDown and Ctrl+Shift+PageUp SHALL move a folder's tab within its folder, past a folder in it as past one tab, stopping at its ends.
 
 #### Scenario: A closed folder
 - **WHEN** "Work" has the pinned tab P, then the closed folder "Docs" holding S, whose page isn't open, then the Today tab X, P is active, and the user presses Opt+Cmd+Down
@@ -531,6 +531,18 @@ The rows the tab commands act on SHALL include the tabs of open folders, in the 
 #### Scenario: Moving a folder's tab
 - **WHEN** S is the first of the two tabs in "Docs", S is active, and the user presses Ctrl+Shift+PageUp
 - **THEN** nothing moves
+
+#### Scenario: A nested folder
+- **WHEN** "Work" has the open folder "Docs", which holds S and then the open folder "Drafts" holding T, S is active, and the user presses Opt+Cmd+Down
+- **THEN** T is active
+
+#### Scenario: An open folder in a closed one
+- **WHEN** "Docs" is closed instead, and doesn't list T, though its page is open
+- **THEN** Opt+Cmd+Down passes over T
+
+#### Scenario: Moving past a nested folder
+- **WHEN** "Docs" holds S and then the folder "Drafts", S is active, and the user presses Ctrl+Shift+PageDown
+- **THEN** S is after "Drafts" in "Docs", outside "Drafts"
 
 ### Requirement: A tab closed by its page or an extension
 When a page closes its own tab, as with `window.close()`, or an extension closes it, and the window shows that tab, the window SHALL first show the tab a close by the user would: a row of the same Space, an open favorite, or else a new tab page in the Space. Such a close SHALL NOT change the window's Space and SHALL NOT close the window. A page that asks before leaving SHALL keep its tab active until the user answers.

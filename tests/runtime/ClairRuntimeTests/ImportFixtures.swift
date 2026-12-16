@@ -142,7 +142,7 @@ struct ImportHome {
   // MARK: Dia
 
   /// Dia's "Profile 2" and "Profile 3", sharing "Profile 4": a favorite, a
-  /// pinned group nest, and a window with a split and a tab; and its link
+  /// pinned group nest seven deep, and a window with a split and a tab; and its link
   /// rules (import-link-rules D2): pages containing "dia-routed" and those
   /// starting with https://d2.example/start to Profile 3, and the domain
   /// d3.example to Profile 2.
@@ -164,6 +164,11 @@ struct ImportHome {
     rows += B.group(11, "Outer", parent: 2, order: 0, space: "s1")
     rows += B.group(12, "Inner", parent: 11, order: 0, space: "s1")
     rows += B.tab(13, parent: 12, order: 0, space: "s1", pages: [(page("dia-pinned"), "Dia Pinned", "Dia Renamed")])
+    // As deep as Dia nests them, with a tab in the seventh.
+    for depth in 3...7 {
+      rows += B.group(27 + depth, "Deep \(depth)", parent: depth == 3 ? 12 : 26 + depth, order: 1, space: "s1")
+    }
+    rows += B.tab(35, parent: 34, order: 0, space: "s1", pages: [(page("dia-deep"), "Dia Deep", nil)])
     rows += B.tab(
       14, parent: 3, order: 0, space: "s1",
       pages: [(page("dia-left"), "Dia Left", nil), (page("dia-right"), "Dia Right", nil)], widths: "[700, 300]")

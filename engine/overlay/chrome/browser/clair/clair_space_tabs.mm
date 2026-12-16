@@ -194,6 +194,39 @@ ClairTabIndicators CaptureIndicatorsOf(content::WebContents* contents) {
   return indicators;
 }
 
+// Whether `contents` plays sound, or did about two seconds ago, muted or not.
+bool IsAudible(content::WebContents* contents) {
+  auto* audible = RecentlyAudibleHelper::FromWebContents(contents);
+  return contents->IsCurrentlyAudible() ||
+         (audible && audible->WasRecentlyAudible());
+}
+
+// nest-tab-folders D10: whether `contents` plays sound or uses the camera or
+// the microphone, so a closed folder keeps its row in view.
+bool PlaysOrRecords(content::WebContents* contents) {
+  return IsAudible(contents) ||
+         (CaptureIndicatorsOf(contents) &
+          (ClairTabIndicatorsCamera | ClairTabIndicatorsMicrophone)) != 0;
+}
+
+// nest-tab-folders D10: whether a window shows `tab`: as its active row, or as
+// a still. A window its group ordered out counts, as its tab comes back with
+// it.
+bool IsShownInAWindow(const tabs::TabInterface* tab) {
+  if (!tab) {
+    return false;
+  }
+  for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
+    tabs::TabInterface* still = window->still_tab().Get();
+    if ((still && (still == tab || ClairSplits::PartnerOf(still) == tab)) ||
+        (window == ClairBrowserWindow::HolderOf(tab) &&
+         window->IsActiveRow(tab))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
   ClairTabIndicators indicators = CaptureIndicatorsOf(contents);
   auto* settings = content_settings::PageSpecificContentSettings::GetForFrame(
@@ -344,9 +377,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _loadProgress = contents->GetLoadProgress();
     _canGoBack = contents->GetController().CanGoBack();
     _canGoForward = contents->GetController().CanGoForward();
-    auto* audible = RecentlyAudibleHelper::FromWebContents(contents);
-    _isAudible = contents->IsCurrentlyAudible() ||
-                 (audible && audible->WasRecentlyAudible());
+    _isAudible = IsAudible(contents);
     _isMuted = contents->IsAudioMuted();
     _isCrashed = contents->IsCrashed();
     _indicators = IndicatorsOf(contents);
@@ -371,7 +402,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @interface ClairChromiumPin : NSObject <ClairPin>
 - (instancetype)initWithPin:(const clair::Pin&)pin
                        tabs:(NSArray<id<ClairTab>>*)tabs
-              isAtPinnedURL:(BOOL)isAtPinnedURL;
+              isAtPinnedURL:(BOOL)isAtPinnedURL
+                   isListed:(BOOL)isListed;
 @end
 
 @implementation ClairChromiumPin
@@ -387,11 +419,13 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize tabID = _tabID;
 @synthesize tabs = _tabs;
 @synthesize isAtPinnedURL = _isAtPinnedURL;
+@synthesize isListed = _isListed;
 @synthesize pinnedSplitID = _pinnedSplitID;
 
 - (instancetype)initWithPin:(const clair::Pin&)pin
                        tabs:(NSArray<id<ClairTab>>*)tabs
-              isAtPinnedURL:(BOOL)isAtPinnedURL {
+              isAtPinnedURL:(BOOL)isAtPinnedURL
+                   isListed:(BOOL)isListed {
   if ((self = [super init])) {
     clair::ClairPinStore* store = clair::ClairPinStore::Get();
     _pinID = base::SysUTF8ToNSString(pin.id);
@@ -411,6 +445,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _tabs = [tabs copy] ?: @[];
     _tabID = _tabs.count ? _tabs.firstObject.tabID : ClairTabIDNone;
     _isAtPinnedURL = isAtPinnedURL;
+    _isListed = isListed;
     _pinnedSplitID = pin.split.empty() ? nil : base::SysUTF8ToNSString(pin.split);
   }
   return self;
@@ -426,6 +461,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @implementation ClairChromiumFolder
 @synthesize folderID = _folderID;
 @synthesize spaceID = _spaceID;
+@synthesize parentFolderID = _parentFolderID;
 @synthesize name = _name;
 @synthesize isOpen = _isOpen;
 @synthesize items = _items;
@@ -434,7 +470,10 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                          items:(NSArray<id<ClairPinnedItem>>*)items {
   if ((self = [super init])) {
     _folderID = base::SysUTF8ToNSString(folder.id);
-    _spaceID = base::SysUTF8ToNSString(folder.space);
+    _spaceID = base::SysUTF8ToNSString(folder.container.space);
+    _parentFolderID = folder.container.is_folder()
+                          ? base::SysUTF8ToNSString(folder.container.folder)
+                          : nil;
     _name = base::SysUTF8ToNSString(folder.name);
     _isOpen = clair::ClairPinStore::Get()->IsOpen(folder.id);
     _items = [items copy] ?: @[];
@@ -1370,7 +1409,8 @@ id<ClairPin> ClairSpaceTabs::PinSnapshot(const clair::Pin& pin) const {
   }
   return [[ClairChromiumPin alloc] initWithPin:pin
                                           tabs:tabs
-                                 isAtPinnedURL:!bound || IsAtPinnedURL(bound)];
+                                 isAtPinnedURL:!bound || IsAtPinnedURL(bound)
+                                      isListed:IsPinListed(pin)];
 }
 
 NSArray<id<ClairTab>>* ClairSpaceTabs::Snapshots(const std::string& space) const {
@@ -1545,6 +1585,10 @@ bool ClairSpaceTabs::Bind(tabs::TabInterface* tab, const std::string& pin) {
   }
   bound_[pin] = tab->GetHandle();
   tag->pin = pin;
+  // nest-tab-folders D10: a tab a window shows is listed where its pin is.
+  if (IsShownInAWindow(tab)) {
+    store->SetShown(pin, true);
+  }
   // The name moves into the record.
   if (!tag->name.empty()) {
     if (record->name.empty()) {
@@ -1571,6 +1615,8 @@ void ClairSpaceTabs::Unbind(const tabs::TabInterface* tab, bool keep_tag) {
     return;
   }
   bound_.erase(pin);
+  playing_.erase(pin);
+  clair::ClairPinStore::Get()->SetShown(pin, false);
   changed_bound_.erase(tab->GetHandle());
   if (!keep_tag) {
     EnsureTag(tab->GetContents())->pin.clear();
@@ -1741,7 +1787,43 @@ void ClairSpaceTabs::UnbindToToday(tabs::TabInterface* tab,
 }
 
 void ClairSpaceTabs::UnbindForReopen(tabs::TabInterface* tab) {
+  // nest-tab-folders D10: the page reopening for the pin keeps it listed.
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const std::string pin = PinOf(tab);
+  const bool shown = store->WasShown(pin);
   Unbind(tab, /*keep_tag=*/false);
+  store->SetShown(pin, shown);
+}
+
+void ClairSpaceTabs::TabShown(tabs::TabInterface* tab) {
+  if (!tab || !is_regular()) {
+    return;
+  }
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  tabs::TabInterface* parent = PeekParentOf(tab);
+  tabs::TabInterface* row = parent ? parent : tab;
+  for (tabs::TabInterface* pane : {row, ClairSplits::PartnerOf(row)}) {
+    const std::string pin = PinOf(pane);
+    if (!pin.empty() && store->SetShown(pin, true)) {
+      BoundChanged(pane);
+    }
+  }
+}
+
+bool ClairSpaceTabs::IsPinListed(const clair::Pin& pin) const {
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  // add-split-view D10: either pin lists the split.
+  const clair::Pin* panes[] = {&pin, store->PartnerOf(pin.id)};
+  return std::ranges::any_of(panes, [&](const clair::Pin* pane) {
+    tabs::TabInterface* tab = pane ? BoundTab(pane->id) : nullptr;
+    return tab && (store->WasShown(pane->id) || RowPlaysOrRecords(tab));
+  });
+}
+
+bool ClairSpaceTabs::RowPlaysOrRecords(tabs::TabInterface* tab) const {
+  return std::ranges::any_of(FamilyOf(tab), [](tabs::TabInterface* member) {
+    return PlaysOrRecords(member->GetContents());
+  });
 }
 
 void ClairSpaceTabs::PeekExpanded(tabs::TabInterface* peek,
@@ -2049,11 +2131,34 @@ void ClairSpaceTabs::TabChanged(content::WebContents* contents) {
   }
   changed_tabs_.insert(static_cast<int32_t>(tab_id));
   PostFlush();
+  // nest-tab-folders D10: a closed folder lists a tab while it plays or
+  // records, or its Peek does, so its pin is pushed as that starts and ends.
+  tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+  if (tabs::TabInterface* parent = PeekParentOf(tab)) {
+    tab = parent;
+  }
+  const std::string pin = PinOf(tab);
+  if (pin.empty()) {
+    return;
+  }
+  const bool plays = RowPlaysOrRecords(tab);
+  if (plays != playing_.contains(pin)) {
+    if (plays) {
+      playing_.insert(pin);
+    } else {
+      playing_.erase(pin);
+    }
+    BoundChanged(tab);
+  }
 }
 
 void ClairSpaceTabs::SplitChanged(tabs::TabInterface* tab) {
   if (!tab) {
     return;
+  }
+  // nest-tab-folders D10: a pane of the split a window shows.
+  if (IsShownInAWindow(tab)) {
+    TabShown(tab);
   }
   TabChanged(tab->GetContents());
   ListChanged(SpaceOf(tab));
@@ -2254,6 +2359,22 @@ void ClairSpaceTabs::SessionRestored(Profile* profile, int tab_count) {
       if (tabs::TabInterface* tab = handle.Get()) {
         EnsureTag(tab->GetContents())->rank.reset();
       }
+    }
+  }
+  // nest-tab-folders D10: a closed folder lists what the restored windows
+  // show, not the tabs that were active for a moment as their windows filled.
+  // Later, once each window shows its own.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&ClairSpaceTabs::KeepOnlyShownListed,
+                                weak_factory_.GetWeakPtr()));
+}
+
+void ClairSpaceTabs::KeepOnlyShownListed() {
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  for (const auto& [pin, handle] : bound_) {
+    tabs::TabInterface* tab = handle.Get();
+    if (tab && !IsShownInAWindow(tab) && store->SetShown(pin, false)) {
+      BoundChanged(tab);
     }
   }
 }
@@ -3051,7 +3172,18 @@ id<ClairPin> PinSnapshotOf(const Pin& pin) {
       return lists->PinSnapshot(pin);
     }
   }
-  return [[ClairChromiumPin alloc] initWithPin:pin tabs:@[] isAtPinnedURL:YES];
+  // A split's pin may be listed for the other one's page.
+  const Pin* partner = ClairPinStore::Get()->PartnerOf(pin.id);
+  ClairSpaceTabs* lists = nullptr;
+  for (ClairSpaceTabs* candidate : ClairSpaceTabs::All()) {
+    if (partner && candidate->BoundTab(partner->id)) {
+      lists = candidate;
+    }
+  }
+  return [[ClairChromiumPin alloc] initWithPin:pin
+                                          tabs:@[]
+                                 isAtPinnedURL:YES
+                                      isListed:lists && lists->IsPinListed(pin)];
 }
 
 }  // namespace
@@ -3066,8 +3198,9 @@ NSArray<id<ClairPin>>* PinSnapshots(const PinContainer& container) {
 
 namespace {
 
-// A container's items as snapshots, in order: its pins and splits, and in a
-// Space's section its folders (add-tab-folders D2, add-split-view D10).
+// A container's items as snapshots, in order: its pins, splits and folders,
+// each with its own items (add-tab-folders D2, add-split-view D10,
+// nest-tab-folders D4).
 NSArray<id<ClairPinnedItem>>* ItemSnapshots(const PinContainer& container) {
   NSMutableArray<id<ClairPinnedItem>>* items = [NSMutableArray array];
   ClairPinStore* store = ClairPinStore::Get();
@@ -3089,18 +3222,14 @@ NSArray<id<ClairPinnedItem>>* ItemSnapshots(const PinContainer& container) {
                                            initWithSplit:*split
                                                     pins:pins]
                                 folder:nil]];
-    } else if (const Folder* folder = store->FindFolder(child);
-               folder && !container.is_folder()) {
-      [items
-          addObject:[[ClairChromiumPinnedItem alloc]
-                        initWithPin:nil
-                              split:nil
-                             folder:[[ClairChromiumFolder alloc]
-                                        initWithFolder:*folder
-                                                 items:ItemSnapshots(
-                                                           PinContainer::OfFolder(
-                                                               folder->space,
-                                                               folder->id))]]];
+    } else if (const Folder* folder = store->FindFolder(child)) {
+      [items addObject:[[ClairChromiumPinnedItem alloc]
+                           initWithPin:nil
+                                 split:nil
+                                folder:[[ClairChromiumFolder alloc]
+                                           initWithFolder:*folder
+                                                    items:ItemSnapshots(
+                                                              folder->Contents())]]];
     }
   }
   return items;
@@ -3234,12 +3363,33 @@ void BoundTabMoved(tabs::TabHandle handle,
 
 }  // namespace
 
+namespace {
+
+// nest-tab-folders D10: `pins` moved from under the closed folder `from`, or
+// none, to `to`. A closed folder they weren't under lists those a window
+// shows, not the ones shown before they came.
+void KeepShownUnder(const std::vector<std::string>& pins,
+                    const std::string& from,
+                    const PinContainer& to) {
+  ClairPinStore* store = ClairPinStore::Get();
+  const std::string closed = store->ClosedFolderAround(to);
+  if (closed.empty() || closed == from) {
+    return;
+  }
+  for (const std::string& pin : pins) {
+    store->SetShown(pin, IsShownInAWindow(BoundTabOf(pin)));
+  }
+}
+
+}  // namespace
+
 void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
   ClairPinStore* store = ClairPinStore::Get();
   const Pin* record = store->Find(pin);
   if (!record) {
     return;
   }
+  const std::string old_closed = store->ClosedFolderAround(record->container);
   const std::string old_profile = store->ProfileOf(*record);
   // add-split-view D10: a pinned split's pins move together.
   std::vector<std::pair<std::string, tabs::TabHandle>> moved;
@@ -3257,6 +3407,7 @@ void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
   if (!store->Move(pin, to, index)) {
     return;
   }
+  KeepShownUnder(ids, old_closed, to);
   for (const auto& [id, handle] : moved) {
     BoundTabMoved(handle, id, old_profile);
   }
@@ -3264,8 +3415,22 @@ void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
 
 // --- Folders (add-tab-folders D6 to D8, D11) ---
 
+void SetFolderOpen(const std::string& folder, bool open) {
+  ClairPinStore* store = ClairPinStore::Get();
+  std::set<std::string> shown;
+  if (!open) {
+    // nest-tab-folders D10: closed, it lists the tabs a window shows.
+    for (const Pin* pin : store->PinsUnder(folder)) {
+      if (IsShownInAWindow(BoundTabOf(pin->id))) {
+        shown.insert(pin->id);
+      }
+    }
+  }
+  store->SetOpen(folder, open, shown);
+}
+
 void MoveFolder(const std::string& folder,
-                const std::string& space,
+                const PinContainer& to,
                 size_t index) {
   ClairPinStore* store = ClairPinStore::Get();
   const Folder* record = store->FindFolder(folder);
@@ -3273,17 +3438,21 @@ void MoveFolder(const std::string& folder,
     return;
   }
   const std::string old_profile =
-      ClairSpaceStore::Get()->ProfileOf(record->space);
+      ClairSpaceStore::Get()->ProfileOf(record->container.space);
+  const std::string old_closed = store->ClosedFolderAround(record->container);
+  // nest-tab-folders D4: those in it at every depth.
+  std::vector<std::string> pins;
   std::vector<std::pair<std::string, tabs::TabHandle>> bound;
-  for (const Pin* pin :
-       store->PinsIn(PinContainer::OfFolder(record->space, folder))) {
+  for (const Pin* pin : store->PinsUnder(folder)) {
+    pins.push_back(pin->id);
     if (tabs::TabInterface* tab = BoundTabOf(pin->id)) {
       bound.emplace_back(pin->id, tab->GetHandle());
     }
   }
-  if (!store->Move(folder, PinContainer::OfSpace(space), index)) {
+  if (!store->Move(folder, to, index)) {
     return;
   }
+  KeepShownUnder(pins, old_closed, to);
   // D11: its open pinned tabs move as Move to Space moves one.
   for (const auto& [pin, handle] : bound) {
     BoundTabMoved(handle, pin, old_profile);
@@ -3296,13 +3465,11 @@ void DuplicateFolder(const std::string& folder) {
 
 void DeleteFolder(const std::string& folder) {
   ClairPinStore* store = ClairPinStore::Get();
-  const Folder* record = store->FindFolder(folder);
-  if (!record) {
+  if (!store->FindFolder(folder)) {
     return;
   }
   std::vector<tabs::TabHandle> handles;
-  for (const Pin* pin :
-       store->PinsIn(PinContainer::OfFolder(record->space, folder))) {
+  for (const Pin* pin : store->PinsUnder(folder)) {
     if (tabs::TabInterface* tab = BoundTabOf(pin->id)) {
       handles.push_back(tab->GetHandle());
     }
@@ -3321,22 +3488,42 @@ void DeleteFolder(const std::string& folder) {
 
 void CloseTabsInFolder(const std::string& folder) {
   ClairPinStore* store = ClairPinStore::Get();
-  const Folder* record = store->FindFolder(folder);
-  if (!record) {
-    return;
-  }
-  // Close This Folder: each bound tab through the close flow, as Clear Today
-  // closes its tabs; the pins stay.
-  std::vector<tabs::TabHandle> handles;
-  for (const Pin* pin :
-       store->PinsIn(PinContainer::OfFolder(record->space, folder))) {
-    if (tabs::TabInterface* tab = BoundTabOf(pin->id)) {
-      handles.push_back(tab->GetHandle());
+  // Close This Folder: each tab it lists through the close flow, as Clear
+  // Today closes its tabs; the pins stay, and so do the pages it doesn't list
+  // (nest-tab-folders D10).
+  struct Closing {
+    tabs::TabHandle tab;
+    // A pinned split's open split, which closes as one: a pane closed alone
+    // takes its pin out of the split (add-split-view D10).
+    bool as_split = false;
+  };
+  std::vector<Closing> closing;
+  std::set<std::string> splits;
+  for (const Pin* pin : store->PinsUnder(folder)) {
+    tabs::TabInterface* tab = BoundTabOf(pin->id);
+    ClairSpaceTabs* lists =
+        tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+    if (!lists || !lists->IsPinListed(*pin)) {
+      continue;
     }
+    const Pin* partner = store->PartnerOf(pin->id);
+    const bool as_split =
+        partner && ClairSplits::PartnerOf(tab) &&
+        ClairSplits::PartnerOf(tab) == BoundTabOf(partner->id);
+    if (as_split && !splits.insert(pin->split).second) {
+      continue;
+    }
+    closing.push_back({tab->GetHandle(), as_split});
   }
-  for (const tabs::TabHandle& handle : handles) {
-    tabs::TabInterface* tab = handle.Get();
-    if (ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab)) {
+  for (const Closing& one : closing) {
+    tabs::TabInterface* tab = one.tab.Get();
+    ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+    if (!holder) {
+      continue;
+    }
+    if (one.as_split) {
+      holder->CloseSplit(tab);
+    } else {
       holder->CloseTab(tab);
     }
   }
@@ -3349,22 +3536,27 @@ std::string TurnFolderIntoSpace(const std::string& folder) {
   if (!record) {
     return std::string();
   }
-  const std::string space = record->space;
+  const PinContainer contents = record->Contents();
   // D8: after the last Space, named after the folder, without an icon, with
   // its Space's profile.
   const std::string created =
-      spaces->Create(record->name, std::string(), spaces->ProfileOf(space));
+      spaces->Create(record->name, std::string(),
+                     spaces->ProfileOf(contents.space));
   if (created.empty()) {
     return created;
   }
-  std::vector<std::string> pins;
-  for (const Pin* pin : store->PinsIn(PinContainer::OfFolder(space, folder))) {
-    pins.push_back(pin->id);
-  }
-  // Its pins become the new Space's pinned tabs, in order, with their tabs,
-  // as Move to Space moves them.
-  for (const std::string& pin : pins) {
-    MovePin(pin, PinContainer::OfSpace(created),
+  // Its items become the new Space's pinned items, in order, with their tabs,
+  // as Move to Space moves them; each folder brings what it holds
+  // (nest-tab-folders D4).
+  const PinContainer section = PinContainer::OfSpace(created);
+  for (const std::string& child : store->ChildrenOf(contents)) {
+    if (store->FindFolder(child)) {
+      MoveFolder(child, section, std::numeric_limits<size_t>::max());
+      continue;
+    }
+    // Either pin of a split moves both.
+    const std::vector<const Pin*> panes = store->PinsOfSplit(child);
+    MovePin(panes.empty() ? child : panes[0]->id, section,
             std::numeric_limits<size_t>::max());
   }
   store->RemoveFolder(folder, /*remember=*/false);

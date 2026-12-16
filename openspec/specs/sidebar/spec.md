@@ -570,7 +570,7 @@ Right-clicking the sidebar between the Space header and the footer where there i
 - **THEN** no menu opens
 
 ### Requirement: Dragging a row
-A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop, as in Arc. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting 16 pt further in when that place is in a folder. No line SHALL show while the drop would land in a closed folder by its row or make a split (`split-view`).
+A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop, as in Arc. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting as far in as the items of the folder that place is in, if any. No line SHALL show while the drop would land in a folder by the middle of its row or make a split (`split-view`).
 
 #### Scenario: Lifting a row
 - **WHEN** the user starts dragging the second Today tab
@@ -587,6 +587,10 @@ A dragged row of the list SHALL follow the pointer as a floating copy, a pill wi
 #### Scenario: Cancelling
 - **WHEN** the user drags a row and presses Esc
 - **THEN** the list is as it was, and the line is gone
+
+#### Scenario: In a nested folder
+- **WHEN** the user drags a Today tab between two tabs of the open folder "Drafts", which is in the open folder "Docs"
+- **THEN** the line starts as far in as the tabs of "Drafts", 32 pt further in than outside the folders
 
 ### Requirement: Dropping below the last tab
 A Today tab or pinned tab dropped in the list's empty space below the last Today tab SHALL go where a drop just below that tab would: the end of Today. A folder dropped there SHALL stay where it was.

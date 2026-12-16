@@ -237,15 +237,27 @@ Each Space of an Arc or Dia profile SHALL come over as a Space of the Clair prof
 - **THEN** no second "Space 1" is made, and Arc's pins and tabs join the existing one
 
 ### Requirement: Pinned tabs and folders from an import
-A Space's pinned tabs, folders and pinned splits SHALL come over at the end of its pinned section, in the source's order, each pinned tab with its pinned URL, title and custom name, and folders closed. Arc's pinned URL SHALL be the URL Arc keeps for the pin. Since folders hold no folders (`tab-folders`), a nested folder SHALL become a folder named with its path, such as "Parent Folder / Child Folder", right after its parent's. A folder holding only folders SHALL NOT come over itself.
+A Space's pinned tabs, folders and pinned splits SHALL come over at the end of its pinned section, in the source's order, each pinned tab with its pinned URL, title and custom name, and folders closed. Arc's pinned URL SHALL be the URL Arc keeps for the pin. Folders SHALL keep their nesting, up to the 7 deep folders allow (`tab-folders`). A deeper folder, unless it holds only folders, SHALL come over right after the seventh, named with its path from there, such as "G / H".
 
 #### Scenario: Nested folder
 - **WHEN** Arc's "Space 1" has the folder "Parent Folder" holding a split and the folder "Child Folder" with "RENAMED TAB"
-- **THEN** Clair's "Space 1" shows "Parent Folder" holding the split, then "Parent Folder / Child Folder" holding the pinned tab named "RENAMED TAB"
+- **THEN** Clair's "Space 1" shows "Parent Folder" holding the split, then, in it, the folder "Child Folder" holding the pinned tab named "RENAMED TAB"
 
 #### Scenario: Deeper nesting
 - **WHEN** Dia's group "A" holds only the group "B", which holds "C" with one tab
-- **THEN** Clair shows one folder, "A / B / C", holding the tab
+- **THEN** Clair shows "A" holding "B", "B" holding "C", and "C" holding the tab
+
+#### Scenario: As deep as the source goes
+- **WHEN** Arc's "Space 1" has folders nested seven deep, "A" to "G", each with a tab
+- **THEN** Clair's "Space 1" has "A" to "G" nested the same way, each with its tab
+
+#### Scenario: A deeper folder holding only folders
+- **WHEN** a source's folder "G", the seventh deep, holds only "H", "H" holds only "I", and "I" holds one tab
+- **THEN** "G" comes over, and right after it the folder "G / H / I" holding the tab, without a folder "G / H"
+
+#### Scenario: Deeper than Clair allows
+- **WHEN** a source's folder "G", the seventh deep, holds the folder "H" with one tab
+- **THEN** "G" comes over in the sixth folder, and right after it there the folder "G / H" holding the tab
 
 ### Requirement: Today tabs from an import
 A Space's Today tabs from Arc, Dia or Chrome SHALL come over below the Space's existing Today tabs, in the source's order, without loading their pages until selected. Dia's and Chrome's open tabs of every window SHALL come over, window by window.
@@ -381,11 +393,15 @@ A link rule whose match option and text Clair already has SHALL be skipped, whic
 - **THEN** the second import adds no rule, and its summary counts each as already in Clair
 
 ### Requirement: Importing again
-Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, a split when a split there holds both its URLs, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A bookmarks folder whose name matches one in the same place SHALL merge into it.
+Importing from the same source again SHALL NOT duplicate what came over before. A favorite, pinned tab or Today tab whose URL already shows in the same place, the same favorites, Space section or folder, a split when a split there holds both its URLs, and a bookmark whose URL is already in the same folder SHALL be skipped and counted in the summary as already in Clair. A folder or a bookmarks folder whose name matches one in the same place SHALL merge into it.
 
 #### Scenario: Second import
 - **WHEN** the user imports Arc's profiles twice, so the second import merges into the profiles the first created
 - **THEN** the second import adds nothing that the first brought, and its summary says those items were already in Clair
+
+#### Scenario: Nested folders twice
+- **WHEN** Arc's "Space 1" has "Parent" holding "Child" with one tab, and the user imports it twice
+- **THEN** Clair's "Space 1" has one "Parent" holding one "Child" with one tab
 
 ### Requirement: Import privacy
 Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen Safari file to check it, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and request nothing but Chrome Web Store downloads and the pages a new profile window's selected Today tab or split shows. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
@@ -445,3 +461,10 @@ A kept Today tab SHALL stay kept until it is added to its Space or found already
 #### Scenario: A profile deleted meanwhile
 - **WHEN** kept Today tabs belong to a profile that no longer exists when a browser window opens
 - **THEN** those tabs are dropped, and the other profiles' kept tabs are added
+
+### Requirement: Folders from an import before nesting
+Folders that an earlier version of Clair imported flat, named with their path, such as "Parent / Child", SHALL stay as they are. Importing the same source again SHALL bring their folders over nested, with their tabs, beside them.
+
+#### Scenario: Importing again after the update
+- **WHEN** an earlier version of Clair imported "Child" as the folder "Parent / Child", and the user imports the same Arc data again
+- **THEN** "Parent / Child" stays with its tab, and "Parent" now holds "Child" with that tab too

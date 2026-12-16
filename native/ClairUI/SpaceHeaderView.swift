@@ -482,7 +482,7 @@ final class SpaceHeaderView: ElementView {
   }
 
   private func dragOperation(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    guard acceptsDrops, SidebarDragItem(sender.draggingPasteboard) != nil else {
+    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard), !item.isFolder else {
       isDropTarget = false
       return []
     }
@@ -502,7 +502,7 @@ final class SpaceHeaderView: ElementView {
   /// Pinned last, as Pin Tab pins, whether the section is empty or collapsed.
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     isDropTarget = false
-    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard) else { return false }
+    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard), !item.isFolder else { return false }
     actions?.drop(item, on: .pinned(itemCount))
     return true
   }

@@ -2,6 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import ClairHost
 import Foundation
 
 /// What an import brings over, in the neutral form the engine writes
@@ -159,7 +160,9 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
 
   private static func namingFolders(_ item: ImportItem) -> ImportItem {
     guard case .folder(let name, let children) = item else { return item }
-    return .folder(name: name.isEmpty ? unnamedFolderName : name, children: children.map(namingFolders))
+    // A name of spaces alone is none: the store keeps names trimmed.
+    let isUnnamed = name.allSatisfy(\.isWhitespace)
+    return .folder(name: isUnnamed ? unnamedFolderName : name, children: children.map(namingFolders))
   }
 
   /// The plan as the engine reads it.
@@ -244,8 +247,9 @@ nonisolated struct ImportTab: Codable, Equatable, Sendable {
   }
 }
 
-/// A sidebar item: a tab, a split or a folder. Readers may nest folders and
-/// give splits any number of panes; `ImportShape` reduces both to Clair's.
+/// A sidebar item: a tab, a split or a folder. Readers may nest folders to any
+/// depth and give splits any number of panes; `ImportShape` reduces both to
+/// Clair's.
 nonisolated indirect enum ImportItem: Codable, Equatable, Sendable {
   case tab(ImportTab)
   /// Panes in order; `ratio` is the leading pane's share of the width.
@@ -389,23 +393,21 @@ nonisolated struct ImportSummary: Codable, Equatable, Sendable {
 
 /// The pass every reader's trees go through before they're in a plan (D3),
 /// so they fit what Clair shows: splits hold two panes side by side, pinned
-/// folders hold no folders, and Today tabs and favorites hold no folders at
-/// all.
+/// folders nest `ClairMaxFolderDepth` deep, and Today tabs and favorites hold
+/// no folders at all.
 nonisolated enum ImportShape {
-  /// A Space's pinned section: nested folders become top-level folders named
-  /// with their path ("Parent / Child"), each right after its parent; a
-  /// folder holding only folders doesn't come over itself.
-  static func pinned(_ items: [ImportItem]) -> [ImportItem] {
-    var result: [ImportItem] = []
-    for item in items {
-      switch item {
-      case .folder(let name, let children):
-        result += folder(path: [name], children: children)
-      default:
-        result += tabsAndSplits(item)
+  /// A Space's pinned section, whose folders are `depth` deep: folders keep
+  /// their nesting down to the deepest Clair allows. A deeper one comes right
+  /// after that one, named with its path from there ("G / H"); if it holds
+  /// only folders, it doesn't come over itself (nest-tab-folders D9).
+  static func pinned(_ items: [ImportItem], depth: Int = 1) -> [ImportItem] {
+    items.flatMap { item -> [ImportItem] in
+      guard case .folder(let name, let children) = item else { return tabsAndSplits(item) }
+      guard depth < ClairMaxFolderDepth else {
+        return [.folder(name: name, children: ownItems(children))] + deeper(children, path: [name])
       }
+      return [.folder(name: name, children: pinned(children, depth: depth + 1))]
     }
-    return result
   }
 
   /// Today tabs or favorites: a folder's contents take its place.
@@ -418,22 +420,25 @@ nonisolated enum ImportShape {
     }
   }
 
-  private static func folder(path: [String], children: [ImportItem]) -> [ImportItem] {
-    var own: [ImportItem] = []
-    var nested: [ImportItem] = []
-    for child in children {
-      if case .folder(let name, let grandchildren) = child {
-        nested += folder(path: path + [name], children: grandchildren)
-      } else {
-        own += tabsAndSplits(child)
-      }
+  /// The tabs and splits of a folder that can hold no folders.
+  private static func ownItems(_ children: [ImportItem]) -> [ImportItem] {
+    children.flatMap { child -> [ImportItem] in
+      if case .folder = child { return [] }
+      return tabsAndSplits(child)
     }
-    let onlyFolders = own.isEmpty && children.contains {
-      if case .folder = $0 { return true }
-      return false
+  }
+
+  /// The folders in a folder that can hold none, at any depth, each named
+  /// with its path after `path`.
+  private static func deeper(_ children: [ImportItem], path: [String]) -> [ImportItem] {
+    children.flatMap { child -> [ImportItem] in
+      guard case .folder(let name, let grandchildren) = child else { return [] }
+      let path = path + [name]
+      let own = ownItems(grandchildren)
+      let nested = deeper(grandchildren, path: path)
+      let holdsOnlyFolders = own.isEmpty && !nested.isEmpty
+      return (holdsOnlyFolders ? [] : [.folder(name: path.joined(separator: " / "), children: own)]) + nested
     }
-    let this: [ImportItem] = onlyFolders ? [] : [.folder(name: path.joined(separator: " / "), children: own)]
-    return this + nested
   }
 
   /// A tab as it is; a split of two as a split, its ratio kept in (0, 1); a

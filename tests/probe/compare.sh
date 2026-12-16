@@ -35,8 +35,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 out="$work/compare"
 # The captures' format. A mode's captures record it once finished, and
 # --keep-base reuses only those in this one: before 2, the trees held frames
-# and where a capture was taken (adopt-idiomatic-appkit-window D12).
-capture_format=2
+# and where a capture was taken (adopt-idiomatic-appkit-window D12); before 3,
+# there were none of the states with nested folders.
+capture_format=3
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -129,6 +130,8 @@ pin-away          LDN with_pin 1 away_from_pin rest
 pin-away-hover    LDN with_pin 1 away_from_pin hover clair.backToPinnedURL
 folder-open-tab   LD  with_pin 2 folder_closed
 folder-tab-hover  LD  with_pin 2 folder_closed_hover
+nested-folders    LDN relaunched --nested-folders rest
+nested-folders-closed LD relaunched --nested-folders with_pin 3 folder_closed
 split-shown       LDN with_split rest
 split-hover       LD  with_split hover clair.splitChip.1 2
 split-press       LD  with_split press_row clair.splitChip.0 2

@@ -93,6 +93,16 @@ std::string FolderIDOf(ClairFolderID folderID) {
   return base::SysNSStringToUTF8(folderID ?: @"");
 }
 
+// A Space's pinned section, or a folder in it. The store refuses a folder of
+// another Space (add-tab-folders D2).
+clair::PinContainer PinContainerOf(ClairSpaceID spaceID,
+                                   ClairFolderID folderID) {
+  const std::string space = base::SysNSStringToUTF8(spaceID ?: @"");
+  const std::string folder = FolderIDOf(folderID);
+  return folder.empty() ? clair::PinContainer::OfSpace(space)
+                        : clair::PinContainer::OfFolder(space, folder);
+}
+
 size_t PinIndexOf(NSInteger index) {
   return index < 0 ? 0 : static_cast<size_t>(index);
 }
@@ -320,12 +330,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
          folder:(ClairFolderID)folderID
         atIndex:(NSInteger)index {
   CHECK([NSThread isMainThread]);
-  const std::string space = base::SysNSStringToUTF8(spaceID ?: @"");
-  const std::string folder = FolderIDOf(folderID);
-  // add-tab-folders D2: the store refuses a folder of another Space.
-  clair::MovePin(PinIDOf(pinID),
-                 folder.empty() ? clair::PinContainer::OfSpace(space)
-                                : clair::PinContainer::OfFolder(space, folder),
+  clair::MovePin(PinIDOf(pinID), PinContainerOf(spaceID, folderID),
                  PinIndexOf(index));
 }
 
@@ -402,14 +407,16 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   clair::ClearToday(base::SysNSStringToUTF8(spaceID ?: @""));
 }
 
-// --- Folders (add-tab-folders design D1 to D3, D6 to D8, D11) ---
+// --- Folders (add-tab-folders design D1 to D3, D6 to D8, D11;
+// nest-tab-folders design D3) ---
 
 - (ClairFolderID)createFolderNamed:(NSString*)name
                            inSpace:(ClairSpaceID)spaceID
+                            folder:(ClairFolderID)folderID
                            atIndex:(NSInteger)index {
   CHECK([NSThread isMainThread]);
   const std::string id = clair::ClairPinStore::Get()->CreateFolder(
-      base::SysNSStringToUTF8(spaceID ?: @""), PinIndexOf(index),
+      PinContainerOf(spaceID, folderID), PinIndexOf(index),
       base::SysNSStringToUTF8(name ?: @""));
   return id.empty() ? nil : base::SysUTF8ToNSString(id);
 }
@@ -422,16 +429,16 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
 
 - (void)setFolder:(ClairFolderID)folderID open:(BOOL)open {
   CHECK([NSThread isMainThread]);
-  clair::ClairPinStore::Get()->SetOpen(FolderIDOf(folderID), open);
+  clair::SetFolderOpen(FolderIDOf(folderID), open);
 }
 
 - (void)moveFolder:(ClairFolderID)folderID
            toSpace:(ClairSpaceID)spaceID
+            folder:(ClairFolderID)outerFolderID
            atIndex:(NSInteger)index {
   CHECK([NSThread isMainThread]);
   clair::MoveFolder(FolderIDOf(folderID),
-                    base::SysNSStringToUTF8(spaceID ?: @""),
-                    PinIndexOf(index));
+                    PinContainerOf(spaceID, outerFolderID), PinIndexOf(index));
 }
 
 - (void)duplicateFolder:(ClairFolderID)folderID {

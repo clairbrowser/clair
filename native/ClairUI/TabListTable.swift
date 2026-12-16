@@ -232,7 +232,7 @@ struct TabListTable {
       table.enumerateAvailableRowViews { rowView, index in
         guard self.ids.indices.contains(index), let cell = rowView.view(atColumn: 0) as? TabListCell else { return }
         if type(of: cell) == new.rows[index].content.cellType {
-          self.show(index, in: cell)
+          self.show(index, in: cell, slide: change.style.slideDuration)
         } else {
           replaced.insert(index)
         }
@@ -252,9 +252,11 @@ struct TabListTable {
       reportOverflow()
     }
 
-    private func show(_ index: Int, in cell: TabListCell) {
+    /// Shows row `index` in `cell`, its indent following a slide that lasts
+    /// `slide`.
+    private func show(_ index: Int, in cell: TabListCell, slide: TimeInterval? = nil) {
       let row = parent.rows[index]
-      cell.show(row.content, id: ids[index], indent: row.indent)
+      cell.show(row.content, id: ids[index], indent: row.indent, slide: slide)
       cell.isPressed = ids[index] == shrunkID
       showSplit(in: cell, id: ids[index])
     }
@@ -279,9 +281,9 @@ struct TabListTable {
 
     private func apply(_ change: TabListChange, in table: NSTableView) {
       switch change.style {
-      case .slide(let opening):
+      case .slide:
         NSAnimationContext.runAnimationGroup { context in
-          context.duration = opening ? TabListChange.openingDuration : TabListChange.closingDuration
+          context.duration = change.style.slideDuration ?? 0
           context.timingFunction = CAMediaTimingFunction(name: .easeOut)
           context.allowsImplicitAnimation = true
           table.beginUpdates()
@@ -423,7 +425,7 @@ struct TabListTable {
         return []
       }
       isDropTargeted = true
-      show(drop.place, target: drop.target, in: table)
+      show(drop.place, in: table)
       // A move, which every sidebar drag allows, draws no badge.
       return info.draggingSourceOperationMask.contains(.move) ? .move : .generic
     }
@@ -466,7 +468,7 @@ struct TabListTable {
     }
 
     /// The line, the band or the split's preview for `place`.
-    private func show(_ place: TabListDropPlace, target: SidebarDropTarget, in tableView: NSTableView) {
+    private func show(_ place: TabListDropPlace, in tableView: NSTableView) {
       switch place {
       case .gap(let gap):
         tableView.setDropRow(gap, dropOperation: .above)
@@ -475,9 +477,9 @@ struct TabListTable {
         let y =
           gap < ids.count
           ? tableView.rect(ofRow: gap).minY : (ids.isEmpty ? 0 : tableView.rect(ofRow: ids.count - 1).maxY)
-        var isInFolder = false
-        if case .folder = target { isInFolder = true }
-        line.show(at: y, inFolder: isInFolder, in: tableView)
+        let indent =
+          TabListDropPlace.lineRow(at: gap, in: parent.rows.map(\.dropRow)).map { parent.rows[$0].indent } ?? 0
+        line.show(at: y, indent: indent, in: tableView)
       case .intoFolder(let row):
         tableView.setDropRow(row, dropOperation: .on)
         line.hide()
@@ -488,6 +490,8 @@ struct TabListTable {
         line.hide()
         setBand(nil)
         split = Split(id: ids[row], side: side)
+      case .nowhere:
+        clearFeedback()
       }
     }
 
@@ -829,8 +833,8 @@ final class TabListTableView: NSTableView {
   }
 }
 
-/// A row: no selection, and the accent band while a drop on a closed
-/// folder's row would land in it (D7).
+/// A row: no selection, and the accent band while a drop on a folder's row
+/// would land in it (D7).
 final class TabListRowView: NSTableRowView {
   var showsBand = false {
     didSet { if showsBand != oldValue { needsDisplay = true } }
@@ -850,8 +854,8 @@ final class TabListRowView: NSTableRowView {
 
 /// Where a drop between rows lands (D6): Arc's line, which is AppKit's, 2 pt
 /// in the accent color with a hollow ring about 7 pt across at its leading
-/// end, from 23 pt to 11 pt before the trailing edge, and 16 pt further in
-/// when the place is in a folder. It joins the table the first time it
+/// end, from 23 pt to 11 pt before the trailing edge, and as much further in as
+/// the rows of the folder the place is in. It joins the table the first time it
 /// shows, placed by constraints whose constants follow the place, and stays
 /// there, hidden while no drop is between rows. Its layer is above the row
 /// views, which the table adds and takes away under it as the list scrolls.
@@ -871,9 +875,9 @@ final class TabListInsertionLine: NSView {
   /// Whether it shows.
   var isShown: Bool { superview != nil && !isHidden }
 
-  /// Shows the line at `y` in `table`, in a folder or not.
-  func show(at y: CGFloat, inFolder: Bool, in table: NSView) {
-    let leading = Self.leading + (inFolder ? Metrics.Folder.indent : 0) - Self.thickness / 2
+  /// Shows the line at `y` in `table`, `indent` further in.
+  func show(at y: CGFloat, indent: CGFloat, in table: NSView) {
+    let leading = Self.leading + indent - Self.thickness / 2
     let top = max(0, y - (Self.ring + Self.thickness) / 2)
     if superview !== table {
       removeFromSuperview()

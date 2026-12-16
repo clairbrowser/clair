@@ -67,7 +67,8 @@
       "id": "0EAACB2C-BA99-4183-9CC7-8D999D96D3F9",
       "parentID": "51C9BFC2-6FB4-48F4-947F-8DDB4819FF1D",
       "childrenIds": [
-       "6882C596-6E90-46A5-ABE8-1F48720A5CDF"
+       "6882C596-6E90-46A5-ABE8-1F48720A5CDF",
+       "5E0A7F33-1C2B-4D8E-9A60-7B3C5D2E1F03"
       ],
       "title": "Child Folder",
       "data": {
@@ -507,6 +508,79 @@
       "data": {
        "easel": {
         "easelID": "x"
+       }
+      }
+     },
+     "5E0A7F33-1C2B-4D8E-9A60-7B3C5D2E1F03",
+     {
+      "id": "5E0A7F33-1C2B-4D8E-9A60-7B3C5D2E1F03",
+      "parentID": "0EAACB2C-BA99-4183-9CC7-8D999D96D3F9",
+      "childrenIds": [
+       "5E0A7F34-1C2B-4D8E-9A60-7B3C5D2E1F04"
+      ],
+      "title": "Level 3",
+      "data": {
+       "list": {}
+      }
+     },
+     "5E0A7F34-1C2B-4D8E-9A60-7B3C5D2E1F04",
+     {
+      "id": "5E0A7F34-1C2B-4D8E-9A60-7B3C5D2E1F04",
+      "parentID": "5E0A7F33-1C2B-4D8E-9A60-7B3C5D2E1F03",
+      "childrenIds": [
+       "5E0A7F35-1C2B-4D8E-9A60-7B3C5D2E1F05"
+      ],
+      "title": "Level 4",
+      "data": {
+       "list": {}
+      }
+     },
+     "5E0A7F35-1C2B-4D8E-9A60-7B3C5D2E1F05",
+     {
+      "id": "5E0A7F35-1C2B-4D8E-9A60-7B3C5D2E1F05",
+      "parentID": "5E0A7F34-1C2B-4D8E-9A60-7B3C5D2E1F04",
+      "childrenIds": [
+       "5E0A7F36-1C2B-4D8E-9A60-7B3C5D2E1F06"
+      ],
+      "title": "Level 5",
+      "data": {
+       "list": {}
+      }
+     },
+     "5E0A7F36-1C2B-4D8E-9A60-7B3C5D2E1F06",
+     {
+      "id": "5E0A7F36-1C2B-4D8E-9A60-7B3C5D2E1F06",
+      "parentID": "5E0A7F35-1C2B-4D8E-9A60-7B3C5D2E1F05",
+      "childrenIds": [
+       "5E0A7F37-1C2B-4D8E-9A60-7B3C5D2E1F07"
+      ],
+      "title": "Level 6",
+      "data": {
+       "list": {}
+      }
+     },
+     "5E0A7F37-1C2B-4D8E-9A60-7B3C5D2E1F07",
+     {
+      "id": "5E0A7F37-1C2B-4D8E-9A60-7B3C5D2E1F07",
+      "parentID": "5E0A7F36-1C2B-4D8E-9A60-7B3C5D2E1F06",
+      "childrenIds": [
+       "5E0A7F38-1C2B-4D8E-9A60-7B3C5D2E1F08"
+      ],
+      "title": "Level 7",
+      "data": {
+       "list": {}
+      }
+     },
+     "5E0A7F38-1C2B-4D8E-9A60-7B3C5D2E1F08",
+     {
+      "id": "5E0A7F38-1C2B-4D8E-9A60-7B3C5D2E1F08",
+      "parentID": "5E0A7F37-1C2B-4D8E-9A60-7B3C5D2E1F07",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://example.org/deep",
+        "savedTitle": "Deep Page"
        }
       }
      }

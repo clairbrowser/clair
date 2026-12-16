@@ -34,6 +34,8 @@ class TabListTitleCell: TabListCell {
   /// Where the row's leading view starts: further in while the recording dot
   /// shows before it.
   private(set) var leadingStart: NSLayoutConstraint!
+  /// Keeps the leading view off the button's glyph while the button shows.
+  private var leadingBeforeButton: NSLayoutConstraint!
   /// The recording dot, made the first time the row needs it: most rows
   /// never show it.
   private(set) var recordingDot: RecordingDotView?
@@ -42,6 +44,37 @@ class TabListTitleCell: TabListCell {
   private var badgeEnds: (beforeButton: NSLayoutConstraint, atEdge: NSLayoutConstraint)?
   /// The badge at the trailing end, if the row has one by now.
   private(set) var badge: NSView?
+
+  /// How long the speaker takes to come or go, the title making room.
+  static let speakerDuration: TimeInterval = 0.25
+  /// The room from the icon to the title, with the speaker between them and
+  /// without: the speaker keeps the same visible gap from the icon and from
+  /// the title as the title has from the icon without it.
+  static let roomWithSpeaker = Metrics.Row.speakerLeading + Metrics.Row.closeSize + Metrics.Row.speakerTrailing
+  static let roomWithoutSpeaker = Metrics.Row.titleGap
+  /// The row's leading view, its icon.
+  private var leadingView: NSView?
+  /// The speaker, made the first time a row needs it: most rows don't.
+  private(set) var speakerView: SpeakerButtonView?
+  private var speakerStart: NSLayoutConstraint?
+  private(set) var showsSpeaker = false
+  /// Whether the speaker is gone, not fading out.
+  private var speakerIsGone = true
+  /// Counts the speaker's changes, so an animation that ends after another
+  /// change leaves it alone.
+  private var speakerChange = 0
+  /// Whether animations are left out, as under Reduce Motion; tests say.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  /// What stands between the icon and the speaker or the title, such as a
+  /// pinned tab's "/", takes this room; nil for the usual gaps. Set before
+  /// `showSpeaker`.
+  var iconGap: CGFloat? {
+    didSet { if iconGap != oldValue { iconGapChanged = true } }
+  }
+  private var iconGapChanged = false
+
+  /// The room between the icon and the title now.
+  var speakerRoom: CGFloat { titleStart.constant }
 
   /// What the title ends before.
   private enum Trailing { case badge, button, edge }
@@ -59,12 +92,16 @@ class TabListTitleCell: TabListCell {
       equalTo: button.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
     titleEnds[.edge] = column.trailingAnchor.constraint(
       equalTo: pill.trailingAnchor, constant: -(Metrics.Row.horizontalPadding + Metrics.Row.titleGap))
+    // A pill with no room for the title has none, and its icon keeps its
+    // place (nest-tab-folders D5).
+    titleEnds.values.forEach { $0.priority = .defaultHigh }
     NSLayoutConstraint.activate([
       column.topAnchor.constraint(equalTo: pill.topAnchor), column.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
       block.centerYAnchor.constraint(equalTo: column.centerYAnchor),
       titleLabel.topAnchor.constraint(equalTo: block.topAnchor), titleToBottom,
       titleLabel.leadingAnchor.constraint(equalTo: column.leadingAnchor),
       titleLabel.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+      column.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
       button.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.Row.closeTrailing),
       button.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
@@ -76,12 +113,28 @@ class TabListTitleCell: TabListCell {
   static let lineGap: CGFloat = 1
 
   /// Places the row's leading view, its icon, `inset` from the pill's
-  /// leading edge, in its middle, and the title `gap` after it.
+  /// leading edge, in its middle, and the title `gap` after it. In a pill
+  /// too narrow for it and what's at the trailing end, the icon moves towards
+  /// the leading edge, past the pill's if need be, whole (nest-tab-folders
+  /// D5).
   final func placeLeading(_ view: NSView, inset: CGFloat = Metrics.Row.horizontalPadding, gap: CGFloat) {
     box.addSubview(constrained: view, positioned: .below, relativeTo: column)
     titleStart = column.leadingAnchor.constraint(equalTo: view.trailingAnchor, constant: gap)
     leadingStart = view.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: inset)
-    NSLayoutConstraint.activate([leadingStart, view.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titleStart])
+    leadingStart.priority = .init(NSLayoutConstraint.Priority.control.rawValue - 1)
+    leadingBeforeButton = view.trailingAnchor.constraint(
+      lessThanOrEqualTo: button.leadingAnchor, constant: Metrics.Row.iconOverButton)
+    leadingBeforeButton.priority = .control
+    let leadingEnd = view.trailingAnchor.constraint(
+      lessThanOrEqualTo: pill.trailingAnchor, constant: -Metrics.Row.iconTrailing)
+    leadingEnd.priority = .control
+    NSLayoutConstraint.activate([
+      leadingStart, leadingEnd, view.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titleStart,
+    ])
+    leadingView = view
+    // Its part of the button's place is the icon's, which selects the row.
+    button.coveredBy = view
+    box.onLaidOut = { [weak self] in self?.button.updateCovered() }
   }
 
   /// Shows the recording dot where the leading view starts, and the leading
@@ -96,17 +149,121 @@ class TabListTitleCell: TabListCell {
     if leadingStart.constant != start { leadingStart.constant = start }
   }
 
-  /// The dot, where the leading view starts without it, in the pill's middle.
+  /// The dot, before the leading view, where that starts without it, in the
+  /// pill's middle.
   private func makeRecordingDot() -> RecordingDotView {
     let dot = RecordingDotView()
     dot.isHidden = true
     box.addSubview(constrained: dot, positioned: .below, relativeTo: column)
     NSLayoutConstraint.activate([
-      dot.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: Metrics.Row.horizontalPadding),
+      dot.trailingAnchor.constraint(
+        equalTo: leadingView?.leadingAnchor ?? pill.leadingAnchor, constant: -Metrics.Row.recordingDotGap),
       dot.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
     recordingDot = dot
     return dot
+  }
+
+  /// The speaker, in the room after the icon.
+  private var speaker: SpeakerButtonView {
+    if let speakerView { return speakerView }
+    let speaker = SpeakerButtonView()
+    speaker.isHidden = true
+    box.addSubview(constrained: speaker, positioned: .above, relativeTo: column)
+    let start = speaker.leadingAnchor.constraint(
+      equalTo: leadingView?.trailingAnchor ?? pill.leadingAnchor, constant: iconGap ?? Metrics.Row.speakerLeading)
+    NSLayoutConstraint.activate([start, speaker.centerYAnchor.constraint(equalTo: pill.centerYAnchor)])
+    speakerStart = start
+    speakerView = speaker
+    return speaker
+  }
+
+  /// Shows `tab`'s speaker between the icon and the title while the tab
+  /// plays sound or is muted, as in Arc, with what a click on it does; or
+  /// hides it. `animated` is false for a cell given another row's content.
+  final func showSpeaker(of tab: (any ClairTab)?, animated: Bool, onClick: @escaping (any ClairTab) -> Void) {
+    let shows = tab.map { $0.isAudible || $0.isMuted } ?? false
+    if shows || speakerView != nil {
+      // With another gap, all that follows the icon takes its place at once.
+      setShowsSpeaker(shows, animated: animated && !iconGapChanged && !reducesMotion())
+      iconGapChanged = false
+      let start = iconGap ?? Metrics.Row.speakerLeading
+      if speakerStart?.constant != start { speakerStart?.constant = start }
+      if let tab {
+        speaker.setMuted(tab.isMuted, animated: animated)
+        speaker.onClick = { onClick(tab) }
+      }
+    } else if titleStart.constant != room(withSpeaker: false) {
+      titleStart.constant = room(withSpeaker: false)
+    }
+  }
+
+  private func room(withSpeaker shows: Bool) -> CGFloat {
+    shows
+      ? (iconGap ?? Metrics.Row.speakerLeading) + Metrics.Row.closeSize + Metrics.Row.speakerTrailing
+      : iconGap ?? Self.roomWithoutSpeaker
+  }
+
+  /// Shows or hides the speaker, the title sliding to make room or take it
+  /// back while the speaker fades, in an animation group (D10).
+  /// Without animation it ends one under way too, as for a reused cell.
+  private func setShowsSpeaker(_ shows: Bool, animated: Bool) {
+    guard shows != showsSpeaker || !animated else { return }
+    showsSpeaker = shows
+    speakerChange += 1
+    let change = speakerChange
+    let room = room(withSpeaker: shows)
+    // Going, it acts no more at once: no click, no VoiceOver, no keyboard.
+    speaker.isActive = shows
+    guard animated else {
+      titleStart.constant = room
+      speaker.alphaValue = 1
+      speakerIsGone = !shows
+      hideWithoutRoom()
+      return
+    }
+    // What else the tab changed, as the recording dot, takes its place at
+    // once, outside the animation.
+    box.layoutSubtreeIfNeeded()
+    if shows && speakerIsGone {
+      speaker.alphaValue = 0
+      speakerIsGone = false
+      hideWithoutRoom()
+    }
+    WindowMotion.run({ [self] context in
+      context.duration = Self.speakerDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.allowsImplicitAnimation = true
+      titleStart.animator().constant = room
+      speaker.animator().alphaValue = shows ? 1 : 0
+      box.layoutSubtreeIfNeeded()
+    }) { [weak self] in
+      guard let self, self.speakerChange == change, !self.showsSpeaker else { return }
+      self.speakerIsGone = true
+      self.hideWithoutRoom()
+      self.speaker.alphaValue = 1
+    }
+  }
+
+  /// Hides the speaker and the badge in a pill with no room for them beside
+  /// the icon and the button, as deep in folders in a narrow sidebar
+  /// (nest-tab-folders D5).
+  private func hideWithoutRoom() {
+    // A box not laid out yet has no width.
+    let width = box.bounds.width
+    guard width > 0 || speakerView != nil else { return }
+    let iconEnd = leadingStart.constant + Metrics.Row.iconSize
+    let room = width - (button.isHidden ? 0 : Metrics.Row.closeTrailing + Metrics.Row.closeSize)
+    if let speakerView {
+      let end = iconEnd + (speakerStart?.constant ?? 0) + Metrics.Row.closeSize
+      speakerView.setHidden(speakerIsGone || width > 0 && end > room)
+    }
+    // Clear rather than hidden, which says whether the tab has a Peek.
+    if let badge, !badge.isHidden {
+      let after = button.isHidden ? Metrics.PeekBadge.trailing : Metrics.Row.titleGap
+      let alpha: CGFloat = iconEnd + Metrics.PeekBadge.size + after > room ? 0 : 1
+      if badge.alphaValue != alpha { badge.alphaValue = alpha }
+    }
   }
 
   /// Puts `badge` between the title and the button, 8 points before the
@@ -118,8 +275,10 @@ class TabListTitleCell: TabListCell {
       atEdge: badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.PeekBadge.trailing)
     )
     badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor).isActive = true
-    titleEnds[.badge] = column.trailingAnchor.constraint(
+    let titleEnd = column.trailingAnchor.constraint(
       equalTo: badge.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
+    titleEnd.priority = .defaultHigh
+    titleEnds[.badge] = titleEnd
     badgeEnds = ends
     self.badge = badge
     updateTrailing()
@@ -143,6 +302,10 @@ class TabListTitleCell: TabListCell {
       if !on.isActive { on.isActive = true }
     }
     if titleEnds[titleEnd]?.isActive == false { titleEnds[titleEnd]?.isActive = true }
+    if let leadingBeforeButton, leadingBeforeButton.isActive != showsButton {
+      leadingBeforeButton.isActive = showsButton
+    }
+    hideWithoutRoom()
   }
 
   /// Puts `line` under the title, as wide as the column; while it shows,
@@ -207,6 +370,13 @@ class TabListTitleCell: TabListCell {
     updateTrailing()
   }
 
+  /// The speaker and the badge show where the row has room for them, which
+  /// its width and the button say.
+  override func layout() {
+    super.layout()
+    hideWithoutRoom()
+  }
+
   /// How far a point of the cell is from the title's start.
   final func titleOffset(of point: NSPoint) -> CGFloat {
     // The title's text, which starts inside the label's frame.
@@ -226,6 +396,19 @@ struct TooltipKey: Equatable {
 /// Arc.
 final class RowButton: IconButton {
   static let glyphSize: CGFloat = 12
+  /// The row's icon, beside the button: where the two overlap, in a pill with
+  /// no room for both, a press is the icon's (nest-tab-folders D5).
+  weak var coveredBy: NSView?
+
+  /// Leaves the part the icon covers to it, once the row is laid out.
+  func updateCovered() {
+    hover.coveredLeading = isHidden ? 0 : max(0, (coveredBy?.frame.maxX ?? 0) - frame.minX)
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    if hover.coveredLeading > 0, point.x < frame.minX + hover.coveredLeading { return nil }
+    return super.hitTest(point)
+  }
 
   init() {
     super.init(
@@ -283,31 +466,12 @@ final class TabCell: TabListTitleCell {
     }
   }
 
-  /// How long the speaker takes to come or go, the title making room.
-  static let speakerDuration: TimeInterval = 0.25
-  /// The room from the favicon to the title, with the speaker between them
-  /// and without: the speaker keeps the same visible gap from the favicon
-  /// and from the title as the title has from the favicon without it.
-  static let roomWithSpeaker = Metrics.Row.speakerLeading + Metrics.Row.closeSize + Metrics.Row.speakerTrailing
-  static let roomWithoutSpeaker = Metrics.Row.titleGap
-
   private var content: Content?
   /// What the row's tooltip was last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
-  /// The speaker and the Peek's badge, made the first time a row needs
-  /// them: most rows show neither.
-  private var speakerView: SpeakerButtonView?
+  /// The Peek's badge, made the first time a row needs it: most rows don't.
   private var peekBadgeView: PeekBadgeView?
-  private(set) var showsSpeaker = false
-  /// Counts the speaker's changes, so an animation that ends after another
-  /// change leaves it alone.
-  private var speakerChange = 0
-  /// Whether animations are left out, as under Reduce Motion; tests say.
-  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-
-  /// The room between the favicon and the title now.
-  var speakerRoom: CGFloat { titleStart.constant }
 
   required init(frame: NSRect) {
     super.init(frame: frame)
@@ -325,20 +489,6 @@ final class TabCell: TabListTitleCell {
       "xmark",
       help: String(localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
       shortcut: ["⌘", "W"], identifier: "clair.tabClose")
-  }
-
-  /// The speaker, in the room after the favicon.
-  private var speaker: SpeakerButtonView {
-    if let speakerView { return speakerView }
-    let speaker = SpeakerButtonView()
-    speaker.isHidden = true
-    box.addSubview(constrained: speaker, positioned: .above, relativeTo: column)
-    NSLayoutConstraint.activate([
-      speaker.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.Row.speakerLeading),
-      speaker.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-    ])
-    speakerView = speaker
-    return speaker
   }
 
   /// The Peek's badge, at the trailing end.
@@ -377,12 +527,8 @@ final class TabCell: TabListTitleCell {
     // The speaker comes and goes with the sound, the title making room.
     // Animated only for the same row in a window that shows: a cell given
     // another row's content shows it as it is.
-    let animates = isSameRow && window?.isVisible == true
-    let showsSpeaker = tab.isAudible || tab.isMuted
-    if showsSpeaker || speakerView != nil {
-      setShowsSpeaker(showsSpeaker, animated: animates && !reducesMotion())
-      speaker.setMuted(tab.isMuted, animated: animates)
-      speaker.onClick = { [weak actions] in actions?.setMuted(!tab.isMuted, tab: tabID) }
+    showSpeaker(of: tab, animated: isSameRow && window?.isVisible == true) { [weak actions] tab in
+      actions?.setMuted(!tab.isMuted, tab: tabID)
     }
     if content.peek != nil || peekBadgeView != nil {
       peekBadge.setHidden(content.peek == nil)
@@ -435,44 +581,6 @@ final class TabCell: TabListTitleCell {
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!box.isHovered || content.rename?.selectsAll == true)
-  }
-
-  /// Shows or hides the speaker, the title sliding to make room or take it
-  /// back while the speaker fades, in an animation group (D10).
-  /// Without animation it ends one under way too, as for a reused cell.
-  private func setShowsSpeaker(_ shows: Bool, animated: Bool) {
-    guard shows != showsSpeaker || !animated else { return }
-    showsSpeaker = shows
-    speakerChange += 1
-    let change = speakerChange
-    let room = shows ? Self.roomWithSpeaker : Self.roomWithoutSpeaker
-    // Going, it acts no more at once: no click, no VoiceOver, no keyboard.
-    speaker.isActive = shows
-    guard animated else {
-      titleStart.constant = room
-      speaker.alphaValue = 1
-      speaker.isHidden = !shows
-      return
-    }
-    // What else the tab changed, as the recording dot, takes its place at
-    // once, outside the animation.
-    box.layoutSubtreeIfNeeded()
-    if shows && speaker.isHidden {
-      speaker.alphaValue = 0
-      speaker.isHidden = false
-    }
-    WindowMotion.run({ [self] context in
-      context.duration = Self.speakerDuration
-      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-      context.allowsImplicitAnimation = true
-      titleStart.animator().constant = room
-      speaker.animator().alphaValue = shows ? 1 : 0
-      box.layoutSubtreeIfNeeded()
-    }) { [weak self] in
-      guard let self, self.speakerChange == change, !self.showsSpeaker else { return }
-      self.speaker.isHidden = true
-      self.speaker.alphaValue = 1
-    }
   }
 
   // MARK: Clicks
@@ -612,7 +720,8 @@ final class PeekBadgeView: ElementView {
 
 // MARK: A pinned tab
 
-/// A pinned tab's row: its icon and title, "/" and the current title while
+/// A pinned tab's row: its icon and title, the speaker between them while it
+/// plays or is muted, "/" and the current title while
 /// navigated away, with its icon turning into Back to Pinned URL under the
 /// pointer, and − or × by selection.
 final class PinCell: TabListTitleCell {
@@ -668,7 +777,7 @@ final class PinCell: TabListTitleCell {
     box.addSubview(constrained: backFill, positioned: .below, relativeTo: icon)
     box.addSubview(constrained: slash)
     backLabelEnd = addLine(backLabel)
-    box.addSubview(constrained: backButton)
+    box.addSubview(constrained: backButton, positioned: .below, relativeTo: button)
     let size = Metrics.PinnedRow.backButtonSize
     backLeading = backButton.leadingAnchor.constraint(
       equalTo: icon.leadingAnchor, constant: -Metrics.PinnedRow.backButtonLeading)
@@ -689,7 +798,7 @@ final class PinCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.pinRow")
     box.elementOrder = { [unowned self] in
-      [recordingDot, icon, slash, field, titleLabel, backLabel, backButton, peekBadge, button]
+      [recordingDot, icon, slash, speakerView, field, titleLabel, backLabel, backButton, peekBadge, button]
     }
     peekBadge.isHidden = true
     slash.isHidden = true
@@ -722,9 +831,11 @@ final class PinCell: TabListTitleCell {
     }
     let navigated = PinsLogic.isNavigatedAway(pin)
     backButton.setHidden(!navigated)
-    // The title after the "/", or the gap from the icon.
-    let afterIcon = navigated ? Metrics.PinnedRow.slashWidth : Metrics.Row.titleGap
-    if titleStart.constant != afterIcon { titleStart.constant = afterIcon }
+    // The title, or the speaker, after the "/", or the gap from the icon.
+    iconGap = navigated ? Metrics.PinnedRow.slashWidth : nil
+    showSpeaker(of: content.tab, animated: isSameRow && window?.isVisible == true) { [weak actions] tab in
+      actions?.setMuted(!tab.isMuted, pin: pinID)
+    }
     backButton.onClick = { [weak actions] in actions?.returnToPinnedURL(pinID) }
     peekBadge.setHidden(content.peek == nil)
     updateTrailing()

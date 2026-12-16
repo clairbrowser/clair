@@ -1254,7 +1254,7 @@ class ClairImport {
       if (id.empty()) {
         continue;
       }
-      WritePinned(id, space.pinned);
+      WritePinned(PinContainer::OfSpace(id), space.pinned);
     }
     WriteFavorites(planned.favorites);
     WriteToday();
@@ -1377,16 +1377,15 @@ class ClairImport {
     }
   }
 
-  // D8 step 3: pins, folders and pinned splits at the end of the Space's
-  // pinned section, folders closed; a folder named like one of the Space's
-  // receives its pins.
-  void WritePinned(const std::string& space,
+  // D8 step 3: pins, folders and pinned splits at the end of `container`, a
+  // Space's pinned section or a folder in it, folders closed; a folder named
+  // like one of the container's receives its items (nest-tab-folders D9).
+  void WritePinned(const PinContainer& container,
                    const std::vector<PlanItem>& items) {
     ClairPinStore* store = ClairPinStore::Get();
-    const PinContainer section = PinContainer::OfSpace(space);
     std::vector<PlanItem> loose;
     auto flush_loose = [&] {
-      WritePins(section, loose, &Counts::pinned_tabs);
+      WritePins(container, loose, &Counts::pinned_tabs);
       loose.clear();
     };
     for (const PlanItem& item : items) {
@@ -1395,23 +1394,29 @@ class ClairImport {
         continue;
       }
       flush_loose();
+      // As the store keeps it, so a second import finds it, and never empty,
+      // which the store refuses.
+      std::string name = ClairPinStore::CleanFolderName(item.name);
+      if (name.empty()) {
+        name = "Folder";
+      }
       std::string folder;
-      for (const Folder* existing : store->FoldersIn(space)) {
-        if (existing->name == item.name) {
+      for (const Folder* existing : store->FoldersIn(container)) {
+        if (existing->name == name) {
           folder = existing->id;
           break;
         }
       }
       if (folder.empty()) {
-        folder = store->CreateFolder(space, store->ChildrenOf(section).size(),
-                                     item.name.empty() ? "Folder" : item.name);
+        folder = store->CreateFolder(
+            container, store->ChildrenOf(container).size(), name);
         if (folder.empty()) {
           continue;
         }
         store->SetOpen(folder, false);
       }
-      WritePins(PinContainer::OfFolder(space, folder), item.children,
-                &Counts::pinned_tabs);
+      WritePinned(PinContainer::OfFolder(container.space, folder),
+                  item.children);
     }
     flush_loose();
   }

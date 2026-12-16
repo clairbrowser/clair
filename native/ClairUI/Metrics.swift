@@ -20,6 +20,11 @@ enum Metrics {
     static let faviconSize: CGFloat = 16
     static let closeSize = IconButton.tab
     static let closeTrailing: CGFloat = 5
+    /// How far a row's icon reaches over its button's leading end, where the
+    /// glyph isn't, in a pill with no room for both (nest-tab-folders D5).
+    static let iconOverButton: CGFloat = 9
+    /// The least room from the icon to the pill's trailing end.
+    static let iconTrailing: CGFloat = 2
     static let speakerLeading: CGFloat = 4.5
     static let speakerTrailing: CGFloat = 5.5
     static let titleGap: CGFloat = 8
