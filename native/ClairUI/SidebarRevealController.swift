@@ -14,15 +14,18 @@ import AppKit
 /// gets its events.
 final class SidebarRevealController: NSResponder {
   /// How long the pointer stays in the leading inset before the sidebar
-  /// reveals, from when it arrives, whether it moves there or not: Arc
-  /// reveals 100–117 ms after the pointer arrives. Waiting for it to stop
+  /// reveals, from when it arrives, whether it moves there or not. The
+  /// sidebar's first frame shows about 90 ms after this wait, so it's half
+  /// shown about 160 ms after the pointer arrives, as Arc's is
+  /// (`tests/probe/tools/reveal.swift` times both). Waiting for the pointer to stop
   /// instead put the reveal off for as long as the hand kept pushing against
   /// the screen's edge, which sends moves that go nowhere.
-  static let revealDelay: Duration = .milliseconds(100)
+  static let revealDelay: Duration = .milliseconds(60)
   /// How long the pointer rests beside the window before the sidebar
-  /// reveals, 80 ms without a move, so a pointer still heading further out
-  /// doesn't reveal it.
-  static let revealRest: Duration = .milliseconds(80)
+  /// reveals, 55 ms without a move, so a pointer still heading further out
+  /// doesn't reveal it. As in the inset, that shows the sidebar when Arc
+  /// does.
+  static let revealRest: Duration = .milliseconds(55)
   /// How long a revealed sidebar stays after the pointer leaves it, as in Arc.
   static let concealDelay: Duration = .milliseconds(100)
   /// The area left of the window that counts as the leading inset, as in

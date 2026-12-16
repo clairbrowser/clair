@@ -152,7 +152,9 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click or
   middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
-  Delete that an input method sees, and screenshots between them), `cdp` (DevTools
+  Delete that an input method sees, and screenshots between them), `reveal` (times the
+  hidden sidebar's reveal after real pointer moves, in Arc or Clair, over
+  repeated trials, and traces its slide frame by frame), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:

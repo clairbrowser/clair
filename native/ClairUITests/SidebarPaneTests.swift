@@ -421,7 +421,7 @@ struct SidebarPaneTests {
   }
 
   /// Moves in the leading inset don't put the reveal off: the sidebar reveals
-  /// about 100 ms after the pointer arrives, while it still moves, as a hand
+  /// about 60 ms after the pointer arrives, while it still moves, as a hand
   /// pushing against the screen's edge keeps sending moves
   /// (reveal-sidebar-on-arrival).
   @Test func movesInTheLeadingInsetDontPutTheRevealOff() async throws {
@@ -497,11 +497,14 @@ struct SidebarPaneTests {
   /// restored at once.
   private func startSlowMotion(_ change: () -> Void) {
     let slide = BrowserRootViewController.panelSlideDuration
+    let slideIn = BrowserRootViewController.panelRevealDuration
     let deadline = WindowMotion.deadline
     BrowserRootViewController.panelSlideDuration = 3
+    BrowserRootViewController.panelRevealDuration = 3
     WindowMotion.deadline = 10
     defer {
       BrowserRootViewController.panelSlideDuration = slide
+      BrowserRootViewController.panelRevealDuration = slideIn
       WindowMotion.deadline = deadline
     }
     change()
