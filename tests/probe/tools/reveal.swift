@@ -6,20 +6,21 @@
 //
 // Times how long a hidden sidebar takes to show once the pointer arrives at
 // the window's leading edge, in Arc or Clair. <x,y,w,h> is the window's frame
-// in screen points, as `windows` prints it; the window must be key, with its
-// sidebar hidden and a still page.
+// in screen points, as `windows` prints it; the window must be key and at
+// least 620 points wide, with its sidebar hidden and a still page.
 //
 // Each trial rests the pointer on the page, then makes the moves given, real
 // ones: each <dx> is in points from the window's leading edge (negative is
 // beside the window), <ms> after the move before it. The last move is the
 // arrival, time 0, or the one marked with @, such as the move that crosses
-// the edge in a path that goes on beside the window. The window's leading 320 points are captured meanwhile, on
-// the same clock, and the first frame that differs from the page at rest is
-// the sidebar's first. With `--stay`, the pointer goes back to the page that
-// long after the arrival, so the shortest stay that still reveals is when the
-// app decides, with no drawing in it, and the first frame in which the
-// sidebar goes back is timed from that return. `--trace` prints how far the sidebar
-// has come in each frame, for the slide's curve.
+// the edge in a path that goes on beside the window. The window's leading 320
+// points are captured meanwhile, on the same clock, and the first frame that
+// differs from the page at rest is the sidebar's first. With `--stay`, the
+// pointer goes back to the page that long after the arrival, so the shortest
+// stay that still reveals is when the app decides, with no drawing in it, and
+// the first frame in which the sidebar goes back is timed from that return.
+// `--trace` prints how far the sidebar has come in each frame, for the
+// slide's curve.
 //
 // Frames come at the display's rate, so a single time is up to a frame late;
 // the trials start at random moments, and the summary gives their median.
@@ -41,7 +42,8 @@ let usage = "usage: reveal <x,y,w,h> [--trials <n>] [--stay <ms>] [--trace] [@]<
 var arguments = Array(CommandLine.arguments.dropFirst())
 guard !arguments.isEmpty else { fail(usage, 2) }
 let numbers = arguments.removeFirst().split(separator: ",").compactMap { Double($0) }
-guard numbers.count == 4, numbers[2] >= 400 else { fail(usage, 2) }
+guard numbers.count == 4 else { fail(usage, 2) }
+guard numbers[2] >= 620 else { fail("the window must be at least 620 points wide, so the pointer can rest clear of the sidebar", 2) }
 let window = CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
 var trials = 10
 var stay: Double?
@@ -66,6 +68,9 @@ while !arguments.isEmpty {
   }
 }
 guard !moves.isEmpty, trials > 0 else { fail(usage, 2) }
+if let stay, let marked, moves[(marked + 1)...].reduce(0, { $0 + $1.wait }) > stay {
+  fail("--stay ends before the moves after the one marked with @", 2)
+}
 guard CGPreflightPostEventAccess() else { fail("this shell may not post events (Privacy & Security > Accessibility)") }
 
 /// Now, in milliseconds of the clock the frames' display times are in.
@@ -116,6 +121,10 @@ func extent(_ frame: Recorder.Frame, from rest: Recorder.Frame) -> Int {
 
 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
 let middle = CGPoint(x: window.midX, y: window.midY)
+/// Where the pointer rests on the page: a revealed sidebar, 500 points wide
+/// at most and 5 in from the edge, stays up to 75 points past itself, so
+/// further out than that, which the middle of a narrow window isn't.
+let resting = CGPoint(x: max(window.midX, window.minX + 600), y: window.midY)
 guard let display = content.displays.first(where: { $0.frame.contains(middle) }) else { fail("no display holds the window") }
 let configuration = SCStreamConfiguration()
 let strip = CGRect(x: window.minX, y: window.minY + window.height * 0.25, width: 320, height: window.height * 0.5)
@@ -156,18 +165,18 @@ for trial in 1...trials {
   // hides once the pointer has been over it and left; then at rest there,
   // long enough for it to hide.
   for dx in [20, 60, 100] {
-    move(CGPoint(x: window.minX + Double(dx), y: middle.y))
+    move(CGPoint(x: window.minX + Double(dx), y: resting.y))
     usleep(30_000)
   }
-  move(middle)
+  move(resting)
   usleep(1_100_000 + UInt32.random(in: 0..<50_000))
   if let frame = recorder.take().last { rest = frame }
   guard let rest else { fail("no frame arrived: may this shell record the screen?") }
-  var dropped = !pointerIs(at: middle)
+  var dropped = !pointerIs(at: resting)
   var arrival = now()
   var last = arrival
   var left: Double?
-  var place = middle
+  var place = resting
   for (index, step) in moves.enumerated() {
     sleepUntil(last + (index == 0 ? 0 : step.wait))
     place = CGPoint(x: window.minX + step.dx, y: window.midY)
@@ -175,10 +184,10 @@ for trial in 1...trials {
     if index == marked ?? moves.count - 1 { arrival = last }
   }
   if let stay {
-    sleepUntil(last + stay)
+    sleepUntil(arrival + stay)
     dropped = dropped || !pointerIs(at: place)
-    left = move(middle) - arrival
-    place = middle
+    left = move(resting) - arrival
+    place = resting
   }
   usleep(900_000)
   dropped = dropped || !pointerIs(at: place)
@@ -199,7 +208,7 @@ for trial in 1...trials {
     print("  " + frames.filter { $0.time > 0 }.map { String(format: "%.0f:%d", $0.time, $0.extent) }.joined(separator: " "))
   }
 }
-move(middle)
+move(resting)
 try await stop(stream)
 let sorted = found.sorted()
 print(
