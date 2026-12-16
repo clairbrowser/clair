@@ -1394,17 +1394,22 @@ class ClairImport {
         continue;
       }
       flush_loose();
+      // As the store keeps it, so a second import finds it, and never empty,
+      // which the store refuses.
+      std::string name = ClairPinStore::CleanFolderName(item.name);
+      if (name.empty()) {
+        name = "Folder";
+      }
       std::string folder;
       for (const Folder* existing : store->FoldersIn(container)) {
-        if (existing->name == item.name) {
+        if (existing->name == name) {
           folder = existing->id;
           break;
         }
       }
       if (folder.empty()) {
-        folder =
-            store->CreateFolder(container, store->ChildrenOf(container).size(),
-                                item.name.empty() ? "Folder" : item.name);
+        folder = store->CreateFolder(
+            container, store->ChildrenOf(container).size(), name);
         if (folder.empty()) {
           continue;
         }

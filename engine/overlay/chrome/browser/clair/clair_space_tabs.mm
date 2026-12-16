@@ -1816,8 +1816,13 @@ bool ClairSpaceTabs::IsPinListed(const clair::Pin& pin) const {
   const clair::Pin* panes[] = {&pin, store->PartnerOf(pin.id)};
   return std::ranges::any_of(panes, [&](const clair::Pin* pane) {
     tabs::TabInterface* tab = pane ? BoundTab(pane->id) : nullptr;
-    return tab &&
-           (store->WasShown(pane->id) || PlaysOrRecords(tab->GetContents()));
+    return tab && (store->WasShown(pane->id) || RowPlaysOrRecords(tab));
+  });
+}
+
+bool ClairSpaceTabs::RowPlaysOrRecords(tabs::TabInterface* tab) const {
+  return std::ranges::any_of(FamilyOf(tab), [](tabs::TabInterface* member) {
+    return PlaysOrRecords(member->GetContents());
   });
 }
 
@@ -2127,13 +2132,16 @@ void ClairSpaceTabs::TabChanged(content::WebContents* contents) {
   changed_tabs_.insert(static_cast<int32_t>(tab_id));
   PostFlush();
   // nest-tab-folders D10: a closed folder lists a tab while it plays or
-  // records, so its pin is pushed as that starts and ends.
+  // records, or its Peek does, so its pin is pushed as that starts and ends.
   tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+  if (tabs::TabInterface* parent = PeekParentOf(tab)) {
+    tab = parent;
+  }
   const std::string pin = PinOf(tab);
   if (pin.empty()) {
     return;
   }
-  const bool plays = PlaysOrRecords(contents);
+  const bool plays = RowPlaysOrRecords(tab);
   if (plays != playing_.contains(pin)) {
     if (plays) {
       playing_.insert(pin);
@@ -3369,9 +3377,7 @@ void KeepShownUnder(const std::vector<std::string>& pins,
     return;
   }
   for (const std::string& pin : pins) {
-    if (!IsShownInAWindow(BoundTabOf(pin))) {
-      store->SetShown(pin, false);
-    }
+    store->SetShown(pin, IsShownInAWindow(BoundTabOf(pin)));
   }
 }
 
@@ -3481,21 +3487,43 @@ void DeleteFolder(const std::string& folder) {
 }
 
 void CloseTabsInFolder(const std::string& folder) {
+  ClairPinStore* store = ClairPinStore::Get();
   // Close This Folder: each tab it lists through the close flow, as Clear
   // Today closes its tabs; the pins stay, and so do the pages it doesn't list
   // (nest-tab-folders D10).
-  std::vector<tabs::TabHandle> handles;
-  for (const Pin* pin : ClairPinStore::Get()->PinsUnder(folder)) {
+  struct Closing {
+    tabs::TabHandle tab;
+    // A pinned split's open split, which closes as one: a pane closed alone
+    // takes its pin out of the split (add-split-view D10).
+    bool as_split = false;
+  };
+  std::vector<Closing> closing;
+  std::set<std::string> splits;
+  for (const Pin* pin : store->PinsUnder(folder)) {
     tabs::TabInterface* tab = BoundTabOf(pin->id);
     ClairSpaceTabs* lists =
         tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
-    if (lists && lists->IsPinListed(*pin)) {
-      handles.push_back(tab->GetHandle());
+    if (!lists || !lists->IsPinListed(*pin)) {
+      continue;
     }
+    const Pin* partner = store->PartnerOf(pin->id);
+    const bool as_split =
+        partner && ClairSplits::PartnerOf(tab) &&
+        ClairSplits::PartnerOf(tab) == BoundTabOf(partner->id);
+    if (as_split && !splits.insert(pin->split).second) {
+      continue;
+    }
+    closing.push_back({tab->GetHandle(), as_split});
   }
-  for (const tabs::TabHandle& handle : handles) {
-    tabs::TabInterface* tab = handle.Get();
-    if (ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab)) {
+  for (const Closing& one : closing) {
+    tabs::TabInterface* tab = one.tab.Get();
+    ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+    if (!holder) {
+      continue;
+    }
+    if (one.as_split) {
+      holder->CloseSplit(tab);
+    } else {
       holder->CloseTab(tab);
     }
   }

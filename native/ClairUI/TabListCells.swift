@@ -219,7 +219,7 @@ class TabListTitleCell: TabListCell {
       titleStart.constant = room
       speaker.alphaValue = 1
       speakerIsGone = !shows
-      hideSpeakerWithoutRoom()
+      hideWithoutRoom()
       return
     }
     // What else the tab changed, as the recording dot, takes its place at
@@ -228,7 +228,7 @@ class TabListTitleCell: TabListCell {
     if shows && speakerIsGone {
       speaker.alphaValue = 0
       speakerIsGone = false
-      hideSpeakerWithoutRoom()
+      hideWithoutRoom()
     }
     WindowMotion.run({ [self] context in
       context.duration = Self.speakerDuration
@@ -240,19 +240,30 @@ class TabListTitleCell: TabListCell {
     }) { [weak self] in
       guard let self, self.speakerChange == change, !self.showsSpeaker else { return }
       self.speakerIsGone = true
-      self.hideSpeakerWithoutRoom()
+      self.hideWithoutRoom()
       self.speaker.alphaValue = 1
     }
   }
 
-  /// Hides the speaker in a pill with no room for it beside the icon and the
-  /// button, as deep in folders in a narrow sidebar (nest-tab-folders D5).
-  private func hideSpeakerWithoutRoom() {
-    guard let speakerView else { return }
-    let end = leadingStart.constant + Metrics.Row.iconSize + (speakerStart?.constant ?? 0) + Metrics.Row.closeSize
-    let room = box.bounds.width - (button.isHidden ? 0 : Metrics.Row.closeTrailing + Metrics.Row.closeSize)
+  /// Hides the speaker and the badge in a pill with no room for them beside
+  /// the icon and the button, as deep in folders in a narrow sidebar
+  /// (nest-tab-folders D5).
+  private func hideWithoutRoom() {
     // A box not laid out yet has no width.
-    speakerView.setHidden(speakerIsGone || box.bounds.width > 0 && end > room)
+    let width = box.bounds.width
+    guard width > 0 || speakerView != nil else { return }
+    let iconEnd = leadingStart.constant + Metrics.Row.iconSize
+    let room = width - (button.isHidden ? 0 : Metrics.Row.closeTrailing + Metrics.Row.closeSize)
+    if let speakerView {
+      let end = iconEnd + (speakerStart?.constant ?? 0) + Metrics.Row.closeSize
+      speakerView.setHidden(speakerIsGone || width > 0 && end > room)
+    }
+    // Clear rather than hidden, which says whether the tab has a Peek.
+    if let badge, !badge.isHidden {
+      let after = button.isHidden ? Metrics.PeekBadge.trailing : Metrics.Row.titleGap
+      let alpha: CGFloat = iconEnd + Metrics.PeekBadge.size + after > room ? 0 : 1
+      if badge.alphaValue != alpha { badge.alphaValue = alpha }
+    }
   }
 
   /// Puts `badge` between the title and the button, 8 points before the
@@ -264,8 +275,10 @@ class TabListTitleCell: TabListCell {
       atEdge: badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.PeekBadge.trailing)
     )
     badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor).isActive = true
-    titleEnds[.badge] = column.trailingAnchor.constraint(
+    let titleEnd = column.trailingAnchor.constraint(
       equalTo: badge.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
+    titleEnd.priority = .defaultHigh
+    titleEnds[.badge] = titleEnd
     badgeEnds = ends
     self.badge = badge
     updateTrailing()
@@ -292,7 +305,7 @@ class TabListTitleCell: TabListCell {
     if let leadingBeforeButton, leadingBeforeButton.isActive != showsButton {
       leadingBeforeButton.isActive = showsButton
     }
-    hideSpeakerWithoutRoom()
+    hideWithoutRoom()
   }
 
   /// Puts `line` under the title, as wide as the column; while it shows,
@@ -357,11 +370,11 @@ class TabListTitleCell: TabListCell {
     updateTrailing()
   }
 
-  /// The speaker shows where the row has room for it, which its width and the
-  /// button say.
+  /// The speaker and the badge show where the row has room for them, which
+  /// its width and the button say.
   override func layout() {
     super.layout()
-    hideSpeakerWithoutRoom()
+    hideWithoutRoom()
   }
 
   /// How far a point of the cell is from the title's start.

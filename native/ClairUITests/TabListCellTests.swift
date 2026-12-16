@@ -297,6 +297,18 @@ struct TabListCellTests {
     #expect(frame(of: icon, in: cell) == NSRect(x: -4, y: 11, width: 18, height: 18))
     #expect(frame(of: button, in: cell).minX == 5)
     #expect(!cell.clipsToBounds && !cell.box.clipsToBounds)
+    // A Peek's badge has no room, and leaves the icon where it is.
+    let parent = FakeTab(id: 1, title: "Spec", peekID: 2)
+    cell.show(
+      .pin(
+        PinCell.Content(
+          pin: pin, tab: parent, peek: FakeTab(id: 2, title: "Story", peekParentID: 1), isActive: true,
+          isWindowKey: true)), id: "row", indent: 7 * Metrics.Folder.indent)
+    cell.setButtonHidden(false)
+    list.needsLayout = true
+    list.layoutSubtreeIfNeeded()
+    #expect(frame(of: icon, in: cell) == NSRect(x: -4, y: 11, width: 18, height: 18))
+    #expect(cell.badge?.alphaValue == 0)
     // Where the two overlap, the icon's press isn't the button's.
     #expect(button.hitTest(NSPoint(x: 10, y: 20)) == nil)
     #expect(button.hitTest(NSPoint(x: 20, y: 20)) != nil)

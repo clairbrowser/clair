@@ -579,8 +579,11 @@ void ClairPinStore::Index() {
       ids.push_back(std::move(id));
     }
   }
-  std::erase_if(shown_,
-                [&](const std::string& id) { return !pins_.contains(id); });
+  std::erase_if(shown_at_,
+                [&](const auto& entry) { return !pins_.contains(entry.first); });
+  std::erase_if(closed_at_, [&](const auto& entry) {
+    return !folders_.contains(entry.first);
+  });
 }
 
 void ClairPinStore::Changed(const PinContainer& container) {
@@ -816,15 +819,24 @@ bool ClairPinStore::IsOpen(std::string_view folder) const {
   return !closed_.contains(std::string(folder));
 }
 
-bool ClairPinStore::WasShown(std::string_view pin) const {
-  return shown_.contains(std::string(pin));
+bool ClairPinStore::WasShown(std::string_view id) const {
+  const Pin* pin = Find(id);
+  auto shown = shown_at_.find(std::string(id));
+  if (!pin || shown == shown_at_.end()) {
+    return false;
+  }
+  auto closed = closed_at_.find(ClosedFolderAround(pin->container));
+  return closed == closed_at_.end() || shown->second > closed->second;
 }
 
-bool ClairPinStore::SetShown(std::string_view pin, bool shown) {
-  if (shown) {
-    return Find(pin) && shown_.insert(std::string(pin)).second;
+bool ClairPinStore::SetShown(std::string_view id, bool shown) {
+  const bool was = WasShown(id);
+  if (!shown) {
+    shown_at_.erase(std::string(id));
+  } else if (Find(id)) {
+    shown_at_[std::string(id)] = ++clock_;
   }
-  return shown_.erase(std::string(pin)) > 0;
+  return WasShown(id) != was;
 }
 
 const std::string& ClairPinStore::OrderOf(std::string_view id) const {
@@ -974,15 +986,16 @@ bool ClairPinStore::Move(std::string_view id,
     return false;
   }
   std::string key = KeyAt(container, index, id);
+  // Every folder in it, found by where it is now.
+  std::set<std::string> moved = {std::string(id)};
+  for (const Folder* inner : FoldersUnder(id)) {
+    moved.insert(inner->id);
+  }
   found = folders_.find(std::string(id));
   found->second.order = std::move(key);
   found->second.container = container;
   if (from.space != container.space) {
     // D1: the Space of everything in it follows it.
-    std::set<std::string> moved = {found->first};
-    for (const Folder* inner : FoldersUnder(id)) {
-      moved.insert(inner->id);
-    }
     auto follow = [&](PinContainer& place) {
       if (moved.contains(place.folder)) {
         place.space = container.space;
@@ -1265,10 +1278,15 @@ void ClairPinStore::SetIcon(std::string_view id, NSImage* icon) {
 
 // --- Folders (add-tab-folders D1, D3, D7, D11) ---
 
+// static
+std::string ClairPinStore::CleanFolderName(std::string_view name) {
+  return Clean(name, kMaxNameLength);
+}
+
 std::string ClairPinStore::CreateFolder(const PinContainer& container,
                                         size_t index,
                                         std::string_view name) {
-  std::string cleaned = Clean(name, kMaxNameLength);
+  std::string cleaned = CleanFolderName(name);
   if (cleaned.empty() || container.is_favorites() || !IsValid(container) ||
       DepthOf(container) >= ClairMaxFolderDepth) {
     return std::string();
@@ -1303,9 +1321,11 @@ void ClairPinStore::SetOpen(std::string_view id,
     closed_.erase(std::string(id));
   } else {
     closed_.insert(std::string(id));
-    // nest-tab-folders D10: it lists those a window shows.
-    for (const Pin* pin : PinsUnder(id)) {
-      SetShown(pin->id, shown.contains(pin->id));
+    // nest-tab-folders D10: it lists those a window shows, and then those one
+    // comes to show.
+    closed_at_[std::string(id)] = ++clock_;
+    for (const std::string& pin : shown) {
+      SetShown(pin, true);
     }
   }
   SaveClosed();

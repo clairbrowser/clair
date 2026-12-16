@@ -237,7 +237,7 @@ Each Space of an Arc or Dia profile SHALL come over as a Space of the Clair prof
 - **THEN** no second "Space 1" is made, and Arc's pins and tabs join the existing one
 
 ### Requirement: Pinned tabs and folders from an import
-A Space's pinned tabs, folders and pinned splits SHALL come over at the end of its pinned section, in the source's order, each pinned tab with its pinned URL, title and custom name, and folders closed. Arc's pinned URL SHALL be the URL Arc keeps for the pin. Folders SHALL keep their nesting, up to the 7 deep folders allow (`tab-folders`). A folder deeper than that SHALL come over right after the seventh, named with its path from there, such as "G / H".
+A Space's pinned tabs, folders and pinned splits SHALL come over at the end of its pinned section, in the source's order, each pinned tab with its pinned URL, title and custom name, and folders closed. Arc's pinned URL SHALL be the URL Arc keeps for the pin. Folders SHALL keep their nesting, up to the 7 deep folders allow (`tab-folders`). A deeper folder, unless it holds only folders, SHALL come over right after the seventh, named with its path from there, such as "G / H".
 
 #### Scenario: Nested folder
 - **WHEN** Arc's "Space 1" has the folder "Parent Folder" holding a split and the folder "Child Folder" with "RENAMED TAB"
@@ -250,6 +250,10 @@ A Space's pinned tabs, folders and pinned splits SHALL come over at the end of i
 #### Scenario: As deep as the source goes
 - **WHEN** Arc's "Space 1" has folders nested seven deep, "A" to "G", each with a tab
 - **THEN** Clair's "Space 1" has "A" to "G" nested the same way, each with its tab
+
+#### Scenario: A deeper folder holding only folders
+- **WHEN** a source's folder "G", the seventh deep, holds only "H", "H" holds only "I", and "I" holds one tab
+- **THEN** "G" comes over, and right after it the folder "G / H / I" holding the tab, without a folder "G / H"
 
 #### Scenario: Deeper than Clair allows
 - **WHEN** a source's folder "G", the seventh deep, holds the folder "H" with one tab

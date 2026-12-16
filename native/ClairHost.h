@@ -785,8 +785,8 @@ NS_SWIFT_NAME(ClairPin)
 @property(nonatomic, readonly) BOOL isAtPinnedURL;
 // Whether a closed folder around the pin lists it (nest-tab-folders design
 // D10): its page is open, and a window shows it or has shown it since that
-// folder closed, or it plays sound, muted or not, or uses the camera or the
-// microphone. Both pins of a split have it when either does. It means nothing
+// folder closed, or it or its Peek plays sound, muted or not, or uses the
+// camera or the microphone. Both pins of a split have it when either does. It means nothing
 // while every folder around the pin is open.
 @property(nonatomic, readonly) BOOL isListed;
 // The pinned or favorited split holding the pin, or nil (add-split-view design

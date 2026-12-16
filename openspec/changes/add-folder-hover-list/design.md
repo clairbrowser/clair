@@ -63,7 +63,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 A row shows `RowButton` with `PinsLogic.rowButton`'s glyph and tooltip under the pointer, without the ⌘W hint, since the keyboard is in the field. Arc's popover has no buttons; the author chose to have them, by the rule of Arc's sidebar. "Selected" is the tab the window shows, not the popover's highlighted row.
 
-- **A click** calls `closeKeepingPin` or `removePin`, and nothing else: the panel refuses first responder for the button, so the field keeps the keyboard and its text. The list then follows the model (D2).
+- **A click** calls `closeKeepingPin` or `removePin`, or `closeSplit(of:)` for the − on an open split's page, as the sidebar's split row does, and nothing else: the panel refuses first responder for the button, so the field keeps the keyboard and its text. The list then follows the model (D2).
 - **The page of a split** has the split's button. `removePin` on either of its pins removes the split and closes its open pages, and − closes both and keeps it, as on the split's row in the sidebar. A button for one page would need a way to close one page of a pinned split and keep it, which Clair doesn't have: closing a pane takes it out of the split.
 - **Removing the selected tab's page** with − changes the window's tab (`pinned-tabs`), and the popover stays: the new tab's page doesn't take the keyboard while the panel is key.
 

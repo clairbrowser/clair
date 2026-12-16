@@ -257,10 +257,11 @@ class ClairPinStore {
   // add-tab-folders D3: whether a folder is open on this Mac.
   bool IsOpen(std::string_view folder) const;
   // nest-tab-folders D10: whether a window has shown the pin's tab since the
-  // folder it's under closed. In memory only.
+  // outermost closed folder around it closed. In memory only.
   bool WasShown(std::string_view pin) const;
-  // Keeps or forgets that. It means something only while the pin's page is
-  // open. Returns whether it changed; observers aren't told.
+  // Records that a window shows the pin's tab now, or forgets that any did.
+  // It means something only while the pin's page is open. Returns whether
+  // WasShown() changed; observers aren't told.
   bool SetShown(std::string_view pin, bool shown);
 
   // Adds a pin at `index` in `container`, and returns its ID, or an empty
@@ -315,6 +316,9 @@ class ClairPinStore {
   void SetIcon(std::string_view id, NSImage* icon);
 
   // --- Folders (add-tab-folders D1, D3, D7, D11) ---
+  // A folder's name as the store keeps it: trimmed and cut to
+  // kMaxNameLength.
+  static std::string CleanFolderName(std::string_view name);
   // Adds an empty, open folder at `index` in `container`, a Space's section or
   // a folder, and returns its ID, or an empty string for an empty name, an
   // unknown container, or a folder as deep as folders go.
@@ -323,8 +327,8 @@ class ClairPinStore {
                            std::string_view name);
   // An empty name is ignored.
   void RenameFolder(std::string_view id, std::string_view name);
-  // Closing a folder forgets that its pins were shown, at every depth, except
-  // `shown`, those a window shows now (nest-tab-folders D10).
+  // `shown` are the pins in it, at any depth, that a window shows as it
+  // closes: those it lists (nest-tab-folders D10).
   void SetOpen(std::string_view id,
                bool open,
                const std::set<std::string>& shown = {});
@@ -416,8 +420,12 @@ class ClairPinStore {
   // The children of each container, in order.
   std::map<PinContainer, std::vector<std::string>> children_;
   std::set<std::string> closed_;
-  // nest-tab-folders D10: the pins a window has shown.
-  std::set<std::string> shown_;
+  // nest-tab-folders D10: when a window last came to show each pin, and when
+  // each folder closed, by a count. Each closed folder has its own, so one
+  // that closes around another leaves what that one lists alone.
+  uint64_t clock_ = 0;
+  std::map<std::string, uint64_t> shown_at_;
+  std::map<std::string, uint64_t> closed_at_;
   std::map<std::string, NSImage* __strong> icons_;
   std::deque<Removal> removals_;
   base::FilePath icon_dir_;

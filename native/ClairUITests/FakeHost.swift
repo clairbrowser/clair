@@ -438,9 +438,11 @@ final class FakeHost: NSObject, ClairHost {
   private(set) var removedPins: [(record: PinRecord, index: Int)] = []
   /// Folders removed, newest first, with everything in them (D7).
   private(set) var removedFolders: [RemovedFolder] = []
-  /// nest-tab-folders D10: the pins a window has shown since a folder around
-  /// them closed.
-  private var shownPins: Set<PinID> = []
+  /// nest-tab-folders D10: when a window last came to show each pin, and when
+  /// each folder closed, by a count.
+  private var shownAt: [PinID: Int] = [:]
+  private var closedAt: [FolderID: Int] = [:]
+  private var listingClock = 0
   private var nextPin = 1
   private var nextFolder = 1
 
@@ -503,16 +505,34 @@ final class FakeHost: NSObject, ClairHost {
   func tabShown(_ tab: FakeTab) {
     let row = self.tab(tab.peekParentID) ?? tab
     for pane in [row, self.tab(row.splitPartnerID)] {
-      if let pinID = pane?.pinID, bound[pinID]?.tabID == pane?.tabID, shownPins.insert(pinID).inserted {
-        pinsChanged(of: pinID)
+      if let pinID = pane?.pinID, bound[pinID]?.tabID == pane?.tabID {
+        let was = wasShown(pinID)
+        setShown(pinID)
+        if !was { pinsChanged(of: pinID) }
       }
     }
   }
 
-  /// Whether a window shows the pin's tab, or a still of it.
+  private func setShown(_ pinID: PinID) {
+    listingClock += 1
+    shownAt[pinID] = listingClock
+  }
+
+  /// Whether a window has shown the pin's tab since the outermost closed
+  /// folder around it closed.
+  private func wasShown(_ pinID: PinID) -> Bool {
+    guard let shown = shownAt[pinID], let record = records[pinID] else { return false }
+    return shown > closedFolder(around: record.folderID).flatMap { closedAt[$0] } ?? 0
+  }
+
+  /// Whether a window shows the pin's tab, as either pane of its split, or a
+  /// still of it.
   private func isShown(_ pinID: PinID) -> Bool {
     guard let tab = bound[pinID] else { return false }
-    return allBrowsers.contains { $0.isActiveRow(tab.tabID) || $0.stillTabID == tab.tabID }
+    let panes = [tab.tabID] + (tab.splitPartnerID == ClairTabIDNone ? [] : [tab.splitPartnerID])
+    return allBrowsers.contains { browser in
+      panes.contains { browser.isActiveRow($0) || browser.stillTabID == $0 }
+    }
   }
 
   /// Whether a closed folder around the pin lists it: either pin of a split
@@ -521,7 +541,7 @@ final class FakeHost: NSObject, ClairHost {
     let pins = records[pinID]?.splitID.map { pinRecords(ofSplit: $0).map(\.id) } ?? [pinID]
     return pins.contains { id in
       guard let tab = bound[id] else { return false }
-      return shownPins.contains(id) || tab.isAudible || tab.indicators.isRecording
+      return wasShown(id) || tab.isAudible || tab.indicators.isRecording
     }
   }
 
@@ -542,7 +562,9 @@ final class FakeHost: NSObject, ClairHost {
   /// are listed.
   private func keepShown(_ pins: [PinID], cameFrom old: FolderID?, to folderID: FolderID?) {
     guard let around = closedFolder(around: folderID), around != old else { return }
-    for pinID in pins where !isShown(pinID) { shownPins.remove(pinID) }
+    for pinID in pins {
+      if isShown(pinID) { setShown(pinID) } else { shownAt[pinID] = nil }
+    }
   }
 
   private func closedFolder(around folderID: FolderID?) -> FolderID? {
@@ -647,7 +669,7 @@ final class FakeHost: NSObject, ClairHost {
   /// Binds `tab` to the pin, as the engine does when it opens or restores it.
   func bind(_ pinID: PinID, to tab: FakeTab) {
     bound[pinID] = tab.with(spaceID: records[pinID]?.spaceID ?? "", pinID: .some(pinID), name: .some(nil))
-    if isShown(pinID) { shownPins.insert(pinID) }
+    if isShown(pinID) { setShown(pinID) }
     pinsChanged(of: pinID)
   }
 
@@ -660,7 +682,7 @@ final class FakeHost: NSObject, ClairHost {
   /// The pin's tab closed; the pin stays.
   func unbind(_ pinID: PinID) {
     bound[pinID] = nil
-    shownPins.remove(pinID)
+    shownAt[pinID] = nil
     pinsChanged(of: pinID)
   }
 
@@ -1195,7 +1217,9 @@ final class FakeHost: NSObject, ClairHost {
       closedFolders.remove(folderID)
     } else if closedFolders.insert(folderID).inserted {
       // nest-tab-folders D10: it lists those a window shows.
-      for pin in pinRecords(inFolder: folderID) where !isShown(pin.id) { shownPins.remove(pin.id) }
+      listingClock += 1
+      closedAt[folderID] = listingClock
+      for pin in pinRecords(inFolder: folderID) where isShown(pin.id) { setShown(pin.id) }
     }
     spaceChanged(folder.spaceID)
   }
@@ -1315,7 +1339,7 @@ final class FakeHost: NSObject, ClairHost {
     for split in splits { splitRecords[split.id] = nil }
     for pin in pins {
       records[pin.id] = nil
-      shownPins.remove(pin.id)
+      shownAt[pin.id] = nil
     }
     let tabs = pins.compactMap { bound.removeValue(forKey: $0.id) }
     spaceChanged(folder.spaceID)
@@ -1330,9 +1354,17 @@ final class FakeHost: NSObject, ClairHost {
 
   func closeTabs(inFolder folderID: FolderID) {
     commands.append("closeTabsInFolder \(folderID)")
-    // nest-tab-folders D10: those it lists.
-    for tab in pinRecords(inFolder: folderID).filter({ isListed($0.id) }).compactMap({ bound[$0.id] }) {
-      browser(tab.browserID)?.close(tab: tab.tabID)
+    // nest-tab-folders D10: those it lists, a pinned split's two as one, so
+    // neither leaves its split.
+    var closed = Set<TabID>()
+    for record in pinRecords(inFolder: folderID).filter({ isListed($0.id) }) {
+      guard let tab = bound[record.id], closed.insert(tab.tabID).inserted else { continue }
+      if record.splitID != nil, tab.splitPartnerID != ClairTabIDNone, self.tab(tab.splitPartnerID)?.pinID != nil {
+        closed.insert(tab.splitPartnerID)
+        browser(tab.browserID)?.closeSplit(of: tab.tabID)
+      } else {
+        browser(tab.browserID)?.close(tab: tab.tabID)
+      }
     }
   }
 
@@ -1442,10 +1474,13 @@ final class FakeHost: NSObject, ClairHost {
   /// Replaces a tab's snapshot in its list and tells the observers.
   func replace(_ tab: FakeTab) {
     if let pinID = tab.pinID, bound[pinID]?.tabID == tab.tabID {
+      let wasListed = isListed(pinID)
       bound[pinID] = tab
       for observer in allObservers {
         observer.tabDidChange(tab)
       }
+      // nest-tab-folders D10: a tab that starts or stops playing or recording.
+      if isListed(pinID) != wasListed { pinsChanged(of: pinID) }
       return
     }
     guard var tabs = lists[tab.spaceID], let index = tabs.firstIndex(where: { $0.tabID == tab.tabID }) else {

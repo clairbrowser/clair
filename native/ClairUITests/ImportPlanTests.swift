@@ -259,7 +259,7 @@ struct ImportPlanNamesTests {
           sourceKey: "Default", sourceName: "", destination: .named(""),
           spaces: [
             ImportPlan.Space(
-              name: "", pinned: [.folder(name: "", children: [.folder(name: "", children: [tab("A")])])],
+              name: "", pinned: [.folder(name: "", children: [.folder(name: "  ", children: [tab("A")])])],
               today: [.folder(name: "Kept", children: [tab("B")])]),
             ImportPlan.Space(name: "Work"),
           ],

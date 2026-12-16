@@ -317,6 +317,9 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::string SessionPinOf(const tabs::TabInterface* tab) const;
   // Takes `tab` out of its Space's list, leaving it bound; returns the Space.
   std::string RemoveFromLists(const tabs::TabInterface* tab);
+  // nest-tab-folders D10: whether the page of `tab`, a bound tab, or of its
+  // Peek plays sound or uses the camera or the microphone.
+  bool RowPlaysOrRecords(tabs::TabInterface* tab) const;
   // nest-tab-folders D10: forgets that the profile's bound tabs were shown,
   // except those a window shows now.
   void KeepOnlyShownListed();

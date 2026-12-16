@@ -319,11 +319,19 @@ struct FolderRowsTests {
     #expect(Array(trip[6...8]) == [nil, nil, nil])
     // "Flights" alone does.
     #expect(Array(drops(items, moving: "Flights")[6...8]) == [.folder("6", 0), .folder("6", 1), .folder("6", 2)])
-    // Nor into itself, by the middle of a folder's row.
+    // Six folders fit in one, not in the second of two, nor in Today.
     let outer = items[0].folder!
-    #expect(!PinsLogic.fits(outer, at: .folder("3", 0), in: items))
-    #expect(!PinsLogic.fits(outer, at: .folder("Trip", 0), in: items) == (6 + 1 > ClairMaxFolderDepth))
+    #expect(PinsLogic.fits(outer, at: .folder("Trip", 0), in: items))
+    #expect(!PinsLogic.fits(outer, at: .folder("Flights", 0), in: items))
     #expect(!PinsLogic.fits(outer, at: .today(0), in: items))
+  }
+
+  /// Four deep, so only its being inside itself keeps it out.
+  @Test func aFolderNeverGoesIntoItself() {
+    let items = [nest("Docs", nest("Drafts"))]
+    let docs = items[0].folder!
+    #expect(!PinsLogic.fits(docs, at: .folder("Drafts", 0), in: items))
+    #expect(!PinsLogic.fits(docs, at: .folder("Docs", 0), in: items))
   }
 
   @Test func aFoldersDragCarriesItsID() {
@@ -602,6 +610,58 @@ struct FolderWindowTests {
     w.controller.closeTabs(inFolder: docs)
     #expect(w.host.boundTab(of: plan) == nil)
     #expect(w.host.boundTab(of: spec) != nil)
+  }
+
+  /// Each closed folder has its own listing: one that closes around another
+  /// and opens again leaves it as it was.
+  @Test func anOuterFolderLeavesWhatAClosedOneInItLists() {
+    let w = PinWindow()
+    let docs = w.host.addFolder("Docs")
+    let drafts = w.host.addFolder("Drafts", in: docs, open: false)
+    let plan = w.host.addPin(url: "https://plan.example/", title: "Plan", folder: drafts)
+    let mail = w.browser.addTab(title: "Mail")
+    let listed = {
+      PinsLogic.pinnedRows(w.model.pinnedItems, collapsed: false, highlighted: ClairTabIDNone).map(\.itemID)
+    }
+    w.controller.openPin(plan)
+    w.browser.activate(tab: mail.tabID)
+    #expect(listed() == [docs, drafts, plan])
+    w.controller.toggleFolder(docs)
+    #expect(listed() == [docs])
+    w.controller.toggleFolder(docs)
+    #expect(listed() == [docs, drafts, plan])
+  }
+
+  /// Close This Folder on an open pinned split closes both its pages and
+  /// keeps the split.
+  @Test func closeThisFolderKeepsAPinnedSplitWhole() throws {
+    let w = PinWindow()
+    let docs = w.host.addFolder("Docs")
+    let pins = w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), folder: docs)
+    w.controller.openPin(pins[0])
+    w.controller.toggleFolder(docs)
+    w.controller.closeTabs(inFolder: docs)
+    #expect(pins.allSatisfy { w.host.boundTab(of: $0) == nil })
+    let split = try #require(w.model.pinnedItems.first?.folder?.items.first?.split)
+    #expect(split.pins.map(\.pinID) == pins)
+  }
+
+  /// A tab that plays in a closed folder is listed while it does.
+  @Test func aPlayingTabIsListedWhileItPlays() throws {
+    let w = PinWindow()
+    let music = w.host.addFolder("Music")
+    let song = w.host.addPin(url: "https://song.example/", title: "Song", folder: music)
+    let mail = w.browser.addTab(title: "Mail")
+    w.controller.openPin(song)
+    w.browser.activate(tab: mail.tabID)
+    w.controller.toggleFolder(music)
+    let count = { PinsLogic.pinnedRows(w.model.pinnedItems, collapsed: false, highlighted: ClairTabIDNone).count }
+    #expect(count() == 1)
+    let tab = try #require(w.host.boundTab(of: song))
+    w.host.replace(tab.with(isAudible: true))
+    #expect(count() == 2)
+    w.host.replace(tab.with(isAudible: false))
+    #expect(count() == 1)
   }
 
   @Test func deletingAFolderWithTabsAsksFirst() throws {

@@ -160,7 +160,9 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
 
   private static func namingFolders(_ item: ImportItem) -> ImportItem {
     guard case .folder(let name, let children) = item else { return item }
-    return .folder(name: name.isEmpty ? unnamedFolderName : name, children: children.map(namingFolders))
+    // A name of spaces alone is none: the store keeps names trimmed.
+    let isUnnamed = name.allSatisfy(\.isWhitespace)
+    return .folder(name: isUnnamed ? unnamedFolderName : name, children: children.map(namingFolders))
   }
 
   /// The plan as the engine reads it.

@@ -45,7 +45,7 @@ A drop just below the last row listed under a folder, open or closed, SHALL go r
 - **THEN** the tab is in "Docs", after "Drafts"
 
 ### Requirement: What a closed folder lists
-A closed folder SHALL list under it, as in Arc, the open tabs in it, at any depth, that a window shows or has shown since the folder closed. They SHALL be indented as its own tabs, without the rows of the folders in it. Of them, a folder that closes SHALL list only those a window shows, and so SHALL a relaunch. The pages of the tabs it doesn't list SHALL stay open.
+A closed folder SHALL list under it, as in Arc, the open tabs in it, at any depth, that a window shows or has shown since the folder closed. They SHALL be indented as its own tabs, without the rows of the folders in it. Of them, a folder that closes SHALL list only those a window shows, and so SHALL a relaunch. The pages of the tabs it doesn't list SHALL stay open. A closed folder in it SHALL keep what it lists itself, and list it again once the outer folder opens.
 
 #### Scenario: The tab the window shows
 - **WHEN** the pages of "Spec" and "Plan" in the open folder "Docs" are open, the window shows "Spec", and the user closes "Docs"
@@ -63,12 +63,16 @@ A closed folder SHALL list under it, as in Arc, the open tabs in it, at any dept
 - **WHEN** the closed folder "Docs" lists nothing, and the user switches to its tab "Plan" from the command bar
 - **THEN** "Docs" stays closed and lists "Plan"
 
+#### Scenario: A closed folder in it
+- **WHEN** the open folder "Docs" holds the closed folder "Drafts", which lists "Plan", the window shows a Today tab, and the user closes "Docs" and opens it again
+- **THEN** "Docs" listed nothing while it was closed, and "Drafts" is closed and lists "Plan"
+
 #### Scenario: A listed page closes
 - **WHEN** the closed folder "Docs" lists "Spec", and the page of "Spec" closes
 - **THEN** "Docs" no longer lists "Spec"
 
 ### Requirement: A closed folder keeps a playing or recording tab listed
-A closed folder SHALL also list a tab in it, at any depth, while its page plays sound, muted or not, or uses the camera or the microphone, so the row's speaker button and recording dot stay in view. Once that ends, the folder SHALL list the tab only if "What a closed folder lists" has it.
+A closed folder SHALL also list a tab in it, at any depth, while its page or its Peek's plays sound, muted or not, or uses the camera or the microphone, so the row's speaker button and recording dot stay in view. Once that ends, the folder SHALL list the tab only if "What a closed folder lists" has it.
 
 #### Scenario: Playing as the folder closes
 - **WHEN** "Song" in the open folder "Music" plays sound, the window shows a Today tab, and the user closes "Music"
@@ -185,7 +189,7 @@ A click on a folder's row SHALL open it if it's closed, whether or not it lists 
 - **THEN** "Drafts" is closed and "Notes" is open
 
 ### Requirement: Close This Folder
-While a closed folder lists a tab, hovering the folder's row SHALL show a − button with the tooltip "Close This Folder", as in Arc. Clicking it SHALL close the pages of the tabs it lists, each with its leave-page confirmation, and keep the tabs where they are. The window SHALL then show the next tab as `spaces` defines.
+While a closed folder lists a tab, hovering the folder's row SHALL show a − button with the tooltip "Close This Folder", as in Arc. Clicking it SHALL close the pages of the tabs it lists, each with its leave-page confirmation, and keep the tabs where they are, a pinned split as a split. The window SHALL then show the next tab as `spaces` defines.
 
 #### Scenario: Closing the folder's pages
 - **WHEN** the closed folder "Docs" lists "Spec", which is selected, and "Plan", and the user clicks −
@@ -208,10 +212,10 @@ While a closed folder lists a tab, hovering the folder's row SHALL show a − bu
 - **THEN** the row shows no − button
 
 ### Requirement: Dragging tabs into a folder
-As in Arc, a Today tab, pinned tab or favorite SHALL become a folder's first item, keeping its page and selection, when dropped on the middle of the row of a folder that lists nothing, closed or open and empty, or on the lower half of the row of one that lists something. Dropped between the rows listed under a folder, it SHALL go there in it. A Today tab or favorite SHALL become a pinned tab. Over the first kind of row's middle, an accent band SHALL cover the row.
+As in Arc, a Today tab, pinned tab or favorite dropped on a folder SHALL go into it with its page and selection: first, on the middle of the row of one that lists nothing, closed or open and empty, or the lower half of an open one's row; just before the first tab listed, in that tab's own folder, on the lower half of a closed one's; or between the rows listed under it. A Today tab or favorite SHALL become a pinned tab. Over the middle of a row that lists nothing, an accent band SHALL cover it.
 
 #### Scenario: On the row
-- **WHEN** the closed folder "Docs" holds "Spec", and the user drops a Today tab on the middle of its row
+- **WHEN** the closed folder "Docs" holds "Spec" and lists nothing, and the user drops a Today tab on the middle of its row
 - **THEN** the tab is pinned, first in "Docs", before "Spec", with its page, and "Docs" lists it if the window shows it
 
 #### Scenario: On an open, empty folder's row
@@ -235,11 +239,11 @@ As in Arc, a Today tab, pinned tab or favorite SHALL become a folder's first ite
 - **THEN** the tab is the third in "Docs"
 
 #### Scenario: A favorite
-- **WHEN** the user drops the favorite "Calendar" on the middle of the row of the closed folder "Docs"
+- **WHEN** the closed folder "Docs" lists nothing, and the user drops the favorite "Calendar" on the middle of its row
 - **THEN** "Calendar" leaves the grid and is the first tab in "Docs"
 
 #### Scenario: The band over a closed folder
-- **WHEN** the user drags a Today tab over the middle of the row of the closed folder "Docs"
+- **WHEN** the closed folder "Docs" lists nothing, and the user drags a Today tab over the middle of its row
 - **THEN** a band in the accent color covers the row across the sidebar, with no hover pill and no insertion line
 
 #### Scenario: No band over an open folder
@@ -247,7 +251,7 @@ As in Arc, a Today tab, pinned tab or favorite SHALL become a folder's first ite
 - **THEN** the insertion line shows under the row, as far in as the folder's tabs, and no band shows
 
 #### Scenario: A folder dragged over a folder
-- **WHEN** the user drags the folder "Trip" over the middle of the row of the closed folder "Docs"
+- **WHEN** the closed folder "Docs" lists nothing, and the user drags the folder "Trip" over the middle of its row
 - **THEN** the band covers the row, as for a tab, and no insertion line shows
 
 ### Requirement: Dragging tabs out of a folder
@@ -277,7 +281,7 @@ A folder SHALL be draggable within its Space's pinned section, with everything i
 - **THEN** "Docs" stays where it was
 
 #### Scenario: Into a closed folder
-- **WHEN** the user drops the folder "Trip", holding "Flights", on the middle of the row of the closed folder "Docs"
+- **WHEN** the closed folder "Docs" lists nothing, and the user drops the folder "Trip", holding "Flights", on the middle of its row
 - **THEN** the accent band covered the row, and "Trip" is the first item in "Docs", still holding "Flights"
 
 #### Scenario: Between an open folder's tabs
