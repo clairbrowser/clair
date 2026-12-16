@@ -40,7 +40,7 @@ enum SettingsPage: String, CaseIterable {
     switch self {
     case .general: "gearshape"
     case .profiles: "person.2"
-    case .links: "interface.window.on.rectangle"
+    case .links: "macwindow.on.rectangle"
     case .advanced: "slider.horizontal.3"
     }
   }
