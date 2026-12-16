@@ -180,13 +180,6 @@ final class ImportTests: NativeWindowTestCase {
     return Dictionary(uniqueKeysWithValues: folders.keys.map { ($0, path($0)) })
   }
 
-  /// Shows a Space from the Spaces menu.
-  private func chooseSpace(_ name: String, in browser: Browser) async -> Bool {
-    guard browser.spaceName != name else { return true }
-    try? browser.chooseSpacesItem(name)
-    return await browser.waitForSpace(name)
-  }
-
   private func leftoverFolders() -> [String] {
     ((try? FileManager.default.contentsOfDirectory(atPath: userTemporaryDirectory.path)) ?? [])
       .filter { $0.hasPrefix("clair-import-") }
@@ -266,13 +259,19 @@ final class ImportTests: NativeWindowTestCase {
     // Once more beside a folder an earlier version named with its path, which
     // stays as it is (browser-import spec, "Folders from an import before
     // nesting").
-    browser.ui.activate()
-    let space1 = await chooseSpace("Space 1", in: browser)
-    try require(space1, "The window doesn't show Space 1: \(browser.spaceName)")
     let flatName = "Parent Folder / Child Folder"
-    try browser.newFolderFromTabMenu(flatName)
-    let added = await Harness.wait(for: 15) { browser.folderNames.contains(flatName) }
-    try require(added, "Tabs › New Folder… added no folder: \(browser.folderNames)")
+    try await browser.relaunch {
+      let space1 = try XCTUnwrap(try browser.spaceRecords().first { $0.value["name"] as? String == "Space 1" }?.key)
+      try browser.editClairState { clair in
+        var pins = clair["pins"] as? [String: Any] ?? [:]
+        var items = pins["items"] as? [String: Any] ?? [:]
+        items["00000000-0000-4000-8000-000000000001"] = [
+          "kind": "group", "space": space1, "order": "a9", "name": flatName,
+        ]
+        pins["items"] = items
+        clair["pins"] = pins
+      }
+    }
     try browser.openImportDialog()
     try await browser.chooseImportSource("arc", named: "Arc")
     let third = try await browser.runImport()
