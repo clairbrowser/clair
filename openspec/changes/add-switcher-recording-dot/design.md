@@ -35,7 +35,7 @@ The disc and the core each cast the same faint shadow, a little downward, as in 
 
 ### D2. Clair's pulse, not Arc's switcher's
 
-Arc's dot pulses every 1.4 s in both recordings of its switcher, against the 1.5 s measured in its sidebar, and fades to the same 0.36. Clair keeps 1.5 s and 0.36 in both (the owner's decision, 2026-12-16), so a tab's two dots, which can show at once, pulse in step.
+Arc's dot pulses every 1.4 s in every recording of its switcher, against the 1.5 s measured in its sidebar, and fades to the same 0.36. Clair keeps 1.5 s and 0.36 in both (the owner's decision, 2026-12-16), so a tab's two dots, which can show at once, pulse in step.
 
 ### D3. The card carries whether it records, set as the switcher opens
 
@@ -72,4 +72,4 @@ The card's accessibility value is `RecordingDotView.label` while it shows the do
 
 ## Open Questions
 
-- Dark Mode, a card that isn't selected and a split weren't seen in Arc. The dot is specified the same in all of them, so seeing them would only confirm it.
+- A split's card wasn't seen in Arc. The owner chose its dot (D5), so seeing it would only tell whether Clair differs.
