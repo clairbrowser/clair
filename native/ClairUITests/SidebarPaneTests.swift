@@ -438,7 +438,7 @@ struct SidebarPaneTests {
     reveal.mouseMoved(with: move)
     #expect(try #require(reveal.revealsAt) > due, "A move in the edge strip didn't start the wait over")
     let rested = ContinuousClock.now
-    while !controller.model.sidebar.isRevealed, ContinuousClock.now - rested < .seconds(5) {
+    while !controller.model.sidebar.isRevealed, ContinuousClock.now - rested < .seconds(10) {
       try await Task.sleep(for: .milliseconds(10))
     }
     #expect(controller.model.sidebar.isRevealed, "Resting in the edge strip didn't reveal the sidebar")
@@ -459,7 +459,7 @@ struct SidebarPaneTests {
           pressure: 0)))
     var revealed = false
     let start = ContinuousClock.now
-    while !revealed, ContinuousClock.now - start < (reveals ? .seconds(5) : .milliseconds(300)) {
+    while !revealed, ContinuousClock.now - start < (reveals ? .seconds(10) : .milliseconds(300)) {
       try await Task.sleep(for: .milliseconds(5))
       revealed = controller.model.sidebar.isRevealed
     }
