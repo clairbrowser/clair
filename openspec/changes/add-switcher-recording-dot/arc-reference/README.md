@@ -1,12 +1,12 @@
 # Arc's recording dot in the tab switcher: reference
 
-Measured on 2026-12-16 from the owner's screen recording of Arc, 1870 × 856 px at 2 px per point, 3.75 s, in Light Mode. Ctrl+Tab is held with the first card, a Google Meet call, selected. Frames were taken with `tests/probe/`'s `frames` tool and measured with `measure line` and `measure pixel`. An earlier recording the same day, with the call's card second, gave the same sizes, place and pulse. The recordings show private pages, so they aren't kept here, and the crops leave out the page and its title.
+Measured on 2026-12-16 from the owner's screen recording of Arc, 1870 × 856 px at 2 px per point, 3.75 s, in Light Mode. Ctrl+Tab is held with the first card, a Google Meet call, selected. Frames were taken with `tests/probe/`'s `frames` tool and measured with `measure line` and `measure pixel`. An earlier recording the same day, with the call's card second, gave the same sizes, place and pulse. The recordings show private pages in their other cards, so they aren't kept here; the crops show only the call's card, without its title.
 
 Keep these crops. They move with the change when it's archived.
 
 | File | Shows |
 |---|---|
-| card-dot-full.png | The card's top-left corner, 32 × 40 pt: the panel, the selection's highlight, the dot at full red and the preview's edge under it. |
+| card-dot-full.png | The selected card's whole preview in the selection's highlight, cropped above the title, with the dot at full red over the top-left corner. |
 | card-dot-faded.png | The same at the dot's palest. The white ring is unchanged. |
 
 ## Measurements
