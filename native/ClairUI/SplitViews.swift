@@ -394,8 +394,8 @@ enum SplitRows {
   }
 
   /// A pinned split's row: its pages' titles from when they were last open,
-  /// or its name once named, − while its pages are open and × otherwise
-  /// (split-view spec, "The pinned split row").
+  /// or its name once named, − while selected and × otherwise (split-view
+  /// spec, "The pinned split row").
   static func pinned(
     _ split: any ClairPinnedSplit, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any WindowActions)?
@@ -416,9 +416,9 @@ enum SplitRows {
     let renameSplit: () -> Void = { [weak actions] in
       actions?.beginRenaming(RowRename(row: renameRow, selectsAll: true, caret: nil))
     }
-    let button: SplitCell.Button = openTab != nil ? .closeKeepingPins : .removePin
+    let button: SplitCell.Button = isActive ? .closeKeepingPins : .removePin
     let onButton: () -> Void = { [weak actions] in
-      if let openTab {
+      if isActive, let openTab {
         actions?.closeSplit(of: openTab)
       } else if let firstPin {
         actions?.removePin(firstPin)

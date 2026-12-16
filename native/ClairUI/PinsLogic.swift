@@ -53,10 +53,9 @@ enum PinsLogic {
   /// The button a pinned row shows on hover (pinned-tabs spec, "Closing a
   /// pinned tab keeps it pinned", "Removing a pin").
   enum RowButton: Equatable {
-    /// "Close and Keep Pinned", on a pinned tab whose page is open, selected
-    /// or not.
+    /// "Close and Keep Pinned", on the selected pinned tab.
     case closeKeepingPin
-    /// "Remove Pin", on one whose page isn't open.
+    /// "Remove Pin", on any other.
     case removePin
 
     var help: String {
@@ -64,7 +63,7 @@ enum PinsLogic {
       case .closeKeepingPin:
         String(
           localized: "Close and Keep Pinned", bundle: #bundle,
-          comment: "Tooltip of the minus button on an open pinned tab's row. Closes its page and keeps the pin.")
+          comment: "Tooltip of the minus button on the selected pinned tab's row. Closes its page and keeps the pin.")
       case .removePin:
         String(
           localized: "Remove Pin", bundle: #bundle,
@@ -72,9 +71,8 @@ enum PinsLogic {
       }
     }
 
-    /// Cmd+W, which closes the selected tab, so only on its row.
-    func shortcut(isSelected: Bool) -> [String] {
-      self == .closeKeepingPin && isSelected ? ["⌘", "W"] : []
+    var shortcut: [String] {
+      self == .closeKeepingPin ? ["⌘", "W"] : []
     }
 
     var systemImage: String {
@@ -82,8 +80,8 @@ enum PinsLogic {
     }
   }
 
-  static func rowButton(isOpen: Bool) -> RowButton {
-    isOpen ? .closeKeepingPin : .removePin
+  static func rowButton(isSelected: Bool) -> RowButton {
+    isSelected ? .closeKeepingPin : .removePin
   }
 
   /// Whether the Space header offers its collapse chevron: while the Space
