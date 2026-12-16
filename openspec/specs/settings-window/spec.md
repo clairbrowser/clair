@@ -180,7 +180,7 @@ The Links page SHALL end with a card of its own below the Peek toggles, with no 
 - **THEN** the Link Rules dialog opens on the Settings window, which dims behind it
 
 ### Requirement: Links page icon
-The Links page's toolbar item SHALL show the `interface.window.on.rectangle` symbol, a window over a window as Arc's Links icon.
+The Links page's toolbar item SHALL show the `macwindow.on.rectangle` symbol, a window over a window as Arc's Links icon.
 
 #### Scenario: The toolbar
 - **WHEN** the user opens the Settings window
