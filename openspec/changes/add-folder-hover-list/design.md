@@ -7,7 +7,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **The folder's row** is `FolderCell`, a cell of the sidebar's table. Its `box` hovers through a `HoverTracker`, which ends the hover when the row moves from under the pointer or is hidden, and, unless it `staysWithoutKey`, when its window stops being key.
 - **The folder's tabs** are in the `ClairFolder` snapshot. `PinsLogic.allPins` already walks nested folders and splits, in the sidebar's order.
 - **A child window that takes the keyboard** exists: `ExtensionPopupWindow` can become key but not main, and watches for Esc and for clicks outside it. The tooltip's and the tab switcher's panels never become key.
-- **When a tab was last shown** is `ClairSpaceTabs::LastUsed`, kept on the open tab and in its session entry, for closing idle Today tabs. A pinned tab whose page isn't open has no time.
+- **A pinned row's button** is `PinsLogic.rowButton`, drawn by `RowButton`: − (`closeKeepingPin`) while the page is open, × (`removePin`) while it isn't. A pinned split's row has one for both its pages.
 - **A revealed sidebar** conceals when the pointer leaves it, unless `BrowserWindowModel.isSidebarPopoverOpen` (`SidebarRevealController`).
 
 ## Goals / Non-Goals
@@ -16,7 +16,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - The behavior in `specs/`.
 
 **Non-Goals:**
-- Arc's exact look. The popover uses Clair's popovers' surface, with Arc's sizes, tuned by hand in task 3.5.
+- Arc's exact look. The popover uses Clair's popovers' surface, with Arc's sizes, tuned by hand in task 2.5.
 - A general "hover card" for other rows. A second use would be the time to generalise the controller.
 - The command bar's matching or ranking. Arc's search here is plain text, and so is Clair's.
 
@@ -48,32 +48,29 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **Times:** `Metrics.FolderPopover.delay` 500 ms, `grace` 150 ms and `fade` 50 ms, Arc's.
 - **Held:** while the field holds text, the pointer doesn't count. Emptying the field goes back to [shown], or to [leaving] when the pointer is elsewhere.
 - **Another folder's row**, with nothing typed, starts that folder's rest, and the first popover goes by its own grace. While held, other folders' rows do nothing.
-- **The folder changes under it.** A `ModelEffect` reads the folder: when it opens, loses its last tab or is deleted, the popover goes; when its tabs change, the list follows, keeping the text and the highlighted tab.
+- **The folder changes under it.** A `ModelEffect` reads the folder: when it opens, loses its last tab or is deleted, the popover goes; when its tabs change, the list follows, keeping the text, and the highlighted tab or else the row now in its place.
 
 ### D3. The list
 
-`FolderPopoverList`, pure, turns a folder into rows: `allPins(folder.items)`, each with its name or title, URL, icon and `lastShown`, sorted by `lastShown` descending. The sort is stable and puts nil last, so tabs never shown keep the sidebar's order. A tab a window shows now counts as shown now.
+`FolderPopoverList`, pure, turns a folder into rows: `allPins(folder.items)`, in its order, the sidebar's, each with its name or title, its URLs, its icon and its button.
 
-- **The order is taken as the popover shows**, so rows don't move under the pointer while a page in another window is shown. The times are formatted then too.
-- **Filtering** keeps the rows whose name, title or URL contains the text, with `localizedStandardContains`, which ignores case and accents.
-- **Times** come from `RelativeDateTimeFormatter`, and anything under a minute reads as "now" does in its named style. No string of Clair's own joins a number to a unit.
-- **The views:** a search field over an `NSTableView` in a scroll view, 45 pt a row, with a view of the popover's own for a row: icon, title, time. The table gives reuse, scrolling to the highlighted row and accessibility. The field's delegate sends Up, Down, Return and Esc to the list, as the command bar's does.
-- **Alternative: the sidebar's `PinCell`s,** as the first plan had. They have no second line, and they bring buttons and renaming the popover doesn't have. Rejected.
+- **Filtering** keeps the rows whose name, title, pinned URL or open page's URL contains the text, with `localizedStandardContains`, which ignores case and accents.
+- **The views:** a search field over an `NSTableView` in a scroll view, with a view of the popover's own for a row: icon, title and, under the pointer, the button. The table gives reuse, scrolling to the highlighted row and accessibility. The field's delegate sends Up, Down, Return and Esc to the list, as the command bar's does.
+- **Not Arc's order.** Arc sorts by last use and shows the time under each title. Clair knows when an open tab was last used, but not a pinned tab whose page isn't open, so it would need a saved time and an engine change. The author left it out. A row has one line, at the sidebar's row pitch.
+- **Alternative: the sidebar's `PinCell`s,** as the first plan had. They bring renaming, drags and the split's chips, which the popover doesn't have. Rejected; the button and its rules are shared instead.
 
-### D4. When a pinned tab was last shown is saved
+### D4. The buttons
 
-The Local State pref `clair.pin_times`, `{ "<pin uuid>": <microseconds> }`, read and written by `ClairPinStore` beside `clair.closed_groups`. Like it, the pref is this Mac's and outside the pins' records, so showing a tab doesn't rewrite a record a later sync would send.
+A row shows `RowButton` with `PinsLogic.rowButton`'s glyph and tooltip under the pointer, without the ⌘W hint, since the keyboard is in the field. Arc's rows have none; the author chose to keep them.
 
-- **Written** when a pin's tab stops being shown, when its page closes and when Clair quits, from `ClairSpaceTabs::LastUsed`. Local State batches its writes.
-- **Removed** with the pin, and kept in a `Removal` so Restore brings it back. Duplicate copies no time, and an import gives none.
-- **The contract:** `ClairPin` gains `lastShown`, a nullable `NSDate`.
-- **A private window** has no pins, so nothing is written from one.
-- **Alternative: the profile's history,** by URL. It may be cleared or off, and the pin's page is often at another URL than its pinned one. Rejected.
+- **A click** calls `closeKeepingPin` or `removePin`, and nothing else: the panel refuses first responder for the button, so the field keeps the keyboard and its text. The list then follows the model (D2).
+- **The page of a split** has the split's button. `removePin` on either of its pins removes the split, and − closes both pages, as on the split's row in the sidebar. A button for one page would need a way to close one page of a pinned split and keep it, which Clair doesn't have: closing a pane takes it out of the split.
+- **Removing the selected tab's page** with − changes the window's tab (`pinned-tabs`), and the popover stays: the new tab's page doesn't take the keyboard while the panel is key.
 
 ### D5. Its place and size
 
 ```
-height = 48 (field) + 5 + 45 × min(tabs, 6), at most the window's height less 8 pt at each end
+height = 48 (field) + 5 + Metrics.Row.pitch × min(tabs, 6), at most the window's height less 8 pt at each end
 x      = sidebar's trailing edge + 5 pt, kept on the screen
 y      = centred on the row, then moved to keep 8 pt inside the window's top and bottom
 ```
@@ -99,16 +96,12 @@ A mouse down on the row cancels the rest. The click that closes a folder then st
 
 ### D8. Text and accessibility
 
-"Search \(name)…" is one lookup with the folder's name interpolated, and "No tabs matching that search" another. Copy Link reuses its string. The panel has the identifier `clair.folderPopover`, its field `clair.folderPopoverField` and its rows `clair.folderPopoverRow`. VoiceOver reads a row as its title and time. VoiceOver users reach the same tabs by opening the folder.
+"Search \(name)…" is one lookup with the folder's name interpolated, and "No tabs matching that search" another. Copy Link reuses its string. The panel has the identifier `clair.folderPopover`, its field `clair.folderPopoverField` and its rows `clair.folderPopoverRow`. VoiceOver reads a row as its title, with its button as an action. VoiceOver users reach the same tabs by opening the folder.
 
 ## Risks / Trade-offs
 
 - **[Resting the pointer on a folder takes the keyboard from a page]** → Arc's behavior. The popover needs half a second of rest, and leaves the keyboard where it was when it goes. What was typed meanwhile is in the field, not the page. If it annoys in use, D1's rejected alternative is a small change.
-- **[The browser window flickers between key and not]** as the panel takes over → D1's `isWindowKey` rule, checked at 60 fps in task 3.4.
+- **[The browser window flickers between key and not]** as the panel takes over → D1's `isWindowKey` rule, checked at 60 fps in task 2.4.
 - **[The engine's page reacts to losing focus]**, such as a page closing its own menu on blur → the same happens for any key child window, such as an extension's popup. Accepted.
-- **[The pin times grow stale in number]** → they are pruned with the pins, on load and on removal.
-- **[The runtime suite can't hover]** reliably for half a second on hosted runners → the tooltip tests already rely on XCUITest's `hover()`; if it proves unreliable, the runtime test is cut to what unit tests can't cover, the saved times and the keyboard's return.
-
-## Migration Plan
-
-Pins saved before have no time: they list last, in the sidebar's order, until shown. An older Clair ignores the pref.
+- **[× sits where a click would choose the tab]** → it's only under the pointer, at the trailing end, as in the sidebar, and Restore Last Closed Tab brings the pin back.
+- **[The runtime suite can't hover]** reliably for half a second on hosted runners → the tooltip tests already rely on XCUITest's `hover()`; if it proves unreliable, the runtime test is cut to what unit tests can't cover, such as the keyboard's return.

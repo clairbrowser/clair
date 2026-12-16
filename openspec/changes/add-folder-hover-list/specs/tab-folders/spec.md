@@ -18,27 +18,46 @@ While the pointer rests on a closed folder's row, a popover SHALL show beside th
 - **THEN** the popover shows beside the revealed sidebar
 
 ### Requirement: The popover's tabs
-The popover SHALL list every pinned tab in the folder, at any depth, as one flat list without rows for the folders in it, and each page of a pinned split as a row of its own. Each row SHALL show the tab's icon, its name or else its title, and under it how long ago a window last showed it. The most recently shown SHALL come first. Tabs no window has shown SHALL come last, in the sidebar's order, without a time.
+The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each page of a pinned split as a row of its own. Each row SHALL show the tab's icon and its name, or else its title.
 
 #### Scenario: The order
-- **WHEN** "Docs" holds "Spec", last shown an hour ago, and then "Plan", last shown 5 minutes ago
-- **THEN** the popover lists "Plan", "5 minutes ago", and then "Spec", "1 hour ago"
+- **WHEN** "Docs" holds "Spec" and then "Plan", and "Plan" was shown last
+- **THEN** the popover lists "Spec" and then "Plan"
 
 #### Scenario: Nested folders
-- **WHEN** "Docs" holds "Spec" and the folder "Drafts", which holds "Plan"
-- **THEN** the popover lists "Spec" and "Plan", and not "Drafts"
+- **WHEN** "Docs" holds "Spec", then the folder "Drafts", which holds "Plan", then "Notes"
+- **THEN** the popover lists "Spec", "Plan" and "Notes", and not "Drafts"
 
 #### Scenario: A split
 - **WHEN** "Docs" holds a pinned split of "News" and "Plan"
 - **THEN** the popover lists "News" and "Plan" in a row each
 
-#### Scenario: Never shown
-- **WHEN** an import brought "Docs" with "Spec" and "Plan", and the user has shown only "Plan"
-- **THEN** the popover lists "Plan" with its time, and then "Spec" without one
+### Requirement: Buttons on the popover's rows
+A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") while the tab's page is open, selected or not, and × ("Remove Pin") while it isn't, as `pinned-tabs` defines. On a split's page it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
 
-#### Scenario: After a relaunch
-- **WHEN** "Plan" was last shown 5 minutes before the user quit, and the user relaunches an hour later and rests the pointer on "Docs"
-- **THEN** "Plan" reads "1 hour ago"
+#### Scenario: A tab that isn't open
+- **WHEN** the popover of "Docs" shows "Spec" and "Plan", neither open, and the pointer is on "Plan"
+- **THEN** the row of "Plan" shows ×, with the tooltip "Remove Pin"
+
+#### Scenario: Removing a tab
+- **WHEN** the user clicks × on "Plan" in the popover
+- **THEN** "Plan" leaves the folder and the popover, which stays open showing "Spec", and the window keeps its tab
+
+#### Scenario: An open tab
+- **WHEN** the page of "Plan" is open, another tab is selected, and the user clicks − on "Plan" in the popover
+- **THEN** the page of "Plan" closes, "Plan" stays in the popover and shows × under the pointer, and the window keeps its tab
+
+#### Scenario: A page of a split
+- **WHEN** "News" and "Plan" are a pinned split whose pages are open, and the user clicks − on "News" in the popover
+- **THEN** both pages close, and both rows stay
+
+#### Scenario: While searching
+- **WHEN** the user has typed "pl", the popover lists "Plan" and "Planner", and the user clicks × on "Plan"
+- **THEN** it lists "Planner", with "pl" still in the field and the keyboard still there
+
+#### Scenario: The last tab
+- **WHEN** the popover shows the folder's only tab, whose page isn't open, and the user clicks its ×
+- **THEN** the tab leaves the folder, and the popover goes
 
 ### Requirement: The popover's place and size
 The popover SHALL be centred vertically on the folder's row, moved up or down as far as it takes to stay inside the window. It SHALL be as tall as its tabs need, up to six, and no taller than the window; more SHALL scroll. It SHALL keep its size while the user searches.

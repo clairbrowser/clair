@@ -40,9 +40,14 @@ In points.
 - **The pointer.** With nothing typed, the popover stays while the pointer is on the row, in the popover or between them, and goes when it leaves. On another closed folder, that folder's popover shows. With text typed, it stays until Esc, a click outside or a choice.
 - **No buttons** show on a row under the pointer.
 
+## What Clair doesn't copy
+
+- **The time since a tab was last used, and the order by it.** Clair lists the tabs in the sidebar's order, with one line each.
+- **No buttons.** Clair's rows show × or − under the pointer, as its sidebar's do.
+- The emoji.
+
 ## Not observed
 
-- What a tab that was never used shows, and its place.
 - Whether the keyboard goes back to the page's field it was taken from.
 - Another folder's row with text typed, Dark Mode, and the corner radius and shadow, which weren't measured.
 - A drag, a rename and the folder's own menu while the popover shows.
