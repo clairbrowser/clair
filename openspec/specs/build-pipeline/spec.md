@@ -117,7 +117,7 @@ When the ungoogled-chromium pin is unchanged and only Clair's patches or overlay
 - **THEN** the build starts from a fresh source tree, and the published engine still matches its key
 
 ### Requirement: Fast merge gate
-Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source. The gate covers the script tests, shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, and the native layer's build and unit tests against the contract header. For a pull request that doesn't change the engine key, the gate SHALL finish within 10 minutes.
+Every pull request that is ready for review, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source. The gate covers the script tests, shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, and the native layer's build and unit tests against the contract header. For a pull request that doesn't change the engine key, the gate SHALL finish within 10 minutes.
 
 #### Scenario: Native-only pull request
 - **WHEN** a pull request changes only the native layer's Swift sources
@@ -126,6 +126,21 @@ Every pull request, and every merge group in `main`'s merge queue, SHALL run a m
 #### Scenario: Merge group
 - **WHEN** a pull request is added to `main`'s merge queue
 - **THEN** the merge gate runs on its merge group's commit, and the queue merges it only if the gate passes there
+
+### Requirement: Draft pull requests run no merge gate
+A draft pull request SHALL run no job of the merge gate, the engine and patch checks included, until it is marked ready for review. The engine update pull request SHALL run them as a draft too, because its patch check is what marks it ready.
+
+#### Scenario: Push to a draft
+- **WHEN** a commit is pushed to a draft pull request from a branch other than `engine-update`
+- **THEN** every merge gate job is skipped
+
+#### Scenario: Draft marked ready
+- **WHEN** a draft pull request is marked ready for review
+- **THEN** the merge gate runs on it with no new push
+
+#### Scenario: Draft engine update
+- **WHEN** a commit is pushed to the engine update pull request while it is a draft
+- **THEN** the merge gate and the patch check run
 
 ### Requirement: Pushes to main run no merge gate
 A push to `main` SHALL NOT run the merge gate. A commit that came through the merge queue passed it as its merge group; one pushed past `main`'s ruleset, such as the release commit pushed with the release deploy key or an admin's merge that bypasses the queue, has not passed it.
