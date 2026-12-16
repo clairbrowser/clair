@@ -217,6 +217,8 @@ extension CALayer {
 /// front).
 final class TabListRowBox: ElementView {
   var onLayout: (() -> Void)?
+  /// Runs once the box has laid out its views.
+  var onLaidOut: (() -> Void)?
   var onHover: ((Bool) -> Void)?
   /// The row's full title, once the pointer has rested on it.
   var tooltip: String? { makeTooltip?() }
@@ -253,6 +255,7 @@ final class TabListRowBox: ElementView {
   override func layout() {
     onLayout?()
     super.layout()
+    onLaidOut?()
   }
 
   override func updateTrackingAreas() {

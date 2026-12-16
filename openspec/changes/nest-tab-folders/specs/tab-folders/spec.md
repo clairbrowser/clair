@@ -98,7 +98,7 @@ New Nested Folder… in a folder's menu SHALL open the folder if it's closed, ad
 - **THEN** New Nested Folder… is disabled
 
 ### Requirement: Deep rows in a narrow sidebar
-A row SHALL keep its full indent at every sidebar width, as in Arc. As its room shrinks, its title SHALL be cut short and then go, and its icon SHALL stay whole. A button the row shows on hover SHALL show there too, moving the icon towards the leading edge, past the pill's edge if need be.
+A row SHALL keep its full indent at every sidebar width, as in Arc. As its room shrinks, its title SHALL be cut short and then go, and its icon SHALL stay whole. A button the row shows on hover SHALL show there too, moving the icon towards the leading edge, past the pill's edge if need be. A speaker button SHALL show where the row has room for it beside the icon and that button.
 
 #### Scenario: The narrowest sidebar
 - **WHEN** the sidebar is at its narrowest and the selected tab is listed under seven open folders

@@ -228,8 +228,7 @@ $(other_spaces)
   "pins": {"version": 1, "items": {
 $(favorite_tiles)
     "$(pin 33)": {"kind": "pin", "space": "$home", "order": "a0", "url": "$pages/favicon.html?mail", "title": "Mail"},
-$(pinned_items)
-    }}}}}
+$(pinned_items)}}}}
 JSON
 
 # --- an update that waits ----------------------------------------------------------

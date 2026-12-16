@@ -13,6 +13,7 @@ Arc and Dia nest folders (Dia's tab groups) up to 7 deep. Clair's folders hold n
 - **Drops on a folder's row follow Arc's:** an open, empty folder takes a drop on its middle with the band, as a closed one does, and a closed folder that lists a tab takes it on its lower half with the line, as an open one does.
 - **Duplicate, Move to Space, Turn into Space, Delete, Restore and relaunch** take everything in the folder, at every depth. A duplicate is closed, as Arc's is, not open.
 - **Import keeps the nesting** from Arc and Dia, and a folder that holds only folders comes over. Folders are no longer renamed with their path, except any deeper than 7.
+- **A speaker button on pinned tabs.** A pinned tab that plays sound or is muted shows the button a Today tab has, so a closed folder that keeps a playing tab listed shows how to mute it.
 - **Deep rows in a narrow sidebar** keep their indent and shrink to their icon, as in Arc.
 - **BREAKING** (`ClairHost.h`): a `ClairFolder` can hold folders, and the calls that create and move a folder take the folder to put it in.
 
@@ -34,6 +35,7 @@ None.
 - `browser-import`: nested folders come over nested, and merge by name at every depth on a second import.
 - `sidebar`: the insertion line starts as far in as the items of the folder it's in, at any depth.
 - `spaces`: the tab commands count the tabs of open folders at every depth, and those a closed folder lists.
+- `pinned-tabs`: a pinned tab's row has the speaker button of a Today tab's.
 - `split-view`: leaves drops on a folder's row to `tab-folders`.
 
 ## Impact

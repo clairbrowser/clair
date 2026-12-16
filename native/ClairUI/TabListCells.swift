@@ -134,6 +134,7 @@ class TabListTitleCell: TabListCell {
     leadingView = view
     // Its part of the button's place is the icon's, which selects the row.
     button.coveredBy = view
+    box.onLaidOut = { [weak self] in self?.button.updateCovered() }
   }
 
   /// Shows the recording dot where the leading view starts, and the leading
@@ -386,8 +387,13 @@ final class RowButton: IconButton {
   /// no room for both, a press is the icon's (nest-tab-folders D5).
   weak var coveredBy: NSView?
 
+  /// Leaves the part the icon covers to it, once the row is laid out.
+  func updateCovered() {
+    hover.coveredLeading = isHidden ? 0 : max(0, (coveredBy?.frame.maxX ?? 0) - frame.minX)
+  }
+
   override func hitTest(_ point: NSPoint) -> NSView? {
-    if let coveredBy, coveredBy.superview === superview, coveredBy.frame.contains(point) { return nil }
+    if hover.coveredLeading > 0, point.x < frame.minX + hover.coveredLeading { return nil }
     return super.hitTest(point)
   }
 
