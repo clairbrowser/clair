@@ -47,6 +47,10 @@ final class SidebarRevealController: NSResponder {
   /// out its far edge, so it's a little wider, for a pointer 6 pt from the
   /// edge to count; in Arc, 5.9 pt reveals and 6 pt just doesn't.
   static let revealStripWidth: CGFloat = 6.1
+  /// How far past its trailing edge the pointer may go, onto the page, before
+  /// a revealed sidebar hides, however long it stays there: Arc's, whose
+  /// sidebar ends 211 pt from the window's edge and hides from 286 pt.
+  static let stayWidth: CGFloat = 75
 
   private let model: BrowserWindowModel
   /// The root view, whose tracking area this is.
@@ -111,9 +115,12 @@ final class SidebarRevealController: NSResponder {
   /// pointer leaves; nil while the sidebar shows.
   private var revealTrackingRect: CGRect? {
     guard let view, model.sidebar.isHidden, !model.isPageFullscreen else { return nil }
-    return model.sidebar.isRevealed
-      ? restingFrame().insetBy(dx: -8, dy: -8)
-      : CGRect(x: 0, y: 0, width: Self.revealStripWidth, height: view.bounds.height)
+    guard model.sidebar.isRevealed else {
+      return CGRect(x: 0, y: 0, width: Self.revealStripWidth, height: view.bounds.height)
+    }
+    var rect = restingFrame().insetBy(dx: -8, dy: -8)
+    rect.size.width += Self.stayWidth - 8
+    return rect
   }
 
   /// Replaces the tracking area only when its rect changes: a new area starts

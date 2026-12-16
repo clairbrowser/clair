@@ -471,6 +471,20 @@ struct SidebarPaneTests {
     #expect(revealed == reveals)
   }
 
+  /// A revealed sidebar stays while the pointer is within 75 points of its
+  /// trailing edge, as in Arc, so straying a little onto the page doesn't
+  /// hide it.
+  @Test func aRevealedSidebarStaysForAPointerJustPastIt() throws {
+    let (_, controller) = makeWindow(hidden: true)
+    let root = controller.rootViewController
+    let reveal = try #require(root.reveal)
+    controller.model.sidebar.isRevealed = true
+    settle(controller)
+    reveal.updateTracking()
+    let area = try #require(root.view.trackingAreas.first { $0.owner as? SidebarRevealController === reveal })
+    #expect(area.rect.maxX == frame(of: root.revealedPanel, in: controller).maxX + 75)
+  }
+
   /// Moves the pointer along `offsets`, in points from the window's leading
   /// edge, a move every 8 ms, until the sidebar is revealed, and says whether
   /// it was.

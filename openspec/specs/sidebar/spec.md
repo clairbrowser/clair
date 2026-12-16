@@ -301,11 +301,15 @@ Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with th
 - **THEN** Cmd+S hides the sidebar without opening a save panel, and Shift+Cmd+S opens the save panel for the page
 
 ### Requirement: Revealing the hidden sidebar
-While the sidebar is hidden, the pointer resting for about 60 ms, without a move, in the edge strip, the key window's first 6 points from its leading edge, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page; one that leaves sooner SHALL NOT. Once the pointer leaves the overlay, the sidebar SHALL slide back out at once. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
+While the sidebar is hidden, the pointer resting for about 60 ms, without a move, in the edge strip, the key window's first 6 points from its leading edge, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page; one that leaves sooner SHALL NOT. Once the pointer is 75 points past the overlay, it SHALL slide back out. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
 
 #### Scenario: Hover reveal
 - **WHEN** the sidebar is hidden and the pointer reaches the window's leading edge
-- **THEN** the sidebar slides in over the page, the page keeps its size, and moving the pointer off the overlay hides it again
+- **THEN** the sidebar slides in over the page, the page keeps its size, and moving the pointer well off the overlay hides it again
+
+#### Scenario: Straying onto the page
+- **WHEN** the sidebar is revealed and the pointer moves onto the page, less than 75 points past the sidebar's trailing edge
+- **THEN** the sidebar stays, however long the pointer rests there; in Arc, a sidebar that ends 211 points from the window's edge stays at 285.5 points and hides at 286
 
 #### Scenario: Pushing against the screen's edge
 - **WHEN** the sidebar is hidden, the window's leading edge is the screen's, and the pointer keeps moving along it or pushing against it
@@ -366,7 +370,7 @@ The hidden sidebar SHALL show and hide when Arc's does, within about a frame at 
 - **THEN** the sidebar's first frame shows about 155 ms after its last move, however long that takes, and a move that goes nowhere counts
 
 #### Scenario: Hiding
-- **WHEN** the sidebar is revealed and the pointer leaves it for the page, or goes more than 250 points beyond the window's edge
+- **WHEN** the sidebar is revealed and the pointer goes 75 points past its trailing edge onto the page, or more than 250 points beyond the window's edge
 - **THEN** the sidebar is visibly on its way out about 50 ms later, half gone about 70 ms after the pointer left, and gone about 130 ms after
 
 #### Scenario: Sliding in
