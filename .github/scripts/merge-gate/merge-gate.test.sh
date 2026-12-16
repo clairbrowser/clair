@@ -61,7 +61,25 @@ check "a docs-only pull request whose macOS jobs ran passes" 0 $?
 override pull_request true scripts=failure native=skipped
 check "a docs-only pull request whose script tests failed fails" 1 $?
 
-# A skip that isn't for documentation fails.
+# A draft skips the macOS jobs, and nothing else.
+override pull_request false --draft true scripts=skipped native=skipped
+check "a draft may skip the macOS jobs" 0 $?
+override pull_request false --draft false scripts=skipped native=skipped
+check "a pull request that isn't a draft may not" 1 $?
+override pull_request false --draft true scripts=skipped native=failure
+check "a draft whose native build failed fails" 1 $?
+for job in changes lint linux-scripts engine-check; do
+  override pull_request false --draft true scripts=skipped native=skipped "$job=skipped"
+  check "a skipped $job fails a draft" 1 $?
+  override pull_request false --draft true scripts=skipped native=skipped "$job=failure"
+  check "a failed $job fails a draft" 1 $?
+done
+override merge_group false --draft true scripts=skipped native=skipped
+check "a merge group can't be a draft" 2 $?
+override pull_request false --draft yes
+check "an unknown draft value is refused" 2 $?
+
+# A skip that isn't for documentation or a draft fails.
 override pull_request false scripts=skipped
 check "skipped script tests fail a code change" 1 $?
 grep -q "FAIL     scripts: skipped, expected success" "$work/out"
