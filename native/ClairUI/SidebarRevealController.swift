@@ -43,9 +43,10 @@ final class SidebarRevealController: NSResponder {
   static let overshootWidth: CGFloat = 50
   static let wideOvershootWidth: CGFloat = 250
   /// The strip at the window's leading edge that reveals a hidden sidebar,
-  /// narrower than the inset beside the card: as wide as
-  /// Arc's, where 5.9 pt from the edge reveals and 6 pt doesn't.
-  static let revealStripWidth: CGFloat = 6
+  /// narrower than the inset beside the card: 6 pt, as Arc's. A rect leaves
+  /// out its far edge, so it's a little wider, for a pointer 6 pt from the
+  /// edge to count; in Arc, 5.9 pt reveals and 6 pt just doesn't.
+  static let revealStripWidth: CGFloat = 6.1
 
   private let model: BrowserWindowModel
   /// The root view, whose tracking area this is.

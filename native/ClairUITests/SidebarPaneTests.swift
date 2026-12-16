@@ -449,9 +449,9 @@ struct SidebarPaneTests {
     #expect(controller.model.sidebar.isRevealed, "Resting in the edge strip didn't reveal the sidebar")
   }
 
-  /// Only the window's first 6 points reveal the hidden sidebar, as in Arc,
+  /// Only the window's first 6 points, the sixth included, reveal the sidebar,
   /// not the whole 10-point inset beside the card.
-  @Test(arguments: [(5, true), (7, false)] as [(CGFloat, Bool)])
+  @Test(arguments: [(6, true), (7, false)] as [(CGFloat, Bool)])
   func theEdgeStripIsNarrowerThanTheInset(x: CGFloat, reveals: Bool) async throws {
     let (browser, controller) = makeWindow(hidden: true)
     let reveal = try #require(controller.rootViewController.reveal)

@@ -355,7 +355,7 @@ The hidden sidebar SHALL show and hide when Arc's does, within about a frame at 
 
 #### Scenario: The edge strip's width
 - **WHEN** the pointer rests in the window near its leading edge
-- **THEN** the sidebar is revealed less than 6 points from the edge and not beyond: in Arc, 5.9 points reveals and 6 doesn't
+- **THEN** the sidebar is revealed up to and including 6 points from the edge, and not beyond: in Arc, 5.9 points reveals and 6 just doesn't
 
 #### Scenario: Passing inwards
 - **WHEN** the pointer comes from beside the window and crosses the edge onto the page without stopping
