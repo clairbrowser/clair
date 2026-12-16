@@ -1,17 +1,24 @@
 # Arc's recording dot in the tab switcher: reference
 
-Measured on 2026-12-16 from the owner's screen recording of Arc, 1870 × 856 px at 2 px per point, 4.35 s, in Light Mode. Ctrl+Tab is held with the card of a Google Meet call selected. Frames were taken with `tests/probe/`'s `frames` tool and measured with `measure line` and `measure pixel`. The recording shows a private meeting, so neither it nor any crop of it is kept here.
+Measured on 2026-12-16 from the owner's screen recording of Arc, 1870 × 856 px at 2 px per point, 3.75 s, in Light Mode. Ctrl+Tab is held with the first card, a Google Meet call, selected. Frames were taken with `tests/probe/`'s `frames` tool and measured with `measure line` and `measure pixel`. An earlier recording the same day, with the call's card second, gave the same sizes, place and pulse. The recordings show private pages, so they aren't kept here, and the crops leave out the page and its title.
+
+Keep these crops. They move with the change when it's archived.
+
+| File | Shows |
+|---|---|
+| card-dot-full.png | The card's top-left corner, 32 × 40 pt: the panel, the selection's highlight, the dot at full red and the preview's edge under it. |
+| card-dot-faded.png | The same at the dot's palest. The white ring is unchanged. |
 
 ## Measurements
 
-In the recording's pixels, the preview's left and top edges are at x = 253 and y = 286, and the highlight's at x = 229 and y = 262.
+In the recording's pixels, the highlight's left and top edges are at x = 182 and y = 282, and the preview's at x = 206 and y = 306.
 
-**The dot.** The white disc spans x = 241 to 281 and y = 274 to 314: 20 pt across. The red core spans about 28 px each way: 14 pt, so a 3 pt white ring. The red reads (255, 1, 0) in the recording, whose colours are compressed and not colour-matched; the sidebar's lossless (255, 27, 26) is the one to use.
+**The dot.** The white disc spans x = 194 to 234 and y = 294 to 334: 20 pt across. The red core spans 28 px each way: 14 pt, so a 3 pt white ring. The red reads (255, 1, 0) in the recording, whose colours are compressed and not colour-matched; the sidebar's lossless (255, 27, 26) is the one to use.
 
 **Its place.** Its centre is 4 pt in from the preview's left edge and 4 pt down from its top edge, so it overhangs the preview by 6 pt on both sides and stays 6 pt inside the highlight's edges. It lies over the preview and isn't clipped by it. The favicon and the title have the same places as on the other cards.
 
-**The shadow.** A soft, faint one around the disc: the highlight darkens by about 9 % at the disc's left edge and is back to its own colour about 3 pt away. The cards' previews have a shadow of their own in Arc, which adds to it.
+**The shadow.** Soft, faint and cast a little downward. Beside the disc, the highlight darkens by about 9 % at the edge and is back to its own colour about 4 pt away; just above the disc it hardly darkens. The core casts one like it on the ring: the white below the core drops to about 90 % and is back 2 to 3 pt lower, with none above the core, and it fades with the core. The cards' previews have a shadow of their own in Arc, which adds to the disc's.
 
-**The pulse.** Only the core fades, over the white disc, with the sidebar dot's shape: from 1 to about 0.36 and back. Full red comes at about 1425, 2825 and 4225 ms and the palest at about 740, 2135 and 3535 ms, so a period of about 1.4 s, where Arc's sidebar measured 1.5 s (`add-tab-recording-indicator`).
+**The pulse.** Only the core, with its shadow, fades over the white disc, with the sidebar dot's shape: from 1 to about 0.36 and back. Full red comes at about 965 and 2365 ms and the palest at about 265, 1665 and 3065 ms, so a period of about 1.4 s, where Arc's sidebar measured 1.5 s (`add-tab-recording-indicator`).
 
 Not observed: Dark Mode, a recording card that isn't selected, a split's card, the dot's tooltip, and a capture that starts or stops while the panel shows.

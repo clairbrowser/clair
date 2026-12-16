@@ -27,7 +27,7 @@ See `proposal.md` for why, and `arc-reference/README.md` for Arc's measurements.
 
 The dot's sizes move to a small `Style`, given when it's made: `.tab`, the 8 pt disc with the 6 pt core and the tooltip, and `.card`, a 20 pt disc with a 14 pt core, a soft shadow and no tooltip. The colours, the pulse and the label stay shared. The sidebar's callers keep `.tab` as the default, so nothing there changes.
 
-The shadow is the disc layer's own, with a shadow path. Arc's was measured from a compressed recording, so its values are a starting point, 20 % black, 2 pt radius, no offset, to be set by comparing captures.
+The disc and the core each cast the same faint shadow, a little downward, as in Arc: the disc's on the card, and the core's on the white ring, fading with the core since it's the same layer's. Both are the layers' own, with shadow paths. Arc's were measured from a compressed recording, so their values are a starting point, 20 % black, 2 pt radius, 1 pt down, to be set by comparing captures.
 
 *Alternative:* scale the 8 pt dot up. Rejected: the proportions differ (a 1 pt ring would become 2.5 pt, and Arc's is 3 pt), and the sidebar's has no shadow.
 
@@ -35,7 +35,7 @@ The shadow is the disc layer's own, with a shadow path. Arc's was measured from 
 
 ### D2. Clair's pulse, not Arc's switcher's
 
-Arc's dot pulses every 1.4 s in the recording of its switcher, against the 1.5 s measured in its sidebar, and fades to the same 0.36. Clair keeps 1.5 s and 0.36 in both (the owner's decision, 2026-12-16), so a tab's two dots, which can show at once, pulse in step.
+Arc's dot pulses every 1.4 s in both recordings of its switcher, against the 1.5 s measured in its sidebar, and fades to the same 0.36. Clair keeps 1.5 s and 0.36 in both (the owner's decision, 2026-12-16), so a tab's two dots, which can show at once, pulse in step.
 
 ### D3. The card carries whether it records, set as the switcher opens
 

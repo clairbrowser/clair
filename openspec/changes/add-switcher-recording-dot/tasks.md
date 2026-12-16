@@ -2,7 +2,7 @@
 
 ## 1. The dot's second size
 
-- [ ] 1.1 Give `RecordingDotView` a `Style` (design D1), `.tab` as the default and `.card` with the 20 pt disc, the 14 pt core, the shadow and no tooltip; verify with unit tests of each style's intrinsic size, core frame, corner radii, shadow and tooltip, that both have the same pulse and phase and neither pulses under Reduce Motion, and that the existing `RecordingDotTests` pass unchanged
+- [ ] 1.1 Give `RecordingDotView` a `Style` (design D1), `.tab` as the default and `.card` with the 20 pt disc, the 14 pt core, the shadows of both and no tooltip; verify with unit tests of each style's intrinsic size, core frame, corner radii, shadow and tooltip, that both have the same pulse and phase and neither pulses under Reduce Motion, and that the existing `RecordingDotTests` pass unchanged
 
 ## 2. The card
 
@@ -15,7 +15,7 @@
 ## 3. Checks against the window and Arc
 
 - [ ] 3.1 Add states to `compare.sh`'s `recording` group for the switcher with a recording card that is selected, one that isn't, and a recording split's, and document them in `tests/probe/README.md` if it lists the group's states; verify they run in Light and Dark Mode, and put their pixel report in the pull request with that of the existing `panel-switcher-five` and `recording-row`, which must not change
-- [ ] 3.2 Capture the card's dot in the test copy with `tests/probe/record.sh`, opening the switcher twice, and compare its size, place and shadow with `arc-reference/README.md`; verify the size and place are within 1 px, the shadow matches the one measured there, and the dot pulses on both openings, in step with the sidebar's, and note the result in the pull request
+- [ ] 3.2 Capture the card's dot in the test copy with `tests/probe/record.sh`, opening the switcher twice, and compare its size, place and shadow with `arc-reference/README.md`; verify the size and place are within 1 px, the shadows look the same beside Arc's crops, and the dot pulses on both openings, in step with the sidebar's, and note the result in the pull request
 - [ ] 3.3 Run `scripts/engine/engine-key.sh` on the branch and on `main`; verify the key is the same
 
 ## Workflow follow-up
