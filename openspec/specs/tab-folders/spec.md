@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Folders group the pinned tabs of a Space, as in Arc: a folder sits in the Space's pinned section among its pinned tabs, holds pinned tabs only, and opens and closes to show or hide them.
+Folders group the pinned tabs of a Space, as in Arc: a folder sits in the Space's pinned section among its pinned tabs, or in another folder, up to 7 deep. It holds pinned tabs, pinned splits and folders, and opens and closes to show or hide them. Closed, it still lists the tabs in use.
 
 ## Requirements
 

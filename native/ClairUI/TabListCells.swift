@@ -820,7 +820,7 @@ final class PinCell: TabListTitleCell {
     backButton.setHidden(!navigated)
     // The title, or the speaker, after the "/", or the gap from the icon.
     iconGap = navigated ? Metrics.PinnedRow.slashWidth : nil
-    showSpeaker(of: content.currentTab, animated: isSameRow && window?.isVisible == true) { [weak actions] tab in
+    showSpeaker(of: content.tab, animated: isSameRow && window?.isVisible == true) { [weak actions] tab in
       actions?.setMuted(!tab.isMuted, pin: pinID)
     }
     backButton.onClick = { [weak actions] in actions?.returnToPinnedURL(pinID) }
