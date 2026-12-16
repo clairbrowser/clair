@@ -2,7 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
-// reveal <x,y,w,h> [--trials <n>] [--stay <ms>] [--trace] <ms>:<dx> [<ms>:<dx>]...
+// reveal <x,y,w,h> [--trials <n>] [--stay <ms>] [--trace] [@]<ms>:<dx> [[@]<ms>:<dx>]...
 //
 // Times how long a hidden sidebar takes to show once the pointer arrives at
 // the window's leading edge, in Arc or Clair. <x,y,w,h> is the window's frame
@@ -12,11 +12,13 @@
 // Each trial rests the pointer on the page, then makes the moves given, real
 // ones: each <dx> is in points from the window's leading edge (negative is
 // beside the window), <ms> after the move before it. The last move is the
-// arrival, time 0. The window's leading 320 points are captured meanwhile, on
+// arrival, time 0, or the one marked with @, such as the move that crosses
+// the edge in a path that goes on beside the window. The window's leading 320 points are captured meanwhile, on
 // the same clock, and the first frame that differs from the page at rest is
 // the sidebar's first. With `--stay`, the pointer goes back to the page that
 // long after the arrival, so the shortest stay that still reveals is when the
-// app decides, with no drawing in it. `--trace` prints how far the sidebar
+// app decides, with no drawing in it, and the first frame in which the
+// sidebar goes back is timed from that return. `--trace` prints how far the sidebar
 // has come in each frame, for the slide's curve.
 //
 // Frames come at the display's rate, so a single time is up to a frame late;
@@ -34,7 +36,7 @@ func fail(_ message: String, _ code: Int32 = 1) -> Never {
   FileHandle.standardError.write("reveal: \(message)\n".data(using: .utf8)!)
   exit(code)
 }
-let usage = "usage: reveal <x,y,w,h> [--trials <n>] [--stay <ms>] [--trace] <ms>:<dx> [<ms>:<dx>]..."
+let usage = "usage: reveal <x,y,w,h> [--trials <n>] [--stay <ms>] [--trace] [@]<ms>:<dx> [[@]<ms>:<dx>]..."
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 guard !arguments.isEmpty else { fail(usage, 2) }
@@ -45,6 +47,7 @@ var trials = 10
 var stay: Double?
 var traces = false
 var moves: [(wait: Double, dx: Double)] = []
+var marked: Int?
 while !arguments.isEmpty {
   let argument = arguments.removeFirst()
   switch argument {
@@ -55,7 +58,8 @@ while !arguments.isEmpty {
     }
     if argument == "--trials" { trials = Int(value) } else { stay = value }
   default:
-    let parts = argument.split(separator: ":").compactMap { Double($0) }
+    if argument.hasPrefix("@") { marked = moves.count }
+    let parts = argument.drop { $0 == "@" }.split(separator: ":").compactMap { Double($0) }
     guard parts.count == 2, parts[0] >= 0, parts[0] <= 10_000 else { fail(usage, 2) }
     moves.append((parts[0], parts[1]))
   }
@@ -143,6 +147,7 @@ func pointerIs(at point: CGPoint) -> Bool {
 }
 
 var found: [Double] = []
+var hidden: [Double] = []
 var missed = 0
 var rest: Recorder.Frame?
 for trial in 1...trials {
@@ -159,16 +164,19 @@ for trial in 1...trials {
   guard let rest else { fail("no frame arrived: may this shell record the screen?") }
   var dropped = !pointerIs(at: middle)
   var arrival = now()
+  var last = arrival
+  var left: Double?
   var place = middle
   for (index, step) in moves.enumerated() {
-    sleepUntil(arrival + (index == 0 ? 0 : step.wait))
+    sleepUntil(last + (index == 0 ? 0 : step.wait))
     place = CGPoint(x: window.minX + step.dx, y: window.midY)
-    arrival = move(place)
+    last = move(place)
+    if index == marked ?? moves.count - 1 { arrival = last }
   }
   if let stay {
-    sleepUntil(arrival + stay)
+    sleepUntil(last + stay)
     dropped = dropped || !pointerIs(at: place)
-    move(middle)
+    left = move(middle) - arrival
     place = middle
   }
   usleep(900_000)
@@ -181,6 +189,11 @@ for trial in 1...trials {
   let first = frames.first { $0.extent > 0 }
   if let first { found.append(first.time) } else { missed += 1 }
   print("trial \(trial): " + (first.map { String(format: "%.0f ms", $0.time) } ?? "not revealed"))
+  if let left, let full = frames.map(\.extent).max(), full > 0,
+    let back = frames.first(where: { $0.time > left && $0.extent < full * 95 / 100 })
+  {
+    hidden.append(back.time - left)
+  }
   if traces {
     print("  " + frames.filter { $0.time > 0 }.map { String(format: "%.0f:%d", $0.time, $0.extent) }.joined(separator: " "))
   }
@@ -192,3 +205,7 @@ print(
   "revealed \(found.count) of \(found.count + missed)"
     + (sorted.isEmpty
       ? "" : String(format: ", first frame %.0f ms (median; %.0f to %.0f)", sorted[sorted.count / 2], sorted[0], sorted.last!)))
+if !hidden.isEmpty {
+  hidden.sort()
+  print(String(format: "hides from %.0f ms after leaving (median; %.0f to %.0f)", hidden[hidden.count / 2], hidden[0], hidden.last!))
+}

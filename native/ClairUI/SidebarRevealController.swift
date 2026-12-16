@@ -6,9 +6,11 @@ import AppKit
 
 /// When the hidden sidebar is revealed over the page, and hidden again
 /// (design D12; adopt-idiomatic-appkit-window D3; reveal-sidebar-on-arrival):
-/// the pointer staying in the window's leading inset, or resting beside the
-/// window, reveals it; leaving it hides it. It only sets `model.sidebar.isRevealed`: the root view controller
-/// moves the sidebar into its floating panel and slides it in and out.
+/// the pointer staying in the window's leading inset, or beside the window,
+/// reveals it; leaving it hides it. The delays match Arc's, as measured in
+/// the `sidebar` spec's "The hidden sidebar's timing, as measured in Arc". It
+/// only sets `model.sidebar.isRevealed`: the root view controller moves the
+/// sidebar into its floating panel and slides it in and out.
 ///
 /// The tracking area is the root view's, owned by this controller, which
 /// gets its events.
@@ -17,17 +19,23 @@ final class SidebarRevealController: NSResponder {
   /// reveals, from when it arrives, whether it moves there or not. The
   /// sidebar's first frame shows about 90 ms after this wait, so it's half
   /// shown about 160 ms after the pointer arrives, as Arc's is
-  /// (`tests/probe/tools/reveal.swift` times both). Waiting for the pointer to stop
-  /// instead put the reveal off for as long as the hand kept pushing against
-  /// the screen's edge, which sends moves that go nowhere.
+  /// (`tests/probe/tools/reveal.swift` times both). Waiting for the pointer to
+  /// stop instead, as Arc does here, put the reveal off for as long as the
+  /// hand kept pushing against the screen's edge, which sends moves that go
+  /// nowhere.
   static let revealDelay: Duration = .milliseconds(60)
   /// How long the pointer rests beside the window before the sidebar
-  /// reveals, 55 ms without a move, so a pointer still heading further out
-  /// doesn't reveal it. As in the inset, that shows the sidebar when Arc
-  /// does.
+  /// reveals: 55 ms without a move, so that it shows when Arc's does.
   static let revealRest: Duration = .milliseconds(55)
-  /// How long a revealed sidebar stays after the pointer leaves it, as in Arc.
-  static let concealDelay: Duration = .milliseconds(100)
+  /// How long after the pointer crosses the window's edge the sidebar
+  /// reveals when the pointer never rests: a hand that overshoots the edge
+  /// keeps moving, and waiting for it to stop missed the reveal altogether.
+  /// Arc's shows about 228 ms after the crossing, however fast the pointer
+  /// goes, so one thrown past the area in less time doesn't reveal it.
+  static let revealWhileMoving: Duration = .milliseconds(130)
+  /// How long a revealed sidebar stays after the pointer leaves it: no time,
+  /// as in Arc, whose sidebar is on its way out about 50 ms later.
+  static let concealDelay: Duration = .zero
   /// The area left of the window that counts as the leading inset, as in
   /// Arc: 50 pt, or 250 pt while the pointer was last in the window or is
   /// already in the area, so overshooting the inset still reveals. Measured
@@ -57,12 +65,15 @@ final class SidebarRevealController: NSResponder {
   /// Whether the area beside the window is wide: the pointer was last in the
   /// window or in the area.
   private var overshootIsWide = false
-  /// Whether the pointer was last in the area beside the window.
-  private var pointerIsBesideWindow = false
+  /// When the pointer arrived in the area beside the window, or nil while it
+  /// isn't there.
+  private var besideWindowSince: ContinuousClock.Instant?
   /// Where the pointer was last seen beside the window, so a move that goes
   /// nowhere, as against the screen's edge, doesn't start the rest over.
   private var lastPointBesideWindow: NSPoint?
   private var sidebarPopoverWasOpen = false
+  /// Whether the window is key, which tests replace: theirs never is.
+  var windowIsKey: (NSWindow) -> Bool = { $0.isKeyWindow }
   /// Looks again where the pointer is when a popover that held a revealed
   /// sidebar closes (arc-site-control-center design D8).
   private var popoverEffect: ModelEffect?
@@ -178,9 +189,7 @@ final class SidebarRevealController: NSResponder {
     overshootIsWide = true
     let exit = view?.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
     if isInOvershootZone(exit) {
-      pointerIsBesideWindow = true
-      lastPointBesideWindow = exit
-      startReveal(after: Self.revealRest)
+      pointerMovedBesideWindow(to: exit)
     } else {
       startConceal()
     }
@@ -192,7 +201,7 @@ final class SidebarRevealController: NSResponder {
   /// with it. A point on the window's left edge counts: that's where a
   /// pointer leaving through it is last seen.
   private func isInOvershootZone(_ point: NSPoint) -> Bool {
-    guard let window = view?.window, window.isKeyWindow, revealTrackingArea != nil else { return false }
+    guard let window = view?.window, windowIsKey(window), revealTrackingArea != nil else { return false }
     let frame = window.frame
     let width = overshootIsWide ? Self.wideOvershootWidth : Self.overshootWidth
     return point.x <= frame.minX && point.x >= frame.minX - width
@@ -219,7 +228,7 @@ final class SidebarRevealController: NSResponder {
     guard overshootMonitors.isEmpty else { return }
     overshootMonitors.add(
       NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
-        MainActor.assumeIsolated { self?.overshootPointerMoved() }
+        MainActor.assumeIsolated { self?.pointerMoved(to: NSEvent.mouseLocation) }
         return event
       })
   }
@@ -227,7 +236,7 @@ final class SidebarRevealController: NSResponder {
   private func stopOvershoot() {
     overshootMonitors.removeAll()
     overshootIsWide = false
-    pointerIsBesideWindow = false
+    besideWindowSince = nil
     lastPointBesideWindow = nil
   }
 
@@ -253,39 +262,60 @@ final class SidebarRevealController: NSResponder {
     updateOvershootMonitoring()
   }
 
-  private func overshootPointerMoved() {
+  /// The pointer moved, in the window or out of it, to `point` on screen.
+  func pointerMoved(to point: NSPoint) {
     guard let window = view?.window else { return }
-    let point = NSEvent.mouseLocation
     if window.frame.contains(point) {
       // In the window, its tracking areas decide; the area beside it widens.
       overshootIsWide = true
-      pointerIsBesideWindow = false
+      guard besideWindowSince != nil else { return }
+      // Back in from beside it, where no tracking area may have seen the
+      // pointer: a single move can take it past the inset, or past the
+      // revealed sidebar.
+      if let view, let rect = revealTrackingArea?.rect,
+        rect.contains(view.convert(window.convertPoint(fromScreen: point), from: nil))
+      {
+        restartReveal(after: Self.revealDelay)
+      } else {
+        startConceal()
+      }
+      besideWindowSince = nil
       lastPointBesideWindow = nil
       return
     }
     if isInOvershootZone(point) {
-      overshootIsWide = true
-      pointerIsBesideWindow = true
-      if point != lastPointBesideWindow {
-        lastPointBesideWindow = point
-        restartReveal()
-      } else {
-        startReveal(after: Self.revealRest)
-      }
+      pointerMovedBesideWindow(to: point)
       return
     }
     overshootIsWide = false
     lastPointBesideWindow = nil
-    if pointerIsBesideWindow {
-      pointerIsBesideWindow = false
+    if besideWindowSince != nil {
+      besideWindowSince = nil
       startConceal()
     }
+  }
+
+  /// The pointer is at `point` beside the window: reveal once it rests, or
+  /// has been there for `revealWhileMoving`. A move that goes nowhere doesn't
+  /// start the rest over.
+  private func pointerMovedBesideWindow(to point: NSPoint) {
+    overshootIsWide = true
+    let now = ContinuousClock.now
+    let since = besideWindowSince ?? now
+    besideWindowSince = since
+    guard point != lastPointBesideWindow else {
+      startReveal(after: Self.revealRest)
+      return
+    }
+    lastPointBesideWindow = point
+    restartReveal(after: min(Self.revealRest, max(.zero, since + Self.revealWhileMoving - now)))
   }
 
   // MARK: Revealing and concealing
 
   /// Reveals the sidebar after `delay`: in the inset, from when the pointer
-  /// arrived; beside the window, a rest. Asking again while that wait is
+  /// arrived; beside the window, a rest, or what's left of
+  /// `revealWhileMoving`. Asking again while that wait is
   /// under way doesn't restart it: the tracking area is rebuilt whenever the
   /// window lays out, which could otherwise put the reveal off for good.
   private func startReveal(after delay: Duration = revealDelay) {
@@ -303,19 +333,15 @@ final class SidebarRevealController: NSResponder {
     }
   }
 
-  /// The pointer moved beside the window: wait for it to rest again. Only
-  /// those moves restart the wait, not layout, which rebuilds the tracking
-  /// area and asks `startReveal` again, nor moves in the inset.
-  private func restartReveal() {
-    guard model.sidebar.isHidden, !model.sidebar.isRevealed else {
-      startReveal(after: Self.revealRest)
-      return
-    }
+  /// The pointer moved beside the window, or came back in from there: wait
+  /// anew. Only those moves restart the wait, not layout, which rebuilds the
+  /// tracking area and asks `startReveal` again, nor moves in the inset.
+  private func restartReveal(after delay: Duration) {
     if revealTask != nil, revealTaskReveals {
       revealTask?.cancel()
       revealTask = nil
     }
-    startReveal(after: Self.revealRest)
+    startReveal(after: delay)
   }
 
   private func startConceal() {

@@ -444,6 +444,45 @@ struct SidebarPaneTests {
     #expect(controller.model.sidebar.isRevealed, "Moving in the leading inset never revealed the sidebar")
   }
 
+  /// Moves the pointer along `offsets`, in points from the window's leading
+  /// edge, a move every 8 ms, until the sidebar is revealed, and says whether
+  /// it was.
+  private func movePointer(_ offsets: [CGFloat], in controller: BrowserWindowController) async throws -> Bool {
+    let reveal = try #require(controller.rootViewController.reveal)
+    let frame = try #require(controller.rootViewController.view.window).frame
+    reveal.windowIsKey = { _ in true }
+    for offset in offsets {
+      reveal.pointerMoved(to: NSPoint(x: frame.minX + offset, y: frame.midY))
+      try await Task.sleep(for: .milliseconds(8))
+      if controller.model.sidebar.isRevealed { return true }
+    }
+    return false
+  }
+
+  /// A pointer that crosses the leading edge and keeps moving beside the
+  /// window reveals the sidebar, as in Arc: waiting for it to rest never did.
+  @Test func movesBesideTheWindowDontPutTheRevealOffForGood() async throws {
+    let (_, controller) = makeWindow(hidden: true)
+    // In steps of a third of a point, so even a slow machine, whose sleeps
+    // take longer, reveals it well within the 250 points.
+    let beside = (0..<600).map { -1 - CGFloat($0) / 3 }
+    #expect(try await movePointer([40, 20] + beside, in: controller))
+  }
+
+  /// A pointer passing inwards over the edge doesn't reveal the sidebar,
+  /// even when no event says it left the leading inset, as when one move
+  /// takes it across.
+  @Test func movingInwardsOverTheEdgeDoesntReveal() async throws {
+    let (_, controller) = makeWindow(hidden: true)
+    #expect(try await !movePointer([-49, -30, -10, 60, 120], in: controller))
+    // All along, since a layout would look where the real pointer is, and
+    // hide it again.
+    for _ in 0..<40 {
+      try await Task.sleep(for: .milliseconds(10))
+      #expect(!controller.model.sidebar.isRevealed)
+    }
+  }
+
   // MARK: A state that changes again while the last one animates
 
   /// Runs the run loop, with the window's animations, until `condition`
