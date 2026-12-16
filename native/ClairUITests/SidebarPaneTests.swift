@@ -420,11 +420,11 @@ struct SidebarPaneTests {
     #expect(panel.width >= SidebarState.widthRange.lowerBound)
   }
 
-  /// The hidden sidebar reveals once the pointer rests in the leading inset,
+  /// The hidden sidebar reveals once the pointer rests in the edge strip,
   /// as in Arc: a move there starts the wait over, even one that goes
   /// nowhere, as a hand pushing against the screen's edge sends, so a pointer
   /// passing along the edge doesn't reveal it by accident.
-  @Test func theLeadingInsetRevealsOnceThePointerRests() async throws {
+  @Test func theEdgeStripRevealsOnceThePointerRests() async throws {
     let (browser, controller) = makeWindow(hidden: true)
     let reveal = try #require(controller.rootViewController.reveal)
     // Long, so a slow machine's late moves don't count as a rest.
@@ -439,14 +439,36 @@ struct SidebarPaneTests {
     while ContinuousClock.now - start < .seconds(2) {
       reveal.mouseMoved(with: move)
       try await Task.sleep(for: .milliseconds(10))
-      #expect(!controller.model.sidebar.isRevealed, "Moving in the leading inset revealed the sidebar")
+      #expect(!controller.model.sidebar.isRevealed, "Moving in the edge strip revealed the sidebar")
       if controller.model.sidebar.isRevealed { return }
     }
     let rested = ContinuousClock.now
     while !controller.model.sidebar.isRevealed, ContinuousClock.now - rested < .seconds(5) {
       try await Task.sleep(for: .milliseconds(10))
     }
-    #expect(controller.model.sidebar.isRevealed, "Resting in the leading inset didn't reveal the sidebar")
+    #expect(controller.model.sidebar.isRevealed, "Resting in the edge strip didn't reveal the sidebar")
+  }
+
+  /// Only the window's first 6 points reveal the hidden sidebar, as in Arc,
+  /// not the whole 10-point inset beside the card.
+  @Test(arguments: [(5, true), (7, false)] as [(CGFloat, Bool)])
+  func theEdgeStripIsNarrowerThanTheInset(x: CGFloat, reveals: Bool) async throws {
+    let (browser, controller) = makeWindow(hidden: true)
+    let reveal = try #require(controller.rootViewController.reveal)
+    let root = controller.rootViewController.view
+    reveal.mouseMoved(
+      with: try #require(
+        NSEvent.mouseEvent(
+          with: .mouseMoved, location: root.convert(NSPoint(x: x, y: root.bounds.midY), to: nil), modifierFlags: [],
+          timestamp: 0, windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
+          pressure: 0)))
+    var revealed = false
+    let start = ContinuousClock.now
+    while !revealed, ContinuousClock.now - start < (reveals ? .seconds(5) : .milliseconds(500)) {
+      try await Task.sleep(for: .milliseconds(5))
+      revealed = controller.model.sidebar.isRevealed
+    }
+    #expect(revealed == reveals)
   }
 
   /// Moves the pointer along `offsets`, in points from the window's leading
@@ -475,7 +497,7 @@ struct SidebarPaneTests {
   }
 
   /// A pointer passing inwards over the edge doesn't reveal the sidebar,
-  /// even when no event says it left the leading inset, as when one move
+  /// even when no event says it left the edge strip, as when one move
   /// takes it across.
   @Test func movingInwardsOverTheEdgeDoesntReveal() async throws {
     let (_, controller) = makeWindow(hidden: true)

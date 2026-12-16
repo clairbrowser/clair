@@ -6,8 +6,8 @@ import AppKit
 
 /// When the hidden sidebar is revealed over the page, and hidden again
 /// (design D12; adopt-idiomatic-appkit-window D3; reveal-sidebar-on-arrival):
-/// the pointer resting in the window's leading inset, or staying beside the
-/// window, reveals it; leaving it hides it. The delays match Arc's, as measured in
+/// the pointer resting in the strip at the window's leading edge, or staying
+/// beside the window, reveals it; leaving it hides it. The delays match Arc's, as measured in
 /// the `sidebar` spec's "The hidden sidebar's timing, as measured in Arc". It
 /// only sets `model.sidebar.isRevealed`: the root view controller moves the
 /// sidebar into its floating panel and slides it in and out.
@@ -15,7 +15,7 @@ import AppKit
 /// The tracking area is the root view's, owned by this controller, which
 /// gets its events.
 final class SidebarRevealController: NSResponder {
-  /// How long the pointer rests in the leading inset before the sidebar
+  /// How long the pointer rests in the edge strip before the sidebar
   /// reveals: 60 ms without a move there, even one that goes nowhere. The
   /// sidebar's first frame shows about 90 ms after this wait, so it shows
   /// when Arc's does (`tests/probe/tools/reveal.swift` times both). Counting
@@ -35,16 +35,17 @@ final class SidebarRevealController: NSResponder {
   /// How long a revealed sidebar stays after the pointer leaves it: no time,
   /// as in Arc, whose sidebar is on its way out about 50 ms later.
   static let concealDelay: Duration = .zero
-  /// The area left of the window that counts as the leading inset, as in
+  /// The area left of the window that counts as the edge strip, as in
   /// Arc: 50 pt, or 250 pt while the pointer was last in the window or is
-  /// already in the area, so overshooting the inset still reveals. Measured
+  /// already in the area, so overshooting the strip still reveals. Measured
   /// in Arc: 250 pt reveals and 260 pt doesn't; arriving from elsewhere, 45 pt
   /// reveals and 100 pt doesn't.
   static let overshootWidth: CGFloat = 50
   static let wideOvershootWidth: CGFloat = 250
-  /// The strip at the leading edge that reveals a hidden sidebar: the whole
-  /// inset at the leading edge (design D18).
-  static let revealStripWidth = Metrics.Window.hiddenInset
+  /// The strip at the window's leading edge that reveals a hidden sidebar,
+  /// narrower than the inset beside the card: as wide as
+  /// Arc's, where 5.9 pt from the edge reveals and 6 pt doesn't.
+  static let revealStripWidth: CGFloat = 6
 
   private let model: BrowserWindowModel
   /// The root view, whose tracking area this is.
@@ -168,7 +169,7 @@ final class SidebarRevealController: NSResponder {
     startReveal()
   }
 
-  // A move in the inset starts the wait over, even one that goes nowhere: the
+  // A move in the edge strip starts the wait over, even one that goes nowhere: the
   // sidebar reveals once the pointer rests there. A mouse move carries no tracking area (asking for one
   // throws), so look where the pointer is.
   override func mouseMoved(with event: NSEvent) {
@@ -268,7 +269,7 @@ final class SidebarRevealController: NSResponder {
       overshootIsWide = true
       guard besideWindowSince != nil else { return }
       // Back in from beside it, where no tracking area may have seen the
-      // pointer: a single move can take it past the inset, or past the
+      // pointer: a single move can take it past the edge strip, or past the
       // revealed sidebar.
       if let view, let rect = revealTrackingArea?.rect,
         rect.contains(view.convert(window.convertPoint(fromScreen: point), from: nil))
@@ -311,7 +312,7 @@ final class SidebarRevealController: NSResponder {
 
   // MARK: Revealing and concealing
 
-  /// Reveals the sidebar after `delay`: in the inset, a rest; beside the
+  /// Reveals the sidebar after `delay`: in the edge strip, a rest; beside the
   /// window, a rest or what's left of `revealWhileMoving`. Asking again while that wait is
   /// under way doesn't restart it: the tracking area is rebuilt whenever the
   /// window lays out, which could otherwise put the reveal off for good.
@@ -331,7 +332,7 @@ final class SidebarRevealController: NSResponder {
     }
   }
 
-  /// The pointer moved in the inset or beside the window: wait anew. Only
+  /// The pointer moved in the edge strip or beside the window: wait anew. Only
   /// moves restart the wait, not layout, which rebuilds the tracking area and
   /// asks `startReveal` again.
   private func restartReveal(after delay: Duration) {
