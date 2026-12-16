@@ -11,6 +11,13 @@
 # that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
 # needs to require.
 #
+# A draft pull request runs no job, and marking it ready for review starts the
+# gate. Each job that doesn't follow from another's result checks that itself.
+# The exception is the branch engine-update, whose draft the bot marks ready
+# only once its patch check passes (engine-update-status.yml). A draft's skipped
+# Merge gate counts as passed to GitHub, but a draft can't merge, and the merge
+# queue runs the gate again.
+#
 # A push to main runs no gate. A commit that came through the merge queue
 # already passed it as its merge group. One pushed past main's ruleset never
 # did: the release commit, pushed with the release deploy key (marked
@@ -20,6 +27,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
 permissions:
@@ -38,6 +46,7 @@ jobs:
     # Whether the change is documentation-only. Each macOS job runs unless this
     # job says it is, so a failure here runs them, and fails the Merge gate.
     name: Changes
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -85,6 +94,7 @@ jobs:
   lint:
     # Everything in the gate that doesn't need a Mac.
     name: Lint
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -158,7 +168,7 @@ jobs:
   scripts:
     name: Script tests
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 15
     steps:
@@ -216,6 +226,7 @@ jobs:
   # on every event, even for a documentation-only change.
   linux-scripts:
     name: Linux script tests
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -239,7 +250,7 @@ jobs:
   native:
     name: Native layer build and tests
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     timeout-minutes: 20
     steps:
@@ -299,6 +310,7 @@ jobs:
 
   engine-key:
     name: Engine key
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -412,7 +424,7 @@ jobs:
     # finds the job by its name and the key in its annotation.
     name: Engine check
     needs: [engine-key, patch-check]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -494,13 +506,13 @@ jobs:
       issues: write
 
   gate:
-    # The one check main's ruleset needs to require. It runs whatever the other
-    # jobs' results, and fails unless each passed, or was skipped where that is
-    # intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
+    # The one check main's ruleset needs to require. Except on a draft, it runs
+    # whatever the other jobs' results, and fails unless each passed, or was
+    # skipped where that is intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
     # as passed, so no job may pass the gate by being skipped after a failure.
     name: Merge gate
     needs: [changes, lint, scripts, linux-scripts, native, engine-check, quality]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
