@@ -65,6 +65,7 @@ class AutofillBubbleHandler;
 
 namespace clair {
 struct Pin;
+struct PinContainer;
 }  // namespace clair
 
 // The location bar a native window gives Chromium: there is none to draw, but
@@ -376,9 +377,13 @@ class ClairBrowserWindow : public BrowserWindow {
   // tabs first; and its Today rows alone.
   std::vector<tabs::TabInterface*> Rows() const;
   // add-tab-folders D9: the pinned tabs of `space` that are rows here, open
-  // or not, in the sidebar's order: a closed folder's only while their page
-  // is open. None in an incognito or guest window.
+  // or not, in the sidebar's order: a closed folder's only while it lists
+  // them (nest-tab-folders D10). None in an incognito or guest window.
   std::vector<const clair::Pin*> RowPins(const std::string& space) const;
+  // Adds those in `container`, which is under a closed folder if `closed`.
+  void AddRowPins(const clair::PinContainer& container,
+                  bool closed,
+                  std::vector<const clair::Pin*>& pins) const;
   std::vector<tabs::TabInterface*> TodayRows() const;
   // Whether `tab` is the row the window shows: the active tab, or the parent
   // of the active Peek. Never while the window shows a still.

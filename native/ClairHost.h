@@ -92,6 +92,9 @@ typedef NSString *ClairPinID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(PinID);
 // which never changes (add-tab-folders design D1).
 typedef NSString *ClairFolderID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(FolderID);
 
+// How deep folders nest, counting the outermost (nest-tab-folders design D2).
+static const NSInteger ClairMaxFolderDepth = 7;
+
 // A pinned or favorited split's ID: the UUID string of its record, which never
 // changes (add-split-view design D10).
 typedef NSString *ClairPinnedSplitID NS_SWIFT_BRIDGED_TYPEDEF NS_SWIFT_NAME(PinnedSplitID);
@@ -214,19 +217,19 @@ NS_SWIFT_NAME(ClairHost)
 
 // --- Pinned tabs, folders and favorites (add-pinned-tabs-and-favorites
 // design D1 to D6, D10; add-tab-folders design D1 to D3, D7, D8, D11;
-// add-split-view design D10) ---
+// add-split-view design D10; nest-tab-folders design D2, D3, D10) ---
 // A pin is a saved item, kept in Chromium's Local State whether or not a page
 // is open: a pinned tab belongs to a Space, a favorite to a profile. While its
 // page is open, one tab is bound to it. A Space's pinned section lists items,
-// each a pinned tab, a pinned split or a folder; a folder holds pinned tabs
-// and pinned splits, one level deep. A profile's favorites are favorites and
+// each a pinned tab, a pinned split or a folder; a folder holds the same, up
+// to ClairMaxFolderDepth folders deep. A profile's favorites are favorites and
 // favorited splits. A pinned or favorited split holds two pins, in pane order,
 // and takes one place: a call naming either of its pins moves, unpins or
 // removes the whole split, and opening either opens both pages as a split. Changes reach every observer through
 // -[ClairSpacesObserver pinnedItemsDidChange:inSpace:] and
 // -favoritesDidChange:ofProfile:. A place in a Space's pinned section is an
 // index among its items, pins and folders alike, or, with a folder, an index
-// among the folder's pins; a place among favorites is an index among them. An
+// among the folder's own items, where a folder in it counts as one; a place among favorites is an index among them. An
 // index past the end means the end. Every call naming a pin, folder, tab,
 // Space or profile that doesn't exist, or a tab of an incognito or guest
 // window, does nothing.
@@ -302,37 +305,47 @@ NS_SWIFT_NAME(ClairHost)
 // --- Folders (add-tab-folders design D1 to D3, D6 to D8, D11) ---
 
 // Adds an empty folder named `name` at `index` among `spaceID`'s pinned
-// items and returns its ID. A new folder is open. An empty name, once
-// trimmed, or an unknown Space is ignored, and returns nil.
+// items, or in `folderID`, a folder of that Space, and returns its ID. A new
+// folder is open. An empty name, once trimmed, an unknown Space, a folder of
+// another Space or one that is ClairMaxFolderDepth deep is ignored, and
+// returns nil.
 - (nullable ClairFolderID)createFolderNamed:(NSString *)name
                                     inSpace:(ClairSpaceID)spaceID
+                                     folder:(nullable ClairFolderID)folderID
                                     atIndex:(NSInteger)index
-    NS_SWIFT_NAME(createFolder(named:inSpace:at:));
+    NS_SWIFT_NAME(createFolder(named:inSpace:folder:at:));
 // Renames a folder. An empty name, once trimmed, is ignored.
 - (void)renameFolder:(ClairFolderID)folderID to:(NSString *)name NS_SWIFT_NAME(renameFolder(_:to:));
 // Opens or closes a folder in every window of this Mac, and keeps it so
-// across launches (D3). It isn't part of the folder's record.
+// across launches (D3). It isn't part of the folder's record. A folder that
+// closes lists, of the tabs in it, those a window shows and those that play or
+// record (-[ClairPin isListed]).
 - (void)setFolder:(ClairFolderID)folderID open:(BOOL)open NS_SWIFT_NAME(setFolder(_:open:));
-// Moves a folder, with its pins and their bound tabs, to `index` among
-// `spaceID`'s pinned items: within its Space it reorders. Bound tabs move as
+// Moves a folder, with everything in it and the bound tabs, to `index` among
+// `spaceID`'s pinned items, or in `folderID`, a folder of that Space: within
+// its Space it reorders, or moves into or out of a folder. Bound tabs move as
 // -movePin:toSpace:folder:atIndex: moves them, across profiles too, and a
-// window whose active tab was one of them shows the Space (D11).
+// window whose active tab was one of them shows the Space (D11). Ignored where
+// the folder would go inside itself, or where it or a folder in it would be
+// deeper than ClairMaxFolderDepth.
 - (void)moveFolder:(ClairFolderID)folderID
            toSpace:(ClairSpaceID)spaceID
-           atIndex:(NSInteger)index NS_SWIFT_NAME(moveFolder(_:toSpace:at:));
-// Adds a copy of the folder right after it, open, with a copy of each of its
-// pins in order: their pinned URLs, titles, names and icons, none open (D11).
+            folder:(nullable ClairFolderID)outerFolderID
+           atIndex:(NSInteger)index NS_SWIFT_NAME(moveFolder(_:toSpace:folder:at:));
+// Adds a copy of the folder right after it with a copy of everything in it, in
+// order: the folders, closed as the copy is, and the pins' URLs, titles, names
+// and icons, none open (D11).
 - (void)duplicateFolder:(ClairFolderID)folderID NS_SWIFT_NAME(duplicateFolder(_:));
-// Removes a folder and its items, then closes their bound tabs, each with its
-// leave-page confirmation. Restore Last Closed Tab brings the folder back with
-// its pins, in place (D7). ClairUI asks the user first when it has pins.
+// Removes a folder and everything in it, then closes the bound tabs, each with
+// its leave-page confirmation. Restore Last Closed Tab brings it all back, in
+// place (D7). ClairUI asks the user first when a pin is in it.
 - (void)deleteFolder:(ClairFolderID)folderID NS_SWIFT_NAME(deleteFolder(_:));
-// Close This Folder: closes the bound tab of each of the folder's pins, in
-// whichever window holds it, each with its leave-page confirmation, as
-// -clearTodayInSpace: does. The pins stay.
+// Close This Folder: closes the bound tab of each pin the closed folder lists
+// (-[ClairPin isListed]), at any depth, in whichever window holds it, each with
+// its leave-page confirmation, as -clearTodayInSpace: does. The pins stay.
 - (void)closeTabsInFolder:(ClairFolderID)folderID NS_SWIFT_NAME(closeTabs(inFolder:));
 // Adds a Space after the last, named after the folder, without an icon, using
-// the folder's Space's profile; makes the folder's pins its pinned tabs, in
+// the folder's Space's profile; makes the folder's items its pinned items, in
 // order, with their bound tabs; removes the folder; and returns the new
 // Space's ID, or nil when nothing changed (D8).
 - (nullable ClairSpaceID)turnFolderIntoSpace:(ClairFolderID)folderID NS_SWIFT_NAME(turnFolderIntoSpace(_:));
@@ -770,6 +783,12 @@ NS_SWIFT_NAME(ClairPin)
 // first requested before redirects, is the pinned URL, ignoring the fragment
 // (design D2). YES while unbound.
 @property(nonatomic, readonly) BOOL isAtPinnedURL;
+// Whether a closed folder around the pin lists it (nest-tab-folders design
+// D10): its page is open, and a window shows it or has shown it since that
+// folder closed, or it plays sound, muted or not, or uses the camera or the
+// microphone. Both pins of a split have it when either does. It means nothing
+// while every folder around the pin is open.
+@property(nonatomic, readonly) BOOL isListed;
 // The pinned or favorited split holding the pin, or nil (add-split-view design
 // D10). Its folder and place are the split's.
 @property(nonatomic, readonly, copy, nullable) ClairPinnedSplitID pinnedSplitID;
@@ -797,25 +816,26 @@ NS_SWIFT_NAME(ClairPinnedSplit)
 @property(nonatomic, readonly, copy, nullable) NSString *name;
 @end
 
-// A folder in a Space's pinned section, as a snapshot (add-tab-folders design
-// D2). Chromium implements it.
+// A folder in a Space's pinned section or in another folder, as a snapshot
+// (add-tab-folders design D2, nest-tab-folders design D3). Chromium implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairFolder)
 @protocol ClairFolder <NSObject>
 @property(nonatomic, readonly, copy) ClairFolderID folderID;
 @property(nonatomic, readonly, copy) ClairSpaceID spaceID;
+// The folder holding it, or nil at the section's top level.
+@property(nonatomic, readonly, copy, nullable) ClairFolderID parentFolderID;
 // Never empty.
 @property(nonatomic, readonly, copy) NSString *name;
 // Whether it's open on this Mac (D3). A new folder is.
 @property(nonatomic, readonly) BOOL isOpen;
-// Its pinned tabs and pinned splits, in its order; never a folder
-// (add-split-view design D10).
+// Its pinned tabs, pinned splits and folders, in its order.
 @property(nonatomic, readonly, copy) NSArray<id<ClairPinnedItem>> *items;
 @end
 
 // One item of a Space's pinned section, a folder or the favorites: a pinned
-// tab or favorite, a pinned or favorited split, or, in a pinned section, a
-// folder; exactly one of them is set (add-tab-folders design D2,
+// tab or favorite, a pinned or favorited split, or, in a pinned section or a
+// folder, a folder; exactly one of them is set (add-tab-folders design D2,
 // add-split-view design D10). Chromium implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairPinnedItem)
@@ -910,7 +930,7 @@ NS_SWIFT_NAME(ClairSpacesObserver)
 - (void)profilesDidChange:(NSArray<id<ClairProfile>> *)profiles NS_SWIFT_NAME(profilesDidChange(_:));
 // A Space's pinned tabs or folders were added, removed, moved, renamed,
 // edited, bound or unbound, a folder was opened or closed, or a pin's title,
-// icon or place against its pinned URL changed (add-pinned-tabs-and-favorites
+// icon, place against its pinned URL or -isListed changed (add-pinned-tabs-and-favorites
 // design D10, add-tab-folders design D2). `items` is the new list, as
 // -[ClairHost pinnedItemsInSpace:] returns it.
 - (void)pinnedItemsDidChange:(NSArray<id<ClairPinnedItem>> *)items inSpace:(ClairSpaceID)spaceID

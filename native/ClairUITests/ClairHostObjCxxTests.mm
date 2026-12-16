@@ -112,14 +112,20 @@
 }
 - (void)clearTodayInSpace:(ClairSpaceID)spaceID {
 }
-- (ClairFolderID)createFolderNamed:(NSString*)name inSpace:(ClairSpaceID)spaceID atIndex:(NSInteger)index {
+- (ClairFolderID)createFolderNamed:(NSString*)name
+                           inSpace:(ClairSpaceID)spaceID
+                            folder:(ClairFolderID)folderID
+                           atIndex:(NSInteger)index {
   return name.length ? [NSUUID UUID].UUIDString.lowercaseString : nil;
 }
 - (void)renameFolder:(ClairFolderID)folderID to:(NSString*)name {
 }
 - (void)setFolder:(ClairFolderID)folderID open:(BOOL)open {
 }
-- (void)moveFolder:(ClairFolderID)folderID toSpace:(ClairSpaceID)spaceID atIndex:(NSInteger)index {
+- (void)moveFolder:(ClairFolderID)folderID
+           toSpace:(ClairSpaceID)spaceID
+            folder:(ClairFolderID)outerFolderID
+           atIndex:(NSInteger)index {
 }
 - (void)duplicateFolder:(ClairFolderID)folderID {
 }
@@ -217,9 +223,14 @@
   // The folder calls (add-tab-folders design D2).
   ClairFolderID folder_id = [host createFolderNamed:@(std::string("Trip").c_str())
                                             inSpace:space
+                                             folder:nil
                                             atIndex:NSIntegerMax];
   XCTAssertNotNil(folder_id);
-  XCTAssertNil([host createFolderNamed:@"" inSpace:space atIndex:0]);
+  XCTAssertNil([host createFolderNamed:@"" inSpace:space folder:folder_id atIndex:0]);
+  // Folders in folders (nest-tab-folders design D2, D3).
+  [host moveFolder:folder_id toSpace:space folder:nil atIndex:0];
+  int max_depth = ClairMaxFolderDepth;
+  XCTAssertEqual(max_depth, 7);
   [host movePin:pin toSpace:space folder:folder_id atIndex:0];
   [host setFolder:folder_id open:NO];
   XCTAssertNil([host turnFolderIntoSpace:folder_id]);

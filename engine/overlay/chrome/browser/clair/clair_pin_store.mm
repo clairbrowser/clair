@@ -24,6 +24,7 @@
 #include "base/uuid.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
+#import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/clair/clair_order_key.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
@@ -196,6 +197,10 @@ PinContainer PinContainer::Section() const {
   return is_favorites() ? OfProfile(profile) : OfSpace(space);
 }
 
+PinContainer Folder::Contents() const {
+  return PinContainer::OfFolder(container.space, id);
+}
+
 Pin::Pin() = default;
 Pin::Pin(const Pin&) = default;
 Pin& Pin::operator=(const Pin&) = default;
@@ -271,7 +276,9 @@ void ClairPinStore::Load() {
   // items have no kind, so none is kept.
   if (stored.FindInt(kVersionKey) == kVersion && items) {
     ClairSpaceStore* spaces = ClairSpaceStore::Get();
-    // Folders first, so pins can find theirs.
+    // Folders first, so splits and pins can find theirs. nest-tab-folders D1:
+    // the outer folder each names.
+    std::map<std::string, std::string> outer;
     for (const auto [id, value] : *items) {
       const base::DictValue* item = value.GetIfDict();
       const std::string* kind = item ? item->FindString(kKindKey) : nullptr;
@@ -285,13 +292,17 @@ void ClairPinStore::Load() {
           !IsValidOrderKey(*order) || !name) {
         continue;
       }
-      // A folder's own "group", which this change never writes, is
-      // ignored: folders hold pins only.
-      Folder folder{id, *space, *order, Clean(*name, kMaxNameLength)};
-      if (!folder.name.empty()) {
-        folders_[id] = std::move(folder);
+      Folder folder{id, PinContainer::OfSpace(*space), *order,
+                    Clean(*name, kMaxNameLength)};
+      if (folder.name.empty()) {
+        continue;
+      }
+      folders_[id] = std::move(folder);
+      if (const std::string* group = item->FindString(kGroupKey)) {
+        outer[id] = *group;
       }
     }
+    PlaceFolders(std::move(outer));
     // The place a pin or a split names: a Space's section, a folder of it,
     // or a profile's favorites; nullopt when it's gone.
     auto place_of = [&](const base::DictValue& item)
@@ -307,7 +318,7 @@ void ClairPinStore::Load() {
         const std::string* folder = item.FindString(kGroupKey);
         auto found = folder ? folders_.find(*folder) : folders_.end();
         if (found != folders_.end()) {
-          return PinContainer::OfFolder(found->second.space, found->first);
+          return found->second.Contents();
         }
         return PinContainer::OfSpace(*space);
       }
@@ -382,33 +393,12 @@ void ClairPinStore::Load() {
       if (!order || !IsValidOrderKey(*order)) {
         continue;
       }
-      pin.order = *order;
-      const std::string* space = item->FindString(kSpaceKey);
-      const std::string* profile = item->FindString(kProfileKey);
-      if (space) {
-        if (!spaces->Contains(*space)) {
-          continue;
-        }
-        pin.container = PinContainer::OfSpace(*space);
-        // D1: in its folder, in the folder's Space, while the folder
-        // exists; at its own Space's top level otherwise.
-        const std::string* folder = item->FindString(kGroupKey);
-        auto found = folder ? folders_.find(*folder) : folders_.end();
-        if (found != folders_.end()) {
-          pin.container =
-              PinContainer::OfFolder(found->second.space, found->first);
-        }
-      } else if (profile) {
-        // D13: the profile's ID on this Mac.
-        const std::string directory =
-            ClairProfiles::Get()->DirectoryOf(*profile);
-        if (directory.empty()) {
-          continue;
-        }
-        pin.container = PinContainer::OfProfile(directory);
-      } else {
+      std::optional<PinContainer> place = place_of(*item);
+      if (!place) {
         continue;
       }
+      pin.order = *order;
+      pin.container = *place;
       if (const std::string* title = item->FindString(kTitleKey)) {
         pin.title = Clean(*title, kMaxTitleLength);
       }
@@ -426,6 +416,46 @@ void ClairPinStore::Load() {
   }
   RepairSplits();
   Index();
+}
+
+void ClairPinStore::PlaceFolders(std::map<std::string, std::string> outer) {
+  // nest-tab-folders D1: a folder whose outer folder is missing, or that is
+  // inside itself, stays at its Space's top level.
+  auto next = [&](const std::string& id) {
+    auto found = outer.find(id);
+    return found == outer.end() ? std::string() : found->second;
+  };
+  std::set<std::string> loose;
+  for (const auto& [id, group] : outer) {
+    std::set<std::string> seen;
+    std::string at = group;
+    while (!at.empty() && at != id && seen.insert(at).second) {
+      at = next(at);
+    }
+    if (at == id || !folders_.contains(group)) {
+      loose.insert(id);
+    }
+  }
+  for (const std::string& id : loose) {
+    outer.erase(id);
+  }
+  // From the outermost in, each in its outer folder's Space, unless that is
+  // as deep as folders go.
+  std::set<std::string> placed;
+  for (const auto& [id, folder] : folders_) {
+    std::vector<std::string> chain;
+    for (std::string at = id; !at.empty() && !placed.contains(at);
+         at = next(at)) {
+      chain.push_back(at);
+    }
+    for (auto inner = chain.rbegin(); inner != chain.rend(); ++inner) {
+      placed.insert(*inner);
+      const Folder* holder = FindFolder(next(*inner));
+      if (holder && DepthOf(holder->Contents()) < ClairMaxFolderDepth) {
+        folders_[*inner].container = holder->Contents();
+      }
+    }
+  }
 }
 
 void ClairPinStore::RepairSplits() {
@@ -461,15 +491,7 @@ void ClairPinStore::RepairSplits() {
 void ClairPinStore::Save() {
   ClairProfiles* profiles = ClairProfiles::Get();
   base::DictValue items;
-  for (const auto& [id, folder] : folders_) {
-    base::DictValue item;
-    item.Set(kKindKey, kGroupKind);
-    item.Set(kSpaceKey, folder.space);
-    item.Set(kOrderKey, folder.order);
-    item.Set(kNameKey, folder.name);
-    items.Set(id, std::move(item));
-  }
-  // The place a pin or a split names.
+  // The place a folder, a pin or a split names.
   auto set_place = [&](base::DictValue& item, const PinContainer& container) {
     if (container.is_favorites()) {
       // D13: the profile's ID, not its directory.
@@ -481,6 +503,14 @@ void ClairPinStore::Save() {
       }
     }
   };
+  for (const auto& [id, folder] : folders_) {
+    base::DictValue item;
+    item.Set(kKindKey, kGroupKind);
+    set_place(item, folder.container);
+    item.Set(kOrderKey, folder.order);
+    item.Set(kNameKey, folder.name);
+    items.Set(id, std::move(item));
+  }
   // add-split-view D10.
   for (const auto& [id, split] : splits_) {
     base::DictValue item;
@@ -529,7 +559,7 @@ void ClairPinStore::Index() {
   std::map<PinContainer, std::vector<std::pair<std::string, std::string>>>
       keyed;
   for (const auto& [id, folder] : folders_) {
-    keyed[PinContainer::OfSpace(folder.space)].emplace_back(folder.order, id);
+    keyed[folder.container].emplace_back(folder.order, id);
   }
   for (const auto& [id, pin] : pins_) {
     // A split's pins have its place (add-split-view D10).
@@ -549,6 +579,8 @@ void ClairPinStore::Index() {
       ids.push_back(std::move(id));
     }
   }
+  std::erase_if(shown_,
+                [&](const std::string& id) { return !pins_.contains(id); });
 }
 
 void ClairPinStore::Changed(const PinContainer& container) {
@@ -575,7 +607,29 @@ bool ClairPinStore::IsValid(const PinContainer& container) const {
   }
   const Folder* folder =
       container.is_folder() ? FindFolder(container.folder) : nullptr;
-  return !container.is_folder() || (folder && folder->space == container.space);
+  return !container.is_folder() ||
+         (folder && folder->container.space == container.space);
+}
+
+int ClairPinStore::DepthOf(const PinContainer& container) const {
+  int depth = 0;
+  for (const Folder* folder = FindFolder(container.folder); folder;
+       folder = FindFolder(folder->container.folder)) {
+    ++depth;
+  }
+  return depth;
+}
+
+int ClairPinStore::HeightOf(std::string_view id) const {
+  const Folder* folder = FindFolder(id);
+  if (!folder) {
+    return 0;
+  }
+  int height = 0;
+  for (const Folder* inner : FoldersIn(folder->Contents())) {
+    height = std::max(height, HeightOf(inner->id));
+  }
+  return height + 1;
 }
 
 const Pin* ClairPinStore::Find(std::string_view id) const {
@@ -652,33 +706,73 @@ std::vector<const Pin*> ClairPinStore::PinsIn(
   return result;
 }
 
-std::vector<const Pin*> ClairPinStore::AllPinsIn(std::string_view space) const {
-  std::vector<const Pin*> result;
-  for (const std::string& id : ChildrenOf(PinContainer::OfSpace(space))) {
+void ClairPinStore::AddPinsUnder(const PinContainer& container,
+                                 std::vector<const Pin*>& pins) const {
+  for (const std::string& id : ChildrenOf(container)) {
     if (const Pin* pin = Find(id)) {
-      result.push_back(pin);
+      pins.push_back(pin);
     } else if (FindSplit(id)) {
       for (const Pin* pane : PinsOfSplit(id)) {
-        result.push_back(pane);
+        pins.push_back(pane);
       }
-    } else if (FindFolder(id)) {
-      for (const Pin* child : PinsIn(PinContainer::OfFolder(space, id))) {
-        result.push_back(child);
-      }
+    } else if (const Folder* folder = FindFolder(id)) {
+      AddPinsUnder(folder->Contents(), pins);
     }
   }
-  return result;
+}
+
+std::vector<const Pin*> ClairPinStore::AllPinsIn(std::string_view space) const {
+  std::vector<const Pin*> pins;
+  AddPinsUnder(PinContainer::OfSpace(space), pins);
+  return pins;
+}
+
+std::vector<const Pin*> ClairPinStore::PinsUnder(
+    std::string_view folder) const {
+  std::vector<const Pin*> pins;
+  if (const Folder* record = FindFolder(folder)) {
+    AddPinsUnder(record->Contents(), pins);
+  }
+  return pins;
+}
+
+std::vector<const Folder*> ClairPinStore::FoldersUnder(
+    std::string_view folder) const {
+  std::vector<const Folder*> folders;
+  const Folder* record = FindFolder(folder);
+  if (!record) {
+    return folders;
+  }
+  for (const Folder* inner : FoldersIn(record->Contents())) {
+    folders.push_back(inner);
+    for (const Folder* deeper : FoldersUnder(inner->id)) {
+      folders.push_back(deeper);
+    }
+  }
+  return folders;
 }
 
 std::vector<const Folder*> ClairPinStore::FoldersIn(
-    std::string_view space) const {
+    const PinContainer& container) const {
   std::vector<const Folder*> result;
-  for (const std::string& id : ChildrenOf(PinContainer::OfSpace(space))) {
+  for (const std::string& id : ChildrenOf(container)) {
     if (const Folder* folder = FindFolder(id)) {
       result.push_back(folder);
     }
   }
   return result;
+}
+
+std::string ClairPinStore::ClosedFolderAround(
+    const PinContainer& container) const {
+  std::string closed;
+  for (const Folder* folder = FindFolder(container.folder); folder;
+       folder = FindFolder(folder->container.folder)) {
+    if (!IsOpen(folder->id)) {
+      closed = folder->id;
+    }
+  }
+  return closed;
 }
 
 std::optional<size_t> ClairPinStore::IndexOf(std::string_view id) const {
@@ -692,7 +786,7 @@ std::optional<size_t> ClairPinStore::IndexOf(std::string_view id) const {
   } else if (const PinnedSplit* split = FindSplit(id)) {
     container = split->container;
   } else if (const Folder* folder = FindFolder(id)) {
-    container = PinContainer::OfSpace(folder->space);
+    container = folder->container;
   } else {
     return std::nullopt;
   }
@@ -720,6 +814,17 @@ NSImage* ClairPinStore::IconOf(std::string_view id) const {
 
 bool ClairPinStore::IsOpen(std::string_view folder) const {
   return !closed_.contains(std::string(folder));
+}
+
+bool ClairPinStore::WasShown(std::string_view pin) const {
+  return shown_.contains(std::string(pin));
+}
+
+bool ClairPinStore::SetShown(std::string_view pin, bool shown) {
+  if (shown) {
+    return Find(pin) && shown_.insert(std::string(pin)).second;
+  }
+  return shown_.erase(std::string(pin)) > 0;
 }
 
 const std::string& ClairPinStore::OrderOf(std::string_view id) const {
@@ -850,12 +955,19 @@ bool ClairPinStore::Move(std::string_view id,
     return true;
   }
   auto found = folders_.find(std::string(id));
-  // add-tab-folders D1: a folder goes only to a Space's top level.
+  // nest-tab-folders D2: never among the favorites, inside itself or a folder
+  // it holds, or deeper than folders go.
   if (found == folders_.end() || container.is_favorites() ||
-      container.is_folder()) {
+      DepthOf(container) + HeightOf(id) > ClairMaxFolderDepth) {
     return false;
   }
-  const PinContainer from = PinContainer::OfSpace(found->second.space);
+  for (const Folder* holder = FindFolder(container.folder); holder;
+       holder = FindFolder(holder->container.folder)) {
+    if (holder->id == id) {
+      return false;
+    }
+  }
+  const PinContainer from = found->second.container;
   std::vector<std::string> others = ChildrenOf(container);
   std::erase(others, std::string(id));
   if (from == container && old_index == std::min(index, others.size())) {
@@ -864,19 +976,26 @@ bool ClairPinStore::Move(std::string_view id,
   std::string key = KeyAt(container, index, id);
   found = folders_.find(std::string(id));
   found->second.order = std::move(key);
-  if (from != container) {
-    // D1: its pins' own Space follows it, and its splits' (add-split-view
-    // D10).
-    found->second.space = container.space;
-    for (auto& [pin_id, pin] : pins_) {
-      if (pin.container.folder == id) {
-        pin.container.space = container.space;
+  found->second.container = container;
+  if (from.space != container.space) {
+    // D1: the Space of everything in it follows it.
+    std::set<std::string> moved = {found->first};
+    for (const Folder* inner : FoldersUnder(id)) {
+      moved.insert(inner->id);
+    }
+    auto follow = [&](PinContainer& place) {
+      if (moved.contains(place.folder)) {
+        place.space = container.space;
       }
+    };
+    for (auto& [inner_id, folder] : folders_) {
+      follow(folder.container);
+    }
+    for (auto& [pin_id, pin] : pins_) {
+      follow(pin.container);
     }
     for (auto& [split_id, split] : splits_) {
-      if (split.container.folder == id) {
-        split.container.space = container.space;
-      }
+      follow(split.container);
     }
     Index();
     Notify(from);
@@ -888,11 +1007,12 @@ bool ClairPinStore::Move(std::string_view id,
 void ClairPinStore::Remember(Removal removal) {
   // The same pin removed twice keeps only its latest removal.
   std::erase_if(removals_, [&](const Removal& old) {
-    if (removal.folder && old.folder && old.folder->id == removal.folder->id) {
-      return true;
+    if (!removal.folders.empty() || !old.folders.empty()) {
+      return !removal.folders.empty() && !old.folders.empty() &&
+             old.folders[0].folder.id == removal.folders[0].folder.id;
     }
-    return !removal.folder && !old.folder && !old.pins.empty() &&
-           !removal.pins.empty() && old.pins[0].id == removal.pins[0].id;
+    return !old.pins.empty() && !removal.pins.empty() &&
+           old.pins[0].id == removal.pins[0].id;
   });
   removals_.push_front(std::move(removal));
   while (removals_.size() > kMaxRemovals) {
@@ -1145,20 +1265,19 @@ void ClairPinStore::SetIcon(std::string_view id, NSImage* icon) {
 
 // --- Folders (add-tab-folders D1, D3, D7, D11) ---
 
-std::string ClairPinStore::CreateFolder(std::string_view space,
+std::string ClairPinStore::CreateFolder(const PinContainer& container,
                                         size_t index,
                                         std::string_view name) {
-  const PinContainer section = PinContainer::OfSpace(space);
   std::string cleaned = Clean(name, kMaxNameLength);
-  if (cleaned.empty() || !IsValid(section)) {
+  if (cleaned.empty() || container.is_favorites() || !IsValid(container) ||
+      DepthOf(container) >= ClairMaxFolderDepth) {
     return std::string();
   }
-  Folder folder{base::Uuid::GenerateRandomV4().AsLowercaseString(),
-                std::string(space), KeyAt(section, index, std::string()),
-                std::move(cleaned)};
+  Folder folder{base::Uuid::GenerateRandomV4().AsLowercaseString(), container,
+                KeyAt(container, index, std::string()), std::move(cleaned)};
   std::string id = folder.id;
   folders_[id] = std::move(folder);
-  Changed(section);
+  Changed(container);
   return id;
 }
 
@@ -1170,10 +1289,12 @@ void ClairPinStore::RenameFolder(std::string_view id, std::string_view name) {
     return;
   }
   found->second.name = std::move(cleaned);
-  Changed(PinContainer::OfSpace(found->second.space));
+  Changed(found->second.container);
 }
 
-void ClairPinStore::SetOpen(std::string_view id, bool open) {
+void ClairPinStore::SetOpen(std::string_view id,
+                            bool open,
+                            const std::set<std::string>& shown) {
   const Folder* folder = FindFolder(id);
   if (!folder || IsOpen(id) == open) {
     return;
@@ -1182,9 +1303,13 @@ void ClairPinStore::SetOpen(std::string_view id, bool open) {
     closed_.erase(std::string(id));
   } else {
     closed_.insert(std::string(id));
+    // nest-tab-folders D10: it lists those a window shows.
+    for (const Pin* pin : PinsUnder(id)) {
+      SetShown(pin->id, shown.contains(pin->id));
+    }
   }
   SaveClosed();
-  Notify(PinContainer::OfSpace(folder->space));
+  Notify(folder->container);
 }
 
 std::string ClairPinStore::DuplicateFolder(std::string_view id) {
@@ -1193,30 +1318,46 @@ std::string ClairPinStore::DuplicateFolder(std::string_view id) {
   if (!original || !index) {
     return std::string();
   }
-  const PinContainer section = PinContainer::OfSpace(original->space);
-  Folder copy{base::Uuid::GenerateRandomV4().AsLowercaseString(),
-              original->space, KeyAt(section, *index + 1, std::string()),
-              original->name};
-  const std::vector<const Pin*> pins =
-      PinsIn(PinContainer::OfFolder(original->space, original->id));
+  const PinContainer container = original->container;
+  // First, as it may give the folder and its neighbours new keys.
+  std::string key = KeyAt(container, *index + 1, std::string());
+  auto new_id = [] {
+    return base::Uuid::GenerateRandomV4().AsLowercaseString();
+  };
+  // nest-tab-folders D4: a copy of every record in it, each in the copy of
+  // its folder.
+  std::map<std::string, std::string> folder_copies;
+  auto place_of = [&](const PinContainer& place) {
+    return PinContainer::OfFolder(place.space, folder_copies[place.folder]);
+  };
+  Folder copy = *original;
+  copy.id = new_id();
+  copy.order = std::move(key);
+  const std::string copy_id = copy.id;
+  folder_copies[original->id] = copy_id;
+  std::vector<Folder> new_folders = {std::move(copy)};
+  for (const Folder* folder : FoldersUnder(id)) {
+    Folder inner = *folder;
+    inner.id = new_id();
+    inner.container = place_of(folder->container);
+    folder_copies[folder->id] = inner.id;
+    new_folders.push_back(std::move(inner));
+  }
   // add-split-view D10: its splits are copied as splits.
   std::map<std::string, std::string> split_copies;
   std::vector<PinnedSplit> new_splits;
-  for (const Pin* pin : pins) {
-    if (pin->split.empty() || split_copies.contains(pin->split)) {
-      continue;
-    }
-    PinnedSplit split = *FindSplit(pin->split);
-    split.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
-    split.container = PinContainer::OfFolder(copy.space, copy.id);
-    split_copies[pin->split] = split.id;
-    new_splits.push_back(std::move(split));
-  }
   std::vector<Pin> copies;
-  for (const Pin* pin : pins) {
+  for (const Pin* pin : PinsUnder(id)) {
+    if (!pin->split.empty() && !split_copies.contains(pin->split)) {
+      PinnedSplit split = *FindSplit(pin->split);
+      split.id = new_id();
+      split.container = place_of(split.container);
+      split_copies[pin->split] = split.id;
+      new_splits.push_back(std::move(split));
+    }
     Pin duplicate = *pin;
-    duplicate.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
-    duplicate.container = PinContainer::OfFolder(copy.space, copy.id);
+    duplicate.id = new_id();
+    duplicate.container = place_of(pin->container);
     if (!duplicate.split.empty()) {
       duplicate.split = split_copies[duplicate.split];
     }
@@ -1230,8 +1371,13 @@ std::string ClairPinStore::DuplicateFolder(std::string_view id) {
     }
     copies.push_back(std::move(duplicate));
   }
-  std::string copy_id = copy.id;
-  folders_[copy_id] = std::move(copy);
+  for (Folder& folder : new_folders) {
+    // As in Arc, the copy and every folder in it are closed.
+    std::string folder_id = folder.id;
+    closed_.insert(folder_id);
+    folders_[folder_id] = std::move(folder);
+  }
+  SaveClosed();
   for (PinnedSplit& split : new_splits) {
     std::string split_id = split.id;
     splits_[split_id] = std::move(split);
@@ -1240,23 +1386,30 @@ std::string ClairPinStore::DuplicateFolder(std::string_view id) {
     std::string pin_id = duplicate.id;
     pins_[pin_id] = std::move(duplicate);
   }
-  Changed(section);
+  Changed(container);
   return copy_id;
 }
 
 std::vector<std::string> ClairPinStore::RemoveFolder(std::string_view id,
                                                      bool remember) {
-  auto found = folders_.find(std::string(id));
-  if (found == folders_.end()) {
+  const Folder* record = FindFolder(id);
+  if (!record) {
     return {};
   }
+  const PinContainer container = record->container;
   Removal removal;
-  removal.folder = found->second;
-  removal.folder_was_closed = closed_.contains(found->first);
-  const PinContainer section = PinContainer::OfSpace(found->second.space);
+  // nest-tab-folders D4: everything in it, at every depth.
+  std::vector<const Folder*> folders = {record};
+  for (const Folder* inner : FoldersUnder(id)) {
+    folders.push_back(inner);
+  }
+  std::set<std::string> folder_ids;
+  for (const Folder* folder : folders) {
+    removal.folders.push_back({*folder, !IsOpen(folder->id)});
+    folder_ids.insert(folder->id);
+  }
   std::vector<std::string> ids;
-  for (const Pin* pin : PinsIn(
-           PinContainer::OfFolder(found->second.space, found->second.id))) {
+  for (const Pin* pin : PinsUnder(id)) {
     ids.push_back(pin->id);
   }
   for (const std::string& pin_id : ids) {
@@ -1266,15 +1419,19 @@ std::vector<std::string> ClairPinStore::RemoveFolder(std::string_view id,
   }
   // add-split-view D10: its splits go with it.
   for (auto split = splits_.begin(); split != splits_.end();) {
-    if (split->second.container.folder == id) {
+    if (folder_ids.contains(split->second.container.folder)) {
       removal.splits.push_back(std::move(split->second));
       split = splits_.erase(split);
     } else {
       ++split;
     }
   }
-  folders_.erase(found);
-  if (closed_.erase(std::string(id)) > 0) {
+  bool had_closed = false;
+  for (const std::string& folder_id : folder_ids) {
+    folders_.erase(folder_id);
+    had_closed = closed_.erase(folder_id) > 0 || had_closed;
+  }
+  if (had_closed) {
     SaveClosed();
   }
   if (remember) {
@@ -1283,7 +1440,7 @@ std::vector<std::string> ClairPinStore::RemoveFolder(std::string_view id,
   } else {
     Forget(removal);
   }
-  Changed(section);
+  Changed(container);
   return ids;
 }
 
@@ -1310,7 +1467,7 @@ std::vector<std::string> ClairPinStore::RemoveContainer(
   bool had_folders = false;
   if (!section.is_favorites()) {
     for (auto it = folders_.begin(); it != folders_.end();) {
-      if (it->second.space == section.space) {
+      if (it->second.container.space == section.space) {
         closed_.erase(it->first);
         it = folders_.erase(it);
         had_folders = true;
@@ -1325,9 +1482,10 @@ std::vector<std::string> ClairPinStore::RemoveContainer(
   // D9: the user confirmed, so none of them comes back.
   std::erase_if(removals_, [&](const Removal& removal) {
     const bool gone =
-        removal.folder ? PinContainer::OfSpace(removal.folder->space) == section
-                       : !removal.pins.empty() &&
-                             removal.pins[0].container.Section() == section;
+        !removal.folders.empty()
+            ? removal.folders[0].folder.container.Section() == section
+            : !removal.pins.empty() &&
+                  removal.pins[0].container.Section() == section;
     if (gone) {
       Forget(removal);
     }
@@ -1342,8 +1500,9 @@ std::vector<std::string> ClairPinStore::RemoveContainer(
 const ClairPinStore::Removal* ClairPinStore::NewestRemoval(
     std::string_view profile) const {
   for (const Removal& removal : removals_) {
-    if (removal.folder) {
-      if (ClairSpaceStore::Get()->ProfileOf(removal.folder->space) == profile) {
+    if (!removal.folders.empty()) {
+      if (ClairSpaceStore::Get()->ProfileOf(
+              removal.folders[0].folder.container.space) == profile) {
         return &removal;
       }
       continue;
@@ -1382,26 +1541,49 @@ bool ClairPinStore::Restore(const Removal* target) {
   if (found == removals_.end()) {
     return false;
   }
-  if (found->folder) {
-    const PinContainer section = PinContainer::OfSpace(found->folder->space);
-    if (!IsValid(section) || folders_.contains(found->folder->id)) {
+  if (!found->folders.empty()) {
+    const PinContainer section = found->folders[0].folder.container.Section();
+    if (!IsValid(section) || folders_.contains(found->folders[0].folder.id)) {
       return false;
     }
     Removal removal = std::move(*found);
     removals_.erase(found);
-    Folder folder = std::move(*removal.folder);
-    if (KeyTaken(section, folder.order)) {
-      folder.order = KeyAt(section, std::numeric_limits<size_t>::max(),
-                           std::string());
+    // nest-tab-folders D2: back in its outer folder while that exists and has
+    // room, or else at the end of its Space's section.
+    std::map<std::string, int> depths;
+    int height = 0;
+    for (const Removal::RemovedFolder& removed : removal.folders) {
+      const int depth = depths[removed.folder.container.folder] + 1;
+      depths[removed.folder.id] = depth;
+      height = std::max(height, depth);
     }
-    const std::string id = folder.id;
-    folders_[id] = std::move(folder);
-    if (removal.folder_was_closed) {
-      closed_.insert(id);
+    Folder& outermost = removal.folders[0].folder;
+    const bool fits =
+        IsValid(outermost.container) &&
+        DepthOf(outermost.container) + height <= ClairMaxFolderDepth;
+    if (!fits) {
+      outermost.container = section;
+    }
+    if (!fits || KeyTaken(outermost.container, outermost.order)) {
+      outermost.order =
+          KeyAt(outermost.container, std::numeric_limits<size_t>::max(),
+                std::string());
+    }
+    const PinContainer container = outermost.container;
+    bool had_closed = false;
+    for (Removal::RemovedFolder& removed : removal.folders) {
+      std::string id = removed.folder.id;
+      if (removed.was_closed) {
+        closed_.insert(id);
+        had_closed = true;
+      }
+      folders_[id] = std::move(removed.folder);
+    }
+    if (had_closed) {
       SaveClosed();
     }
+    // Their own places are in the folders just put back.
     for (PinnedSplit& split : removal.splits) {
-      split.container = PinContainer::OfFolder(section.space, id);
       std::string split_id = split.id;
       splits_[split_id] = std::move(split);
     }
@@ -1409,12 +1591,11 @@ bool ClairPinStore::Restore(const Removal* target) {
       if (pins_.contains(pin.id)) {
         continue;
       }
-      pin.container = PinContainer::OfFolder(section.space, id);
       std::string pin_id = pin.id;
       pins_[pin_id] = std::move(pin);
     }
     RepairSplits();
-    Changed(section);
+    Changed(container);
     return true;
   }
   // add-split-view D10: a split, whole or with the pane closed out of it.
