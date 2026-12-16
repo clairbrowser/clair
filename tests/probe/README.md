@@ -152,7 +152,9 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click or
   middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
-  Delete that an input method sees, and screenshots between them), `cdp` (DevTools
+  Delete that an input method sees, and screenshots between them), `reveal` (times the
+  hidden sidebar's reveal after real pointer moves, in Arc or Clair, over
+  repeated trials, and traces its slide frame by frame), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:
@@ -211,6 +213,21 @@ These come from the add-peek change (its design.md has the numbers):
   (`root` without one) and links to three children named after it (`A`, `B`
   and `C` from root, `A1`, `A2` and `A3` from A), so the sidebar's order, read
   from `tree`, shows which tab opened which after Cmd-clicks and reorders.
+- **The hidden sidebar's reveal.** With the app in front, its sidebar hidden
+  and 300 points free to its left, `build/probe/bin/windows Arc` gives the
+  window's frame, here `$f`, and `build/probe/bin/reveal $f`:
+  - `--trials 20 0:3` times an arrival at the edge, and `0:3 --stay 500` also
+    the hiding after the pointer goes back to the page;
+  - `0:40 8:20 8:4 @8:-8 8:-11 8:-14 8:-17 …` times a pointer that crosses the
+    edge and keeps moving, from the crossing. Try these as well as paths that
+    stop: a hand rarely stops at the edge, and paths that all ended at rest
+    once hid that Clair never revealed for one that kept moving;
+  - `--trace` prints the slide frame by frame.
+
+  Arc's numbers are in the `sidebar` spec, "The hidden sidebar's timing, as
+  measured in Arc", so there's no need to measure Arc again. Sometimes macOS
+  refuses the screen capture as the tool starts, and it stops with "declined
+  TCCs": run it again.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.

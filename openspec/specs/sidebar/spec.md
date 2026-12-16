@@ -301,18 +301,22 @@ Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with th
 - **THEN** Cmd+S hides the sidebar without opening a save panel, and Shift+Cmd+S opens the save panel for the page
 
 ### Requirement: Revealing the hidden sidebar
-While the sidebar is hidden, the pointer staying in the key window's leading inset for about 100 ms from its arrival, moving or not, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page, as in Arc; one that leaves sooner SHALL NOT. Once the pointer leaves the overlay, the sidebar SHALL slide back out about 100 ms later. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
+While the sidebar is hidden, the pointer resting for about 60 ms, without a move, in the edge strip, the key window's first 6 points from its leading edge, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page; one that leaves sooner SHALL NOT. Once the pointer is 75 points past the overlay, it SHALL slide back out. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
 
 #### Scenario: Hover reveal
 - **WHEN** the sidebar is hidden and the pointer reaches the window's leading edge
-- **THEN** the sidebar slides in over the page about 100 ms after the pointer arrives, the page keeps its size, and moving the pointer off the overlay hides it again
+- **THEN** the sidebar slides in over the page, the page keeps its size, and moving the pointer well off the overlay hides it again
+
+#### Scenario: Straying onto the page
+- **WHEN** the sidebar is revealed and the pointer moves onto the page, less than 75 points past the sidebar's trailing edge
+- **THEN** the sidebar stays, however long the pointer rests there; in Arc, a sidebar that ends 211 points from the window's edge stays at 285.5 points and hides at 286, the one width measured
 
 #### Scenario: Pushing against the screen's edge
-- **WHEN** the sidebar is hidden, the window's leading edge is the screen's, and the pointer keeps moving against it
-- **THEN** the sidebar is revealed about 100 ms after the pointer arrived, without waiting for the moves to stop
+- **WHEN** the sidebar is hidden, the window's leading edge is the screen's, and the pointer keeps moving along it or pushing against it
+- **THEN** the sidebar isn't revealed until the pointer rests there, so it doesn't show by accident
 
 #### Scenario: Passing through
-- **WHEN** the sidebar is hidden and the pointer crosses the leading inset in less than about 100 ms, or moves through the area beside the window without stopping
+- **WHEN** the sidebar is hidden and the pointer crosses the edge strip without resting in it, or is thrown out past the area beside the window, or passes inwards over the edge onto the page
 - **THEN** the sidebar isn't revealed
 
 #### Scenario: Showing a revealed sidebar
@@ -320,9 +324,9 @@ While the sidebar is hidden, the pointer staying in the key window's leading ins
 - **THEN** the sidebar stays where it is and becomes the docked sidebar, and the card narrows to make room
 
 ### Requirement: Overshooting the window's edge
-The area outside the key window's leading edge, as tall as the window, SHALL count as the leading inset, as in Arc: 50 points wide, or 250 while the pointer was last in the window or is in that area, so a pointer that overshoots the inset still reveals the sidebar, which stays while the pointer is there. There it SHALL reveal once the pointer rests for about 80 ms, a move that goes nowhere not counting. Only pointer moves count, not drags.
+The area outside the key window's leading edge, as tall as the window, SHALL count as the edge strip, as in Arc: 50 points wide, or 250 while the pointer was last in the window or is in that area, so a pointer that overshoots the strip still reveals the sidebar, which stays while the pointer is there. There it SHALL reveal once the pointer rests, or, if it keeps moving, a set time after it crossed the edge. Only pointer moves count, not drags.
 
-#### Scenario: Overshooting the inset
+#### Scenario: Overshooting the strip
 - **WHEN** the sidebar is hidden and the pointer leaves the window through its leading edge and comes to rest up to 250 points beyond it, level with the window
 - **THEN** the sidebar is revealed and stays revealed while the pointer rests there
 
@@ -337,6 +341,83 @@ The area outside the key window's leading edge, as tall as the window, SHALL cou
 #### Scenario: Dragging past the edge
 - **WHEN** the sidebar is hidden and the user drags past the window's leading edge, as when selecting text
 - **THEN** the sidebar isn't revealed
+
+### Requirement: The hidden sidebar's timing, as measured in Arc
+The hidden sidebar SHALL show and hide when Arc's does, within about a frame at 60 Hz, as a person sees it: timed to the first frame that shows it, which includes the app's own drawing. The scenarios give Arc's medians, measured in Arc 1.174.1 on macOS 27.3 on 2026-12-16 ("Measuring the hidden sidebar's timing").
+
+#### Scenario: Arriving and resting
+- **WHEN** the pointer reaches the edge strip, or crosses the edge, and stops
+- **THEN** the sidebar's first frame shows about 150 ms after the pointer's last move; beside the window, a move that goes nowhere doesn't count
+
+#### Scenario: Moving on beside the window
+- **WHEN** the pointer crosses the window's leading edge and keeps moving in the area beside the window, at any speed
+- **THEN** the sidebar's first frame shows about 228 ms after the crossing, or about 150 ms after the last move if that comes first: in Arc, 171, 200, 219 and 228 ms after it for moves that go on for 24, 48, 72 and 96 ms, and 223 to 229 ms for any longer, at 125, 375 and 875 points a second
+
+#### Scenario: Thrown past the area
+- **WHEN** the pointer crosses the edge and goes more than 250 points beyond it before the sidebar would be revealed
+- **THEN** the sidebar isn't revealed: in Arc, 875 points a second reveals it and 1750 doesn't; where between them it stops wasn't measured
+
+#### Scenario: The edge strip's width
+- **WHEN** the pointer rests in the window near its leading edge
+- **THEN** the sidebar is revealed up to and including 6 points from the edge, and not beyond: in Arc, 5.9 points reveals and 6 just doesn't
+
+#### Scenario: Passing inwards
+- **WHEN** the pointer comes from beside the window and crosses the edge onto the page without stopping
+- **THEN** the sidebar isn't revealed
+
+#### Scenario: Moving on in the edge strip
+- **WHEN** the pointer arrives in the edge strip and keeps moving there, or pushing against the screen's edge
+- **THEN** the sidebar's first frame shows about 155 ms after its last move, however long that takes, and a move that goes nowhere counts: in Arc, 202, 257, 359 and 583 ms after it arrived for moves that go on for 48, 96, 200 and 400 ms
+
+#### Scenario: Hiding
+- **WHEN** the sidebar is revealed and the pointer goes 75 points past its trailing edge onto the page, or more than 250 points beyond the window's edge
+- **THEN** the sidebar is visibly on its way out about 50 ms later, half gone about 70 ms after the pointer left, and gone about 130 ms after
+
+#### Scenario: Sliding in
+- **WHEN** the sidebar slides in
+- **THEN** it's fastest at first, like a quadratic ease-out over 120 ms: in Arc, 20%, 45%, 66%, 81%, 91% and 97% of it shows in its first six frames at 60 Hz, and half of it about 160 ms after the pointer arrived
+
+### Requirement: The hidden sidebar's settings
+Clair SHALL use the values below, which give Arc's timing together with the time Clair takes to draw: its first frame shows about 90 ms after it decides to reveal the sidebar, where Arc's shows about 35 ms after, so Clair's waits are shorter than Arc's. Should Clair's drawing get faster or slower, the waits SHALL change by as much, so that the timing as measured in Arc still holds.
+
+#### Scenario: Waits
+- **WHEN** the pointer moves where it can reveal the sidebar, or leaves a revealed one
+- **THEN** the sidebar is revealed 60 ms after the last move in the edge strip; beside the window, 55 ms after the last move or 130 ms after the pointer arrived there, whichever comes first; and it hides with no wait
+
+#### Scenario: What restarts a wait
+- **WHEN** a wait is under way
+- **THEN** every move in the edge strip restarts it, but beside the window only one that changes the pointer's place; the window laying out never does; crossing the window's edge, either way, starts a new one; and leaving for the page, or going past the area beside the window, cancels it
+
+#### Scenario: Distances
+- **WHEN** the pointer's place decides whether the sidebar is revealed or stays
+- **THEN** the edge strip is 6 points wide, its far edge included; the area beside the window is 50 points wide for a pointer from elsewhere and 250 for one from the window, where Arc stops somewhere between 250 and 260; and a revealed sidebar stays up to 75 points past its trailing edge, and 8 past its others
+
+#### Scenario: Slides
+- **WHEN** the sidebar slides in or out
+- **THEN** it slides in over 120 ms on the cubic Bézier curve (0.25, 0.46, 0.45, 0.94) and out over 150 ms on the system's ease-out, between 5 points inside the window's edge and 30 points beyond it, its shadow included, and doesn't animate with Reduce Motion on
+
+#### Scenario: An open popover
+- **WHEN** the pointer leaves a revealed sidebar while a popover opened from it shows
+- **THEN** the sidebar stays until the popover closes, and then hides if the pointer isn't where it would stay
+
+### Requirement: Measuring the hidden sidebar's timing
+Whoever changes the hidden sidebar's timing SHALL measure it as Arc's was, so the numbers compare, with `tests/probe/tools/reveal.swift` or another tool that does the same.
+
+#### Scenario: Timing a reveal
+- **WHEN** a reveal or a hide is timed
+- **THEN** the window is key and its page still; the tool posts real mouse moves at the HID level (`CGEvent`, `.cghidEventTap`), which Arc takes as a hand's; it captures the window's leading 320 points with ScreenCaptureKit, without the pointer; the time runs from the posting of a move to the display time of the first frame that differs from the page at rest, on the same clock; and it takes the median of 6 to 20 trials begun at random moments, since a 60 Hz frame is up to 17 ms late
+
+#### Scenario: Paths to time
+- **WHEN** choosing the pointer's paths
+- **THEN** they include ones that cross the edge and keep moving, a move every 8 ms, besides ones that stop: a hand rarely stops at the edge, and paths that all ended at rest once hid that Clair never revealed the sidebar for a moving pointer
+
+#### Scenario: Between trials
+- **WHEN** a trial ends
+- **THEN** the pointer goes back to the page across the sidebar and rests there for about a second, so the next one starts with the sidebar hidden
+
+#### Scenario: A screen recording as a check
+- **WHEN** the timing is read from a recording of a hand's moves instead
+- **THEN** it comes out later, about 200 ms from the crossing to the first frame in Arc for a pointer that keeps moving, whatever its speed, so recordings compare only with recordings
 
 ### Requirement: Moving the window from the sidebar
 Dragging the sidebar's empty areas, docked or revealed, SHALL move the window, as in Arc. Controls, tab rows and dragging tabs to reorder them SHALL work as before.

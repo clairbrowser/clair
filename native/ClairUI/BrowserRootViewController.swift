@@ -360,10 +360,14 @@ final class BrowserRootViewController: NSViewController {
     panelLeading?.constant = awayConstant
   }
 
-  /// The panel's slide: Arc's takes about a tenth of a second, with a slight
-  /// overshoot, which ease-out stands in for (D10). Tests lengthen it, so a
-  /// slide they start is still under way on any machine.
+  /// The panel's slide out. Tests lengthen it and the slide in, so a slide
+  /// they start is still under way on any machine.
   static var panelSlideDuration: TimeInterval = 0.15
+  /// The panel's slide in, fitted to Arc's frame by frame with
+  /// `tests/probe/tools/reveal.swift --trace`: quicker than `easeOut` at
+  /// first, so half the sidebar shows by its second frame.
+  static var panelRevealDuration: TimeInterval = 0.12
+  static let panelRevealTiming = CAMediaTimingFunction(controlPoints: 0.25, 0.46, 0.45, 0.94)
 
   private func movePanel(to constant: CGFloat, animated: Bool, completion: (@MainActor () -> Void)?) {
     guard let panelLeading else { return }
@@ -373,9 +377,10 @@ final class BrowserRootViewController: NSViewController {
       completion?()
       return
     }
+    let slidesIn = panelIsIn
     WindowMotion.run({ context in
-      context.duration = Self.panelSlideDuration
-      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.duration = slidesIn ? Self.panelRevealDuration : Self.panelSlideDuration
+      context.timingFunction = slidesIn ? Self.panelRevealTiming : CAMediaTimingFunction(name: .easeOut)
       context.allowsImplicitAnimation = true
       panelLeading.animator().constant = constant
       view.layoutSubtreeIfNeeded()

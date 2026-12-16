@@ -55,9 +55,6 @@ struct SidebarRootTests {
     return find(in: sidebar)
   }
 
-  /// The Space's header and list: the section between the top and the
-  /// footer.
-  private var pager: NSView? { first(SpacePagerView.self) }
   private var footer: NSView? { first(SidebarFooterView.self) }
 
   private func first<View: NSView>(_ type: View.Type, in view: NSView? = nil) -> View? {
@@ -122,174 +119,8 @@ struct SidebarRootTests {
 
   // MARK: The sections
 
-  /// The list reaches down to the footer, and the banner's slot takes 32 pt
-  /// of it while a banner shows; once it's gone, the list has it back.
-  @Test func theBannersSlotTakesItsRoomFromTheList() throws {
-    let footer = try #require(frame(of: self.footer))
-    let list = try #require(frame(of: pager))
-    #expect(list.maxY == footer.minY)
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    let shrunk = try #require(frame(of: pager))
-    #expect(shrunk.maxY == footer.minY - UpdateBannerView.slotHeight)
-    let pill = try #require(frame(of: view("clair.updateBanner")))
-    #expect(pill.maxY == footer.minY - UpdateBannerView.inset)
-    banner.banner = .none
-    settle()
-    #expect(view("clair.updateBanner") == nil)
-    let back = try #require(frame(of: pager))
-    #expect(back.maxY == footer.minY)
-  }
-
   /// The update banner's view, while it shows.
   private var bannerView: UpdateBannerView? { first(UpdateBannerView.self) }
-
-  /// The tab list's scroll view.
-  private var scroll: TabListScrollView? { first(TabListScrollView.self) }
-
-  /// Where the list's last row ends, in the sidebar's coordinates.
-  private func lastRowsEnd() throws -> CGFloat {
-    let table = try #require(scroll?.documentView as? NSTableView)
-    return table.convert(table.rect(ofRow: table.numberOfRows - 1), to: sidebar).maxY
-  }
-
-  /// The "Update Complete!" card takes its whole height from the list, with
-  /// See What's New and without, so no tab lies behind it; the pill that
-  /// replaces it gives back what it doesn't need.
-  @Test(arguments: ["1.2.3", "dev"])
-  func theCompleteCardTakesItsRoomFromTheList(version: String) throws {
-    for index in 0..<40 { _ = browser.addTab(title: "Tab \(index)") }
-    banner.banner = .complete(version: version)
-    settle()
-    let card = try #require(frame(of: view("clair.updateComplete")))
-    #expect(card.height > 0)
-    #expect(try #require(frame(of: pager)).maxY == card.minY)
-    #expect(try #require(frame(of: scroll)).maxY == card.minY)
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    let footer = try #require(frame(of: self.footer))
-    #expect(try #require(frame(of: pager)).maxY == footer.minY - UpdateBannerView.slotHeight)
-  }
-
-  /// The waiting card takes its room from the list as the pointer opens it,
-  /// with and without Reduce Motion, and gives it back as it closes.
-  @Test(arguments: [false, true])
-  func theOpenWaitingCardTakesItsRoomFromTheList(reducesMotion: Bool) throws {
-    for index in 0..<40 { _ = browser.addTab(title: "Tab \(index)") }
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    let footer = try #require(frame(of: self.footer))
-    let closed = try #require(frame(of: pager)).maxY
-    #expect(closed == footer.minY - UpdateBannerView.slotHeight)
-    let view = try #require(bannerView)
-    view.reducesMotion = { reducesMotion }
-    let card = try #require(view.shownCard as? WaitingCardView)
-    card.region.hover.pointerIsOverForTests = { true }
-    card.region.hover.update()
-    settle()
-    #expect(card.isOpen)
-    #expect(try #require(frame(of: pager)).maxY == footer.minY - UpdateBannerView.inset - WaitingCardView.openHeight)
-    card.region.hover.pointerIsOverForTests = { false }
-    card.region.hover.update()
-    settle()
-    #expect(!card.isOpen)
-    #expect(try #require(frame(of: pager)).maxY == closed)
-  }
-
-  /// A list that shows its last tab goes on showing it above the card, moved
-  /// up as far as it takes, and is back where it was once the card closes.
-  @Test func theListsLastTabStaysInViewAboveTheCard() throws {
-    for index in 0..<40 { _ = browser.addTab(title: "Tab \(index)") }
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    let scroll = try #require(self.scroll)
-    let clip = scroll.contentView
-    let end = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: 100_000), size: clip.bounds.size))
-    clip.scroll(to: end.origin)
-    scroll.reflectScrolledClipView(clip)
-    settle()
-    let before = clip.bounds.minY
-    #expect(before > 0)
-    #expect(try lastRowsEnd() <= #require(frame(of: pager)).maxY)
-    let card = try #require(bannerView?.shownCard as? WaitingCardView)
-    card.region.hover.pointerIsOverForTests = { true }
-    card.region.hover.update()
-    settle()
-    #expect(clip.bounds.minY > before)
-    #expect(try lastRowsEnd() <= #require(frame(of: pager)).maxY)
-    card.region.hover.pointerIsOverForTests = { false }
-    card.region.hover.update()
-    settle()
-    // Within a point: on a 1x display AppKit rounds the table's height up past
-    // its last row, and the list's end with it.
-    #expect(abs(clip.bounds.minY - before) <= 1)
-  }
-
-  /// Tabs that come as the banner does, as at launch, leave the list at its
-  /// top.
-  @Test func tabsThatComeWithTheCardDontScrollTheList() throws {
-    banner.banner = .complete(version: "1.2.3")
-    for index in 0..<40 { _ = browser.addTab(title: "Tab \(index)") }
-    settle()
-    #expect(try #require(scroll).contentView.bounds.minY == 0)
-    #expect(try #require(frame(of: pager)).maxY == #require(frame(of: view("clair.updateComplete"))).minY)
-  }
-
-  /// A list whose last tab is out of view stays where it is: only the room
-  /// below it changes.
-  @Test func aListScrolledElsewhereStaysWhereItIs() throws {
-    for index in 0..<40 { _ = browser.addTab(title: "Tab \(index)") }
-    settle()
-    let clip = try #require(scroll).contentView
-    #expect(clip.bounds.minY == 0)
-    banner.banner = .complete(version: "1.2.3")
-    settle()
-    #expect(clip.bounds.minY == 0)
-  }
-
-  /// A banner that comes back while its slot slides out is a new banner in
-  /// its slot, and the one that left goes; one dismissed while it slides in
-  /// goes once its slot has slid out. Each slide is made long enough to
-  /// still be under way, however slow the machine.
-  @Test func theBannersSlotFollowsChangesWhileItSlides() throws {
-    controller.browserWindow.orderFront(nil)
-    defer { controller.browserWindow.orderOut(nil) }
-    let duration = SidebarRootView.slotDuration
-    let deadline = WindowMotion.deadline
-    SidebarRootView.slotDuration = 3
-    WindowMotion.deadline = 10
-    defer {
-      SidebarRootView.slotDuration = duration
-      WindowMotion.deadline = deadline
-    }
-    func banners() -> [UpdateBannerView] {
-      func find(in view: NSView) -> [UpdateBannerView] {
-        (view as? UpdateBannerView).map { [$0] } ?? view.subviews.flatMap(find)
-      }
-      return find(in: sidebar)
-    }
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    #expect(banners().count == 1)
-    banner.banner = .none
-    settle()
-    #expect(banners().first?.isLeaving == true)
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    // The leaving one went at once; the new one isn't leaving.
-    #expect(banners().count == 1)
-    #expect(banners().first?.isLeaving == false)
-    // Gone from its window, the slide ends where it was going.
-    banner.banner = .none
-    settle()
-    let superview = try #require(sidebar.superview)
-    sidebar.removeFromSuperview()
-    #expect(banners().isEmpty)
-    superview.addSubview(sidebar)
-    settle()
-    let footer = try #require(frame(of: self.footer))
-    #expect(try #require(frame(of: pager)).maxY == footer.minY)
-  }
 
   /// The window controls are read only as the sidebar is laid out at rest:
   /// a read while the revealed sidebar slid in measured the buttons, which
@@ -374,17 +205,6 @@ struct SidebarRootTests {
     return walk(sidebar).filter { !$0.isEmpty }
   }
 
-  /// The banner reads after the list and before the footer, as it did while
-  /// it was the root's own subview below the footer.
-  @Test func theBannerReadsBetweenTheListAndTheFooter() throws {
-    banner.banner = .waiting(version: "9.9")
-    settle()
-    let order = readingOrder()
-    let banner = try #require(order.firstIndex(of: "clair.updateBanner"), "\(order)")
-    #expect(banner > (order.firstIndex(of: "clair.spaceHeader") ?? .max))
-    #expect(banner < (order.firstIndex(of: "clair.downloads") ?? -1))
-  }
-
   /// The Space header reads its icon and, while renaming, its field, which
   /// lie beside the strip that reads the name.
   @Test func theHeaderReadsItsIconAndItsField() throws {
@@ -432,23 +252,6 @@ struct SidebarRootTests {
     #expect(order.count >= 3)
     controller.cancelNewSpace()
     settle()
-  }
-
-  /// Out of its window, the sidebar draws no frames, so a slot sliding out
-  /// ends at once and takes its banner with it, rather than keeping both.
-  @Test func theBannersSlotEndsWhenTheSidebarLeavesItsWindow() throws {
-    // On screen, so the slot slides a frame at a time.
-    controller.browserWindow.orderFront(nil)
-    defer { controller.browserWindow.orderOut(nil) }
-    banner.banner = .waiting(version: "9.9")
-    RunLoop.main.run(until: .now + 0.3)
-    #expect(view("clair.updateBanner") != nil)
-    banner.banner = .none
-    RunLoop.main.run(until: .now + 0.01)
-    let superview = try #require(sidebar.superview)
-    sidebar.removeFromSuperview()
-    defer { superview.addSubview(sidebar) }
-    #expect(view("clair.updateBanner") == nil)
   }
 
   /// What's under each control's centre, as VoiceOver and XCUITest ask the

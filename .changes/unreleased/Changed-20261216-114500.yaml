@@ -1,0 +1,3 @@
+kind: Changed
+body: The hidden sidebar now shows sooner when the pointer reaches the window's edge, also when the pointer goes past the edge and keeps moving, and it stays while the pointer is just past it on the page, as in Arc.
+time: 2026-12-16T11:45:00.000000-05:00
