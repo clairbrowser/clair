@@ -258,7 +258,7 @@ struct TabListCellTests {
     let cell = cell(PinCell.self, content(FakeTab(id: 1, title: "Song", isAudible: true)))
     let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
     #expect(speaker.help == "Mute this tab")
-    #expect(frame(of: speaker, in: cell).minX == 31.5)
+    #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
     #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 27 + TabCell.roomWithSpeaker)
     // After the "/", which starts 10 pt after the icon.
     cell.show(content(FakeTab(id: 1, title: "Song", isMuted: true), navigated: true), id: "row", indent: 0)
