@@ -144,15 +144,12 @@ struct PinsLogicTests {
     FakePin(id: title, url: "https://\(title.lowercased()).example/", title: title, name: name, tab: tab, isAtPinnedURL: atPinnedURL)
   }
 
-  @Test func anOpenPinnedTabShowsMinusAndAClosedOneCross() {
-    #expect(PinsLogic.rowButton(isOpen: true) == .closeKeepingPin)
-    #expect(PinsLogic.rowButton(isOpen: false) == .removePin)
+  @Test func theSelectedPinnedTabShowsMinusAndTheOthersCross() {
+    #expect(PinsLogic.rowButton(isSelected: true) == .closeKeepingPin)
+    #expect(PinsLogic.rowButton(isSelected: false) == .removePin)
     #expect(PinsLogic.RowButton.closeKeepingPin.help == "Close and Keep Pinned")
+    #expect(PinsLogic.RowButton.closeKeepingPin.shortcut == ["⌘", "W"])
     #expect(PinsLogic.RowButton.removePin.help == "Remove Pin")
-    // Cmd+W closes the selected tab, so only its button shows it.
-    #expect(PinsLogic.RowButton.closeKeepingPin.shortcut(isSelected: true) == ["⌘", "W"])
-    #expect(PinsLogic.RowButton.closeKeepingPin.shortcut(isSelected: false) == [])
-    #expect(PinsLogic.RowButton.removePin.shortcut(isSelected: false) == [])
   }
 
   @Test func aNavigatedPinnedTabReadsItsCurrentTitle() {
@@ -494,7 +491,7 @@ struct FakePinsTests {
     #expect(w.model.activeTab?.url?.absoluteString == "https://mail.example/")
   }
 
-  /// pinned-tabs spec, "Closing one that isn't selected".
+  /// pinned-tabs spec, "From its menu".
   @Test func closingAnUnselectedPinnedTabKeepsItsRowAndTheShownTab() {
     let w = PinWindow()
     let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
@@ -504,6 +501,18 @@ struct FakePinsTests {
     w.controller.closeKeepingPin(w.model.pins[0].pinID)
     #expect(w.pinTitles == ["Mail"])
     #expect(w.model.pins[0].tabID == ClairTabIDNone)
+    #expect(w.model.activeTabID == news.tabID)
+  }
+
+  /// pinned-tabs spec, "× on one whose page is open".
+  @Test func removingAnUnselectedOpenPinnedTabClosesItsPageAndKeepsTheShownTab() {
+    let w = PinWindow()
+    let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
+    w.controller.pin(tab: mail.tabID)
+    let news = w.browser.addTab(title: "News")
+    w.controller.removePin(w.model.pins[0].pinID)
+    #expect(w.pinTitles.isEmpty)
+    #expect(w.model.tabs.map(\.tabID) == [news.tabID])
     #expect(w.model.activeTabID == news.tabID)
   }
 

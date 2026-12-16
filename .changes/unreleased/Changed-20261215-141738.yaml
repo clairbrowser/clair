@@ -1,3 +1,0 @@
-kind: Changed
-body: Hovering a pinned tab or pinned split whose page is open now shows "Close and Keep Pinned" even while another tab is selected; "Remove Pin" shows once its page is closed.
-time: 2026-12-15T14:17:38.237379-05:00

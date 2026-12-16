@@ -614,7 +614,7 @@ final class PeekBadgeView: ElementView {
 
 /// A pinned tab's row: its icon and title, "/" and the current title while
 /// navigated away, with its icon turning into Back to Pinned URL under the
-/// pointer, and − while its page is open or × while it isn't.
+/// pointer, and − or × by selection.
 final class PinCell: TabListTitleCell {
   struct Content {
     let pin: any ClairPin
@@ -728,9 +728,9 @@ final class PinCell: TabListTitleCell {
     backButton.onClick = { [weak actions] in actions?.returnToPinnedURL(pinID) }
     peekBadge.setHidden(content.peek == nil)
     updateTrailing()
-    let button = PinsLogic.rowButton(isOpen: pin.tabID != ClairTabIDNone)
+    let button = PinsLogic.rowButton(isSelected: content.isActive)
     self.button.show(
-      button.systemImage, help: button.help, shortcut: button.shortcut(isSelected: content.isActive),
+      button.systemImage, help: button.help, shortcut: button.shortcut,
       identifier: button == .closeKeepingPin ? "clair.pinClose" : "clair.pinRemove")
     self.button.onClick = { [weak actions] in
       if button == .closeKeepingPin {

@@ -97,9 +97,9 @@ struct NamedSplitTests {
     #expect(w.host.tab(news.tabID)?.splitName == nil && w.host.tab(docs.tabID)?.splitName == nil)
   }
 
-  /// split-view spec, "The pinned split row": − while its pages are open,
-  /// selected or not, and × once they're closed.
-  @Test func aPinnedSplitsButtonFollowsItsPages() throws {
+  /// split-view spec, "The pinned split row": − while it's selected, and ×
+  /// otherwise, its pages open or not.
+  @Test func aPinnedSplitsButtonFollowsTheSelection() throws {
     let ids = w.host.addSplit(("https://mail.example/", "Mail"), ("https://cal.example/", "Calendar"))
     func row() throws -> SplitCell.Content {
       let split = try #require(w.model.pinnedItems.compactMap(\.split).first)
@@ -111,12 +111,14 @@ struct NamedSplitTests {
     #expect(try row().button == .removePin)
     w.controller.openPin(ids[0])
     #expect(try row().isActive && row().button == .closeKeepingPins)
+    let pages = w.model.pinnedItems.compactMap(\.split).flatMap(\.pins).map(\.tabID)
+    #expect(pages.count == 2 && !pages.contains(ClairTabIDNone))
     w.browser.setActive(docs.tabID)
     let open = try row()
-    #expect(!open.isActive && open.button == .closeKeepingPins)
+    #expect(!open.isActive && open.button == .removePin)
     open.onButton()
-    #expect(try row().button == .removePin)
-    #expect(w.model.pinnedItems.compactMap(\.split).first?.pins.allSatisfy { $0.tabID == ClairTabIDNone } == true)
+    #expect(w.model.pinnedItems.compactMap(\.split).isEmpty)
+    #expect(pages.allSatisfy { w.host.tab($0) == nil })
     #expect(w.model.activeTabID == docs.tabID)
   }
 
