@@ -367,7 +367,7 @@ final class BrowserRootViewController: NSViewController {
   /// `tests/probe/tools/reveal.swift --trace`: quicker than `easeOut` at
   /// first, so half the sidebar shows by its second frame.
   static var panelRevealDuration: TimeInterval = 0.12
-  private static let panelRevealTiming = CAMediaTimingFunction(controlPoints: 0.25, 0.46, 0.45, 0.94)
+  static let panelRevealTiming = CAMediaTimingFunction(controlPoints: 0.25, 0.46, 0.45, 0.94)
 
   private func movePanel(to constant: CGFloat, animated: Bool, completion: (@MainActor () -> Void)?) {
     guard let panelLeading else { return }

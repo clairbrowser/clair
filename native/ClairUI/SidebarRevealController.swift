@@ -207,7 +207,7 @@ final class SidebarRevealController: NSResponder {
   /// Whether a point on screen is in the area left of the key window, level
   /// with it. A point on the window's left edge counts: that's where a
   /// pointer leaving through it is last seen.
-  private func isInOvershootZone(_ point: NSPoint) -> Bool {
+  func isInOvershootZone(_ point: NSPoint) -> Bool {
     guard let window = view?.window, windowIsKey(window), revealTrackingArea != nil else { return false }
     let frame = window.frame
     let width = overshootIsWide ? Self.wideOvershootWidth : Self.overshootWidth
