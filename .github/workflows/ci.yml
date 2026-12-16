@@ -7,12 +7,16 @@
 #
 # A documentation-only change (.github/scripts/merge-gate/docs-only.sh) runs no macOS job: the
 # lint job, on Linux, still validates its OpenSpec files and Changie fragments.
-# A draft pull request runs no macOS job either: marking it ready for review
-# runs the whole gate. The exception is the branch engine-update, whose draft the
-# bot marks ready only once its patch check passes (engine-update-status.yml).
 # The Merge gate job passes only when every other job passed or was skipped for
-# one of those reasons (.github/scripts/merge-gate/merge-gate.sh), so it is the
-# one check main's ruleset needs to require.
+# that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
+# needs to require.
+#
+# A draft pull request runs no job, and marking it ready for review starts the
+# gate. Each job that doesn't follow from another's result checks that itself.
+# The exception is the branch engine-update, whose draft the bot marks ready
+# only once its patch check passes (engine-update-status.yml). A draft's skipped
+# Merge gate counts as passed to GitHub, but a draft can't merge, and the merge
+# queue runs the gate again.
 #
 # A push to main runs no gate. A commit that came through the merge queue
 # already passed it as its merge group. One pushed past main's ruleset never
@@ -23,7 +27,6 @@ name: CI
 
 on:
   pull_request:
-    # GitHub's default types, and ready_for_review, as a draft runs no macOS job.
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
@@ -43,6 +46,7 @@ jobs:
     # Whether the change is documentation-only. Each macOS job runs unless this
     # job says it is, so a failure here runs them, and fails the Merge gate.
     name: Changes
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -90,6 +94,7 @@ jobs:
   lint:
     # Everything in the gate that doesn't need a Mac.
     name: Lint
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -221,6 +226,7 @@ jobs:
   # on every event, even for a documentation-only change.
   linux-scripts:
     name: Linux script tests
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -304,6 +310,7 @@ jobs:
 
   engine-key:
     name: Engine key
+    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -381,12 +388,11 @@ jobs:
     # Fetches the Chromium source and applies every patch and the overlay, so a
     # patch that no longer applies fails here, named in the log. It compiles no
     # Chromium. Skipped when this key's engine is already published: engine.yml
-    # applied the same inputs to build it. Not on a draft, but for
-    # engine-update's. Not in the merge queue: a merge
+    # applied the same inputs to build it. Not in the merge queue: a merge
     # group can't land without its engine, so the engine check alone decides.
     name: Patch check
     needs: engine-key
-    if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
+    if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
     # Keep .github/scripts/engine-update-status.sh's default the same.
     timeout-minutes: 60
@@ -418,7 +424,7 @@ jobs:
     # finds the job by its name and the key in its annotation.
     name: Engine check
     needs: [engine-key, patch-check]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -451,9 +457,8 @@ jobs:
           fi
           tag="chromium-engine-$KEY"
           echo "::notice title=Engine needed::$tag"
-          # Skipped means the engine was published when this run started, or the
-          # pull request is a draft. The lookup below still decides whether it's
-          # published now.
+          # Skipped means the engine was published when this run started. The
+          # lookup below still decides whether it's published now.
           if [[ "$PATCH_RESULT" != success && "$PATCH_RESULT" != skipped ]]; then
             echo "::error::The patch check did not pass ($PATCH_RESULT); see its log."
             exit 1
@@ -501,13 +506,13 @@ jobs:
       issues: write
 
   gate:
-    # The one check main's ruleset needs to require. It runs whatever the other
-    # jobs' results, and fails unless each passed, or was skipped where that is
-    # intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
+    # The one check main's ruleset needs to require. Except on a draft, it runs
+    # whatever the other jobs' results, and fails unless each passed, or was
+    # skipped where that is intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
     # as passed, so no job may pass the gate by being skipped after a failure.
     name: Merge gate
     needs: [changes, lint, scripts, linux-scripts, native, engine-check, quality]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -522,8 +527,6 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          # Whether the macOS jobs were skipped for a draft.
-          DRAFT: ${{ github.event.pull_request.draft == true && github.head_ref != 'engine-update' }}
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
           SCRIPTS: ${{ needs.scripts.result }}
@@ -532,6 +535,6 @@ jobs:
           ENGINE_CHECK: ${{ needs.engine-check.result }}
           QUALITY: ${{ needs.quality.result }}
         run: |
-          ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" --draft "$DRAFT" \
+          ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" \
             changes="$CHANGES" lint="$LINT" scripts="$SCRIPTS" linux-scripts="$LINUX_SCRIPTS" \
             native="$NATIVE" engine-check="$ENGINE_CHECK" quality="$QUALITY"

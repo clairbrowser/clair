@@ -8,20 +8,17 @@
 # - changes, lint, linux-scripts (the Linux script tests, which run on every
 #   event): must pass.
 # - scripts, native (the macOS jobs): must pass, or be skipped because the
-#   change is documentation-only, which the changes job, having passed, said, or
-#   because the pull request is a draft.
+#   change is documentation-only, which the changes job, having passed, said.
 # - engine-check: must pass.
 # - quality: must pass on merge_group; skipped otherwise, as it runs only in
 #   the merge queue.
 #
-#   merge-gate.sh --event <event> --docs-only <true|false|> [--draft <true|false>]
-#     <job>=<result>...
+#   merge-gate.sh --event <event> --docs-only <true|false|> <job>=<result>...
 #
 # <event> is the run's event (pull_request or merge_group); --docs-only
-# is the changes job's output, empty when it didn't finish; --draft is whether
-# the pull request is a draft that runs no macOS job (default false); each
-# <result> is a job's result (success, failure, cancelled or skipped). Every job
-# above must be given. Prints a line per job. Exits 0 when the gate passes, 1 when it doesn't,
+# is the changes job's output, empty when it didn't finish; each <result> is a
+# job's result (success, failure, cancelled or skipped). Every job above must be
+# given. Prints a line per job. Exits 0 when the gate passes, 1 when it doesn't,
 # and 2 on bad input.
 
 set -euo pipefail
@@ -33,13 +30,12 @@ die() {
   exit 2
 }
 
-event="" docs_only="" draft=false event_set=false docs_set=false
+event="" docs_only="" event_set=false docs_set=false
 results=" "
 while (( $# > 0 )); do
   case "$1" in
     --event) event="${2-}"; event_set=true; shift 2 || die "--event needs a value" ;;
     --docs-only) docs_only="${2-}"; docs_set=true; shift 2 || die "--docs-only needs a value" ;;
-    --draft) draft="${2-}"; shift 2 || die "--draft needs a value" ;;
     *=*)
       job="${1%%=*}" result="${1#*=}"
       [[ " $jobs " == *" $job "* ]] || die "unknown job '$job'"
@@ -53,8 +49,6 @@ done
 [[ "$event_set" == true && "$docs_set" == true ]] || die "--event and --docs-only are required"
 [[ "$event" =~ ^(pull_request|merge_group)$ ]] || die "unknown event '$event'"
 [[ "$docs_only" =~ ^(true|false)?$ ]] || die "--docs-only must be true, false or empty"
-[[ "$draft" =~ ^(true|false)$ ]] || die "--draft must be true or false"
-[[ "$draft" == false || "$event" == pull_request ]] || die "only a pull request can be a draft"
 for job in $jobs; do
   [[ "$results" == *" $job="* ]] || die "no result given for '$job'"
 done
@@ -83,7 +77,7 @@ expect() {
 expect changes success
 expect lint success
 expect linux-scripts success
-if [[ "$draft" == true || ( "$docs_only" == true && "$(result_of changes)" == success ) ]]; then
+if [[ "$docs_only" == true && "$(result_of changes)" == success ]]; then
   expect scripts success skipped
   expect native success skipped
 else
