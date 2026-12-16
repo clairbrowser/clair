@@ -301,18 +301,18 @@ Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with th
 - **THEN** Cmd+S hides the sidebar without opening a save panel, and Shift+Cmd+S opens the save panel for the page
 
 ### Requirement: Revealing the hidden sidebar
-While the sidebar is hidden, the pointer staying in the key window's leading inset for about 60 ms from its arrival, moving or not, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page; one that leaves sooner SHALL NOT. Once the pointer leaves the overlay, the sidebar SHALL slide back out at once. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
+While the sidebar is hidden, the pointer resting in the key window's leading inset for about 60 ms, without a move there, SHALL slide the sidebar in as a floating overlay above the page, without resizing the page; one that leaves sooner SHALL NOT. Once the pointer leaves the overlay, the sidebar SHALL slide back out at once. Showing the sidebar while it's revealed SHALL dock it where it is, with only the card moving to make room.
 
 #### Scenario: Hover reveal
 - **WHEN** the sidebar is hidden and the pointer reaches the window's leading edge
 - **THEN** the sidebar slides in over the page, the page keeps its size, and moving the pointer off the overlay hides it again
 
 #### Scenario: Pushing against the screen's edge
-- **WHEN** the sidebar is hidden, the window's leading edge is the screen's, and the pointer keeps moving against it
-- **THEN** the sidebar starts to show about 150 ms after the pointer arrived, without waiting for the moves to stop
+- **WHEN** the sidebar is hidden, the window's leading edge is the screen's, and the pointer keeps moving along it or pushing against it
+- **THEN** the sidebar isn't revealed until the pointer rests there, so it doesn't show by accident
 
 #### Scenario: Passing through
-- **WHEN** the sidebar is hidden and the pointer crosses the leading inset in less than about 60 ms, or is thrown out past the area beside the window, or passes inwards over the edge onto the page
+- **WHEN** the sidebar is hidden and the pointer crosses the leading inset without resting in it, or is thrown out past the area beside the window, or passes inwards over the edge onto the page
 - **THEN** the sidebar isn't revealed
 
 #### Scenario: Showing a revealed sidebar
@@ -339,11 +339,11 @@ The area outside the key window's leading edge, as tall as the window, SHALL cou
 - **THEN** the sidebar isn't revealed
 
 ### Requirement: The hidden sidebar's timing, as measured in Arc
-The hidden sidebar SHALL show and hide when Arc's does, within about a frame at 60 Hz, as a person sees it: timed to the first frame that shows it, which includes the app's own drawing. The scenarios give Arc's medians, measured in Arc 1.174.1 on macOS 27.3 on 2026-12-16 with `tests/probe/tools/reveal.swift`. Clair SHALL differ in one way: in the leading inset, its wait SHALL run from the pointer's arrival.
+The hidden sidebar SHALL show and hide when Arc's does, within about a frame at 60 Hz, as a person sees it: timed to the first frame that shows it, which includes the app's own drawing. The scenarios give Arc's medians, measured in Arc 1.174.1 on macOS 27.3 on 2026-12-16 with `tests/probe/tools/reveal.swift`.
 
 #### Scenario: Arriving and resting
 - **WHEN** the pointer reaches the leading inset, or crosses the edge, and stops
-- **THEN** the sidebar's first frame shows about 150 ms after the pointer's last move, a move that goes nowhere not counting
+- **THEN** the sidebar's first frame shows about 150 ms after the pointer's last move; beside the window, a move that goes nowhere doesn't count
 
 #### Scenario: Moving on beside the window
 - **WHEN** the pointer crosses the window's leading edge and keeps moving in the area beside the window, at any speed
@@ -359,7 +359,7 @@ The hidden sidebar SHALL show and hide when Arc's does, within about a frame at 
 
 #### Scenario: Moving on in the leading inset
 - **WHEN** the pointer arrives in the leading inset and keeps moving there, or pushing against the screen's edge
-- **THEN** the sidebar's first frame shows about 150 ms after the pointer arrived, where Arc waits until about 155 ms after its last move, however long that takes
+- **THEN** the sidebar's first frame shows about 155 ms after its last move, however long that takes, and a move that goes nowhere counts
 
 #### Scenario: Hiding
 - **WHEN** the sidebar is revealed and the pointer leaves it for the page, or goes more than 250 points beyond the window's edge

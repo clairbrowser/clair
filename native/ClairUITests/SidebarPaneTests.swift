@@ -420,28 +420,33 @@ struct SidebarPaneTests {
     #expect(panel.width >= SidebarState.widthRange.lowerBound)
   }
 
-  /// Moves in the leading inset don't put the reveal off: the sidebar reveals
-  /// about 60 ms after the pointer arrives, while it still moves, as a hand
-  /// pushing against the screen's edge keeps sending moves
-  /// (reveal-sidebar-on-arrival).
-  @Test func movesInTheLeadingInsetDontPutTheRevealOff() async throws {
+  /// The hidden sidebar reveals once the pointer rests in the leading inset,
+  /// as in Arc: a move there starts the wait over, even one that goes
+  /// nowhere, as a hand pushing against the screen's edge sends, so a pointer
+  /// passing along the edge doesn't reveal it by accident.
+  @Test func theLeadingInsetRevealsOnceThePointerRests() async throws {
     let (browser, controller) = makeWindow(hidden: true)
     let reveal = try #require(controller.rootViewController.reveal)
+    // Long, so a slow machine's late moves don't count as a rest.
+    reveal.revealDelay = .seconds(1)
     let root = controller.rootViewController.view
     let move = try #require(
       NSEvent.mouseEvent(
         with: .mouseMoved, location: root.convert(NSPoint(x: 2, y: root.bounds.midY), to: nil), modifierFlags: [],
         timestamp: 0, windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
         pressure: 0))
-    // A move every 10 ms until it reveals: waiting for them to stop never
-    // revealed it. How long that takes isn't checked, since the rest of the
-    // suite shares the main actor and can hold it up for over a second.
     let start = ContinuousClock.now
-    while !controller.model.sidebar.isRevealed, ContinuousClock.now - start < .seconds(10) {
+    while ContinuousClock.now - start < .seconds(2) {
       reveal.mouseMoved(with: move)
       try await Task.sleep(for: .milliseconds(10))
+      #expect(!controller.model.sidebar.isRevealed, "Moving in the leading inset revealed the sidebar")
+      if controller.model.sidebar.isRevealed { return }
     }
-    #expect(controller.model.sidebar.isRevealed, "Moving in the leading inset never revealed the sidebar")
+    let rested = ContinuousClock.now
+    while !controller.model.sidebar.isRevealed, ContinuousClock.now - rested < .seconds(5) {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(controller.model.sidebar.isRevealed, "Resting in the leading inset didn't reveal the sidebar")
   }
 
   /// Moves the pointer along `offsets`, in points from the window's leading

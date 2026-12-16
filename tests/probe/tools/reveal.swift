@@ -59,8 +59,9 @@ while !arguments.isEmpty {
     if argument == "--trials" { trials = Int(value) } else { stay = value }
   default:
     if argument.hasPrefix("@") { marked = moves.count }
-    let parts = argument.drop { $0 == "@" }.split(separator: ":").compactMap { Double($0) }
-    guard parts.count == 2, parts[0] >= 0, parts[0] <= 10_000 else { fail(usage, 2) }
+    let fields = argument.drop { $0 == "@" }.split(separator: ":")
+    let parts = fields.compactMap { Double($0) }
+    guard fields.count == 2, parts.count == 2, parts[0] >= 0, parts[0] <= 10_000 else { fail(usage, 2) }
     moves.append((parts[0], parts[1]))
   }
 }
