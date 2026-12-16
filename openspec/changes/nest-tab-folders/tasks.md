@@ -7,7 +7,7 @@
 - [ ] 1.3 Add `PinsUnder` and `FoldersUnder`, and use them in `AllPinsIn`, `MoveFolder`, `DeleteFolder` and the nested snapshots (D4). Verify with the runtime tests in 3.5 for Delete and Move to Space on a folder that holds a folder.
 - [ ] 1.4 Make `Removal`, `RemoveFolder`, `Restore`, `DuplicateFolder` and `TurnFolderIntoSpace` take the whole tree (D2, D4). Verify with the runtime tests in 3.5 for each, with a split and a closed folder inside, and Restore after the outer folder is gone.
 - [ ] 1.5 List nested rows in `RowPins` (D4), and check that Ctrl+Shift+PageUp and PageDown step over a nested folder. Verify with runtime tests for the scenarios of "Tab commands and folders" in `specs/spaces/spec.md`.
-- [ ] 1.6 Keep the listed pins in the store, add `ClairPin.isListed`, leave unlisted pins out of `RowPins`, and have `closeTabsInFolder:` close the listed tabs only (D10). Verify with runtime tests in `FoldersTests.swift` for each scenario of "What a closed folder lists" and "Close This Folder", opening a folder that lists the shown tab, and one with two windows showing two tabs of the folder.
+- [ ] 1.6 Keep the listed pins in the store, add `ClairPin.isListed`, true also while a tab plays or records, leave unlisted pins out of `RowPins`, and have `closeTabsInFolder:` close the listed tabs only (D10). Verify with runtime tests in `FoldersTests.swift` for each scenario of "What a closed folder lists", "A closed folder keeps a playing or recording tab listed" (with the suite's fake camera and microphone) and "Close This Folder", opening a folder that lists the shown tab, and one with two windows showing two tabs of the folder.
 - [ ] 1.7 Recurse in the importer's `WritePinned`, merging by name in each container (D9). Verify with the runtime test in 4.2.
 - [ ] 1.8 Push the branch and build its engine with `engine.yml`. Verify that the prerelease for the branch's key is published in `clairbrowser/engine`.
 
@@ -43,4 +43,3 @@
 ## Workflow follow-up
 
 - Before the implementation pull request opens, sync the delta specs and archive the change with its `arc-reference/`, in that pull request.
-- If `add-folder-hover-list` is still open when this lands, update its specs: the list shows the tabs of every nested folder as one flat list, in the sidebar's order.

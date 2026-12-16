@@ -1,8 +1,10 @@
 # Dia's tab group list: reference screenshots and measurements
 
+**Not what Clair copies any more.** This change was first planned from Dia's list. Arc's own folders show a popover with a search field, found on 2026-12-15, and Clair copies that (`arc-reference/`). These are kept for comparison.
+
 Seen on 2026-12-12 in the owner's Dia 1.61.0, from screen captures and 60 fps recordings made with `tests/probe/`, at 2 px per point, Light Mode. The window was 966 × 976 pt with a 190 pt sidebar, and the collapsed group "Group 1" held seven tabs, the second one active.
 
-Clair takes these from Dia:
+The first plan took these from Dia:
 - a list of a collapsed group's tabs beside the sidebar while the pointer is on the group's row, and none for an expanded group (the owner checked the expanded case);
 - a × on the row under the pointer, which in Clair is the pinned row's own × ("Remove Pin"), or its − on the selected tab;
 - every tab listed in order, the active one included and highlighted;

@@ -2,131 +2,113 @@
 
 ## Context
 
-See `proposal.md` for the motivation, and `dia-reference/README.md` for what Dia does and its measurements.
+See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc does and its measurements.
 
-- **The folder's row** is `FolderCell`, a cell of the sidebar's table. Its `box` hovers through a `HoverTracker`, which ends the hover when the row moves from under the pointer, is hidden, or its window stops being key, and keeps it through a drag. `hoverChanged()` shows the pill and the − button.
-- **The folder's tabs** are in the `ClairFolder` snapshot (`items`: pins and splits, in order). `PinsLogic.pinnedRows` lists under a closed folder only some of them (`tab-folders`, "What a closed folder lists", from `nest-tab-folders`).
-- **Rows** are `PinCell` and `SplitCell`, given a `TabListContent`. A press on a row goes through the table (`TabListPress`), which calls `PinActions.openPin` or `SplitRows.open`.
-- **Windows over the browser window** are child windows of it: the tooltip (`TooltipWindow`, which ignores the mouse), the tab switcher's panel and the extension popup. `TooltipCenter` has the pattern for one thing shown after a rest: one owner, a pending task, and a click that puts it away.
+- **The folder's row** is `FolderCell`, a cell of the sidebar's table. Its `box` hovers through a `HoverTracker`, which ends the hover when the row moves from under the pointer or is hidden, and, unless it `staysWithoutKey`, when its window stops being key.
+- **The folder's tabs** are in the `ClairFolder` snapshot. `PinsLogic.allPins` already walks nested folders and splits, in the sidebar's order.
+- **A child window that takes the keyboard** exists: `ExtensionPopupWindow` can become key but not main, and watches for Esc and for clicks outside it. The tooltip's and the tab switcher's panels never become key.
+- **When a tab was last shown** is `ClairSpaceTabs::LastUsed`, kept on the open tab and in its session entry, for closing idle Today tabs. A pinned tab whose page isn't open has no time.
 - **A revealed sidebar** conceals when the pointer leaves it, unless `BrowserWindowModel.isSidebarPopoverOpen` (`SidebarRevealController`).
-
-Nothing here needs the engine: the list reads snapshots `ClairUI` already has and calls actions it already has.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - The behavior in `specs/`.
-- No new code path for a pinned row: the list shows the sidebar's own cells.
 
 **Non-Goals:**
-- Dia's look. The list uses Clair's row metrics and its popovers' surface, tuned by hand in task 2.6.
-- Menus, drags and renaming in the list, and a keyboard way to open it.
-- A general "hover card" for other rows. The controller is the folder list's own; a second use would be the time to generalise it.
+- Arc's exact look. The popover uses Clair's popovers' surface, with Arc's sizes, tuned by hand in task 3.5.
+- A general "hover card" for other rows. A second use would be the time to generalise the controller.
+- The command bar's matching or ranking. Arc's search here is plain text, and so is Clair's.
 
 ## Decisions
 
-### D1. The list is a child panel of the browser window
+### D1. The popover is a child panel that can become key
 
-`FolderListPanel`, an `NSPanel` (borderless, non-activating, never key or main, `.fullScreenAuxiliary`), added to the browser window with `addChildWindow(_:ordered: .above)` while it shows, as the tooltip's window is. It takes the mouse, unlike the tooltip. Because it never becomes key, the browser window stays key, so the folder's row keeps hovering under `HoverTracker`'s key-window rule, and the page keeps its focus.
+`FolderPopoverPanel`, an `NSPanel` (borderless, non-activating, `canBecomeKey` true, `canBecomeMain` false, `.fullScreenAuxiliary`), added to the browser window with `addChildWindow(_:ordered: .above)` and made key as it shows, with the field its first responder. The browser window stays main.
 
-It is made on first show and kept, and ordered out when the list goes. `TooltipCenter`'s note applies: a hidden panel isn't touched while it's hidden.
-
-- **Alternative: a view in the browser window, over the page.** The page is the engine's view and its layers; Clair's views over it need the overlay arrangements Peek has, and can't reach past the window's edge when the sidebar is revealed beside it. Rejected.
-- **Alternative: `NSPopover`.** It becomes key, draws an arrow and its own chrome, and closes on its own rules (transient behavior), none of which match. Rejected.
+- **What the browser window looks like meanwhile.** It isn't key, so `model.isWindowKey` would dim its sidebar and end the row's hover. The controller counts the panel as part of the window: `isWindowKey` stays true while the panel is key, and `FolderCell`'s tracker gets `staysWithoutKey` while its popover shows.
+- **Giving the keyboard back.** The controller keeps the browser window's first responder as it shows the panel. As the panel goes, the browser window is made key again, and AppKit restores that responder. When a tab was chosen, the selection moves the focus as any selection does.
+- **Alternative: a view in the browser window, over the page.** It couldn't reach past the window when the sidebar is revealed beside it, and it would need the overlay arrangements Peek has over the engine's view. Rejected.
+- **Alternative: `NSPopover`.** It draws an arrow and closes by its own rules, which don't include "stay while text is typed". Rejected.
+- **Alternative: take the keyboard only on a click in the field,** so that hovering never interrupts typing in a page. Arc takes it at once, and searching without a click is the point of the field. Rejected; D5 gives the keyboard back.
 
 ### D2. One controller per window owns the hover and the panel
 
-`FolderListController`, owned by the window's sidebar controller, with one entry point for cells:
+`FolderPopoverController`, owned by the window's sidebar controller:
 
 ```
-FolderCell.hoverChanged()  -->  controller.rowHover(folderID, isHovered, rowFrameInWindow)
-panel content's HoverTracker -->  controller.panelHover(isHovered)
-
-            rest 300 ms            pointer leaves row and panel
- [idle] -----------------> [shown] ----------------------------> [leaving] --100 ms--> [idle]
-    ^   row hovered, folder           ^                              |
-    |   closed, not empty             +---- pointer back on either --+
-    +----- any suppression (D5): at once, from any state
+            rest 500 ms              pointer leaves row and panel
+ [idle] -----------------> [shown] ------- field empty ----------> [leaving] --150 ms--> [idle]
+    ^   row hovered, folder   |  ^                                     |
+    |   closed, has tabs      |  +------ pointer back on either -------+
+    |                         +-- text typed --> [held] -- Esc, click outside, choice --> [idle]
+    +----- any suppression (D6): at once, from any state
 ```
 
-- **The rest:** `Metrics.FolderList.delay`, 300 ms, Dia's. A pending task, cancelled when the row's hover ends, as `TooltipCenter.scheduleOwner` does.
-- **The grace:** `Metrics.FolderList.grace`, 100 ms, between the pointer leaving one and the list going, cancelled when it enters the other. Dia shows no delay when the pointer leaves the list for the page, but its list survives the 4 pt between row and list, and Clair's gap is the same size. One grace for both directions keeps the state machine small; 100 ms is short enough to read as "at once".
-- **Another folder:** a row hover for a different closed folder, while shown, starts that folder's rest. The first list goes by its own grace, so moving down a column of folders doesn't flash every list.
-- **The folder changes under it.** The controller reads the folder from the model in a `ModelEffect`: when it opens, empties, or is deleted, the list goes; when its tabs change, the panel's content is given the new rows.
-- **Alternative: a safe triangle towards the list**, as menus have for submenus. The list is beside the row, level with it, so the pointer's path to it is horizontal and never crosses another folder's row. Not needed.
-- **Alternative: `TooltipCenter` shows it.** The tooltip is text that ignores the mouse and goes on any click; the list takes clicks and has a second hover. Sharing would bend both.
+- **Times:** `Metrics.FolderPopover.delay` 500 ms, `grace` 150 ms and `fade` 50 ms, Arc's.
+- **Held:** while the field holds text, the pointer doesn't count. Emptying the field goes back to [shown], or to [leaving] when the pointer is elsewhere.
+- **Another folder's row**, with nothing typed, starts that folder's rest, and the first popover goes by its own grace. While held, other folders' rows do nothing.
+- **The folder changes under it.** A `ModelEffect` reads the folder: when it opens, loses its last tab or is deleted, the popover goes; when its tabs change, the list follows, keeping the text and the highlighted tab.
 
-### D3. The rows are the sidebar's cells in a stack view
+### D3. The list
 
-The panel's content is a `ScrollView` holding a vertical `NSStackView` of `PinCell`s and `SplitCell`s, each given the `TabListContent` the sidebar would give that pin or split at depth 0 (no folder indent). The cells already draw the active pill, the open-page state, the hover pill and their buttons (−, the speaker, Back to Pinned URL), and those buttons call `WindowActions` as in the sidebar, so they work in the list unchanged.
+`FolderPopoverList`, pure, turns a folder into rows: `allPins(folder.items)`, each with its name or title, URL, icon and `lastShown`, sorted by `lastShown` descending. The sort is stable and puts nil last, so tabs never shown keep the sidebar's order. A tab a window shows now counts as shown now.
 
-- **Rows:** `PinsLogic.folderListRows(_ folder:)`, every item of the folder as a row, in order. It differs from `pinnedRows` only in not filtering by open page.
-- **A click:** the content view takes `mouseUp` on a cell's `box` and calls the same select the table's press does (`openPin`, `SplitRows.open`), then tells the controller to close. No press animation, drag threshold or rename, so none of `TabListPress`.
-- **The rows' buttons** are the cells' own: − ("Close and Keep Pinned") on a tab whose page is open, selected or not, and × ("Remove Pin") on one whose page isn't (`PinsLogic.rowButton`). A click on one is the button's, not the row's, so it neither selects the tab nor closes the list. The list then follows the model (D2): the removed row goes, and the list with the folder's last tab.
-- **No menu:** the content view returns nil from `menu(for:)`.
-- **The size** is the stack's: `Metrics.FolderList.width` wide, 228 pt, the sidebar's default (`SidebarState.defaultWidth`), and as tall as its rows at `Metrics.Row.pitch`, plus 5 pt above and below, capped at the browser window's content height less 8 pt at each end. Past the cap, the scroll view scrolls.
-- **Alternative: a second `TabListTable`.** The table brings drags, drop places, presses, sliding folders and row reuse, all of which the list would have to switch off. Rejected.
-- **Alternative: new, simpler row views**, as Dia's (icon, title, ×). Two looks for one pinned tab, and the open-page and split states to draw again. Rejected.
+- **The order is taken as the popover shows**, so rows don't move under the pointer while a page in another window is shown. The times are formatted then too.
+- **Filtering** keeps the rows whose name, title or URL contains the text, with `localizedStandardContains`, which ignores case and accents.
+- **Times** come from `RelativeDateTimeFormatter`, and anything under a minute reads as "now" does in its named style. No string of Clair's own joins a number to a unit.
+- **The views:** a search field over an `NSTableView` in a scroll view, 45 pt a row, with a view of the popover's own for a row: icon, title, time. The table gives reuse, scrolling to the highlighted row and accessibility. The field's delegate sends Up, Down, Return and Esc to the list, as the command bar's does.
+- **Alternative: the sidebar's `PinCell`s,** as the first plan had. They have no second line, and they bring buttons and renaming the popover doesn't have. Rejected.
 
-If a cell turns out to depend on its table (its row view, the table's tracking), task 2.2 lifts that dependency into the cell's `Content` rather than copying the cell.
+### D4. When a pinned tab was last shown is saved
 
-### D4. Its place comes from the row's frame
+The Local State pref `clair.pin_times`, `{ "<pin uuid>": <microseconds> }`, read and written by `ClairPinStore` beside `clair.closed_groups`. Like it, the pref is this Mac's and outside the pins' records, so showing a tab doesn't rewrite a record a later sync would send.
 
-On show, and when the window resizes or moves while shown:
+- **Written** when a pin's tab stops being shown, when its page closes and when Clair quits, from `ClairSpaceTabs::LastUsed`. Local State batches its writes.
+- **Removed** with the pin, and kept in a `Removal` so Restore brings it back. Duplicate copies no time, and an import gives none.
+- **The contract:** `ClairPin` gains `lastShown`, a nullable `NSDate`.
+- **A private window** has no pins, so nothing is written from one.
+- **Alternative: the profile's history,** by URL. It may be cleared or off, and the pin's page is often at another URL than its pinned one. Rejected.
+
+### D5. Its place and size
 
 ```
-x = sidebar's trailing edge in screen coordinates + Metrics.FolderList.gap (4 pt)
-y = the folder row's top, less 5 pt (the list's top padding), so the first row is level with the folder's
-    then moved up until the list's bottom is 8 pt above the window's bottom edge,
-    and never above 8 pt below the window's top edge
+height = 48 (field) + 5 + 45 × min(tabs, 6), at most the window's height less 8 pt at each end
+x      = sidebar's trailing edge + 5 pt, kept on the screen
+y      = centred on the row, then moved to keep 8 pt inside the window's top and bottom
 ```
 
-- **The sidebar's edge**, not the row's: the row is inset, and a revealed sidebar's edge is where it floats.
-- **Inside the window's frame vertically**, by the spec. Horizontally it is over the page, and may pass the window's trailing edge when a wide sidebar leaves the page narrower than the list: a child window isn't clipped to its parent. It is kept on the screen, as `TooltipWindow` keeps the tooltip.
-- **Frames by hand:** a window's frame is set with `setFrame`, as `TooltipWindow` does. Inside the panel, layout is the stack view's and constraints (ADR 005).
-- **Scrolling the sidebar** moves the row from under the pointer, which ends its hover (`HoverTracker`), so the list goes by its grace. No tracking of the row's frame while shown is needed.
+The height is worked out as the popover shows and kept while the user searches. When the folder's tabs change, it's worked out again. The frame is set by hand, as `TooltipWindow` does, and the inside is stack views and constraints (ADR 005).
 
-### D5. What suppresses it
-
-The controller asks, before showing and while shown:
+### D6. What suppresses it
 
 | Condition | How it knows |
 |---|---|
-| The folder is open, or has no items | the model, in its `ModelEffect` |
-| The window isn't key | the row's hover ends (`HoverTracker`) |
-| A drag | `NSEvent.pressedMouseButtons != 0` when the rest ends, and the table's drag session beginning while shown |
-| A menu | a mouse down on the row: the controller hides on any `leftMouseDown` or `rightMouseDown` outside the panel, with a local monitor while pending or shown, as `TooltipCenter.watchClicks` |
-| A rename | `FolderCell.Content.rename != nil`, which the cell passes as "not hovered" |
-| The pinned section collapsed | folder rows aren't shown at all |
+| The folder is open, or has no tab at any depth | the model, in its `ModelEffect` |
+| The window isn't key, and neither is the panel | `didResignKey` of either, once the other hasn't taken it |
+| A drag | `NSEvent.pressedMouseButtons != 0` when the rest ends, and the table's drag session beginning |
+| A menu, or a click outside the panel | a local monitor for mouse downs, as `ExtensionPopupWindow` has. A row's own menu in the panel doesn't count |
+| A rename | `FolderCell.Content.rename != nil` |
+| The command bar, a dialog or the tab switcher showing | the window's model |
 
-The mouse-down rule covers the folder's own click (which opens it), its − button and its context menu in one place. After a mouse down, the list doesn't come back until the pointer leaves the row and returns, as a tooltip doesn't.
+A mouse down on the row cancels the rest. The click that closes a folder then starts a new one, as in Arc; after Esc, only the pointer leaving the row does.
 
-### D6. A revealed sidebar counts the list as a popover
+### D7. A revealed sidebar counts it as a popover
 
-`BrowserWindowModel.isFolderListShown`, set by the controller, joins `isSidebarPopoverOpen`. `SidebarRevealController` then keeps the sidebar while the list shows and checks the pointer when it goes, with no change of its own. The list's own grace (D2) runs first, so leaving the list for the page hides the list after 100 ms and then conceals the sidebar by its usual delay.
+`BrowserWindowModel.isFolderPopoverShown`, set by the controller, joins `isSidebarPopoverOpen`, so the sidebar stays while the popover shows, also while text is held, and checks the pointer when it goes.
 
-### D7. Fades
+### D8. Text and accessibility
 
-Alpha 0 to 1 over 0.07 s on show and back on hide, Dia's, with `NSAnimationContext`, and none with Reduce Motion (`NSWorkspace.accessibilityDisplayShouldReduceMotion`).
-
-### D8. The surface
-
-A rounded rectangle in the popovers' material and border, with a shadow, drawn by the panel's content view in its own bounds, with a margin around it for the shadow as `TooltipContentView` has. The corner radius, the shadow and the padding are tuned by hand against Dia's screenshots and Clair's other popovers in task 2.6, in Light and Dark Mode and in an incognito window, whose appearance the panel takes from its parent window.
-
-### D9. Accessibility and tests' identifiers
-
-The list is reachable only by the pointer, so VoiceOver users open the folder instead; the panel is still a real window with real rows, which read as in the sidebar. The panel's content has the identifier `clair.folderList`, and its rows keep `clair.pinRow`, so the runtime suite finds them inside it.
-
-No new text: the list has no title and no buttons of its own, so the string catalog doesn't change.
+"Search \(name)…" is one lookup with the folder's name interpolated, and "No tabs matching that search" another. Copy Link reuses its string. The panel has the identifier `clair.folderPopover`, its field `clair.folderPopoverField` and its rows `clair.folderPopoverRow`. VoiceOver reads a row as its title and time. VoiceOver users reach the same tabs by opening the folder.
 
 ## Risks / Trade-offs
 
-- **[A cell depends on its table]** → D3's note: lift the dependency into `Content`. Found in task 2.2, before the panel exists.
-- **[The hover flickers at the row's edge]**, since the row and the list are separated by the sidebar's padding and the 4 pt gap → the 100 ms grace; task 2.5 records the crossing at 60 fps with real pointer moves.
-- **[The list shows when nobody wants it]**, as the pointer rests on a folder on the way elsewhere → the 300 ms rest, Dia's, and the list never covers the sidebar itself. If it annoys in use, a setting is a later change.
-- **[The runtime suite can't hover]** in a way `HoverTracker` sees on hosted runners → `HoverTracker.pointerIsOverForTests` covers the unit tests; the runtime test uses XCUITest's `hover()`, which the existing `hover-folder` capture and tooltip tests already rely on. If it proves unreliable for a 300 ms rest, the runtime test is cut down to the unit tests' ground and the probe check in 2.5 stands for it.
-- **[A child window in full screen]** → the panel is `.fullScreenAuxiliary`, as the tooltip's; task 2.5 checks full screen.
+- **[Resting the pointer on a folder takes the keyboard from a page]** → Arc's behavior. The popover needs half a second of rest, and leaves the keyboard where it was when it goes. What was typed meanwhile is in the field, not the page. If it annoys in use, D1's rejected alternative is a small change.
+- **[The browser window flickers between key and not]** as the panel takes over → D1's `isWindowKey` rule, checked at 60 fps in task 3.4.
+- **[The engine's page reacts to losing focus]**, such as a page closing its own menu on blur → the same happens for any key child window, such as an extension's popup. Accepted.
+- **[The pin times grow stale in number]** → they are pruned with the pins, on load and on removal.
+- **[The runtime suite can't hover]** reliably for half a second on hosted runners → the tooltip tests already rely on XCUITest's `hover()`; if it proves unreliable, the runtime test is cut to what unit tests can't cover, the saved times and the keyboard's return.
 
-## Open Questions
+## Migration Plan
 
-- Whether the list's rows should offer the pinned tab's menu. Left out; it can be added without changing what is here.
+Pins saved before have no time: they list last, in the sidebar's order, until shown. An older Clair ignores the pref.

@@ -43,10 +43,12 @@ By hand, on 2026-12-15, since Arc doesn't start a drag of a folder from syntheti
 
 ## What Clair doesn't copy
 
+- **Hiding a tab that plays sound.** Probed with a page playing a tone: once another tab was selected and the folder closed, nothing in the sidebar showed the sound, though it went on. Clair keeps such a tab listed, and one using the camera or the microphone, which wasn't probed.
 - **Clicks on a closed folder that lists tabs.** The author takes Arc's behavior for a bug. In Clair the click opens the folder.
 - **× and − on a pinned tab's row.** Arc shows − only on the selected tab, and × on every other one, loaded or not, in a folder or outside (the probe, confirmed by the author). Clair shows − on any pinned tab whose page is open, selected or not, and × on one whose page isn't (`pinned-tabs`). That is the author's choice for now; Clair may take Arc's way later.
 
 ## Not observed
 
+- A video or music page, for which Arc may show its media player elsewhere, and a page using the camera or the microphone.
 - Turn into Space with nested folders, and Restore.
 - Dia, other than its limit.

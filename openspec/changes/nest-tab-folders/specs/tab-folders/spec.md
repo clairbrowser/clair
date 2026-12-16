@@ -45,7 +45,7 @@ A drop just below the last row listed under a folder, open or closed, SHALL go r
 - **THEN** the tab is in "Docs", after "Drafts"
 
 ### Requirement: What a closed folder lists
-A closed folder SHALL list under it, as in Arc, the open tabs in it, at any depth, that a window shows or has shown since the folder closed. They SHALL be indented as its own tabs, without the rows of the folders in it. A folder that closes SHALL list only those a window shows, and so SHALL a relaunch. The pages of the tabs it doesn't list SHALL stay open.
+A closed folder SHALL list under it, as in Arc, the open tabs in it, at any depth, that a window shows or has shown since the folder closed. They SHALL be indented as its own tabs, without the rows of the folders in it. Of them, a folder that closes SHALL list only those a window shows, and so SHALL a relaunch. The pages of the tabs it doesn't list SHALL stay open.
 
 #### Scenario: The tab the window shows
 - **WHEN** the pages of "Spec" and "Plan" in the open folder "Docs" are open, the window shows "Spec", and the user closes "Docs"
@@ -66,6 +66,25 @@ A closed folder SHALL list under it, as in Arc, the open tabs in it, at any dept
 #### Scenario: A listed page closes
 - **WHEN** the closed folder "Docs" lists "Spec", and the page of "Spec" closes
 - **THEN** "Docs" no longer lists "Spec"
+
+### Requirement: A closed folder keeps a playing or recording tab listed
+A closed folder SHALL also list a tab in it, at any depth, while its page plays sound, muted or not, or uses the camera or the microphone, so the row's speaker button and recording dot stay in view. Once that ends, the folder SHALL list the tab only if "What a closed folder lists" has it.
+
+#### Scenario: Playing as the folder closes
+- **WHEN** "Song" in the open folder "Music" plays sound, the window shows a Today tab, and the user closes "Music"
+- **THEN** "Music" lists "Song" with its speaker button, and its icon shows "•••"
+
+#### Scenario: Starting in a closed folder
+- **WHEN** the closed folder "Music" lists nothing, and the page of "Song" in it, which is open, starts to play
+- **THEN** "Music" lists "Song"
+
+#### Scenario: It stops
+- **WHEN** "Music" lists "Song" only because it plays, and the sound ends
+- **THEN** "Music" no longer lists "Song", and the page of "Song" stays open
+
+#### Scenario: A call
+- **WHEN** "Meeting" in the open folder "Work" uses the microphone, the window shows a Today tab, and the user closes "Work"
+- **THEN** "Work" lists "Meeting" with its recording dot
 
 ### Requirement: New Nested Folder
 New Nested Folder… in a folder's menu SHALL open the folder if it's closed, add an open, empty folder named "Untitled" at its end, and show its name in its field as New Folder does. The item SHALL be disabled on a folder that is seventh deep.

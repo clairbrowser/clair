@@ -112,6 +112,7 @@ Clair lists every open tab under a closed folder. Arc lists those shown since it
 - **A click still toggles the folder** through `setFolder:open:`. In Arc, a click on a closed folder that lists tabs only drops those the window doesn't show, so a folder can't be opened while the window shows a tab in it. The author confirmed that and takes it for a bug: Clair doesn't copy it.
 - **The contract:** `ClairPin` gains `isListed`, which means something only under a closed folder. `closeTabsInFolder:` closes the listed tabs only, as Arc does.
 - **`ClairUI`:** `hasOpenTabs` becomes `listsTabs` for the icon's "•••" and the − button, which an open folder no longer shows.
+- **A tab that plays or records** is listed too, whatever the set holds: `isListed` is true while the pin is in the set, or its page is audible (muted or not) or captures the camera or the microphone. The store hears the changes the sidebar's rows already show. It isn't added to the set, so it goes when the sound ends. Chromium keeps a page audible for about two seconds after its last sound, so a short gap doesn't move the list. Arc hides such a tab (probed with a tone on 2026-12-15: no sign of it was left in the sidebar); the author chose to differ.
 - **After a relaunch** the set starts empty and fills with the tabs the restored windows show.
 - **Every window agrees**, as with a folder's open state (`add-tab-folders` D3), so a tab another window shows stays listed.
 - **The pages it stops listing stay open,** as in Arc, where the page didn't load again when its tab was next selected. They still show in the tab switcher and the command bar.
@@ -124,7 +125,6 @@ Clair lists every open tab under a closed folder. Arc lists those shown since it
 - **[A loop in saved or, later, synced records hangs a walk]** → load breaks every loop (D1) and `Move` refuses to make one, so walks never meet one. A runtime test loads a store with a loop.
 - **[Going back to an older Clair flattens the folders, and its next save drops the nesting]** → no tab is lost. Accepted, and stated in the proposal.
 - **[Importing again after a flat import duplicates tabs]** → specified ("Folders from an import before nesting"), and named in the release note.
-- **[`add-folder-hover-list` lists "every tab of the folder"]** → it lists the tabs of every nested folder flat, in the sidebar's order, as a closed folder does here. Whichever lands second writes that into its specs.
 
 ## Migration Plan
 
