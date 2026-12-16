@@ -129,6 +129,8 @@ pin-away          LDN with_pin 1 away_from_pin rest
 pin-away-hover    LDN with_pin 1 away_from_pin hover clair.backToPinnedURL
 folder-open-tab   LD  with_pin 2 folder_closed
 folder-tab-hover  LD  with_pin 2 folder_closed_hover
+nested-folders    LDN relaunched --nested-folders rest
+nested-folders-closed LDN relaunched --nested-folders with_pin 3 folder_closed
 split-shown       LDN with_split rest
 split-hover       LD  with_split hover clair.splitChip.1 2
 split-press       LD  with_split press_row clair.splitChip.0 2

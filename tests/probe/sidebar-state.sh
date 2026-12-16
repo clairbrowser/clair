@@ -7,7 +7,7 @@
 #                    [--extensions] [--more-extensions <n>] [--insecure-host]
 #                    [--spaces <n>] [--many-tabs] [--download running|done|failed]
 #                    [--update waiting|complete] [--guest] [--automation] [--camera]
-#                    [--microphone]
+#                    [--microphone] [--nested-folders]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -45,7 +45,9 @@
 # ask about, and allows it for the page server, so pages/camera.html keeps
 # the camera. --microphone does the same for the microphone and
 # pages/mic.html, though macOS asks on the owner's screen whether Clair may use
-# the microphone, again after the copy is rebuilt.
+# the microphone, again after the copy is rebuilt. --nested-folders has only
+# "Mail" and "Docs" pinned, "Docs" with a tab and then the open folder "2",
+# which holds "3", and so on to "7", the deepest, which holds a tab.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
@@ -63,7 +65,7 @@ hold_preferences "$@"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
-width=228 favorites=2 hint=1 extensions="" more_extensions=0 camera="" microphone="" spaces=2 many_tabs="" download="" update="" app="" guest=""
+width=228 favorites=2 hint=1 extensions="" more_extensions=0 camera="" microphone="" spaces=2 many_tabs="" download="" update="" app="" guest="" nested_folders=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; launch+=(--app "${2-}"); shift 2 || die "--app needs a path" ;;
@@ -81,6 +83,7 @@ while (($# > 0)); do
     --automation) launch+=(--flag --enable-automation); shift ;;
     --camera) camera=1; shift ;;
     --microphone) microphone=1; shift ;;
+    --nested-folders) nested_folders=1; shift ;;
     *) sed -n '/^#   sidebar-state.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
@@ -135,6 +138,32 @@ favorite_tiles() {
     tiles+=("\"$(pin "5$n")\": {\"kind\": \"pin\", \"profile\": \"$profile_id\", \"order\": \"a$n\", \"url\": \"$pages/counter.html?fav-$n\", \"title\": \"Counter fav-$n\"},")
   done
   for ((n = 0; n < favorites; n++)); do echo "${tiles[$n]}"; done
+}
+
+# The pinned items after "Mail", one line each: with --nested-folders, "Docs"
+# holding a folder in a folder down to the seventh.
+pinned_items() {
+  local n outer="$docs"
+  cat <<JSON
+    "$docs": {"kind": "group", "space": "$home", "order": "a1", "name": "Docs"},
+    "$(pin 34)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a0", "url": "$pages/counter.html?guide", "title": "Counter guide"},
+JSON
+  if [[ -n "$nested_folders" ]]; then
+    for n in 2 3 4 5 6 7; do
+      echo "    \"$(pin "6$n")\": {\"kind\": \"group\", \"space\": \"$home\", \"group\": \"$outer\", \"order\": \"a1\", \"name\": \"$n\"},"
+      outer="$(pin "6$n")"
+    done
+    echo "    \"$(pin 35)\": {\"kind\": \"pin\", \"space\": \"$home\", \"group\": \"$outer\", \"order\": \"a0\", \"url\": \"$pages/counter.html?plan\", \"title\": \"Counter plan\"}"
+    return
+  fi
+  cat <<JSON
+    "$(pin 35)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a1", "url": "$pages/counter.html?notes", "title": "Counter notes", "name": "Renamed notes with a name long enough to truncate"},
+    "$archive": {"kind": "group", "space": "$home", "order": "a2", "name": "Archive"},
+    "$(pin 36)": {"kind": "pin", "space": "$home", "group": "$archive", "order": "a0", "url": "$pages/counter.html?old", "title": "Counter old"},
+    "$split": {"kind": "split", "space": "$home", "order": "a3", "ratio": 0.5},
+    "$(pin 37)": {"kind": "pin", "split": "$split", "index": 0, "url": "$pages/counter.html?left", "title": "Counter left"},
+    "$(pin 38)": {"kind": "pin", "split": "$split", "index": 1, "url": "$pages/counter.html?right", "title": "Counter right"}
+JSON
 }
 
 # The Spaces after Home, one line each: Work, with an icon, then Spaces
@@ -199,14 +228,8 @@ $(other_spaces)
   "pins": {"version": 1, "items": {
 $(favorite_tiles)
     "$(pin 33)": {"kind": "pin", "space": "$home", "order": "a0", "url": "$pages/favicon.html?mail", "title": "Mail"},
-    "$docs": {"kind": "group", "space": "$home", "order": "a1", "name": "Docs"},
-    "$(pin 34)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a0", "url": "$pages/counter.html?guide", "title": "Counter guide"},
-    "$(pin 35)": {"kind": "pin", "space": "$home", "group": "$docs", "order": "a1", "url": "$pages/counter.html?notes", "title": "Counter notes", "name": "Renamed notes with a name long enough to truncate"},
-    "$archive": {"kind": "group", "space": "$home", "order": "a2", "name": "Archive"},
-    "$(pin 36)": {"kind": "pin", "space": "$home", "group": "$archive", "order": "a0", "url": "$pages/counter.html?old", "title": "Counter old"},
-    "$split": {"kind": "split", "space": "$home", "order": "a3", "ratio": 0.5},
-    "$(pin 37)": {"kind": "pin", "split": "$split", "index": 0, "url": "$pages/counter.html?left", "title": "Counter left"},
-    "$(pin 38)": {"kind": "pin", "split": "$split", "index": 1, "url": "$pages/counter.html?right", "title": "Counter right"}}}}}
+$(pinned_items)
+    }}}}}
 JSON
 
 # --- an update that waits ----------------------------------------------------------

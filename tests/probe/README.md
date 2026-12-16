@@ -374,6 +374,8 @@ format when a change to the captures would make older ones compare falsely.
   switch above every page, which is why only the states that need it use it.
   `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
   third on they have no icon, so their switcher items are dots.
+  `--nested-folders` has "Mail" and "Docs" pinned alone, "Docs" holding a tab
+  and a folder in a folder down to the seventh, the deepest, which holds a tab.
   `--camera` gives Clair a fake camera, which macOS doesn't ask about, and
   allows it for the page server, so `pages/camera.html` keeps the camera
   and its tab records. `--microphone` does the same for the microphone and
