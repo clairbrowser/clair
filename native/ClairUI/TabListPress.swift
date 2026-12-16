@@ -18,8 +18,9 @@ enum TabListPress {
     case todayTab(showsSpeaker: Bool, isRecording: Bool = false)
     /// A pinned tab's row; navigated away from its pinned URL, its icon is
     /// the Back to Pinned URL button, which moves in with the icon while it
-    /// records.
-    case pinnedTab(navigated: Bool, isRecording: Bool = false)
+    /// records. Its speaker shows as a Today tab's, after the "/" while
+    /// navigated away.
+    case pinnedTab(navigated: Bool, showsSpeaker: Bool = false, isRecording: Bool = false)
     /// A Today split's row, with a × on each chip.
     case todaySplit
     /// A pinned split's row, with − or × at its trailing end.
@@ -27,8 +28,8 @@ enum TabListPress {
     /// A named split's row, Today's or pinned, one row with its button at
     /// its trailing end (split-view spec, "The named split's row").
     case namedSplit
-    /// A folder's row; while any of its tabs is open, Close This Folder (−)
-    /// shows at its trailing end on hover.
+    /// A folder's row; while it's closed and lists a tab, Close This Folder
+    /// (−) shows at its trailing end on hover.
     case folder(showsClose: Bool)
     /// The divider, `dividerHeight` tall, over "New Tab".
     case boundary(dividerHeight: CGFloat)
@@ -65,27 +66,41 @@ enum TabListPress {
     }
     let pillMinX = Metrics.Row.inset + indent
     let pillMaxX = size.width - Metrics.Row.inset
-    // The close, − or × button at the pill's trailing end.
-    let trailingButton = point.x >= pillMaxX - Metrics.Row.closeTrailing - Metrics.Row.closeSize
+    // The close, − or × button at the pill's trailing end. In a pill with no
+    // room for both, the icon moves over the button's end, and takes the
+    // press there (nest-tab-folders D5).
+    let buttonMinX = pillMaxX - Metrics.Row.closeTrailing - Metrics.Row.closeSize
+    let iconMinX = { (isRecording: Bool) in
+      min(
+        pillMinX + Metrics.Row.iconStart(isRecording: isRecording),
+        buttonMinX + Metrics.Row.iconOverButton - Metrics.Row.iconSize)
+    }
+    let trailingButton = { (isRecording: Bool) in
+      point.x >= max(buttonMinX, iconMinX(isRecording) + Metrics.Row.iconSize)
+    }
+    // The speaker, where the pill has room for it before the button.
+    let speaker = { (isRecording: Bool, gap: CGFloat) -> Bool in
+      let minX = pillMinX + Metrics.Row.iconStart(isRecording: isRecording) + Metrics.Row.iconSize + gap
+      let maxX = minX + Metrics.Row.closeSize
+      return maxX <= buttonMinX && point.x >= minX && point.x < maxX
+    }
     switch kind {
     case .todayTab(let showsSpeaker, let isRecording):
-      if trailingButton { return Effect() }
-      if showsSpeaker {
-        let speakerMinX =
-          pillMinX + Metrics.Row.iconStart(isRecording: isRecording) + Metrics.Row.iconSize + Metrics.Row.speakerLeading
-        if point.x >= speakerMinX && point.x < speakerMinX + Metrics.Row.closeSize { return Effect() }
-      }
+      if trailingButton(isRecording) { return Effect() }
+      if showsSpeaker && speaker(isRecording, Metrics.Row.speakerLeading) { return Effect() }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .namedSplit:
-      return trailingButton ? Effect() : Effect(shrinks: true, selects: .row, drags: true)
-    case .pinnedTab(let navigated, let isRecording):
-      if trailingButton { return Effect() }
+      return trailingButton(false) ? Effect() : Effect(shrinks: true, selects: .row, drags: true)
+    case .pinnedTab(let navigated, let showsSpeaker, let isRecording):
+      if trailingButton(isRecording) { return Effect() }
+      let speakerGap = navigated ? Metrics.PinnedRow.slashWidth : Metrics.Row.speakerLeading
+      if showsSpeaker && speaker(isRecording, speakerGap) { return Effect() }
       if navigated {
         // Arc's 38 pt button, from 10 pt before the icon (PinCell), or
         // while it records, from the dot's end.
         let button = Metrics.PinnedRow.backButton(isRecording: isRecording)
-        let buttonMinX = pillMinX + Metrics.Row.iconStart(isRecording: isRecording) - button.leading
-        if point.x >= buttonMinX && point.x < buttonMinX + button.size { return Effect() }
+        let backMinX = iconMinX(isRecording) - button.leading
+        if point.x >= backMinX && point.x < backMinX + button.size { return Effect() }
       }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .todaySplit, .pinnedSplit:
@@ -105,7 +120,7 @@ enum TabListPress {
     case .folder(let showsClose):
       // A folder opens or closes on release, and keeps its size, as in Arc;
       // it's dragged from anywhere but its − button.
-      return showsClose && trailingButton ? Effect() : Effect(drags: true)
+      return showsClose && trailingButton(false) ? Effect() : Effect(drags: true)
     case .boundary(let dividerHeight):
       // "New Tab" shrinks, and opens the command bar on release.
       return point.y >= dividerHeight ? Effect(shrinks: true) : Effect()

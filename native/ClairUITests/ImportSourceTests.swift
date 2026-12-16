@@ -393,14 +393,17 @@ struct ArcSidebarTests {
     #expect(plan.profiles[1].destination == .named("Work"))
   }
 
-  @Test func pinnedFoldersFlattenWithTheirPathAndCustomNames() throws {
+  /// nest-tab-folders D9: seven deep, as deep as Arc nests them.
+  @Test func pinnedFoldersKeepTheirNestingAndCustomNames() throws {
     let space = try plan().profiles[0].spaces[0]
     #expect(
       outline(space.pinned) == [
-        "Parent Folder[The Verge|Ars Technica - Serving the Technologist since 1998. News, reviews, and analysis.]",
-        "Parent Folder / Child Folder[RENAMED TAB]",
+        "Parent Folder[The Verge|Ars Technica - Serving the Technologist since 1998. News, reviews, and analysis.,"
+          + "Child Folder[RENAMED TAB,Level 3[Level 4[Level 5[Level 6[Level 7[Deep Page]]]]]]]"
       ])
-    guard case .folder(_, let children) = space.pinned[1], case .tab(let tab) = children[0] else {
+    guard case .folder(_, let items) = space.pinned[0], case .folder(_, let children) = items[1],
+      case .tab(let tab) = children[0]
+    else {
       Issue.record("no renamed tab")
       return
     }
@@ -549,6 +552,11 @@ struct DiaSidebarTests {
     base += B.group(12, "B", parent: 11, order: 0, space: "s1")
     base += B.group(13, "C", parent: 12, order: 0, space: "s1")
     base += B.tab(14, parent: 13, order: 0, space: "s1", pages: [("https://bbc.example/", "BBC", "Renamed")])
+    // As deep as Dia nests them.
+    for (id, name) in zip(30..., ["D", "E", "F", "G"]) {
+      base += B.group(id, name, parent: id == 30 ? 13 : id - 1, order: 1, space: "s1")
+    }
+    base += B.tab(34, parent: 33, order: 0, space: "s1", pages: [("https://deep.example/", "Deep", nil)])
     base += B.tab(
       15, parent: 3, order: 0, space: "s1", pages: [("https://docs.example/", "Docs", nil), ("https://mail.example/", "Mail", nil)],
       widths: "[600, 400]")
@@ -582,7 +590,7 @@ struct DiaSidebarTests {
     let profile = try #require(try plan(secret: B.secret, fixture: fixture).profiles.first)
     #expect(profile.sourceName == "Profile 2, Profile 3")
     #expect(profile.spaces.map(\.name) == ["Profile 2", "Profile 3"])
-    #expect(outline(profile.spaces[0].pinned) == ["A / B / C[Renamed]"])
+    #expect(outline(profile.spaces[0].pinned) == ["A[B[C[Renamed,D[E[F[G[Deep]]]]]]]"])
     // The deleted window's orphan stays out.
     #expect(outline(profile.spaces[0].today) == ["Docs|Mail", "Africa", "Europe", "Asia", "Weather"])
     guard case .split(_, let ratio) = profile.spaces[0].today[0] else {

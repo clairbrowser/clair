@@ -29,50 +29,69 @@ private func outline(_ items: [ImportItem]) -> [String] {
 // MARK: Making trees fit Clair (browser-import "Pinned tabs and folders", "Splits from an import")
 
 struct ImportShapeTests {
-  @Test func nestedFolderFollowsItsParentNamedWithItsPath() {
+  /// `depth` folders, "1" to its number, each holding the next after `items`,
+  /// which the innermost holds alone.
+  private func nested(_ depth: Int, from first: Int = 1, _ items: [ImportItem]) -> ImportItem {
+    .folder(
+      name: "\(first)", children: items + (first < depth ? [nested(depth, from: first + 1, items)] : []))
+  }
+
+  @Test func foldersKeepTheirNesting() {
     let items: [ImportItem] = [
       .folder(
         name: "Parent Folder",
         children: [
           .split(panes: [pane("Verge"), pane("Ars")], ratio: 0.5),
           .folder(name: "Child Folder", children: [tab("BBC", name: "RENAMED TAB")]),
+          tab("Between"),
         ]),
       tab("After"),
     ]
     #expect(
       outline(ImportShape.pinned(items)) == [
-        "Parent Folder[Verge|Ars]", "Parent Folder / Child Folder[RENAMED TAB]", "After",
+        "Parent Folder[Verge|Ars,Child Folder[RENAMED TAB],Between]", "After",
       ])
   }
 
-  @Test func deeperNestingDropsFoldersHoldingOnlyFolders() {
+  @Test func aFolderHoldingOnlyFoldersComesOver() {
     let items: [ImportItem] = [
       .folder(name: "A", children: [.folder(name: "B", children: [.folder(name: "C", children: [tab("One")])])])
     ]
-    #expect(outline(ImportShape.pinned(items)) == ["A / B / C[One]"])
+    #expect(outline(ImportShape.pinned(items)) == ["A[B[C[One]]]"])
   }
 
-  @Test func siblingsKeepTheirOrderDepthFirst() {
-    let items: [ImportItem] = [
-      .folder(
-        name: "A",
-        children: [
-          tab("One"),
-          .folder(name: "B", children: [tab("Two"), .folder(name: "C", children: [tab("Three")])]),
-          .folder(name: "D", children: [tab("Four")]),
-          tab("Five"),
-        ])
-    ]
-    #expect(outline(ImportShape.pinned(items)) == ["A[One,Five]", "A / B[Two]", "A / B / C[Three]", "A / D[Four]"])
+  @Test func sevenDeepStaysAsItIs() {
+    let items = [nested(7, [tab("T")])]
+    #expect(ImportShape.pinned(items) == items)
+  }
+
+  /// nest-tab-folders D9: right after the seventh, in the sixth.
+  @Test func anEighthFollowsTheSeventhNamedWithItsPath() {
+    let seventh = { (children: [ImportItem]) -> [ImportItem] in
+      [(1...6).reversed().reduce(.folder(name: "G", children: children)) { .folder(name: "\($1)", children: [$0, tab("T")]) }]
+    }
+    #expect(
+      outline(ImportShape.pinned(seventh([.folder(name: "H", children: [tab("One")])])))
+        == ["1[2[3[4[5[6[G[],G / H[One],T],T],T],T],T],T]"])
+    // A deeper one that holds only folders leaves them, and the seventh keeps
+    // its own tabs in order.
+    #expect(
+      outline(
+        ImportShape.pinned(
+          seventh([
+            tab("Two"), .folder(name: "H", children: [.folder(name: "I", children: [tab("Three")])]), tab("Four"),
+            .folder(name: "J", children: []),
+          ])))
+        == ["1[2[3[4[5[6[G[Two,Four],G / H / I[Three],G / J[],T],T],T],T],T],T]"])
   }
 
   @Test func anEmptyFolderStays() {
     #expect(outline(ImportShape.pinned([.folder(name: "Empty", children: [])])) == ["Empty[]"])
   }
 
-  @Test func aFolderOfOnlyEmptyFoldersLeavesThem() {
+  @Test func aFolderOfOnlyEmptyFoldersKeepsThem() {
     let items: [ImportItem] = [.folder(name: "A", children: [.folder(name: "B", children: [])])]
-    #expect(outline(ImportShape.pinned(items)) == ["A / B[]"])
+    #expect(outline(ImportShape.pinned(items)) == ["A[B[]]"])
   }
 
   @Test func threePanesBecomeTabsInPlace() {

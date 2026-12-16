@@ -12,15 +12,21 @@ enum TabListDropPlace: Equatable {
   /// Between rows: above row `gap`, or after the last row when it's the
   /// row count.
   case gap(Int)
-  /// In the closed folder of row `row`, as its first tab, with the band.
+  /// In the folder of row `row`, which lists nothing, as its first item, with
+  /// the band.
   case intoFolder(row: Int)
+  /// Nowhere, with neither band nor line: the middle of the row of a folder
+  /// the dragged folder doesn't fit in, as in Arc (nest-tab-folders D6).
+  case nowhere
   /// A split of the dragged tab and row `row`'s, the dragged tab on `side`.
   case split(row: Int, side: SplitSide)
 
   /// A row of the list, as the drop sees it.
   struct Row: Equatable {
     enum Kind: Equatable {
-      case folder(isOpen: Bool)
+      /// Whether rows are listed under it, and how deep it is, 1 at the top
+      /// level.
+      case folder(listsItems: Bool, depth: Int = 1)
       case todayTab
       case pinnedTab
       /// A Today or pinned split's row.
@@ -39,7 +45,8 @@ enum TabListDropPlace: Equatable {
     case todayTab(inSplit: Bool)
     case pinnedTab(inSplit: Bool)
     case favorite(inSplit: Bool)
-    case folder
+    /// A folder `height` folders deep, counting itself.
+    case folder(height: Int)
   }
 
   /// The share of a row's height, from its top or bottom edge, that's the
@@ -58,10 +65,13 @@ enum TabListDropPlace: Equatable {
     let halves: TabListDropPlace = fraction < 0.5 ? .gap(row) : .gap(row + 1)
     let middle = fraction >= edge && fraction <= 1 - edge
     switch rows[row].kind {
-    case .folder(let isOpen):
-      // A folder holds no folders; an open folder's row has no middle.
-      guard !isOpen, dragged != .folder else { return halves }
-      return middle ? .intoFolder(row: row) : halves
+    case .folder(let listsItems, let depth):
+      // The row of a folder that lists something has no middle.
+      guard middle, !listsItems else { return halves }
+      if case .folder(let height) = dragged, row == draggedRow || depth + height > ClairMaxFolderDepth {
+        return .nowhere
+      }
+      return .intoFolder(row: row)
     case .todayTab, .pinnedTab:
       guard middle, row != draggedRow, splits(dragged, onto: rows[row]) else { return halves }
       return .split(row: row, side: leading ? .leading : .trailing)
@@ -80,6 +90,15 @@ enum TabListDropPlace: Equatable {
     case (.pinnedTab(false), .todayTab), (.favorite(false), .todayTab): return true
     default: return false
     }
+  }
+
+  /// The row whose content the line at `gap` starts as far in as: the row
+  /// above, or the one below where the folder above lists it
+  /// (nest-tab-folders D6). Nil above the first row.
+  static func lineRow(at gap: Int, in rows: [Row]) -> Int? {
+    guard gap > 0, rows.indices.contains(gap - 1) else { return nil }
+    if case .folder(listsItems: true, _) = rows[gap - 1].kind, rows.indices.contains(gap) { return gap }
+    return gap - 1
   }
 
   /// Whether the place shows the insertion line: between rows.

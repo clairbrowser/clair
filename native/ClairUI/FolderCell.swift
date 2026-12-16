@@ -7,11 +7,13 @@ import ClairHost
 
 /// A folder's row in the pinned section (add-tab-folders design D4, D5): its
 /// icon and name, the hover pill, a click that opens or closes it, and the −
-/// button, "Close This Folder", while any of its tabs is open. The table takes
+/// button, "Close This Folder", while it's closed and lists a tab. The table takes
 /// drops on it (migrate-sidebar-to-appkit D6).
 final class FolderCell: TabListTitleCell {
   struct Content {
     let folder: any ClairFolder
+    /// Whether a folder fits in it, not as deep as folders nest.
+    var canNest = true
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any.
     var rename: RowRename?
@@ -71,13 +73,13 @@ final class FolderCell: TabListTitleCell {
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {
     guard let content, box.frame.contains(point) else { return nil }
-    return FolderMenus.items(folder: content.folder, moveTargets: content.moveTargets, actions: content.actions)
+    return FolderMenus.items(
+      folder: content.folder, canNest: content.canNest, moveTargets: content.moveTargets, actions: content.actions)
   }
 }
 
 /// A folder's icon, drawn: open while the folder is open, closed while it's
-/// closed, with "•••" inside while it's closed and one of its tabs is open,
-/// as Arc's. SF Symbols has no open folder.
+/// closed, with "•••" inside while it's closed and lists a tab, as Arc's. SF Symbols has no open folder.
 final class FolderIconView: ElementView {
   /// The box the paths are drawn in, which is Arc's icon's size in points.
   static let size = NSSize(width: 20, height: 18)

@@ -114,24 +114,65 @@ enum PinsLogic {
     return nil
   }
 
-  /// A folder's pinned tabs, its splits' two included, in order.
+  /// A folder's pinned tabs, at every depth, its splits' two included, in
+  /// order.
   static func pins(of folder: any ClairFolder) -> [any ClairPin] {
     allPins(folder.items)
   }
 
+  /// Every folder of `items`, at every depth, each before those in it
+  /// (nest-tab-folders D4).
+  static func allFolders(_ items: [any ClairPinnedItem]) -> [any ClairFolder] {
+    items.compactMap(\.folder).flatMap { [$0] + allFolders($0.items) }
+  }
+
+  /// How many folders deep a folder is, counting itself: 1 without folders
+  /// (nest-tab-folders D2).
+  static func height(of folder: any ClairFolder) -> Int {
+    1 + (folder.items.compactMap(\.folder).map(height).max() ?? 0)
+  }
+
+  /// The folders around the items of folder `folderID`, outermost first and
+  /// itself last, or nil when `items` don't hold it.
+  static func path(toFolder folderID: FolderID, in items: [any ClairPinnedItem]) -> [any ClairFolder]? {
+    for folder in items.lazy.compactMap(\.folder) {
+      if folder.folderID == folderID { return [folder] }
+      if let path = path(toFolder: folderID, in: folder.items) { return [folder] + path }
+    }
+    return nil
+  }
+
+  /// Where a row of the pinned section is (nest-tab-folders D5).
+  struct RowPlace {
+    /// The folders the row is listed under, outermost first. Under a closed
+    /// one it's listed with that folder's own rows, whatever folder in it
+    /// holds its item, so a closed folder is always the last.
+    var under: [any ClairFolder] = []
+    /// The folder that holds the row's item, where a drop beside it goes.
+    var parent: (any ClairFolder)?
+
+    /// How many steps the row is indented.
+    var depth: Int { under.count }
+  }
+
   /// One row of the pinned section.
   enum PinnedRow {
-    /// A pinned tab, under `folder` when it's listed in one.
-    case pin(any ClairPin, folder: (any ClairFolder)?)
+    case pin(any ClairPin, at: RowPlace)
     /// A pinned split, one row for its two pages (add-split-view D10).
-    case split(any ClairPinnedSplit, folder: (any ClairFolder)?)
-    case folder(any ClairFolder)
+    case split(any ClairPinnedSplit, at: RowPlace)
+    case folder(any ClairFolder, at: RowPlace)
+
+    var place: RowPlace {
+      switch self {
+      case .pin(_, let place), .split(_, let place), .folder(_, let place): place
+      }
+    }
 
     var id: String {
       switch self {
       case .pin(let pin, _): "pin-\(pin.pinID)"
       case .split(let split, _): "split-\(split.pinnedSplitID)"
-      case .folder(let folder): "folder-\(folder.folderID)"
+      case .folder(let folder, _): "folder-\(folder.folderID)"
       }
     }
 
@@ -150,16 +191,13 @@ enum PinsLogic {
       switch self {
       case .pin(let pin, _): pin.pinID
       case .split(let split, _): split.pinnedSplitID
-      case .folder(let folder): folder.folderID
+      case .folder(let folder, _): folder.folderID
       }
     }
 
-    /// The folder a pin's or split's row is listed in.
-    var parent: (any ClairFolder)? {
-      switch self {
-      case .pin(_, let folder), .split(_, let folder): folder
-      case .folder: nil
-      }
+    /// Whether the row is listed under the folder `folderID`.
+    func isUnder(_ folderID: FolderID) -> Bool {
+      place.under.contains { $0.folderID == folderID }
     }
   }
 
@@ -174,48 +212,54 @@ enum PinsLogic {
     highlighted != ClairTabIDNone && split.pins.contains { $0.tabID == highlighted }
   }
 
-  /// Whether any of a split's pages is open.
-  static func isOpen(_ split: any ClairPinnedSplit) -> Bool {
-    split.pins.contains { $0.tabID != ClairTabIDNone }
+  /// Whether a closed folder around the item lists it (nest-tab-folders D10):
+  /// a pin or a split the engine says is listed. A folder never is.
+  static func isListed(_ item: any ClairPinnedItem) -> Bool {
+    item.pin?.isListed ?? item.split?.pins.contains(where: \.isListed) ?? false
   }
 
-  /// The pinned section's rows: each pinned tab; each folder, then its
-  /// tabs while it's open, or those whose page is open while it's closed,
-  /// as Arc does. A
-  /// collapsed section lists only the selected tab, without its folder
-  /// (pinned-tabs spec, "Collapsing the pinned section"; tab-folders spec,
-  /// "Folders in a collapsed pinned section").
+  /// The pinned section's rows, as the engine's RowPins lists them for the
+  /// tab commands: each pinned tab, and each folder, then its items' rows
+  /// while it's open, at any depth. Under a closed folder, only the tabs and
+  /// splits it lists, at any depth, without the rows of the folders in it
+  /// (nest-tab-folders D4). A collapsed section lists only the selected tab,
+  /// without its folder (pinned-tabs spec, "Collapsing the pinned section";
+  /// tab-folders spec, "Folders in a collapsed pinned section").
   static func pinnedRows(_ items: [any ClairPinnedItem], collapsed: Bool, highlighted: TabID) -> [PinnedRow] {
-    let isSelected = { (pin: any ClairPin) in pin.tabID != ClairTabIDNone && pin.tabID == highlighted }
-    // A row of an item at the top level or in `folder`: a pin or a split.
-    let row = { (item: any ClairPinnedItem, folder: (any ClairFolder)?) -> PinnedRow? in
-      if let pin = item.pin { return .pin(pin, folder: folder) }
-      if let split = item.split { return .split(split, folder: folder) }
-      return nil
-    }
-    if collapsed {
-      let leaves = items.flatMap { item in item.folder?.items ?? [item] }
-      return leaves.compactMap { item -> PinnedRow? in
-        if let pin = item.pin, isSelected(pin) { return .pin(pin, folder: nil) }
-        if let split = item.split, Self.isSelected(split, highlighted: highlighted) {
-          return .split(split, folder: nil)
-        }
-        return nil
-      }
-    }
     var rows: [PinnedRow] = []
-    for item in items {
-      if let folder = item.folder {
-        rows.append(.folder(folder))
-        for child in folder.items {
-          let open = child.pin.map { $0.tabID != ClairTabIDNone } ?? child.split.map(isOpen) ?? false
-          if folder.isOpen || open, let child = row(child, folder) {
-            rows.append(child)
+    // With `shows`, only the tabs and splits it says, without any folder's row.
+    func add(_ items: [any ClairPinnedItem], at place: RowPlace, where shows: ((any ClairPinnedItem) -> Bool)?) {
+      for item in items {
+        if let folder = item.folder {
+          if let shows {
+            add(folder.items, at: RowPlace(under: place.under, parent: folder), where: shows)
+            continue
+          }
+          rows.append(.folder(folder, at: place))
+          let inside = RowPlace(under: place.under + [folder], parent: folder)
+          if folder.isOpen {
+            add(folder.items, at: inside, where: nil)
+          } else {
+            add(folder.items, at: inside, where: { isListed($0) })
+          }
+        } else if shows?(item) ?? true {
+          if let pin = item.pin {
+            rows.append(.pin(pin, at: place))
+          } else if let split = item.split {
+            rows.append(.split(split, at: place))
           }
         }
-      } else if let item = row(item, nil) {
-        rows.append(item)
       }
+    }
+    let isHighlighted = { (item: any ClairPinnedItem) -> Bool in
+      if let split = item.split { return isSelected(split, highlighted: highlighted) }
+      guard let pin = item.pin else { return false }
+      return pin.tabID != ClairTabIDNone && pin.tabID == highlighted
+    }
+    if collapsed {
+      add(items, at: RowPlace(), where: isHighlighted)
+    } else {
+      add(items, at: RowPlace(), where: nil)
     }
     return rows
   }
@@ -224,23 +268,24 @@ enum PinsLogic {
   enum FolderIcon: Equatable {
     case open
     case closed
-    /// Closed, with "•••" while any of its tabs is open.
+    /// Closed, with "•••" while it lists a tab.
     case closedWithOpenTabs
   }
 
-  static func hasOpenTabs(_ folder: any ClairFolder) -> Bool {
-    pins(of: folder).contains { $0.tabID != ClairTabIDNone }
+  /// Whether the folder is closed and lists a tab (nest-tab-folders D10).
+  static func listsTabs(_ folder: any ClairFolder) -> Bool {
+    !folder.isOpen && pins(of: folder).contains(where: \.isListed)
   }
 
   static func folderIcon(_ folder: any ClairFolder) -> FolderIcon {
     if folder.isOpen { return .open }
-    return hasOpenTabs(folder) ? .closedWithOpenTabs : .closed
+    return listsTabs(folder) ? .closedWithOpenTabs : .closed
   }
 
   /// Whether a folder's row shows "Close This Folder" (−): on hover, while
-  /// any of its tabs is open.
+  /// it's closed and lists a tab.
   static func showsCloseFolder(_ folder: any ClairFolder, isHovered: Bool) -> Bool {
-    isHovered && hasOpenTabs(folder)
+    isHovered && listsTabs(folder)
   }
 
   static let closeFolderHelp = String(
@@ -366,7 +411,7 @@ enum PinsLogic {
   enum ListDrop: Equatable {
     /// At this index among the Space's pinned items, pinned tabs and folders.
     case pinned(Int)
-    /// At this index among a folder's pinned tabs (add-tab-folders D4).
+    /// At this index among a folder's items (add-tab-folders D4).
     case folder(FolderID, Int)
     /// At this index in the Space's Today list, Peeks counted.
     case today(Int)
@@ -379,19 +424,28 @@ enum PinsLogic {
   /// within the list, which no longer counts once it's lifted;
   /// `movingTodayRow` the same for a Today row.
   ///
-  /// add-tab-folders D4: a gap after a folder's row, between its listed
-  /// tabs, or after an open folder's last tab is in the folder, as in Arc;
-  /// after a closed folder's last listed tab, or its row when it lists none,
-  /// it's after the folder.
+  /// nest-tab-folders D6: a gap under the row of a folder that lists
+  /// something is before the first row it lists; under any other row it's
+  /// right after that row's item, in the folder that holds it. Nil where
+  /// `folder`, the dragged folder, or else the one whose row moves, can't go:
+  /// in itself, deeper than folders nest, or in Today.
   static func listDrop(
     destination: Int, rows: [PinnedRow], items: [any ClairPinnedItem], collapsed: Bool = false,
-    boundaryCount: Int, today: [any ClairTab], movingPinnedRow: Int? = nil, movingTodayRow: Int? = nil
-  ) -> ListDrop {
+    boundaryCount: Int, today: [any ClairTab], movingPinnedRow: Int? = nil, movingTodayRow: Int? = nil,
+    folder: (any ClairFolder)? = nil
+  ) -> ListDrop? {
     let pinCount = rows.count
-    if destination <= pinCount {
-      return pinnedDrop(
-        destination: destination, rows: rows, items: items, collapsed: collapsed, moving: movingPinnedRow)
+    var folder = folder
+    if let movingPinnedRow, rows.indices.contains(movingPinnedRow), case .folder(let moving, _) = rows[movingPinnedRow] {
+      folder = moving
     }
+    if destination <= pinCount {
+      let drop = pinnedDrop(
+        destination: destination, rows: rows, items: items, collapsed: collapsed, moving: movingPinnedRow)
+      if let folder, let drop, !fits(folder, at: drop, in: items) { return nil }
+      return drop
+    }
+    guard folder == nil else { return nil }
     let rows = TabListLogic.rows(today)
     var row = min(max(destination - pinCount - boundaryCount, 0), rows.count)
     if let movingTodayRow, movingTodayRow < row {
@@ -420,70 +474,60 @@ enum PinsLogic {
     return .today(index)
   }
 
-  /// The place of a gap among the pinned rows.
+  /// Whether `folder` can go at `drop`: not in itself or a folder it holds,
+  /// and no folder in it deeper than folders nest (nest-tab-folders D2).
+  static func fits(_ folder: any ClairFolder, at drop: ListDrop, in items: [any ClairPinnedItem]) -> Bool {
+    switch drop {
+    case .pinned: return true
+    case .today: return false
+    case .folder(let target, _):
+      guard let path = path(toFolder: target, in: items) else { return false }
+      return !path.contains { $0.folderID == folder.folderID } && path.count + height(of: folder) <= ClairMaxFolderDepth
+    }
+  }
+
+  /// The place of a gap among the pinned rows, nil among the rows of the
+  /// folder being moved.
   private static func pinnedDrop(
     destination: Int, rows: [PinnedRow], items: [any ClairPinnedItem], collapsed: Bool, moving: Int?
-  ) -> ListDrop {
-    var others = rows
-    var gap = destination
+  ) -> ListDrop? {
     let lifted = moving.flatMap { rows.indices.contains($0) ? rows[$0] : nil }
-    if let moving, rows.indices.contains(moving) {
-      others.remove(at: moving)
-      if moving < gap { gap -= 1 }
+    /// `offset` places after the item of `row`, in the folder that holds it
+    /// or at the top level, once the lifted row's item is out of the way.
+    func place(of row: PinnedRow, offset: Int = 0) -> ListDrop {
+      let parent = row.place.parent
+      let siblings = parent?.items ?? items
+      let at = siblings.firstIndex { itemID($0) == row.itemID } ?? siblings.count
+      let before = siblings.prefix(at).count { itemID($0) != lifted?.itemID }
+      let index = row.itemID == lifted?.itemID ? before : before + offset
+      return parent.map { .folder($0.folderID, index) } ?? .pinned(index)
     }
-    gap = min(max(gap, 0), others.count)
-    // The items as they are once the lifted row's item is out of the way.
-    let liftedID = lifted?.itemID
-    let topItems = items.filter { itemID($0) != liftedID }
-    let topIndex = { (id: String) -> Int? in
-      topItems.firstIndex { itemID($0) == id }
-    }
-    let indexInFolder = { (id: String, folder: any ClairFolder) -> Int in
-      folder.items.filter { itemID($0) != liftedID }.firstIndex { itemID($0) == id } ?? 0
-    }
-    /// The place of the item of a pin's or split's row itself, in a folder
-    /// or at the top level.
-    let placeOf = { (row: PinnedRow) -> ListDrop in
-      for item in topItems {
-        if let folder = item.folder, folder.items.contains(where: { itemID($0) == row.itemID }) {
-          return .folder(folder.folderID, indexInFolder(row.itemID, folder))
-        }
-      }
-      return .pinned(topIndex(row.itemID) ?? topItems.count)
-    }
+    let end = ListDrop.pinned(items.count { itemID($0) != lifted?.itemID })
+    let gap = min(max(destination, 0), rows.count)
     if collapsed {
       // Only the selected tab shows: before it is its own place, after it
       // the end of the section.
-      if gap < others.count, others[gap].pin != nil {
-        return placeOf(others[gap])
-      }
-      return .pinned(topItems.count)
+      return gap < rows.count && gap != moving ? place(of: rows[gap]) : end
     }
-    let below = gap < others.count ? others[gap] : nil
+    if let moving, let lifted, gap > moving {
+      // A dragged folder leaves with every row under it.
+      let below: Int
+      if case .folder(let folder, _) = lifted {
+        below = rows[(moving + 1)...].prefix { $0.isUnder(folder.folderID) }.count
+      } else {
+        below = 0
+      }
+      if gap <= moving + 1 + below {
+        // Where it is, or in itself.
+        return below == 0 ? place(of: lifted) : nil
+      }
+    }
     guard gap > 0 else { return .pinned(0) }
-    let above = others[gap - 1]
-    if case .folder(let folder) = above {
-      // Under a folder's row: first in it, or before its first listed tab
-      // while it's closed; after it when it's closed and lists nothing.
-      if let below, below.parent?.folderID == folder.folderID {
-        return .folder(folder.folderID, indexInFolder(below.itemID, folder))
-      }
-      if folder.isOpen {
-        return .folder(folder.folderID, 0)
-      }
-      return .pinned((topIndex(folder.folderID) ?? topItems.count - 1) + 1)
+    let above = rows[gap - 1]
+    if case .folder(let folder, _) = above, gap < rows.count, rows[gap].isUnder(folder.folderID) {
+      return place(of: rows[gap])
     }
-    guard let parent = above.parent else {
-      return .pinned((topIndex(above.itemID) ?? topItems.count - 1) + 1)
-    }
-    if parent.isOpen {
-      return .folder(parent.folderID, indexInFolder(above.itemID, parent) + 1)
-    }
-    // Between two rows a closed folder lists: in it, before the lower one.
-    if let below, below.parent?.folderID == parent.folderID {
-      return .folder(parent.folderID, indexInFolder(below.itemID, parent))
-    }
-    return .pinned((topIndex(parent.folderID) ?? topItems.count - 1) + 1)
+    return place(of: above, offset: 1)
   }
 
   // MARK: Menus (sidebar, pinned-tabs and favorites specs)
@@ -508,6 +552,7 @@ enum PinsLogic {
     case closeTabsBelow
     case removeFavorite
     // A folder's (add-tab-folders).
+    case newNestedFolder
     case turnIntoSpace
     case deleteFolder
     // Split view's (add-split-view D9, D10).
@@ -649,9 +694,15 @@ enum PinsLogic {
   }
 
   /// A folder's menu (tab-folders spec, "Folder menu"): Move to Space only
-  /// with another Space.
-  static func folderMenu(name: String, canMoveToSpace: Bool) -> [MenuItem?] {
+  /// with another Space, and New Nested Folder… disabled on a folder as deep
+  /// as folders nest (`canNest` false).
+  static func folderMenu(name: String, canNest: Bool, canMoveToSpace: Bool) -> [MenuItem?] {
     var items: [MenuItem?] = [
+      MenuItem(
+        title: String(
+          localized: "New Nested Folder…", bundle: #bundle,
+          comment: "Menu item of a folder in the sidebar. Adds a folder inside it, with its name in a field."),
+        command: .newNestedFolder, isEnabled: canNest),
       MenuItem(
         title: String(
           localized: "Turn “\(name)” into Space", bundle: #bundle,
@@ -694,9 +745,9 @@ enum PinsLogic {
     !SpacesLogic.cleanName(text).isEmpty
   }
 
-  /// Whether Delete asks first: only for a folder with tabs.
+  /// Whether Delete asks first: only for a folder with tabs, at any depth.
   static func folderDeletionNeedsConfirmation(_ folder: any ClairFolder) -> Bool {
-    !folder.items.isEmpty
+    !pins(of: folder).isEmpty
   }
 
   static func folderDeletionTitle(_ name: String) -> String {

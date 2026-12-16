@@ -100,6 +100,42 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: cell, sizes: sizes())
   }
 
+  /// nest-tab-folders D5: each kind of pinned row, seven folders deep.
+  @Test func theDeepestRowsAreSound() {
+    let deepest = 7 * Metrics.Folder.indent
+    let song = FakeTab(id: 1, title: Self.long, isAudible: true, indicators: .microphone, peekID: 2)
+    for (navigated, peek) in [(false, nil), (true, nil), (false, FakeTab(id: 2, title: "Story", peekParentID: 1))] {
+      for hidden in [true, false] {
+        let cell = PinCell(frame: .zero)
+        cell.show(
+          .pin(
+            PinCell.Content(
+              pin: FakePin(
+                id: "song", url: "https://song.example/", title: Self.long, tab: song, isAtPinnedURL: !navigated),
+              tab: song, peek: peek, isActive: true, isWindowKey: true)), id: "pin", indent: deepest)
+        cell.setButtonHidden(hidden)
+        expectSoundLayout(of: cell, sizes: sizes())
+      }
+    }
+    let folder = FolderCell(frame: .zero)
+    folder.show(
+      .folder(FolderCell.Content(folder: FakeFolder(id: "docs", name: Self.long))), id: "folder", indent: deepest)
+    for hidden in [true, false] {
+      folder.setButtonHidden(hidden)
+      expectSoundLayout(of: folder, sizes: sizes())
+    }
+    let split = SplitCell(frame: .zero)
+    split.show(
+      .split(
+        SplitCell.Content(
+          pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
+          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })), id: "split",
+      indent: deepest)
+    expectSoundLayout(of: split, sizes: sizes())
+    split.box.onHover?(true)
+    expectSoundLayout(of: split, sizes: sizes())
+  }
+
   /// split-view spec, "Naming a split".
   @Test func aNamedSplitsRowIsSound() {
     let cell = NamedSplitCell(frame: .zero)

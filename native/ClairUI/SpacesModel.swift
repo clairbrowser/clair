@@ -119,15 +119,15 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     PinsLogic.allPins(pinnedItems(inSpace: spaceID))
   }
 
-  /// A Space's folders, in its order.
+  /// A Space's folders, at every depth, each before those in it.
   func folders(inSpace spaceID: SpaceID) -> [any ClairFolder] {
-    pinnedItems(inSpace: spaceID).compactMap(\.folder)
+    PinsLogic.allFolders(pinnedItems(inSpace: spaceID))
   }
 
-  /// A folder of any Space, by its ID.
+  /// A folder of any Space, at any depth, by its ID.
   func folder(_ folderID: FolderID) -> (any ClairFolder)? {
     for items in itemsBySpace.values {
-      if let folder = items.lazy.compactMap(\.folder).first(where: { $0.folderID == folderID }) { return folder }
+      if let folder = PinsLogic.path(toFolder: folderID, in: items)?.last { return folder }
     }
     return nil
   }
@@ -282,13 +282,15 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
 
   // MARK: Folders (add-tab-folders design D2, D6 to D8, D11)
 
-  /// Adds a folder named `name` at `index` among a Space's pinned items, and
-  /// returns its ID.
+  /// Adds a folder named `name` at `index` among a Space's pinned items, or
+  /// in `folderID`, and returns its ID.
   @discardableResult
-  func createFolder(named name: String, inSpace spaceID: SpaceID, at index: Int) -> FolderID? {
+  func createFolder(
+    named name: String, inSpace spaceID: SpaceID, folder folderID: FolderID? = nil, at index: Int
+  ) -> FolderID? {
     let name = SpacesLogic.cleanName(name)
     guard !name.isEmpty else { return nil }
-    return host?.createFolder(named: name, inSpace: spaceID, at: index)
+    return host?.createFolder(named: name, inSpace: spaceID, folder: folderID, at: index)
   }
 
   /// Renames a folder; an empty name, or the one it has, changes nothing.
@@ -302,8 +304,8 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     host?.setFolder(folderID, open: open)
   }
 
-  func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID, at index: Int) {
-    host?.moveFolder(folderID, toSpace: spaceID, at: index)
+  func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID, folder outerID: FolderID? = nil, at index: Int) {
+    host?.moveFolder(folderID, toSpace: spaceID, folder: outerID, at: index)
   }
 
   func duplicateFolder(_ folderID: FolderID) {

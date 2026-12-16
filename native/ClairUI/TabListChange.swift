@@ -8,10 +8,8 @@ import Foundation
 /// (migrate-sidebar-to-appkit D3).
 struct TabListRow: Equatable {
   enum Kind: Equatable {
-    /// A pinned tab or pinned split at the top of the pinned section.
+    /// A pinned tab or pinned split.
     case pinned
-    /// A pinned tab or pinned split listed under a folder.
-    case inFolder(String)
     /// A folder's row.
     case folder(String, isOpen: Bool)
     /// The divider and "New Tab".
@@ -22,11 +20,13 @@ struct TabListRow: Equatable {
 
   let id: String
   let kind: Kind
+  /// The folders it's listed under, outermost first (nest-tab-folders D7).
+  var under: [String] = []
 
   /// Whether it's a tab's or a split's row, not a folder's or the boundary.
   var isTab: Bool {
     switch kind {
-    case .pinned, .inFolder, .today: true
+    case .pinned, .today: true
     case .folder, .boundary: false
     }
   }
@@ -34,7 +34,7 @@ struct TabListRow: Equatable {
   /// Whether it's a row of the pinned section.
   var isPinned: Bool {
     switch kind {
-    case .pinned, .inFolder, .folder: true
+    case .pinned, .folder: true
     case .boundary, .today: false
     }
   }
@@ -54,6 +54,14 @@ struct TabListChange: Equatable {
     /// gap, as Arc does when a tab opens or closes.
     case fade(opening: Bool)
     case atOnce
+
+    /// How long a slide lasts, or nil for what doesn't slide.
+    var slideDuration: TimeInterval? {
+      if case .slide(let opening) = self {
+        return opening ? TabListChange.openingDuration : TabListChange.closingDuration
+      }
+      return nil
+    }
   }
 
   /// The list as the table shows it.
@@ -105,10 +113,7 @@ struct TabListChange: Equatable {
     if old.pinsCollapsed != new.pinsCollapsed {
       slides = \.isPinned
     } else {
-      slides = { row in
-        if case .inFolder(let folderID) = row.kind { return toggled.contains(folderID) }
-        return false
-      }
+      slides = { row in row.under.contains(where: toggled.contains) }
     }
     if removed.allSatisfy(slides) && inserted.allSatisfy(slides) {
       change.style = .slide(opening: !inserted.isEmpty)

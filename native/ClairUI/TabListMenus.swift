@@ -55,13 +55,16 @@ enum TabMenus {
 /// The context menus of folders.
 @MainActor
 enum FolderMenus {
-  /// The folder's menu (tab-folders spec, "Folder menu").
+  /// The folder's menu (tab-folders spec, "Folder menu"); `canNest` is
+  /// whether a folder fits in it.
   static func items(
-    folder: any ClairFolder, moveTargets: [any ClairSpace], actions: (any WindowActions)?
+    folder: any ClairFolder, canNest: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let folderID = folder.folderID
-    return PinsLogic.folderMenu(name: folder.name, canMoveToSpace: !moveTargets.isEmpty).map { item in
+    let menu = PinsLogic.folderMenu(name: folder.name, canNest: canNest, canMoveToSpace: !moveTargets.isEmpty)
+    return menu.map { item in
       guard let item else { return .separator }
+      guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
       case .moveToSpace:
         return .submenu(
@@ -75,6 +78,7 @@ enum FolderMenus {
       default:
         return .action(item.title) { [weak actions] in
           switch item.command {
+          case .newNestedFolder: actions?.newNestedFolder(in: folderID)
           case .turnIntoSpace: actions?.turnFolderIntoSpace(folderID)
           case .rename: actions?.beginRenaming(RowRename(row: .folder(folderID), selectsAll: true, caret: nil))
           case .duplicate: actions?.duplicateFolder(folderID)

@@ -242,7 +242,7 @@ struct PinsLogicTests {
     // Today rows.
     let items = [pin("P"), pin("Q")].map { FakePinnedItem(pin: $0) }
     let rows = PinsLogic.pinnedRows(items, collapsed: false, highlighted: ClairTabIDNone)
-    func drop(_ destination: Int, pin: Int? = nil, row: Int? = nil) -> PinsLogic.ListDrop {
+    func drop(_ destination: Int, pin: Int? = nil, row: Int? = nil) -> PinsLogic.ListDrop? {
       PinsLogic.listDrop(
         destination: destination, rows: rows, items: items, boundaryCount: 1, today: today, movingPinnedRow: pin,
         movingTodayRow: row)

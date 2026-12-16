@@ -404,6 +404,20 @@ final class FakeHost: NSObject, ClairHost {
     let id: FolderID
     var spaceID: SpaceID
     var name: String
+    /// The folder holding it, or nil at the top level (nest-tab-folders D1).
+    var folderID: FolderID? = nil
+  }
+
+  /// A folder removed, with every folder and pin in it.
+  struct RemovedFolder {
+    var folder: FolderRecord
+    let index: Int
+    /// Every folder, itself included, with its items, and those closed.
+    let folders: [FolderRecord]
+    let orders: [FolderID: [String]]
+    let closed: Set<FolderID>
+    let pins: [PinRecord]
+    let splits: [SplitRecord]
   }
 
   private var records: [PinID: PinRecord] = [:]
@@ -412,8 +426,8 @@ final class FakeHost: NSObject, ClairHost {
   private var nextSplit = 1
   /// Each Space's items, pins and folders, in order.
   private var pinOrder: [SpaceID: [String]] = [:]
-  /// Each folder's pins, in order.
-  private var folderOrder: [FolderID: [PinID]] = [:]
+  /// Each folder's items, in order.
+  private var folderOrder: [FolderID: [String]] = [:]
   private var favoriteOrder: [ProfileID: [PinID]] = [:]
   /// The folders closed on this Mac (D3).
   private(set) var closedFolders: Set<FolderID> = []
@@ -422,8 +436,11 @@ final class FakeHost: NSObject, ClairHost {
   /// Pins removed, newest first, for Restore Last Closed Tab (D3), each with
   /// its index in its folder or section.
   private(set) var removedPins: [(record: PinRecord, index: Int)] = []
-  /// Folders removed, newest first, with their pins (D7).
-  private(set) var removedFolders: [(folder: FolderRecord, pins: [PinRecord], index: Int, wasClosed: Bool)] = []
+  /// Folders removed, newest first, with everything in them (D7).
+  private(set) var removedFolders: [RemovedFolder] = []
+  /// nest-tab-folders D10: the pins a window has shown since a folder around
+  /// them closed.
+  private var shownPins: Set<PinID> = []
   private var nextPin = 1
   private var nextFolder = 1
 
@@ -445,7 +462,7 @@ final class FakeHost: NSObject, ClairHost {
     (pinOrder[spaceID] ?? []).flatMap { pinRecords(ofItem: $0) }
   }
 
-  /// A folder's pins, in order.
+  /// A folder's pins, at every depth, in order.
   func pinRecords(inFolder folderID: FolderID) -> [PinRecord] {
     (folderOrder[folderID] ?? []).flatMap { pinRecords(ofItem: $0) }
   }
@@ -457,9 +474,79 @@ final class FakeHost: NSObject, ClairHost {
 
   func splitRecord(_ splitID: PinnedSplitID) -> SplitRecord? { splitRecords[splitID] }
 
-  /// A Space's folders, in order.
+  /// A Space's folders, at every depth, each before those in it.
   func folderRecords(inSpace spaceID: SpaceID) -> [FolderRecord] {
-    (pinOrder[spaceID] ?? []).compactMap { folderRecords[$0] }
+    (pinOrder[spaceID] ?? []).flatMap(folderTree)
+  }
+
+  /// The folder `id` and every folder in it, each before those in it; none
+  /// for a pin or a split.
+  private func folderTree(_ id: String) -> [FolderRecord] {
+    guard let folder = folderRecords[id] else { return [] }
+    return [folder] + (folderOrder[id] ?? []).flatMap(folderTree)
+  }
+
+  /// Every folder around the items of `folderID`, itself first.
+  private func foldersAround(_ folderID: FolderID?) -> [FolderRecord] {
+    guard let folder = folderID.flatMap({ folderRecords[$0] }) else { return [] }
+    return [folder] + foldersAround(folder.folderID)
+  }
+
+  /// How many folders deep a folder is, counting itself.
+  private func height(of folderID: FolderID) -> Int {
+    1 + ((folderOrder[folderID] ?? []).filter { folderRecords[$0] != nil }.map(height).max() ?? 0)
+  }
+
+  // MARK: What a closed folder lists (nest-tab-folders D10)
+
+  /// A window shows `tab`: a closed folder lists its pin.
+  func tabShown(_ tab: FakeTab) {
+    let row = self.tab(tab.peekParentID) ?? tab
+    for pane in [row, self.tab(row.splitPartnerID)] {
+      if let pinID = pane?.pinID, bound[pinID]?.tabID == pane?.tabID, shownPins.insert(pinID).inserted {
+        pinsChanged(of: pinID)
+      }
+    }
+  }
+
+  /// Whether a window shows the pin's tab, or a still of it.
+  private func isShown(_ pinID: PinID) -> Bool {
+    guard let tab = bound[pinID] else { return false }
+    return allBrowsers.contains { $0.isActiveRow(tab.tabID) || $0.stillTabID == tab.tabID }
+  }
+
+  /// Whether a closed folder around the pin lists it: either pin of a split
+  /// lists both.
+  func isListed(_ pinID: PinID) -> Bool {
+    let pins = records[pinID]?.splitID.map { pinRecords(ofSplit: $0).map(\.id) } ?? [pinID]
+    return pins.contains { id in
+      guard let tab = bound[id] else { return false }
+      return shownPins.contains(id) || tab.isAudible || tab.indicators.isRecording
+    }
+  }
+
+  /// The pins the tab commands act on, as the engine's RowPins.
+  func rowPins(inSpace spaceID: SpaceID) -> [PinID] {
+    func rows(_ ids: [String], closed: Bool) -> [PinID] {
+      ids.flatMap { id -> [PinID] in
+        if folderRecords[id] != nil {
+          return rows(folderOrder[id] ?? [], closed: closed || !isFolderOpen(id))
+        }
+        return pinRecords(ofItem: id).map(\.id).filter { !closed || bound[$0] != nil && isListed($0) }
+      }
+    }
+    return rows(pinOrder[spaceID] ?? [], closed: false)
+  }
+
+  /// Under a closed folder the pins weren't under, only those a window shows
+  /// are listed.
+  private func keepShown(_ pins: [PinID], cameFrom old: FolderID?, to folderID: FolderID?) {
+    guard let around = closedFolder(around: folderID), around != old else { return }
+    for pinID in pins where !isShown(pinID) { shownPins.remove(pinID) }
+  }
+
+  private func closedFolder(around folderID: FolderID?) -> FolderID? {
+    foldersAround(folderID).last { !isFolderOpen($0.id) }?.id
   }
 
   func favoriteRecords(ofProfile profileID: ProfileID) -> [PinRecord] {
@@ -494,8 +581,10 @@ final class FakeHost: NSObject, ClairHost {
 
   /// Adds a folder as the engine's store would, and returns it.
   @discardableResult
-  func addFolder(_ name: String, inSpace spaceID: SpaceID = FakeHost.homeID, open: Bool = true) -> FolderID {
-    let folderID = createFolder(named: name, inSpace: spaceID, at: Int.max) ?? ""
+  func addFolder(
+    _ name: String, inSpace spaceID: SpaceID = FakeHost.homeID, in outerID: FolderID? = nil, open: Bool = true
+  ) -> FolderID {
+    let folderID = createFolder(named: name, inSpace: spaceID, folder: outerID, at: Int.max) ?? ""
     if !open {
       setFolder(folderID, open: false)
     }
@@ -508,7 +597,7 @@ final class FakeHost: NSObject, ClairHost {
     return FakePin(
       id: record.id, isFavorite: record.spaceID == nil, spaceID: record.spaceID, profileID: record.profileID,
       url: record.url, title: record.title, name: record.name, tab: tab, isAtPinnedURL: atPinnedURL,
-      folderID: record.folderID, pinnedSplitID: record.splitID)
+      isListed: isListed(record.id), folderID: record.folderID, pinnedSplitID: record.splitID)
   }
 
   private func snapshot(_ split: SplitRecord) -> FakePinnedSplit {
@@ -528,8 +617,8 @@ final class FakeHost: NSObject, ClairHost {
 
   private func snapshot(_ folder: FolderRecord) -> FakeFolder {
     FakeFolder(
-      id: folder.id, spaceID: folder.spaceID, name: folder.name, isOpen: isFolderOpen(folder.id),
-      items: (folderOrder[folder.id] ?? []).compactMap(itemSnapshot))
+      id: folder.id, spaceID: folder.spaceID, parentFolderID: folder.folderID, name: folder.name,
+      isOpen: isFolderOpen(folder.id), items: (folderOrder[folder.id] ?? []).compactMap(itemSnapshot))
   }
 
   private func pinsChanged(of pinID: PinID) {
@@ -558,6 +647,7 @@ final class FakeHost: NSObject, ClairHost {
   /// Binds `tab` to the pin, as the engine does when it opens or restores it.
   func bind(_ pinID: PinID, to tab: FakeTab) {
     bound[pinID] = tab.with(spaceID: records[pinID]?.spaceID ?? "", pinID: .some(pinID), name: .some(nil))
+    if isShown(pinID) { shownPins.insert(pinID) }
     pinsChanged(of: pinID)
   }
 
@@ -570,6 +660,7 @@ final class FakeHost: NSObject, ClairHost {
   /// The pin's tab closed; the pin stays.
   func unbind(_ pinID: PinID) {
     bound[pinID] = nil
+    shownPins.remove(pinID)
     pinsChanged(of: pinID)
   }
 
@@ -676,19 +767,30 @@ final class FakeHost: NSObject, ClairHost {
   }
 
   /// D7: Restore Last Closed Tab puts the newest deleted folder back in
-  /// place, with its pins, open or closed as it was.
+  /// place, with everything in it, open or closed as it was; at the end of
+  /// its Space's section when its outer folder is gone or has no room.
   @discardableResult
   func restoreRemovedFolder() -> FolderID? {
     guard !removedFolders.isEmpty else { return nil }
-    let (folder, pins, index, wasClosed) = removedFolders.removeFirst()
+    let removed = removedFolders.removeFirst()
+    var folder = removed.folder
     guard isSpace(folder.spaceID) else { return nil }
-    folderRecords[folder.id] = folder
-    Self.insert(folder.id, into: &pinOrder[folder.spaceID, default: []], at: index)
-    if wasClosed {
-      closedFolders.insert(folder.id)
+    var index = removed.index
+    for inner in removed.folders { folderRecords[inner.id] = inner }
+    folderOrder.merge(removed.orders) { _, new in new }
+    let around = foldersAround(folder.folderID)
+    if let outer = folder.folderID,
+      folderRecords[outer]?.spaceID != folder.spaceID || around.count + height(of: folder.id) > ClairMaxFolderDepth
+    {
+      folder.folderID = nil
+      index = Int.max
     }
-    for pin in pins {
-      insertRecord(pin, at: Int.max)
+    folderRecords[folder.id] = folder
+    closedFolders.formUnion(removed.closed)
+    for split in removed.splits { splitRecords[split.id] = split }
+    for pin in removed.pins { records[pin.id] = pin }
+    withOrder(spaceID: folder.spaceID, profileID: "", folderID: folder.folderID) {
+      Self.insert(folder.id, into: &$0, at: index)
     }
     spaceChanged(folder.spaceID)
     return folder.id
@@ -943,9 +1045,11 @@ final class FakeHost: NSObject, ClairHost {
       return
     }
     let from = (record.spaceID, record.profileID)
+    let oldClosed = closedFolder(around: record.folderID)
     removeRecord(pinID)
     record.spaceID = spaceID
     record.folderID = folderID
+    keepShown([pinID], cameFrom: oldClosed, to: folderID)
     let changedProfile = record.profileID != profileID
     record.profileID = profileID
     insertRecord(record, at: index)
@@ -972,6 +1076,9 @@ final class FakeHost: NSObject, ClairHost {
   ) {
     guard var split = splitRecords[splitID] else { return }
     let from = (split.spaceID, split.profileID)
+    keepShown(
+      pinRecords(ofSplit: splitID).map(\.id), cameFrom: closedFolder(around: split.folderID),
+      to: spaceID == nil ? nil : folderID)
     withOrder(spaceID: split.spaceID, profileID: split.profileID, folderID: split.folderID) {
       $0.removeAll { $0 == splitID }
     }
@@ -1050,17 +1157,26 @@ final class FakeHost: NSObject, ClairHost {
 
   // MARK: ClairHost: folders (add-tab-folders design D2)
 
-  func createFolder(named name: String, inSpace spaceID: SpaceID, at index: Int) -> FolderID? {
-    commands.append("createFolder \(name) \(spaceID) \(index)")
+  func createFolder(named name: String, inSpace spaceID: SpaceID, folder outerID: FolderID?, at index: Int) -> FolderID? {
+    commands.append(
+      outerID.map { "createFolder \(name) \(spaceID) \($0) \(index)" } ?? "createFolder \(name) \(spaceID) \(index)")
     let name = SpacesLogic.cleanName(name)
-    guard !name.isEmpty, isSpace(spaceID) else { return nil }
+    guard !name.isEmpty, isSpace(spaceID), canHold(outerID, inSpace: spaceID, height: 1) else { return nil }
     let folderID = "folder-\(nextFolder)"
     nextFolder += 1
-    folderRecords[folderID] = FolderRecord(id: folderID, spaceID: spaceID, name: name)
+    folderRecords[folderID] = FolderRecord(id: folderID, spaceID: spaceID, name: name, folderID: outerID)
     folderOrder[folderID] = []
-    Self.insert(folderID, into: &pinOrder[spaceID, default: []], at: index)
+    withOrder(spaceID: spaceID, profileID: "", folderID: outerID) { Self.insert(folderID, into: &$0, at: index) }
     spaceChanged(spaceID)
     return folderID
+  }
+
+  /// nest-tab-folders D2: whether the folder `outerID` of the Space, or its
+  /// section, has room for one `height` folders deep.
+  private func canHold(_ outerID: FolderID?, inSpace spaceID: SpaceID, height: Int) -> Bool {
+    guard let outerID else { return height <= ClairMaxFolderDepth }
+    return folderRecords[outerID]?.spaceID == spaceID
+      && foldersAround(outerID).count + height <= ClairMaxFolderDepth
   }
 
   func renameFolder(_ folderID: FolderID, to name: String) {
@@ -1077,28 +1193,38 @@ final class FakeHost: NSObject, ClairHost {
     guard let folder = folderRecords[folderID] else { return }
     if open {
       closedFolders.remove(folderID)
-    } else {
-      closedFolders.insert(folderID)
+    } else if closedFolders.insert(folderID).inserted {
+      // nest-tab-folders D10: it lists those a window shows.
+      for pin in pinRecords(inFolder: folderID) where !isShown(pin.id) { shownPins.remove(pin.id) }
     }
     spaceChanged(folder.spaceID)
   }
 
-  func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID, at index: Int) {
-    commands.append("moveFolder \(folderID) \(spaceID) \(index)")
-    guard var folder = folderRecords[folderID], isSpace(spaceID), let profileID = profile(ofSpace: spaceID)
+  func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID, folder outerID: FolderID?, at index: Int) {
+    commands.append(
+      outerID.map { "moveFolder \(folderID) \(spaceID) \($0) \(index)" } ?? "moveFolder \(folderID) \(spaceID) \(index)")
+    guard var folder = folderRecords[folderID], isSpace(spaceID), let profileID = profile(ofSpace: spaceID),
+      canHold(outerID, inSpace: spaceID, height: height(of: folderID)),
+      !foldersAround(outerID).contains(where: { $0.id == folderID })
     else { return }
     let from = folder.spaceID
-    pinOrder[from]?.removeAll { $0 == folderID }
+    let oldClosed = closedFolder(around: folder.folderID)
+    withOrder(spaceID: from, profileID: "", folderID: folder.folderID) { $0.removeAll { $0 == folderID } }
     folder.spaceID = spaceID
+    folder.folderID = outerID
     folderRecords[folderID] = folder
-    Self.insert(folderID, into: &pinOrder[spaceID, default: []], at: index)
-    // D1, D11: its pins follow it, a split's two with their split, and their
-    // tabs as Move to Space moves them.
-    for id in folderOrder[folderID] ?? [] {
-      splitRecords[id]?.spaceID = spaceID
-      splitRecords[id]?.profileID = profileID
+    withOrder(spaceID: spaceID, profileID: "", folderID: outerID) { Self.insert(folderID, into: &$0, at: index) }
+    keepShown(pinRecords(inFolder: folderID).map(\.id), cameFrom: oldClosed, to: outerID)
+    // D1, D11: everything in it follows it, a split's two with their split,
+    // and their tabs as Move to Space moves them.
+    for inner in folderTree(folderID) {
+      folderRecords[inner.id]?.spaceID = spaceID
+      for id in folderOrder[inner.id] ?? [] {
+        splitRecords[id]?.spaceID = spaceID
+        splitRecords[id]?.profileID = profileID
+      }
     }
-    for pinID in (folderOrder[folderID] ?? []).flatMap({ pinRecords(ofItem: $0).map(\.id) }) {
+    for pinID in pinRecords(inFolder: folderID).map(\.id) {
       guard var record = records[pinID] else { continue }
       let changedProfile = record.profileID != profileID
       record.spaceID = spaceID
@@ -1125,34 +1251,72 @@ final class FakeHost: NSObject, ClairHost {
 
   func duplicateFolder(_ folderID: FolderID) {
     commands.append("duplicateFolder \(folderID)")
-    guard let folder = folderRecords[folderID], let index = pinOrder[folder.spaceID]?.firstIndex(of: folderID)
-    else { return }
-    let copyID = "folder-\(nextFolder)"
-    nextFolder += 1
-    folderRecords[copyID] = FolderRecord(id: copyID, spaceID: folder.spaceID, name: folder.name)
-    folderOrder[copyID] = []
-    Self.insert(copyID, into: &pinOrder[folder.spaceID, default: []], at: index + 1)
-    for record in pinRecords(inFolder: folderID) {
-      let copy = PinRecord(
-        id: "pin-\(nextPin)", spaceID: record.spaceID, profileID: record.profileID, url: record.url,
-        title: record.title, name: record.name, folderID: copyID)
-      nextPin += 1
-      insertRecord(copy, at: Int.max)
+    guard let folder = folderRecords[folderID] else { return }
+    let copyID = copy(of: folder, in: folder.folderID)
+    withOrder(spaceID: folder.spaceID, profileID: "", folderID: folder.folderID) { order in
+      Self.insert(copyID, into: &order, at: (order.firstIndex(of: folderID) ?? order.count - 1) + 1)
     }
     spaceChanged(folder.spaceID)
   }
 
+  /// nest-tab-folders D4: a closed copy of a folder and everything in it,
+  /// none open, in no order list yet.
+  private func copy(of folder: FolderRecord, in outerID: FolderID?) -> FolderID {
+    let copyID = "folder-\(nextFolder)"
+    nextFolder += 1
+    folderRecords[copyID] = FolderRecord(id: copyID, spaceID: folder.spaceID, name: folder.name, folderID: outerID)
+    closedFolders.insert(copyID)
+    folderOrder[copyID] = (folderOrder[folder.id] ?? []).map { id in
+      if let inner = folderRecords[id] { return copy(of: inner, in: copyID) }
+      var splitID: PinnedSplitID?
+      if var split = splitRecords[id] {
+        splitID = "split-\(nextSplit)"
+        nextSplit += 1
+        split = SplitRecord(
+          id: splitID!, spaceID: split.spaceID, profileID: split.profileID, folderID: copyID, ratio: split.ratio,
+          name: split.name)
+        splitRecords[split.id] = split
+      }
+      var copies: [PinID] = []
+      for record in pinRecords(ofItem: id) {
+        let pin = PinRecord(
+          id: "pin-\(nextPin)", spaceID: record.spaceID, profileID: record.profileID, url: record.url,
+          title: record.title, name: record.name, folderID: copyID, splitID: splitID, splitIndex: record.splitIndex)
+        nextPin += 1
+        records[pin.id] = pin
+        copies.append(pin.id)
+      }
+      return splitID ?? copies.first ?? id
+    }
+    return copyID
+  }
+
   func deleteFolder(_ folderID: FolderID) {
     commands.append("deleteFolder \(folderID)")
-    guard let folder = folderRecords.removeValue(forKey: folderID),
-      let index = pinOrder[folder.spaceID]?.firstIndex(of: folderID)
-    else { return }
-    pinOrder[folder.spaceID]?.remove(at: index)
-    // A split's two pins go with their split.
-    let items = folderOrder.removeValue(forKey: folderID) ?? []
-    let pins = items.flatMap { pinRecords(ofItem: $0) }.compactMap { records.removeValue(forKey: $0.id) }
-    for id in items { splitRecords[id] = nil }
-    removedFolders.insert((folder, pins, index, closedFolders.remove(folderID) != nil), at: 0)
+    guard let folder = folderRecords[folderID] else { return }
+    var index = 0
+    let folders = folderTree(folderID)
+    let pins = pinRecords(inFolder: folderID)
+    let orders = Dictionary(uniqueKeysWithValues: folders.map { ($0.id, folderOrder[$0.id] ?? []) })
+    let splits = orders.values.joined().compactMap { splitRecords[$0] }
+    withOrder(spaceID: folder.spaceID, profileID: "", folderID: folder.folderID) { order in
+      index = order.firstIndex(of: folderID) ?? order.count
+      order.removeAll { $0 == folderID }
+    }
+    removedFolders.insert(
+      RemovedFolder(
+        folder: folder, index: index, folders: folders, orders: orders,
+        closed: closedFolders.intersection(folders.map(\.id)), pins: pins, splits: splits), at: 0)
+    for inner in folders {
+      folderRecords[inner.id] = nil
+      folderOrder[inner.id] = nil
+      closedFolders.remove(inner.id)
+    }
+    for split in splits { splitRecords[split.id] = nil }
+    for pin in pins {
+      records[pin.id] = nil
+      shownPins.remove(pin.id)
+    }
     let tabs = pins.compactMap { bound.removeValue(forKey: $0.id) }
     spaceChanged(folder.spaceID)
     // D7: then their pages close through the close flow, as Today tabs.
@@ -1166,10 +1330,9 @@ final class FakeHost: NSObject, ClairHost {
 
   func closeTabs(inFolder folderID: FolderID) {
     commands.append("closeTabsInFolder \(folderID)")
-    for record in pinRecords(inFolder: folderID) {
-      if let tab = bound[record.id] {
-        browser(tab.browserID)?.close(tab: tab.tabID)
-      }
+    // nest-tab-folders D10: those it lists.
+    for tab in pinRecords(inFolder: folderID).filter({ isListed($0.id) }).compactMap({ bound[$0.id] }) {
+      browser(tab.browserID)?.close(tab: tab.tabID)
     }
   }
 
@@ -1178,17 +1341,22 @@ final class FakeHost: NSObject, ClairHost {
     guard let folder = folderRecords[folderID], let profileID = profile(ofSpace: folder.spaceID),
       let spaceID = createSpace(named: folder.name, icon: nil, profile: profileID)
     else { return nil }
-    // D8: its pins become the new Space's, in order, with their tabs.
-    for record in pinRecords(inFolder: folderID) {
-      movePin(record.id, toSpace: spaceID, folder: nil, at: Int.max)
-      if let tab = bound[record.id], let browser = browser(tab.browserID), browser.isActiveRow(tab.tabID) {
-        browser.followActiveTab()
+    // D8: its items become the new Space's, in order, with their tabs.
+    for id in folderOrder[folderID] ?? [] {
+      if folderRecords[id] != nil {
+        moveFolder(id, toSpace: spaceID, folder: nil, at: Int.max)
+        continue
+      }
+      let pins = pinRecords(ofItem: id)
+      if let pin = pins.first { movePin(pin.id, toSpace: spaceID, folder: nil, at: Int.max) }
+      for tab in pins.compactMap({ bound[$0.id] }) {
+        if let browser = browser(tab.browserID), browser.isActiveRow(tab.tabID) { browser.followActiveTab() }
       }
     }
+    withOrder(spaceID: folder.spaceID, profileID: "", folderID: folder.folderID) { $0.removeAll { $0 == folderID } }
     folderRecords[folderID] = nil
     folderOrder[folderID] = nil
     closedFolders.remove(folderID)
-    pinOrder[folder.spaceID]?.removeAll { $0 == folderID }
     spaceChanged(folder.spaceID)
     return spaceID
   }
