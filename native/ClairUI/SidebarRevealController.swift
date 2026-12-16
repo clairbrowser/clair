@@ -61,6 +61,9 @@ final class SidebarRevealController: NSResponder {
   private var revealTask: Task<Void, Never>?
   /// Whether `revealTask` reveals (rather than conceals) the sidebar.
   private var revealTaskReveals = false
+  /// When the reveal under way is due, or nil with none. Tests read it, so
+  /// what restarts a wait doesn't depend on how fast the machine is.
+  private(set) var revealsAt: ContinuousClock.Instant?
   private var revealTrackingArea: NSTrackingArea?
   /// Watch the pointer while the sidebar is hidden and the window is key:
   /// outside the window, the tracking areas say nothing.
@@ -332,10 +335,12 @@ final class SidebarRevealController: NSResponder {
     revealTask = nil
     guard !model.sidebar.isRevealed else { return }
     revealTaskReveals = true
+    revealsAt = .now + delay
     revealTask = Task { [weak self] in
       try? await Task.sleep(for: delay)
       guard !Task.isCancelled, let self else { return }
       self.revealTask = nil
+      self.revealsAt = nil
       self.model.sidebar.isRevealed = true
     }
   }
@@ -347,6 +352,7 @@ final class SidebarRevealController: NSResponder {
     if revealTask != nil, revealTaskReveals {
       revealTask?.cancel()
       revealTask = nil
+      revealsAt = nil
     }
     startReveal(after: delay)
   }
@@ -356,6 +362,7 @@ final class SidebarRevealController: NSResponder {
     if revealTask != nil, !revealTaskReveals { return }
     revealTask?.cancel()
     revealTask = nil
+    revealsAt = nil
     guard model.sidebar.isRevealed else { return }
     revealTaskReveals = false
     revealTask = Task { [weak self] in

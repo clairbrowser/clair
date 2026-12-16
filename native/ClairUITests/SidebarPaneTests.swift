@@ -427,21 +427,16 @@ struct SidebarPaneTests {
   @Test func theEdgeStripRevealsOnceThePointerRests() async throws {
     let (browser, controller) = makeWindow(hidden: true)
     let reveal = try #require(controller.rootViewController.reveal)
-    // Long, so a slow machine's late moves don't count as a rest.
-    reveal.revealDelay = .milliseconds(500)
     let root = controller.rootViewController.view
     let move = try #require(
       NSEvent.mouseEvent(
         with: .mouseMoved, location: root.convert(NSPoint(x: 2, y: root.bounds.midY), to: nil), modifierFlags: [],
         timestamp: 0, windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
         pressure: 0))
-    let start = ContinuousClock.now
-    while ContinuousClock.now - start < .milliseconds(800) {
-      reveal.mouseMoved(with: move)
-      try await Task.sleep(for: .milliseconds(10))
-      #expect(!controller.model.sidebar.isRevealed, "Moving in the edge strip revealed the sidebar")
-      if controller.model.sidebar.isRevealed { return }
-    }
+    reveal.mouseMoved(with: move)
+    let due = try #require(reveal.revealsAt)
+    reveal.mouseMoved(with: move)
+    #expect(try #require(reveal.revealsAt) > due, "A move in the edge strip didn't start the wait over")
     let rested = ContinuousClock.now
     while !controller.model.sidebar.isRevealed, ContinuousClock.now - rested < .seconds(5) {
       try await Task.sleep(for: .milliseconds(10))
@@ -536,6 +531,16 @@ struct SidebarPaneTests {
     return false
   }
 
+  /// Moves the pointer along `offsets` with no time between them.
+  private func movePointerAtOnce(_ offsets: [CGFloat], in controller: BrowserWindowController) {
+    guard let reveal = controller.rootViewController.reveal, let window = controller.rootViewController.view.window
+    else { return }
+    reveal.windowIsKey = { _ in true }
+    for offset in offsets {
+      reveal.pointerMoved(to: NSPoint(x: window.frame.minX + offset, y: window.frame.midY))
+    }
+  }
+
   /// A pointer that crosses the leading edge and keeps moving beside the
   /// window reveals the sidebar, as in Arc: waiting for it to rest never did.
   @Test func movesBesideTheWindowDontPutTheRevealOffForGood() async throws {
@@ -546,18 +551,29 @@ struct SidebarPaneTests {
     #expect(try await movePointer([40, 20] + beside, in: controller))
   }
 
-  /// A pointer passing inwards over the edge doesn't reveal the sidebar,
-  /// even when no event says it left the edge strip, as when one move
-  /// takes it across.
-  @Test func movingInwardsOverTheEdgeDoesntReveal() async throws {
+  /// Beside the window, a move starts the rest over only when it changes the
+  /// pointer's place.
+  @Test func aMoveThatGoesNowhereDoesntRestartTheRest() throws {
     let (_, controller) = makeWindow(hidden: true)
-    #expect(try await !movePointer([-49, -30, -10, 60, 120], in: controller))
-    // All along, since a layout would look where the real pointer is, and
-    // hide it again.
-    for _ in 0..<40 {
-      try await Task.sleep(for: .milliseconds(10))
-      #expect(!controller.model.sidebar.isRevealed)
-    }
+    let reveal = try #require(controller.rootViewController.reveal)
+    movePointerAtOnce([40, -20], in: controller)
+    let due = try #require(reveal.revealsAt)
+    movePointerAtOnce([-20], in: controller)
+    #expect(reveal.revealsAt == due)
+    movePointerAtOnce([-21], in: controller)
+    #expect(try #require(reveal.revealsAt) > due)
+  }
+
+  /// A pointer passing inwards over the edge doesn't reveal the sidebar, even
+  /// when no event says it left the edge strip, as when one move takes it
+  /// across: the reveal under way ends as it reaches the page.
+  @Test func movingInwardsOverTheEdgeDoesntReveal() throws {
+    let (_, controller) = makeWindow(hidden: true)
+    let reveal = try #require(controller.rootViewController.reveal)
+    movePointerAtOnce([-49, -30, -10], in: controller)
+    #expect(reveal.revealsAt != nil)
+    movePointerAtOnce([60], in: controller)
+    #expect(reveal.revealsAt == nil)
   }
 
   // MARK: A state that changes again while the last one animates
