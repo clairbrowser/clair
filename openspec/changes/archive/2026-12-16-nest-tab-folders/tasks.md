@@ -7,7 +7,7 @@
 - [x] 1.3 Add `PinsUnder` and `FoldersUnder`, and use them in `AllPinsIn`, `MoveFolder`, `DeleteFolder` and the nested snapshots (D4). Verify with the runtime tests in 3.5 for Delete and Move to Space on a folder that holds a folder.
 - [x] 1.4 Make `Removal`, `RemoveFolder`, `Restore`, `DuplicateFolder` and `TurnFolderIntoSpace` take the whole tree (D2, D4). Verify with the runtime tests in 3.5 for each, with a split and a closed folder inside, and Restore after the outer folder is gone.
 - [x] 1.5 List nested rows in `RowPins` (D4), and check that Ctrl+Shift+PageUp and PageDown step over a nested folder. Verify with runtime tests for the scenarios of "Tab commands and folders" in `specs/spaces/spec.md`.
-- [ ] 1.6 Keep the listed pins in the store, add `ClairPin.isListed`, true also while a tab plays or records, leave unlisted pins out of `RowPins`, and have `closeTabsInFolder:` close the listed tabs only (D10). Verify with runtime tests in `FoldersTests.swift` for each scenario of "What a closed folder lists", "A closed folder keeps a playing or recording tab listed" (with Chromium's fake camera, `--use-fake-device-for-media-stream`, as `tests/probe/sidebar-state.sh` uses it) and "Close This Folder", opening a folder that lists the shown tab, and one with two windows showing two tabs of the folder.
+- [x] 1.6 Keep the listed pins in the store, add `ClairPin.isListed`, true also while a tab plays or records, leave unlisted pins out of `RowPins`, and have `closeTabsInFolder:` close the listed tabs only (D10). Verify with runtime tests in `FoldersTests.swift` for each scenario of "What a closed folder lists", "A closed folder keeps a playing or recording tab listed" (with Chromium's fake camera, `--use-fake-device-for-media-stream`, as `tests/probe/sidebar-state.sh` uses it) and "Close This Folder", opening a folder that lists the shown tab, and one with two windows showing two tabs of the folder.
 - [x] 1.7 Recurse in the importer's `WritePinned`, merging by name in each container (D9). Verify with the runtime test in 4.2.
 - [x] 1.8 Push the branch and build its engine with `engine.yml`. Verify that the prerelease for the branch's key is published in `clairbrowser/engine`.
 
@@ -19,6 +19,7 @@
 - [x] 2.4 Slide nested rows with the outer folder (D7). Verify with unit tests of `TabListChange` in `TabListTests`: closing and opening an outer folder with an open and a closed folder in it, with and without a listed tab.
 - [x] 2.5 Show "•••" and Close This Folder only while a closed folder lists a tab (D10). Verify with unit tests in `TabListCellTests` and `FoldersTests`: open with open pages, closed with a listed tab, and closed with an open one it doesn't list.
 - [x] 2.6 Update `docs/native-window.md` where it describes the tab list's rows, for depth and the indent. Verify that every type it names exists.
+- [x] 2.7 Show a pinned tab's speaker button as a Today tab's (D11), with its place in `TabListPress`, hidden where a deep row has no room for it. Verify with unit tests in `TabListCellTests`, `TabListRowLayoutTests` and `TabListPressTests`, and with the runtime test of a playing tab in 1.6.
 
 ## 3. Commands and drags
 
@@ -26,7 +27,7 @@
 - [x] 3.2 Work out drops at any depth in `PinsLogic.listDrop` (D6). Verify with unit tests in `FoldersTests` for each row of D6's table, for a tab and for a folder, and for a folder dropped among its own rows.
 - [x] 3.3 Give a folder's row a middle only while it lists nothing, closed or open and empty, and halves otherwise; let a folder into that middle when it fits, and make the middle no place at all, with no band, line or drop, where it doesn't (D6), in `TabListDropPlace`, `TabList` and `BrowserWindowController+Pins`. Verify with unit tests in `TabListTests` at depths 6 and 7, with folders that hold none and one, over the row's middle and both its edges, and with a tab over the four kinds of folder row.
 - [x] 3.4 Ask before deleting a folder only when a tab is in it at some depth. Verify with unit tests in `FoldersTests`: a nested tab asks, nested empty folders don't.
-- [ ] 3.5 Add runtime tests to `FoldersTests.swift`: make a folder with New Nested Folder…, nest to the limit, drag a tab into and out of a nested folder and a folder into a folder, and run Close This Folder, Duplicate, Move to Space, Turn into Space, Delete and Restore on a folder that holds one, then relaunch. Verify that they pass in `quality.yml` on the branch, and compare the three groups' durations.
+- [x] 3.5 Add runtime tests to `FoldersTests.swift`: make a folder with New Nested Folder…, nest to the limit, drag a tab into and out of a nested folder and a folder into a folder, and run Close This Folder, Duplicate, Move to Space, Turn into Space, Delete and Restore on a folder that holds one, then relaunch. Verify that they pass in `quality.yml` on the branch, and compare the three groups' durations. The drags skip there, as the older drag test does, since hosted runners may not post mouse events: they were checked by hand with the probe (3.6).
 - [x] 3.6 Check by hand with `tests/probe/` against `specs/` and `arc-reference/`. Add the states `nested-folders` and `nested-folders-closed` to `compare.sh`'s `[sidebar]` group. Verify with `compare.sh --states` for both, whose pixel report goes in the pull request, and `resize-walk.sh --states` for the sidebar's states.
 
 ## 4. Import
@@ -38,7 +39,7 @@
 
 - [x] 5.1 Add a Changie fragment (New): folders can hold folders, up to 7 deep, and an import from Arc or Dia keeps them; a closed folder lists only the tabs shown since it closed, as in Arc; folders imported before stay as they are. Verify that it's in the pull request.
 - [x] 5.2 Rewrite the Purpose of `openspec/specs/tab-folders/spec.md`, which says a folder holds pinned tabs only. Verify by reading it against the synced requirements.
-- [ ] 5.3 Run `scripts/check-localization.sh`, `openspec validate --all --strict` and the merge gate. Verify that CI passes on the last commit.
+- [x] 5.3 Run `scripts/check-localization.sh`, `openspec validate --all --strict` and the merge gate. Verify that CI passes on the last commit.
 
 ## Workflow follow-up
 
