@@ -8,6 +8,47 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>450</sparkle:version>
+      <sparkle:shortVersionString>0.8.1 (450)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.8.1</sparkle:fullReleaseNotesLink>
+      <pubDate>Thu, 17 Dec 2026 16:43:20 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.8.1/Clair-0.8.1-arm64.dmg"
+        sparkle:edSignature="guUn7oDiRqflD+2umhLpOE15qGV3W7gXyQrCJV/D0yMM9mV0NPCs3PSJLy5t9pGDUdE4DqgM51ZGfJPvM4D3Dw=="
+        length="179619143"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.8.1/Clair-448-450.delta"
+          sparkle:deltaFrom="448"
+          sparkle:edSignature="LtsEES+nvYdaCiPqpGpsNCrKeexBz9cYq7Im+DvymzQRrAk7KWdGiuTxYjG/TZC423vFp0/q0fAE5V7viPtODw=="
+          length="6789742"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.8.1/Clair-435-450.delta"
+          sparkle:deltaFrom="435"
+          sparkle:edSignature="O23HBCcotKJFLbkEPfSZLw05fMFwS+gl9bbX/p3RGxGoIQy3SECS83mOay6Yns7cViYBm7m6TiEno6pN1dnhAQ=="
+          length="9413782"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.8.1/Clair-431-450.delta"
+          sparkle:deltaFrom="431"
+          sparkle:edSignature="mo1dc7fIjGkDmQN4LuDMmZI0T3aWMgNiHznvt2uFuAaXENVeiidC3TbAv/IkhihWeP5YKeV/DQ9C1ATp4PqCCA=="
+          length="9825254"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Fixed: Today tabs, imported ones you haven't opened yet included, come back after the window closes in the session that did onboarding, and closing the window no longer moves Clair to another profile's Space.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>448</sparkle:version>
       <sparkle:shortVersionString>0.8.0 (448)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
