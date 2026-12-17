@@ -311,8 +311,10 @@ format when a change to the captures would make older ones compare falsely.
   `--camera` and three favorites: a Today tab using the camera, selected,
   in the background, and in the background with the speaker, a pinned tab, a
   split's pane, a favorite and a favorited split's pane, which shows no dot,
-  each of them on `pages/camera.html` (its two captures 0.6 s apart catch the
-  dot's pulse at two points); `foundations` has one state of each kind of
+  and the tab switcher's panel with the larger dot on a card
+  (add-switcher-recording-dot): the selected one, the shown tab's, which
+  isn't selected, and a split's, each of them on `pages/camera.html` (its two
+  captures 0.6 s apart catch the dot's pulse at two points); `foundations` has one state of each kind of
   capture below; `overlays` what shows over the page and in the tooltip: a
   toast, the link status, each notice in the page's corner (Copied Current
   URL, the zoom level, a tab moved to another Space, the hidden pointer's

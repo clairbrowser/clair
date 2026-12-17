@@ -331,6 +331,9 @@ recording-pin     LD  relaunched --camera,--favorites,3 with_pin 1 recording cam
 recording-split   LD  relaunched --camera,--favorites,3 with_split recording camera.html rest
 recording-favorite LD relaunched --camera,--favorites,3 with_favorite 1 recording camera.html rest
 recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite_split recording camera.html rest
+panel-switcher-recording LD relaunched --camera,--favorites,3 recent_five in_background_tab camera.html switcher
+panel-switcher-recording-shown LD relaunched --camera,--favorites,3 recent_five in_new_tab camera.html switcher
+panel-switcher-recording-split LD relaunched --camera,--favorites,3 recent_five with_split recording camera.html switcher
 [popovers]
 popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3

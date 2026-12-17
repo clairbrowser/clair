@@ -28168,7 +28168,7 @@
       }
     },
     "This tab is using your camera or microphone" : {
-      "comment" : "Tooltip of the pulsing red dot on a tab in the sidebar while its page uses the camera or the microphone, and what VoiceOver reads for it."
+      "comment" : "Tooltip of the pulsing red dot on a tab in the sidebar while its page uses the camera or the microphone, and what VoiceOver reads for it there and, after the tab's title, on the tab's card in the switcher that Ctrl+Tab shows."
     },
     "Title" : {
       "comment" : "Placeholder of the field that names a split view in the sidebar, while it's empty, as in Arc."

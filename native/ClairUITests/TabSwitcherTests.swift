@@ -247,6 +247,8 @@ final class StubSwitcherHost: TabSwitcherHost {
     defer: true)
   var switcherMayAct = true
   var recentTabIDs: [TabID] = [1, 2, 3, 4]
+  /// The tabs whose pages use the camera or the microphone.
+  var recording: Set<TabID> = []
   private(set) var shown: [TabID] = []
   private(set) var previewRequests: [TabID] = []
   /// When set, previews wait here instead of arriving at once.
@@ -258,7 +260,11 @@ final class StubSwitcherHost: TabSwitcherHost {
   }
 
   func switcherCards(for entries: [TabID]) -> [SwitcherCard] {
-    entries.map { SwitcherCard(id: $0, paneIDs: [$0], title: "Tab \($0)", favicons: [nil], label: "Tab \($0)") }
+    entries.map {
+      SwitcherCard(
+        id: $0, paneIDs: [$0], title: "Tab \($0)", favicons: [nil], label: "Tab \($0)",
+        isRecording: recording.contains($0))
+    }
   }
 
   func requestSwitcherPreview(of tabID: TabID, size: NSSize, completion: @escaping (NSImage?) -> Void) {
@@ -371,6 +377,39 @@ struct TabSwitcherKeyTests {
     #expect(!switcher.click(at: CGPoint(x: middle.x, y: 5)))
   }
 
+  /// tab-switcher, "Clicking the dot": the card under it is chosen, also
+  /// where the dot reaches past the preview.
+  @Test func clickingACardsDotShowsItsTab() throws {
+    host.recording = [3]
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, .control))
+    let card = switcher.panel.content.cardViews[2]
+    let dot = card.recordingDot
+    #expect(!dot.isHidden)
+    let edge = dot.convert(NSPoint(x: 2, y: dot.bounds.midY), to: nil)
+    #expect(!card.preview.bounds.contains(card.preview.convert(edge, from: nil)))
+    #expect(switcher.click(at: edge))
+    #expect(host.shown == [3])
+    #expect(!switcher.state.isOpen)
+  }
+
+  /// tab-switcher, "Recording stops while the panel shows": a card keeps what
+  /// it had as the switcher opened, and the next opening reads it again.
+  @Test func theDotIsSetAsTheSwitcherOpens() {
+    host.recording = [2]
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, .control))
+    #expect(switcher.panelModel.cards.map(\.isRecording) == [false, true, false, false])
+    host.recording = []
+    switcher.handle(key(48, .control))
+    #expect(switcher.panelModel.cards.map(\.isRecording) == [false, true, false, false])
+    switcher.handle(key(53, .control))
+    switcher.handle(flags([]))
+    switcher.handle(key(48, .control))
+    #expect(switcher.panelModel.cards.map(\.isRecording) == [false, false, false, false])
+    switcher.cancel()
+  }
+
   /// A key held down before the switcher opened keeps its release: the
   /// switcher swallows its repeats, but its key-up goes on to the page.
   @Test func aKeyPressedBeforeKeepsItsRelease() {
@@ -458,6 +497,37 @@ struct SwitcherCardTests {
     #expect(card?.favicons.count == 2)
     #expect(card?.label == "News, Docs")
   }
+
+  /// tab-switcher, "Recording dot on a card": the camera, the microphone or
+  /// both; not screen capture or location alone.
+  @Test func theCameraOrTheMicrophoneRecords() {
+    let cases: [(TabIndicators, Bool)] = [
+      ([], false), (.camera, true), (.microphone, true), ([.camera, .microphone], true), (.screenCapture, false),
+      (.location, false), ([.screenCapture, .microphone], true),
+    ]
+    for (indicators, expected) in cases {
+      let tab = FakeTab(id: 1, title: "Meeting", indicators: indicators)
+      #expect(SwitcherCard.make(1, in: [1: tab])?.isRecording == expected, "\(indicators.rawValue)")
+    }
+  }
+
+  /// A Peek's capture isn't its parent's, as on the tab's row.
+  @Test func aRecordingPeekDoesntCount() {
+    let mail = FakeTab(id: 1, title: "Mail", peekID: 2)
+    let peek = FakeTab(id: 2, title: "Peek", indicators: .camera, peekParentID: 1)
+    #expect(SwitcherCard.make(1, in: [1: mail, 2: peek])?.isRecording == false)
+  }
+
+  /// "Recording dot on a split's card": whichever pane records, or both.
+  @Test func aSplitRecordsWhenEitherPageDoes() {
+    for (leading, trailing) in [(false, false), (true, false), (false, true), (true, true)] {
+      let news = FakeTab(
+        id: 1, title: "News", indicators: leading ? .microphone : [], splitPartnerID: 2, isLeadingPane: true)
+      let docs = FakeTab(id: 2, title: "Docs", indicators: trailing ? .camera : [], splitPartnerID: 1)
+      let card = SwitcherCard.make(1, in: [1: news, 2: docs])
+      #expect(card?.isRecording == (leading || trailing), "\(leading) \(trailing)")
+    }
+  }
 }
 
 // MARK: The panel's content (adopt-idiomatic-appkit-window D6)
@@ -474,9 +544,12 @@ struct TabSwitcherContentTests {
 
   private var content: TabSwitcherContentView { panel.content }
 
-  private func card(_ id: TabID, _ title: String, panes: [TabID]? = nil) -> SwitcherCard {
+  private func card(
+    _ id: TabID, _ title: String, panes: [TabID]? = nil, isRecording: Bool = false
+  ) -> SwitcherCard {
     let panes = panes ?? [id]
-    return SwitcherCard(id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title)
+    return SwitcherCard(
+      id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title, isRecording: isRecording)
   }
 
   /// Shows `cards` with `selection`, as the switcher does, with the panel
@@ -570,6 +643,79 @@ struct TabSwitcherContentTests {
     let content = TabSwitcherContentView(model: model)
     let size = content.panelSize()
     expectSoundLayout(of: content, sizes: [size])
+    model.cards = model.cards.map { card($0.id, $0.title, panes: $0.paneIDs, isRecording: true) }
+    expectSoundLayout(of: content, sizes: [size])
+  }
+
+  // MARK: The recording dot (add-switcher-recording-dot D4, D6)
+
+  /// tab-switcher, "Recording dot on a card": its centre is 4 pt in from the
+  /// preview's leading and top edges, over the preview and its border, on a
+  /// split's card too; the other cards show none.
+  @Test func theDotIsOnThePreviewsCorner() throws {
+    let content = show(
+      [card(1, "One"), card(2, "Two", isRecording: true), card(3, "", panes: [3, 4], isRecording: true)], selection: 1)
+    #expect(content.cardViews.map { $0.recordingDot.isHidden } == [true, false, false])
+    for view in content.cardViews.dropFirst() {
+      let dot = view.recordingDot
+      #expect(dot.style == .card)
+      #expect(nearly(dot.frame.width, 20, in: view) && nearly(dot.frame.height, 20, in: view))
+      #expect(nearly(dot.frame.midX - view.preview.frame.minX, 4, in: view), "\(dot.frame)")
+      #expect(nearly(dot.frame.midY - view.preview.frame.minY, 4, in: view), "\(dot.frame)")
+      #expect(view.bounds.contains(dot.frame))
+      #expect(view.subviews.last === dot)
+    }
+  }
+
+  /// The preview, the favicon, the title, the card and the panel keep their
+  /// places with the dot.
+  @Test func theDotMovesNothing() {
+    func frames(isRecording: Bool) -> [NSRect] {
+      let cards = [
+        card(1, "One", isRecording: isRecording), card(2, "", panes: [2, 3], isRecording: isRecording),
+      ]
+      let content = show(cards, selection: 0)
+      return [panel.frame] + content.cardViews.flatMap { view in
+        [view.frame, view.preview.frame, view.convert(view.title.bounds, from: view.title)]
+          + view.icons.map { view.convert($0.bounds, from: $0) }
+      }
+    }
+    let without = frames(isRecording: false)
+    #expect(frames(isRecording: true) == without)
+    #expect(without.count == 10)
+  }
+
+  /// The dot follows the cards with nothing telling it, on a card view that's
+  /// kept, and stays where it is as the preview arrives.
+  @Test func theDotFollowsTheModel() {
+    let content = show([card(1, "One"), card(2, "Two")], selection: 1)
+    let view = content.cardViews[1]
+    #expect(view.recordingDot.isHidden)
+    model.cards = [card(1, "One"), card(2, "Two", isRecording: true)]
+    content.layoutSubtreeIfNeeded()
+    #expect(content.cardViews[1] === view)
+    #expect(!view.recordingDot.isHidden && content.cardViews[0].recordingDot.isHidden)
+    let place = view.recordingDot.frame
+    model.previews[2] = NSImage(size: NSSize(width: 157.5, height: 105))
+    content.layoutSubtreeIfNeeded()
+    #expect(!view.recordingDot.isHidden && view.recordingDot.frame == place)
+    model.cards = [card(1, "One"), card(2, "Two")]
+    content.layoutSubtreeIfNeeded()
+    #expect(content.cardViews[1] === view && view.recordingDot.isHidden)
+  }
+
+  /// "VoiceOver reads a card's recording dot": as the card's value, after its
+  /// title, and not as an element of its own.
+  @Test func voiceOverReadsTheDotAsTheCardsValue() {
+    let content = show([card(1, "Docs"), card(2, "Meeting", isRecording: true)], selection: 1)
+    #expect(content.cardViews.map { $0.accessibilityLabel() } == ["Docs", "Meeting"])
+    #expect(content.cardViews[0].accessibilityValue() == nil)
+    #expect(
+      content.cardViews[1].accessibilityValue() as? String == "This tab is using your camera or microphone")
+    #expect(content.cardViews[1].accessibilityChildren()?.isEmpty == true)
+    model.cards = [card(1, "Docs"), card(2, "Meeting")]
+    content.layoutSubtreeIfNeeded()
+    #expect(content.cardViews[1].accessibilityValue() == nil)
   }
 
   /// The cards follow the model with nothing telling them, in the next

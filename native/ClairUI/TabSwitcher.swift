@@ -398,6 +398,11 @@ final class TabSwitcherContentView: ElementView {
 /// favicons and title, highlighted while selected. VoiceOver reads it as one
 /// button, selected or not, whose favicons aren't elements of their own.
 ///
+/// While its page records, the recording dot lies over the preview's
+/// top-leading corner, past its edges but inside the card, so nothing moves
+/// for it (add-switcher-recording-dot D4); it's a sibling of the preview,
+/// which would clip it, and VoiceOver reads it as the card's value (D6).
+///
 /// The preview at the top, 12 pt in, and under it the favicons and the title
 /// in a row, centred in the room below the preview and cut short to it, the
 /// title first; the card is as big as that (adopt-idiomatic-appkit-window
@@ -420,6 +425,7 @@ final class TabSwitcherCardView: ElementView {
   private(set) var icons: [PageIconView] = []
   let title = NSTextField.label(
     font: TabSwitcherCardView.titleFont, color: .secondaryLabelColor, isElement: false, takesClicks: false)
+  let recordingDot = RecordingDotView(style: .card)
   private(set) var isSelected = false
 
   init() {
@@ -436,7 +442,8 @@ final class TabSwitcherCardView: ElementView {
     label.addArrangedSubview(title)
     label.hugsItsViewsAcross()
     label.holds(title)
-    for view in [preview, border, label] as [NSView] { addSubview(constrained: view) }
+    recordingDot.isHidden = true
+    for view in [preview, border, label, recordingDot] as [NSView] { addSubview(constrained: view) }
     let inset = SwitcherLayout.highlightInset
     let room = SwitcherLayout.labelHeight
     NSLayoutConstraint.activate([
@@ -453,6 +460,9 @@ final class TabSwitcherCardView: ElementView {
       label.leadingAnchor.constraint(greaterThanOrEqualTo: preview.leadingAnchor),
       label.centerYAnchor.constraint(equalTo: preview.bottomAnchor, constant: room / 2),
       bottomAnchor.constraint(equalTo: preview.bottomAnchor, constant: room + inset),
+      recordingDot.centerXAnchor.constraint(
+        equalTo: preview.leadingAnchor, constant: SwitcherLayout.recordingDotInset),
+      recordingDot.centerYAnchor.constraint(equalTo: preview.topAnchor, constant: SwitcherLayout.recordingDotInset),
     ])
     updateColors()
   }
@@ -461,7 +471,9 @@ final class TabSwitcherCardView: ElementView {
   /// whose preview hasn't come.
   func show(_ card: SwitcherCard, previews: [NSImage?], isSelected: Bool) {
     setAccessibilityLabel(card.label)
+    setAccessibilityValue(card.isRecording ? RecordingDotView.label : nil)
     setAccessibilitySelected(isSelected)
+    if recordingDot.isHidden == card.isRecording { recordingDot.isHidden = !card.isRecording }
     if isSelected != self.isSelected {
       self.isSelected = isSelected
       updateColors()
@@ -522,10 +534,12 @@ final class TabSwitcherCardView: ElementView {
   }
 
   /// What the card draws, for VoiceOver and the runtime tests: the preview,
-  /// the favicons and the title's text, and the highlight while selected.
+  /// the recording dot, the favicons and the title's text, and the highlight
+  /// while selected.
   override func accessibilityFrame() -> NSRect {
     guard let window else { return .zero }
     var drawn = preview.frame
+    if !recordingDot.isHidden { drawn = drawn.union(recordingDot.frame) }
     for icon in icons { drawn = drawn.union(convert(icon.frame, from: label)) }
     if !title.isHidden {
       drawn = drawn.union(convert(title.alignmentRect(forFrame: title.frame), from: label))

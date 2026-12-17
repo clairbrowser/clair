@@ -9,7 +9,8 @@ import Testing
 @testable import ClairUI
 
 /// The recording dot (add-tab-recording-indicator D1 to D3): what shows it,
-/// what it is, and its pulse.
+/// what it is, and its pulse; and its larger style on the tab switcher's
+/// cards (add-switcher-recording-dot D1, D2).
 @MainActor
 struct RecordingDotTests {
   /// The camera or the microphone shows it, alone or with any other bit;
@@ -113,10 +114,101 @@ struct RecordingDotTests {
     window.close()
   }
 
+  // MARK: The switcher's card's (add-switcher-recording-dot D1, D2)
+
+  /// A 20 pt white disc holding a 14 pt red core, in the same colours and
+  /// with the same label, and no clicks of its own.
+  @Test func theCardsIsLarger() throws {
+    let dot = RecordingDotView(style: .card)
+    #expect(dot.intrinsicContentSize == NSSize(width: 20, height: 20))
+    let window = host(dot)
+    defer { window.close() }
+    let disc = try #require(dot.layer)
+    #expect(disc.cornerRadius == 10)
+    #expect(try srgb(disc.backgroundColor) == [255, 255, 255])
+    #expect(dot.core.frame == CGRect(x: 3, y: 3, width: 14, height: 14))
+    #expect(dot.core.cornerRadius == 7)
+    #expect(try srgb(dot.core.backgroundColor) == [255, 27, 26])
+    #expect(dot.accessibilityLabel() == "This tab is using your camera or microphone")
+    #expect(dot.hitTest(NSPoint(x: 10, y: 10)) == nil)
+  }
+
+  /// The card's disc casts a faint shadow downward, and its core a fainter,
+  /// tighter one, each of its own circle and inside no mask; the sidebar's
+  /// cast none.
+  @Test func onlyTheCardsCastsShadows() throws {
+    let card = RecordingDotView(style: .card), tab = RecordingDotView()
+    let windows = [host(card), host(tab)]
+    defer { windows.forEach { $0.close() } }
+    let disc = try #require(card.layer)
+    #expect(disc.shadowOpacity == 0.2 && disc.shadowRadius == 2)
+    #expect(card.core.shadowOpacity == 0.12 && card.core.shadowRadius == 1)
+    for layer in [disc, card.core] {
+      #expect(layer.shadowOffset == CGSize(width: 0, height: 1))
+      #expect(layer.shadowPath?.boundingBox == layer.bounds)
+      #expect(!layer.masksToBounds)
+    }
+    for layer in [try #require(tab.layer), tab.core] {
+      #expect(layer.shadowOpacity == 0 && layer.shadowPath == nil)
+    }
+    // Its ring's edge is as it was before the card's.
+    #expect(tab.clipsToBounds)
+  }
+
+  /// The sidebar's follows the pointer for its tooltip; the card's has none,
+  /// and tracks nothing.
+  @Test func theCardsHasNoTooltip() {
+    let card = RecordingDotView(style: .card), tab = RecordingDotView()
+    let windows = [host(card), host(tab)]
+    defer { windows.forEach { $0.close() } }
+    for dot in [card, tab] {
+      dot.updateTrackingAreas()
+      dot.isHidden = true
+      dot.isHidden = false
+    }
+    #expect(card.trackingAreas.isEmpty)
+    #expect(!tab.trackingAreas.isEmpty)
+  }
+
+  /// A tab's two dots, which can show at once, pulse in step, and only their
+  /// cores do.
+  @Test func bothPulseInStep() throws {
+    let (first, tab) = shown(reducesMotion: false, at: 100.2)
+    let (second, card) = shown(.card, reducesMotion: false, at: 103.9)
+    defer {
+      first.close()
+      second.close()
+    }
+    let pulses = try [tab, card].map { dot in
+      try #require(dot.core.animation(forKey: RecordingDotView.pulseKey) as? CABasicAnimation)
+    }
+    #expect(pulses[1].keyPath == "opacity" && pulses[1].autoreverses && pulses[1].repeatCount == .infinity)
+    #expect(pulses[0].duration == pulses[1].duration)
+    #expect(pulses[0].fromValue as? Float == pulses[1].fromValue as? Float)
+    #expect(pulses[0].toValue as? Float == pulses[1].toValue as? Float)
+    #expect(controlPoints(pulses[0].timingFunction) == controlPoints(pulses[1].timingFunction))
+    let starts = zip([tab, card], pulses).map { $0.core.convertTime($1.beginTime, to: nil) }
+    let beats = (starts[1] - starts[0]) / RecordingDotView.period
+    #expect(abs(beats - beats.rounded()) < 1e-6, "\(starts)")
+    #expect(card.layer?.animationKeys() == nil)
+  }
+
+  /// Neither pulses under Reduce Motion: the core stays whole.
+  @Test func neitherPulsesUnderReduceMotion() {
+    for style in [RecordingDotView.Style.tab, .card] {
+      let (window, dot) = shown(style, reducesMotion: true, at: 10)
+      defer { window.close() }
+      #expect(dot.core.animation(forKey: RecordingDotView.pulseKey) == nil)
+      #expect(dot.core.opacity == 1)
+    }
+  }
+
   // MARK: Helpers
 
-  private func shown(reducesMotion: Bool, at time: CFTimeInterval) -> (NSWindow, RecordingDotView) {
-    let dot = RecordingDotView()
+  private func shown(
+    _ style: RecordingDotView.Style = .tab, reducesMotion: Bool, at time: CFTimeInterval
+  ) -> (NSWindow, RecordingDotView) {
+    let dot = RecordingDotView(style: style)
     dot.reducesMotion = { reducesMotion }
     dot.now = { time }
     return (host(dot), dot)
@@ -128,8 +220,11 @@ struct RecordingDotTests {
     window.isReleasedWhenClosed = false
     let content = NSView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
     window.contentView = content
-    dot.frame = NSRect(x: 6, y: 6, width: 8, height: 8)
+    let size = dot.intrinsicContentSize
+    dot.frame = NSRect(
+      x: (20 - size.width) / 2, y: (20 - size.height) / 2, width: size.width, height: size.height)
     content.addSubview(dot)
+    dot.layoutSubtreeIfNeeded()
     return window
   }
 
