@@ -127,6 +127,16 @@ final class FakeHost: NSObject, ClairHost {
     quitCount += 1
   }
 
+  /// How many times ClairUI asked for a data reset (add-data-reset design D2).
+  private(set) var dataResetCount = 0
+  /// Runs as ClairUI asks for one, to see what it did before.
+  var onDataReset: (() -> Void)?
+
+  func deleteAllDataAndQuit() {
+    dataResetCount += 1
+    onDataReset?()
+  }
+
   /// How many times ClairUI finished onboarding (add-onboarding design D2).
   private(set) var finishOnboardingCount = 0
 

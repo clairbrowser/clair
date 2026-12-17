@@ -1,0 +1,84 @@
+# Clair's data reset hook (add-data-reset design D1, D2): Settings > Advanced
+# > Delete All Data & Reset quits Clair and deletes its data once nothing uses
+# it any more. The logic lives in
+# engine/overlay/chrome/browser/clair/clair_data_reset.mm; this patch only adds
+# the calls and compiles it. Without a confirmed reset, both calls do nothing.
+#
+# - chrome_browser_main.cc: PostDestroyThreads deletes the data right after
+#   ShutdownPostThreadsStop, the last I/O in //chrome/browser.
+# - browser_shutdown.cc: SetTryingToQuit(false), which every way of calling a
+#   quit off ends in, drops the request, so a later quit deletes nothing.
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4678,6 +4678,8 @@
+     sources = [
+       "clair/clair_bookmark_bar_drain.h",
+       "clair/clair_bookmark_bar_drain.mm",
++      "clair/clair_data_reset.h",
++      "clair/clair_data_reset.mm",
+       "clair/clair_importer.h",
+       "clair/clair_importer.mm",
+       "clair/clair_link_rule_store.h",
+@@ -4735,11 +4737,18 @@
+     public_deps = [ ":core" ]
+ 
+     # The import (add-browser-import design D8, D13) writes through
+-    # Chromium's importer and reads sessions and databases.
++    # Chromium's importer and reads sessions and databases. The data reset
++    # (add-data-reset design D3 to D5) uses the downgrade's helpers, the web
++    # apps' shortcuts and the keychain.
+     deps = [
++      "//chrome/browser/downgrade",
+       "//chrome/browser/importer",
++      "//chrome/browser/web_applications",
+       "//components/history/core/browser",
++      "//components/os_crypt/common:keychain_password_mac",
++      "//components/os_crypt/common:switches",
+       "//components/sessions",
++      "//crypto",
+       "//sql",
+     ]
+ 
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/browser_process_impl.h"
+ #include "chrome/browser/chrome_browser_main_extra_parts.h"
++#include "chrome/browser/clair/clair_data_reset.h"  // nogncheck
+ #include "chrome/browser/component_updater/registration.h"
+ #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+ #include "chrome/browser/enterprise/chrome_browser_main_extra_parts_enterprise.h"
+@@ -2360,6 +2361,10 @@
+ 
+   browser_shutdown::ShutdownPostThreadsStop(restart_mode);
+ 
++  // Clair: a reset the user confirmed deletes the data, now that nothing
++  // writes to it any more (add-data-reset design D1).
++  clair::DeleteDataIfRequested();
++
+ #if !BUILDFLAG(IS_CHROMEOS)
+   master_prefs_.reset();
+ #endif
+--- a/chrome/browser/lifetime/browser_shutdown.cc
++++ b/chrome/browser/lifetime/browser_shutdown.cc
+@@ -28,6 +28,7 @@
+ #include "build/config/compiler/compiler_buildflags.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/buildflags.h"
++#include "chrome/browser/clair/clair_data_reset.h"  // nogncheck
+ #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_manager.h"
+@@ -528,6 +529,10 @@
+     return;
+   }
+ 
++  // Clair: the quit was called off, so a later one mustn't delete the data
++  // (add-data-reset design D2).
++  clair::DropDataReset();
++
+   // Reset the restart-related preferences. They get set unconditionally through
+   // calls such as chrome::AttemptRestart(), and need to be reset if the restart
+   // attempt is cancelled.

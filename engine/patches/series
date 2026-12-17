@@ -61,3 +61,4 @@ clair/onboarding.patch
 clair/single-notification-entry.patch
 clair/page-close-next-tab.patch
 clair/last-window-reopen.patch
+clair/data-reset.patch

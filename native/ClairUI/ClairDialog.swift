@@ -17,12 +17,17 @@ struct ClairDialogButton {
     /// Return, filled with red, for one that destroys something; answers
     /// `.accepted`.
     case destructive
+    /// Filled with red, for an action too costly to choose by accident
+    /// (add-data-reset D7): it's no default button, so it shows no key and
+    /// Return doesn't choose it. Only a click does, or Space once Tab has
+    /// moved the focus to it. Answers `.accepted`.
+    case destructiveClickOnly
   }
 
   var title: String
   var role: Role
   var isEnabled = true
-  /// Filled with red: a `.destructive` default button, or a cancelling one
+  /// Filled with red: a button of either destructive role, or a cancelling one
   /// that discards something, such as "Discard Changes" (add-link-rules D6).
   /// A destructive cancelling button keeps Esc and answers `.cancelled`.
   var isDestructive: Bool
@@ -37,18 +42,23 @@ struct ClairDialogButton {
     self.title = title
     self.role = role
     self.isEnabled = isEnabled
-    self.isDestructive = isDestructive || role == .destructive
+    self.isDestructive = isDestructive || role == .destructive || role == .destructiveClickOnly
     self.action = action
   }
 
-  var isDefault: Bool { role != .cancel }
+  /// Whether Return chooses it.
+  var isDefault: Bool { role == .default || role == .destructive }
+
+  /// Whether it answers `.accepted`; the others cancel.
+  var isAccepting: Bool { role != .cancel }
 
   /// Esc for the cancelling button and Return for the default one, unless
-  /// it's disabled (D2).
+  /// it's disabled (D2). None for one that needs a click.
   var shortcut: KeyboardShortcut? {
     switch role {
     case .cancel: .cancelAction
     case .default, .destructive: isEnabled ? .defaultAction : nil
+    case .destructiveClickOnly: nil
     }
   }
 
@@ -57,19 +67,29 @@ struct ClairDialogButton {
     isLeading ? nil : shortcut
   }
 
-  /// The key shown in the button's capsule, as Arc's buttons do.
-  var keyLabel: String {
-    role == .cancel
-      ? String(
+  /// The key shown in the button's capsule, as Arc's buttons do; nil for a
+  /// button no key chooses.
+  var keyLabel: String? {
+    switch role {
+    case .cancel:
+      String(
         localized: "ESC", bundle: #bundle,
         comment: """
           Dialogs: the Esc key's name, in a key cap on the button that Esc chooses. Write it as keyboards label it.
           """)
-      : "↩"
+    case .default, .destructive: "↩"
+    case .destructiveClickOnly: nil
+    }
   }
 
   /// For the runtime suite.
-  var identifier: String { role == .cancel ? "clair.dialogCancel" : "clair.dialogDefault" }
+  var identifier: String {
+    switch role {
+    case .cancel: "clair.dialogCancel"
+    case .default, .destructive: "clair.dialogDefault"
+    case .destructiveClickOnly: "clair.dialogDestructive"
+    }
+  }
 }
 
 /// What a dialog's card shows. A dialog can swap it for another and come
@@ -107,8 +127,8 @@ struct ClairDialogPage {
 /// Where a page's buttons sit in its row.
 struct ClairDialogRow {
   enum Kind: Equatable {
-    /// A button with its key: Esc for the cancelling one, Return for the
-    /// default one.
+    /// A button with its key, if its role has one: Esc for the cancelling
+    /// one, Return for the default one.
     case keyed
     /// The page's leading button: no key, styled as Cancel.
     case leading
@@ -123,18 +143,18 @@ struct ClairDialogRow {
 
   /// At the bottom leading corner.
   var leading: [Item]
-  /// At the bottom trailing corner, the default button last.
+  /// At the bottom trailing corner, the accepting button last.
   var trailing: [Item]
 
   init(_ page: ClairDialogPage) {
-    let cancelling = page.buttons.filter { !$0.isDefault }.map { Item(button: $0, kind: .keyed) }
-    let defaults = page.buttons.filter(\.isDefault).map { Item(button: $0, kind: .keyed) }
+    let cancelling = page.buttons.filter { !$0.isAccepting }.map { Item(button: $0, kind: .keyed) }
+    let accepting = page.buttons.filter(\.isAccepting).map { Item(button: $0, kind: .keyed) }
     if page.isStepped {
       leading = cancelling
-      trailing = (page.backButton.map { [Item(button: $0, kind: .back)] } ?? []) + defaults
+      trailing = (page.backButton.map { [Item(button: $0, kind: .back)] } ?? []) + accepting
     } else {
       leading = page.leadingButton.map { [Item(button: $0, kind: .leading)] } ?? []
-      trailing = cancelling + defaults
+      trailing = cancelling + accepting
     }
   }
 }
@@ -143,7 +163,7 @@ struct ClairDialogRow {
 enum ClairDialogAnswer: Equatable {
   /// The cancelling button, Esc, or the window closing.
   case cancelled
-  /// The default button, or Return.
+  /// The default button, Return, or a destructive button that needs a click.
   case accepted
 }
 
@@ -210,7 +230,7 @@ final class ClairDialog {
     if let action = button.action {
       action(self)
     } else {
-      answer(button.isDefault ? .accepted : .cancelled)
+      answer(button.isAccepting ? .accepted : .cancelled)
     }
   }
 }
@@ -371,8 +391,10 @@ final class ClairDialogWindow: NSWindow {
   /// button, which would hold it until the default button took it. SwiftUI
   /// adds each control's key view only as the sheet orders in, so the
   /// default button's is found when AppKit asks, ahead of the stored value.
+  /// With a destructive button that needs a click, the focus starts on Cancel
+  /// instead (add-data-reset D7).
   override var initialFirstResponder: NSView? {
-    get { contentView.flatMap { Self.defaultKeyView(in: $0, page: dialog.page) } ?? super.initialFirstResponder }
+    get { contentView.flatMap { Self.firstKeyView(in: $0, page: dialog.page) } ?? super.initialFirstResponder }
     set { super.initialFirstResponder = newValue }
   }
 
@@ -392,6 +414,22 @@ final class ClairDialogWindow: NSWindow {
     }
   }
 
+  /// The key view in `card` that takes the focus first: the default button's,
+  /// or Cancel's beside a destructive button that needs a click.
+  static func firstKeyView(in card: NSView, page: ClairDialogPage) -> NSView? {
+    defaultKeyView(in: card, page: page) ?? cancelKeyView(in: card, page: page)
+  }
+
+  /// Cancel's key view in `card`, when `page` has no field and an enabled
+  /// destructive button that needs a click: the one before that button's,
+  /// which is the card's last.
+  static func cancelKeyView(in card: NSView, page: ClairDialogPage) -> NSView? {
+    guard page.buttons.contains(where: { $0.role == .destructiveClickOnly && $0.isEnabled }),
+      page.buttons.contains(where: { $0.role == .cancel }), firstField(in: card) == nil
+    else { return nil }
+    return keyViews(in: card).dropLast().last
+  }
+
   /// The default button's key view in `card`, when `page` has no field and
   /// its default button is enabled: the last key view, since SwiftUI puts
   /// the controls in the key view loop in reading order and the default
@@ -405,14 +443,19 @@ final class ClairDialogWindow: NSWindow {
 
   /// The last control in `card`'s key view loop.
   static func lastKeyView(in card: NSView) -> NSView? {
-    var last: NSView?
+    keyViews(in: card).last
+  }
+
+  /// The controls in `card`'s key view loop, in order.
+  private static func keyViews(in card: NSView) -> [NSView] {
+    var views: [NSView] = []
     var seen: Set<ObjectIdentifier> = [ObjectIdentifier(card)]
     var view = card.nextValidKeyView
     while let current = view, current.isDescendant(of: card), seen.insert(ObjectIdentifier(current)).inserted {
-      last = current
+      views.append(current)
       view = current.nextValidKeyView
     }
-    return last
+    return views
   }
 
   private static func firstField(in view: NSView) -> NSTextField? {
@@ -601,7 +644,7 @@ private struct CardStack: Layout {
   }
 }
 
-/// A row button with its key after its title, as in Arc.
+/// A row button with its key, if it has one, after its title, as in Arc.
 struct ClairDialogButtonView: View {
   let button: ClairDialogButton
   /// The page's leading button or a stepped dialog's Back: no key, no
@@ -616,8 +659,8 @@ struct ClairDialogButtonView: View {
         Text(button.title)
           .lineLimit(1)
           .fixedSize()
-        if !isLeading {
-          DialogKeyCap(role: button.role, isFilled: button.isDestructive, label: button.keyLabel)
+        if !isLeading, let keyLabel = button.keyLabel {
+          DialogKeyCap(role: button.role, isFilled: button.isDestructive, label: keyLabel)
             .accessibilityHidden(true)
         }
       }
@@ -711,7 +754,7 @@ private struct ClairDialogButtonStyle: ButtonStyle {
       switch role {
       case .cancel: isDark ? Color(white: 0.16).mix(with: .accentColor, by: 0.25) : Color.white
       case .default: Color.accentColor
-      case .destructive: Color(nsColor: .systemRed)
+      case .destructive, .destructiveClickOnly: Color(nsColor: .systemRed)
       }
     }
 
@@ -724,7 +767,7 @@ private struct ClairDialogButtonStyle: ButtonStyle {
       switch role {
       case .cancel: isDark ? Color.clear : Color.black.opacity(0.1)
       case .default: Color.accentColor.mix(with: .black, by: 0.3)
-      case .destructive: Color(nsColor: .systemRed).mix(with: .black, by: 0.3)
+      case .destructive, .destructiveClickOnly: Color(nsColor: .systemRed).mix(with: .black, by: 0.3)
       }
     }
   }

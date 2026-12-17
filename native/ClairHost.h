@@ -447,6 +447,25 @@ NS_SWIFT_NAME(ClairHost)
 // Chromium still asks about downloads in progress.
 - (void)quitWithoutWarning;
 
+// --- Resetting Clair (add-data-reset design D1 to D6) ---
+
+// Deletes everything Clair keeps for the user and quits, for a reset the user
+// has confirmed. Nothing asks again: downloads in progress are cancelled, and
+// neither warnsBeforeQuitting's dialog nor a page's "Leave site?" shows. Clair
+// doesn't reopen, and its next launch is a first run.
+//
+// The quit starts after this returns. ClairUI closes its own windows first,
+// which Chromium doesn't know about. The data is deleted at the end of the
+// quit, once nothing uses it: the data folder with every profile, the caches,
+// the web apps installed from that folder, Clair's preferences and its
+// keychain item. The last two stay when Clair runs with a data folder other
+// than its default one, which shares them.
+//
+// The request is dropped, and a later quit deletes nothing, when the quit is
+// called off or Clair ends before it's done. It does nothing while Clair is
+// already quitting.
+- (void)deleteAllDataAndQuit;
+
 // --- Importing from another browser (add-browser-import design D3, D8) ---
 
 // Writes an import plan: `plan` is the UTF-8 JSON of ClairUI's `ImportPlan`,

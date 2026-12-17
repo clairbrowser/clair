@@ -348,6 +348,15 @@ struct AdvancedSettingsView: View {
   let warnBeforeQuitting: WarnBeforeQuitting
   /// Opens chrome://settings in a browser tab (design D6).
   let openMoreSettings: () -> Void
+  /// Asks before deleting everything Clair keeps (add-data-reset design D7).
+  let showDataReset: () -> Void
+
+  static let resetLabel = String(
+    localized: "Delete everything and start over", bundle: #bundle,
+    comment: "Settings › Advanced: the label of the row whose button deletes all of Clair's data, after asking.")
+  static let resetButton = String(
+    localized: "Delete All Data & Reset…", bundle: #bundle,
+    comment: "Settings › Advanced: the button that deletes all of Clair's data and quits, after asking.")
 
   @AppStorage(WindowDragPreference.key) private var dragFromPageTop = true
   @AppStorage(RestoreWindowsPreference.key) private var restoreWindows = false
@@ -388,6 +397,14 @@ struct AdvancedSettingsView: View {
         }
         .labeledContentStyle(CenteredButtonRowStyle())
       }
+      // Last, in a card of its own (settings-window spec).
+      Section {
+        LabeledContent(Self.resetLabel) {
+          Button(Self.resetButton, action: showDataReset)
+            .accessibilityIdentifier("clair.deleteAllDataButton")
+        }
+        .labeledContentStyle(CenteredButtonRowStyle())
+      }
     }
     .formStyle(.grouped)
     .scrollDisabled(true)
@@ -418,7 +435,7 @@ final class SettingsWindowController: NSObject {
   private let defaultBrowser = DefaultBrowser()
   let profiles: ProfilesPageState
   private let warnBeforeQuitting: WarnBeforeQuitting
-  /// The window's dialogs: the profile dialogs and Link Rules.
+  /// The window's dialogs: the profile dialogs, Link Rules and the data reset.
   private(set) var dialogs: ClairDialogPresenter?
 
   /// The one Settings window, once it has been opened. Closing only hides it.
@@ -483,6 +500,19 @@ final class SettingsWindowController: NSObject {
     return LinkRulesDialog.show(on: dialogs, host: host, spaces: profiles.spaces).0
   }
 
+  /// "Delete All Data & Reset…": asks in a dialog on the Settings window, and
+  /// resets Clair once confirmed. Ignored while it's already open. The window
+  /// closes first: Chromium closes only its own as it quits (add-data-reset
+  /// design D2).
+  @discardableResult
+  func showDataReset() -> ClairDialog? {
+    guard let dialogs else { return nil }
+    return DataResetDialog.show(on: dialogs) { [weak self] in
+      self?.window?.close()
+      self?.host.deleteAllDataAndQuit()
+    }
+  }
+
   private func page(_ page: SettingsPage) -> NSViewController {
     let view: AnyView =
       switch page {
@@ -491,7 +521,10 @@ final class SettingsWindowController: NSObject {
       case .links: AnyView(LinksSettingsView { [weak self] in self?.showLinkRules() })
       case .advanced:
         AnyView(
-          AdvancedSettingsView(warnBeforeQuitting: warnBeforeQuitting) { [weak self] in self?.openMoreSettings() })
+          AdvancedSettingsView(
+            warnBeforeQuitting: warnBeforeQuitting,
+            openMoreSettings: { [weak self] in self?.openMoreSettings() },
+            showDataReset: { [weak self] in self?.showDataReset() }))
       }
     let controller = NSHostingController(rootView: view.defaultAppStorage(defaults))
     controller.sizingOptions = .preferredContentSize
