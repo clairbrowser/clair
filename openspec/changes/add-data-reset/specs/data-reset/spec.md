@@ -45,7 +45,7 @@ Lets the user delete everything Clair keeps for them and start over: the confirm
 - **THEN** Clair quits and the reset goes ahead
 
 ### Requirement: What the reset deletes
-The reset SHALL delete Clair's data folder with every profile in it, its caches, its settings, its "Clair Safe Storage" keychain item, and the web apps installed from it in `~/Applications/Clair Apps.localized`. The data folder goes whole, including what other apps put there, such as native messaging hosts.
+The reset SHALL delete Clair's data folder with every profile in it, its caches, its settings, its "Clair Safe Storage" keychain item, and the web apps installed from it in `~/Applications/Clair Apps.localized`. The data folder goes whole, including what other apps put there, such as native messaging hosts. An empty data folder MAY be left in its place.
 
 #### Scenario: Two profiles
 - **WHEN** Clair has two profiles with history, pinned tabs and extensions, and the user resets it

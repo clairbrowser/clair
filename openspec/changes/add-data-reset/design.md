@@ -63,7 +63,7 @@ A request left armed would turn a later Cmd+Q into a wipe, so it's disarmed on e
 
 ### D3. Rename first, then delete in another process
 
-The wipe renames `Clair` to `Clair.CHROME_DELETE` in the same folder, and the cache folder the same way, with a unique name if one exists (`downgrade::GetTempDirNameForDelete`, `MoveWithoutFallback`). A rename is one quick step whatever the size, and from then on a launch finds no data folder. The wipe reads `DIR_USER_DATA` once, before the rename: looking the path up can create the folder again.
+The wipe renames `Clair` to `Clair.CHROME_DELETE` in the same folder, and the cache folder the same way, with a unique name if one exists (`downgrade::GetTempDirNameForDelete`, `MoveWithoutFallback`). A rename is one quick step whatever the size, and from then on a launch finds no data folder, or an empty one (F11). The wipe reads `DIR_USER_DATA` once, before the rename: looking the path up can create the folder again.
 
 It then starts `/bin/rm -rf --` on the renamed folders with `base::LaunchProcess`, which outlives Clair, so the data goes without another launch and the watchdog has nothing to cut off. The launch:
 
@@ -153,6 +153,10 @@ Read in Chromium's source with Clair's patches applied, and in Clair's repositor
 - **F9. Hosted test builds.** `quality.yml` packages with no `--identity`, so `package.sh` signs ad hoc. `AppTests.testUsesClairsDataDirectoryAndKeychainItem` already runs there with the real keychain, and passes in the merge queue without a prompt. The harness deletes the item with `/usr/bin/security` between tests, though it ignores the result. So creating the item is proven, and deleting it from Clair itself is expected to work; task 4.2 is its first proof. A prompt there couldn't be answered, but wouldn't hang the run: the watchdog ends Clair and the test fails on the item still being there.
 
 - **F10. D2's quit, with and without windows.** `OnShutdownStarting(kSilentExit)` is the call `ExitIgnoreUnloadHandlers()` makes, and `BrowserCloseManager` then closes every window without running `beforeunload`. The first type set in a run stays, so an earlier one would win, but the only other one the Mac's interface sets, `kWindowClose`, comes from the last window closing in a quit that is already under way. With no window open, `CloseAllBrowsers()` goes straight to `ShutdownIfNoBrowsers()`. Both ways end in `OnAppExiting()`, where `AppController` lets go of what keeps Clair running, so the main loop ends and the normal teardown runs, `PostDestroyThreads` included. `IsTryingToQuit()` stays true throughout, so step 5 doesn't disarm the request.
+
+**Found by the runtime test**
+
+- **F11. An empty data folder comes back.** As the browser exits, `CodeSignCloneManager` starts a helper that outlives it (`--type=code-sign-clone-cleanup`) to delete the app's temporary clone. At its start it runs `InitializeUserDataDir()` (`chrome_main_delegate.cc`), which creates the data folder when it's missing, after the wipe has moved it. The helper writes nothing there, so the folder stays empty. With no `First Run` file, the next launch is still a first run and shows onboarding, so this is accepted rather than patched: the helper looks the folder up in several more places, and each would need the patch. The runtime test fails on anything inside the folder.
 
 ## Risks / Trade-offs
 
