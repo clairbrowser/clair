@@ -1,0 +1,3 @@
+kind: Fixed
+body: The import's summary counts each extension once, rather than once for each profile it was installed in.
+time: 2026-12-17T13:39:01.340212-05:00

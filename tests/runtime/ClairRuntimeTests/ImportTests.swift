@@ -458,7 +458,9 @@ final class ImportTests: NativeWindowTestCase {
 
   /// A Web Store extension, turned on and pinned in the source, starts ticked
   /// on the extensions step and installs without a prompt, turned on and
-  /// pinned (task 5.3).
+  /// pinned (task 5.3). It's in both of Chrome's profiles, so it installs in
+  /// both, and the summary counts it once (browser-import "Counting
+  /// extensions").
   func testAStoreExtensionInstallsWithoutAPrompt() async throws {
     // Dark Reader, with the manifest an installed copy keeps: its store
     // public key, and the permissions of its 4.9 releases, with a few more so
@@ -466,20 +468,19 @@ final class ImportTests: NativeWindowTestCase {
     let darkReader = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
     let key =
       "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqBY2tfTtJYiVMirbII2r3WofqCDaxS2zwPddSsgxUWKRm/MW/ymL2ZaP24MmwnegGIoxHkBVyi4cps4/q76c98ViyijoQvdJjAv3ZtUOwbWlYnZ5pU6gPCeZrScHxoTJdxxJJ30DZpMc6qsc3yJVQJlABG2FQFPrhPEGFLP9sCq/M7pY1xH++KsG+jYLB6cU3ItvZ4zntUXRwG2ZBx+XZelsd6FdkVXbDXj/47TNk2Qq8PAqyiK45GgQ+KJjuISAo89ip1xI4tONLCjSHPinD3nz6HiMikQzwn4L8SsB4Wy7rBhMhPRGIWbwHed+L+W3LXhB05Lhwk0YxuOb7QNWRQIDAQAB"
+    let settings: [String: Any] = [
+      "location": 1, "from_webstore": true, "disable_reasons": [Int](),
+      "manifest": [
+        "key": key, "name": "Dark Reader", "version": "4.9.135", "manifest_version": 3,
+        "background": ["service_worker": "background/index.js"],
+        "permissions": ["alarms", "contextMenus", "fontSettings", "scripting", "storage", "tabs"],
+        "host_permissions": ["<all_urls>"],
+        "optional_permissions": ["contextMenus"],
+        "content_scripts": [["matches": ["<all_urls>"], "js": ["inject/index.js"], "all_frames": true]],
+      ],
+    ]
     try home.addChrome(
-      extensions: [
-        darkReader: [
-          "location": 1, "from_webstore": true, "disable_reasons": [Int](),
-          "manifest": [
-            "key": key, "name": "Dark Reader", "version": "4.9.135", "manifest_version": 3,
-            "background": ["service_worker": "background/index.js"],
-            "permissions": ["alarms", "contextMenus", "fontSettings", "scripting", "storage", "tabs"],
-            "host_permissions": ["<all_urls>"],
-            "optional_permissions": ["contextMenus"],
-            "content_scripts": [["matches": ["<all_urls>"], "js": ["inject/index.js"], "all_frames": true]],
-          ],
-        ]
-      ], pinnedExtensions: [darkReader])
+      extensions: [darkReader: settings], pinnedExtensions: [darkReader], person2Extensions: [darkReader: settings])
     let browser = try await start()
     try browser.openImportDialog()
     try await browser.chooseImportSource("chrome", named: "Chrome")
@@ -488,24 +489,30 @@ final class ImportTests: NativeWindowTestCase {
     try require(browser.importElement(box).waitForExistence(timeout: 10), "There's no \(box)")
     XCTAssertEqual((browser.importElement(box).value as? NSNumber)?.boolValue, true, "Dark Reader starts unticked")
     let counts = try await browser.runImport(seconds: 300)
-    XCTAssertTrue(counts.contains("1 extension"), "Summary: \(counts)")
+    XCTAssertTrue(counts.split(separator: "\n").contains("1 extension"), "Summary: \(counts)")
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")
     try await browser.finishImport()
 
     let toolbar = browser.element("clair.extensionAction.\(darkReader)")
     let pinned = toolbar.waitForExistence(timeout: 15)
     try await browser.quit()
-    let person = try XCTUnwrap(try browser.profileNames().first { $0.value == "Person 1" }?.key)
+    let profiles = try browser.profileNames()
+    let person = try XCTUnwrap(profiles.first { $0.value == "Person 1" }?.key, "Profiles: \(profiles)")
+    let person2 = try XCTUnwrap(profiles.first { $0.value == "Person 2" }?.key, "Profiles: \(profiles)")
     let preferences = browser.dataDirectory.appending(path: "\(person)/Preferences")
     let json = try JSONSerialization.jsonObject(with: Data(contentsOf: preferences)) as? [String: Any]
     let extensions = json?["extensions"] as? [String: Any]
     XCTAssertTrue(
       pinned || (extensions?["pinned_extensions"] as? [String] ?? []).contains(darkReader),
       "Dark Reader isn't pinned")
-    let secure = try JSONSerialization.jsonObject(
-      with: Data(contentsOf: browser.dataDirectory.appending(path: "\(person)/Secure Preferences"))) as? [String: Any]
-    let settings = ((secure?["extensions"] as? [String: Any])?["settings"] as? [String: Any])?[darkReader] as? [String: Any]
-    XCTAssertNotNil(settings, "Dark Reader isn't installed")
-    XCTAssertEqual((settings?["disable_reasons"] as? [Int]) ?? [], [], "Dark Reader isn't turned on")
+    for directory in [person, person2] {
+      let secure = try JSONSerialization.jsonObject(
+        with: Data(contentsOf: browser.dataDirectory.appending(path: "\(directory)/Secure Preferences")))
+        as? [String: Any]
+      let installed =
+        ((secure?["extensions"] as? [String: Any])?["settings"] as? [String: Any])?[darkReader] as? [String: Any]
+      XCTAssertNotNil(installed, "Dark Reader isn't installed in \(directory)")
+      XCTAssertEqual((installed?["disable_reasons"] as? [Int]) ?? [], [], "Dark Reader isn't turned on in \(directory)")
+    }
   }
 }

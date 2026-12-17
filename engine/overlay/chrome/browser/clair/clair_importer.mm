@@ -1799,7 +1799,11 @@ class ClairImport {
   void ExtensionInstalled(const std::string& id) {
     const PlanExtension& extension =
         plan_.profiles[index_].extensions[extension_next_];
-    ++summary_.imported.extensions;
+    // Counted once, however many profiles it goes into: the user ticked it
+    // once.
+    if (installed_extensions_.insert(id).second) {
+      ++summary_.imported.extensions;
+    }
     if (!extension.enabled) {
       extensions::ExtensionRegistrar::Get(profile_.get())->DisableExtension(
           id, {extensions::disable_reason::DISABLE_USER_ACTION});
@@ -1945,6 +1949,8 @@ class ClairImport {
   history::VisitSource visit_source_ = history::SOURCE_OS_MIGRATION_IMPORTED;
   base::CancelableTaskTracker tracker_;
   size_t extension_next_ = 0;
+  // The extensions installed so far, in any profile, for the summary.
+  std::set<std::string> installed_extensions_;
   std::unique_ptr<content::WebContents> installer_contents_;
   base::WeakPtrFactory<ClairImport> weak_factory_{this};
 };
