@@ -70,11 +70,9 @@ It then starts `/bin/rm -rf --` on the renamed folders with `base::LaunchProcess
 - maps standard output and standard error to `/dev/null` through `fds_to_remap`. `LaunchProcess` already opens standard input from there, but passes the other two on, and an `rm` holding them would keep a test harness or a script reading Clair's output waiting;
 - sets `new_process_group`, so a signal to Clair's group doesn't stop it.
 
-**What's left over.** If `rm` doesn't finish, the next launch does it. `DeleteMovedUserDataSoon` covers the data folder's leftovers, beside it and inside it. It covers the caches' only when the disk cache preference is set, which it isn't, so `StartNativeLayer` posts a task of the same kind (`clair::FinishInterruptedReset`) for the caches of the data folder in use, in the folder that holds them and inside it. It deletes only the names a reset gives: for `Clair`, `Clair.CHROME_DELETE` and `Clair (N).CHROME_DELETE`, and not `Clair Test.CHROME_DELETE`, which is another folder's.
+**What's left over.** If `rm` doesn't finish, the next launch does it. `DeleteMovedUserDataSoon` covers the data folder's leftovers, beside it and inside it. It covers the caches' only when the disk cache preference is set, which it isn't, so `StartNativeLayer` posts a task of the same kind (`clair::FinishInterruptedReset`) for `Clair*.CHROME_DELETE` in `~/Library/Caches` and inside `~/Library/Caches/Clair`. That task is posted only when the data folder is the default one (D6): a test copy has no business in the user's caches.
 
 **When Clair is stopped between the rename and the end of the wipe**, as by the watchdog, the preferences, web apps or keychain item may be left. The wipe writes an empty file beside the data folder, `Clair.RESET_PENDING`, once the folder has moved, and deletes it at the end. A launch that finds it deletes them before `ClairUI` starts and reads its preferences. It deletes the file first, so it never runs twice and reaches what the user has made since, and it does nothing when the data folder has a `First Run` file: that folder has been in use, as one put back from a backup, and needs its key.
-
-**When another Clair has taken the data folder.** Chromium lets go of its single-instance lock before the wipe runs, so an executable started directly could take the folder in between. The wipe takes the lock itself, as a launch does, by making `SingletonLock` in the folder. If that fails, the folder is in use again, and the wipe logs it and deletes nothing.
 
 **When the folder can't be renamed**, or is a symbolic link, or the default path is one that leads to it, where a rename would move only the link and leave the next launch a folder it can't create, its contents move to `Clair.CHROME_DELETE` inside it (`downgrade::MoveContents`), which the sweep also covers. The call excludes names ending in `.CHROME_DELETE` and nothing else, so `First Run` moves too. The exclusion can't be empty here: `MoveContents` would move its target into itself, over and over (F5). If this fails too, the wipe logs it and stops there, so data that stays can still be decrypted.
 
@@ -110,7 +108,7 @@ The wipe instead reads the bundle's `CrAppModeUserDataDir`. Despite its name, th
 
 Preferences and the keychain item belong to the bundle, not to the data folder. The wipe skips D4 unless `chrome::DIR_USER_DATA` is the folder `chrome::GetDefaultUserDataDirectory` gives. Without this, resetting a copy started by `scripts/run-local.sh` or `tests/probe/launch-clair.sh` would take the author's own settings and logins.
 
-The two are compared after both go through `base::MakeAbsoluteFilePath`, before the rename, while the folder exists. Chromium resolves a folder given with `--user-data-dir` and not the default one, so as plain strings the same folder could differ when the home folder or the Library is reached through a link. If either can't be resolved, the folder counts as another one, which keeps the shared things. The launch's sweep (D3) needs no such check: each folder deletes only what was moved from its own cache.
+The two are compared after both go through `base::MakeAbsoluteFilePath`, before the rename, while the folder exists. Chromium resolves a folder given with `--user-data-dir` and not the default one, so as plain strings the same folder could differ when the home folder or the Library is reached through a link. If either can't be resolved, the folder counts as another one, which keeps the shared things. What the launch finishes (D3) uses the same check.
 
 The cache folder comes from `chrome::GetUserCacheDirectory`, which is the data folder itself when that is outside Application Support, and is then not renamed twice.
 
@@ -177,9 +175,10 @@ Read in Chromium's source with Clair's patches applied, and in Clair's repositor
 - [`rm` is still running when the user launches Clair] → It works on renamed folders only, which a launch never uses.
 - [`shutdown_watchdog` or the downgrade helpers change in a Chromium update] → The overlay stops compiling or the runtime test fails, in the engine update's own pull request.
 
+- [A reset of another data folder is best effort] → Only a launch by hand with `--user-data-dir` makes one. If its reset is interrupted, its moved caches and web apps may stay, and the dialog still says that Clair's settings are deleted.
 - [Another data folder used with the real keychain loses its key when the default one is reset] → Accepted. The item belongs to the bundle (D6), the spec has the reset delete it, and only a launch by hand with `--user-data-dir` and without `--use-mock-keychain` makes such a folder.
 - [Clair crashes between the rename and the end of its process] → The data is gone, as the user asked: the browser had shut down by then, which is the point the reset waits for (D1).
-- [A Clair started directly between the rename and the end of the wipe keeps a new data folder, but may lose preferences or the key it just read] → Accepted. It takes starting the executable by hand in well under a second, since macOS doesn't open a second copy while the first is quitting.
+- [A Clair started directly while another one resets may lose what it has written] → Accepted. Chromium lets go of its single-instance lock before the wipe runs. But it takes starting the executable by hand within a second or two, since macOS doesn't open a second copy while the first is quitting.
 
 ## Migration Plan
 

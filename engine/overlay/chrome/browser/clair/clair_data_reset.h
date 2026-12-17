@@ -21,10 +21,11 @@ void DropDataReset();
 // BrowserProcess, Local State or thread pool any more, and it may block.
 void DeleteDataIfRequested();
 
-// At launch, before ClairUI starts: finishes what a reset of this data folder
-// was stopped in (D3). Deletes the preferences, web apps and keychain item it
-// hadn't reached, and, in the background once start-up is over, the caches it
-// moved aside. DowngradeManager does the same for the data folder.
+// At launch, before ClairUI starts, with the default data folder only (D6):
+// finishes what a reset of it was stopped in (D3). Deletes the preferences,
+// web apps and keychain item it hadn't reached, and, in the background once
+// start-up is over, the caches it moved aside. DowngradeManager does the same
+// for the data folder.
 void FinishInterruptedReset();
 
 }  // namespace clair

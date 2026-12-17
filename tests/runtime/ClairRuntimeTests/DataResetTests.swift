@@ -299,15 +299,13 @@ final class DataResetTests: NativeWindowTestCase {
   }
 
   /// What an interrupted reset left is deleted by the next launch, once, and
-  /// not what only looks like it or a data folder in use (design D3).
+  /// nothing of a data folder in use (design D3).
   func testALaunchDeletesWhatAResetLeft() async throws {
     for folder in [support, caches] {
       for name in ["Clair.CHROME_DELETE", "Clair (1).CHROME_DELETE"] {
         try write("left", to: folder.appending(path: "\(name)/Default/left.txt"))
       }
     }
-    let another = caches.appending(path: "Clair Test.CHROME_DELETE/kept.txt")
-    try write("kept", to: another)
     // Stopped once the data folder had moved, before the rest.
     let marker = support.appending(path: "Clair.RESET_PENDING")
     try write("", to: marker)
@@ -330,12 +328,10 @@ final class DataResetTests: NativeWindowTestCase {
     let tab = try await browser.open(page)
     defer { tab.close() }
     let deleted = await Harness.wait(for: 240) {
-      try (self.leftovers(in: self.support) + self.leftovers(in: self.caches))
-        .allSatisfy { $0.lastPathComponent == "Clair Test.CHROME_DELETE" }
+      try self.leftovers(in: self.support).isEmpty && self.leftovers(in: self.caches).isEmpty
     }
     let left = try leftovers(in: support) + leftovers(in: caches)
     XCTAssertTrue(deleted, "The launch left \(left.map(\.path))")
-    XCTAssertTrue(exists(another), "The launch deleted another folder's cache")
     XCTAssertTrue(exists(dataFolder.appending(path: "Default")), "The launch deleted the data folder itself")
 
     // With a data folder that's been in use, a marker deletes nothing.

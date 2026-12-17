@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <initializer_list>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,10 +29,7 @@
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
-#include "base/process/process_handle.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_number_conversions.h"
-#include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -60,7 +56,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "crypto/apple/keychain_v2.h"
 #include "crypto/apple/scoped_keychain_user_interaction_allowed.h"
-#include "net/base/network_interfaces.h"
 
 namespace clair {
 
@@ -187,19 +182,8 @@ bool IsSafeToDelete(const base::FilePath& path) {
   });
 }
 
-// Takes the lock Clair let go of as it shut down (ProcessSingleton::Cleanup),
-// as a launch does. False when a Clair launched since then holds it: the folder
-// is in use again.
-bool LockDataFolder(const base::FilePath& path) {
-  return base::CreateSymbolicLink(
-      base::FilePath(base::StrCat(
-          {net::GetHostName(), "-",
-           base::NumberToString(base::GetCurrentProcId())})),
-      path.Append(chrome::kSingletonLockFilename));
-}
-
-// Beside the data folder at `path` while a reset has moved it but not yet
-// deleted everything else.
+// Beside the default data folder at `path` while a reset has moved it but not
+// yet deleted everything else.
 base::FilePath PendingMarker(const base::FilePath& path) {
   return path.DirName().Append(
       base::StrCat({path.BaseName().value(), ".RESET_PENDING"}));
@@ -255,34 +239,14 @@ void DeleteInAnotherProcess(const std::vector<base::FilePath>& folders) {
   }
 }
 
-// Whether `moved` is a name GetTempDirNameForDelete gives a folder named
-// `name`: "Clair.CHROME_DELETE" or "Clair (2).CHROME_DELETE", and not "Clair
-// Test.CHROME_DELETE", which is another folder's.
-bool IsMovedName(std::string_view moved, std::string_view name) {
-  const std::optional<std::string_view> rest =
-      base::RemovePrefix(moved, name);
-  const std::optional<std::string_view> number =
-      rest ? base::RemoveSuffix(*rest, downgrade::kDowngradeDeleteSuffix)
-           : std::nullopt;
-  if (!number) {
-    return false;
-  }
-  return number->empty() ||
-         (number->size() > 3 && number->starts_with(" (") &&
-          number->ends_with(")") &&
-          std::ranges::all_of(number->substr(2, number->size() - 3),
-                              base::IsAsciiDigit<char>));
-}
-
 // Deletes the folders in `dir` a reset renamed from `name`.
 void DeleteMovedFolders(const base::FilePath& dir, const base::FilePath& name) {
-  base::FileEnumerator folders(dir, /*recursive=*/false,
-                               base::FileEnumerator::DIRECTORIES);
+  base::FileEnumerator folders(
+      dir, /*recursive=*/false, base::FileEnumerator::DIRECTORIES,
+      base::StrCat({name.value(), "*", downgrade::kDowngradeDeleteSuffix}));
   for (base::FilePath folder = folders.Next(); !folder.empty();
        folder = folders.Next()) {
-    if (IsMovedName(folder.BaseName().value(), name.value())) {
-      base::DeletePathRecursively(folder);
-    }
+    base::DeletePathRecursively(folder);
   }
 }
 
@@ -470,10 +434,6 @@ void DeleteDataIfRequested() {
   const DataFolder data = DataFolderAt(path);
   base::FilePath cache;
   chrome::GetUserCacheDirectory(data.path, &cache);
-  if (!LockDataFolder(data.path)) {
-    LOG(ERROR) << "Clair: another Clair uses the data folder; keeping it";
-    return;
-  }
 
   // What matters most goes first: the shutdown watchdog may end Clair at any
   // step (D1).
@@ -481,12 +441,13 @@ void DeleteDataIfRequested() {
   if (moved_data.empty()) {
     // Data that stays has to stay readable.
     LOG(ERROR) << "Clair: couldn't move the data folder; keeping the rest";
-    base::DeleteFile(data.path.Append(chrome::kSingletonLockFilename));
     return;
   }
   // From here, the next launch finishes the reset if this one is stopped.
   const base::FilePath marker = PendingMarker(data.path);
-  base::WriteFile(marker, "");
+  if (data.is_default) {
+    base::WriteFile(marker, "");
+  }
   std::vector<base::FilePath> moved = {moved_data};
   // It's the data folder itself when that's outside Application Support.
   if (cache != data.path && base::DirectoryExists(cache) &&
@@ -500,12 +461,15 @@ void DeleteDataIfRequested() {
   }
   DeleteInAnotherProcess(moved);
   DeleteTheRest(data);
-  base::DeleteFile(marker);
+  if (data.is_default) {
+    base::DeleteFile(marker);
+  }
 }
 
 void FinishInterruptedReset() {
   base::FilePath path;
-  if (!base::PathService::Get(chrome::DIR_USER_DATA, &path)) {
+  if (!base::PathService::Get(chrome::DIR_USER_DATA, &path) ||
+      !IsDefaultDataFolder(path)) {
     return;
   }
   // The marker goes first, so this never runs twice and reaches what the user
