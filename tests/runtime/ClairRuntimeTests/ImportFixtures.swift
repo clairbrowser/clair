@@ -89,12 +89,22 @@ struct ImportHome {
 
   /// Chrome's "Person 1": a window with the pinned tab, A and B, Docs and
   /// Mail split at 60%, D and E in the group "Trip"; another window with C.
-  /// `extensions` are its Web Store extensions' settings.
-  func addChrome(extensions: [String: Any] = [:], pinnedExtensions: [String] = []) throws {
+  /// `extensions` are its Web Store extensions' settings. With
+  /// `person2Extensions`, Chrome also has "Person 2", which holds only those.
+  func addChrome(
+    extensions: [String: Any] = [:], pinnedExtensions: [String] = [], person2Extensions: [String: Any]? = nil
+  ) throws {
     let chrome = support.appending(path: "Google/Chrome")
     let profile = chrome.appending(path: "Default")
     try FileManager.default.createDirectory(at: profile.appending(path: "Sessions"), withIntermediateDirectories: true)
-    try write(["profile": ["info_cache": ["Default": ["name": "Person 1"]]]], to: chrome.appending(path: "Local State"))
+    var cache: [String: Any] = ["Default": ["name": "Person 1"]]
+    if let person2Extensions {
+      let person2 = chrome.appending(path: "Profile 1")
+      try FileManager.default.createDirectory(at: person2, withIntermediateDirectories: true)
+      try write(["extensions": ["settings": person2Extensions]], to: person2.appending(path: "Secure Preferences"))
+      cache["Profile 1"] = ["name": "Person 2"]
+    }
+    try write(["profile": ["info_cache": cache]], to: chrome.appending(path: "Local State"))
     try write(
       [
         "roots": [

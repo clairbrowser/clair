@@ -214,6 +214,13 @@ Import SHALL show the import's progress in the dialog, with no buttons, until ev
 - **WHEN** a source's link rules can't be read
 - **THEN** everything else is imported, and the summary counts no link rules
 
+### Requirement: Counting extensions
+The summary SHALL count each extension once, however many Clair profiles it was installed in, as the extensions step lists it once.
+
+#### Scenario: An extension in several profiles
+- **WHEN** Arc's "Work" and "Home" both have uBlock Origin Lite, "Home" also has Dark Reader, and both extensions are ticked
+- **THEN** uBlock Origin Lite is installed in both Clair profiles, and the summary counts 2 extensions
+
 ### Requirement: A failed import
 When nothing came over because the import, or each of its profiles, couldn't run, the summary SHALL be titled "Import Failed" and say "Clair couldn't import your data from <browser>. Try again." in place of the counts, with the same Done button.
 
