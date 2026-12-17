@@ -20,14 +20,14 @@
        "clair/clair_importer.h",
        "clair/clair_importer.mm",
        "clair/clair_link_rule_store.h",
-@@ -4735,11 +4737,18 @@
+@@ -4735,11 +4737,19 @@
      public_deps = [ ":core" ]
  
      # The import (add-browser-import design D8, D13) writes through
 -    # Chromium's importer and reads sessions and databases.
 +    # Chromium's importer and reads sessions and databases. The data reset
-+    # (add-data-reset design D3 to D5) uses the downgrade's helpers, the web
-+    # apps' shortcuts and the keychain.
++    # (add-data-reset design D3 to D6) uses the downgrade's helpers, the web
++    # apps' shortcuts, the keychain and the process singleton's lock.
      deps = [
 +      "//chrome/browser/downgrade",
        "//chrome/browser/importer",
@@ -37,6 +37,7 @@
 +      "//components/os_crypt/common:switches",
        "//components/sessions",
 +      "//crypto",
++      "//net",
        "//sql",
      ]
  

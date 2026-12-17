@@ -863,8 +863,8 @@ void StartNativeLayer() {
 
   // add-browser-import D10: private folders a crashed import left.
   RemoveLeftoverImportFolders();
-  // add-data-reset D3: caches a reset left to delete.
-  DeleteLeftoverCachesSoon();
+  // add-data-reset D3: before ClairUI reads its preferences.
+  FinishInterruptedReset();
 
   g_host = [[ClairChromiumHost alloc] init];
   g_entry_point = (Class<ClairUIEntryPoint>)principal;

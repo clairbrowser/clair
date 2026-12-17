@@ -9,6 +9,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,7 +30,10 @@
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/process/process_handle.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -44,6 +49,7 @@
 #include "chrome/browser/web_applications/os_integration/mac/apps_folder_support.h"
 #include "chrome/browser/web_applications/os_integration/mac/bundle_info_plist.h"
 #include "chrome/browser/web_applications/os_integration/mac/web_app_auto_login_util.h"
+#include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_paths_internal.h"
 #import "chrome/common/mac/app_mode_common.h"
@@ -54,6 +60,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "crypto/apple/keychain_v2.h"
 #include "crypto/apple/scoped_keychain_user_interaction_allowed.h"
+#include "net/base/network_interfaces.h"
 
 namespace clair {
 
@@ -157,18 +164,45 @@ DataFolder DataFolderAt(const base::FilePath& path) {
   return folder;
 }
 
-// Never the root, the home folder or a folder that holds it.
+// Whether nothing but Clair's own data is expected in `path`: it's neither the
+// root, the home folder, nor the folders there that every app shares, nor does
+// it hold one of them. --user-data-dir takes any of these.
 bool IsSafeToDelete(const base::FilePath& path) {
-  if (!path.IsAbsolute() || path.DirName() == path) {
+  const base::FilePath resolved = base::MakeAbsoluteFilePath(path);
+  if (resolved.empty() || resolved.DirName() == resolved) {
     return false;
   }
-  const base::FilePath home =
-      base::apple::NSStringToFilePath(NSHomeDirectory());
-  const base::FilePath resolved = base::MakeAbsoluteFilePath(path);
-  const base::FilePath resolved_home = base::MakeAbsoluteFilePath(home);
-  return !resolved.empty() && !resolved_home.empty() && path != home &&
-         !path.IsParent(home) && resolved != resolved_home &&
-         !resolved.IsParent(resolved_home);
+  std::vector<base::FilePath> shared = {
+      base::apple::NSStringToFilePath(NSHomeDirectory())};
+  for (const int key : std::initializer_list<int>{base::DIR_APP_DATA,
+                                                  base::DIR_CACHE}) {
+    if (!base::PathService::Get(key, &shared.emplace_back())) {
+      return false;
+    }
+  }
+  return std::ranges::none_of(shared, [&](const base::FilePath& folder) {
+    const base::FilePath resolved_folder = base::MakeAbsoluteFilePath(folder);
+    return path == folder || path.IsParent(folder) ||
+           resolved == resolved_folder || resolved.IsParent(resolved_folder);
+  });
+}
+
+// Takes the lock Clair let go of as it shut down (ProcessSingleton::Cleanup),
+// as a launch does. False when a Clair launched since then holds it: the folder
+// is in use again.
+bool LockDataFolder(const base::FilePath& path) {
+  return base::CreateSymbolicLink(
+      base::FilePath(base::StrCat(
+          {net::GetHostName(), "-",
+           base::NumberToString(base::GetCurrentProcId())})),
+      path.Append(chrome::kSingletonLockFilename));
+}
+
+// Beside the data folder at `path` while a reset has moved it but not yet
+// deleted everything else.
+base::FilePath PendingMarker(const base::FilePath& path) {
+  return path.DirName().Append(
+      base::StrCat({path.BaseName().value(), ".RESET_PENDING"}));
 }
 
 // Moves `dir` out of the way, to a name a launch sweeps, in one quick step
@@ -221,14 +255,34 @@ void DeleteInAnotherProcess(const std::vector<base::FilePath>& folders) {
   }
 }
 
+// Whether `moved` is a name GetTempDirNameForDelete gives a folder named
+// `name`: "Clair.CHROME_DELETE" or "Clair (2).CHROME_DELETE", and not "Clair
+// Test.CHROME_DELETE", which is another folder's.
+bool IsMovedName(std::string_view moved, std::string_view name) {
+  const std::optional<std::string_view> rest =
+      base::RemovePrefix(moved, name);
+  const std::optional<std::string_view> number =
+      rest ? base::RemoveSuffix(*rest, downgrade::kDowngradeDeleteSuffix)
+           : std::nullopt;
+  if (!number) {
+    return false;
+  }
+  return number->empty() ||
+         (number->size() > 3 && number->starts_with(" (") &&
+          number->ends_with(")") &&
+          std::ranges::all_of(number->substr(2, number->size() - 3),
+                              base::IsAsciiDigit<char>));
+}
+
 // Deletes the folders in `dir` a reset renamed from `name`.
 void DeleteMovedFolders(const base::FilePath& dir, const base::FilePath& name) {
-  base::FileEnumerator folders(
-      dir, /*recursive=*/false, base::FileEnumerator::DIRECTORIES,
-      base::StrCat({name.value(), "*", downgrade::kDowngradeDeleteSuffix}));
+  base::FileEnumerator folders(dir, /*recursive=*/false,
+                               base::FileEnumerator::DIRECTORIES);
   for (base::FilePath folder = folders.Next(); !folder.empty();
        folder = folders.Next()) {
-    base::DeletePathRecursively(folder);
+    if (IsMovedName(folder.BaseName().value(), name.value())) {
+      base::DeletePathRecursively(folder);
+    }
   }
 }
 
@@ -376,6 +430,17 @@ void DeleteKeychainItem() {
   }
 }
 
+// What a reset of `data` deletes besides its folders, in D1's order.
+void DeleteTheRest(const DataFolder& data) {
+  if (data.is_default) {
+    DeletePreferences();
+  }
+  DeleteWebApps(data.names);
+  if (data.is_default) {
+    DeleteKeychainItem();
+  }
+}
+
 }  // namespace
 
 void DeleteAllDataAndQuit() {
@@ -405,6 +470,10 @@ void DeleteDataIfRequested() {
   const DataFolder data = DataFolderAt(path);
   base::FilePath cache;
   chrome::GetUserCacheDirectory(data.path, &cache);
+  if (!LockDataFolder(data.path)) {
+    LOG(ERROR) << "Clair: another Clair uses the data folder; keeping it";
+    return;
+  }
 
   // What matters most goes first: the shutdown watchdog may end Clair at any
   // step (D1).
@@ -412,8 +481,12 @@ void DeleteDataIfRequested() {
   if (moved_data.empty()) {
     // Data that stays has to stay readable.
     LOG(ERROR) << "Clair: couldn't move the data folder; keeping the rest";
+    base::DeleteFile(data.path.Append(chrome::kSingletonLockFilename));
     return;
   }
+  // From here, the next launch finishes the reset if this one is stopped.
+  const base::FilePath marker = PendingMarker(data.path);
+  base::WriteFile(marker, "");
   std::vector<base::FilePath> moved = {moved_data};
   // It's the data folder itself when that's outside Application Support.
   if (cache != data.path && base::DirectoryExists(cache) &&
@@ -426,22 +499,24 @@ void DeleteDataIfRequested() {
     }
   }
   DeleteInAnotherProcess(moved);
-
-  if (data.is_default) {
-    DeletePreferences();
-  }
-  DeleteWebApps(data.names);
-  if (data.is_default) {
-    DeleteKeychainItem();
-  }
+  DeleteTheRest(data);
+  base::DeleteFile(marker);
 }
 
-void DeleteLeftoverCachesSoon() {
+void FinishInterruptedReset() {
   base::FilePath path;
-  if (!base::PathService::Get(chrome::DIR_USER_DATA, &path) ||
-      !IsDefaultDataFolder(path)) {
+  if (!base::PathService::Get(chrome::DIR_USER_DATA, &path)) {
     return;
   }
+  // The marker goes first, so this never runs twice and reaches what the user
+  // has made since. A data folder that's been in use, such as one put back
+  // from a backup, isn't what the reset left, and keeps everything.
+  const base::FilePath marker = PendingMarker(path);
+  if (base::PathExists(marker) && base::DeleteFile(marker) &&
+      !base::PathExists(path.Append(chrome::kFirstRunSentinel))) {
+    DeleteTheRest(DataFolderAt(path));
+  }
+
   base::FilePath cache;
   chrome::GetUserCacheDirectory(path, &cache);
   if (cache == path) {

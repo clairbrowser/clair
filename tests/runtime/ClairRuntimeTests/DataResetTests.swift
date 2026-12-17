@@ -82,6 +82,7 @@ final class DataResetTests: NativeWindowTestCase {
     for folder in try leftovers(in: support) + leftovers(in: caches) {
       try FileManager.default.removeItem(at: folder)
     }
+    try? FileManager.default.removeItem(at: support.appending(path: "Clair.RESET_PENDING"))
   }
 
   private func write(_ text: String, to file: URL) throws {
@@ -236,6 +237,7 @@ final class DataResetTests: NativeWindowTestCase {
     XCTAssertTrue(deleted, "The moved data wasn't deleted")
     XCTAssertEqual(contents(of: dataFolder), [], "Something wrote to the data folder after Clair quit")
     XCTAssertNil(try browser.runningProcessID(), "Clair reopened after the reset")
+    XCTAssertFalse(exists(support.appending(path: "Clair.RESET_PENDING")), "The reset left its marker")
 
     // With search suggestions as they come, or the harness would write a
     // preferences file into the new data folder first.
@@ -296,23 +298,53 @@ final class DataResetTests: NativeWindowTestCase {
     XCTAssertTrue(exists(neighboursApp), "The web app of a folder named alike was deleted")
   }
 
-  /// What an interrupted reset left is deleted by the next launch (design D3).
+  /// What an interrupted reset left is deleted by the next launch, once, and
+  /// not what only looks like it or a data folder in use (design D3).
   func testALaunchDeletesWhatAResetLeft() async throws {
     for folder in [support, caches] {
       for name in ["Clair.CHROME_DELETE", "Clair (1).CHROME_DELETE"] {
         try write("left", to: folder.appending(path: "\(name)/Default/left.txt"))
       }
     }
+    let another = caches.appending(path: "Clair Test.CHROME_DELETE/kept.txt")
+    try write("kept", to: another)
+    // Stopped once the data folder had moved, before the rest.
+    let marker = support.appending(path: "Clair.RESET_PENDING")
+    try write("", to: marker)
+    try Harness.setShowsToolbar(false)
+    let app = try addWebApp("Clair Reset Test Default", madeIn: dataFolder.path)
+    let added = try Harness.run(
+      "/usr/bin/security",
+      ["add-generic-password", "-s", "Clair Safe Storage", "-a", "Clair", "-j", "left by a reset", "-w", "test"])
+    try require(added.status == 0, "Couldn't add a keychain item: \(added.output)")
+
     let browser = try await startBrowser(defaultDataDirectory: true)
+    XCTAssertFalse(exists(marker), "The launch kept the marker")
+    XCTAssertNil(try preference("ClairShowsToolbar"), "The launch kept the preferences")
+    XCTAssertFalse(exists(app), "The launch kept the web app")
+    // This launch may have made an item of its own by now.
+    let item = try Harness.run("/usr/bin/security", ["find-generic-password", "-s", "Clair Safe Storage"])
+    XCTAssertFalse(item.output.contains("left by a reset"), "The launch kept the keychain item")
     // Chromium sweeps once start-up is over: when a visible page has loaded,
     // or after 3 minutes at most (F4).
     let tab = try await browser.open(page)
     defer { tab.close() }
     let deleted = await Harness.wait(for: 240) {
-      try self.leftovers(in: self.support).isEmpty && self.leftovers(in: self.caches).isEmpty
+      try (self.leftovers(in: self.support) + self.leftovers(in: self.caches))
+        .allSatisfy { $0.lastPathComponent == "Clair Test.CHROME_DELETE" }
     }
     let left = try leftovers(in: support) + leftovers(in: caches)
     XCTAssertTrue(deleted, "The launch left \(left.map(\.path))")
+    XCTAssertTrue(exists(another), "The launch deleted another folder's cache")
     XCTAssertTrue(exists(dataFolder.appending(path: "Default")), "The launch deleted the data folder itself")
+
+    // With a data folder that's been in use, a marker deletes nothing.
+    try await browser.quit()
+    try write("", to: dataFolder.appending(path: "First Run"))
+    try write("", to: marker)
+    try Harness.setShowsToolbar(false)
+    try await browser.start()
+    XCTAssertFalse(exists(marker), "The second launch kept the marker")
+    XCTAssertEqual(try preference("ClairShowsToolbar"), "0", "A marker deleted the preferences of a folder in use")
   }
 }
