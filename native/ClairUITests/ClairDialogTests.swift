@@ -54,6 +54,59 @@ final class ClairDialogTests {
     #expect(remove.shortcut == .defaultAction)
   }
 
+  /// add-data-reset D7: red, with no key to show or press, but it accepts.
+  @Test func clickOnlyDestructiveTakesNoKey() {
+    let delete = ClairDialogButton(title: "Delete and Quit", role: .destructiveClickOnly)
+    #expect(delete.isDestructive)
+    #expect(delete.isAccepting)
+    #expect(!delete.isDefault)
+    #expect(delete.shortcut == nil)
+    #expect(delete.keyLabel == nil)
+    #expect(delete.identifier == "clair.dialogDestructive")
+  }
+
+  @Test func clickOnlyDestructiveSitsLastAndAccepts() {
+    let shown = dialog("A", buttons: clickOnlyButtons)
+    #expect(ClairDialogRow(shown.page).trailing.map(\.button.title) == ["Cancel", "Delete"])
+    show(shown)
+    shown.press(shown.page.buttons[0])
+    #expect(answers == ["A accepted"])
+  }
+
+  /// Delete first, so the row has to put it last.
+  private var clickOnlyButtons: [ClairDialogButton] {
+    [.init(title: "Delete", role: .destructiveClickOnly), .init(title: "Cancel", role: .cancel)]
+  }
+
+  private func key(_ characters: String, code: UInt16, in window: NSWindow) throws -> NSEvent {
+    try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+  }
+
+  /// Sends Return to a dialog's card, as a key press in its sheet is.
+  private func pressReturn(in buttons: [ClairDialogButton]) throws {
+    let shown = dialog("A", buttons: buttons)
+    show(shown)
+    let window = ClairDialogWindow(dialog: shown)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    window.contentView?.layoutSubtreeIfNeeded()
+    let event = try key("\r", code: 36, in: window)
+    if !window.performKeyEquivalent(with: event) {
+      window.sendEvent(event)
+    }
+  }
+
+  @Test func returnChoosesADefaultButtonButNotAClickOnlyOne() throws {
+    try pressReturn(in: [.init(title: "Cancel", role: .cancel), .init(title: "Delete", role: .destructive)])
+    #expect(answers == ["A accepted"])
+    answers = []
+    try pressReturn(in: clickOnlyButtons)
+    #expect(!answers.contains("A accepted"))
+  }
+
   /// add-link-rules D6: a page's leading button takes neither Esc nor
   /// Return, whatever its role.
   @Test func leadingButtonTakesNeitherKey() {
@@ -376,6 +429,19 @@ final class ClairDialogTests {
       title: "Quit", buttons: [.init(title: "Cancel", role: .cancel), .init(title: "Quit", role: .destructive)],
       leadingButton: .init(title: "Always quit", role: .cancel))
     #expect(ClairDialogWindow.defaultKeyView(in: card, page: page) === keyViews[2])
+  }
+
+  /// add-data-reset D7: Cancel, the one before it, takes the focus.
+  @Test func theFocusStartsOnCancelBesideAClickOnlyButton() {
+    let (card, keyViews) = card(keyViews: 2)
+    let page = dialog("A", buttons: clickOnlyButtons).page
+    #expect(ClairDialogWindow.firstKeyView(in: card, page: page) === keyViews[0])
+    let window = ClairDialogWindow(dialog: ClairDialog(page))
+    window.contentView = card
+    window.initialFirstResponder = card
+    #expect(window.initialFirstResponder === keyViews[0])
+    // A default button still takes it.
+    #expect(ClairDialogWindow.firstKeyView(in: card, page: dialog("B").page) === keyViews[1])
   }
 
   @Test func noDefaultKeyViewWithoutAnEnabledDefaultButton() {

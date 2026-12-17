@@ -182,13 +182,17 @@ final class Browser {
   }
 
   /// The arguments every launch passes: DevTools on, logging to a fresh
-  /// file, and the throwaway data directory, if any.
-  func launchArguments() throws -> [String] {
+  /// file, and the throwaway data directory, if any. With `allowsFirstRun`,
+  /// it leaves out `--no-first-run`, so a data folder without Chromium's
+  /// `First Run` file gets a real first run, and one with it doesn't, unlike
+  /// with `--force-first-run` (add-data-reset D8).
+  func launchArguments(allowsFirstRun: Bool = false) throws -> [String] {
     // run.sh uploads these logs when the suite fails.
     let logs = Fixture.directory.appending(path: "logs")
     try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
-    var launchArguments = [
-      "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0",
+    var launchArguments = allowsFirstRun ? [] : ["--no-first-run"]
+    launchArguments += [
+      "--no-default-browser-check", "--remote-debugging-port=0",
       "--autoplay-policy=no-user-gesture-required", "--enable-logging",
       "--log-file=\(logs.appending(path: "clair-\(UUID().uuidString).log").path)",
     ]
@@ -206,10 +210,11 @@ final class Browser {
   /// with search suggestions off, so the command bar's rows don't depend on
   /// Google (restore-google-search, task 3.1). Unless `waitsForPage` is
   /// false, it also waits for a page, which a launch that shows onboarding
-  /// has none of (add-onboarding).
+  /// has none of (add-onboarding). `allowsFirstRun` is launchArguments'.
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
-    searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true
+    searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true,
+    allowsFirstRun: Bool = false
   ) async throws {
     if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
       try FileManager.default.createDirectory(
@@ -218,7 +223,7 @@ final class Browser {
       try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
     }
     try Harness.setEnglish()
-    ui.launchArguments = try launchArguments() + arguments
+    ui.launchArguments = try launchArguments(allowsFirstRun: allowsFirstRun) + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     // run.sh turns on Clair's layout check, and fails the run when Clair logs
     // a layout fault (adopt-idiomatic-appkit-window D12).

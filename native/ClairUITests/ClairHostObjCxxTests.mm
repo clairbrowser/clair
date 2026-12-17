@@ -153,6 +153,8 @@
 @synthesize warnsBeforeQuitting = _warnsBeforeQuitting;
 - (void)quitWithoutWarning {
 }
+- (void)deleteAllDataAndQuit {
+}
 - (void)applyImportPlan:(NSData*)plan
                progress:(void (^)(double, NSString*))progress
              completion:(void (^)(NSData*))completion {
@@ -212,6 +214,7 @@
   host.warnsBeforeQuitting = YES;
   XCTAssertTrue(host.warnsBeforeQuitting);
   [host quitWithoutWarning];
+  [host deleteAllDataAndQuit];
   XCTAssertEqual([host tabsInSpace:space].count, 0u);
   // The pin calls (add-pinned-tabs-and-favorites design D10).
   XCTAssertEqual([host pinnedItemsInSpace:space].count, 0u);

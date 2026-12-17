@@ -27,6 +27,7 @@
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
 #import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/clair/clair_data_reset.h"
 #include "chrome/browser/clair/clair_importer.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
@@ -640,6 +641,13 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   [NSApp terminate:nil];
 }
 
+// --- Resetting Clair (add-data-reset design D2) ---
+
+- (void)deleteAllDataAndQuit {
+  CHECK([NSThread isMainThread]);
+  clair::DeleteAllDataAndQuit();
+}
+
 // --- Importing from another browser (add-browser-import design D3, D8) ---
 
 - (void)applyImportPlan:(NSData*)plan
@@ -855,6 +863,8 @@ void StartNativeLayer() {
 
   // add-browser-import D10: private folders a crashed import left.
   RemoveLeftoverImportFolders();
+  // add-data-reset D3: caches a reset left to delete.
+  DeleteLeftoverCachesSoon();
 
   g_host = [[ClairChromiumHost alloc] init];
   g_entry_point = (Class<ClairUIEntryPoint>)principal;

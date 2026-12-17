@@ -10026,6 +10026,18 @@
         }
       }
     },
+    "Delete All Data & Reset…" : {
+      "comment" : "Settings › Advanced: the button that deletes all of Clair's data and quits, after asking."
+    },
+    "Delete all data and reset Clair?" : {
+      "comment" : "Title of the dialog that confirms Settings › Advanced › Delete All Data & Reset…."
+    },
+    "Delete and Quit" : {
+      "comment" : "Button of the dialog that confirms Settings › Advanced › Delete All Data & Reset…. Deletes everything and quits Clair."
+    },
+    "Delete everything and start over" : {
+      "comment" : "Settings › Advanced: the label of the row whose button deletes all of Clair's data, after asking."
+    },
     "Delete Folder" : {
       "comment" : "Button in the dialog that confirms deleting a folder with tabs. Deletes it and its tabs.",
       "localizations" : {
@@ -28166,6 +28178,9 @@
           }
         }
       }
+    },
+    "This permanently deletes every profile, with its Spaces, tabs, bookmarks, history, logins, and extensions, and all of Clair's settings. You can't undo this.\n\nDownloads in progress are cancelled, but files you've downloaded stay. Clair then quits." : {
+      "comment" : "Message of the dialog that confirms Settings › Advanced › Delete All Data & Reset…. Spaces are Clair's groups of tabs."
     },
     "This tab is using your camera or microphone" : {
       "comment" : "Tooltip of the pulsing red dot on a tab in the sidebar while its page uses the camera or the microphone, and what VoiceOver reads for it there and, after the tab's title, on the tab's card in the switcher that Ctrl+Tab shows."
