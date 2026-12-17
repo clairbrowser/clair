@@ -230,8 +230,6 @@ class ClairWindowGroup {
   bool committed_ = false;
   std::vector<base::WeakPtr<ClairBrowserWindow>> to_ask_;
   base::WeakPtr<ClairBrowserWindow> asked_;
-  // The members whose pages this close asked.
-  std::vector<base::WeakPtr<ClairBrowserWindow>> agreed_;
   // D3: clair.reopen_profiles as the commit found it, put back if the close
   // stops after it.
   std::vector<std::string> reopen_before_commit_;

@@ -203,6 +203,60 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertEqual(spaces, ["Space 1", "Space 2", "Space 3"], "Spaces after an import in onboarding: \(spaces)")
   }
 
+  /// The run that did onboarding keeps the last window's Today tabs as any
+  /// other does (spaces spec, "Closing a window keeps its tabs"): Chromium forces the
+  /// new tab page on a first run, for as long as its process lives.
+  func testClosingTheLastWindowInTheFirstRunKeepsItsTabs() async throws {
+    try Harness.setRestoreWindows(false)
+    let browser = try await startFirstRun()
+    try await browser.finishOnboarding()
+    for name in ["maps", "docs"] {
+      try await browser.open(url("counter.html?\(name)")).close()
+    }
+    browser.tabRow("Counter docs")?.click()
+    _ = await browser.waitForActiveRow("Counter docs")
+    try await Task.sleep(for: .seconds(3))
+    for (way, reopen) in [
+      ("from the Dock", { try browser.clickDockIcon() }),
+      ("with Cmd+N", { browser.ui.typeKey("n", modifierFlags: .command) }),
+    ] as [(String, () throws -> Void)] {
+      try await browser.closeLastWindow()
+      try reopen()
+      try await browser.waitForReopenedWindow(on: "Home", showing: "Counter docs", way)
+      let kept = await browser.waitForTabs(30) { $0 == ["Counter docs", "Counter maps"] }
+      XCTAssertTrue(kept, "The first run's Today tabs didn't come back \(way): \(browser.tabTitles)")
+    }
+  }
+
+  /// An import's Today tabs the user hasn't opened come back too, of every
+  /// profile and on the Space the window showed, after the window closes and
+  /// after a relaunch: they have never loaded, so only the importer tells the
+  /// session their URLs.
+  func testAnImportsUnopenedTodayTabsSurviveAClose() async throws {
+    try Harness.setRestoreWindows(false)
+    try home.addArc()
+    let browser = try await startFirstRun()
+    _ = try await importArc(browser)
+    try browser.clickOnboarding("clair.onboarding.continue")
+    try browser.clickOnboarding("clair.onboarding.getStarted")
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
+    try await expectTodayTabs(browser)
+    let space = browser.spaceName
+    try await Task.sleep(for: .seconds(3))
+
+    try await browser.closeLastWindow()
+    try browser.clickDockIcon()
+    let reopened = await browser.waitForSpace(space, seconds: 60)
+    XCTAssertTrue(reopened, "The window reopened on \(browser.spaceName), not on \(space), where it was closed")
+    try await expectTodayTabs(browser)
+
+    try await Task.sleep(for: .seconds(3))
+    try await relaunch(browser, waitsForPage: true)
+    let back = await browser.waitForSpace(space, seconds: 60)
+    XCTAssertTrue(back, "Clair came back on \(browser.spaceName), not on \(space)")
+    try await expectTodayTabs(browser)
+  }
+
   func testTodayTabsKeptAcrossAQuitBeforeGetStarted() async throws {
     try home.addArc()
     let browser = try await startFirstRun()
