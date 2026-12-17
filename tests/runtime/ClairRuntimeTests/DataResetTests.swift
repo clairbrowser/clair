@@ -95,8 +95,25 @@ final class DataResetTests: NativeWindowTestCase {
     return result.status == 0 ? result.output.trimmingCharacters(in: .whitespacesAndNewlines) : nil
   }
 
-  private func hasPreferences() throws -> Bool {
-    try Harness.run("/usr/bin/defaults", ["read", Harness.bundleID]).status == 0
+  /// The keys in Clair's preferences. A deleted domain can stay as an empty
+  /// file, which `defaults read` reads without an error.
+  private func preferenceKeys() throws -> [String] {
+    let export = try Harness.run("/usr/bin/defaults", ["export", Harness.bundleID, "-"])
+    let domain = try PropertyListSerialization.propertyList(from: Data(export.output.utf8), format: nil)
+    return try XCTUnwrap(domain as? [String: Any]).keys.sorted()
+  }
+
+  /// What's in `folder`, with when each item was made, to say what made it.
+  private func contents(of folder: URL) -> [String] {
+    let made = { (url: URL) in
+      (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate)?.ISO8601Format(
+        .iso8601.year().month().day().time(includingFractionalSeconds: true)) ?? "?"
+    }
+    let items = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.creationDateKey])
+    return ["\(made(folder)) (the folder)"]
+      + (items?.allObjects ?? []).compactMap { $0 as? URL }.map { url in
+        "\(made(url)) \(url.path.dropFirst(folder.path.count + 1))"
+      }
   }
 
   private func hasKeychainItem() throws -> Bool {
@@ -214,15 +231,19 @@ final class DataResetTests: NativeWindowTestCase {
     try await browser.confirmDataReset()
 
     // Gone from where a launch looks as soon as Clair has quit.
-    XCTAssertFalse(exists(dataFolder), "The data folder is still there")
+    let quitAt = Date.now
+    XCTAssertFalse(exists(dataFolder), "The data folder is still there at \(quitAt): \(contents(of: dataFolder))")
     XCTAssertFalse(exists(caches.appending(path: "Clair")), "The cache folder is still there")
-    XCTAssertFalse(try hasPreferences(), "Clair's preferences are still there")
+    XCTAssertEqual(try preferenceKeys(), [], "Clair's preferences are still there")
     XCTAssertFalse(try hasKeychainItem(), "The keychain item is still there")
     // And from the disk without another launch.
     let deleted = await Harness.wait(for: 60) {
       try self.leftovers(in: self.support).isEmpty && self.leftovers(in: self.caches).isEmpty
     }
     XCTAssertTrue(deleted, "The moved data wasn't deleted")
+    // Nothing still running makes the folder again.
+    let remade = await Harness.wait(for: 5) { self.exists(self.dataFolder) }
+    XCTAssertFalse(remade, "The data folder came back after \(quitAt): \(contents(of: dataFolder))")
     XCTAssertNil(try browser.runningProcessID(), "Clair reopened after the reset")
 
     // With search suggestions as they come, or the harness would write a
