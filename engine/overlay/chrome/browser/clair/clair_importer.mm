@@ -55,6 +55,8 @@
 #include "chrome/browser/importer/profile_writer.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service.h"
+#include "chrome/browser/sessions/session_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
@@ -796,6 +798,13 @@ tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
   TabStripModel* strip = member->browser()->tab_strip_model();
   strip->InsertWebContentsAt(strip->count(), std::move(contents),
                              AddTabTypes::ADD_NONE);
+  // The session hears of a tab's URL as its page commits, which an unloaded
+  // tab's hasn't, and session restore drops a tab without one: write it now,
+  // as Chromium does for a tab it restores unloaded (browser_tabrestore.cc).
+  if (SessionService* service =
+          SessionServiceFactory::GetForProfileIfExisting(profile)) {
+    service->TabRestored(raw, /*pinned=*/false);
+  }
   return tabs::TabInterface::MaybeGetFromContents(raw);
 }
 

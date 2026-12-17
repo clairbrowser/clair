@@ -780,6 +780,39 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(reopened, "The window reopened on \(browser.spaceName), not on Work, where it was closed")
   }
 
+  /// A hidden profile's page that has unload listeners but doesn't ask leaves
+  /// the window on its Space while it closes (spaces spec, "Closing a window
+  /// keeps the Space last shown").
+  func testClosingTheWindowDoesNotShowAProfileThatDoesNotAsk() async throws {
+    let (browser, home) = try await startWithWorkProfile()
+    defer { home.close() }
+    try await browser.open(url("unload.html?work")).close()
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let onHome = await browser.waitForSpace("Home")
+    try require(onHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")
+    try await Task.sleep(for: .seconds(3))
+
+    var shown: Set<String> = ["Home"]
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
+    let closed = await Harness.wait(for: 30) {
+      let name = browser.spaceName
+      if !name.isEmpty {
+        shown.insert(name)
+      }
+      return browser.visibleNativeWindowCount == 0
+    }
+    try require(closed, "Shift+Cmd+W didn't close the window")
+    XCTAssertEqual(shown, ["Home"], "The window showed another profile's Space while it closed")
+    // A close faster than a poll samples nothing: the profile last used says
+    // whether Work's member was shown.
+    try await Task.sleep(for: .seconds(2))
+    try await browser.quit()
+    let data = try Data(contentsOf: browser.dataDirectory.appending(path: "Local State"))
+    let state = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let profile = state?["profile"] as? [String: Any]
+    XCTAssertEqual(profile?["last_used"] as? String, "Default", "Closing the window made Work the profile last used")
+  }
+
   /// Settings act for a profile: Work's download location applies to Work only,
   /// Search Engine opens Chromium's page in a Space of Work, and Manage
   /// Extensions… opens in the shown Space's profile.

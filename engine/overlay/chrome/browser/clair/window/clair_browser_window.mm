@@ -2082,16 +2082,6 @@ void ClairBrowserWindow::CloseTabWithoutChoosing(tabs::TabInterface* tab) {
   }
 }
 
-bool ClairBrowserWindow::NeedsBeforeUnload() const {
-  TabStripModel* strip = browser_->tab_strip_model();
-  for (int i = 0; i < strip->count(); ++i) {
-    if (strip->GetWebContentsAt(i)->NeedToFireBeforeUnloadOrUnloadEvents()) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool ClairBrowserWindow::HasRealTabs() const {
   TabStripModel* strip = browser_->tab_strip_model();
   for (int i = 0; i < strip->count(); ++i) {

@@ -510,8 +510,6 @@ class ClairBrowserWindow : public BrowserWindow {
   bool HandTabsTo(ClairBrowserWindow* target, tabs::TabInterface* except);
   // Closes `tab` at once, without picking a next tab.
   void CloseTabWithoutChoosing(tabs::TabInterface* tab);
-  // Whether a tab's page would ask before the window closes.
-  bool NeedsBeforeUnload() const;
   // keep-today-tabs-on-last-window-close D1: whether the window is closing
   // for good: Chromium is closing its browser, or its group is closing. Its
   // Spaces are then shown without being written as the Space last shown or

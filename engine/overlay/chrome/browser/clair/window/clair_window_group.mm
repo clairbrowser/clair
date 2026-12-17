@@ -659,6 +659,9 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
   if (IsClosing() || handing_over_) {
     return;
   }
+  // A page that asks before leaving shows its member (Activate()), which one
+  // left hidden since start-up mustn't absorb.
+  holds_startup_show_.clear();
   base::WeakPtr<ClairWindowGroup> weak = weak_factory_.GetWeakPtr();
   ClairWindowGroup* target = is_regular() && !browser_shutdown::IsTryingToQuit()
                                  ? MostRecentlyActive(this)
@@ -676,7 +679,6 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
       asking_ = true;
       to_ask_.clear();
       asked_ = nullptr;
-      agreed_.clear();
       for (ClairBrowserWindow* member : members_) {
         if (member != shown_) {
           to_ask_.push_back(member->GetWeakPtr());
@@ -757,12 +759,11 @@ void ClairWindowGroup::AskNext() {
         next->browser()->IsDeleteScheduled()) {
       continue;
     }
-    // A page that asks before leaving asks where the user can see it.
-    if (next.get() != shown_ && next->NeedsBeforeUnload()) {
-      ShowMember(next.get());
-    }
+    // A hidden member stays hidden unless one of its pages asks: Chromium's
+    // confirmation then activates the page's tab and window, which shows the
+    // member (ClairBrowserWindow::Activate()). Having unload listeners, as
+    // many pages do, isn't asking.
     asked_ = next;
-    agreed_.push_back(next);
     // Chromium's two steps for a quit: the pages are asked, and the member
     // waits at kBeforeUnloadConfirmed without unloading any until its
     // Close() (UnloadController::HandleBeforeClose()) or a reset.
@@ -842,7 +843,6 @@ void ClairWindowGroup::CancelClose() {
   to_ask_.clear();
   asked_ = nullptr;
   const int generation = ++close_generation_;
-  agreed_.clear();
   if (was_committed) {
     // D3: the members still open keep their pins' tabs. The profiles waiting
     // for a reopen are those that waited before the commit, and those of the
@@ -916,14 +916,6 @@ void ClairWindowGroup::CloseNext() {
   }
   if (!next) {
     return;
-  }
-  // A page that asks before leaving asks where the user can see it. Once
-  // the last window's close is committed, the members asked have answered;
-  // one that joined since asks as it closes.
-  const bool agreed = committed_ && std::ranges::any_of(
-      agreed_, [next](const auto& weak) { return weak.get() == next; });
-  if (!agreed && next != shown_ && next->NeedsBeforeUnload()) {
-    ShowMember(next);
   }
   if (committed_) {
     MarkClosingMember(next);
