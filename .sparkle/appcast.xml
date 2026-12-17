@@ -8,6 +8,57 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>448</sparkle:version>
+      <sparkle:shortVersionString>0.8.0 (448)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.8.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Thu, 17 Dec 2026 05:02:41 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.8.0/Clair-0.8.0-arm64.dmg"
+        sparkle:edSignature="QNcLc0epRqknonl03vLfvOIfWbtnrthXUy7cggBZtZucpVkKf6axsfSklC+RgveFCDKUbzdAYkCWfckDkxISAA=="
+        length="179618631"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.8.0/Clair-435-448.delta"
+          sparkle:deltaFrom="435"
+          sparkle:edSignature="eCrqnymLK/Ry7AfpAW/R1Irz+Td76G1xWq+J7IUEV0vXyeBHXI+5hHKGRAIskSgTJYyLJkp2ky6Uz8nu5ux1Bw=="
+          length="9109714"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.8.0/Clair-431-448.delta"
+          sparkle:deltaFrom="431"
+          sparkle:edSignature="P7hmW+/hoFbgpC4UwzMR5tV4Xu98o7UIRjbBEx1Io2ZEbCk0Ppgkm4D4rJqG8Eav+Ec71HJSPGiKlH/rW/RuBw=="
+          length="9727238"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.8.0/Clair-426-448.delta"
+          sparkle:deltaFrom="426"
+          sparkle:edSignature="8OB+y2ezWjjy92a57CnesmKIInTCVaoC263tVdniZFoCC/k35v4+cdJuQd24/UvctPel8z4ZvozzgIaNN6AFDQ=="
+          length="9733830"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: Folders can hold folders, up to 7 deep, with New Nested Folder… in a folder's menu or by dragging, and an import from Arc or Dia keeps them.</li>
+      <li>New: Pinned tabs show the speaker button while they play sound or are muted.</li>
+      <li>New: The tab switcher shows the recording dot on the card of a tab that uses the camera or the microphone, as in Arc.</li>
+      <li>New: Delete All Data &amp; Reset… in Settings › Advanced deletes everything Clair keeps, such as profiles, tabs, history and settings, and quits, so you can start over from the welcome screen.</li>
+      <li>Changed: With the location bar set to the toolbar, a Peek's toolbar now has the pinned extensions and the Site Control Center button, for the Peek's page, and what they open appears beside the Peek.</li>
+      <li>Changed: A closed folder now lists only the tabs shown since it closed, as in Arc, and those playing sound or using the camera or the microphone.</li>
+      <li>Changed: The hidden sidebar now shows sooner when the pointer reaches the window's edge, also when the pointer goes past the edge and keeps moving, and it stays while the pointer is just past it on the page, as in Arc.</li>
+      <li>Fixed: Pinned extensions no longer show twice in the sidebar, drawn over each other, after the toolbar is shown and hidden again or an extension is unpinned.</li>
+      <li>Fixed: The sidebar's update cards no longer cover Today tabs</li>
+      <li>Fixed: With the toolbar shown, extension popups open at the right place by the page's corner, including from the trailing side of a split view.</li>
+      <li>Fixed: The Links page's icon in Settings now shows on macOS 15 and macOS 26.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>435</sparkle:version>
       <sparkle:shortVersionString>0.7.2 (435)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
