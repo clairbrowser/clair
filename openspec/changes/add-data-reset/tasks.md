@@ -36,8 +36,8 @@
 
 ## 6. Whole-feature check
 
-- [ ] 6.1 On a signed build with a throwaway macOS user, reset Clair with an update waiting. Verify that the update installs, macOS shows no keychain prompt, and the next launch runs the new version and shows onboarding.
-- [ ] 6.2 Run `openspec validate --all --strict`. Verify that it passes.
+- [x] 6.1 On a signed build with a throwaway macOS user, reset Clair with an update waiting. Verify that the update installs, macOS shows no keychain prompt, and the next launch runs the new version and shows onboarding.
+- [x] 6.2 Run `openspec validate --all --strict`. Verify that it passes.
 
 ## Workflow follow-up
 
