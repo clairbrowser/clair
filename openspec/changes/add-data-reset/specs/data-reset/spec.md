@@ -22,7 +22,7 @@ Lets the user delete everything Clair keeps for them and start over: the confirm
 - **THEN** Clair quits as usual and nothing is deleted
 
 ### Requirement: The reset quits without asking again
-"Delete and Quit" SHALL quit Clair at once, cancelling downloads in progress. No quit dialog, download warning or page's "Leave site?" prompt SHALL show. Clair SHALL NOT reopen by itself.
+"Delete and Quit" SHALL close the Settings window and quit Clair at once, cancelling downloads in progress. No quit dialog, download warning or page's "Leave site?" prompt SHALL show. Clair SHALL NOT reopen by itself.
 
 #### Scenario: Warn before quitting
 - **WHEN** "Warn before quitting" is on and the user clicks "Delete and Quit"
@@ -32,9 +32,17 @@ Lets the user delete everything Clair keeps for them and start over: the confirm
 - **WHEN** a download is in progress and the user clicks "Delete and Quit"
 - **THEN** the download is cancelled and Clair quits with no warning about it
 
+#### Scenario: A download in an incognito window
+- **WHEN** a download is in progress in an incognito window and the user clicks "Delete and Quit"
+- **THEN** Clair quits with no warning about it
+
 #### Scenario: A page with unsaved changes
 - **WHEN** a tab's page asks before it's left and the user clicks "Delete and Quit"
 - **THEN** Clair quits without showing the page's prompt
+
+#### Scenario: No browser window open
+- **WHEN** only the Settings window is open and the user clicks "Delete and Quit"
+- **THEN** Clair quits and the reset goes ahead
 
 ### Requirement: What the reset deletes
 The reset SHALL delete Clair's data folder with every profile in it, its caches, its settings, its "Clair Safe Storage" keychain item, and the web apps installed from it in `~/Applications/Clair Apps.localized`. The data folder goes whole, including what other apps put there, such as native messaging hosts.
@@ -53,14 +61,14 @@ The reset SHALL delete Clair's data folder with every profile in it, its caches,
 
 #### Scenario: An installed web app
 - **WHEN** the user installed a web app and resets Clair
-- **THEN** its shortcut is gone from `~/Applications/Clair Apps.localized`
+- **THEN** its shortcut is gone from `~/Applications/Clair Apps.localized`, whichever profiles used it, and it no longer opens at login
 
 #### Scenario: A native messaging host
 - **WHEN** another app registered a native messaging host in `~/Library/Application Support/Clair/NativeMessagingHosts` and the user resets Clair
 - **THEN** that registration is deleted with the folder
 
 ### Requirement: What the reset keeps
-The reset SHALL NOT delete the files the user downloaded, wherever they are outside Clair's own folders, other browsers' data, files in `/Library/Application Support/Clair`, or a downloaded update. It SHALL NOT change the default browser or the permissions macOS gave Clair.
+The reset SHALL NOT delete the files the user downloaded, wherever they are outside Clair's own folders, other browsers' data, files in `/Library/Application Support/Clair`, or a downloaded update and the updater's own cache and network storage. It SHALL NOT change the default browser or the permissions macOS gave Clair.
 
 #### Scenario: Downloaded files
 - **WHEN** the user downloaded a file to their Downloads folder and resets Clair
@@ -103,9 +111,25 @@ When Clair doesn't quit for a reset, the reset SHALL be dropped: Clair SHALL kee
 - **WHEN** something stops Clair from quitting after "Delete and Quit", and the user later quits with Cmd+Q
 - **THEN** the later quit deletes nothing, and the next launch has the user's data
 
+#### Scenario: The quit is stopped later
+- **WHEN** Clair has begun to quit for a reset, its quit is called off before it ends, and the user later quits with Cmd+Q
+- **THEN** the later quit deletes nothing, and the next launch has the user's data
+
 ### Requirement: A reset with another data folder
 When Clair runs with a data folder other than its default one, as with `--user-data-dir`, a reset SHALL delete that folder, its caches and the web apps installed from it, and SHALL leave the default data folder, Clair's settings and its keychain item, which the default one uses too.
 
 #### Scenario: A test copy
 - **WHEN** a copy of Clair launched with `--user-data-dir` is reset on a Mac whose user also uses Clair
 - **THEN** that copy's folder is deleted, and the user's own Clair keeps its profiles, settings and logins
+
+#### Scenario: Web apps of another folder
+- **WHEN** the default data folder and another one whose path begins the same way, such as `Clair Test` beside `Clair`, each have an installed web app, and Clair is reset with one of them
+- **THEN** only the web app installed from that one is deleted
+
+#### Scenario: The default folder named another way
+- **WHEN** Clair runs with `--user-data-dir` set to a path that leads to the default data folder, and is reset
+- **THEN** its settings and keychain item are deleted too, as with the default folder
+
+#### Scenario: Leftovers of another reset
+- **WHEN** a copy launched with another data folder starts while the default one's caches still have data a reset left to delete
+- **THEN** the copy leaves that data alone

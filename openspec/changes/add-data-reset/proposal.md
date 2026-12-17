@@ -24,11 +24,11 @@ Clair has no way to start over. A user who wants their data gone, or a clean Cla
 
 - `settings-window`: the Advanced page ends with the reset's card.
 - `dialogs`: a dialog may have a destructive button that only a click chooses, with no default button.
-- `chromium-engine`: one more hook, which tells Clair's code that the browser has shut down, so it can delete the data.
+- `chromium-engine`: one more hook, which tells Clair's code that the browser has shut down, so it can delete the data, or that a quit was called off, so it doesn't.
 
 ## Impact
 
-- **Engine:** new overlay files, `clair_data_reset.{h,mm}`, a hook patch at the end of Chromium's shutdown, and one new method in `native/ClairHost.h`. The engine key changes, so the branch needs an engine build.
+- **Engine:** new overlay files, `clair_data_reset.{h,mm}`, a hook patch at the end of Chromium's shutdown and where a quit is called off, and one new method in `native/ClairHost.h`. The engine key changes, so the branch needs an engine build.
 - **`ClairUI`:** the Advanced page's card, the dialog, a button role in `ClairDialog`, and new strings in `native/ClairUI/Localizable.xcstrings`, translated through Crowdin.
 - **Onboarding:** no change. It already shows on a new data folder's first run.
 - **Other apps:** native messaging hosts that other apps registered in Clair's data folder go with it. An extension that talks to such an app may not reach it until the app registers again.
