@@ -27,7 +27,7 @@ See `proposal.md` for why, and `arc-reference/README.md` for Arc's measurements.
 
 The dot's sizes move to a small `Style`, given when it's made: `.tab`, the 8 pt disc with the 6 pt core and the tooltip, and `.card`, a 20 pt disc with a 14 pt core, a soft shadow and no tooltip. The colours, the pulse and the label stay shared. The sidebar's callers keep `.tab` as the default, so nothing there changes.
 
-The disc and the core each cast the same faint shadow, a little downward, as in Arc: the disc's on the card, and the core's on the white ring, fading with the core since it's the same layer's. Both are the layers' own, with shadow paths. Arc's were measured from a compressed recording, so their values are a starting point, 20 % black, 2 pt radius, 1 pt down, to be set by comparing captures.
+The disc and the core each cast a faint shadow, a little downward, as in Arc: the disc's on the card, and the core's on the white ring, fading with the core since it's the same layer's. Both are the layers' own, with shadow paths. Their values were fitted to the profiles of Arc's crop, checked against Clair's own captures: the disc's is 20 % black, 2 pt radius, 1 pt down, and the core's is fainter and tighter, 12 %, 1 pt and 1 pt. Arc's were measured from a compressed recording, so they're within about 1 % of it rather than exact.
 
 *Alternative:* scale the 8 pt dot up. Rejected: the proportions differ (a 1 pt ring would become 2.5 pt, and Arc's is 3 pt), and the sidebar's has no shadow.
 

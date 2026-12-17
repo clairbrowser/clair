@@ -156,6 +156,10 @@ enum SwitcherLayout {
   static let cornerRadius: CGFloat = 22
   static let previewRadius: CGFloat = 5
   static let faviconSize: CGFloat = 16
+  /// The recording dot's centre, from the preview's leading and top edges, as
+  /// in Arc (add-switcher-recording-dot D4): the dot reaches 6 pt past them,
+  /// inside the highlight.
+  static let recordingDotInset: CGFloat = 4
   /// Arc's #F2F2F2 in Light Mode; the system's dark window background in
   /// Dark Mode, where Arc wasn't probed. The system's light one is white.
   static let background = NSColor(name: "clair.tabSwitcher") { appearance in
@@ -193,6 +197,11 @@ struct SwitcherCard: Identifiable {
   /// What VoiceOver and the runtime suite read: the title, or a split's
   /// two.
   let label: String
+  /// Whether its page, or either of a split's, uses the camera or the
+  /// microphone, as the switcher opens (add-switcher-recording-dot D3, D5):
+  /// the card shows the recording dot. A Peek's use isn't counted, as on the
+  /// tab's row.
+  let isRecording: Bool
 
   /// The card of row `rowID`, from the tabs the window can show.
   static func make(_ rowID: TabID, in tabs: [TabID: any ClairTab]) -> SwitcherCard? {
@@ -205,8 +214,11 @@ struct SwitcherCard: Identifiable {
       let panes = tab.isLeadingPane ? [tab, partner] : [partner, tab]
       return SwitcherCard(
         id: rowID, paneIDs: panes.map(\.tabID), title: "", favicons: panes.map(\.favicon),
-        label: panes.map(name).joined(separator: ", "))
+        label: panes.map(name).joined(separator: ", "),
+        isRecording: panes.contains { $0.indicators.isRecording })
     }
-    return SwitcherCard(id: rowID, paneIDs: [rowID], title: name(tab), favicons: [tab.favicon], label: name(tab))
+    return SwitcherCard(
+      id: rowID, paneIDs: [rowID], title: name(tab), favicons: [tab.favicon], label: name(tab),
+      isRecording: tab.indicators.isRecording)
   }
 }
