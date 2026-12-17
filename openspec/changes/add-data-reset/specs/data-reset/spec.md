@@ -7,7 +7,7 @@ Lets the user delete everything Clair keeps for them and start over: the confirm
 ## ADDED Requirements
 
 ### Requirement: The reset asks first
-"Delete All Data & Reset…" SHALL show a dialog on the Settings window, titled "Delete all data and reset Clair?", before anything is deleted. Its message SHALL say that every profile, with its Spaces, tabs, bookmarks, history, logins and extensions, and Clair's settings are permanently deleted, that downloads in progress are cancelled, that downloaded files stay, and that Clair then quits. Its buttons SHALL be Cancel and "Delete and Quit", which only a click chooses (`dialogs`).
+"Delete All Data & Reset…" SHALL show a dialog on the Settings window, titled "Delete all data and reset Clair?", before anything is deleted. Its message SHALL say that every profile, with its Spaces, tabs, bookmarks, history, logins and extensions, and Clair's settings are permanently deleted, and that this can't be undone. Its buttons SHALL be Cancel and "Delete and Quit", which only a click chooses (`dialogs`).
 
 #### Scenario: Cancel
 - **WHEN** the dialog shows and the user clicks Cancel or presses Esc

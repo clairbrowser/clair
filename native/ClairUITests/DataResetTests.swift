@@ -22,16 +22,14 @@ struct DataResetTests {
     settings.show()
   }
 
-  @Test func theDialogSaysWhatIsDeletedAndWhatStays() {
+  @Test func theDialogSaysWhatIsDeleted() {
     let page = DataResetDialog.page()
     #expect(page.title == "Delete all data and reset Clair?")
     for word in ["every profile", "Spaces", "tabs", "bookmarks", "history", "logins", "extensions", "settings"] {
       #expect(page.message?.contains(word) == true, "\(word)")
     }
     #expect(page.message?.contains("permanently") == true)
-    #expect(page.message?.contains("Downloads in progress are cancelled") == true)
-    #expect(page.message?.contains("files you've downloaded stay") == true)
-    #expect(page.message?.contains("Clair then quits") == true)
+    #expect(page.message?.contains("You can't undo this") == true)
     #expect(page.buttons.map(\.title) == ["Cancel", "Delete and Quit"])
     #expect(page.buttons.map(\.role) == [.cancel, .destructiveClickOnly])
   }

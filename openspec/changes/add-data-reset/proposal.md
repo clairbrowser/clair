@@ -7,7 +7,7 @@ Clair has no way to start over. A user who wants their data gone, or a clean Cla
 ## What Changes
 
 - **A "Delete All Data & Reset…" button** in a card of its own at the end of Settings › Advanced.
-- **A dialog asks first.** It says what is deleted, that downloads in progress are cancelled, and that it can't be undone. Its red "Delete and Quit" button takes a click: Return doesn't choose it.
+- **A dialog asks first.** It says what is deleted and that it can't be undone. Its red "Delete and Quit" button takes a click: Return doesn't choose it.
 - **Clair quits without asking again**, whatever "Warn before quitting", a page's unsaved changes or a download would normally ask.
 - **Everything Clair keeps for the user is deleted** as it quits: every profile with its Spaces, tabs, bookmarks, history, logins and extensions, Clair's settings, its caches, its keychain item and the web apps installed from it.
 - **The next launch is a first run**, so onboarding shows from its welcome screen. Clair doesn't reopen by itself.

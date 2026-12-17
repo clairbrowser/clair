@@ -17,8 +17,6 @@ enum DataResetDialog {
     localized: """
       This permanently deletes every profile, with its Spaces, tabs, bookmarks, history, logins, and extensions, \
       and all of Clair's settings. You can't undo this.
-
-      Downloads in progress are cancelled, but files you've downloaded stay. Clair then quits.
       """,
     bundle: #bundle,
     comment: """

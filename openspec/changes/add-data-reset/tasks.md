@@ -19,7 +19,7 @@
 - [x] 3.1 Add the destructive role that needs a click to `ClairDialogButton`, with the first focus on Cancel (D7). Verify with new `ClairDialog` unit tests for Return, a click, the key cap and focus, and that the existing dialog tests pass.
 - [x] 3.2 Add `DataResetDialog` and the Advanced page's card (D7). On "Delete and Quit", end the dialog and close the Settings window, then call the host (D2). Verify with unit tests for the wording, Cancel, the click calling the host once with the window already closed, and the dialog not stacking.
 - [x] 3.3 Sync the string catalog with the new strings and their comments. Verify with `scripts/check-localization.sh`.
-- [ ] 3.4 Check the card and the dialog by eye in light and dark and with `--double-strings`, on a copy started with `tests/probe/launch-clair.sh`. Verify that nothing clips, and that after a reset there the author's own preferences are unchanged.
+- [x] 3.4 Check the card and the dialog by eye in light and dark and with `--double-strings`, on a copy started with `tests/probe/launch-clair.sh`. Verify that nothing clips, and that after a reset there the author's own preferences are unchanged.
 
 ## 4. Runtime tests
 

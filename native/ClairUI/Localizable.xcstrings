@@ -28179,7 +28179,7 @@
         }
       }
     },
-    "This permanently deletes every profile, with its Spaces, tabs, bookmarks, history, logins, and extensions, and all of Clair's settings. You can't undo this.\n\nDownloads in progress are cancelled, but files you've downloaded stay. Clair then quits." : {
+    "This permanently deletes every profile, with its Spaces, tabs, bookmarks, history, logins, and extensions, and all of Clair's settings. You can't undo this." : {
       "comment" : "Message of the dialog that confirms Settings › Advanced › Delete All Data & Reset…. Spaces are Clair's groups of tabs."
     },
     "This tab is using your camera or microphone" : {
