@@ -43,16 +43,16 @@ Chosen option: "Quality checks in a merge queue, behind a fast merge gate", beca
 
 A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
-The jobs that launch an app, the runtime suite and the engine smoke test, run on GitHub's `xcode-27` runner, and the other hosted macOS jobs on a third-party provider's Macs. Unlike GitHub's image, which keeps the display awake and logs in unlocked, the provider's Macs start each job with the display asleep and the screen locked. A job there that needs AppKit to draw, such as the native build and tests, runs `caffeinate` to keep the display awake; without it, no animation finishes. The screen stays locked, so no app can come to the foreground there. A fork's pull request runs every job on GitHub's runners, and the provider's runners are locked down as in [Third-party hosted runners](../runner.md#third-party-hosted-runners).
+Every hosted macOS job runs on GitHub's `xcode-27` runner. They once ran partly on a third-party provider's Macs, which start each job with the display asleep and the screen locked; [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how to lock such runners down if a job moves there again.
 
 | Work | Runs on | Started by |
 |---|---|---|
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
 | Merge gate: lint, engine check | Linux | Every pull request and merge group |
-| Merge gate: script tests | Third-party hosted Mac | The same, unless documentation-only |
-| Merge gate: native build and tests | Third-party hosted Mac | The same, unless documentation-only |
+| Merge gate: script tests | GitHub-hosted Mac | The same, unless documentation-only |
+| Merge gate: native build and tests | GitHub-hosted Mac | The same, unless documentation-only |
 | Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published |
-| Patch check | Third-party hosted Mac | A pull request that changes the engine, until its engine is published |
+| Patch check | GitHub-hosted Mac | A pull request that changes the engine, until its engine is published |
 | Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | The merge queue, after the gate's macOS jobs pass |
 | Release: package, sign, notarize, publish | Self-hosted Mac | The author, by hand from `main` |
 
@@ -67,15 +67,12 @@ The jobs that launch an app, the runtime suite and the engine smoke test, run on
 * Bad, because the suite still takes about 23 minutes, and only faster tests can shorten it, not more runners.
 * Bad, because the gate runs twice for each code change, on the pull request and in the queue.
 * Bad, because an interface regression shows up when the pull request is queued, not while it is being written.
-* Bad, because the provider's free plan has a monthly allowance of minutes. Once it is used up, the macOS jobs wait for a runner and nothing merges.
-* Bad, because keeping fork pull requests off the provider's runners depends on settings outside the repository, and on checking that a fork's pull request changes nothing in `.github/` before approving its run.
 
 ### Confirmation
 
 * `main`'s ruleset requires the `Merge gate` check and the merge queue.
 * The scripts that decide what counts as a pass have tests, and the gate runs them.
 * The first queued changes behaved as designed: a code change merged in 29.5 minutes, and a documentation-only change ran no macOS job.
-* The third-party runner group and the repository's approval setting are set and checked as in [Third-party hosted runners](../runner.md#third-party-hosted-runners).
 
 ## Pros and Cons of the Options
 
