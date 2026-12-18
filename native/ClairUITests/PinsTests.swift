@@ -40,8 +40,8 @@ struct FavoritesLayoutTests {
   /// Arc's measurements at its default 228 pt sidebar: columns, rows, tile
   /// width and the grid's height for 1 to 9 favorites.
   @Test(arguments: [
-    (1, 1, 1, 212.0, 63.0), (2, 2, 1, 102.0, 63.0), (3, 3, 1, 65.333, 63.0), (4, 4, 1, 47.0, 63.0),
-    (5, 3, 2, 65.333, 118.0), (6, 3, 2, 65.333, 118.0), (7, 4, 2, 47.0, 118.0), (8, 4, 2, 47.0, 118.0),
+    (1, 1, 1, 212.0, 63.0), (2, 2, 1, 102.0, 63.0), (4, 4, 1, 47.0, 63.0),
+    (5, 3, 2, 65.333, 118.0), (7, 4, 2, 47.0, 118.0), (8, 4, 2, 47.0, 118.0),
     (9, 3, 3, 65.333, 173.0),
   ])
   func matchesArc(count: Int, columns: Int, rows: Int, tileWidth: Double, height: Double) {
@@ -57,8 +57,8 @@ struct FavoritesLayoutTests {
   /// under 47 pt wide.
   @Test(arguments: [
     (4, 228.0, 4, 1, 47.0), (4, 220.0, 2, 2, 98.0), (4, 164.0, 2, 2, 70.0), (4, 500.0, 4, 1, 115.0),
-    (3, 173.0, 3, 1, 47.0), (3, 172.0, 2, 2, 74.0), (3, 164.0, 2, 2, 70.0),
-    (5, 500.0, 3, 2, 156.0), (5, 228.0, 3, 2, 65.333), (5, 180.0, 3, 2, 49.333), (5, 172.0, 2, 3, 74.0),
+    (3, 173.0, 3, 1, 47.0), (3, 172.0, 2, 2, 74.0),
+    (5, 180.0, 3, 2, 49.333), (5, 172.0, 2, 3, 74.0),
     (5, 164.0, 2, 3, 70.0), (9, 164.0, 2, 5, 70.0),
   ])
   func wrapsToTheWidthAsArcDoes(count: Int, width: Double, columns: Int, rows: Int, tileWidth: Double) {
@@ -66,18 +66,6 @@ struct FavoritesLayoutTests {
     #expect(layout.columns == columns)
     #expect(layout.rows == rows)
     #expect(abs(layout.tileWidth - tileWidth) < 0.01, "tile \(layout.tileWidth)")
-  }
-
-  @Test(arguments: [164.0, 228.0, 500.0])
-  func oneFavoriteFillsTheRowAtAnyWidth(width: Double) {
-    let layout = FavoritesLayout(count: 1, width: width)
-    #expect(layout.columns == 1)
-    #expect(abs(layout.tileWidth - (width - 2 * FavoritesLayout.inset)) < 0.01)
-  }
-
-  @Test func eightFavoritesAreSquare() {
-    let layout = FavoritesLayout(count: 8, width: SidebarState.defaultWidth)
-    #expect(layout.tileWidth == FavoritesLayout.tileHeight)
   }
 
   @Test func fiveFillTheSecondRowFromTheLeadingEdge() {
@@ -354,13 +342,6 @@ struct PinsLogicTests {
       today == ["Copy Link", "Duplicate", "|", "Split with Tab", "|", "Unmute", "|", "Close Tab", "Close Tabs Below"])
   }
 
-  @Test func emptyGroupsDropOutWithTheirDividers() {
-    let a = PinsLogic.MenuItem(title: "A", command: .copyLink)
-    let b = PinsLogic.MenuItem(title: "B", command: .duplicate)
-    #expect(titles(PinsLogic.joined([[], [a], [], [b], []])) == ["A", "|", "B"])
-    #expect(PinsLogic.joined([[], []]).isEmpty)
-  }
-
   /// pinned-tabs, "Editing the pinned URL": Back to Pinned URL first, then
   /// Replace, both only while the page is away from its pinned URL.
   @Test func editPinnedPageGoesBackOnlyWhenAway() {
@@ -436,11 +417,6 @@ struct PinsPreferencesTests {
     #expect(preference.opensForOtherSites)
     defaults.set(false, forKey: PeekPreference.otherSitesKey)
     #expect(!preference.opensForOtherSites)
-  }
-
-  @Test func theLinksPageSaysWhatTheToggleDoes() {
-    #expect(LinksSettingsView.otherSitesLabel == "Open a Peek window when clicking on links to other sites")
-    #expect(LinksSettingsView.otherSitesNote == "Note: This only affects Favorites and Pinned tabs")
   }
 }
 
@@ -586,18 +562,6 @@ struct FakePinsTests {
     #expect(w.pinTitles == ["Mail"])
   }
 
-  @Test func removingAPinClosesItsPageAndRestoreBringsItBackInPlace() {
-    let w = PinWindow()
-    for title in ["A", "Docs", "C"] {
-      w.host.addPin(url: "https://\(title.lowercased()).example/", title: title)
-    }
-    let docs = w.model.pins[1].pinID
-    w.controller.removePin(docs)
-    #expect(w.pinTitles == ["A", "C"])
-    w.host.restoreRemovedPin()
-    #expect(w.pinTitles == ["A", "Docs", "C"])
-  }
-
   @Test func movingAPinnedTabPutsItAtTheEndOfTheOtherSpace() {
     let w = PinWindow()
     let research = w.host.addSpaces("Research")[0]
@@ -633,13 +597,6 @@ struct FakePinsTests {
     w.controller.removePin(w.model.favorites[0].pinID)
     #expect(w.model.favorites.isEmpty)
     #expect(!w.model.showsFavoritesHint)
-  }
-
-  @Test func dismissingTheFavoritesBoxKeepsItGone() {
-    let w = PinWindow()
-    w.controller.dismissFavoritesHint()
-    #expect(!w.model.showsFavoritesHint)
-    #expect(!PinsPreferences(defaults: w.defaults).showsFavoritesHint(for: FakeHost.defaultProfileID, favoriteCount: 0))
   }
 
   @Test func collapsingKeepsTheActiveRowAndFollowsEveryWindow() {

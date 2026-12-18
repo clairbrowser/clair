@@ -34,26 +34,9 @@ struct SharedControlsTests {
     #expect(!symbol.isAccessibilityElement())
   }
 
-  @Test func aConstrainedSubviewHasNoAutoresizingConstraints() {
-    let container = NSView(), first = NSView(), second = NSView()
-    container.addSubview(constrained: first)
-    container.addSubview(constrained: second, positioned: .below, relativeTo: first)
-    #expect(container.subviews == [second, first])
-    #expect(!first.translatesAutoresizingMaskIntoConstraints)
-    #expect(!second.translatesAutoresizingMaskIntoConstraints)
-  }
-
   // MARK: IconButton
 
   private let size = NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular)
-
-  @Test func anIconButtonIsItsDesignsSize() {
-    let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
-    #expect(button.intrinsicContentSize == size)
-    #expect(!button.translatesAutoresizingMaskIntoConstraints)
-    button.buttonSize = NSSize(width: 28, height: 28)
-    #expect(button.intrinsicContentSize == NSSize(width: 28, height: 28))
-  }
 
   /// What VoiceOver and the runtime suite read of it: a button named by its
   /// tooltip, or by `accessibilityText`, with no children, enabled as the

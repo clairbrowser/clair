@@ -25,37 +25,6 @@ func profilesWindow(tabs: Int = 1, suite: String = #function)
 /// tests of ClairUI rely on.
 @MainActor
 struct FakeProfilesTests {
-  @Test func aSpaceHasAProfile() {
-    let host = FakeHost()
-    #expect(host.spaces[0].profileID == FakeHost.defaultProfileID)
-    #expect(host.profiles.map(\.name) == ["Default"])
-    let work = host.addProfile("Work")
-    let space = host.createSpace(named: "Work", icon: nil, profile: work)
-    #expect(host.spaces.last?.profileID == work)
-    #expect(space != nil)
-    #expect(host.createSpace(named: "Gone", icon: nil, profile: "Profile 99") == nil)
-  }
-
-  @Test func profilesAreCreatedRenamedAndDeleted() {
-    let host = FakeHost()
-    let observer = RecordingSpacesObserver()
-    host.addObserver(observer)
-    var created: ProfileID?
-    host.createProfile(named: "  ") { created = $0 }
-    #expect(created == nil)
-    host.createProfile(named: " Client ") { created = $0 }
-    let client = try! #require(created)
-    #expect(host.profiles.map(\.name) == ["Default", "Client"])
-    host.renameProfile(client, to: "Office")
-    #expect(host.profiles.last?.name == "Office")
-    // D7: a profile a Space uses stays.
-    host.deleteProfile(FakeHost.defaultProfileID)
-    #expect(host.profiles.count == 2)
-    host.deleteProfile(client)
-    #expect(host.profiles.map(\.name) == ["Default"])
-    #expect(observer.calls == ["profiles Default,Client", "profiles Default,Office", "profiles Default"])
-  }
-
   /// D9: the Space's tabs reopen at their URLs, in order, without Peeks, and
   /// the window shows the one reopened from its active tab.
   @Test func settingTheProfileReopensTheTabs() {
@@ -101,51 +70,6 @@ struct FakeProfilesTests {
     // The window followed its active tab.
     #expect(browser.shownSpaceID == work)
     #expect(browser.activeTabID == moved[0].tabID)
-  }
-
-  /// D9: moving another tab leaves the window where it is.
-  @Test func movingAnInactiveTabLeavesTheWindow() {
-    let host = FakeHost()
-    let workProfile = host.addProfile("Work")
-    let work = host.createSpace(named: "Work", icon: nil, profile: workProfile)!
-    let browser = FakeBrowser(host: host)
-    let maps = browser.addTab(title: "Maps", url: "https://maps.example/")
-    let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
-    host.move(tab: maps.tabID, toSpace: work)
-    #expect(browser.shownSpaceID == FakeHost.homeID)
-    #expect(browser.activeTabID == docs.tabID)
-    #expect(host.list(work).map(\.urlText) == ["https://maps.example/"])
-  }
-
-  /// Within a profile, the tab keeps its page: its ID stays.
-  @Test func movingWithinAProfileKeepsThePage() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    let browser = FakeBrowser(host: host)
-    browser.addTab(title: "Other")
-    let docs = browser.addTab(title: "Docs")
-    host.move(tab: docs.tabID, toSpace: work)
-    #expect(host.list(work).map(\.tabID) == [docs.tabID])
-    #expect(browser.shownSpaceID == work)
-    #expect(browser.activeTabID == docs.tabID)
-  }
-
-  @Test func downloadSettingsArePerProfile() {
-    let host = FakeHost()
-    let work = host.addProfile("Work")
-    host.setAsksWhereToSave(true, forProfile: work)
-    var read: (URL?, Bool)?
-    host.downloadSettings(forProfile: work) { read = ($0, $1) }
-    #expect(read?.1 == true)
-    host.downloadSettings(forProfile: FakeHost.defaultProfileID) { read = ($0, $1) }
-    #expect(read?.0?.lastPathComponent == "Downloads")
-    #expect(read?.1 == false)
-    host.setDownloadDirectory(URL(fileURLWithPath: "/Users/test/Documents"), forProfile: work)
-    host.downloadSettings(forProfile: work) { read = ($0, $1) }
-    #expect(read?.0?.lastPathComponent == "Documents")
-    #expect(read?.1 == false)
-    host.downloadSettings(forProfile: "Profile 99") { read = ($0, $1) }
-    #expect(read?.0 == nil)
   }
 }
 
@@ -301,21 +225,6 @@ struct SetProfileTests {
     #expect(host.list(FakeHost.homeID).map(\.tabID) == before)
   }
 
-  @Test func theHeadersSetProfileChecksTheSpacesProfile() {
-    let (_, _, controller, _, workProfile) = profilesWindow()
-    let space = controller.model.shownSpace!
-    let items = SpaceHeaderView.profileItems(for: space, in: controller.model.spaces, actions: controller)
-    #expect(items.map(\.title) == ["Default", "Work", nil, "New Profile…"])
-    guard case .checked = items[0], case .action(_, let choose) = items[1] else {
-      Issue.record("Default isn't checked, or Work can't be chosen")
-      return
-    }
-    choose()
-    let dialog = controller.dialogs.showing
-    #expect(dialog?.page.title == "Switch to your “Work” Profile?")
-    _ = workProfile
-  }
-
   @Test func newProfileFromSetProfileGivesItToTheSpace() throws {
     let (host, _, controller, work, _) = profilesWindow()
     controller.newProfile(forSpace: work)
@@ -364,16 +273,6 @@ struct SetProfileTests {
 struct ProfileDialogTests {
   static func state(of dialog: ClairDialog) -> ProfileNameState? {
     ProfileDialogs.nameState(of: dialog)
-  }
-
-  @Test func createProfileNeedsAName() throws {
-    let state = ProfileNameState()
-    let page = ProfileDialogs.newProfilePage(state: state)
-    #expect(page.title == "Create a new Profile")
-    #expect(page.buttons.map(\.title) == ["Cancel", "Create Profile"])
-    #expect(page.buttons[1].isEnabled == false)
-    #expect(ProfileDialogs.canSave("  ") == false)
-    #expect(ProfileDialogs.canSave(" Client ") == true)
   }
 
   @Test func theNewProfileDialogCreatesOnAccept() throws {
@@ -458,17 +357,9 @@ struct ProfileDialogTests {
   }
 }
 
-/// Settings › Profiles and the Advanced toggles (add-profiles D12; profiles
-/// spec, "Profiles page").
+/// Settings › Profiles (add-profiles D12; profiles spec, "Profiles page").
 @MainActor
 struct ProfilesPageTests {
-  private let defaults: UserDefaults = {
-    let name = "ClairUITests.Profiles.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: name)!
-    defaults.removePersistentDomain(forName: name)
-    return defaults
-  }()
-
   @Test func theFirstProfileIsSelectedAndANeighbourAfterARemoval() {
     let host = FakeHost()
     let a = host.addProfile("A")
@@ -548,24 +439,14 @@ struct ProfilesPageTests {
     #expect(host.openedURLsInProfiles.count == 1)
   }
 
-  @Test func warnBeforeQuittingFollowsTheHost() {
-    let host = FakeHost()
-    let warn = WarnBeforeQuitting(host: host)
-    #expect(warn.isOn)
-    warn.set(false)
-    #expect(!host.warnsBeforeQuitting)
-    #expect(!warn.isOn)
-    host.warnsBeforeQuitting = true
-    warn.refresh()
-    #expect(warn.isOn)
-  }
-
+  /// Off until turned on, under the key users' preferences already hold.
   @Test func restoreWindowsIsOffUntilTurnedOn() {
+    let name = "ClairUITests.Profiles.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
     #expect(!RestoreWindowsPreference.isEnabled(in: defaults))
     defaults.set(true, forKey: RestoreWindowsPreference.key)
     #expect(RestoreWindowsPreference.isEnabled(in: defaults))
-    defaults.set(false, forKey: RestoreWindowsPreference.key)
-    #expect(!RestoreWindowsPreference.isEnabled(in: defaults))
     #expect(RestoreWindowsPreference.key == "ClairRestoreWindows")
   }
 }

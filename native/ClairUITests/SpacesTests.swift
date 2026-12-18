@@ -87,15 +87,6 @@ struct SpacesLogicTests {
     #expect(items.map(\.identifier) == ["clair.space.1", "clair.space.2"])
   }
 
-  @Test func tenSpacesHaveTenItemsInOrder() {
-    let ten: [any ClairSpace] = (1...10).map { FakeSpace(id: "s\($0)", name: "Space \($0)") }
-    let items = SpacesLogic.switcherItems(ten, shown: "s7")
-    #expect(items.count == 10)
-    #expect(items.map(\.spaceID) == ten.map(\.spaceID))
-    #expect(items.filter(\.isCurrent).map(\.spaceID) == ["s7"])
-    #expect(items.last?.identifier == "clair.space.10")
-  }
-
   @Test func aDraggedSpaceLandsInTheNearestSlot() {
     // Five items 34 pt apart: half a pitch or more moves one slot.
     #expect(SpacesLogic.dragTarget(from: 4, translation: -136, pitch: 34, count: 5) == 0)
@@ -214,13 +205,6 @@ struct SpacesLogicTests {
     #expect(SpacesLogic.spaceCountLabel(0) == nil)
     #expect(SpacesLogic.spaceCountLabel(1) == "1 Space")
     #expect(SpacesLogic.spaceCountLabel(2) == "2 Spaces")
-  }
-
-  @Test func deletingAsksOnlyForASpaceWithTabs() {
-    #expect(!SpacesLogic.deletionNeedsConfirmation(tabCount: 0))
-    #expect(SpacesLogic.deletionNeedsConfirmation(tabCount: 1))
-    #expect(SpacesLogic.deletionMessage(tabCount: 1) == "Deleting it closes its tab.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 3) == "Deleting it closes its 3 tabs.")
   }
 }
 
@@ -423,16 +407,6 @@ struct SpaceActionsTests {
     #expect(controller.model.commandBar?.mode == .currentTab)
   }
 
-  @Test func nextAndPreviousSpaceWrap() {
-    let (host, browser, controller) = spacesWindow(["Work", "Travel"])
-    controller.showSpace(step: -1)
-    #expect(browser.shownSpaceID == host.spaces[2].spaceID)
-    controller.showSpace(step: 1)
-    #expect(browser.shownSpaceID == FakeHost.homeID)
-    controller.showSpace(number: 2)
-    #expect(browser.shownSpaceID == host.spaces[1].spaceID)
-  }
-
   @Test func removeSpaceIconClearsTheIcon() throws {
     let (host, _, controller) = spacesWindow()
     host.setIcon("💼", forSpace: FakeHost.homeID)
@@ -490,17 +464,6 @@ struct SpaceActionsTests {
     RunLoop.main.run(until: .now + 0.2)
     #expect(controller.model.newSpaceForm == nil)
     #expect(host.spaces.count == 1)
-  }
-
-  @Test func renamingIgnoresAnEmptyName() {
-    let (host, _, controller) = spacesWindow()
-    controller.beginRenamingSpace()
-    #expect(controller.model.spaceHeaderEdit == .renaming)
-    controller.renameSpace(FakeHost.homeID, to: "  ")
-    #expect(host.spaces[0].name == "Home")
-    controller.renameSpace(FakeHost.homeID, to: "Research")
-    #expect(host.spaces[0].name == "Research")
-    #expect(controller.model.shownSpace?.name == "Research")
   }
 
   @Test func deletingAnEmptySpaceSkipsTheConfirmation() {

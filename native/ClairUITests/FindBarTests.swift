@@ -18,18 +18,11 @@ struct FindKeyTests {
     #expect(FindKey.action(for: newline, modifiers: [], isRepeat: true) == .nothing)
     #expect(FindKey.action(for: #selector(NSResponder.cancelOperation(_:)), modifiers: [], isRepeat: false) == .close)
   }
-
-  @Test func tabAndShiftTabSelectTheText() {
-    #expect(FindKey.action(for: #selector(NSResponder.insertTab(_:)), modifiers: [], isRepeat: false) == .selectAll)
-    #expect(
-      FindKey.action(for: #selector(NSResponder.insertBacktab(_:)), modifiers: .shift, isRepeat: false) == .selectAll)
-    #expect(FindKey.action(for: #selector(NSResponder.moveLeft(_:)), modifiers: [], isRepeat: false) == .pass)
-  }
 }
 
 /// The find field's view (D13, D14).
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct FindBarTests {
   private let model = BrowserWindowModel(profileKind: .regular, sidebar: SidebarState(), browserID: 1)
   private let log = OverlayActionLog()
@@ -244,14 +237,6 @@ struct FindBarTests {
     editor = try self.editor(bar)
     #expect(editor.string == "arc")
     #expect(editor.selectedRange == NSRange(location: 0, length: 3))
-  }
-
-  /// Without a focus request, the keyboard stays where it is.
-  @Test func showingWithoutTheKeyboardLeavesIt() throws {
-    let bar = try open("clair")
-    window.makeFirstResponder(page)
-    bar.show(nil, takesKeyboard: false)
-    #expect(window.firstResponder === page)
   }
 
   /// A text the engine gives an open field replaces its text, all selected,

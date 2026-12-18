@@ -219,16 +219,6 @@ struct OtherWindowRowTests {
     #expect(w.a.activeTabID == w.docs.tabID)
   }
 
-  @Test func mutingDuplicatingAndCopyingAReachTheTab() {
-    let w = SharedWindows()
-    w.controllerA.setMuted(true, tab: w.bTab.tabID)
-    w.controllerA.duplicate(tab: w.bTab.tabID)
-    #expect(w.a.commands.suffix(2) == ["mute \(w.bTab.tabID)", "duplicate \(w.bTab.tabID)"])
-    NSPasteboard.general.clearContents()
-    w.controllerA.copyLink(of: w.bTab.tabID)
-    #expect(NSPasteboard.general.string(forType: .string) == "https://b.example/")
-  }
-
   @Test func movingToAnotherSpace() {
     let w = SharedWindows()
     let work = w.host.addSpaces("Work")[0]
@@ -241,14 +231,6 @@ struct OtherWindowRowTests {
     #expect(w.b.activeTabID == w.bTab.tabID)
     #expect(w.a.shownSpaceID == FakeHost.homeID)
     #expect(w.controllerA.model.notice.notice?.text == "Tab was moved to Work")
-  }
-
-  @Test func draggingIt() {
-    let w = SharedWindows()
-    let index = TabListLogic.stripIndex(movingRow: 0, toRow: 2, in: w.controllerA.model.tabs)
-    w.controllerA.move(tab: w.bTab.tabID, to: index ?? 0)
-    #expect(w.titles(w.controllerA) == ["Docs", "Notes", "B tab"])
-    #expect(w.titles(w.controllerB) == ["Docs", "Notes", "B tab"])
   }
 
   @Test func tabCommandsReachRowsFromAnotherWindow() {

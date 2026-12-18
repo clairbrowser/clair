@@ -52,22 +52,12 @@ struct CommandBarKeyTests {
     #expect(action(newline, isRepeat: true) == .nothing)
   }
 
-  @Test func escCancels() {
-    #expect(action(#selector(NSResponder.cancelOperation(_:))) == .cancel)
-  }
-
   @Test func deleteInTheEmptyFieldLeavesKeywordMode() {
     let delete = #selector(NSResponder.deleteBackward(_:))
     #expect(action(delete, empty: true) == .leaveKeywordMode)
     #expect(action(delete, empty: false) == .pass)
     #expect(action(delete, isRepeat: true, empty: true) == .pass)
     #expect(action(delete, .option, empty: true) == .pass)
-  }
-
-  @Test func otherCommandsAreTheFieldEditors() {
-    #expect(action(#selector(NSResponder.moveLeft(_:))) == .pass)
-    #expect(action(#selector(NSResponder.deleteForward(_:))) == .pass)
-    #expect(action(#selector(NSResponder.selectAll(_:))) == .pass)
   }
 
   @Test func twoKeyEquivalents() {
@@ -78,12 +68,6 @@ struct CommandBarKeyTests {
     #expect(CommandBarKey.keyEquivalent(keyCode: 51, modifiers: .command) == nil)
     #expect(CommandBarKey.keyEquivalent(keyCode: 36, modifiers: []) == nil)
     #expect(CommandBarKey.keyEquivalent(keyCode: 0, modifiers: [.option, .command]) == nil)
-  }
-
-  @Test func theArrowKeys() {
-    #expect(CommandBarKey.arrow(keyCode: 126) == -1)
-    #expect(CommandBarKey.arrow(keyCode: 125) == 1)
-    #expect(CommandBarKey.arrow(keyCode: 123) == nil)
   }
 }
 

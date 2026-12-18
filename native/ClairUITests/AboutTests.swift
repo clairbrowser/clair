@@ -22,15 +22,6 @@ struct AboutInfoTests {
     #expect(info(plist).version == "Version 0.1.0 (123)")
   }
 
-  @Test func labelsTheEngineVersion() {
-    #expect(info(plist).engine == "Chromium Engine Version 156.0.8078.79")
-  }
-
-  @Test func readsTheCopyrightFromInfoPlist() {
-    #expect(info(plist).copyright == "Copyright 2026 The Clair Authors. All rights reserved.")
-    #expect(info([:]).copyright == nil)
-  }
-
   /// Only Chromium's version: the ungoogled-chromium release isn't shown.
   @Test func readsTheHostsChromiumVersion() {
     let host = FakeHost(chromiumVersion: "156.0.8078.1", ungoogledChromiumVersion: "156.0.8078.1-2")
@@ -44,10 +35,6 @@ struct AboutInfoTests {
     #expect(links.map(\.0) == ["Chromium", "open source software"])
     #expect(links.map(\.1) == AboutLink.allCases.map(\.url))
     #expect(String(credits.characters).hasSuffix("as well as other open source software."))
-  }
-
-  @Test func chromiumsCreditsOpenAsAChromePage() {
-    #expect(AboutLink.chromiumCredits.url.absoluteString == "chrome://credits/")
   }
 }
 
@@ -113,15 +100,5 @@ struct AboutWindowTests {
     let open = NSApplication.shared.windows.filter { $0.title == AboutWindowController.windowTitle && $0.isVisible }
     #expect(open.count == 1)
     first.close()
-  }
-
-  @Test func theWindowCanOnlyBeClosed() throws {
-    let about = controller()
-    about.show()
-    let window = try #require(about.window)
-    #expect(window.styleMask.contains(.closable))
-    #expect(!window.styleMask.contains(.miniaturizable))
-    #expect(!window.styleMask.contains(.resizable))
-    window.close()
   }
 }

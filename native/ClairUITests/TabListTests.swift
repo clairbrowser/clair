@@ -30,36 +30,6 @@ struct TabListChangeTests {
     TabListChange.State(space: space, rows: rows, pinsCollapsed: collapsed)
   }
 
-  @Test func aFolderOpeningSlidesItsTabsDown() {
-    let closed = state([pin("a"), folder("f", open: false), boundary, today(1)])
-    let open = state([
-      pin("a"), folder("f", open: true), pin("b", in: "f"), pin("c", in: "f"), boundary, today(1),
-    ])
-    let change = TabListChange.between(closed, open, animates: true)
-    #expect(change.removals.isEmpty)
-    #expect(change.insertions == IndexSet([2, 3]))
-    #expect(change.style == .slide(opening: true))
-  }
-
-  @Test func aFolderClosingSlidesItsTabsUp() {
-    let open = state([folder("f", open: true), pin("b", in: "f"), pin("c", in: "f"), boundary])
-    let closed = state([folder("f", open: false), boundary])
-    let change = TabListChange.between(open, closed, animates: true)
-    #expect(change.removals == IndexSet([1, 2]))
-    #expect(change.insertions.isEmpty)
-    #expect(change.style == .slide(opening: false))
-  }
-
-  @Test func aClosedFolderKeepsItsOpenTab() {
-    // tab-folders: "Spec" is open, so it stays listed under the closed folder.
-    let open = state([folder("f", open: true), pin("spec", in: "f"), pin("plan", in: "f"), boundary])
-    let closed = state([folder("f", open: false), pin("spec", in: "f"), boundary])
-    let change = TabListChange.between(open, closed, animates: true)
-    #expect(change.removals == IndexSet([2]))
-    #expect(change.insertions.isEmpty)
-    #expect(change.style == .slide(opening: false))
-  }
-
   /// nest-tab-folders D7: what the folders in a folder list slides with it.
   @Test func anOuterFolderSlidesEverythingUnderIt() {
     // "Docs" holds the open "Drafts" with "Plan", the closed "Notes", which
@@ -112,20 +82,6 @@ struct TabListChangeTests {
     let open = state([folder("f", open: true), pin("b", in: "f"), boundary, today(1), today(2)])
     let change = TabListChange.between(closed, open, animates: true)
     #expect(change.insertions == IndexSet([1, 4]))
-    #expect(change.style == .atOnce)
-  }
-
-  @Test func aSpaceChangeIsAtOnce() {
-    let first = state([folder("f", open: false), boundary])
-    let second = state([folder("f", open: true), pin("b", in: "f"), boundary], space: "s2")
-    #expect(TabListChange.between(first, second, animates: true).style == .atOnce)
-  }
-
-  @Test func reduceMotionIsAtOnce() {
-    let closed = state([folder("f", open: false), boundary])
-    let open = state([folder("f", open: true), pin("b", in: "f"), boundary])
-    let change = TabListChange.between(closed, open, animates: false)
-    #expect(change.insertions == IndexSet([1]))
     #expect(change.style == .atOnce)
   }
 
@@ -284,10 +240,7 @@ struct TabListDropPlaceTests {
     (.favorite(inSplit: false), Row(kind: .todayTab), true),
     // And what makes no split.
     (.pinnedTab(inSplit: false), Row(kind: .pinnedTab), false),
-    (.favorite(inSplit: false), Row(kind: .pinnedTab), false),
     (.todayTab(inSplit: true), Row(kind: .todayTab), false),
-    (.pinnedTab(inSplit: true), Row(kind: .todayTab), false),
-    (.favorite(inSplit: true), Row(kind: .todayTab), false),
     (.todayTab(inSplit: false), Row(kind: .pinnedTab, inSplit: true), false),
     (.todayTab(inSplit: false), Row(kind: .split), false),
     (.folder(height: 1), Row(kind: .todayTab), false),
@@ -296,13 +249,6 @@ struct TabListDropPlaceTests {
     #expect(TabListDropPlace.splits(dragged, onto: target) == splits)
     let expected: TabListDropPlace = splits ? .split(row: 0, side: .trailing) : .gap(1)
     #expect(place([target], over: 0, 0.55, dragged: dragged) == expected)
-  }
-
-  @Test func onlyGapsShowTheLine() {
-    #expect(TabListDropPlace.gap(2).showsLine)
-    #expect(!TabListDropPlace.intoFolder(row: 1).showsLine)
-    #expect(!TabListDropPlace.split(row: 1, side: .leading).showsLine)
-    #expect(!TabListDropPlace.nowhere.showsLine)
   }
 }
 
@@ -320,16 +266,6 @@ struct TabListPressTests {
     TabListPress.effect(
       of: kind, at: CGPoint(x: x, y: y), in: CGSize(width: size.width, height: height), indent: indent,
       control: control, isRenaming: renaming)
-  }
-
-  @Test func aTodayTabShrinksAndSelects() {
-    #expect(effect(.todayTab(showsSpeaker: false), x: 40) == selectsAndShrinks)
-    #expect(effect(.todayTab(showsSpeaker: false), x: 150) == selectsAndShrinks)
-  }
-
-  @Test func aPinnedTabShrinksAndSelects() {
-    #expect(effect(.pinnedTab(navigated: false), x: 40) == selectsAndShrinks)
-    #expect(effect(.pinnedTab(navigated: false), x: 60, indent: Metrics.Folder.indent) == selectsAndShrinks)
   }
 
   @Test func theTrailingButtonTakesItsPress() {

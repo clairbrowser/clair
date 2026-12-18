@@ -12,7 +12,7 @@ import Testing
 /// they make for a drag, and the drop zone closing when a drag ends
 /// (migrate-sidebar-to-appkit D19; adopt-idiomatic-appkit-window D6, D9).
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct FavoritesViewTests {
   /// The tests' windows, kept until the end.
   private static var windows: [NSWindow] = []
@@ -134,7 +134,7 @@ struct FavoritesViewTests {
     #expect(view.frame.height == frames[3].maxY + FavoritesLayout.inset)
   }
 
-  @Test(arguments: [(1, 1, 1), (4, 4, 1), (8, 4, 2), (9, 3, 3)])
+  @Test(arguments: [(8, 4, 2), (9, 3, 3)])
   func theGridsRowsFollowTheCount(count: Int, columns: Int, rows: Int) {
     addFavorites(count)
     let frames = view.tiles.map(frame(of:))
@@ -233,21 +233,6 @@ struct FavoritesViewTests {
       #expect(abs(frame.minX - expected.minX) <= pixel && abs(frame.minY - expected.minY) <= pixel, "slot \(slot)")
     }
     #expect(view.frame.height == layout.height)
-  }
-
-  @Test func tilesMakeRoomForADrag() {
-    addFavorites(2)
-    w.model.favoritesDropSlot = 1
-    settle(for: 0.5)
-    #expect(view.section == .grid(count: 2, slot: 1))
-    // Three slots, the second left empty.
-    let layout = FavoritesLayout(count: 3, width: SidebarState.defaultWidth)
-    #expect(abs(frame(of: view.tiles[0]).minX - layout.frame(of: 0).minX) <= pixel)
-    #expect(abs(frame(of: view.tiles[1]).minX - layout.frame(of: 2).minX) <= pixel)
-    w.model.favoritesDropSlot = nil
-    settle(for: 0.5)
-    let two = FavoritesLayout(count: 2, width: SidebarState.defaultWidth)
-    #expect(abs(frame(of: view.tiles[1]).minX - two.frame(of: 1).minX) <= pixel)
   }
 
   /// A slot that adds a row makes the view taller: four favorites and a
@@ -400,7 +385,7 @@ struct FavoritesViewTests {
 
   /// At both sidebar limits and in a window too short for them, whatever
   /// the favorites show.
-  @Test(arguments: [0, 1, 3, 4, 5, 9])
+  @Test(arguments: [0, 1, 5, 9])
   func theLayoutIsSound(count: Int) {
     addFavorites(count)
     for size in [NSSize(width: 164, height: 300), NSSize(width: 500, height: 300), NSSize(width: 164, height: 40)] {

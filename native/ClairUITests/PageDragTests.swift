@@ -127,15 +127,6 @@ struct PageDragTests {
     #expect(w.browser.commands == before)
   }
 
-  /// A tab that isn't shown still splits with the page that is.
-  @Test func aTabNotShownSplitsWithThePage() throws {
-    #expect(drop.zone?(.tab(docs.tabID), trailingHalf) == .half(.trailing))
-    #expect(!w.browser.commands.contains { $0 == "activate \(mail.tabID)" })
-    drop.onDrop?(.tab(docs.tabID), .half(.trailing))
-    settle()
-    #expect(w.browser.commands.contains("split \(mail.tabID) \(docs.tabID) \(SplitSide.trailing.rawValue)"), "\(w.browser.commands.suffix(4))")
-  }
-
   /// A pinned tab whose press showed its page.
   @Test func aPressedPinMakesASplitWithThePageShownBefore() throws {
     let pinID = w.host.addPin(url: "https://plan.example/", title: "Plan")

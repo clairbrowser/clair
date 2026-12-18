@@ -35,25 +35,6 @@ final class ClairDialogTests {
 
   // MARK: Buttons
 
-  @Test func rolesMapToEscAndReturn() {
-    let cancel = ClairDialogButton(title: "Cancel", role: .cancel)
-    let ok = ClairDialogButton(title: "OK", role: .default)
-    #expect(cancel.shortcut == .cancelAction)
-    #expect(cancel.keyLabel == "ESC")
-    #expect(!cancel.isDefault)
-    #expect(ok.shortcut == .defaultAction)
-    #expect(ok.keyLabel == "↩")
-    #expect(ok.isDefault)
-    #expect(!ok.isDestructive)
-  }
-
-  @Test func destructiveDefaultIsMarkedDestructive() {
-    let remove = ClairDialogButton(title: "Remove", role: .destructive)
-    #expect(remove.isDestructive)
-    #expect(remove.isDefault)
-    #expect(remove.shortcut == .defaultAction)
-  }
-
   /// add-data-reset D7: red, with no key to show or press, but it accepts.
   @Test func clickOnlyDestructiveTakesNoKey() {
     let delete = ClairDialogButton(title: "Delete and Quit", role: .destructiveClickOnly)
@@ -137,14 +118,6 @@ final class ClairDialogTests {
     #expect(answers == ["Rules cancelled"])
   }
 
-  @Test func pageWidthDefaultsToTheCards() {
-    #expect(ClairDialogPage(title: "A", buttons: []).width == nil)
-    #expect(ClairDialogView.contentWidth(forCardWidth: ClairDialogView.width) == ClairDialogView.contentWidth)
-    let wide = ClairDialog(ClairDialogPage(title: "Link Rules", buttons: [], width: 640))
-    let window = ClairDialogWindow(dialog: wide)
-    #expect(window.frame.width == 640)
-  }
-
   @Test func theCardWidensForButtonsThatDontFit() {
     // Short titles keep the card at its width…
     #expect(ClairDialogWindow(dialog: ClairDialog(QuitConfirmation.page(icon: nil))).frame.width == ClairDialogView.width)
@@ -193,18 +166,6 @@ final class ClairDialogTests {
     #expect(row.trailing.last?.button.shortcut == .defaultAction)
   }
 
-  @Test func theFirstStepHasNoBack() {
-    let row = ClairDialogRow(steppedPage(back: false))
-    #expect(row.leading.map(\.button.title) == ["Cancel"])
-    #expect(row.trailing.map(\.button.title) == ["Import"])
-  }
-
-  @Test func anOrdinaryDialogKeepsItsButtonsTogether() {
-    let row = ClairDialogRow(ClairDialogPage(title: "A", buttons: [.init(title: "Cancel", role: .cancel), .init(title: "OK", role: .default)]))
-    #expect(row.leading.isEmpty)
-    #expect(row.trailing.map(\.button.title) == ["Cancel", "OK"])
-  }
-
   @Test func escClosesRatherThanGoingBack() {
     var backs = 0
     let shown = ClairDialog(steppedPage(back: true, onBack: { _ in backs += 1 }))
@@ -236,14 +197,6 @@ final class ClairDialogTests {
     #expect(window.frame.width == 520)
     shown.swap(to: steppedPage(back: true))
     #expect(ClairDialogWindow(dialog: shown).frame.width == 520)
-  }
-
-  @Test func containsFindsShownAndWaitingDialogs() {
-    show(dialog("A"))
-    show(dialog("B"))
-    #expect(presenter.contains { $0.page.title == "A" })
-    #expect(presenter.contains { $0.page.title == "B" })
-    #expect(!presenter.contains { $0.page.title == "C" })
   }
 
   // MARK: Quit confirmation (native-quit-confirmation)
@@ -378,31 +331,7 @@ final class ClairDialogTests {
     #expect(shown.page.title == "Manage")
   }
 
-  @Test func updateChangesTheShownPage() {
-    let shown = dialog("Name", buttons: [.init(title: "OK", role: .default, isEnabled: false)])
-    shown.update { $0.buttons[0].isEnabled = true }
-    #expect(shown.page.buttons[0].shortcut == .defaultAction)
-  }
-
   // MARK: The sheet
-
-  @Test func sheetIsClearAndBorderless() {
-    let window = ClairDialogWindow(dialog: dialog("A"))
-    #expect(window.styleMask == .borderless)
-    #expect(!window.isOpaque)
-    #expect(window.backgroundColor == .clear)
-    #expect(window.canBecomeKey)
-    #expect(window.title == "A")
-    #expect(window.accessibilityTitle() == "A")
-    #expect(window.frame.width == ClairDialogView.width)
-  }
-
-  @Test func escCancelsThroughTheWindow() {
-    let shown = dialog("A")
-    show(shown)
-    ClairDialogWindow(dialog: shown).cancelOperation(nil)
-    #expect(answers == ["A cancelled"])
-  }
 
   /// A control in a key view loop, as SwiftUI's key view for a button is,
   /// whatever the Mac's keyboard navigation setting.

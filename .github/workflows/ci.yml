@@ -169,7 +169,7 @@ jobs:
     name: Script tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - name: Check out
@@ -251,7 +251,7 @@ jobs:
     name: Native layer build and tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - name: Check out
@@ -262,7 +262,7 @@ jobs:
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
 
-      # GetMac's Macs start each job with the display asleep, and AppKit then
+      # Prevents the hosted Mac's display from sleeping: with it asleep, AppKit
       # finishes no animation, such as a popover's close (ADR 003). The
       # runner stops caffeinate when the job ends.
       - name: Keep the display awake
@@ -393,7 +393,7 @@ jobs:
     name: Patch check
     needs: engine-key
     if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'xcode-27' || 'getmac-golden-gate-rc' }}
+    runs-on: xcode-27
     # Keep .github/scripts/engine-update-status.sh's default the same.
     timeout-minutes: 60
     steps:

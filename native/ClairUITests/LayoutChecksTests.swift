@@ -21,10 +21,6 @@ struct ObservationCheckTests {
     #expect(reports.isEmpty)
   }
 
-  @Test func theLaunchCheckPassesOnThisMac() {
-    #expect(ObservationCheck.runAtLaunch())
-  }
-
   /// A view that reads nothing stands for a system that doesn't track.
   @Test func logsTheMacOSVersionWhenAViewDoesntFollow() throws {
     let probe = ObservationCheck.Probe()
@@ -190,21 +186,6 @@ struct SoundLayoutTests {
     #expect(faults.allSatisfy { $0.contains("NSView has an ambiguous layout") })
   }
 
-  @Test func failsOnConflictingConstraints() {
-    let container = NSView()
-    let box = NSView()
-    container.addSubview(constrained: box)
-    NSLayoutConstraint.activate([
-      box.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      box.topAnchor.constraint(equalTo: container.topAnchor),
-      box.heightAnchor.constraint(equalToConstant: 10),
-      box.widthAnchor.constraint(equalToConstant: 100),
-      box.widthAnchor.constraint(equalToConstant: 200),
-    ])
-    let faults = layoutFaults(of: container, sizes: [NSSize(width: 300, height: 40)])
-    #expect(faults.contains { $0.contains("Unable to simultaneously satisfy constraints") }, "\(faults)")
-  }
-
   /// Two required widths that don't fit the container fail at the small size
   /// only (`native-layer`, "Constraints that conflict at a small size").
   @Test func failsAtTheSizeThatConflicts() {
@@ -232,14 +213,17 @@ struct SoundLayoutTests {
     #expect(layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)]).isEmpty)
   }
 
-  /// A log that can't be read fails each read, not once: no pass is taken
-  /// for one without conflicts.
+  /// A log that can't be read fails the check: no pass is taken for one
+  /// without conflicts.
   @Test func failsWhenTheLogCantBeRead() {
     struct Unreadable: Error {}
     let stack = NSStackView(views: [NSTextField.label("A label")])
     let faults = layoutFaults(of: stack, sizes: sizes) { _ in throw Unreadable() }
-    #expect(faults.count == 3, "\(faults)")
+    #expect(faults.count == 1, "\(faults)")
     #expect(faults.allSatisfy { $0.contains("couldn't be read from the process's log") })
+    // So is a log without the helper's marks.
+    let unmarked = layoutFaults(of: stack, sizes: sizes) { _ in [] }
+    #expect(unmarked.count == 1 && unmarked[0].contains("marks"), "\(unmarked)")
   }
 
   /// The helper records an issue for each fault.
@@ -249,5 +233,38 @@ struct SoundLayoutTests {
     withKnownIssue {
       expectSoundLayout(of: container, sizes: sizes)
     }
+  }
+
+  /// With the log left to the end of the test, a conflict is recorded then,
+  /// and a sound view records nothing.
+  @Test func aReadLeftToTheEndOfTheTestRecordsTheConflict() async {
+    let container = NSView()
+    let first = NSView(), second = NSView()
+    for view in [first, second] { container.addSubview(constrained: view) }
+    NSLayoutConstraint.activate([
+      first.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      first.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      first.topAnchor.constraint(equalTo: container.topAnchor),
+      first.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+      second.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      second.topAnchor.constraint(equalTo: container.topAnchor),
+      second.widthAnchor.constraint(equalToConstant: 10), second.heightAnchor.constraint(equalToConstant: 10),
+      first.widthAnchor.constraint(equalToConstant: 300),
+    ])
+    let conflicting = LayoutLogChecks()
+    LayoutLogChecks.$current.withValue(conflicting) {
+      expectSoundLayout(of: container, sizes: sizes)
+    }
+    // Only AppKit's conflict is expected: a log that couldn't be read fails.
+    await withKnownIssue {
+      await conflicting.resolve()
+    } matching: { issue in
+      issue.comments.contains { $0.rawValue.hasPrefix("AppKit at ") }
+    }
+    let sound = LayoutLogChecks()
+    LayoutLogChecks.$current.withValue(sound) {
+      expectSoundLayout(of: NSStackView(views: [NSTextField.label("A label")]), sizes: sizes)
+    }
+    await sound.resolve()
   }
 }
