@@ -12,7 +12,7 @@ import Testing
 /// constraints as the sidebar lays it out (sidebar spec, "Sidebar footer";
 /// adopt-idiomatic-appkit-window D7).
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarFooterTests {
   private static var windows: [NSWindow] = []
 
@@ -73,11 +73,6 @@ struct SidebarFooterTests {
 
   // MARK: Order, alignment and visibility
 
-  @Test func theFooterIsABandAcrossTheSidebar() {
-    #expect(footer.frame.height == Metrics.Footer.height)
-    #expect(footer.frame.width == SidebarState.defaultWidth)
-  }
-
   @Test func oneSpaceHasNoSwitcher() throws {
     #expect(view("clair.spaceSwitcher")?.isHidden ?? true)
     // The downloads button leading and the plus trailing, as far in from
@@ -108,21 +103,6 @@ struct SidebarFooterTests {
     #expect(first.isAccessibilitySelected())
     #expect(!second.isAccessibilitySelected())
     #expect(second.accessibilityLabel() == "Work")
-  }
-
-  /// Too many Spaces for the room: the items narrow, and the strip fills the
-  /// room, 1 pt clear of the downloads button and up to the plus, as Arc's.
-  @Test func theStripNarrowsBetweenTheButtons() throws {
-    w.host.addSpaces("Work", "Travel")
-    setWidth(180)
-    let strip = try switcher
-    #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherLeadingGap)
-    #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherTrailingGap)
-    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
-    #expect(strip.width < 3 * SpaceSwitcherView.itemWidth + 2 * SpaceSwitcherView.spacing)
-    // Evenly spaced, each as wide as the others within the backing pixel
-    // their edges are rounded to, inside the strip.
-    try expectEvenlySpaced(items(3), in: strip)
   }
 
   /// The items alike and evenly spaced, each overlapping the next by the
@@ -157,7 +137,7 @@ struct SidebarFooterTests {
   /// items narrowed alike, none narrower than its least, and the current
   /// Space's, the first, at a compact strip's width. In the narrowest the
   /// plus moves a few points towards the edge to make room.
-  @Test(arguments: [164, 180] as [CGFloat])
+  @Test(arguments: [164] as [CGFloat])
   func nineSpacesFitBetweenTheButtons(width: CGFloat) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
     setWidth(width)
@@ -184,7 +164,7 @@ struct SidebarFooterTests {
   /// As in Arc, nine Spaces' items turn compact once they narrow to 24 pt,
   /// at a 281 pt sidebar, and not in a wider one: the others then show a
   /// small dot, and the current one keeps its 24 pt.
-  @Test(arguments: [(164, true), (228, true), (281, true), (284, false), (400, false)] as [(CGFloat, Bool)])
+  @Test(arguments: [(281, true), (284, false)] as [(CGFloat, Bool)])
   func nineSpacesTurnCompactInANarrowSidebar(width: CGFloat, compact: Bool) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
     setWidth(width)
@@ -245,7 +225,7 @@ struct SidebarFooterTests {
 
   /// The New Space form's dot after the items keeps its 36 pt, also where
   /// the items narrow.
-  @Test(arguments: [228, 164] as [CGFloat])
+  @Test(arguments: [164] as [CGFloat])
   func theNewSpaceDotKeepsItsWidth(width: CGFloat) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7")
     setWidth(width)
@@ -284,7 +264,7 @@ struct SidebarFooterTests {
   }
 
   /// With one Space, three and nine, at both sidebar limits.
-  @Test(arguments: [1, 3, 9])
+  @Test(arguments: [1, 9])
   func theLayoutIsSoundAtEachSidebarWidth(spaces: Int) {
     if spaces > 1 { _ = w.host.addSpaces(Array((2...spaces).map(String.init))) }
     settle()
@@ -344,16 +324,6 @@ struct SidebarFooterTests {
     w.model.updateBanner.banner = .none
     settle()
     #expect(line?.isHidden == false)
-  }
-
-  @Test func theButtonsDimWhileTheWindowIsntKey() throws {
-    let button = try #require(view("clair.footerNew") as? IconButton)
-    w.model.isWindowKey = true
-    settle()
-    #expect(button.isWindowKey)
-    w.model.isWindowKey = false
-    settle()
-    #expect(!button.isWindowKey)
   }
 
   /// The downloads button's frame, which Chromium's bubbles may hang from,

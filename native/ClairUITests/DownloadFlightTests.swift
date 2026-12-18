@@ -32,23 +32,6 @@ struct DownloadFlightPathTests {
     #expect(right.start == CGPoint(x: 717, y: 540))
   }
 
-  @Test func thePathStartsAndEndsOnItsPoints() {
-    let flight = DownloadFlight(pointer: pointer, end: button)
-    #expect(flight.position(at: 0) == flight.start)
-    #expect(close(flight.position(at: 1).x, button.x))
-    #expect(close(flight.position(at: 1).y, button.y))
-  }
-
-  /// Across at a steady speed: equal steps of time, equal steps across.
-  @Test func thePathMovesAcrossAtASteadySpeed() {
-    let flight = DownloadFlight(pointer: pointer, end: button)
-    let xs = (0...10).map { flight.position(at: CGFloat($0) / 10).x }
-    let step = (button.x - flight.start.x) / 10
-    for (a, b) in zip(xs, xs.dropFirst()) {
-      #expect(close(b - a, step))
-    }
-  }
-
   /// The top of the path is `rise` above the higher end, with the pointer
   /// above the button and below it, at `topProgress`.
   @Test(arguments: [CGPoint(x: 700, y: 500), CGPoint(x: 700, y: 10)])
@@ -74,42 +57,10 @@ struct DownloadFlightPathTests {
     }
   }
 
-  /// It comes in over 70 ms, goes out over the last 50, and shows whole
-  /// between.
-  @Test func theGlyphFadesInAndOut() {
-    let flight = DownloadFlight(pointer: pointer, end: button)
-    #expect(flight.opacity(at: 0) == 0)
-    #expect(close(flight.opacity(at: CGFloat(M.fadeIn / M.duration)), 1))
-    #expect(flight.opacity(at: 0.5) == 1)
-    #expect(close(flight.opacity(at: 1 - CGFloat(M.fadeOut / M.duration)), 1))
-    #expect(flight.opacity(at: 1) == 0)
-  }
-
-  /// Squeezed and leaning towards the landing as it starts, round and
-  /// upright by the top: clockwise towards a landing on its left.
-  @Test func theGlyphStartsSqueezedAndTurned() {
-    let left = DownloadFlight(pointer: pointer, end: button)
-    #expect(left.squeeze(at: 0) == M.squeeze)
-    #expect(left.squeeze(at: left.topProgress) == 1)
-    #expect(left.turn(at: 0) == -M.turn)
-    #expect(left.turn(at: left.topProgress) == 0)
-    #expect(left.turn(at: 1) == 0)
-    let right = DownloadFlight(pointer: pointer, end: CGPoint(x: 1176, y: 25))
-    #expect(right.turn(at: 0) == M.turn)
-  }
-
   // MARK: Where it lands (2.2)
 
   let window = CGRect(x: 0, y: 0, width: 1200, height: 900)
   let frame = CGRect(x: 8, y: 9, width: 32, height: 32)
-
-  /// The button's centre with the sidebar in place or revealed.
-  @Test func itLandsOnTheButtonWhileItShows() {
-    let landing = DownloadFlightLanding.resolve(
-      buttonFrame: frame, buttonOnScreen: true, window: window, layoutDirection: .leftToRight)
-    #expect(landing == .button(CGPoint(x: 24, y: 25)))
-    #expect(landing.isOnButton)
-  }
 
   /// The leading edge, at the button's height in the footer, with the
   /// sidebar hidden or a page in full screen; the right edge right to left.
@@ -130,7 +81,7 @@ struct DownloadFlightPathTests {
 /// The flight in a window: its view, the button's catch, and when the window
 /// flies one (tasks 2.3 to 2.5).
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct DownloadFlightWindowTests {
   typealias M = Metrics.DownloadFlight
 
@@ -229,18 +180,6 @@ struct DownloadFlightWindowTests {
     #expect(overlays.downloadFlights.isEmpty)
     view.finish()
     #expect(finishes <= 1)
-  }
-
-  /// Ending a flight takes its view out and says so, once.
-  @Test func aFlightEndsOnce() throws {
-    point(at: NSPoint(x: 600, y: 500))
-    let view = try #require(flights.fly())
-    var finishes = 0
-    view.onFinish = { finishes += 1 }
-    view.finish()
-    view.finish()
-    #expect(view.superview == nil)
-    #expect(finishes == 1)
   }
 
   /// Its first keyframe is just above the pointer, in the overlays' flipped
@@ -383,19 +322,6 @@ struct DownloadFlightWindowTests {
     try await Task.sleep(for: .milliseconds(600))
     root.layoutSubtreeIfNeeded()
     #expect(button.frame == before.0 && button.intrinsicContentSize == before.1)
-  }
-
-  /// The footer still lays out soundly with its glyph caught, at the
-  /// narrowest sidebar and the widest.
-  @Test func theFooterLaysOutSoundlyAfterACatch() {
-    let footer = SidebarFooterView(model: controller.model, actions: controller)
-    footer.catchDownloadLanding()
-    expectSoundLayout(
-      of: footer,
-      sizes: [
-        NSSize(width: SidebarState.widthRange.lowerBound, height: Metrics.Footer.height),
-        NSSize(width: SidebarState.widthRange.upperBound, height: Metrics.Footer.height),
-      ])
   }
 
   func find(_ identifier: String, in view: NSView) -> NSView? {

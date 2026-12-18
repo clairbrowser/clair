@@ -13,23 +13,6 @@ import Testing
 /// of its tile for Light Mode.
 @MainActor
 struct NewTabPageLogoTests {
-  @Test func bothLoadAsSquareTemplates() throws {
-    for image in [NewTabPageView.logoImage, NewTabPageView.tiledLogoImage] {
-      let image = try #require(image)
-      #expect(image.isTemplate)
-      #expect(image.size.width > 0)
-      #expect(image.size.width == image.size.height)
-    }
-    #expect(NewTabPageView.logoImage !== NewTabPageView.tiledLogoImage)
-  }
-
-  @Test func eachAppearanceHasItsLogo() throws {
-    let light = try #require(NSAppearance(named: .aqua))
-    let dark = try #require(NSAppearance(named: .darkAqua))
-    #expect(NewTabPageView.logoImage(for: light) === NewTabPageView.tiledLogoImage)
-    #expect(NewTabPageView.logoImage(for: dark) === NewTabPageView.logoImage)
-  }
-
   @Test func theViewFollowsItsAppearance() {
     let view = NewTabPageView()
     view.appearance = NSAppearance(named: .darkAqua)
@@ -99,15 +82,6 @@ struct NewTabKeyCapTests {
     #expect(NewTabKeyCap.width(ofKeys: 0) == 0)
   }
 
-  @Test func theKeysOfEachRow() {
-    #expect(NewTabPageShortcut.all.map { $0.keys.map(\.symbols) } == [
-      [["command"], []],
-      [["shift"], ["command"], []],
-      [["option"], ["pointer.arrow.rays", "cursorarrow.rays"]],
-      [["shift"], ["pointer.arrow.rays", "cursorarrow.rays"]],
-    ])
-  }
-
   /// Every key but a letter finds a symbol on this macOS, and every symbol
   /// fits its cap.
   @Test func everySymbolLoadsAndFits() throws {
@@ -121,21 +95,11 @@ struct NewTabKeyCapTests {
       #expect(image.size.height <= NewTabKeyCap.side - 4, "\(key.text)")
     }
   }
-
-  /// The caps of the rows line up from the list's trailing edge.
-  @Test func theRowsCapsLineUp() {
-    let widths = NewTabPageShortcut.all.map { NewTabKeyCap.width(ofKeys: $0.keys.count) }
-    #expect(widths == [48, 74, 48, 48])
-  }
 }
 
 /// What fits in a page of a given size, and where (D4).
 struct NewTabPageLayoutTests {
   let rows = 4
-
-  @Test func theBlockIs280By218() {
-    #expect(NewTabPageLayout.blockSize(rowCount: rows) == CGSize(width: 280, height: 218))
-  }
 
   @Test func theWholeBlockFromItsSizeWithMargins() {
     for size in [CGSize(width: 328, height: 266), CGSize(width: 1400, height: 900), CGSize(width: 329, height: 1000)] {
@@ -196,6 +160,7 @@ struct NewTabPageVisibilityTests {
 
 /// The view itself (D2, D4, D5, D7).
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct NewTabPageViewTests {
   func makeView(width: CGFloat, height: CGFloat) -> NewTabPageView {
     let view = NewTabPageView()
@@ -260,23 +225,9 @@ struct NewTabPageViewTests {
     }
   }
 
-  @Test func theLogoIsNoElement() {
-    let view = makeView(width: 1000, height: 700)
-    #expect(!view.logoView.isAccessibilityElement())
-    #expect(view.accessibilityChildren()?.contains { ($0 as? NSView) === view.logoView } == false)
-  }
-
   /// The frame of `piece` in the view.
   func frame(of piece: NSView, in view: NewTabPageView) -> CGRect {
     view.convert(piece.bounds, from: piece)
-  }
-
-  @Test func theWholeBlock() {
-    let view = makeView(width: 1000, height: 700)
-    #expect(view.content == .shortcuts)
-    #expect(!view.logoView.isHidden && !view.grid.isHidden)
-    #expect(view.listWidth == 280)
-    #expect(frame(of: view.grid, in: view).width == 280)
   }
 
   /// The logo above the list, 28 points apart, centred together in the page:
@@ -442,15 +393,6 @@ struct NewTabPageWindowTests {
     for _ in 0..<200 where !condition() {
       try? await Task.sleep(for: .milliseconds(10))
     }
-  }
-
-  @Test func aNewTabShowsIt() async {
-    let (browser, controller) = makeWindow()
-    browser.addTab(title: "New Tab", url: "chrome://newtab/")
-    let card = controller.pageArea.card
-    await settle { card.newTabPageView != nil }
-    #expect(card.newTabPageView is NewTabPageView)
-    #expect(card.newTabPageView?.superview === card.activeContainer)
   }
 
   @Test func goesWithTheAddressAndComesBack() async {

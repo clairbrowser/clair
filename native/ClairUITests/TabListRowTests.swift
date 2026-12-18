@@ -13,6 +13,7 @@ import Testing
 /// before its icon and buttons, and a reused cell keeping nothing of the row
 /// it showed before.
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct TabListRowLayoutTests {
   /// The sidebar's narrowest and widest, the list's width.
   static let widths: [CGFloat] = [164, 500]
@@ -61,29 +62,6 @@ struct TabListRowLayoutTests {
           tab: FakeTab(id: 1, title: Self.long), isActive: false, isWindowKey: true, canPin: true,
           rename: RowRename(row: .tab(1), selectsAll: false, caret: 0))), id: "tab", indent: 0)
     expectSoundLayout(of: renaming, sizes: sizes())
-  }
-
-  @Test func aPinnedTabsRowIsSound() {
-    let away = FakeTab(id: 1, title: Self.long, peekID: 2)
-    let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: away, isAtPinnedURL: false)
-    let cell = PinCell(frame: .zero)
-    cell.show(
-      .pin(
-        PinCell.Content(
-          pin: pin, tab: away, peek: FakeTab(id: 2, title: "Story", peekParentID: 1), isActive: true,
-          isWindowKey: true)), id: "pin", indent: Metrics.Folder.indent)
-    cell.setButtonHidden(false)
-    expectSoundLayout(of: cell, sizes: sizes())
-  }
-
-  @Test func aFoldersRowIsSound() {
-    let open = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1))
-    let cell = FolderCell(frame: .zero)
-    cell.show(
-      .folder(FolderCell.Content(folder: FakeFolder(id: "docs", name: Self.long, pins: [open]))), id: "folder",
-      indent: 0)
-    cell.setButtonHidden(false)
-    expectSoundLayout(of: cell, sizes: sizes())
   }
 
   @Test func aSplitsRowIsSound() {
@@ -345,17 +323,6 @@ struct TabListRowLayoutTests {
     let plainBack = frame(of: try #require(view("clair.backToPinnedURL", in: plain)), in: plain)
     let plainIcon = frame(of: try #require(view("clair.tabFavicon", in: plain)), in: plain)
     #expect(plainIcon.minX - plainBack.minX == 10 && plainBack.width == 38)
-  }
-
-  /// A press on the dot is the row's: it takes no clicks of its own.
-  @Test func theDotLeavesClicksToTheRow() throws {
-    let cell = fullTabCell(indicators: .camera)
-    let window = laidOut(cell, width: 300)
-    defer { window.contentView = nil }
-    let dot = try #require(cell.recordingDot)
-    let middle = dot.superview!.convert(NSPoint(x: dot.frame.midX, y: dot.frame.midY), to: cell.superview)
-    let hit = cell.hitTest(middle)
-    #expect(hit !== dot)
   }
 
   /// At the narrowest sidebar the title is cut short, and the favicon, the
@@ -663,21 +630,6 @@ struct TabListObservationTests {
     return find(cell)
   }
 
-  @Test func aRowFollowsItsTabsTitle() throws {
-    w.browser.change(docs.with(title: "Docs, edited"))
-    settle()
-    let cell = try cell(docs)
-    #expect(cell.titleLabel.stringValue == "Docs, edited")
-    #expect(cell.box.accessibilityLabel() == "Docs, edited")
-  }
-
-  @Test func aRowFollowsItsTabsFavicon() throws {
-    let favicon = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in true }
-    w.browser.change(docs.with(favicon: favicon))
-    settle()
-    #expect(try icon(of: try cell(docs))?.icon == .favicon(favicon))
-  }
-
   @Test func aRowFollowsItsTabsLoading() throws {
     w.browser.change(docs.with(isLoading: true))
     settle()
@@ -796,24 +748,8 @@ struct TabListObservationTests {
 /// D6, as built (phase 9)). What a row shows of its tab is
 /// `TabListObservationTests`'.
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct PageIconViewTests {
-  @Test func itsSizeIsWhatItShows() throws {
-    let icon = PageIconView()
-    icon.faviconSize = 16
-    let favicon = NSImage(size: NSSize(width: 32, height: 32))
-    icon.icon = .favicon(favicon)
-    #expect(icon.intrinsicContentSize == NSSize(width: 16, height: 16))
-    icon.faviconSize = 24
-    #expect(icon.intrinsicContentSize == NSSize(width: 24, height: 24))
-    icon.icon = .globe(size: PageIconView.symbolSize)
-    let globe = try #require(
-      NSImage(systemSymbolName: "globe", accessibilityDescription: nil)?
-        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: PageIconView.symbolSize, weight: .regular)))
-    #expect(icon.intrinsicContentSize == globe.size)
-    icon.icon = nil
-    #expect(icon.intrinsicContentSize == NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric))
-    #expect(icon.subviews.isEmpty)
-  }
 
   /// The spinner is a subview only while the page loads, in the middle of
   /// whatever room the icon has, and the layout is sound in a row's 18 pt

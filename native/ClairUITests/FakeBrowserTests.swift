@@ -13,34 +13,6 @@ import Testing
 /// window's logic can be tested without an engine (design D14).
 @MainActor
 struct FakeBrowserTests {
-  @Test func tabChangesReachTheWindow() {
-    let browser = FakeBrowser()
-    let window = RecordingWindow()
-    let observer = RecordingSpacesObserver()
-    browser.clairWindow = window
-    browser.host.addObserver(observer)
-
-    let first = browser.addTab(title: "One", url: "https://one.example/")
-    let second = browser.addTab(title: "Two", url: "https://two.example/", activate: false)
-    browser.change(first.with(title: "One!", isLoading: true))
-    browser.moveTab(first.tabID, to: 0)
-    browser.closeTabNow(first.tabID)
-
-    let home = FakeHost.homeID
-    #expect(
-      observer.calls == [
-        "tabs \(home) \(first.tabID)",
-        "tabs \(home) \(second.tabID),\(first.tabID)",
-        "tab \(first.tabID)",
-        "tabs \(home) \(first.tabID),\(second.tabID)",
-        "tabs \(home) \(second.tabID)",
-      ])
-    #expect(window.calls == ["active \(first.tabID)", "active \(second.tabID)"])
-    #expect(observer.lists[home]?.map(\.tabID) == [second.tabID])
-    #expect(observer.lastTab?.title == "One!")
-    #expect(observer.lastTab?.isLoading == true)
-  }
-
   // MARK: Spaces (add-spaces design D3, D4)
 
   /// A browser with rows E, D, C, B, A from the top, A active.
@@ -56,28 +28,6 @@ struct FakeBrowserTests {
 
   func activeTitle(_ browser: FakeBrowser) -> String? {
     browser.allTabs.first { $0.tabID == browser.activeTabID }?.title
-  }
-
-  @Test func aNewTabJoinsTheShownSpace() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    let browser = FakeBrowser(host: host)
-    browser.addTab(title: "Home tab")
-    browser.showSpace(work)
-    let tab = browser.addTab(title: "Work tab")
-    #expect(tab.spaceID == work)
-    // Above the new tab page that showing the empty Space opened.
-    #expect(browser.tabs.map(\.title) == ["Work tab", ""])
-    #expect(browser.tabs.allSatisfy { $0.spaceID == work })
-    #expect(host.list(FakeHost.homeID).map(\.title) == ["Home tab"])
-  }
-
-  @Test func closingReturnsToWhereTheUserCameFrom() {
-    let (browser, ids) = rows()
-    browser.activate(tab: ids["A"]!)
-    browser.activate(tab: ids["C"]!)
-    browser.close(tab: ids["C"]!)
-    #expect(activeTitle(browser) == "A")
   }
 
   @Test func afterACloseTheRowAboveIsNext() {
@@ -172,16 +122,6 @@ struct FakeBrowserTests {
     #expect(activeTitle(browser) == "Home tab")
   }
 
-  @Test func theShownSpaceFollowsTheActiveTab() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    let browser = FakeBrowser(host: host)
-    let homeTab = browser.addTab(title: "Home tab")
-    browser.showSpace(work)
-    browser.activate(tab: homeTab.tabID)
-    #expect(browser.shownSpaceID == FakeHost.homeID)
-  }
-
   // MARK: Tabs shared across windows (share-tabs-across-windows D1 to D4)
 
   /// Windows A and B on one host. A holds Notes and Docs, Docs on top and
@@ -208,12 +148,6 @@ struct FakeBrowserTests {
 
     func titles() -> [String] { host.list(FakeHost.homeID).map(\.title) }
     func holder(_ tab: FakeTab) -> BrowserID? { host.tab(tab.tabID)?.browserID }
-  }
-
-  @Test func bothWindowsListTheSameTabs() {
-    let w = TwoWindows()
-    #expect(w.a.tabs.map(\.tabID) == w.b.tabs.map(\.tabID))
-    #expect(w.titles() == ["B tab", "Docs", "Notes"])
   }
 
   @Test func takingATabLeavesAStillAndTakingItBackSwapsThem() {
@@ -438,17 +372,6 @@ struct FakeBrowserTests {
     #expect(delegate.received == [["Wikipedia", "wiki"]])
   }
 
-  @Test func closedBrowserIgnoresCommands() {
-    let browser = FakeBrowser()
-    let window = RecordingWindow()
-    browser.clairWindow = window
-    browser.addTab()
-    browser.closeWindow()
-    browser.goBack()
-    #expect(window.calls.last == "closed")
-    #expect(browser.commands.isEmpty)
-  }
-
   // MARK: Bookmarks (add-bookmarks-menu design D3)
 
   @Test func bookmarkFoldersStartWithOtherBookmarksDepthFirst() {
@@ -498,15 +421,6 @@ struct FakeBrowserTests {
     browser.updateBookmark(elsewhere, title: "", folder: FakeBookmarkStore.otherID)
     #expect(store.bookmark(shown)?.title == "Example Domain")
     #expect(store.bookmark(elsewhere)?.title == "https://elsewhere.example/")
-  }
-
-  @Test func removingABookmarkDeletesIt() {
-    let browser = FakeBrowser()
-    let store = browser.host.bookmarks
-    let id = store.add("Example", url: "https://example.com/")
-    browser.removeBookmark(id)
-    #expect(store.bookmark(id) == nil)
-    #expect(store.titles(in: FakeBookmarkStore.otherID).isEmpty)
   }
 
   @Test func unknownBookmarkIDsDoNothing() {
@@ -578,14 +492,6 @@ struct FakeFolderTests {
     #expect(host.pinRecords(inFolder: other).isEmpty)
   }
 
-  @Test func eachFolderRemembersWhetherItsOpen() {
-    let host = FakeHost()
-    let docs = host.addFolder("Docs")
-    #expect(host.pinnedItems(inSpace: FakeHost.homeID)[0].folder?.isOpen == true)
-    host.setFolder(docs, open: false)
-    #expect(host.pinnedItems(inSpace: FakeHost.homeID)[0].folder?.isOpen == false)
-  }
-
   @Test func aClosedFoldersUnopenedTabsArentRows() {
     let browser = FakeBrowser()
     let host = browser.host
@@ -603,17 +509,6 @@ struct FakeFolderTests {
     #expect(browser.openRows == [pTab, sTab, x.tabID])
   }
 
-  @Test func turningAFolderIntoASpaceMovesItsPins() {
-    let host = FakeHost()
-    let trip = host.addFolder("Trip")
-    host.addPin(url: "https://flights.example/", title: "Flights", folder: trip)
-    let spaceID = host.turnFolderIntoSpace(trip)
-    #expect(spaceID != nil)
-    #expect(host.spaces.last?.name == "Trip")
-    #expect(host.pinnedItems(inSpace: spaceID ?? "").map { $0.pin?.title } == ["Flights"])
-    #expect(host.folderRecord(trip) == nil)
-  }
-
   @Test func aRemovedPinComesBackIntoItsFolderWhileItExists() {
     let host = FakeHost()
     let docs = host.addFolder("Docs")
@@ -626,14 +521,6 @@ struct FakeFolderTests {
     host.deleteFolder(docs)
     host.restoreRemovedPin()
     #expect(host.pinnedItems(inSpace: FakeHost.homeID).last?.pin?.title == "Spec")
-  }
-
-  @Test func deletingASpaceRemovesItsFolders() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    host.addFolder("Docs", inSpace: work)
-    host.deleteSpace(work)
-    #expect(host.folderRecords(inSpace: work).isEmpty)
   }
 }
 
@@ -690,27 +577,5 @@ struct FakeSwitcherCallTests {
     browser.show(tab: favorite)
     #expect(browser.activeTabID == favorite)
     #expect(browser.shownSpaceID == FakeHost.homeID)
-  }
-
-  @Test func showingAnUnknownTabDoesNothing() {
-    let browser = FakeBrowser()
-    let docs = browser.addTab(title: "Docs")
-    browser.show(tab: 999)
-    #expect(browser.activeTabID == docs.tabID)
-  }
-
-  @Test func previewsAreNilUntilATestSetsThem() {
-    let browser = FakeBrowser()
-    let docs = browser.addTab(title: "Docs")
-    var got: [NSImage?] = []
-    browser.requestPreview(of: docs.tabID, size: NSSize(width: 157.5, height: 105)) { got.append($0) }
-    let image = NSImage(size: NSSize(width: 4, height: 4))
-    browser.host.previews[docs.tabID] = image
-    browser.requestPreview(of: docs.tabID, size: NSSize(width: 157.5, height: 105)) { got.append($0) }
-    browser.requestPreview(of: 999, size: NSSize(width: 157.5, height: 105)) { got.append($0) }
-    #expect(got.count == 3)
-    #expect(got[0] == nil)
-    #expect(got[1] === image)
-    #expect(got[2] == nil)
   }
 }

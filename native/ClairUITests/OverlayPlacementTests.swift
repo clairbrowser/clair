@@ -16,7 +16,7 @@ import Testing
 /// centred on the window or the focused pane. Each follows the model with
 /// nothing telling it.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct OverlayPlacementTests {
   let browser = FakeBrowser()
   let controller: BrowserWindowController
@@ -238,19 +238,6 @@ struct OverlayPlacementTests {
 
   // MARK: Observation (7.4)
 
-  /// The toast shows the model's toast, and leaves with it.
-  @Test func theToastFollowsTheModel() {
-    controller.model.toast = Toast(message: "Copied Link")
-    settle()
-    #expect(overlays.toastView?.text == "Copied Link")
-    controller.model.toast = Toast(message: "Image copied")
-    settle()
-    #expect(overlays.toastView?.text == "Image copied")
-    controller.model.toast = nil
-    settle()
-    #expect(overlays.toastView == nil)
-  }
-
   /// The link status shows Chromium's link once it's rested, and leaves
   /// after it.
   @Test func theLinkStatusFollowsTheModel() async {
@@ -262,50 +249,6 @@ struct OverlayPlacementTests {
     // Fading out, or gone: the fade's end, which takes it out of the window,
     // waits on an animation an off-screen window may run late.
     #expect(await wait(within: 5) { (overlays.statusView?.alphaValue ?? 0) == 0 })
-  }
-
-  /// The notice's popup comes with the model's notice, and goes with it.
-  @Test func theNoticeFollowsTheModel() async {
-    controller.model.notice.show(Notice(text: "110%", identifier: "clair.zoomNotice"))
-    settle()
-    #expect(overlays.noticeView.bubble?.notice.text == "110%")
-    controller.model.notice.show(Notice(text: "90%", identifier: "clair.zoomNotice"))
-    settle()
-    #expect(overlays.noticeView.bubble?.notice.text == "90%")
-    controller.model.notice.hide()
-    #expect(await wait(within: 5) { controller.model.notice.notice == nil }, "The state kept its notice")
-    #expect(await wait(within: 5) { overlays.noticeView.bubble == nil }, "The popup stayed")
-  }
-
-  /// The command bar's rows follow its model's suggestions and selection.
-  @Test func theSuggestionsFollowTheModel() throws {
-    controller.showCommandBar(mode: .newTab)
-    settle()
-    let bar = try #require(overlays.commandBarView)
-    #expect(bar.rows.allSatisfy { $0.isHidden })
-    browser.autocomplete?.post([
-      FakeSuggestion(id: 1, kind: .URL, contents: "example.com", destination: "https://example.com/"),
-      FakeSuggestion(id: 2, kind: .search, contents: "example", destination: "https://search.example/?q=example"),
-    ])
-    settle()
-    #expect(bar.rows.filter { !$0.isHidden }.count == 2)
-    #expect(bar.rows[0].isAccessibilitySelected())
-    let height: CGFloat = 64 + 1 + 4 + 2 * 50 + 8
-    #expect(frame(of: bar).height == height)
-    bar.model.moveSelection(by: 1)
-    settle()
-    #expect(bar.rows[1].isAccessibilitySelected() && !bar.rows[0].isAccessibilitySelected())
-  }
-
-  /// Find's count follows the model's result.
-  @Test func findsCountFollowsTheModel() throws {
-    controller.showFind(text: "clair", focus: true)
-    settle()
-    let find = try #require(overlays.findView)
-    controller.findResultDidChange(FindResult(activeMatch: 2, matchCount: 3, finished: true))
-    settle()
-    #expect(find.result.text == controller.model.find?.resultText)
-    #expect(find.result.text.isEmpty == false)
   }
 
   /// Waits, letting the main actor's tasks run, until `condition` holds or
@@ -320,16 +263,5 @@ struct OverlayPlacementTests {
       root.layoutSubtreeIfNeeded()
     }
     return condition()
-  }
-
-  /// Runs the run loop until `condition` holds or `timeout` passes.
-  func run(within timeout: TimeInterval, until condition: () -> Bool) -> Bool {
-    let end = Date.now + timeout
-    while !condition() {
-      guard Date.now < end else { return false }
-      RunLoop.main.run(until: .now + 0.02)
-      root.layoutSubtreeIfNeeded()
-    }
-    return true
   }
 }

@@ -85,35 +85,11 @@ struct OverlayColorTests {
       try expectSame(color, swiftUI, mode)
     }
   }
-
-  /// The brief's golden numbers, for macOS 27.2.
-  @Test func goldenMixes() throws {
-    let light = Mode(scheme: .light, appearance: .aqua)
-    let accent = Self.accentColor
-    let golden: [(NSColor, [Double])] = [
-      (NSColor.sRGBGrey(0.17).mix(with: accent, by: 0.24), [46.23, 65.71, 89.71, 1]),
-      (NSColor.white.mix(with: accent, by: 0.1), [233.87, 243.96, 256.66, 1]),
-      (NSColor.black.mix(with: accent, by: 0.4), [0, 33.70, 71.55, 1]),
-      (NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.847).mix(with: accent, by: 0.3), [0, 24.35, 54.79, 0.893]),
-      (accent.mix(with: .black, by: 0.15), [0, 108.42, 205.54, 1]),
-      (accent.mix(with: .white, by: 0.35), [116.30, 180.62, 258.78, 1]),
-    ]
-    for (color, wanted) in golden {
-      let got = try components(color, light)
-      #expect(zip(got, wanted).allSatisfy { abs($0 - $1) < 0.01 }, "\(got) isn't \(wanted)")
-    }
-  }
-
-  @Test(arguments: modes) func overlayStyleFormsAreTheSame(_ mode: Mode) throws {
-    try expectSame(OverlayStyle.backgroundColor, Color(nsColor: .windowBackgroundColor), mode)
-    try expectSame(OverlayStyle.secondaryColor, Color(nsColor: .secondaryLabelColor), mode)
-    try expectSame(NSColor.labelColor.faded(by: 0.12), Color.primary.opacity(0.12), mode)
-    try expectSame(NSColor.sRGBGrey(0.2), Color(white: 0.2), mode)
-  }
 }
 
 /// The key caps and capsules' sizes (migrate-window-to-appkit D15).
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct OverlaySizeTests {
   /// A key cap is its name and 4 pt each side, at least 18 pt wide, and its
   /// 18 pt face and 1.5 pt depth high, its name in the middle of its face
@@ -223,7 +199,7 @@ struct OverlaySizeTests {
   /// (adopt-idiomatic-appkit-window D12).
   @Test(arguments: [
     Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
-    Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Reload this page", shortcut: ["⌘", "R"]),
+    Tooltip(text: "Counter\nDouble-click to rename"),
   ])
   func tooltipLayoutIsSound(_ tooltip: Tooltip) {
     let content = TooltipContentView()

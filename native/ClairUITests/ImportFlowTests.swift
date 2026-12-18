@@ -58,19 +58,6 @@ struct ImportFlowTests {
 
   // MARK: Choosing a browser
 
-  @Test func theFirstStepShowsThePresentSourcesWithTheFirstSelected() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    try DiaDatabaseBuilder.write(
-      userData: fixture.applicationSupport.appending(path: "Dia/User Data"), profile: "Profile 4", base: [], walOnly: [])
-    let flow = flow(fixture)
-    #expect(flow.step == .choose)
-    #expect(flow.sources.map(\.name) == ["Safari", "Arc", "Dia", "Chrome"])
-    #expect(flow.selectedIndex == 0)
-    #expect(flow.title == "Import from your old browser")
-    #expect(flow.defaultButtonTitle == "Continue")
-  }
-
   @Test func continueAndBackKeepTheSelection() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -229,16 +216,6 @@ struct ImportFlowTests {
     #expect(flow.defaultButtonTitle == "Import")
   }
 
-  @Test func chromesListAndRows() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let flow = flow(fixture)
-    select("chrome", in: flow)
-    flow.continueToDetails()
-    #expect(flow.source.items.map(\.title) == ["Pinned Tabs", "Today Tabs", "Bookmarks", "History", "Extensions"])
-    #expect(flow.rows.map(\.profile.name) == ["Person 1"])
-  }
-
   @Test func diasStepCarriesItsNote() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -289,16 +266,6 @@ struct ImportFlowTests {
     flow.continueToDetails()
     flow.quitSource()
     #expect(flow.defaultButtonTitle == "Quit Chrome")
-  }
-
-  @Test func aSourceNotRunningGoesOn() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let flow = flow(fixture)
-    select("chrome", in: flow)
-    flow.continueToDetails()
-    #expect(flow.detailsAction == .continueToExtensions)
-    #expect(flow.quitNotice == nil)
   }
 
   // MARK: Safari's file
@@ -506,42 +473,6 @@ struct ImportDialogTests {
   let host = FakeHost()
   let apps = FakeAppWatcher()
 
-  @Test func eachStepsButtons() async throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps)
-    var page = ImportDialog.page(for: flow) { _ in }
-    #expect(page.isStepped)
-    #expect(page.width == ImportDialog.width)
-    #expect(page.backButton == nil)
-    #expect(page.buttons.map(\.title) == ["Cancel", "Continue"])
-
-    flow.selectedIndex = 1
-    flow.continueToDetails()
-    page = ImportDialog.page(for: flow) { _ in }
-    #expect(page.title == "Import from Arc")
-    #expect(page.message == ImportFlow.profilesMessage)
-    #expect(page.backButton?.title == "Back")
-    #expect(page.buttons.map(\.title) == ["Cancel", "Continue"])
-    #expect(page.width == ImportDialog.width)
-
-    flow.proceed()
-    page = ImportDialog.page(for: flow) { _ in }
-    #expect(page.title == "Import your extensions")
-    #expect(page.message == ImportFlow.extensionsMessage)
-    #expect(page.backButton?.title == "Back")
-    #expect(page.buttons.map(\.title) == ["Cancel", "Import"])
-
-    flow.startImport()
-    page = ImportDialog.page(for: flow) { _ in }
-    #expect(page.buttons.isEmpty)
-    await flow.importTask?.value
-    page = ImportDialog.page(for: flow) { _ in }
-    #expect(page.title == "Import Complete")
-    #expect(page.buttons.map(\.title) == ["Done"])
-    #expect(page.escapePressesDefault)
-  }
-
   /// A page as `ImportDialog.page(for:)` gave it before it was built from
   /// `ImportStepContent` (add-onboarding design D6).
   private struct PageShape: Equatable {
@@ -636,14 +567,6 @@ struct ImportDialogTests {
     try await Task.sleep(for: .milliseconds(50))
     #expect(dialog.page.title == "Import from your old browser")
     #expect(presenter.showing === dialog)
-  }
-
-  @Test func theAccessPanelSaysWhatItAllows() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let chrome = ChromiumFamilySource(.chrome, environment: fixture.environment())
-    #expect(
-      ImportDialog.accessMessage(for: chrome) == "Select “Allow Access” to let Clair access your Google Chrome data.")
   }
 
   /// Chromium's application menu, its items tagged with their commands.

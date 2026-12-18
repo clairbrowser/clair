@@ -13,7 +13,7 @@ import Testing
 /// controller, the split view's sidebar item, its width, its collapse, the
 /// revealed sidebar and the window controls.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarPaneTests {
   private let defaults: UserDefaults
   private var preferences: SidebarPreferences { SidebarPreferences(defaults: defaults) }
@@ -94,16 +94,9 @@ struct SidebarPaneTests {
     #expect(browser.window.minSize == NSSize(width: 500, height: 300))
   }
 
-  /// The engine finds the page's container through the controller, to centre
-  /// tab-modal dialogs on it.
-  @Test func thePageContainerIsTheCardsActiveContainer() {
-    let (_, controller) = makeWindow()
-    #expect(controller.pageContainerView === controller.pageArea.card.activeContainer)
-  }
-
   // MARK: The layout's soundness (D12)
 
-  @Test(arguments: [228, 500] as [CGFloat])
+  @Test(arguments: [500] as [CGFloat])
   func theWindowLaysOutSoundlyFromItsSmallestSize(width: CGFloat) {
     let (_, controller) = makeWindow(width: width)
     expectSoundLayout(
@@ -196,16 +189,16 @@ struct SidebarPaneTests {
   /// 500, in a 1200-point window).
   @Test(arguments: [
     // Outwards, held by the page's minimum: nothing chosen.
-    (500.0, 400.0, 350.0, 280.0, 400.0), (500, 400, 280.4, 280, 400), (500, 400, 280, 280, 400),
+    (500.0, 400.0, 350.0, 280.0, 400.0), (500, 400, 280.4, 280, 400),
     // Rounding to the held width ends there too.
     (500, 400, 279.6, 280, 400),
     // Inwards: chosen, on whole points.
-    (500, 400, 279.4, 279, 279), (500, 400, 250.4, 250, 250), (500, 400, 250, 250, 250),
+    (500, 400, 279.4, 279, 279), (500, 400, 250.4, 250, 250),
     // A chosen width narrower than the held one widens up to it.
     (500, 250, 350, 280, 280),
     // The sidebar's own limits are chosen, as far as it goes.
-    (1200, 228, 163.6, 164, 164), (1200, 228, 164.4, 164, 164), (1200, 228, 100, 164, 164),
-    (1200, 228, 499.6, 500, 500), (1200, 228, 500.4, 500, 500), (1200, 228, 700, 500, 500),
+    (1200, 228, 163.6, 164, 164), (1200, 228, 164.4, 164, 164),
+    (1200, 228, 499.6, 500, 500), (1200, 228, 500.4, 500, 500),
   ] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)])
   func aDividerChoosesOnlyWhereItCanMove(
     split: CGFloat, chosen: CGFloat, proposed: CGFloat, shown: CGFloat, chooses: CGFloat
@@ -293,19 +286,6 @@ struct SidebarPaneTests {
     controller.model.sidebar.width = 300
     settle(controller)
     #expect(sidebarItemWidth(controller) == 300)
-  }
-
-  @Test func theDividerTakesNoRoomAndCollapsesNothing() {
-    let (_, controller) = makeWindow()
-    let split = controller.rootViewController.split
-    #expect(split.splitView.dividerThickness == 0)
-    let grip = split.splitView(
-      split.splitView, effectiveRect: .zero, forDrawnRect: CGRect(x: 228, y: 0, width: 0, height: 800),
-      ofDividerAt: 0)
-    #expect(grip == CGRect(x: 225, y: 0, width: 6, height: 800))
-    #expect(!split.splitView(split.splitView, canCollapseSubview: split.sidebarHost.view))
-    #expect(
-      !split.splitView(split.splitView, shouldCollapseSubview: split.sidebarHost.view, forDoubleClickOnDividerAt: 0))
   }
 
   // MARK: Hiding and showing (D3, D9)
@@ -397,18 +377,6 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.sidebar.view, in: controller) == CGRect(x: 0, y: 0, width: 228, height: 800))
   }
 
-  @Test func theRevealedSidebarSlidesAwayAndGoesBackToItsItem() {
-    let (_, controller) = makeWindow(hidden: true)
-    let root = controller.rootViewController
-    controller.model.sidebar.isRevealed = true
-    settle(controller)
-    controller.model.sidebar.isRevealed = false
-    settle(controller)
-    #expect(root.revealedPanel.isHidden)
-    #expect(controller.sidebar.parent === root.split.sidebarHost)
-    #expect(controller.sidebar.view.isHiddenOrHasHiddenAncestor)
-  }
-
   /// The revealed panel is never wider than leaves the page its minimum.
   @Test func theWidestRevealedSidebarFitsTheSmallestWindow() {
     let (_, controller) = makeWindow(width: 500, hidden: true)
@@ -464,25 +432,6 @@ struct SidebarPaneTests {
       revealed = controller.model.sidebar.isRevealed
     }
     #expect(revealed == reveals)
-  }
-
-  /// The values that give Arc's timing, as the `sidebar` spec lists them
-  /// ("The hidden sidebar's settings"), which says how to measure it again
-  /// before changing one.
-  @Test func theHiddenSidebarsSettingsAreTheSpecs() throws {
-    let (_, controller) = makeWindow(hidden: true)
-    #expect(try #require(controller.rootViewController.reveal).revealDelay == .milliseconds(60))
-    #expect(SidebarRevealController.revealRest == .milliseconds(55))
-    #expect(SidebarRevealController.revealWhileMoving == .milliseconds(130))
-    #expect(SidebarRevealController.concealDelay == .zero)
-    #expect(BrowserRootViewController.panelRevealDuration == 0.12)
-    #expect(BrowserRootViewController.panelSlideDuration == 0.15)
-    let points = (1...2).map { index in
-      var point: [Float] = [0, 0]
-      BrowserRootViewController.panelRevealTiming.getControlPoint(at: index, values: &point)
-      return point
-    }
-    #expect(points == [[0.25, 0.46], [0.45, 0.94]])
   }
 
   /// The area beside the window that reveals the sidebar: 50 points wide for

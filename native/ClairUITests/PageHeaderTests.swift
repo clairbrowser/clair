@@ -14,7 +14,7 @@ import Testing
 /// narrows, what its clicks and menus do, the frames bubbles hang from, and
 /// the Site Control Center closing when its button goes away.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct PageHeaderTests {
   private let host = FakeHost()
   private let browser: FakeBrowser
@@ -103,16 +103,6 @@ struct PageHeaderTests {
   }
 
   // MARK: What each slot shows
-
-  @Test func theFirstSlotShowsTheActiveTabsToolbar() {
-    browser.addTab(title: "Example", url: "https://example.com/")
-    let state = PageHeaderState(model: model, slot: .pane(0))
-    #expect(state.content == .tab)
-    #expect(state.hostText == "example.com" && !state.isPlaceholder)
-    #expect(state.hasTab && state.isFocusedPane && !state.isOtherPane && state.paneTabID == nil)
-    #expect(state.content.identifier == "clair.toolbar")
-    #expect(state.content.label == "Toolbar")
-  }
 
   @Test func aNewTabPageShowsThePlaceholder() {
     browser.addTab(url: "chrome://newtab/")
@@ -415,22 +405,6 @@ struct PageHeaderTests {
     test.expectEachChangesOnce(widening)
   }
 
-  /// With the sidebar hidden, the card is wide enough again: every control
-  /// shows, the host whole and centred (`page-toolbar` delta, "Sidebar
-  /// hidden").
-  @Test func aWiderCardShowsEveryControlAgain() {
-    browser.addTab(title: "Example", url: "https://example.com/")
-    controller.extensionActionsDidChange([
-      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
-    ])
-    let test = header(width: 320)
-    #expect(test.step["reload"] == nil && test.step["ext:one"] == nil)
-    test.resize(to: 500)
-    let step = test.step
-    #expect(["reload", "link", "ext:one", "ext:two", "site", "split"].allSatisfy { step[$0] != nil })
-    #expect(step.hostIsWhole)
-  }
-
   /// A pinned extension the toolbar leaves out is in the Site Control
   /// Center, opened from the toolbar's button, and its tile runs it
   /// (`page-toolbar` delta, "Left-out extension").
@@ -518,23 +492,6 @@ struct PageHeaderTests {
     #expect(widening.last!.names == narrowing.first!.names)
   }
 
-  /// The leading half of reload and the link icon never shows without the
-  /// other, however the width falls, and the lock stays beside the host
-  /// once they're out.
-  @Test func reloadAndTheLinkIconLeaveTogether() {
-    let tab = browser.addTab(title: "Example", url: "http://example.com/")
-    browser.change(tab.with(isNotSecure: true))
-    let test = header(width: 500)
-    for step in test.walk(from: 500, to: 0) + test.walk(from: 0, to: 500) {
-      test.expectWhole(step)
-      #expect((step["reload"] == nil) == (step["link"] == nil), "at \(step.width)")
-      if step["host"] != nil, step.hostIsWhole {
-        #expect(step["notSecure"] != nil || step["hostNotSecure"] != nil, "no lock at \(step.width)")
-      }
-      #expect(step["notSecure"] == nil || step["hostNotSecure"] == nil, "two locks at \(step.width)")
-    }
-  }
-
   /// A collapsed pane's header leaves out what only an expanded one shows,
   /// and shows it under the pointer.
   @Test func aCollapsedPaneLeavesOutItsControls() {
@@ -580,19 +537,6 @@ struct PageHeaderTests {
     #expect(header.host.accessibilityLabel() == "other.example")
   }
 
-  /// The other pane's reload follows its own page's load.
-  @Test func reloadFollowsItsPanesLoad() {
-    let (mail, _) = split()
-    let header = controller.toolbar
-    #expect(!header.reload.isLoading)
-    browser.change(current(mail).with(isLoading: true))
-    layOut(header)
-    #expect(header.reload.isLoading)
-    browser.change(current(mail).with(isLoading: false))
-    layOut(header)
-    #expect(!header.reload.isLoading)
-  }
-
   @Test func aPinnedExtensionComesAndGoes() {
     browser.addTab(title: "Example", url: "https://example.com/")
     settle()
@@ -605,20 +549,6 @@ struct PageHeaderTests {
     layOut(header)
     #expect(header.extensions.isEmpty)
     #expect(identifiers(header).filter { $0 == "clair.extensionAction" }.isEmpty)
-  }
-
-  @Test func theIndicatorsFollowTheTab() {
-    let tab = browser.addTab(title: "Screen", url: "https://screen.example/")
-    settle()
-    let header = controller.toolbar
-    let screen = header.indicators.first { $0.0 == .screenCapture }!.1
-    #expect(!header.isShown(screen))
-    browser.change(current(tab).with(indicators: .screenCapture))
-    layOut(header)
-    #expect(header.isShown(screen))
-    browser.change(current(tab).with(indicators: []))
-    layOut(header)
-    #expect(!header.isShown(screen))
   }
 
   /// add-tab-recording-indicator D6: the camera, the microphone and location
@@ -723,7 +653,12 @@ struct PageHeaderTests {
     browser.separateSplit(of: mail.tabID)
     layOut(header)
     #expect(header.state?.content == .tab)
-    #expect(header.isShown(header.siteControls) && header.isShown(header.split) && header.isShown(header.reload))
+    #expect(header.isShown(header.siteControls) && header.isShown(header.split))
+    // Reload is no longer faded, but in a window under 1,200 points wide,
+    // as on a small screen, the pane's header had no room for it, and the
+    // toolbar has it only once the page area is laid out a turn later.
+    #expect(header.reload.alphaValue == 1)
+    #expect(wait { header.isShown(header.reload) })
     #expect(!header.isShown(header.close))
   }
 

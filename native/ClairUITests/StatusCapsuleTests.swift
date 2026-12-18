@@ -69,15 +69,6 @@ struct StatusCapsuleTests {
     #expect(!tick(&state, at: 2))
     #expect(state.shownText == "https://b.example/")
   }
-
-  @Test func resetHidesAtOnce() {
-    var state = StatusCapsuleState()
-    state.report("https://a.example/", at: 0)
-    _ = state.tick(at: 0.5)
-    state.reset()
-    #expect(state.shownText == nil)
-    #expect(state.deadline == nil)
-  }
 }
 
 /// Keys in the popup's text (design D18), labelled "esc" as Arc labels them

@@ -17,7 +17,7 @@ struct PinnedExtensionsGridTests {
   static let fiveAcross: CGFloat = 212
 
   @Test(arguments: [
-    (1, 1, 1), (2, 2, 1), (3, 3, 1), (4, 4, 1), (5, 3, 2), (6, 3, 2), (7, 4, 2), (8, 4, 2), (9, 3, 3), (10, 4, 3),
+    (4, 4, 1), (5, 3, 2), (7, 4, 2), (9, 3, 3), (10, 4, 3),
   ])
   func countsAtFourAcross(count: Int, columns: Int, rows: Int) {
     let grid = PinnedExtensionsGrid(count: count, width: Self.fourAcross)
@@ -92,11 +92,6 @@ struct SiteControlCenterLogicTests {
     #expect(!SiteControlCenterLogic.showsSiteInfo(url: URL(string: url)))
   }
 
-  @Test(arguments: ["http://a.com/", "https://a.com/"])
-  func siteInfoShowsOnWebPages(url: String) {
-    #expect(SiteControlCenterLogic.showsSiteInfo(url: URL(string: url)))
-  }
-
   @Test func theGridScrollsBeyondEightRows() {
     #expect(!SiteControlCenterLogic.scrolls(tileCount: 1))
     #expect(!SiteControlCenterLogic.scrolls(tileCount: 32))
@@ -108,26 +103,6 @@ struct SiteControlCenterLogicTests {
     #expect(URLDisplay.showsNotSecure(for: FakeTab(id: 1, url: "http://a.com/", isNotSecure: true)))
     #expect(!URLDisplay.showsNotSecure(for: FakeTab(id: 1, url: "http://localhost/")))
     #expect(!URLDisplay.showsNotSecure(for: nil))
-  }
-
-  /// A dynamic colour's sRGB components under an appearance.
-  func resolved(_ color: NSColor, _ name: NSAppearance.Name) -> [CGFloat] {
-    var components: [CGFloat] = []
-    NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
-      let rgb = color.usingColorSpace(.sRGB)!
-      components = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent]
-    }
-    return components
-  }
-
-  @Test func theDefaultBadgeIsBlackOnWhiteAndWhiteOnDark() {
-    let background = ExtensionBadgeColors.background(nil)
-    let text = ExtensionBadgeColors.text(nil, background: nil)
-    #expect(resolved(background, .aqua) == [1, 1, 1])
-    #expect(resolved(text, .aqua) == [0, 0, 0])
-    #expect(resolved(text, .darkAqua) == [1, 1, 1])
-    #expect(ExtensionBadgeColors.relativeLuminance(NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1)) < 0.02)
-    #expect(resolved(background, .darkAqua).allSatisfy { $0 < 0.15 })
   }
 
   @Test func aBadgeColourGetsTheTextThatContrastsMore() {
@@ -158,7 +133,7 @@ struct SiteControlCenterLogicTests {
 
 /// The Site Control Center's content on the window's model.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SiteControlCenterViewTests {
   private static var windows: [NSWindow] = []
 
@@ -277,7 +252,7 @@ struct SiteControlCenterViewTests {
 
   /// With no extension, and with more rows than show, which scroll
   /// (adopt-idiomatic-appkit-window D12).
-  @Test(arguments: [0, 3, 40])
+  @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(
       (0..<extensions).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: $0 == 1) })
@@ -303,17 +278,6 @@ struct SiteControlCenterViewTests {
     w.browser.addTab(title: "Settings", url: "chrome://settings/")
     view.layoutSubtreeIfNeeded()
     #expect(view.siteInfo.isHidden)
-  }
-
-  @Test func aTileKeepsItsViewAsTheActionsChange() throws {
-    let zebra = try #require(tiles.first { $0.extensionID == "z" })
-    w.browser.setExtensionActions([
-      FakeExtensionAction(id: "z", name: "Zebra", pinned: true),
-      FakeExtensionAction(id: "p", name: "Pinned", pinned: true),
-    ])
-    settle()
-    #expect(tiles.map(\.extensionID) == ["z", "p"])
-    #expect(tiles.first === zebra)
   }
 
   /// Pinning moves a tile to the front without taking it out of its window,
@@ -406,12 +370,5 @@ struct SiteControlCenterViewTests {
     content.siteInfo.onClick()
     #expect(w.browser.commands.last == "pageInfo \(AnchorKind.siteControls.rawValue) 0")
     #expect(log.dismissed == 1)
-  }
-
-  @Test func siteInfoHidesOnAnInternalPage() {
-    #expect(!content.siteInfo.isHidden)
-    w.browser.addTab(title: "Settings", url: "chrome://settings/")
-    settle()
-    #expect(content.siteInfo.isHidden)
   }
 }

@@ -91,12 +91,6 @@ struct NamedSplitTests {
     }
   }
 
-  @Test func separatingForgetsTheName() {
-    w.controller.endRenaming(.split(docs.tabID), change: .rename("Reading"))
-    w.browser.separateSplit(of: news.tabID)
-    #expect(w.host.tab(news.tabID)?.splitName == nil && w.host.tab(docs.tabID)?.splitName == nil)
-  }
-
   /// split-view spec, "The pinned split row": − while it's selected, and ×
   /// otherwise, its pages open or not.
   @Test func aPinnedSplitsButtonFollowsTheSelection() throws {

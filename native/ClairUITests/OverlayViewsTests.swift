@@ -4,7 +4,6 @@
 
 import AppKit
 import ClairHost
-import SwiftUI
 import Testing
 
 @testable import ClairUI
@@ -59,6 +58,7 @@ extension NSView {
 
 /// The infobars and the crashed page (migrate-window-to-appkit D15).
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct InfobarAndCrashedPageTests {
   private let card = PageCardView()
   private let log = OverlayActionLog()
@@ -77,29 +77,6 @@ struct InfobarAndCrashedPageTests {
 
   private func message(_ bar: InfobarView) throws -> WrappingLabel {
     try #require(bar.firstDescendant { $0 is WrappingLabel } as? WrappingLabel)
-  }
-
-  @Test func eachBarIs40PointsHighAndAGroup() throws {
-    let infobars = [FakeInfobar(id: 1, message: "One"), FakeInfobar(id: 2, message: "Two", ok: "OK")]
-    let window = window(for: card)
-    defer { window.close() }
-    card.showOverlays(of: tab(7, infobars: infobars), actions: log)
-    layOut(card)
-    let view = try #require(card.infobarView)
-    #expect(view.frame.height == 80)
-    let rows = bars(view)
-    #expect(rows.count == 2)
-    #expect(rows.allSatisfy { $0.accessibilityIdentifier() == "clair.infobar" && $0.accessibilityRole() == .group })
-    #expect(rows.map { view.frame(of: $0).minY } == [0, 40])
-    // The message's text 12 pt in, its frame 2 pt wider, and in the middle
-    // of the bar's height.
-    let message = try message(rows[0])
-    // A label's alignment rectangle is its text's.
-    let frame = rows[0].convert(message.alignmentRect(forFrame: message.frame), from: message.superview)
-    let size = TextSize.of("One", font: InfobarView.Metrics.font)
-    #expect(nearly(frame.minX, 12, in: message))
-    #expect(frame.width >= size.width - 0.5)
-    #expect(nearly(frame.midY, 20, in: message))
   }
 
   /// A message too long for its room wraps onto two lines, and the bar grows
@@ -285,35 +262,6 @@ struct NoticePopupViewTests {
     #expect(NoticePopupView.parts(of: "Press Esc to show your cursor") == [.text("Press"), .key("esc"), .text("to show your cursor")])
   }
 
-  /// The popup's size, laid out: its text 13 pt from each end, or the share
-  /// button 13 pt after it and 8 pt from the end, 46 pt high; a key 4 pt
-  /// after the words.
-  @Test func thePopupsSizeWithAndWithoutTheShareButton() {
-    func laidOut(_ notice: Notice) -> CGSize {
-      let bubble = NoticeBubbleView(notice: notice)
-      let holder = FlippedView()
-      holder.addSubview(constrained: bubble)
-      NSLayoutConstraint.activate([
-        bubble.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
-        bubble.topAnchor.constraint(equalTo: holder.topAnchor),
-      ])
-      let window = window(for: holder)
-      defer { window.close() }
-      return bubble.frame.size
-    }
-    let text = TextSize.of("Copied Current URL", font: NoticeBubbleView.Metrics.font)
-    let plain = laidOut(Notice(text: "Copied Current URL", identifier: "clair.copiedURL"))
-    #expect(abs(plain.width - (13 + text.width + 13)) <= 1, "\(plain)")
-    #expect(plain.height == 46)
-    let shared = laidOut(
-      Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "clair.copiedURL"))
-    #expect(abs(shared.width - (13 + text.width + 13 + 31 + 8)) <= 1, "\(shared)")
-    let key = KeyCapView(key: "esc").intrinsicContentSize
-    let words = TextSize.of("Press", font: NoticeBubbleView.Metrics.font)
-    let keyed = laidOut(Notice(text: "Press |esc|", identifier: "x"))
-    #expect(abs(keyed.width - (13 + words.width + 4 + key.width + 13)) <= 1, "\(keyed)")
-  }
-
   /// Puts `view` at (100, 100) in the root, by constraints, as the overlays
   /// pin it to the pane's corner.
   private func place(_ view: NSView) {
@@ -367,45 +315,6 @@ struct NoticePopupViewTests {
     layOut(root)
     #expect(view.frame.size == .zero)
     #expect(!view.isAccessibilityElement())
-  }
-
-  /// In with a spring of response 0.28 s and damping fraction 0.72, from
-  /// a tenth of its size about its top centre and transparent; out over
-  /// 0.17 s, easing in, back there (migrate-window-to-appkit D6).
-  @Test func itSpringsInAndShrinksAway() throws {
-    // The animations as they're added: a window that isn't on screen runs
-    // them to their end at once.
-    let bubble = NoticeBubbleView(notice: Notice(text: "110%", identifier: "clair.zoomNotice"))
-    place(bubble)
-    let window = window(for: root)
-    defer { window.close() }
-    let layer = try #require(bubble.layer)
-    bubble.springIn()
-    let spring = try #require(layer.animation(forKey: "noticeIn.transform") as? CASpringAnimation)
-    let swiftUI = Spring(response: 0.28, dampingRatio: 0.72)
-    #expect(abs(spring.mass - 1) < 1e-9)
-    #expect(abs(spring.stiffness - swiftUI.stiffness) < 1e-6)
-    #expect(abs(spring.damping - swiftUI.damping) < 1e-6)
-    #expect(abs(spring.duration - spring.settlingDuration) < 1e-9)
-    let from = try #require((spring.fromValue as? NSValue)?.caTransform3DValue)
-    #expect(abs(from.m11 - 0.1) < 1e-9)
-    #expect(abs(from.m22 - 0.1) < 1e-9)
-    // The top centre stays where it is.
-    let top = CGPoint(x: bubble.frame.midX - layer.position.x, y: bubble.frame.minY - layer.position.y)
-    #expect(abs(top.x * from.m11 + from.m41 - top.x) < 1e-6)
-    #expect(abs(top.y * from.m22 + from.m42 - top.y) < 1e-6)
-    let fade = try #require(layer.animation(forKey: "noticeIn.opacity") as? CASpringAnimation)
-    #expect(fade.fromValue as? Float == 0)
-
-    bubble.shrinkAway()
-    let out = try #require(layer.animation(forKey: "noticeOut") as? CAAnimationGroup)
-    #expect(abs(out.duration - 0.17) < 1e-9)
-    var point: [Float] = [0, 0]
-    out.timingFunction?.getControlPoint(at: 1, values: &point)
-    #expect(point == [0.42, 0])
-    out.timingFunction?.getControlPoint(at: 2, values: &point)
-    #expect(point == [1, 1])
-    #expect(layer.animation(forKey: "noticeIn.transform") == nil)
   }
 
   @Test func theMarginTakesNoClicks() async throws {

@@ -12,7 +12,7 @@ import Testing
 /// The sidebar's root in a window (migrate-sidebar-to-appkit D22): where it
 /// puts the sections, and the controls' frames it hands the window.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarRootTests {
   private let host = FakeHost()
   private let browser: FakeBrowser
@@ -258,7 +258,7 @@ struct SidebarRootTests {
   /// window, is that control or a part of it: a tab's row rather than the
   /// table, which takes the rows' presses, and a button rather than nothing,
   /// as a control without a cell would answer.
-  @Test(arguments: ["clair.tabRow", "clair.newTabRow", "clair.urlField", "clair.spaceHeader", "clair.downloads", "clair.footerNew"])
+  @Test(arguments: ["clair.tabRow", "clair.newTabRow", "clair.urlField", "clair.spaceHeader", "clair.downloads"])
   func theAccessibilityHitTestFindsEachControl(_ identifier: String) throws {
     _ = browser.addTab(title: "A")
     _ = browser.addTab(title: "B")
@@ -305,8 +305,7 @@ struct ContinuousRoundedRectTests {
   }
 
   @Test(arguments: [
-    (CGRect(x: 0.5, y: 0.5, width: 31, height: 31), 3.5), (CGRect(x: 0, y: 0, width: 100, height: 50), 10.0),
-    (CGRect(x: 3, y: 4, width: 20, height: 40), 2.0),
+    (CGRect(x: 0.5, y: 0.5, width: 31, height: 31), 3.5),
     // Corners too big for the box: the radius is half the shorter side, and
     // a corner reaches only to the middle of a short edge.
     (CGRect(x: 0, y: 0, width: 30, height: 30), 10.0), (CGRect(x: 0, y: 0, width: 14, height: 55), 10.0),

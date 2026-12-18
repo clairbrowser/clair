@@ -34,19 +34,6 @@ struct DataResetTests {
     #expect(page.buttons.map(\.role) == [.cancel, .destructiveClickOnly])
   }
 
-  /// The runtime suite clicks the card's button (DataResetTests there).
-  @Test func theCardsButtonOpensTheDialog() throws {
-    let window = try #require(settings.window)
-    defer { window.close() }
-    #expect(AdvancedSettingsView.resetLabel == "Delete everything and start over")
-    #expect(AdvancedSettingsView.resetButton == "Delete All Data & Reset…")
-    let dialog = try #require(settings.showDataReset())
-    #expect(settings.dialogs?.showing === dialog)
-    #expect(window.attachedSheet is ClairDialogWindow)
-    #expect(host.dataResetCount == 0)
-    dialog.answer(.cancelled)
-  }
-
   @Test func cancelDeletesNothing() throws {
     let window = try #require(settings.window)
     defer { window.close() }

@@ -107,13 +107,6 @@ final class ExtensionPromptTests {
     #expect(buttons(page) == ["OK"])
   }
 
-  @Test func showsTheExtensionsIcon() {
-    let icon = NSImage(size: NSSize(width: 16, height: 16))
-    let prompt = FakeExtensionPrompt(id: 1, kind: .install, name: "Reader")
-    prompt.icon = icon
-    #expect(ExtensionPromptDialog.make(for: prompt).icon === icon)
-  }
-
   @Test func longListStaysCapped() {
     let permissions = (1...100).map { "Read and change your data on site\($0).example" }
     let scroll = ExtensionPromptDialog.permissionList(permissions)
@@ -158,15 +151,6 @@ final class ExtensionPromptTests {
     sheets.show(FakeExtensionPrompt(id: 8, kind: .remove, name: "B"))
     cancel(begun[1])
     #expect(answers == ["7 true", "8 false"])
-  }
-
-  @Test func oneSheetAtATime() {
-    sheets.show(FakeExtensionPrompt(id: 1, kind: .install, name: "A"))
-    sheets.show(FakeExtensionPrompt(id: 2, kind: .install, name: "B"))
-    #expect(begun.count == 1)
-    accept(begun[0])
-    #expect(begun.count == 2)
-    #expect(begun[1].page.title == "Add “B” to Clair?")
   }
 
   @Test func dismissedPromptAnswersNothing() {

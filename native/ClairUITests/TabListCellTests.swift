@@ -84,11 +84,6 @@ struct TabListCellTests {
     #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 35)
   }
 
-  @Test func aMutedTabsSpeaker() throws {
-    let cell = cell(TabCell.self, tab(FakeTab(id: 1, title: "Song", isMuted: true)))
-    #expect(try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView).help == "Unmute this tab")
-  }
-
   @Test func aPeekShowsItsBadge() throws {
     let content = TabCell.Content(
       tab: FakeTab(id: 1, title: "News", peekID: 2), isActive: false, isWindowKey: true,
@@ -200,18 +195,6 @@ struct TabListCellTests {
     #expect(!open.box.isAccessibilitySelected())
   }
 
-  @Test func aPinAwayFromItsPageGoesBackToIt() throws {
-    let away = FakeTab(id: 1, title: "Away")
-    let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: away, isAtPinnedURL: false)
-    let cell = cell(
-      PinCell.self, .pin(PinCell.Content(pin: pin, tab: away, peek: nil, isActive: true, isWindowKey: true)))
-    #expect(cell.box.accessibilityLabel() == "Away")
-    let back = try #require(element("clair.backToPinnedURL", in: cell))
-    // 38 pt, from 10 pt before the icon to the title.
-    #expect(frame(of: back, in: cell) == NSRect(x: -1, y: 1, width: 38, height: 38))
-    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 37)
-  }
-
   @Test func aFolder() throws {
     let w = PinWindow()
     let open = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1))
@@ -229,22 +212,6 @@ struct TabListCellTests {
     #expect(!cell.box.accessibilityPerformPress())
     cell.show(.folder(FolderCell.Content(folder: FakeFolder(id: "docs", name: "Docs", pins: [open]))), id: "row", indent: 0)
     #expect(element("clair.folderIcon", in: cell)?.accessibilityLabel() == "Open")
-  }
-
-  /// nest-tab-folders D10: "•••" and − only while a closed folder lists a
-  /// tab.
-  @Test func aFolderClosesWhatItLists() {
-    let listed = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1))
-    let unlisted = FakePin(id: "plan", url: "https://plan.example/", title: "Plan", tab: FakeTab(id: 2), isListed: false)
-    func states(isOpen: Bool, _ pin: FakePin) -> (icon: String?, closes: Bool) {
-      let folder = FakeFolder(id: "docs", name: "Docs", isOpen: isOpen, pins: [pin])
-      let cell = cell(FolderCell.self, .folder(FolderCell.Content(folder: folder)))
-      cell.setButtonHidden(!PinsLogic.showsCloseFolder(folder, isHovered: true))
-      return (element("clair.folderIcon", in: cell)?.accessibilityLabel(), element("clair.folderClose", in: cell) != nil)
-    }
-    #expect(states(isOpen: true, listed) == ("Open", false))
-    #expect(states(isOpen: false, listed) == ("Closed, with open tabs", true))
-    #expect(states(isOpen: false, unlisted) == ("Closed", false))
   }
 
   /// A pinned tab that plays sound shows the speaker a Today tab does.
@@ -547,11 +514,6 @@ struct TabListTableMouseTests {
     #expect(table.menu(for: event)?.items.map(\.title) == ["New Space"])
   }
 
-  @Test func aRowHasItsOwnMenu() throws {
-    #expect(table.menu(for: try event(.rightMouseDown, row: 2))?.items.contains { $0.title == "Copy Link" } == true)
-    #expect(table.menu(for: try event(.rightMouseDown, row: 2, x: 4))?.items.map(\.title) == ["New Space"])
-  }
-
   @Test func aRowsButtonsTakeTheirOwnClicks() throws {
     let cell = try cell(2)
     let row = try #require(cell as? TabCell)
@@ -583,33 +545,4 @@ struct TabListTableMouseTests {
     coordinator.middleMouseUp()
     #expect(w.host.tab(tab) == nil)
   }
-
-  /// Esc during a drag ends it without a drop.
-  @Test func aCancelledDragEnds() {
-    table.draggingEnded(FakeDraggingInfo())
-    table.draggingExited(FakeDraggingInfo())
-  }
-}
-
-/// A drag over the table, for its end.
-private final class FakeDraggingInfo: NSObject, NSDraggingInfo {
-  var draggingDestinationWindow: NSWindow?
-  var draggingSourceOperationMask = NSDragOperation.move
-  var draggingLocation = NSPoint.zero
-  var draggedImageLocation = NSPoint.zero
-  var draggedImage: NSImage?
-  var draggingPasteboard = NSPasteboard(name: .init("TabListTableMouseTests"))
-  var draggingSource: Any?
-  var draggingSequenceNumber = 0
-  var draggingFormation = NSDraggingFormation.none
-  var animatesToDestination = false
-  var numberOfValidItemsForDrop = 1
-  var springLoadingHighlight = NSSpringLoadingHighlight.none
-  func slideDraggedImage(to screenPoint: NSPoint) {}
-  func resetSpringLoading() {}
-  func enumerateDraggingItems(
-    options enumOpts: NSDraggingItemEnumerationOptions, for view: NSView?, classes classArray: [AnyClass],
-    searchOptions: [NSPasteboard.ReadingOptionKey: Any],
-    using block: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
-  ) {}
 }

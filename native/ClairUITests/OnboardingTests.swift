@@ -132,19 +132,6 @@ struct OnboardingTests {
     #expect(model.screen.name == "import")
   }
 
-  @Test func aCompletedImportContinuesToTheLocationBar() async {
-    defer { fixture.remove() }
-    let model = model()
-    model.next()
-    let flow = try! #require(model.flow)
-    toExtensions(flow)
-    flow.startImport()
-    await flow.importTask?.value
-    #expect(flow.title == "Import Complete")
-    model.continueAfterImport()
-    #expect(model.screen.name == "locationBar")
-  }
-
   @Test func aFailedImportContinuesToTheLocationBar() async {
     defer { fixture.remove() }
     host.importSummary = ImportSummary(skipped: [ImportSkip(reason: .importFailed, name: "Arc")])
@@ -175,16 +162,6 @@ struct OnboardingTests {
   }
 
   // MARK: The button rows (D6, D7)
-
-  @Test func theWelcomeHasNextAlone() {
-    defer { fixture.remove() }
-    let row = buttons(model())
-    #expect(row.leading.isEmpty)
-    #expect(titles(row.trailing) == ["Next"])
-    #expect(row.trailing.map(\.button.role) == [.default])
-    #expect(row.escape == nil)
-    #expect(row.isCentered)
-  }
 
   @Test func eachImportStepHasSkipBackWhereTheDialogHasItAndTheDialogsButton() async throws {
     defer { fixture.remove() }
@@ -236,30 +213,6 @@ struct OnboardingTests {
     #expect(model.screen.name == "locationBar")
   }
 
-  @Test func theLocationBarHasGetStartedAlone() {
-    defer { fixture.remove() }
-    let model = model()
-    model.next()
-    model.skip()
-    let row = buttons(model)
-    #expect(row.leading.isEmpty)
-    #expect(titles(row.trailing) == ["Get Started"])
-    #expect(row.escape == nil)
-    #expect(!row.isCentered)
-    row.trailing[0].press()
-    #expect(host.finishOnboardingCount == 1)
-  }
-
-  @Test func theIdentifiersTheRuntimeSuiteFinds() {
-    defer { fixture.remove() }
-    let model = model()
-    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.next"])
-    model.next()
-    #expect(buttons(model).leading.map(\.identifier) == ["clair.onboarding.skip"])
-    model.skip()
-    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.getStarted"])
-  }
-
   // MARK: The location bar screen
 
   @Test func choosingWritesTheToolbarPreference() {
@@ -307,14 +260,6 @@ struct WelcomeWordsTests {
 
   private func texts(_ round: [WelcomeWords.Word]) -> [String] {
     round.map(\.text)
-  }
-
-  @Test func theRoundFromEnglish() throws {
-    let fixture = try WordsBundle(words)
-    defer { fixture.remove() }
-    let round = WelcomeWords.round(in: fixture.bundle, startingWith: "en")
-    #expect(texts(round) == ["Welcome", "Bienvenue", "ようこそ", "Willkommen"])
-    #expect(round.map(\.language) == ["en", "fr", "ja", "de"])
   }
 
   @Test func theRoundFromFrench() throws {

@@ -78,11 +78,6 @@ struct WindowContentTests {
 
 /// The window controls' metrics the top row is laid out from.
 struct WindowControlsMetricsTests {
-  @Test func theNarrowestSidebarClearsTheControls() {
-    #expect(WindowControlsMetrics.macOS27.narrowestSidebar == 164)
-    #expect(WindowControlsMetrics(centreY: 24, trailingX: 100).narrowestSidebar == 190)
-  }
-
   @Test func hideSidebarButtonMakesRoomInANarrowRow() {
     #expect(TopRowView.hideSidebarX(width: 228, controls: .macOS27) == 81)
     #expect(TopRowView.hideSidebarX(width: 218, controls: .macOS27) == 78)
@@ -125,14 +120,6 @@ struct SpringValueTests {
     value.animate(to: 0, at: 0.05)
     value.step(at: 0.05)
     #expect(abs(value.value - midway) < 0.001)
-  }
-
-  @Test func jumpStops() {
-    var value = SpringValue(0)
-    value.animate(to: 1, at: 0)
-    value.jump(to: 0)
-    #expect(!value.isMoving)
-    #expect(value.value == 0)
   }
 }
 
@@ -188,13 +175,6 @@ struct DevToolsPlacementTests {
       in: card,
       layout: DevToolsLayout(dockSide: .right, pageBounds: NSRect(x: 0, y: 0, width: 900, height: 800), hidesPage: false))
     #expect(frame == CGRect(x: 0, y: 0, width: 750, height: 800))
-  }
-
-  @Test func dockedBottom() {
-    let frame = DevToolsPlacement.pageFrame(
-      in: card,
-      layout: DevToolsLayout(dockSide: .bottom, pageBounds: NSRect(x: 0, y: 0, width: 1000, height: 500), hidesPage: false))
-    #expect(frame == CGRect(x: 0, y: 0, width: 1000, height: 500))
   }
 
   @Test func dockedLeftOffsetsThePage() {

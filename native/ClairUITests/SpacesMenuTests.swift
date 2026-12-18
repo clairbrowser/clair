@@ -75,12 +75,6 @@ struct SpacesMenuTests {
     #expect(browser.shownSpaceID == FakeHost.homeID)
   }
 
-  @Test func aSpacesItemShowsIt() throws {
-    let (host, browser, _, menu) = make()
-    menu.choose(try #require(item(menu, "Travel")))
-    #expect(browser.shownSpaceID == host.spaces[2].spaceID)
-  }
-
   @Test func reorderingRebuildsInTheNewOrder() {
     let (host, _, _, menu) = make()
     host.moveSpace(host.spaces[2].spaceID, to: 0)

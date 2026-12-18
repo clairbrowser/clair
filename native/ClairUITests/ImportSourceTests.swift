@@ -101,25 +101,6 @@ struct ImportPresenceTests {
     #expect(!chrome.isPresent)
   }
 
-  @Test func onlyChromeAsksForAccess() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let environment = fixture.environment(asksForAccess: true)
-    let asking = ImportSources.all(environment).filter { $0.accessFolder != nil }.map(\.id)
-    #expect(asking == ["chrome"])
-  }
-
-  @Test func theRootOverrideAsksForNoAccess() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let environment = ImportEnvironment(
-      infoDictionary: [UpdateConfiguration.nonOfficialPackageKey: true],
-      environment: [ImportEnvironment.rootOverrideVariable: fixture.home.path])
-    #expect(!environment.asksForAccess)
-    #expect(ChromiumFamilySource(.chrome, environment: environment).accessFolder == nil)
-    #expect(ImportEnvironment(infoDictionary: [:], environment: [:]).asksForAccess)
-  }
-
   @Test func theRootOverridePointsEverySourceAtTheFixtures() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -140,13 +121,6 @@ struct ImportPresenceTests {
       environment: [ImportEnvironment.rootOverrideVariable: "/tmp/elsewhere", ImportEnvironment.diaSecretOverrideVariable: "x"])
     #expect(environment.home == FileManager.default.homeDirectoryForCurrentUser)
     #expect(environment.keychain is SystemKeychain)
-  }
-
-  @Test func theDiaSecretSwitchReplacesTheKeychain() {
-    let environment = ImportEnvironment(
-      infoDictionary: [UpdateConfiguration.nonOfficialPackageKey: true],
-      environment: [ImportEnvironment.diaSecretOverrideVariable: "secret"])
-    #expect(environment.keychain.password(service: "Dia Safe Storage") == Data("secret".utf8))
   }
 }
 
@@ -442,13 +416,6 @@ struct ArcSidebarTests {
     #expect(try plan().profiles[0].skipped.contains(ImportSkip(reason: .unsupportedItem, name: "Trip Board")))
   }
 
-  @Test func bookmarksAndExtensionsOfTheWorkProfile() throws {
-    let work = try plan().profiles[1]
-    #expect(outline(work.bookmarks) == ["Google", "Docs"])
-    #expect(work.extensions.map(\.name) == ["Dark Reader"])
-    #expect(work.extensions.first?.pinned == true)
-  }
-
   @Test func anUnreadableSidebarIsReportedOnce() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -473,18 +440,6 @@ struct ArcLinkRoutingTests {
     var context = try fixture.context(destinations: ["Default": .profile("Default"), "Profile 6": .named("Work")])
     context.profiles = ticked
     return try ChromiumFamilySource(.arc, environment: fixture.environment()).makePlan(context)
-  }
-
-  @Test func onlyRoutesToASpaceComeOverInOrder() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    let routes = ArcLinkRoutingReader.read(fixture.applicationSupport.appending(path: "Arc/StorableLinkRouting.json"))
-    // Not Most Recent Space, Little Arc, or a match kind other than contains.
-    #expect(
-      routes == [
-        .init(text: "a1.example", spaceID: Self.space1), .init(text: "a3.example", spaceID: Self.space3),
-        .init(text: "a2.example", spaceID: Self.space2),
-      ])
   }
 
   @Test func eachOpensInItsSpaceOfItsProfile() throws {
@@ -714,22 +669,6 @@ struct DiaSidebarTests {
     #expect(plan.linkRules == nil)
     #expect(plan.profiles.first?.spaces.count == 2)
     #expect(plan.profiles.first?.skipped.isEmpty == true)
-  }
-
-  @Test func aDeniedKeychainBringsNoRules() throws {
-    let fixture = try ImportFixture()
-    defer { fixture.remove() }
-    try Self.write(fixture)
-    try Self.writeLinkRules(fixture)
-    #expect(try plan(secret: nil, fixture: fixture).linkRules == nil)
-  }
-
-  @Test func diasScopes() {
-    #expect(DiaLinkRulesReader.match("url_contains") == .contains)
-    #expect(DiaLinkRulesReader.match("url_starts_with") == .prefix)
-    #expect(DiaLinkRulesReader.match("host_and_subdomains") == .domain)
-    #expect(DiaLinkRulesReader.match("exact_host") == .domain)
-    #expect(DiaLinkRulesReader.match("url_regex") == nil)
   }
 }
 

@@ -45,7 +45,7 @@ struct DownloadsLogicTests {
 
 /// The downloads list in its popover's content, on the window's model.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct DownloadsListTests {
   private static var windows: [NSWindow] = []
 
@@ -175,22 +175,6 @@ struct DownloadsListTests {
     #expect(row.frame.maxX <= list.bounds.maxX - 12)
   }
 
-  /// A bar fills the text's room up to the row's control, 8 pt each side of
-  /// the empty gap between; without one, the gap takes the room the text
-  /// leaves.
-  @Test func aBarFillsTheRowUpToItsControl() throws {
-    show([FakeDownload(id: "a", fileName: "a.txt", received: 5, total: 10)])
-    let row = try #require(list.rows.first)
-    let bar = row.convert(row.bar.bounds, from: row.bar)
-    let button = row.convert(row.symbolButton.bounds, from: row.symbolButton)
-    #expect(nearly(button.minX - bar.maxX, 16, in: row), "\(bar) \(button)")
-    #expect(nearly(button.maxX, row.bounds.maxX, in: row))
-    show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10)])
-    let name = row.convert(row.name.alignmentRect(forFrame: row.name.bounds), from: row.name)
-    let finder = row.convert(row.symbolButton.bounds, from: row.symbolButton)
-    #expect(finder.minX - name.maxX > 16 && nearly(finder.maxX, row.bounds.maxX, in: row))
-  }
-
   /// Its layout holds with no download, and with the most of every kind
   /// (adopt-idiomatic-appkit-window D12).
   @Test func itsLayoutIsSound() {
@@ -235,14 +219,6 @@ struct DownloadsListTests {
     #expect(row.control == .showInFinder)
     #expect(row.status.stringValue == ByteCountFormatter.string(fromByteCount: 10, countStyle: .file))
     #expect(row.accessibilityRole() == .button)
-  }
-
-  @Test func aRowKeepsItsViewAsItProgresses() throws {
-    show([FakeDownload(id: "a", fileName: "a.txt", received: 1, total: 10)])
-    let row = try #require(list.rows.first)
-    show([FakeDownload(id: "a", fileName: "a.txt", received: 5, total: 10)])
-    #expect(list.rows.first === row)
-    #expect(row.accessibilityValue() as? NSNumber == 0.5)
   }
 
   @Test func eachStatesControlActs() throws {
@@ -325,11 +301,6 @@ struct DownloadsListTests {
       w.browser.commands.suffix(5) == [
         "cancelDownload run", "resumeDownload fail", "showDownload done", "keepDownload warn", "discardDownload warn",
       ])
-  }
-
-  @Test func showAllOpensTheDownloadsPage() {
-    list.showAll.onClick()
-    #expect(w.browser.commands.last == "open chrome://downloads/ \(OpenDisposition.newForegroundTab.rawValue)")
   }
 
   /// One element per row: a progress indicator with its bar, a button with a

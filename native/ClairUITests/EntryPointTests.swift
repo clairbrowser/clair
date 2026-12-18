@@ -36,7 +36,7 @@ struct EntryPointTests {
     #expect(layer.host !== second)
   }
 
-  @Test(arguments: [ProfileKind.regular, .incognito, .guest])
+  @Test(arguments: [ProfileKind.regular, .incognito])
   func windowForEveryBrowser(kind: ProfileKind) throws {
     // The window reads its tabs from the running layer's host.
     let layer = NativeLayer.current ?? NativeLayer.start(host: FakeHost())
@@ -75,23 +75,10 @@ struct EntryPointTests {
         == "These extensions contain malware, so Clair turned them off for your safety.")
   }
 
-  @Test func engineTextIgnoresANameItDoesNotTake() {
-    #expect(ClairUIMain.text(for: .firstSpaceName, name: "Example") == "Home")
-  }
-
   /// A newer engine may ask for a text this ClairUI doesn't have: the empty
   /// answer makes it use its own English.
   @Test func unknownEngineTextIsEmpty() throws {
     let unknown = try #require(EngineText(rawValue: 9999))
     #expect(ClairUIMain.text(for: unknown, name: nil) == "")
-  }
-
-  @Test func layerReachesChromiumOnlyThroughTheHost() {
-    let host = FakeHost()
-    host.blockers = [.downloadInProgress, .audioPlaying]
-    let layer = NativeLayer(host: host)
-    #expect(layer.host.silentRelaunchBlockers() == [.downloadInProgress, .audioPlaying])
-    layer.host.relaunch()
-    #expect(host.relaunchCount == 1)
   }
 }

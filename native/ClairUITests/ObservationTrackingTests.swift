@@ -16,7 +16,7 @@ import Testing
 /// tracking rests on `NSObservationTrackingEnabled`, which the test host's
 /// Info.plist doesn't set, so they say nothing about it.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct ObservationTrackingTests {
   @Observable
   final class Model {

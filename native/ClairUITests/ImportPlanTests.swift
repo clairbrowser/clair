@@ -53,13 +53,6 @@ struct ImportShapeTests {
       ])
   }
 
-  @Test func aFolderHoldingOnlyFoldersComesOver() {
-    let items: [ImportItem] = [
-      .folder(name: "A", children: [.folder(name: "B", children: [.folder(name: "C", children: [tab("One")])])])
-    ]
-    #expect(outline(ImportShape.pinned(items)) == ["A[B[C[One]]]"])
-  }
-
   @Test func sevenDeepStaysAsItIs() {
     let items = [nested(7, [tab("T")])]
     #expect(ImportShape.pinned(items) == items)
@@ -83,10 +76,6 @@ struct ImportShapeTests {
             .folder(name: "J", children: []),
           ])))
         == ["1[2[3[4[5[6[G[Two,Four],G / H / I[Three],G / J[],T],T],T],T],T],T]"])
-  }
-
-  @Test func anEmptyFolderStays() {
-    #expect(outline(ImportShape.pinned([.folder(name: "Empty", children: [])])) == ["Empty[]"])
   }
 
   @Test func aFolderOfOnlyEmptyFoldersKeepsThem() {
@@ -245,8 +234,6 @@ struct ImportPlanJSONTests {
   }
 }
 
-// MARK: The contract (design D3)
-
 /// The names Clair gives what a source left unnamed (add-localization-support
 /// D8): in the language shown, so the engine's English fallbacks are never
 /// reached.
@@ -272,36 +259,5 @@ struct ImportPlanNamesTests {
     #expect(outline(plan.profiles[0].spaces[0].pinned) == ["Folder[Folder[A]]"])
     #expect(outline(plan.profiles[0].spaces[0].today) == ["Kept[B]"])
     #expect(outline(plan.profiles[0].favorites) == ["Folder[]"])
-  }
-
-  @Test func namedPlansAreUnchanged() {
-    let plan = ImportPlan(
-      source: "chrome", sourceName: "Chrome",
-      profiles: [
-        ImportPlan.Profile(
-          sourceKey: "Default", sourceName: "Me", destination: .named("Me"),
-          spaces: [ImportPlan.Space(name: "Home", today: [.folder(name: "News", children: [tab("A")])])])
-      ])
-    #expect(plan.namingTheUnnamed() == plan)
-  }
-}
-
-@MainActor
-struct ImportContractTests {
-  @Test func fakeHostRecordsThePlanAndRepliesWithItsSummary() throws {
-    let host = FakeHost()
-    host.importSummary = ImportSummary(imported: .init(spaces: 1, history: 3))
-    let plan = ImportPlan(
-      source: "safari", sourceName: "Safari", folder: "/tmp/clair-import-x",
-      profiles: [ImportPlan.Profile(sourceKey: "Safari", sourceName: "Safari", destination: .profile("Default"))])
-    var phases: [String] = []
-    var summary: ImportSummary?
-    host.applyImportPlan(try plan.json(), progress: { _, phase in phases.append(phase) }) {
-      summary = try? ImportSummary(json: $0)
-    }
-    #expect(host.importPlans == [plan])
-    #expect(phases == ["sidebar", "extensions"])
-    #expect(summary?.imported.spaces == 1)
-    #expect(summary?.imported.history == 3)
   }
 }

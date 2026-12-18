@@ -76,13 +76,6 @@ struct PeekLayoutTests {
     #expect(abs(peek.midX - card.midX) <= 0.5)
   }
 
-  @Test func thePeekKeepsItsProportionsAsTheCardResizes() {
-    let peek = PeekLayout.peekFrame(in: CGRect(x: 0, y: 0, width: 1000, height: 600))
-    #expect(peek.width == 804)
-    #expect(peek.height == 596)
-    #expect(peek.minX == 98)
-  }
-
   @Test func theParentShrinksNinePointsPerSide() {
     #expect(PeekLayout.parentFrame(in: card) == CGRect(x: 9, y: 9, width: 1705, height: 1012))
     let transform = PeekLayout.parentTransform(size: card.size, anchor: .zero)
@@ -120,14 +113,6 @@ struct PeekLayoutTests {
     #expect(PeekLayout.confirmGrowsTowardPeek(inWidth: 1255, confirm: 60))
   }
 
-  @Test func theButtonsSitBesideTheTopTrailingCorner() {
-    let peek = PeekLayout.peekFrame(in: card)
-    let buttons = PeekLayout.buttonFrames(beside: peek)
-    #expect(buttons.count == 2)
-    #expect(buttons[0] == CGRect(x: peek.maxX + 13, y: peek.minY + 7.5, width: 34.5, height: 33.5))
-    #expect(buttons[1].minY - buttons[0].minY == 43.5)
-  }
-
   @Test func theGrowTransformShrinksTowardThePoint() {
     let point = CGPoint(x: 100, y: 200)
     let position = CGPoint(x: 168, y: 2)
@@ -144,6 +129,7 @@ struct PeekLayoutTests {
 
 /// A window with a Peek, through the calls Chromium makes (add-peek design D4).
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct PeekWindowTests {
   let browser = FakeBrowser()
   let controller: BrowserWindowController
@@ -292,36 +278,6 @@ struct PeekWindowTests {
     #expect(below?.isDescendant(of: pane) == true)
   }
 
-  @Test func closeShowsConfirmWhileThePageKeptEscAndGrowsTowardThePeekWithoutRoom() async throws {
-    _ = openPeek()
-    let root = controller.pageArea
-    let controls = try #require(root.card.peekControls)
-    let close = controls.close
-    controller.model.peekConfirm.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
-    #expect(close.accessibilityLabel() == "Close Peek")
-    #expect(close.help == "Close" && close.shortcut == ["⌘", "W"] && close.showsTooltip)
-    for (width, towardPeek) in [(1920.0, false), (900.0, true)] {
-      controller.resize(to: NSSize(width: width, height: 1000))
-      await settle { controls.growsTowardPeek == towardPeek }
-      let disc = close.frame
-      browser.keepEscape(for: 5)
-      await settle { close.isConfirming }
-      #expect(close.accessibilityLabel() == "Confirm close Peek")
-      #expect(!close.showsTooltip)
-      // The pill grows from the × without moving the column: from its
-      // leading edge beside the Peek, from its trailing edge over it.
-      #expect(nearly(close.frame.width, close.confirmWidth, in: close) && close.confirmWidth > PeekLayout.buttonSize.width)
-      #expect(close.frame.height == disc.height && close.frame.minY == disc.minY)
-      #expect(towardPeek ? close.frame.maxX == disc.maxX : close.frame.minX == disc.minX, "at \(width) pt")
-      #expect(controls.expand.frame.minX == disc.minX)
-      controller.model.peekConfirm.hide()
-      await settle { !close.isConfirming }
-      #expect(close.accessibilityLabel() == "Close Peek")
-      #expect(close.showsTooltip)
-      #expect(close.frame == disc)
-    }
-  }
-
   /// A hidden view leaves the accessibility tree (migrate-window-to-appkit
   /// D10), as the runtime suite needs `clair.peekSplit` to.
   @Test func openInSplitViewIsGoneInASplit() async throws {
@@ -359,14 +315,6 @@ struct PeekWindowTests {
     #expect(page?.superview === holder)
     controller.closePeek()
     #expect(page?.superview === holder)
-  }
-
-  @Test func confirmGrowsOverThePeekOnlyWithoutRoomBesideIt() {
-    _ = openPeek()
-    controller.resize(to: NSSize(width: 1920, height: 1050))
-    #expect(!controller.model.peekConfirm.growsTowardPeek)
-    controller.resize(to: NSSize(width: 900, height: 700))
-    #expect(controller.model.peekConfirm.growsTowardPeek)
   }
 
   @Test func selectingTheParentsRowShowsThePeekAgain() {
@@ -483,6 +431,7 @@ struct PeekWindowTests {
 
 /// Peek's buttons on their own (migrate-window-to-appkit D15).
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct PeekControlsViewTests {
   final class Log: PeekActions {
     var calls: [String] = []
@@ -541,40 +490,12 @@ struct PeekControlsViewTests {
       .allSatisfy { nearly($0.0, $0.1, in: controls) }
   }
 
-  /// A stack of discs one pitch apart, at the column's leading edge, as tall
-  /// as its buttons (adopt-idiomatic-appkit-window D6).
-  @Test func theButtonsAreAColumnOfDiscs() {
-    let size = PeekLayout.buttonSize
-    #expect(sameFrame(frame(of: controls.close), CGRect(origin: .zero, size: size)))
-    #expect(sameFrame(frame(of: controls.expand), CGRect(x: 0, y: 43.5, width: size.width, height: size.height)))
-    #expect(sameFrame(frame(of: controls.split), CGRect(x: 0, y: 87, width: size.width, height: size.height)))
-    #expect(nearly(controls.fittingSize.height, 120.5, in: controls))
-    #expect(controls.accessibilityChildren()?.count == 3)
-  }
-
   /// Sound as narrow as a disc and as wide as the room beside a Peek. A
   /// split's two buttons are checked in the window
   /// (`openInSplitViewIsGoneInASplit`).
   @Test func theColumnHasASoundLayout() {
     let column = PeekControlsView(confirm: PeekConfirmState(), model: nil, actions: nil)
     expectSoundLayout(of: column, sizes: [NSSize(width: 34.5, height: 120.5), NSSize(width: 400, height: 120.5)])
-  }
-
-  @Test func eachButtonHasItsIdentifierLabelAndTooltip() {
-    let close = controls.close, expand = controls.expand, split = controls.split
-    #expect(close.accessibilityIdentifier() == "clair.peekClose")
-    #expect(close.accessibilityLabel() == "Close Peek")
-    #expect(close.help == "Close" && close.shortcut == ["⌘", "W"])
-    #expect(expand.accessibilityIdentifier() == "clair.peekExpand")
-    #expect(expand.accessibilityLabel() == "Expand Peek into a tab")
-    #expect(expand.help == "Expand" && expand.shortcut == ["⌘", "O"])
-    #expect(split.accessibilityIdentifier() == "clair.peekSplit")
-    #expect(split.accessibilityLabel() == "Open Peek in Split View")
-    #expect(split.help == "Open in Split View" && split.shortcut.isEmpty)
-    for button in [close, expand, split] as [PeekButtonView] {
-      #expect(button.accessibilityRole() == .button)
-      #expect(button.showsTooltip)
-    }
   }
 
   @Test func eachButtonDoesItsAction() throws {

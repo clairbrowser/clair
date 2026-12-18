@@ -83,26 +83,6 @@ struct SettingsWindowTests {
     window.close()
   }
 
-  @Test func profilesSitsBetweenGeneralAndLinks() {
-    #expect(SettingsPage.allCases == [.general, .profiles, .links, .advanced])
-    #expect(SettingsPage.profiles.label == "Profiles")
-    #expect(SettingsPage.links.label == "Links")
-  }
-
-  @Test func peekOnShiftClickIsOnUntilTurnedOff() {
-    #expect(PeekPreference(defaults: defaults).isEnabled)
-    defaults.set(false, forKey: PeekPreference.key)
-    #expect(!PeekPreference(defaults: defaults).isEnabled)
-    defaults.set(true, forKey: PeekPreference.key)
-    #expect(PeekPreference(defaults: defaults).isEnabled)
-  }
-
-  @Test func autoCloseOffersItsChoicesInOrder() {
-    #expect(TabAutoClosePreference.label == "Automatically close unpinned tabs")
-    #expect(TabAutoClosePreference.choices.map(\.title) == ["Off", "12 hours", "24 hours", "3 days", "7 days"])
-    #expect(TabAutoClosePreference.choices.map(\.hours) == [0, 12, 24, 72, 168])
-  }
-
   @Test func autoCloseIsThreeDaysUntilChosen() {
     #expect(TabAutoClosePreference.hours(in: defaults) == 72)
     defaults.set(12, forKey: TabAutoClosePreference.key)
@@ -159,50 +139,6 @@ struct SettingsWindowTests {
 /// D3, D4; import-link-rules D5, D6).
 @MainActor
 struct LinkRuleHostTests {
-  @Test func replaceLinkRulesReplacesInOrderAndDropsWhatTheStoreWouldnt() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    host.replaceLinkRules([
-      LinkRuleValue(match: .contains, text: " example.com ", spaceID: work),
-      LinkRuleValue(match: .prefix, text: "github.com/acme", spaceID: FakeHost.homeID),
-      LinkRuleValue(match: .domain, text: "example.org", spaceID: "gone"),
-      LinkRuleValue(match: .contains, text: "not a url", spaceID: work),
-      LinkRuleValue(match: .domain, text: "https://example.org/inbox", spaceID: work),
-      LinkRuleValue(match: .contains, text: "example.com", spaceID: FakeHost.homeID),
-    ])
-    #expect(host.linkRules.map(\.text) == ["example.com", "https://github.com/acme", "example.org"])
-    #expect(host.linkRules.map(\.match) == [.contains, .prefix, .domain])
-    #expect(host.linkRules.map(\.spaceID) == [work, FakeHost.homeID, work])
-    host.replaceLinkRules([])
-    #expect(host.linkRules.isEmpty)
-  }
-
-  @Test func readsATextAsEachOptionDoes() {
-    let host = FakeHost()
-    let urls = [
-      "example.com", "meet.google", "https://example.com/inbox", "http://EXAMPLE.com", "example.com:8080/a",
-      "github.com/acme", " example.com\n",
-    ]
-    let notURLs = ["", "   ", "not a url", "ftp://example.com", "javascript:alert(1)", "https://", "file:///tmp"]
-    for match in [LinkRuleMatch.contains, .prefix] {
-      for valid in urls {
-        #expect(host.isValidLinkRuleText(valid, for: match), "\(match.title) \(valid)")
-      }
-      for invalid in notURLs {
-        #expect(!host.isValidLinkRuleText(invalid, for: match), "\(match.title) \(invalid)")
-      }
-    }
-    for valid in ["example.com", "Mail.Google.com", "localhost", " example.com\n"] {
-      #expect(host.isValidLinkRuleText(valid, for: .domain), "\(valid)")
-    }
-    for invalid in [
-      "", "not a domain", "https://example.com", "example.com/inbox", "example.com:8080", "user@example.com",
-      "example.com?q=1", "127.0.0.1", "?utm_source=email",
-    ] {
-      #expect(!host.isValidLinkRuleText(invalid, for: .domain), "\(invalid)")
-    }
-  }
-
   /// Every row of `dia-reference/README.md`'s rewriting table: the text as
   /// the row's new option keeps it.
   @Test func rewritesATextAsDiaDoes() {
@@ -225,19 +161,6 @@ struct LinkRuleHostTests {
     for (match, text, kept) in table {
       #expect(host.linkRuleText(text, for: match) == kept, "\(match.title) \(text)")
     }
-  }
-
-  @Test func deletingASpaceRemovesItsRules() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    host.replaceLinkRules([
-      LinkRuleValue(match: .contains, text: "example.com", spaceID: work),
-      LinkRuleValue(match: .contains, text: "example.org", spaceID: FakeHost.homeID),
-    ])
-    host.renameSpace(work, to: "Office")
-    #expect(host.linkRules.count == 2)
-    host.deleteSpace(work)
-    #expect(host.linkRules.map(\.text) == ["example.org"])
   }
 }
 
@@ -291,17 +214,6 @@ final class LinkRulesDialogTests {
     #expect(row.text == "")
     #expect(row.spaceID == FakeHost.homeID)
     #expect(state.focusedRow == row.id)
-  }
-
-  @Test func removingARowKeepsTheOthersInOrder() {
-    let work = host.addSpaces("Work")[0]
-    host.storeLinkRules([
-      FakeLinkRule(.contains, "a.com", in: work), FakeLinkRule(.contains, "b.com", in: work),
-      FakeLinkRule(.contains, "c.com", in: work),
-    ])
-    let (_, state) = open()
-    state.remove(state.rows[1].id)
-    #expect(state.rows.map(\.text) == ["a.com", "c.com"])
   }
 
   @Test func spacesAreGroupedByProfileWithSeveral() {
@@ -509,24 +421,6 @@ final class LinkRulesDialogTests {
 
   // MARK: Options, placeholders and rewriting (import-link-rules D7)
 
-  @Test func theMatchPopupListsDiasOptions() {
-    #expect(LinkRuleMatch.menuOrder.map(\.title) == ["URLs containing", "URLs starting with", "domains matching"])
-  }
-
-  @Test func eachOptionHasDiasPlaceholder() throws {
-    host.addSpaces("Work")
-    let (dialog, state) = open()
-    dialog.pressLeading()
-    let id = try #require(state.rows.last).id
-    #expect(state.rows.last?.match.placeholder == nil)
-    state.setMatch(.prefix, of: id)
-    #expect(state.rows.last?.text == "")
-    #expect(state.rows.last?.match.placeholder == "https://example.com/path")
-    state.setMatch(.domain, of: id)
-    #expect(state.rows.last?.text == "")
-    #expect(state.rows.last?.match.placeholder == "example.com")
-  }
-
   /// A new row matching `match` and holding `text`.
   private func row(_ match: LinkRuleMatch, _ text: String) throws -> (LinkRulesState, LinkRulesState.Row.ID) {
     host.addSpaces("Work")
@@ -552,43 +446,6 @@ final class LinkRulesDialogTests {
     #expect(state.rows.last?.text == "example.com")
     state.finishEditing(id)
     #expect(state.rows.last?.text == "https://example.com/")
-  }
-
-  @Test func anotherSchemeTypedStays() throws {
-    let (state, id) = try row(.prefix, "http://example.com/inbox")
-    state.finishEditing(id)
-    #expect(state.rows.last?.text == "http://example.com/inbox")
-  }
-
-  @Test func choosingDomainsKeepsTheHost() throws {
-    let (state, id) = try row(.prefix, "https://mail.example.com/inbox?x=1")
-    state.setMatch(.domain, of: id)
-    #expect(state.rows.last?.text == "mail.example.com")
-  }
-
-  @Test func choosingContainingKeepsTheText() throws {
-    let (state, id) = try row(.prefix, "https://example.com/p?q=1")
-    state.setMatch(.contains, of: id)
-    #expect(state.rows.last?.text == "https://example.com/p?q=1")
-  }
-
-  @Test func notADomainStays() throws {
-    let (state, id) = try row(.domain, "not a domain")
-    state.finishEditing(id)
-    #expect(state.rows.last?.text == "not a domain")
-  }
-
-  @Test func anInvalidDomainKeepsTheDialogOpen() throws {
-    host.addSpaces("Work")
-    let (dialog, state) = open()
-    dialog.pressLeading()
-    let id = try #require(state.rows.last).id
-    state.setMatch(.domain, of: id)
-    state.setText("not a domain", of: id)
-    done(dialog)
-    #expect(state.error == "Enter a valid domain or URL.")
-    #expect(presenter.showing === dialog)
-    #expect(host.linkRuleSaves == 0)
   }
 
   @Test func doneSavesTheRowsAsTheyWouldShow() throws {

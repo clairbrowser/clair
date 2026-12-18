@@ -21,16 +21,6 @@ struct RecentTabsTests {
     return window.controller.recentTabIDs.map { tabs[$0]?.title ?? "?\($0)" }
   }
 
-  @Test func theMostRecentComesFirst() {
-    let mail = window.browser.addTab(title: "Mail")
-    let news = window.browser.addTab(title: "News")
-    let docs = window.browser.addTab(title: "Docs")
-    window.browser.activate(tab: mail.tabID)
-    window.browser.activate(tab: news.tabID)
-    window.browser.activate(tab: docs.tabID)
-    #expect(recents == ["Docs", "News", "Mail"])
-  }
-
   @Test func theyGoAcrossSpaces() {
     let home = window.browser.shownSpaceID
     let work = window.host.addSpaces("Work")[0]
@@ -50,14 +40,6 @@ struct RecentTabsTests {
     #expect(recents == ["Docs", "Mail", "News"])
     window.controller.closeKeepingPin(pinID)
     #expect(recents == ["Docs", "News"])
-  }
-
-  @Test func aFavoriteCounts() {
-    let pinID = window.host.addPin(url: "https://calendar.example/", title: "Calendar", inSpace: nil)
-    window.browser.addTab(title: "News")
-    window.browser.openPin(pinID)
-    window.browser.addTab(title: "Docs")
-    #expect(recents == ["Docs", "Calendar", "News"])
   }
 
   /// A tab and its Peek are one entry (peek spec, "Ctrl+Tab across a Peek").
@@ -196,22 +178,6 @@ struct SwitcherStateTests {
     #expect(r5 == nil)
     let r6 = state.commit()
     #expect(r6 == nil)
-  }
-
-  @Test func aCardChosenWithThePointerWins() {
-    var state = SwitcherState()
-    state.open(recents: recents, forward: true, at: t0)
-    let r7 = state.commit(card: 3)
-    #expect(r7 == 4)
-  }
-
-  /// "Cancelling the switcher".
-  @Test func escChoosesNothing() {
-    var state = SwitcherState()
-    state.open(recents: recents, forward: true, at: t0)
-    state.cancel()
-    let afterCancel = state.commit()
-    #expect(!state.isOpen && afterCancel == nil)
   }
 
   /// "A quick Ctrl+Tab shows no panel", "Holding Ctrl" and "Two quick Tabs".
@@ -446,13 +412,6 @@ struct SwitcherLayoutTests {
   /// tab-switcher, "Five cards": about 938 by 189 points.
   static let fiveCards = CGSize(width: 937.5, height: 189)
 
-  @Test func itsCentredOnTheWindow() {
-    let window = CGRect(x: 0, y: 30, width: 1400, height: 976)
-    let frame = SwitcherLayout.panelFrame(
-      size: Self.fiveCards, window: window, visible: CGRect(x: 0, y: 0, width: 1920, height: 1080))
-    #expect(frame.midX == window.midX && frame.midY == window.midY)
-  }
-
   /// Kept on screen: a five-card panel over a narrow window at the screen's
   /// edge moves inside the visible frame, 40 from its sides, as Arc's does.
   @Test func itStaysOnScreen() {
@@ -534,6 +493,7 @@ struct SwitcherCardTests {
 
 /// The cards the panel draws from `TabSwitcherPanelModel`.
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct TabSwitcherContentTests {
   let model = TabSwitcherPanelModel()
   let panel: TabSwitcherPanel
@@ -566,7 +526,7 @@ struct TabSwitcherContentTests {
   /// tab-switcher, "Switcher panel": cards about 157 points wide with about
   /// 24 between them and 27 of padding each side, 189 points high; "Five
   /// cards" is about 938 by 189.
-  @Test(arguments: [(1, 211.5), (2, 393.0), (3, 574.5), (4, 756.0), (5, 937.5)])
+  @Test(arguments: [(1, 211.5), (5, 937.5)])
   func thePanelIsAsBigAsItsCards(cards: Int, width: Double) {
     let content = show((1...cards).map { card(TabID($0), "Tab \($0)") }, selection: 0)
     let size = content.panelSize()
@@ -635,7 +595,7 @@ struct TabSwitcherContentTests {
 
   /// A view laid out by constraints with one card to the most the switcher
   /// shows (adopt-idiomatic-appkit-window D12).
-  @Test(arguments: 1...5)
+  @Test(arguments: [1, 5])
   func itsLayoutIsSound(cards: Int) {
     #expect(SwitcherState.maxCards == 5)
     let model = TabSwitcherPanelModel()

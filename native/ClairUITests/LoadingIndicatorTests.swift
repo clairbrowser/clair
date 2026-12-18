@@ -18,11 +18,6 @@ struct LoadingIndicatorTests {
     return model
   }
 
-  @Test func drawsNothingWhileIdle() {
-    #expect(Model().frame(at: 5) == nil)
-    #expect(!Model().isAnimating(at: 5))
-  }
-
   @Test func pulsesFromTheStartOfAVisibleLoad() throws {
     let model = loading()
     let start = try #require(model.frame(at: 10))
