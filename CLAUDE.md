@@ -66,6 +66,17 @@ The window is idiomatic AppKit (`adopt-idiomatic-appkit-window`, [ADR 005](docs/
 - **Reading the model.** Read `@Observable` state in `layout()`, `updateConstraints()`, `updateLayer()` or `draw(_:)`, or a view controller's `viewWillLayout()` or `updateViewConstraints()`; AppKit runs them again when what they read changes. Read narrowly. Popovers, focus, animations, split view collapses and calls to the engine go in a `ModelEffect`, never in a layout pass; a view has no observation code of its own.
 - **Checks to run.** For each view you add or convert: a unit test with `expectSoundLayout(of:sizes:)` at its smallest and largest sizes, and an observation test that changes the model and finds the view updated after a layout pass with nothing telling it; then `tests/probe/resize-walk.sh --states` with the window's states it touches, and `tests/probe/compare.sh --states` with the states that show it (`--list` gives each state's group) and `--modes` with the modes that change it, whose pixel report goes in the pull request. The runtime suite fails on any layout fault Clair logs.
 
+## Unit tests in ClairUI
+
+The merge gate runs every test in `native/ClairUITests` on a hosted Mac, so each one has to earn its time there.
+
+- **Write a test for:** a spec scenario no other test covers; a regression, with the bug named in its comment; a real edge case (none, one or many, the 500 × 300 window, the 164 pt sidebar, Reduce Motion, incognito, a split, a cancel that must change nothing, bad input); and the one layout test and one observation test each view needs.
+- **Don't write a test for:** a constant, a default or a hard-coded title, symbol or colour; a plain pass-through to the host; what AppKit, SwiftUI or Foundation do by themselves; the fakes, unless other suites rely on the behavior without checking it; the plain path that an edge-case test already walks; or a variant that takes the same branch as an existing test. Give a parameterized test only the arguments that change the outcome.
+- **Data formats stay pinned.** A test that pins a preferences key, a stored format or an identifier the runtime suite finds is kept, although it reads like a test of a constant.
+- **Cost.** A test that opens a window or runs the run loop needs a reason a test of the logic can't serve. Wait until a condition holds, never for a fixed time, and don't assume a window wider than 1,024 points: the hosted Mac's screen cuts it.
+- **Layout checks.** A suite that calls `expectSoundLayout` takes the `.readsTheLayoutLogAfterEachTest` trait ("AppKit and SwiftUI" in `docs/native-window.md`).
+- **Removing one.** Delete it with the helpers only it used; never disable it or comment it out.
+
 ## Git and PRs
 
 - Before starting any work, open a new worktree for it (Claude Code's `EnterWorktree`, which puts it in `.claude/worktrees/` on its own branch from `origin/main`), and work only there, never in the main checkout. Everything reaches `main` through a PR, never a push.
