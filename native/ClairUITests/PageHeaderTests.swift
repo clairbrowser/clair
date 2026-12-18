@@ -19,18 +19,21 @@ struct PageHeaderTests {
   private let host = FakeHost()
   private let browser: FakeBrowser
   private let controller: BrowserWindowController
-  private let defaults: UserDefaults
   /// The windows of headers made on their own, kept until the tests end.
   private static var windows: [NSWindow] = []
 
   init() {
-    defaults = UserDefaults(suiteName: "PageHeaderTests")!
-    defaults.removePersistentDomain(forName: "PageHeaderTests")
+    // Each test's own preferences: the tests run side by side, and every
+    // window reads the toolbar preference again when any defaults change, so
+    // one test hiding the toolbar would hide another's.
+    let defaults = UserDefaults(suiteName: "ClairUITests.PageHeader.\(UUID().uuidString)")!
+    let toolbar = ToolbarPreference(defaults: defaults)
+    toolbar.isOn = true
     browser = FakeBrowser(host: host)
     controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
-      toolbarPreference: ToolbarPreference(defaults: defaults))
+      toolbarPreference: toolbar)
     browser.clairWindow = controller
     settle()
   }
