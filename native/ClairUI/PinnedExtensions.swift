@@ -10,7 +10,7 @@ import ClairHost
 nonisolated struct PinnedExtensionsGrid: Equatable {
   static let spacing: CGFloat = 8
   static let tileHeight: CGFloat = 28
-  static let iconSize: CGFloat = 18
+  static let iconSize: CGFloat = 16
   static let minimumTileWidth: CGFloat = 29
   static let maximumColumns: CGFloat = 5
 
@@ -250,7 +250,7 @@ final class ExtensionButtonView: IconButton {
 
   init(extensionID: String) {
     self.extensionID = extensionID
-    // The icon alone, in an 18 pt box in the middle of the tile.
+    // The icon alone, in a box of its size in the middle of the tile.
     glyphView = ExtensionGlyphView(
       iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
     super.init(

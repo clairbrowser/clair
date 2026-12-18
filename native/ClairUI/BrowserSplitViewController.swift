@@ -80,6 +80,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   override func loadView() {
     browserSplitView.isVertical = true
     browserSplitView.onDragEnded = { [weak self] in self?.dragEnded() }
+    browserSplitView.onDoubleClick = { [weak self] in self?.resetSidebarWidth() }
     splitView = browserSplitView
     super.loadView()
   }
@@ -254,6 +255,15 @@ final class BrowserSplitViewController: NSSplitViewController {
     preferences.remember(model.sidebar)
   }
 
+  /// A double-click on the divider chooses the default width again, and
+  /// stores it for the next window. The window's size and the
+  /// page's minimum still win over it, as over any chosen width.
+  func resetSidebarWidth() {
+    guard !sidebarItem.isCollapsed, !isSidebarMoving else { return }
+    model.sidebar.width = SidebarState.defaultWidth
+    preferences.remember(model.sidebar)
+  }
+
   /// Drags the divider to `position` as a press would, and lets go: for
   /// tests, which can't run the split view's own tracking. A `setPosition`
   /// outside it stands for VoiceOver's splitter.
@@ -265,21 +275,28 @@ final class BrowserSplitViewController: NSSplitViewController {
   }
 }
 
-/// The window's split view: no divider to see, and its drag reported as it
-/// starts and ends.
+/// The window's split view: no divider to see, its drag reported as it
+/// ends, and a double-click on it reported.
 final class BrowserSplitView: NSSplitView {
   /// Whether a press on the divider is being tracked.
   var isDragging = false
   /// Whether the split view is laying out, when nothing may collapse an item.
   private(set) var isInLayout = false
   var onDragEnded: (() -> Void)?
+  var onDoubleClick: (() -> Void)?
 
   override var dividerThickness: CGFloat { 0 }
 
   override func drawDivider(in rect: NSRect) {}
 
   /// The split view tracks the drag inside `mouseDown`, until the release.
+  /// It gets a press only on the divider's grip; the second press of a
+  /// double-click is reported instead of tracked.
   override func mouseDown(with event: NSEvent) {
+    if event.clickCount == 2 {
+      onDoubleClick?()
+      return
+    }
     isDragging = true
     super.mouseDown(with: event)
     isDragging = false
