@@ -149,6 +149,26 @@ struct SidebarPaneTests {
     #expect(pageAreaFrame(controller).width == PageAreaView.minimumWidth)
   }
 
+  /// A double-click on the divider chooses the default width again, for
+  /// this window and the next, and the next drag starts from there.
+  @Test func aDoubleClickOnTheDividerResetsTheWidth() throws {
+    let (_, controller) = makeWindow(width: 400)
+    let split = controller.rootViewController.split
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: NSPoint(x: 400, y: 400), modifierFlags: [], timestamp: 0,
+        windowNumber: controller.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 2,
+        pressure: 1))
+    split.browserSplitView.mouseDown(with: event)
+    settle(controller)
+    #expect(controller.model.sidebar.width == SidebarState.defaultWidth)
+    #expect(sidebarItemWidth(controller) == SidebarState.defaultWidth)
+    #expect(preferences.initialState.width == SidebarState.defaultWidth)
+    split.dragDivider(to: 300)
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 300)
+  }
+
   /// A drag outwards in a window too narrow for the chosen width leaves the
   /// divider where the page's minimum holds it: that's no choice, and the
   /// chosen width stays, as `browser-window` says ("The sidebar gives way in

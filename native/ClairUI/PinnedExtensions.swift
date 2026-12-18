@@ -10,7 +10,8 @@ import ClairHost
 nonisolated struct PinnedExtensionsGrid: Equatable {
   static let spacing: CGFloat = 8
   static let tileHeight: CGFloat = 28
-  static let iconSize: CGFloat = 18
+  /// A 16 pt icon in its 28 pt tile.
+  static let iconSize: CGFloat = 16
   static let minimumTileWidth: CGFloat = 29
   static let maximumColumns: CGFloat = 5
 
@@ -235,6 +236,8 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 final class ExtensionButtonView: IconButton {
   /// The tile's corners.
   static let tileCornerRadius: CGFloat = 8
+  /// The icon's size, larger than a pinned tile's.
+  static let iconSize: CGFloat = 18
 
   let extensionID: String
   private let glyphView: ExtensionGlyphView
@@ -251,8 +254,7 @@ final class ExtensionButtonView: IconButton {
   init(extensionID: String) {
     self.extensionID = extensionID
     // The icon alone, in an 18 pt box in the middle of the tile.
-    glyphView = ExtensionGlyphView(
-      iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
+    glyphView = ExtensionGlyphView(iconSize: Self.iconSize, boxSize: Self.iconSize, showsBadge: false)
     super.init(
       glyph: .view(ExtensionTileContent(fill: tileFill, glyph: glyphView)),
       size: NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight))
