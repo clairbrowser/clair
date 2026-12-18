@@ -262,7 +262,7 @@ jobs:
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
 
-      # A hosted Mac may start a job with the display asleep, and AppKit then
+      # Prevents the hosted Mac's display from sleeping: with it asleep, AppKit
       # finishes no animation, such as a popover's close (ADR 003). The
       # runner stops caffeinate when the job ends.
       - name: Keep the display awake
