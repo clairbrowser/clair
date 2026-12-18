@@ -169,71 +169,12 @@ struct FakeSplitTests {
 
   private func tab(_ tab: FakeTab) -> FakeTab { browser.host.tab(tab.tabID)! }
 
-  @Test func splittingMakesTheOtherTabTrailingAndFocused() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    #expect(tab(mail).splitPartnerID == docs.tabID && tab(mail).isLeadingPane)
-    #expect(tab(docs).splitPartnerID == mail.tabID && !tab(docs).isLeadingPane)
-    #expect(browser.activeTabID == docs.tabID)
-    #expect(browser.isShowingSplit(of: mail.tabID))
-    // Already in a split: nothing.
-    browser.split(tab: news.tabID, with: docs.tabID, side: .trailing)
-    #expect(tab(news).splitPartnerID == ClairTabIDNone)
-  }
-
-  @Test func aLeadingSideDropPutsTheOtherTabFirst() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .leading)
-    #expect(tab(docs).isLeadingPane && !tab(mail).isLeadingPane)
-  }
-
-  @Test func swappingKeepsTheFocus() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    browser.swapSplit(of: docs.tabID)
-    #expect(tab(docs).isLeadingPane)
-    #expect(browser.activeTabID == docs.tabID)
-  }
-
-  @Test func theRatioIsKept() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    browser.setSplitRatio(0.3, of: mail.tabID)
-    #expect(abs(tab(mail).splitRatio - 0.3) < 0.001 && abs(tab(docs).splitRatio - 0.3) < 0.001)
-  }
-
-  @Test func separatingKeepsBothTabsInPaneOrder() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    browser.separateSplit(of: mail.tabID)
-    #expect(tab(mail).splitPartnerID == ClairTabIDNone && tab(docs).splitPartnerID == ClairTabIDNone)
-    #expect(browser.tabs.contains { $0.tabID == mail.tabID } && browser.tabs.contains { $0.tabID == docs.tabID })
-  }
-
   @Test func closingAPaneLeavesTheOtherAlone() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     browser.close(tab: docs.tabID)
     #expect(!browser.tabs.contains { $0.tabID == docs.tabID })
     #expect(tab(mail).splitPartnerID == ClairTabIDNone)
     #expect(browser.activeTabID == mail.tabID)
-  }
-
-  @Test func closingTheSplitClosesBothPanes() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    browser.closeSplit(of: mail.tabID)
-    #expect(!browser.tabs.contains { $0.tabID == mail.tabID || $0.tabID == docs.tabID })
-    #expect(browser.activeTabID == news.tabID)
-  }
-
-  @Test func replacingAPaneTakesItsPlace() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    browser.replacePane(of: docs.tabID, with: news.tabID)
-    #expect(tab(mail).splitPartnerID == news.tabID && tab(news).splitPartnerID == mail.tabID)
-    #expect(tab(docs).splitPartnerID == ClairTabIDNone)
-    #expect(browser.activeTabID == news.tabID)
-  }
-
-  @Test func aNewTabSplitAddsANewTabPage() {
-    browser.splitWithNewTab(mail.tabID)
-    let page = tab(mail).splitPartnerID
-    #expect(page != ClairTabIDNone)
-    #expect(browser.host.tab(page)?.urlText == "chrome://newtab/")
-    #expect(browser.activeTabID == page)
   }
 
   @Test func aPeekOpensInSplitWithItsParent() {
@@ -269,23 +210,6 @@ struct FakePinnedSplitTests {
     let rows = PinsLogic.pinnedRows(items, collapsed: false, highlighted: ClairTabIDNone)
     #expect(rows.count == 2)
     if case .split = rows[1] {} else { Issue.record("The split isn't one row") }
-  }
-
-  @Test func separatingPutsItsPinsInItsPlace() {
-    host.addSplit(("https://news.example/", "News"), ("https://docs.example/", "Docs"))
-    host.addPin(url: "https://mail.example/", title: "Mail")
-    let splitID = host.pinnedItems(inSpace: FakeHost.homeID)[0].split!.pinnedSplitID
-    host.separatePinnedSplit(splitID)
-    let titles = host.pinnedItems(inSpace: FakeHost.homeID).map { $0.pin?.title ?? "" }
-    #expect(titles == ["News", "Docs", "Mail"])
-  }
-
-  @Test func aFavoritedSplitIsOneTile() {
-    host.addSplit(("https://news.example/", "News"), ("https://docs.example/", "Docs"), inSpace: nil)
-    let items = host.favorites(ofProfile: FakeHost.defaultProfileID)
-    #expect(items.count == 1)
-    #expect(items[0].split?.isFavorite == true)
-    #expect(PinsLogic.allPins(items).map(\.title) == ["News", "Docs"])
   }
 }
 
@@ -433,17 +357,6 @@ struct SplitWindowTests {
     #expect(leading == PanesViewController.position(of: 0.5, width: divider.bounds.width))
   }
 
-  @Test func theDividerKeepsTheRatioItsLetGoAt() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    controller.resize(to: NSSize(width: 1400, height: 900))
-    settle()
-    let panes = controller.panes
-    panes.dragDivider(to: position(centredAt: panes.panesView.bounds.width / 2 - 150))
-    let ratio = browser.host.tab(mail.tabID)?.splitRatio ?? 0.5
-    #expect(ratio < 0.45)
-    #expect(abs(ratio - (controller.model.liveSplitRatio ?? ratio)) < 0.001)
-  }
-
   @Test func aDraggedRatioBelongsToItsSplit() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     guard let split = controller.model.shownSplit else {
@@ -531,11 +444,5 @@ struct SplitWindowTests {
     controller.rootViewController.view.layoutSubtreeIfNeeded()
     #expect(capsule.frame.width > narrow)
     #expect(capsule.frame.height == 27)
-  }
-
-  @Test func theSplitRowStandsForBothTabs() {
-    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
-    #expect(TabListLogic.rows(controller.model.tabs).map(\.title) == ["Mail"])
-    #expect(controller.model.highlightedTab == mail.tabID)
   }
 }

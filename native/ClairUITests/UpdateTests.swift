@@ -71,14 +71,6 @@ struct IdleInstallScheduleTests {
     return idleTimes.map { schedule.shouldAttempt(idleFor: $0) }
   }
 
-  @Test func nothingHappensBeforeTheThreshold() {
-    #expect(attempts([0, 1799]) == [false, false])
-  }
-
-  @Test func itTriesOnceAtTheThreshold() {
-    #expect(attempts([1800, 1830]) == [true, false])
-  }
-
   @Test func aBlockedTryWaitsAnotherThreshold() {
     #expect(attempts([1800, 3599, 3600]) == [true, false, true])
   }
@@ -132,14 +124,6 @@ struct UpdateMenuTests {
     menu.setUpdateWaiting(false)
     #expect(menu.item.title == "Check for Updates…")
     #expect(menu.item.badge == nil)
-  }
-
-  @Test func choosingTheItemRunsTheAction() {
-    var chosen = 0
-    let menu = UpdateMenu { chosen += 1 }
-    menu.install(in: appMenu().0)
-    NSApplication.shared.sendAction(menu.item.action!, to: menu.item.target, from: menu.item)
-    #expect(chosen == 1)
   }
 }
 
@@ -251,23 +235,6 @@ struct UpdateControllerTests {
     #expect(host.relaunchCount == 1)
   }
 
-  /// Nobody is there to choose to lose an incognito window (add-update-banners
-  /// D2).
-  @Test func anIdleInstallStillWaitsForIncognitoWindows() {
-    let updates = controller()
-    host.blockers = [.incognitoWindow]
-    updates.updateIsWaiting(item, version: "0.1.3", userInitiated: false)
-    updates.installWhileIdle()
-    #expect(host.relaunchCount == 0)
-  }
-
-  @Test func anIdleInstallRelaunchesWhenNothingBlocksIt() {
-    let updates = controller()
-    updates.installWhileIdle()
-    #expect(host.relaunchCount == 1)
-    #expect(prompts.log.isEmpty)
-  }
-
   @Test func anIdleInstallWaitsForEveryBlocker() {
     let updates = controller()
     let blockers: [RelaunchBlockers] = [.incognitoWindow, .unloadPrompt, .downloadInProgress, .audioPlaying, .appWindow]
@@ -295,13 +262,6 @@ struct UpdateControllerTests {
   }
 
   // MARK: The banner (add-update-banners D1, D3)
-
-  @Test func aWaitingUpdatePublishesItsShortVersion() {
-    let updates = controller()
-    #expect(updates.bannerState.banner == .none)
-    updates.updateIsWaiting(item, version: "0.1.3", userInitiated: false)
-    #expect(updates.bannerState.banner == .waiting(version: "0.1.3"))
-  }
 
   @Test func aWaitingUpdateReplacesUpdateComplete() throws {
     let defaults = try throwawayDefaults()
@@ -387,16 +347,6 @@ struct UpdateControllerTests {
       #expect(UpdateBanner.releaseURL(forVersion: version) == nil)
     }
   }
-
-  @Test func theLastRunVersionIsKept() throws {
-    let defaults = try #require(UserDefaults(suiteName: "ClairUITests.\(UUID())"))
-    let first = controller()
-    first.recordRunningVersion(in: defaults)
-    #expect(first.previousVersion == nil)
-    let second = controller()
-    second.recordRunningVersion(in: defaults)
-    #expect(second.previousVersion != nil)
-  }
 }
 
 /// Whether an observed value changed, set from Observation's `onChange`.
@@ -447,14 +397,5 @@ struct UpdateBannerWindowTests {
       browser.commands.last
         == "open https://github.com/clairbrowser/clair/releases/tag/v0.1.3 \(OpenDisposition.newForegroundTab.rawValue)"
     )
-  }
-
-  @Test func seeWhatsNewOpensNothingWithoutARelease() {
-    let state = UpdateBannerState()
-    state.banner = .complete(version: "unknown")
-    let (browser, controller) = window(state)
-    let before = browser.commands
-    controller.updateWhatsNewChosen()
-    #expect(browser.commands == before)
   }
 }

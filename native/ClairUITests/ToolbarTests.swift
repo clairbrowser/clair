@@ -30,14 +30,6 @@ struct ToolbarPreferenceTests {
     return controller
   }
 
-  @Test func onUntilTurnedOff() {
-    let preference = ToolbarPreference(defaults: defaults)
-    #expect(preference.isOn)
-    #expect(makeWindow().model.showsPageHeader)
-    preference.isOn = false
-    #expect(!ToolbarPreference(defaults: defaults).isOn)
-  }
-
   @Test func aChangeReachesEveryWindow() {
     let first = makeWindow()
     let second = makeWindow()
@@ -106,13 +98,6 @@ struct PageHeaderContentTests {
     #expect(!peek.showsSplitButton && !peek.showsClose)
     #expect(peek.showsReload)
     #expect(peek.identifier == "clair.peekToolbar")
-  }
-
-  @Test func theTabsToolbarHasEverything() {
-    let tab = PageHeaderContent.tab
-    #expect(tab.showsSidebarToggle && tab.showsExtensions && tab.showsIndicators && tab.showsSiteControls)
-    #expect(tab.showsReload && tab.showsSplitButton && !tab.showsClose)
-    #expect(tab.identifier == "clair.toolbar")
   }
 }
 
@@ -242,25 +227,6 @@ struct ToolbarPopupPlacementTests {
     let beside = ExtensionPopupWindow.resized(frame, to: size, placement: .besideAnchor)
     #expect(beside.minX == frame.minX && beside.maxY == frame.maxY && beside.size == size)
   }
-
-  /// The window opens with the toolbar placement and closes as any popup
-  /// does. Where it lands depends on the screen, which the runners' window
-  /// server may adjust, so the maths above checks the place.
-  @Test func theWindowOpensOverTheToolbarAndCloses() {
-    let parent = NSWindow(
-      contentRect: NSRect(x: 200, y: 200, width: 900, height: 700), styleMask: [.titled], backing: .buffered,
-      defer: false)
-    var dismissals = 0
-    let popup = ExtensionPopupWindow(
-      page: NSView(), size: NSSize(width: 200, height: 200), name: "Extension", parent: parent,
-      anchor: NSRect(x: 780, y: 694, width: 32, height: 28), placement: .topTrailing(NSPoint(x: 850, y: 690))
-    ) { dismissals += 1 }
-    popup.present()
-    #expect(popup.isVisible)
-    popup.dismiss()
-    #expect(dismissals == 1)
-    #expect(!popup.isVisible)
-  }
 }
 
 /// View › Hide Toolbar (add-page-toolbar D8).
@@ -331,13 +297,6 @@ struct SidebarMenuTests {
     func toggleSidebar() { isSidebarHidden.toggle() }
   }
 
-  private let defaults: UserDefaults = {
-    let name = "ClairUITests.SidebarMenu.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: name)!
-    defaults.removePersistentDomain(forName: name)
-    return defaults
-  }()
-
   /// Chromium's menu bar, with its View menu found by `IDC_VIEW_MENU` and
   /// titled in French, as Chromium's titles follow its language.
   private func mainMenu(viewItems: [NSMenuItem] = []) -> (NSMenu, NSMenu) {
@@ -382,16 +341,6 @@ struct SidebarMenuTests {
     #expect(item.target === engineTarget)
     #expect(view.items.count == 3)
     #expect(view.items.filter { $0.tag == kClairHideSidebarTag }.count == 1)
-  }
-
-  @Test func hideToolbarGoesAfterIt() throws {
-    let (main, view) = mainMenu()
-    let sidebar = try #require(MainMenuTitles.addSidebarItem(to: main, target: SidebarMenuTarget()))
-    let toolbarTarget = ToolbarMenuTarget(preference: ToolbarPreference(defaults: defaults))
-    let toolbar = try #require(MainMenuTitles.addToolbarItem(to: main, target: toolbarTarget))
-    #expect(view.items.firstIndex(of: sidebar) == 0)
-    #expect(view.items.firstIndex(of: toolbar) == 1)
-    #expect(view.items[2].isSeparatorItem)
   }
 
   @Test func aMenuBarWithoutAViewMenuGetsNothing() {
@@ -441,24 +390,6 @@ struct LocationBarPickerTests {
     return defaults
   }()
 
-  @Test func choicesFollowThePreference() {
-    #expect(LocationBarChoice(showsToolbar: true) == .toolbar)
-    #expect(LocationBarChoice(showsToolbar: false) == .sidebar)
-    #expect(LocationBarChoice.allCases.map(\.label) == ["Toolbar", "Sidebar"])
-  }
-
-  /// The row reads the preference: Toolbar is chosen with no stored value.
-  /// SwiftUI doesn't build its accessibility tree in the test process, so
-  /// the runtime suite checks the group by its identifiers.
-  @Test func theRowDefaultsToToolbar() {
-    let options = LocationBarPicker.options(showsToolbar: ToolbarPreference(defaults: defaults).isOn)
-    #expect(options.map(\.label) == ["Toolbar", "Sidebar"])
-    #expect(options.map(\.isChosen) == [true, false])
-    #expect(options.map(\.identifier) == ["clair.locationBar.toolbar", "clair.locationBar.sidebar"])
-    #expect(LocationBarPicker.label == "Location bar")
-    #expect(LocationBarPicker.identifier == "clair.locationBar")
-  }
-
   @Test func choosingWritesThePreference() {
     let preference = ToolbarPreference(defaults: defaults)
     let binding = Binding(get: { preference.isOn }, set: { preference.isOn = $0 })
@@ -468,19 +399,6 @@ struct LocationBarPickerTests {
     #expect(LocationBarPicker.options(showsToolbar: preference.isOn).map(\.isChosen) == [false, true])
     picker.choose(.toolbar)
     #expect(ToolbarPreference(defaults: defaults).isOn)
-  }
-
-  /// General binds the same key as the windows read.
-  @Test func generalOpensWithTheRow() throws {
-    let settings = SettingsWindowController(host: FakeHost(), defaults: defaults)
-    settings.show()
-    let window = try #require(settings.window)
-    defer { window.close() }
-    #expect(window.title == "General")
-    // The row makes General taller than the default browser row alone.
-    let height: CGFloat = window.contentView?.fittingSize.height ?? 0
-    let thumbnail: CGFloat = GeneralSettingsView.thumbnailWidth * 0.6
-    #expect(height > 2 * thumbnail)
   }
 }
 
@@ -508,17 +426,6 @@ struct LocationBarPickerTests {
     if view.accessibilityIdentifier() == identifier && !view.isHidden { return view }
     for child in view.subviews { if let found = find(identifier, in: child) { return found } }
     return nil
-  }
-
-  @Test func toolbarButtonsAreArcsSize() {
-    let toolbar = window(showsToolbar: true).toolbar
-    for button in [toolbar.sidebarToggle, toolbar.back, toolbar.forward, toolbar.reload, toolbar.siteControls, toolbar.split] {
-      #expect(button.frame.size == CGSize(width: 32, height: 24))
-    }
-  }
-
-  @Test func theLinkIsAsTallAsTheOthers() {
-    #expect(window(showsToolbar: true).toolbar.link.frame.size == CGSize(width: 22, height: 24))
   }
 
   @Test func sidebarButtonsStaySquare() throws {

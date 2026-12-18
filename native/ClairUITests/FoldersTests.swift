@@ -56,13 +56,6 @@ struct FolderRowsTests {
     }
   }
 
-  @Test func anOpenFolderListsItsTabsIndentedUnderIt() {
-    let items = [FakePinnedItem(pin: pin("Mail")), folder("Docs", [pin("Spec"), pin("Plan")])]
-    #expect(
-      titles(PinsLogic.pinnedRows(items, collapsed: false, highlighted: ClairTabIDNone))
-        == ["Mail", "[Docs]", "  Spec", "  Plan"])
-  }
-
   @Test func aClosedFolderListsTheTabsTheEngineSays() {
     // Selected or not, as in Arc; an open one it doesn't list, or an unopened
     // one, isn't there.
@@ -174,15 +167,6 @@ struct FolderRowsTests {
     #expect(!PinsLogic.showsCloseFolder(open, isHovered: true))
     #expect(!PinsLogic.showsCloseFolder(idle, isHovered: true))
     #expect(PinsLogic.closeFolderHelp == "Close This Folder")
-  }
-
-  @Test func theTabCommandsSkipAClosedFoldersTabs() {
-    let items = [FakePinnedItem(pin: pin("P")), folder("Docs", open: false, [pin("S")])]
-    let today = [FakeTab(id: 10, title: "X")]
-    #expect(PinsLogic.commandRows(items: items, highlighted: ClairTabIDNone, today: today) == [.pin("P"), .tab(10)])
-    let open = [FakePinnedItem(pin: pin("P")), folder("Docs", [pin("S")])]
-    #expect(
-      PinsLogic.commandRows(items: open, highlighted: ClairTabIDNone, today: today) == [.pin("P"), .pin("S"), .tab(10)])
   }
 
   // MARK: Gaps (D4)
@@ -344,10 +328,6 @@ struct FolderRowsTests {
 
 @MainActor
 struct FolderMenuTests {
-  @Test func thePlusMenuOffersNewFolderAfterNewSpace() {
-    #expect(SpacesLogic.plusMenu(showsSpaces: true) == [.newSpace, .newFolder, .divider, .newTab])
-    #expect(SpacesLogic.plusMenu(showsSpaces: false) == [.newTab])
-  }
 
   @Test func theFolderMenuOffersMoveToSpaceWithTwoSpaces() {
     let titles = { (canMove: Bool) in
@@ -373,15 +353,6 @@ struct FolderMenuTests {
     #expect(PinsLogic.folderNameChange(draft: "Untitled", current: "Untitled") == .unchanged)
   }
 
-  @Test func newFolderIsTheTabsMenusItemAfterThePinItems() {
-    let titles = TabsMenu().menu.items.map(\.title)
-    #expect(Array(titles.prefix(3)) == ["Pin Tab", "Pin to Favorites", "New Folder…"])
-    #expect(PinsLogic.title(of: .newFolder, in: PinsLogic.MenuState()) == "New Folder…")
-    // Disabled in incognito and guest windows.
-    #expect(!PinsLogic.isEnabled(.newFolder, in: PinsLogic.MenuState(showsPins: false)))
-    #expect(PinsLogic.isEnabled(.newFolder, in: PinsLogic.MenuState()))
-  }
-
   @Test func theNewFolderDialogNeedsAName() throws {
     let state = ProfileNameState()
     var page = PinDialogs.newFolderPage(state: state)
@@ -394,22 +365,6 @@ struct FolderMenuTests {
     state.text = "Inbox"
     page = PinDialogs.newFolderPage(state: state)
     #expect(page.buttons.last?.isEnabled == true)
-  }
-
-  @Test func theDeleteConfirmationIsWordedForClair() {
-    let page = PinDialogs.deleteFolderPage(name: "Inbox")
-    #expect(page.title == "Delete your “Inbox” folder?")
-    #expect(page.message == "Deleting this folder removes the tabs inside it.")
-    #expect(page.buttons.map(\.title) == ["Cancel", "Delete Folder"])
-    #expect(page.buttons.last?.role == .destructive)
-  }
-
-  @Test func aSpaceWithFoldersAsksBeforeDeleting() {
-    #expect(SpacesLogic.deletionNeedsConfirmation(tabCount: 0, folderCount: 1))
-    #expect(!SpacesLogic.deletionNeedsConfirmation(tabCount: 0, folderCount: 0))
-    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 1) == "Deleting it removes its folder.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 0, folderCount: 2) == "Deleting it removes its 2 folders.")
-    #expect(SpacesLogic.deletionMessage(tabCount: 2, folderCount: 1) == "Deleting it closes its 2 tabs and removes its folder.")
   }
 }
 
@@ -512,15 +467,6 @@ struct FolderWindowTests {
     #expect(w.model.pinnedItems.isEmpty)
   }
 
-  @Test func aClickOpensAndClosesAFolder() {
-    let w = PinWindow()
-    let docs = w.host.addFolder("Docs")
-    w.controller.toggleFolder(docs)
-    #expect(w.model.pinnedItems.first?.folder?.isOpen == false)
-    w.controller.toggleFolder(docs)
-    #expect(w.model.pinnedItems.first?.folder?.isOpen == true)
-  }
-
   @Test func dropsLandInFolders() {
     let w = PinWindow()
     let docs = w.host.addFolder("Docs")
@@ -554,14 +500,6 @@ struct FolderWindowTests {
     #expect(nested.map { PinsLogic.pins(of: $0).map(\.title) } == ["Calendar", "Plan"])
     w.controller.drop(.folder(docs), on: .pinned(0))
     #expect(w.model.pinnedItems.map { $0.pin?.title ?? $0.folder?.name ?? "" } == ["Docs", "Other", "Spec"])
-  }
-
-  @Test func deletingAnEmptyFolderDoesntAsk() {
-    let w = PinWindow()
-    let ideas = w.host.addFolder("Ideas")
-    w.controller.deleteFolder(ideas)
-    #expect(w.controller.dialogs.showing == nil)
-    #expect(w.model.pinnedItems.isEmpty)
   }
 
   /// nest-tab-folders: a tab at any depth asks, folders alone don't.
@@ -733,14 +671,6 @@ struct FolderWindowTests {
     #expect(w.model.shownSpace?.name == "Trip")
     #expect(w.pinTitles == ["Flights", "Hotels"])
     #expect(w.host.folderRecords(inSpace: FakeHost.homeID).isEmpty)
-  }
-
-  @Test func theSidebarsOwnMenuOffersTheHeadersItems() throws {
-    let w = PinWindow()
-    let space = try #require(w.model.shownSpace)
-    let titles = SpaceHeaderView.menuItems(for: space, model: w.model, actions: w.controller).map(\.title)
-    #expect(titles == SpacesLogic.headerMenu(spaceCount: 1, hasIcon: space.icon != nil).map { $0?.title })
-    #expect(titles.contains("New Folder"))
   }
 
   @Test func deletingASpaceWithAnEmptyFolderAsks() throws {

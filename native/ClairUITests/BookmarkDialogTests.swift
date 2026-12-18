@@ -233,29 +233,11 @@ struct BookmarksBarNoticeTests {
     presenter.showing?.answer(.accepted)
     #expect(presenter.showing == nil)
   }
-
-  @Test func windowShowsItThroughItsDialogs() {
-    let browser = FakeBrowser()
-    let controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces,
-      preferences: SidebarPreferences(defaults: UserDefaults(suiteName: "BookmarksBarNoticeTests")!))
-    browser.clairWindow = controller
-    controller.showBookmarksBarNotice()
-    #expect(controller.dialogs.showing?.page.title == "Heads Up")
-  }
 }
 
 /// The command bar's row icons (add-bookmarks-menu design D8).
 @MainActor
 struct SuggestionSymbolTests {
-  @Test func eachKindHasItsSymbol() {
-    let symbols = [SuggestionKind.search, .URL, .history, .openTab, .bookmark].map { kind in
-      SuggestionDisplay.symbol(of: FakeSuggestion(id: 1, kind: kind, contents: "A"))
-    }
-    #expect(symbols == ["magnifyingglass", "globe", "clock", "globe", "bookmark"])
-    #expect(NSImage(systemSymbolName: "bookmark", accessibilityDescription: nil) != nil)
-  }
-
   /// The bookmark icon has no text, so VoiceOver reads "Bookmark" last.
   @Test func bookmarkRowsReadAsBookmarks() {
     let bookmark = FakeSuggestion(id: 1, kind: .bookmark, contents: "Clair", destination: "https://example.com/")

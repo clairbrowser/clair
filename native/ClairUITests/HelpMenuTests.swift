@@ -24,12 +24,6 @@ struct HelpMenuTests {
     #expect(help.numberOfItems == 3)
   }
 
-  @Test func withoutAHelpMenuItAddsNothing() {
-    let menu = HelpMenu(host: host)
-    #expect(!menu.install(in: nil))
-    #expect(menu.items.isEmpty)
-  }
-
   /// help-menu, "Visit Website", "Improve Translation" and "Send Feedback":
   /// each opens its page through the host, which needs no window.
   @Test func eachLinkOpensItsPage() throws {

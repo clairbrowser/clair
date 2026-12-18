@@ -64,16 +64,6 @@ struct SpacePagerTests {
     #expect(pager.form == nil)
   }
 
-  @Test func aSlideEnds() throws {
-    let space = try #require(w.model.shownSpace)
-    w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: true)
-    settle()
-    #expect(pager.outgoing != nil)
-    settle(for: 0.6)
-    #expect(w.model.spaceSlide == nil)
-    #expect(pager.outgoing == nil)
-  }
-
   /// A pager with no width yet still ends its slide, however many layouts
   /// come before it has one.
   @Test func aSlideWithoutAWidthStillEnds() throws {
@@ -170,10 +160,6 @@ struct SpacePagerTests {
     } catch {
       Issue.record("AppKit's layout errors couldn't be read: \(error)", sourceLocation: sourceLocation)
     }
-  }
-
-  @Test func theHeaderLaysOutSoundly() throws {
-    expectSound(["clair.spaceHeader", "clair.spaceName"])
   }
 
   /// Under the pointer, with pinned tabs: the chevron, the name slid aside

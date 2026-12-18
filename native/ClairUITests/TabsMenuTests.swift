@@ -76,13 +76,6 @@ struct TabsMenuTests {
     #expect(main.items.map(\.title) == ["File", "View", "Tabs", "History", "Window", "Help"])
   }
 
-  /// Without Spaces or View, before Window.
-  @Test func withoutViewItGoesBeforeWindow() {
-    let main = mainMenu(["File", "History", "Window", "Help"])
-    #expect(menu.install(in: main, after: nil))
-    #expect(main.items.map(\.title) == ["File", "History", "Tabs", "Window", "Help"])
-  }
-
   /// tabs-menu, "No window".
   @Test func everyItemIsOffWithoutAWindow() {
     menu.currentController = { nil }

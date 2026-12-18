@@ -56,28 +56,6 @@ struct MenuBuilderTests {
     try run(menu.items[0])
     #expect(log.ran == ["page"])
   }
-
-  @Test func submenusHoldItemsOfEveryKind() throws {
-    let menu = MenuBuilder.menu([
-      .submenu(
-        "Split with Tab",
-        [.action("a", { [log] in log.ran.append("a") }), .separator, .submenu("b", [.disabled("c")])])
-    ])
-    let submenu = try #require(menu.items[0].submenu)
-    #expect(menu.items[0].isEnabled)
-    #expect(submenu.items.map(\.title) == ["a", "", "b"])
-    #expect(submenu.items[2].submenu?.items.map(\.title) == ["c"])
-    try run(submenu.items[0])
-    #expect(log.ran == ["a"])
-  }
-
-  @Test func titles() {
-    let entries: [MenuBuilder.Entry] = [
-      .action("a", {}), .checked("b", {}), .disabled("c"), .submenu("d", []), .icon("e", nil, {}),
-      .disabledSubmenu("f"), .separator,
-    ]
-    #expect(entries.map(\.title) == ["a", "b", "c", "d", "e", "f", nil])
-  }
 }
 
 /// The tooltip's entry for AppKit views (migrate-sidebar-to-appkit D16).

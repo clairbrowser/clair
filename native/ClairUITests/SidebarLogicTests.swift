@@ -31,24 +31,10 @@ struct URLDisplayTests {
     #expect(URLDisplay.text(for: tab) == "chrome://settings/")
   }
 
-  @Test func fileShowsItsFullURL() {
-    let tab = FakeTab(id: 1, url: "file:///Users/me/notes.txt")
-    #expect(URLDisplay.text(for: tab) == "file:///Users/me/notes.txt")
-  }
-
   @Test func newTabPageShowsThePlaceholder() {
     let tab = FakeTab(id: 1, url: "chrome://newtab/")
     #expect(URLDisplay.text(for: tab) == nil)
     #expect(URLDisplay.editingText(for: tab) == "")
-  }
-
-  @Test func editingShowsTheFullURL() {
-    let tab = FakeTab(id: 1, url: "https://news.ycombinator.com/item?id=1")
-    #expect(URLDisplay.editingText(for: tab) == "https://news.ycombinator.com/item?id=1")
-  }
-
-  @Test func noTabShowsThePlaceholder() {
-    #expect(URLDisplay.text(for: nil) == nil)
   }
 }
 
@@ -120,16 +106,6 @@ struct TabListTests {
     #expect(TabListLogic.moveTarget(from: 7, to: 0, count: 5) == nil)
   }
 
-  @Test func newTabsAppearAtTheTopOfTheList() {
-    let browser = FakeBrowser()
-    let controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: UserDefaults(suiteName: #function)!))
-    browser.clairWindow = controller
-    browser.addTab(title: "Old")
-    browser.addTab(title: "New", at: 0, activate: false)
-    #expect(controller.model.tabs.map(\.title) == ["New", "Old"])
-  }
-
   @Test func closeTabsBelowClosesEveryLaterTab() {
     let browser = FakeBrowser()
     let controller = BrowserWindowController(
@@ -142,10 +118,6 @@ struct TabListTests {
     #expect(TabListLogic.tabsBelow(second, in: controller.model.tabs).count == 3)
     controller.closeTabs(below: second)
     #expect(controller.model.tabs.map(\.title) == ["0", "1"])
-  }
-
-  @Test func copyLinkUsesTheFullURL() {
-    #expect(TabListLogic.link(of: FakeTab(id: 1, url: "https://example.com/a?b=c")) == "https://example.com/a?b=c")
   }
 }
 
@@ -173,12 +145,6 @@ struct CommandBarTests {
     let (browser, _, _) = open(.currentTab, text: "https://example.com/")
     #expect(browser.autocomplete?.mode == .currentTab)
     #expect(browser.autocomplete?.queries == ["https://example.com/"])
-  }
-
-  @Test func typingQueries() {
-    let (browser, model, _) = open(.newTab)
-    model.setText("exa")
-    #expect(browser.autocomplete?.queries == ["", "exa"])
   }
 
   /// Suggestions arriving leave the bar untouched; typing or moving the

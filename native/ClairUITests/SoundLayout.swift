@@ -18,96 +18,172 @@ import Testing
 /// AppKit reports a conflict only in its log, not to the caller: the helper
 /// reads the process's own log for AppKit's layout errors logged during the
 /// pass (`com.apple.AppKit`, category `Layout`).
+///
+/// Reading the log takes over a second whatever it holds. In a suite with
+/// the `.readsTheLayoutLogAfterEachTest` trait, the helper leaves the read
+/// to the end of the test, off the main thread and shared with the other
+/// tests waiting for one: a conflict then fails the test once its body has
+/// run. Without the trait it reads before it returns.
 @MainActor
-@discardableResult
-func expectSoundLayout(
-  of view: NSView, sizes: [NSSize], sourceLocation: SourceLocation = #_sourceLocation
-) -> [String] {
-  let faults = layoutFaults(of: view, sizes: sizes)
-  for fault in faults { Issue.record(Comment(rawValue: fault), sourceLocation: sourceLocation) }
-  return faults
+func expectSoundLayout(of view: NSView, sizes: [NSSize], sourceLocation: SourceLocation = #_sourceLocation) {
+  let run = LayoutRun(of: view, sizes: sizes)
+  for fault in run.ambiguous { Issue.record(Comment(rawValue: fault), sourceLocation: sourceLocation) }
+  if let checks = LayoutLogChecks.current {
+    checks.add(run, sourceLocation)
+  } else {
+    for fault in run.logFaults(in: { try layoutLog(since: run.start) }) {
+      Issue.record(Comment(rawValue: fault), sourceLocation: sourceLocation)
+    }
+  }
 }
 
 /// `expectSoundLayout` for a view controller's view.
 @MainActor
-@discardableResult
 func expectSoundLayout(
   of controller: NSViewController, sizes: [NSSize], sourceLocation: SourceLocation = #_sourceLocation
-) -> [String] {
+) {
   expectSoundLayout(of: controller.view, sizes: sizes, sourceLocation: sourceLocation)
 }
 
 /// What `expectSoundLayout` fails on, one line each: each ambiguous view and
-/// each of AppKit's layout errors, with the size it was laid out at, and each
-/// read of the log that failed. `readLog` reads AppKit's layout errors since
-/// a date; a test of the helper gives it another.
+/// each of AppKit's layout errors, with the size it was laid out at, and a
+/// read of the log that failed. `readLog` reads the helper's marks and
+/// AppKit's layout errors since a date; a test of the helper gives it another.
 @MainActor
 func layoutFaults(
   of view: NSView, sizes: [NSSize],
-  readLog: (Date) throws -> [LayoutLogEntry] = { try appKitLayoutErrors(since: $0) }
+  readLog: (Date) throws -> [LayoutLogRecord] = { try layoutLog(since: $0) }
 ) -> [String] {
-  let first = sizes.first ?? NSSize(width: 100, height: 100)
-  let window = NSWindow(
-    contentRect: NSRect(origin: .zero, size: first), styleMask: .borderless, backing: .buffered, defer: true)
-  window.isReleasedWhenClosed = false
-  // The view's container has a frame of its own, as a container that sets
-  // frames gives its constrained subview: a window would grow to fit
-  // constraints that don't, and hide the conflict.
-  let content = NSView(frame: NSRect(origin: .zero, size: first))
-  window.contentView = NSView()
-  window.contentView?.addSubview(content)
-  // AppKit may solve the constraints, and report a conflict, as soon as the
-  // view is in the window: the first size's faults count from here. The
-  // log's clock and `Date()` differ by a fraction of a millisecond, so the
-  // helper reads a little before, leaving out what it had already seen.
-  // A log that can't be read is a fault of its own at each read: a pass
-  // without AppKit's report would say nothing about conflicts.
-  let start = Date().addingTimeInterval(-0.05)
-  var seen = Set<LayoutLogEntry>()
-  var faults: [String] = []
-  do {
-    seen = Set(try readLog(start))
-  } catch {
-    faults.append("AppKit's layout errors couldn't be read from the process's log before the layout: \(error)")
-  }
-  content.addSubview(constrained: view)
-  NSLayoutConstraint.activate([
-    view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-    view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-    view.topAnchor.constraint(equalTo: content.topAnchor),
-    view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-  ])
-  defer {
+  let run = LayoutRun(of: view, sizes: sizes)
+  return run.ambiguous + run.logFaults(in: { try readLog(run.start) })
+}
+
+/// A view laid out at each of some sizes: the views found ambiguous, and
+/// where AppKit's errors for each size are in the process's log.
+///
+/// The log is read once, after the last size. The run logs a mark before
+/// each size's pass and one after the last, and an error belongs to the size
+/// whose mark it follows.
+struct LayoutRun: Sendable {
+  /// Each ambiguous view, with the size it was laid out at.
+  private(set) var ambiguous: [String] = []
+  /// From when to read the log: a little before the first mark, since the
+  /// log's clock and `Date()` differ by a fraction of a millisecond.
+  let start = Date().addingTimeInterval(-1)
+  private let id = UUID().uuidString
+  private let sizes: [String]
+
+  @MainActor
+  init(of view: NSView, sizes: [NSSize]) {
+    self.sizes = sizes.map { "at \(Int($0.width)) × \(Int($0.height))" }
+    let first = sizes.first ?? NSSize(width: 100, height: 100)
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: first), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    // The view's container has a frame of its own, as a container that sets
+    // frames gives its constrained subview: a window would grow to fit
+    // constraints that don't, and hide the conflict.
+    let content = NSView(frame: NSRect(origin: .zero, size: first))
+    window.contentView = NSView()
+    window.contentView?.addSubview(content)
+    // AppKit may solve the constraints, and report a conflict, as soon as the
+    // view is in the window: the first size's faults count from here.
+    logMark(0)
+    content.addSubview(constrained: view)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+      view.topAnchor.constraint(equalTo: content.topAnchor),
+      view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+    ])
+    for (index, size) in sizes.enumerated() {
+      if index > 0 { logMark(index) }
+      window.setContentSize(size)
+      content.setFrameSize(size)
+      content.layoutSubtreeIfNeeded()
+      // A view whose layout settles over a few turns, as one that reads the
+      // model in `layout()`, settles here too.
+      RunLoop.main.run(until: .now + 0.01)
+      content.layoutSubtreeIfNeeded()
+      for ambiguous in LayoutCheck.ambiguousViews(in: view) {
+        self.ambiguous.append("\(LayoutCheck.name(of: ambiguous)) has an ambiguous layout \(self.sizes[index])")
+      }
+    }
+    logMark(sizes.count)
     view.removeFromSuperview()
     window.contentView = nil
   }
-  for size in sizes {
-    window.setContentSize(size)
-    content.setFrameSize(size)
-    content.layoutSubtreeIfNeeded()
-    // A view whose layout settles over a few turns, as one that reads the
-    // model in `layout()`, settles here too.
-    RunLoop.main.run(until: .now + 0.01)
-    content.layoutSubtreeIfNeeded()
-    let at = "at \(Int(size.width)) × \(Int(size.height))"
-    for ambiguous in LayoutCheck.ambiguousViews(in: view) {
-      faults.append("\(LayoutCheck.name(of: ambiguous)) has an ambiguous layout \(at)")
-    }
+
+  private func mark(_ index: Int) -> String { "\(id) \(index)" }
+
+  private func logMark(_ index: Int) {
+    layoutMarks.notice("\(mark(index), privacy: .public)")
+  }
+
+  /// AppKit's layout errors between the run's marks in what `readLog`
+  /// returns, with the size each was logged at. A log that can't be read,
+  /// or that lacks one of the marks, is a fault of its own: a pass without
+  /// AppKit's report would say nothing about conflicts.
+  func logFaults(in readLog: () throws -> [LayoutLogRecord]) -> [String] {
+    guard !sizes.isEmpty else { return [] }
+    var faults: [String] = []
     do {
-      for entry in try readLog(start) where seen.insert(entry).inserted {
-        faults.append("AppKit \(at): \(entry.message.prefix(600))")
+      var current: Int?
+      var found = 0
+      for record in try readLog() {
+        switch record {
+        case .mark(let text):
+          guard let index = (0...sizes.count).first(where: { mark($0) == text }) else { continue }
+          current = index < sizes.count ? index : nil
+          found += 1
+        case .error(let entry):
+          if let current { faults.append("AppKit \(sizes[current]): \(entry.message.prefix(600))") }
+        }
+      }
+      if found != sizes.count + 1 {
+        faults.append(
+          "AppKit's layout errors couldn't be read from the process's log: it has \(found) of the helper's \(sizes.count + 1) marks"
+        )
       }
     } catch {
-      faults.append("AppKit's layout errors couldn't be read from the process's log \(at): \(error)")
+      faults.append("AppKit's layout errors couldn't be read from the process's log: \(error)")
     }
+    return faults
   }
-  return faults
 }
 
 /// One of AppKit's layout errors in the process's log.
-struct LayoutLogEntry: Hashable {
+nonisolated struct LayoutLogEntry: Hashable, Sendable {
   let date: Date
   let message: String
+}
+
+/// What a `LayoutRun` reads from the process's log, in the log's order: its
+/// own marks and AppKit's layout errors.
+nonisolated enum LayoutLogRecord: Hashable, Sendable {
+  case mark(String)
+  case error(LayoutLogEntry)
+}
+
+/// Where a `LayoutRun` logs its marks.
+nonisolated private let layoutMarksSubsystem = "com.clairbrowser.clair.tests.layout"
+private let layoutMarks = Logger(subsystem: layoutMarksSubsystem, category: "Marks")
+
+/// The runs' marks and AppKit's layout errors and faults this process has
+/// logged since `start`, in order. It throws when the log can't be read.
+nonisolated func layoutLog(since start: Date) throws -> [LayoutLogRecord] {
+  let store = try OSLogStore(scope: .currentProcessIdentifier)
+  let entries = try store.getEntries(
+    at: store.position(date: start),
+    matching: NSPredicate(
+      format: "(subsystem == %@ AND category == %@) OR subsystem == %@", "com.apple.AppKit", "Layout",
+      layoutMarksSubsystem))
+  return entries.compactMap { entry in
+    guard let log = entry as? OSLogEntryLog, log.date >= start else { return nil }
+    if log.subsystem == layoutMarksSubsystem { return .mark(log.composedMessage) }
+    guard log.level == .error || log.level == .fault else { return nil }
+    return .error(LayoutLogEntry(date: log.date, message: log.composedMessage))
+  }
 }
 
 /// AppKit's layout errors and faults this process has logged since `start`,
@@ -116,14 +192,99 @@ struct LayoutLogEntry: Hashable {
 /// without errors.
 @MainActor
 func appKitLayoutErrors(since start: Date) throws -> [LayoutLogEntry] {
-  let store = try OSLogStore(scope: .currentProcessIdentifier)
-  let entries = try store.getEntries(
-    at: store.position(date: start),
-    matching: NSPredicate(format: "subsystem == %@ AND category == %@", "com.apple.AppKit", "Layout"))
-  return entries.compactMap { entry in
-    guard let log = entry as? OSLogEntryLog, log.date >= start, log.level == .error || log.level == .fault else {
-      return nil
+  try layoutLog(since: start).compactMap { record in
+    if case .error(let entry) = record { entry } else { nil }
+  }
+}
+
+// MARK: Reading the log after the test
+
+extension Trait where Self == LayoutLogAfterEachTest {
+  /// `expectSoundLayout` reads the log once the test's body has run, off
+  /// the main thread, in one read shared with the other tests waiting.
+  static var readsTheLayoutLogAfterEachTest: Self { Self() }
+}
+
+/// See `readsTheLayoutLogAfterEachTest`.
+struct LayoutLogAfterEachTest: TestTrait, SuiteTrait, TestScoping {
+  var isRecursive: Bool { true }
+
+  func provideScope(
+    for test: Test, testCase: Test.Case?, performing function: @concurrent @Sendable () async throws -> Void
+  ) async throws {
+    let checks = LayoutLogChecks()
+    do {
+      try await LayoutLogChecks.$current.withValue(checks) { try await function() }
+    } catch {
+      await checks.resolve()
+      throw error
     }
-    return LayoutLogEntry(date: log.date, message: log.composedMessage)
+    await checks.resolve()
+  }
+}
+
+/// The runs of one test whose log is still to be read.
+@MainActor
+final class LayoutLogChecks {
+  @TaskLocal static var current: LayoutLogChecks?
+
+  private var runs: [(LayoutRun, SourceLocation)] = []
+
+  nonisolated init() {}
+
+  func add(_ run: LayoutRun, _ sourceLocation: SourceLocation) {
+    runs.append((run, sourceLocation))
+  }
+
+  /// Reads the log and records each run's faults, at the call that made it.
+  func resolve() async {
+    guard let start = runs.map(\.0.start).min() else { return }
+    let log: Result<[LayoutLogRecord], any Error>
+    do {
+      log = .success(try await LayoutLogReader.shared.records(since: start))
+    } catch {
+      log = .failure(error)
+    }
+    for (run, sourceLocation) in runs {
+      for fault in run.logFaults(in: { try log.get() }) {
+        Issue.record(Comment(rawValue: fault), sourceLocation: sourceLocation)
+      }
+    }
+    runs = []
+  }
+}
+
+/// Reads the process's log for the tests waiting, one read at a time: each
+/// read serves every test that asked before it started, so what they logged
+/// is in it.
+actor LayoutLogReader {
+  static let shared = LayoutLogReader()
+
+  private typealias Read = Task<Result<[LayoutLogRecord], any Error>, Never>
+  /// The read that hasn't started, and the earliest date asked of it.
+  private var waiting: (start: Date, read: Read)?
+  private var reading: Read?
+
+  func records(since start: Date) async throws -> [LayoutLogRecord] {
+    if let waiting {
+      self.waiting = (min(waiting.start, start), waiting.read)
+      return try await waiting.read.value.get()
+    }
+    let previous = reading
+    let read = Read.detached {
+      _ = await previous?.value
+      let start = await self.begin()
+      return Result { try layoutLog(since: start) }
+    }
+    waiting = (start, read)
+    return try await read.value.get()
+  }
+
+  /// The waiting read starts: those who ask from now on wait for the next.
+  private func begin() -> Date {
+    let start = waiting?.start ?? .distantPast
+    reading = waiting?.read
+    waiting = nil
+    return start
   }
 }

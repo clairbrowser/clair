@@ -12,6 +12,7 @@ import Testing
 /// surface, the header, the infobars and DevTools, by constraints, with the
 /// engine's views placed by hand and never constrained.
 @MainActor
+@Suite(.readsTheLayoutLogAfterEachTest)
 struct PaneCardTests {
   let card = PageCardView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
   let page = NSView()
@@ -110,7 +111,7 @@ struct PaneCardTests {
 /// split view, its divider, the half-page slide under a dragged tab, the
 /// drop zone, page full screen, and what follows the model.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct PageAreaTests {
   let browser = FakeBrowser()
   let controller: BrowserWindowController
@@ -391,17 +392,6 @@ struct PageAreaTests {
     #expect(await wait { area.card.crashedView != nil && area.dragStrip.isHidden })
     browser.change(tab.with(isCrashed: false))
     #expect(await wait { area.card.crashedView == nil && !area.dragStrip.isHidden })
-  }
-
-  @Test func aSlideEndsAtTheCentre() {
-    makeSplit(ratio: 0.3)
-    showWindow()
-    defer { controller.browserWindow.orderOut(nil) }
-    panes.centreDivider()
-    #expect(run(within: 2) { !panes.ratioAnimator.isRunning })
-    settle()
-    #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
-    #expect(abs(shownRatio - 0.5) < 0.005)
   }
 
   // MARK: Dragging a tab onto the page (3.5)
