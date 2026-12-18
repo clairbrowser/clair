@@ -7,7 +7,7 @@ In Arc, a double-click on the sidebar's edge puts the sidebar back at its defaul
 ## What Changes
 
 - A double-click on the sidebar's trailing edge, where the resize pointer shows, sets the sidebar to its default width, 228 points, as Arc's reset does. The width is remembered for new windows, as a drag's is. The window's size and the page's minimum still win over it.
-- A pinned extension's tile in the sidebar draws its icon at 16 points, as in Arc, in the same 28-point tile. The Site Control Center's tiles keep their 18-point icons.
+- A pinned extension's tile in the sidebar draws its icon at 16 points, as in Arc, in the same 28-point tile. So does a tile in the Site Control Center, the same size as in the toolbar.
 
 Not in this change: an animation of the reset, and a double-click on a split's divider.
 
@@ -20,6 +20,7 @@ None.
 ### Modified Capabilities
 
 - `sidebar`: a double-click on the edge resets the width; the pinned extensions' icons are 16 points.
+- `site-control-center`: an extension's tile draws its icon at 16 points.
 
 ## Impact
 

@@ -236,8 +236,6 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 final class ExtensionButtonView: IconButton {
   /// The tile's corners.
   static let tileCornerRadius: CGFloat = 8
-  /// The icon's size, larger than a pinned tile's.
-  static let iconSize: CGFloat = 18
 
   let extensionID: String
   private let glyphView: ExtensionGlyphView
@@ -253,8 +251,9 @@ final class ExtensionButtonView: IconButton {
 
   init(extensionID: String) {
     self.extensionID = extensionID
-    // The icon alone, in an 18 pt box in the middle of the tile.
-    glyphView = ExtensionGlyphView(iconSize: Self.iconSize, boxSize: Self.iconSize, showsBadge: false)
+    // The icon alone, in a box of its size in the middle of the tile.
+    glyphView = ExtensionGlyphView(
+      iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
     super.init(
       glyph: .view(ExtensionTileContent(fill: tileFill, glyph: glyphView)),
       size: NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight))

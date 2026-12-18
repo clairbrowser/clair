@@ -18,4 +18,4 @@ The reset isn't animated: Arc's moves the edge at once.
 
 ### D3. Pinned tiles draw a 16-point icon
 
-Measured in a screenshot of Arc's sidebar at 2 px a point: 28-point tiles 8 points apart, as Clair's, and a 32-pixel, 16-point icon (1Password's), where `arc-site-control-center` D1 has 18. `PinnedExtensionsGrid.iconSize` becomes 16. The Site Control Center's tiles used the same constant; they keep 18 points, in a constant of their own on `ExtensionButtonView`, as this change didn't measure them.
+Measured in a screenshot of Arc's sidebar at 2 px a point: 28-point tiles 8 points apart, as Clair's, and a 32-pixel, 16-point icon (1Password's), where `arc-site-control-center` D1 has 18. `PinnedExtensionsGrid.iconSize` becomes 16. The Site Control Center's tiles use the same constant, so their icons are 16 points too, the same as the toolbar's (`Metrics.IconButton.toolbarExtensionGlyph`): an extension's icon is one size wherever Clair shows it.

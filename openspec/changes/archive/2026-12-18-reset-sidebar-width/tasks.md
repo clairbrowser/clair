@@ -7,10 +7,10 @@
 
 ## 2. The pinned extensions' icons
 
-- [x] 2.1 Draw a pinned tile's icon at 16 points, and keep the Site Control Center's at 18 in a constant of its own (design D3); verify `SidebarTopTests`, `PinnedExtensionsGridTests` and `SiteControlCenterViewTests` pass
+- [x] 2.1 Draw a pinned tile's icon and a Site Control Center tile's icon at 16 points (design D3); verify `SidebarTopTests`, `PinnedExtensionsGridTests` and `SiteControlCenterViewTests` pass
 
 ## 3. Checks
 
 - [x] 3.1 Run `tests/probe/resize-walk.sh --states shown,widest`; verify it reports no layout fault
-- [x] 3.2 Run `tests/probe/compare.sh --states extensions,extensions-hover,extensions-press,extensions-inactive,popover-controls-three` in every mode; verify only the sidebar's extension icons changed, and put the report in the pull request
+- [x] 3.2 Run `tests/probe/compare.sh --states extensions,extensions-hover,extensions-press,extensions-inactive,popover-controls-three` in every mode; verify only the extension icons changed, and put the report in the pull request
 - [x] 3.3 Add the Changie fragments
