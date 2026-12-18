@@ -43,7 +43,7 @@ Chosen option: "Quality checks in a merge queue, behind a fast merge gate", beca
 
 A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
-Every hosted macOS job runs on GitHub's `xcode-27` runner. They once ran partly on a third-party provider's Macs, which start each job with the display asleep and the screen locked; [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how to lock such runners down if a job moves there again.
+Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and tests still run `caffeinate` to keep the display awake: on a Mac whose display is asleep, AppKit finishes no animation. The macOS jobs once ran partly on a third-party provider's Macs, which start each job with the display asleep and the screen locked; [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how to lock such runners down if a job moves there again.
 
 | Work | Runs on | Started by |
 |---|---|---|
