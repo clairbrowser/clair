@@ -512,6 +512,10 @@ struct PeekControlsViewTests {
       #expect(button.accessibilityPerformPress())
     }
     #expect(log.calls == ["close", "expand", "split", "close", "expand", "split"])
+    // The runtime suite finds them by these.
+    #expect(controls.close.accessibilityIdentifier() == "clair.peekClose")
+    #expect(controls.expand.accessibilityIdentifier() == "clair.peekExpand")
+    #expect(controls.split.accessibilityIdentifier() == "clair.peekSplit")
   }
 
   /// Only the discs take clicks: one between or beside them, or in a disc's

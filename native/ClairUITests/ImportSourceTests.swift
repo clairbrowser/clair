@@ -670,6 +670,14 @@ struct DiaSidebarTests {
     #expect(plan.profiles.first?.spaces.count == 2)
     #expect(plan.profiles.first?.skipped.isEmpty == true)
   }
+
+  @Test func aDeniedKeychainBringsNoRules() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try Self.write(fixture)
+    try Self.writeLinkRules(fixture)
+    #expect(try plan(secret: nil, fixture: fixture).linkRules == nil)
+  }
 }
 
 // MARK: Safari's export (design D6)

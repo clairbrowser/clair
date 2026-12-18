@@ -255,8 +255,11 @@ struct SoundLayoutTests {
     LayoutLogChecks.$current.withValue(conflicting) {
       expectSoundLayout(of: container, sizes: sizes)
     }
+    // Only AppKit's conflict is expected: a log that couldn't be read fails.
     await withKnownIssue {
       await conflicting.resolve()
+    } matching: { issue in
+      issue.comments.contains { $0.rawValue.hasPrefix("AppKit at ") }
     }
     let sound = LayoutLogChecks()
     LayoutLogChecks.$current.withValue(sound) {
