@@ -434,6 +434,25 @@ struct SidebarPaneTests {
     #expect(revealed == reveals)
   }
 
+  /// The values that give Arc's timing, as the `sidebar` spec lists them
+  /// ("The hidden sidebar's settings"), which says how to measure it again
+  /// before changing one.
+  @Test func theHiddenSidebarsSettingsAreTheSpecs() throws {
+    let (_, controller) = makeWindow(hidden: true)
+    #expect(try #require(controller.rootViewController.reveal).revealDelay == .milliseconds(60))
+    #expect(SidebarRevealController.revealRest == .milliseconds(55))
+    #expect(SidebarRevealController.revealWhileMoving == .milliseconds(130))
+    #expect(SidebarRevealController.concealDelay == .zero)
+    #expect(BrowserRootViewController.panelRevealDuration == 0.12)
+    #expect(BrowserRootViewController.panelSlideDuration == 0.15)
+    let points = (1...2).map { index in
+      var point: [Float] = [0, 0]
+      BrowserRootViewController.panelRevealTiming.getControlPoint(at: index, values: &point)
+      return point
+    }
+    #expect(points == [[0.25, 0.46], [0.45, 0.94]])
+  }
+
   /// The area beside the window that reveals the sidebar: 50 points wide for
   /// a pointer from elsewhere, 250 for one from the window, and as tall as
   /// the window.

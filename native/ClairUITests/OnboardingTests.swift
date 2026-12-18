@@ -213,6 +213,16 @@ struct OnboardingTests {
     #expect(model.screen.name == "locationBar")
   }
 
+  @Test func theIdentifiersTheRuntimeSuiteFinds() {
+    defer { fixture.remove() }
+    let model = model()
+    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.next"])
+    model.next()
+    #expect(buttons(model).leading.map(\.identifier) == ["clair.onboarding.skip"])
+    model.skip()
+    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.getStarted"])
+  }
+
   // MARK: The location bar screen
 
   @Test func choosingWritesTheToolbarPreference() {
