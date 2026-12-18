@@ -10,7 +10,6 @@ import ClairHost
 nonisolated struct PinnedExtensionsGrid: Equatable {
   static let spacing: CGFloat = 8
   static let tileHeight: CGFloat = 28
-  /// A 16 pt icon in its 28 pt tile.
   static let iconSize: CGFloat = 16
   static let minimumTileWidth: CGFloat = 29
   static let maximumColumns: CGFloat = 5
