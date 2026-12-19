@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. Engine: a pin's page is copied into a split
+
+- [ ] 1.1 Add `ClairSplits::CopyOfPinned` (design D1), with the copy as the first Today tab of the shown Space, and for a tab another window holds; verify by reading it against `-[ClairBrowser duplicateTab:]`, which it shares its code with
+- [ ] 1.2 Pass each tab through it in `ClairBrowserWindow::SplitTabs`, `SplitWithNewTab`, `ReplacePane`, `OpenPeekInSplit` and `ClairSplits::OpenLink`'s new-tab branch, placing the split's row as D2 says; verify with the runtime tests of 4.2
+- [ ] 1.3 In `OnSplitTabChanged(kAdded)`, separate a restored split holding a lone pin's tab and replace the pane of one Chromium made (D3); verify with the runtime tests of 4.2 and 4.3
+- [ ] 1.4 Add `-[ClairBrowser openCopyOfPin:]` to `native/ClairHost.h` and `clair_browser_bridge.mm` (D4); verify the header's comment says what it returns for an open pin, a closed pin and an unknown pin
+- [ ] 1.5 Remove the engine's cases for a bound tab in a Today split (D5), and update `docs/native-window.md` where it describes them; verify `grep -rn "Today split" engine/overlay` finds no such case left
+- [ ] 1.6 Push the branch and build its engine (`gh workflow run engine.yml -f ref=<branch>`); verify the run publishes `chromium-engine-<key>` for `scripts/engine/engine-key.sh`'s key
+
+## 2. ClairUI: splitting from a pin
+
+- [ ] 2.1 Give `FakeBrowser` and `FakeHost` the engine's behaviour: the copy in `split(tab:with:side:)`, `splitWithNewTab`, `replacePane`, `openPeekInSplit`, and `openCopy(ofPin:)`; verify with new `FakeSplitTests` cases: a split from a pin's tab holds a copy, the pin's tab has no partner, and a closed pin stays closed
+- [ ] 2.2 Call `openCopy(ofPin:)` from the drop on the page or a pane, the drop on a row, and the pin's Split with Tab ›, and delete `whenPinOpens`, `pendingPinSplit` and `finishPendingPinSplit`; verify with `SplitWindowTests`: each path leaves the pin's page as it was and makes a Today split in the place D2 gives
+- [ ] 2.3 Remove ClairUI's cases for a pin in a Today split (D5), `highlightedPinTab` and its test included; verify with a `SplitWindowTests` case named for the bug: after a split from a pinned tab, the pin's row isn't highlighted, and activating the pin shows its page with no shown split
+- [ ] 2.4 Run `xcodebuild … test` with `-only-testing` for `SplitWindowTests`, `FakeSplitTests`, `SplitRowListTests`, `PinsLogicTests`, `FavoritesViewTests` and the tab list suites the menus and drop rules touch; verify they pass, and `scripts/check-localization.sh` passes
+
+## 3. Specs and release note
+
+- [ ] 3.1 Replace the Changie fragment added earlier in this pull request with one for this behaviour; verify `.github/scripts/merge-gate` Changie check passes
+- [ ] 3.2 Sync the delta specs into `openspec/specs/` (`split-view`, `favorites`, `pinned-tabs`), which also replaces the highlight sentence and scenario added earlier in this pull request; verify `openspec validate --all --strict` passes
+
+## 4. Checks against the built engine
+
+- [ ] 4.1 With `tests/probe/launch-clair.sh` and the probe, pin a tab, Option+click a link in it, select the pin, then drag a favorite onto the page; verify in the accessibility tree that only one of the pin's row and the split's row is selected each time, and that the pin's row shows its page alone
+- [ ] 4.2 Add `SplitViewTests` runtime tests: Option+click in a pinned tab, a favorite dragged onto the page (open and closed), Split with Tab on a pinned tab, a favorite's Peek opened in a split, and Open Link in Split View from a favorite; update the tests that expect a pin's page in a Today split; verify with `tests/runtime/run.sh` for `-only-testing:ClairRuntimeTests/SplitViewTests`
+- [ ] 4.3 Add a `RestoreTests` case that launches with a saved Today split holding a favorite's page; verify it comes back as the Today tab alone with the favorite's page open
+- [ ] 4.4 Run `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh --states split-shown,drop-split-pin,pin-open,favorite-shown,menu-pin,menu-favorite,menu-split --modes light`; verify the pixel report shows only the intended differences, and put it in the pull request
+
+## Workflow follow-up
+
+- Update pull request #477's title and description for this change, archive the change to `openspec/changes/archive/`, rebase, and queue it once its engine is published.
