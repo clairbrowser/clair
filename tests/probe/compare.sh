@@ -36,8 +36,10 @@ out="$work/compare"
 # The captures' format. A mode's captures record it once finished, and
 # --keep-base reuses only those in this one: before 2, the trees held frames
 # and where a capture was taken (adopt-idiomatic-appkit-window D12); before 3,
-# there were none of the states with nested folders.
-capture_format=3
+# there were none of the states with nested folders; before 4, none of a
+# pinned split's recording states or a pinned tab's away from its pinned URL
+# (match-arc-pinned-split-hover).
+capture_format=4
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 

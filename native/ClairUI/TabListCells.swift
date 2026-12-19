@@ -302,8 +302,9 @@ class TabListTitleCell: TabListCell {
       if !on.isActive { on.isActive = true }
     }
     if titleEnds[titleEnd]?.isActive == false { titleEnds[titleEnd]?.isActive = true }
-    if let leadingBeforeButton, leadingBeforeButton.isActive != showsButton {
-      leadingBeforeButton.isActive = showsButton
+    let holdsIcon = showsButton || keepsIconPlace
+    if let leadingBeforeButton, leadingBeforeButton.isActive != holdsIcon {
+      leadingBeforeButton.isActive = holdsIcon
     }
     hideWithoutRoom()
   }
@@ -404,10 +405,17 @@ class TabListTitleCell: TabListCell {
   }
 
   /// Shows or hides the button at the trailing end.
-  final func setButtonHidden(_ hidden: Bool) {
+  final func setButtonHidden(_ hidden: Bool, keepingIconPlace: Bool = false) {
     button.setHidden(hidden)
+    keepsIconPlace = hidden && keepingIconPlace
     updateTrailing()
   }
+
+  /// Whether the icon stays where the button, hidden, had put it in a pill
+  /// with no room for both: under Back to Pinned URL, which hides the button
+  /// and would otherwise move from under the pointer with its icon, show the
+  /// button again, and so on for as long as the pointer rests there.
+  private var keepsIconPlace = false
 
   /// The speaker and the badge show where the row has room for them, which
   /// its width and the button say.
@@ -908,8 +916,13 @@ final class PinCell: TabListTitleCell {
     }
     box.setAccessibilitySelected(content.isActive)
     box.onAccessibilityPress = { [weak actions] in actions?.openPin(pinID) }
+    isShowingAnotherRow = !isSameRow
     hoverChanged()
+    isShowingAnotherRow = false
   }
+
+  /// While `show` gives the cell another row's content.
+  private var isShowingAnotherRow = false
 
   /// Reads the pin's tab as it is now (D9).
   override func layoutRow() {
@@ -962,7 +975,7 @@ final class PinCell: TabListTitleCell {
     awayFill.fill = look.fillsAfterIcon ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
-    setButtonHidden(!look.showsButton || content.rename?.selectsAll == true)
+    setButtonHidden(!look.showsButton || content.rename?.selectsAll == true, keepingIconPlace: isBackHovered)
     // D6: the icon turns into Back to Pinned URL under the pointer, covering
     // the "/", and the title moves up for a line under it. The button is the
     // pill's leading end, in the same tint on any row, darker while the mouse
@@ -971,8 +984,11 @@ final class PinCell: TabListTitleCell {
       !isBackHovered ? nil : backButton.isPressed ? PinFill.backButtonPressedColor : PinFill.backButtonColor
     shapeBackFill()
     slash.setHidden(!look.showsSlash)
+    // A cell given another row shows it at once: the line of the row before
+    // doesn't fade out over this one.
     showLine(
-      backLabel, endingBlock: backLabelEnd, isBackHovered, animated: window?.isVisible == true && !reducesMotion())
+      backLabel, endingBlock: backLabelEnd, isBackHovered,
+      animated: !isShowingAnotherRow && window?.isVisible == true && !reducesMotion())
   }
 
   /// What a pinned tab's row shows under the pointer

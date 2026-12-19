@@ -114,6 +114,51 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: split, sizes: sizes())
   }
 
+  /// A regression: seven folders deep, the row's button pulls the icon back
+  /// to make its room. Back to Pinned URL hides the button, and the icon,
+  /// let go, took the button from under the pointer, which showed the row's
+  /// button again, and so on while the pointer rested there. The icon keeps
+  /// its place while the button is hidden for that.
+  @Test func theIconStaysWhileBackToPinnedURLHidesTheButton() throws {
+    let call = FakeTab(id: 1, title: Self.long, indicators: .camera)
+    let cell = PinCell(frame: .zero)
+    cell.show(
+      .pin(
+        PinCell.Content(
+          pin: FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call, isAtPinnedURL: false),
+          tab: call, peek: nil, isActive: true, isWindowKey: true)), id: "pin", indent: 7 * Metrics.Folder.indent)
+    // In a container with a frame of its own, as the table's row: a window
+    // would grow to fit the row instead.
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 164, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 164, height: 41))
+    window.contentView = NSView()
+    window.contentView?.addSubview(container)
+    cell.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(cell)
+    NSLayoutConstraint.activate([
+      cell.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      cell.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      cell.topAnchor.constraint(equalTo: container.topAnchor),
+      cell.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+    ])
+    defer { window.contentView = nil }
+    func icon() throws -> NSRect {
+      cell.layoutSubtreeIfNeeded()
+      return frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell)
+    }
+    cell.setButtonHidden(true)
+    let free = try icon()
+    cell.setButtonHidden(false)
+    let held = try icon()
+    #expect(held.minX < free.minX)
+    cell.setButtonHidden(true, keepingIconPlace: true)
+    #expect(try icon() == held)
+    cell.setButtonHidden(true)
+    #expect(try icon() == free)
+  }
+
   /// split-view spec, "Naming a split".
   @Test func aNamedSplitsRowIsSound() {
     let cell = NamedSplitCell(frame: .zero)
