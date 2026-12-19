@@ -395,6 +395,24 @@ struct SplitWindowTests {
     #expect(controller.model.commandTab == docs.tabID)
   }
 
+  /// Regression: a pinned tab whose page was the leading pane of a Today
+  /// split, as after Option+clicking a link in it, was highlighted with the
+  /// split's row.
+  @Test func aPinInATodaySplitLeavesTheHighlightToTheSplitsRow() {
+    let model = controller.model
+    controller.pin(tab: mail.tabID)
+    browser.activate(tab: mail.tabID)
+    #expect(model.highlightedPinTab == mail.tabID)
+    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
+    #expect(model.highlightedTab == mail.tabID)
+    #expect(model.highlightedPinTab == ClairTabIDNone)
+    // A pinned split's row is its pins' own.
+    let pins = browser.host.addSplit(("https://news.example/", "News"), ("https://plan.example/", "Plan"))
+    browser.openPin(pins[0])
+    #expect(model.highlightedPinTab != ClairTabIDNone)
+    #expect(model.highlightedPinTab == model.highlightedTab)
+  }
+
   @Test func aFavoriteDroppedInPlaceStaysThereAfterASplit() {
     let host = browser.host
     host.addSplit(("https://news.example/", "News"), ("https://docs.example/", "Docs"), inSpace: nil)

@@ -409,11 +409,15 @@ A Peek's Open in Split View button SHALL turn the Peek into a normal tab in a sp
 - **THEN** the Peek shows Close and Expand only
 
 ### Requirement: A split with a pinned tab or favorite
-A split made of a Today tab and a pinned tab's or favorite's page SHALL show as a split row in Today, as in Arc. The pinned tab's row or favorite's tile SHALL stay in its place, and selecting it SHALL show the split. Separating the split, or closing the Today tab's pane, SHALL leave the page with its pin.
+A split made of a Today tab and a pinned tab's or favorite's page SHALL show as a split row in Today, as in Arc. The pinned tab's row or favorite's tile SHALL stay in its place, and selecting it SHALL show the split. While the split shows, its row alone SHALL be highlighted, as in Arc: the pinned tab's row or favorite's tile SHALL look as it does while its page is open and isn't selected. Separating the split, or closing the Today tab's pane, SHALL leave the page with its pin.
 
 #### Scenario: Dragging a favorite onto the page
 - **WHEN** the window shows the Today tab "News" and the user drops the favorite "Mail" on the page's trailing half
 - **THEN** a split row of "News" and "Mail" shows in Today, and "Mail"'s tile stays in the grid
+
+#### Scenario: Option+clicking a link in a pinned tab
+- **WHEN** the window shows the pinned tab "Mail" and the user Option+clicks a link in it
+- **THEN** the new split's row in Today is highlighted, and "Mail"'s row in the pinned section isn't
 
 #### Scenario: Separating
 - **WHEN** the user chooses Separate Tabs on that split

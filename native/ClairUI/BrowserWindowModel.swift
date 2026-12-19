@@ -188,6 +188,17 @@ final class BrowserWindowModel {
     return activeTabID
   }
 
+  /// The tab whose pinned row or favorite tile is highlighted. None while
+  /// that tab is in a Today split, whose row is highlighted alone, as in Arc;
+  /// a pinned or favorited split's own pins keep it.
+  var highlightedPinTab: TabID {
+    let tabID = highlightedTab
+    guard let tab = allTabs.first(where: { $0.tabID == tabID }), tab.splitPartnerID != ClairTabIDNone,
+      pin(ofTab: tabID)?.pinnedSplitID == nil
+    else { return tabID }
+    return ClairTabIDNone
+  }
+
   /// The pin or favorite whose row or tile is highlighted, if one is.
   var activePin: (any ClairPin)? { pin(ofTab: highlightedTab) }
 

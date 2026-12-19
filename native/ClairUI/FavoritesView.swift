@@ -283,7 +283,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   private func showTiles(_ items: [any ClairPinnedItem]) {
-    let highlighted = model.highlightedTab
+    let highlighted = model.highlightedPinTab
     var old = Dictionary(tiles.compactMap { tile in tile.content.map { ($0.id, tile) } }, uniquingKeysWith: { a, _ in a })
     var shown: [FavoriteTileView] = []
     for item in items {

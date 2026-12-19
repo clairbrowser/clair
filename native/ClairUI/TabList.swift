@@ -121,9 +121,10 @@ struct TabList {
     let rows = TabListLogic.rows(tabs)
     let peeks = model.rowPeeks(in: tabs)
     let highlighted = model.highlightedTab
+    let highlightedPin = model.highlightedPinTab
     let moveTargets = model.showsSpaces ? SpacesLogic.moveTargets(from: model.shownSpaceID, in: model.spaces.spaces) : []
     let collapsed = model.isPinnedSectionCollapsed
-    let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlighted)
+    let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlightedPin)
     // Under the Space header, pinned tabs or not, as in Arc.
     let showsDivider = PinsLogic.showsDivider(todayRowCount: rows.count, showsPins: model.showsPins)
     let listItems: [Item] =
@@ -139,7 +140,8 @@ struct TabList {
           pressKind: item.pressKind(isRecording: isRecording(item), showsSpeaker: showsSpeaker(item)),
           isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
-          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
+          content: content(
+            of: item, peeks: peeks, highlighted: highlighted, highlightedPin: highlightedPin, moveTargets: moveTargets))
       },
       isLive: isLive,
       dragged: { item in dragged(item, in: listItems) },
@@ -314,7 +316,7 @@ struct TabList {
 
   /// What the row's cell shows.
   private func content(
-    of item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
+    of item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, highlightedPin: TabID, moveTargets: [any ClairSpace]
   ) -> TabListContent {
     switch item {
     case .pinned(.pin(let pin, _)):
@@ -322,7 +324,7 @@ struct TabList {
       let peek = tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil }
       return .pin(
         PinCell.Content(
-          pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted,
+          pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlightedPin,
           isWindowKey: model.isWindowKey, moveTargets: moveTargets,
           rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil, actions: actions,
           tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:))))
