@@ -128,6 +128,10 @@ pin-open-hover    LD  with_pin 1 hover clair.pinRow
 pin-open-press    LD  with_pin 1 press_row clair.pinRow
 pin-away          LDN with_pin 1 away_from_pin rest
 pin-away-hover    LDN with_pin 1 away_from_pin hover clair.backToPinnedURL
+pin-away-row-hover LDN with_pin 1 away_from_pin hover clair.pinRow
+pin-away-behind   LDN with_pin 1 away_from_pin behind 1 rest
+pin-away-behind-hover LDN with_pin 1 away_from_pin behind 1 hover clair.pinRow
+pin-away-behind-back LDN with_pin 1 away_from_pin behind 1 hover clair.backToPinnedURL
 folder-open-tab   LD  with_pin 2 folder_closed
 folder-tab-hover  LD  with_pin 2 folder_closed_hover
 nested-folders    LDN relaunched --nested-folders rest
@@ -1024,6 +1028,17 @@ load() {
   tree
 }
 away_from_pin() { load "counter.html?away"; "$@"; }
+# Shows the last Today tab, so the `$1`th pinned tab stays open behind it,
+# runs the rest of the line, and shows the pinned tab again.
+behind() {
+  local pin="$1"
+  show_last_tab
+  "${@:2}"
+  find_spot clair.pinRow "$pin"
+  probe "click $x $y" "sleep 1.5" >/dev/null
+  away
+  tree
+}
 # Loads the page `$1` in the tab that's shown, which can then go back, and
 # runs the rest of the line.
 loaded() { load "$1"; "${@:2}"; }

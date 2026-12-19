@@ -309,6 +309,14 @@ final class PillView: NSView {
   var fill: NSColor? {
     didSet { if fill !== oldValue { updateColors() } }
   }
+  /// The corners that are rounded: all of them, unless set.
+  var maskedCorners: CACornerMask = PillView.allCorners {
+    didSet { if maskedCorners != oldValue { fillLayer.maskedCorners = maskedCorners } }
+  }
+  static let allCorners: CACornerMask = [
+    .layerMinXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner,
+  ]
+  static let leadingCorners: CACornerMask = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
   var hasShadow = false {
     didSet { if hasShadow != oldValue { updateColors() } }
   }

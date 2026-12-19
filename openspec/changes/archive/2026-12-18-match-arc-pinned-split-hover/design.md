@@ -24,6 +24,16 @@ The constraint's priority is 740: below `.control` (760) and a stack view's inse
 
 `SplitCell.hoverChanged()` now calls `showHover(box.isHovered)`. The unit tests call `showHover(true)`: their `box.onHover?(true)` never showed the button, since the row's tracker wasn't hovered, so the row's layout with its button was never checked. They check it now, at the sidebar's limits and seven folders deep.
 
+### D4. The row away from its pinned URL
+
+`PinCell.HoverLook` is the rule, apart from the views, for a unit test: from whether the row is selected, away, hovered and under Back to Pinned URL, it says whether the pill fills, whether the fill starts after the icon, and whether the "/" and the row's button show.
+
+- The fill after the icon is a second `PillView`, `awayFill`, made once: from 3.5 points after the icon to the pill's end, the pill's height and corners. The row's own pill takes no hover fill while the row is away and not selected.
+- Back to Pinned URL is the pill's leading 36 points (`Metrics.PinnedRow.backButtonSize` is the pill's height, from 9 points before the icon), where it was a 38-point square that reached a point past the pill. Its fill has the pill's corner radius; on the selected row only its leading corners are rounded (`PillView.maskedCorners`), and its colour is a 4.5% tint of the pill, as measured, where a row that isn't selected takes the hovered row's fill. `TabListPress` reads the same metrics, so the press follows.
+- Beside the recording dot the button stays what it was, 30 points from the dot's end with corners of its own: Arc wasn't seen there.
+- The "/" is the title's font at medium weight.
+
 ## Risks / Trade-offs
 
+- [In the recording, Arc's row that isn't selected shows − under the pointer, where Clair shows ×, as `match-arc-pin-buttons` found in Arc 1.177.0.] → Left as it is; the owner decides.
 - [The threshold for a title is Clair's: Arc was seen with no title at 2 points of room and "u…" at 31.] → An ellipsis's width is the least that draws something whole.

@@ -749,7 +749,12 @@ final class PinCell: TabListTitleCell {
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
   /// The "/" after the icon, while navigated away.
-  private let slash = NSTextField.label("/", font: Metrics.Row.titleFont, color: .tertiaryLabelColor, takesClicks: false)
+  private let slash = NSTextField.label(
+    "/", font: .systemFont(ofSize: Metrics.Row.titleFont.pointSize, weight: .medium), color: .tertiaryLabelColor,
+    takesClicks: false)
+  /// The fill under the pointer of a row that is away from its pinned URL
+  /// and isn't selected: from after the icon to the pill's end.
+  private let awayFill = PillView()
   private let backLabel = NSTextField.label(
     String(
       localized: "Back to Pinned URL", bundle: #bundle,
@@ -766,7 +771,7 @@ final class PinCell: TabListTitleCell {
 
   required init(frame: NSRect) {
     super.init(frame: frame)
-    backFill.cornerRadius = 8
+    awayFill.cornerRadius = Metrics.Row.cornerRadius
     NSLayoutConstraint.activate([
       icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
       icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
@@ -775,6 +780,7 @@ final class PinCell: TabListTitleCell {
     placeBadge(peekBadge)
     // Behind the icon, which the button covers to take its presses.
     box.addSubview(constrained: backFill, positioned: .below, relativeTo: icon)
+    box.addSubview(constrained: awayFill, positioned: .below, relativeTo: icon)
     box.addSubview(constrained: slash)
     backLabelEnd = addLine(backLabel)
     box.addSubview(constrained: backButton, positioned: .below, relativeTo: button)
@@ -788,7 +794,11 @@ final class PinCell: TabListTitleCell {
       // The "/" in the middle of its 10 points after the icon.
       slash.centerXAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.slashWidth / 2),
       slash.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-      // Arc's 38 pt button, from 10 pt before the icon to the title.
+      awayFill.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.hoverFillLeading),
+      awayFill.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
+      awayFill.topAnchor.constraint(equalTo: pill.topAnchor),
+      awayFill.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+      // The button: the pill's leading end, from 9 pt before the icon.
       backButton.centerYAnchor.constraint(equalTo: icon.centerYAnchor),
       backFill.leadingAnchor.constraint(equalTo: backButton.leadingAnchor),
       backFill.trailingAnchor.constraint(equalTo: backButton.trailingAnchor),
@@ -866,6 +876,7 @@ final class PinCell: TabListTitleCell {
     let back = Metrics.PinnedRow.backButton(isRecording: isRecording)
     if backLeading.constant != -back.leading { backLeading.constant = -back.leading }
     for constraint in backSize where constraint.constant != back.size { constraint.constant = back.size }
+    shapeBackFill()
     showTitle(title)
     // Worded again only when they change, as a tab's row's.
     let tooltipKey = TooltipKey(title: title, name: pin.name, canPin: true)
@@ -899,16 +910,54 @@ final class PinCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
+    let look = HoverLook(
+      isActive: content.isActive, isAway: !backButton.isHidden, isHovered: box.isHovered, isBackHovered: isBackHovered)
+    pill.showRow(isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey)
+    awayFill.fill = look.fillsAfterIcon ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
-    setButtonHidden(!box.isHovered || content.rename?.selectsAll == true)
+    setButtonHidden(!look.showsButton || content.rename?.selectsAll == true)
     // D6: the icon turns into Back to Pinned URL under the pointer, covering
-    // the "/", and the title moves up for a line under it.
-    backFill.fill = isBackHovered ? PinFill.backButtonColor : nil
-    // The "/" shows while navigated away, but under Back to Pinned URL.
-    slash.setHidden(backButton.isHidden || isBackHovered)
+    // the "/", and the title moves up for a line under it. The button is the
+    // pill's leading end: a tint of the selected row's pill, or the fill of a
+    // hovered row.
+    backFill.fill = !isBackHovered ? nil : content.isActive ? PinFill.backButtonColor : SidebarFill.hoverColor
+    shapeBackFill()
+    slash.setHidden(!look.showsSlash)
     showLine(backLabel, endingBlock: backLabelEnd, isBackHovered)
+  }
+
+  /// What a pinned tab's row shows under the pointer
+  /// (match-arc-pinned-split-hover). Away
+  /// from its pinned URL and not selected, the row fills only after its
+  /// icon, which stays outside the fill, without its "/"; under Back to
+  /// Pinned URL nothing fills but the button, and the row's − or × goes.
+  struct HoverLook: Equatable {
+    /// The whole pill takes the hovered row's fill.
+    let fillsPill: Bool
+    /// The fill starts after the icon.
+    let fillsAfterIcon: Bool
+    let showsSlash: Bool
+    /// The row's − or ×.
+    let showsButton: Bool
+
+    init(isActive: Bool, isAway: Bool, isHovered: Bool, isBackHovered: Bool) {
+      let splits = isAway && !isActive
+      fillsPill = isHovered && !splits
+      fillsAfterIcon = splits && isHovered && !isBackHovered
+      showsSlash = isAway && !isBackHovered && !fillsAfterIcon
+      showsButton = isHovered && !isBackHovered
+    }
+  }
+
+  /// Back to Pinned URL's fill: the pill's leading end, with the pill's
+  /// corners there and, on the selected row, a straight edge after the icon;
+  /// or a rounded square of its own beside the recording dot.
+  private func shapeBackFill() {
+    let isFlush = recordingDot?.isHidden != false
+    let radius = isFlush ? Metrics.Row.cornerRadius : Metrics.PinnedRow.recordingBackButtonRadius
+    if backFill.cornerRadius != radius { backFill.cornerRadius = radius }
+    backFill.maskedCorners = isFlush && content?.isActive == true ? PillView.leadingCorners : PillView.allCorners
   }
 
   // MARK: Clicks

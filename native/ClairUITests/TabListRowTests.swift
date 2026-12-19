@@ -309,7 +309,7 @@ struct TabListRowLayoutTests {
   }
 
   /// split-view, "The pinned split row": under the pointer, the row's
-  /// button takes its room from the trailing chip alone, as in Arc, and the
+  /// button takes its room from the trailing chip alone, and the
   /// leading chip keeps its half of the row.
   @Test func theRowsButtonNarrowsTheTrailingChipAlone() throws {
     let cell = pinnedSplitCell(recording: nil)
@@ -332,7 +332,7 @@ struct TabListRowLayoutTests {
   }
 
   /// A chip with less room after its icon than an ellipsis takes shows its
-  /// dot and icon without a title, as Arc's trailing chip beside the row's
+  /// dot and icon without a title, as the trailing chip beside the row's
   /// button in a narrow sidebar, and shows the title again with the room.
   @Test func aChipWithNoRoomShowsNoTitle() throws {
     let cell = pinnedSplitCell(recording: 1)
@@ -370,7 +370,8 @@ struct TabListRowLayoutTests {
     #expect(back.width == 30 && back.height == 30)
     let middle = cell.box.convert(NSPoint(x: dot.midX, y: dot.midY), to: cell.box.superview)
     #expect(cell.box.superview?.hitTest(middle) !== backView)
-    // Not recording, it's Arc's 38 pt from 10 pt before the icon.
+    // Not recording, it's the pill's leading end: as wide as the
+    // pill is high, from the pill's edge 9 pt before the icon.
     let away = FakeTab(id: 2, title: "Elsewhere")
     let plain = PinCell(frame: .zero)
     plain.show(
@@ -382,7 +383,29 @@ struct TabListRowLayoutTests {
     defer { plainWindow.contentView = nil }
     let plainBack = frame(of: try #require(view("clair.backToPinnedURL", in: plain)), in: plain)
     let plainIcon = frame(of: try #require(view("clair.tabFavicon", in: plain)), in: plain)
-    #expect(plainIcon.minX - plainBack.minX == 10 && plainBack.width == 38)
+    #expect(plainIcon.minX - plainBack.minX == 9 && plainBack.size == NSSize(width: 36, height: 36))
+    #expect(plainBack.minX == 0 && nearly(plainBack.midY, plainIcon.midY, in: plain))
+  }
+
+  /// pinned-tabs, "Navigated-away indicator": what the row shows under the
+  /// pointer, selected or not.
+  @Test func anAwayPinsRowFillsAfterItsIconUnlessSelected() {
+    typealias Look = PinCell.HoverLook
+    func look(active: Bool, away: Bool = true, hovered: Bool, back: Bool = false) -> [Bool] {
+      let look = Look(isActive: active, isAway: away, isHovered: hovered, isBackHovered: back)
+      return [look.fillsPill, look.fillsAfterIcon, look.showsSlash, look.showsButton]
+    }
+    // Not selected: at rest the "/"; under the pointer the fill after the
+    // icon, no "/", and the button; under Back to Pinned URL none of them.
+    #expect(look(active: false, hovered: false) == [false, false, true, false])
+    #expect(look(active: false, hovered: true) == [false, true, false, true])
+    #expect(look(active: false, hovered: true, back: true) == [false, false, false, false])
+    // Selected: the pill is the row's, the "/" stays, and Back to Pinned URL
+    // takes the button away.
+    #expect(look(active: true, hovered: true) == [true, false, true, true])
+    #expect(look(active: true, hovered: true, back: true) == [true, false, false, false])
+    // At its pinned URL, a row fills whole, as any row.
+    #expect(look(active: false, away: false, hovered: true) == [true, false, false, true])
   }
 
   /// At the narrowest sidebar the title is cut short, and the favicon, the

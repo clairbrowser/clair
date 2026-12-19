@@ -49,9 +49,16 @@ enum Metrics {
 
   /// A pinned tab's row.
   enum PinnedRow {
-    /// Arc's Back to Pinned URL button: 38 pt, 10 pt before the icon.
-    static let backButtonSize: CGFloat = 38
-    static let backButtonLeading: CGFloat = 10
+    /// The Back to Pinned URL button: the pill's leading end, as wide as
+    /// the pill is high, from the pill's edge 9 pt before the icon
+    /// (match-arc-pinned-split-hover).
+    static let backButtonSize = Row.pillHeight
+    static let backButtonLeading = Row.horizontalPadding
+    /// Its corners where it isn't the pill's end, beside the recording dot.
+    static let recordingBackButtonRadius: CGFloat = 8
+    /// Under the pointer, a row that isn't selected fills from here after
+    /// its icon, which leaves the icon out of the fill.
+    static let hoverFillLeading: CGFloat = 3.5
     /// While the row's recording dot shows, the button starts where the dot
     /// ends, 6 pt before the icon, and is as far past the icon: it never
     /// covers the dot (add-tab-recording-indicator).

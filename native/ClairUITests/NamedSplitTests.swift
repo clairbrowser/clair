@@ -92,7 +92,7 @@ struct NamedSplitTests {
   }
 
   /// split-view spec, "Recording dot on a split": a named split's row shows
-  /// no dot while one of its pages records, as in Arc.
+  /// no dot while one of its pages records.
   @Test func aNamedSplitShowsNoRecordingDot() throws {
     w.controller.endRenaming(.split(news.tabID), change: .rename("Reading"))
     let call = try #require(w.browser.tabs.first { $0.tabID == news.tabID } as? FakeTab)

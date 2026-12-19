@@ -21,4 +21,26 @@ Keep these screenshots. They move with the change when it's archived.
 
 **A named split.** No dot while a page of it records.
 
+## A pinned tab away from its pinned URL, under the pointer
+
+Frames of the owner's recording of Arc, sent on 2026-12-18 (346 × 106 px at 2 px per point, Light Mode): a pinned tab on "Cat", away from its pinned Wikipedia page, first while another tab shows, then selected. The pill is 36 pt high and starts 8 pt into the frame.
+
+| File | Shows |
+|---|---|
+| pinned-away-rest.png | Not selected, the pointer away: the favicon, the "/" and the title. |
+| pinned-away-row-hover.png | The pointer on the title: a fill from after the favicon to the row's end, the row's button, and no "/". The favicon is outside the fill. |
+| pinned-away-back-hover.png | The pointer on the favicon: a rounded square behind it at the row's leading end, the title moved up over "Back to Pinned URL", and neither the fill after the icon nor the row's button. |
+| pinned-away-selected-hover.png | Selected, the pointer on the title: the white pill, the "/" and the −. |
+| pinned-away-selected-back-hover.png | Selected, the pointer on the favicon: the pill's leading end tinted, up to a straight edge after the favicon, the title over "Back to Pinned URL", and no −. |
+
+**The fill after the icon.** It starts 30.5 pt into the pill, 3.5 pt after the favicon's 18 pt frame, and ends with the pill, at the pill's height, its corners rounded like the pill's. Its colour is the hovered row's.
+
+**Back to Pinned URL.** The pill's leading 36 pt, as high as the pill: the favicon's frame is centred in it. On a row that isn't selected it is a rounded square in the hovered row's colour. On the selected row it is the pill's own end, sRGB (231, 232, 238) on the pill's (242, 244, 247), about 4.5% darker, with the pill's rounding at the leading edge and a straight edge at 36 pt.
+
+**The "/".** About 2 pt across at its middle and at about 30% of the text's colour: heavier than a regular-weight "/". It is centred 5 pt after the favicon's frame, and the title starts 10 pt after the frame, as measured before.
+
+**The title and its line.** The title's cap top is 13.5 pt below the pill's top at rest and 6.5 pt under Back to Pinned URL, with "Back to Pinned URL" under it. Clair's are within half a point.
+
+**The row's button.** Under the pointer the row that isn't selected shows −, where `match-arc-pin-buttons` found × in Arc 1.177.0. Clair keeps ×.
+
 Not observed: Dark Mode, a pinned split that isn't selected under the pointer (its ×), and how much room Arc's chip needs before it shows a title.

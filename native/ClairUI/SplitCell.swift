@@ -40,8 +40,8 @@ struct SplitChipPage {
 /// a chip per page with its favicon and title, a thin line between them while
 /// not selected, a grey pill each while selected. In Today, hovering the row
 /// shows a × on each chip, which closes that page; in the pinned section, the
-/// row shows − or ×, for which the trailing chip alone narrows, as in Arc
-/// (narrow-trailing-split-chip). A split the user named shows as a
+/// row shows − or ×, for which the trailing chip alone narrows
+/// (match-arc-pinned-split-hover). A split the user named shows as a
 /// `NamedSplitCell`.
 final class SplitCell: TabListCell {
   struct Content {
@@ -285,7 +285,7 @@ final class SplitChipView: ElementView {
   private var page: SplitChipPage?
   /// The least room a title shows in: its ellipsis. In less, as in the
   /// trailing chip of a narrow sidebar's row beside the row's button, the
-  /// chip shows its dot and icon alone, as in Arc, not a cut ellipsis.
+  /// chip shows its dot and icon alone, not a cut ellipsis.
   static let leastTitleWidth = ceil(("…" as NSString).size(withAttributes: [.font: Metrics.Row.titleFont]).width)
   /// Whether the chip has room for its title, which it reads from its own
   /// bounds as it lays out.

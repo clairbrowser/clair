@@ -100,5 +100,5 @@ enum PinFill {
 
   /// The Back to Pinned URL button under the pointer: Arc's hovered × or −
   /// background.
-  static let backButtonColor = NSColor(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.14))
+  static let backButtonColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.14))
 }
