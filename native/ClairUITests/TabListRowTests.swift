@@ -72,7 +72,7 @@ struct TabListRowLayoutTests {
           pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
           isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, onChipClose: { _ in },
           menuItems: { _ in [] })), id: "split", indent: 0)
-    cell.box.onHover?(true)
+    cell.showHover(true)
     expectSoundLayout(of: cell, sizes: sizes())
     cell.setSplitPreview(SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil), side: .trailing)
     expectSoundLayout(of: cell, sizes: sizes())
@@ -110,7 +110,7 @@ struct TabListRowLayoutTests {
           isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })), id: "split",
       indent: deepest)
     expectSoundLayout(of: split, sizes: sizes())
-    split.box.onHover?(true)
+    split.showHover(true)
     expectSoundLayout(of: split, sizes: sizes())
   }
 
@@ -245,7 +245,7 @@ struct TabListRowLayoutTests {
         SplitCell.Content(
           pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
           onChipClose: { _ in }, menuItems: { _ in [] })), id: "split", indent: 0)
-    cell.box.onHover?(true)
+    cell.showHover(true)
     return cell
   }
 
@@ -265,6 +265,7 @@ struct TabListRowLayoutTests {
   @Test(arguments: splitRecordings)
   func aChipShowsTheDotForItsOwnPage(recording: [Bool]) throws {
     let cell = splitCell(recording: recording)
+    cell.showHover(false)
     let window = laidOut(cell, width: 300)
     defer { window.contentView = nil }
     for (index, records) in recording.enumerated() {
@@ -289,6 +290,65 @@ struct TabListRowLayoutTests {
       (records ? ["clair.recordingDot"] : []) + ["clair.splitChip.\(index)"]
     }
     #expect(identifiers == expected)
+  }
+
+  /// A pinned split's row, with its button, and the page that records.
+  private func pinnedSplitCell(recording: Int?) -> SplitCell {
+    let cell = SplitCell(frame: .zero)
+    let pages = (0..<2).map { index in
+      SplitChipPage(
+        title: Self.long, icon: nil,
+        tab: FakeTab(id: TabID(index + 1), title: "Page", indicators: recording == index ? .camera : []), pin: nil)
+    }
+    cell.show(
+      .split(
+        SplitCell.Content(
+          pages: pages, isActive: true, isWindowKey: true, button: .closeKeepingPins, onActivate: {}, onButton: {},
+          menuItems: { _ in [] })), id: "split", indent: 0)
+    return cell
+  }
+
+  /// split-view, "The pinned split row": under the pointer, the row's
+  /// button takes its room from the trailing chip alone, as in Arc, and the
+  /// leading chip keeps its half of the row.
+  @Test func theRowsButtonNarrowsTheTrailingChipAlone() throws {
+    let cell = pinnedSplitCell(recording: nil)
+    let window = laidOut(cell, width: 180)
+    defer { window.contentView = nil }
+    func chips() throws -> [NSRect] {
+      cell.layoutSubtreeIfNeeded()
+      return try (0..<2).map { frame(of: try #require(view("clair.splitChip.\($0)", in: cell)), in: cell) }
+    }
+    let rest = try chips()
+    #expect(nearly(rest[0].width, rest[1].width, in: cell))
+    cell.showHover(true)
+    let hovered = try chips()
+    #expect(view("clair.pinClose", in: cell) != nil)
+    #expect(hovered[0] == rest[0])
+    #expect(nearly(hovered[1].minX, rest[1].minX, in: cell))
+    #expect(nearly(rest[1].width - hovered[1].width, Metrics.Row.closeSize + Metrics.Split.chipGap, in: cell))
+    cell.showHover(false)
+    #expect(try chips() == rest)
+  }
+
+  /// A chip with less room after its icon than an ellipsis takes shows its
+  /// dot and icon without a title, as Arc's trailing chip beside the row's
+  /// button in a narrow sidebar, and shows the title again with the room.
+  @Test func aChipWithNoRoomShowsNoTitle() throws {
+    let cell = pinnedSplitCell(recording: 1)
+    let window = laidOut(cell, width: 178)
+    defer { window.contentView = nil }
+    let leading = try #require(view("clair.splitChip.0", in: cell) as? SplitChipView)
+    let trailing = try #require(view("clair.splitChip.1", in: cell) as? SplitChipView)
+    #expect(leading.showsTitle && trailing.showsTitle)
+    cell.showHover(true)
+    cell.layoutSubtreeIfNeeded()
+    #expect(leading.showsTitle && !trailing.showsTitle)
+    let dot = frame(of: trailing.recordingDot, in: cell), chip = frame(of: trailing, in: cell)
+    #expect(!trailing.recordingDot.isHidden && dot.minX - chip.minX == 5 && dot.maxX < chip.maxX)
+    cell.showHover(false)
+    cell.layoutSubtreeIfNeeded()
+    #expect(trailing.showsTitle)
   }
 
   /// A navigated pinned tab that records: Back to Pinned URL starts where

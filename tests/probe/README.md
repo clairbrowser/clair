@@ -310,7 +310,10 @@ format when a change to the captures would make older ones compare falsely.
   split); `recording` the recording dot (add-tab-recording-indicator), with
   `--camera` and three favorites: a Today tab using the camera, selected,
   in the background, and in the background with the speaker, a pinned tab, a
-  split's pane, a favorite and a favorited split's pane, which shows no dot,
+  split's pane, a pinned split's pane at rest and under the pointer, whose −
+  narrows the trailing chip alone (match-arc-pinned-split-hover, also in the
+  narrow mode, where that chip has no room for a title), a favorite and a
+  favorited split's pane, which shows no dot,
   and the tab switcher's panel with the larger dot on a card
   (add-switcher-recording-dot): the selected one, the shown tab's, which
   isn't selected, and a split's, each of them on `pages/camera.html` (its two

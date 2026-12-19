@@ -329,6 +329,8 @@ recording-row-inactive LD relaunched --camera,--favorites,3 in_background_tab ca
 recording-row-speaker LD relaunched --camera,--favorites,3 in_background_tab camera.html?tone rest
 recording-pin     LD  relaunched --camera,--favorites,3 with_pin 1 recording camera.html rest
 recording-split   LD  relaunched --camera,--favorites,3 with_split recording camera.html rest
+recording-pinSplit LDN relaunched --camera with_pin_split recording camera.html rest
+recording-pinSplit-hover LDN relaunched --camera with_pin_split recording camera.html hover clair.splitChip.0
 recording-favorite LD relaunched --camera,--favorites,3 with_favorite 1 recording camera.html rest
 recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite_split recording camera.html rest
 panel-switcher-recording LD relaunched --camera,--favorites,3 recent_five in_background_tab camera.html switcher
