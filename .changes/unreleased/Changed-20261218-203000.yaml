@@ -1,0 +1,3 @@
+kind: Changed
+body: Hovering a pinned split in the sidebar narrows only its second tab to make room for the button, and a tab too narrow for its title shows its icon alone.
+time: 2026-12-18T20:30:00.000000-05:00

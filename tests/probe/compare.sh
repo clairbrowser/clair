@@ -36,8 +36,10 @@ out="$work/compare"
 # The captures' format. A mode's captures record it once finished, and
 # --keep-base reuses only those in this one: before 2, the trees held frames
 # and where a capture was taken (adopt-idiomatic-appkit-window D12); before 3,
-# there were none of the states with nested folders.
-capture_format=3
+# there were none of the states with nested folders; before 4, none of a
+# pinned split's recording states or a pinned tab's away from its pinned URL
+# (match-arc-pinned-split-hover).
+capture_format=4
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -128,6 +130,10 @@ pin-open-hover    LD  with_pin 1 hover clair.pinRow
 pin-open-press    LD  with_pin 1 press_row clair.pinRow
 pin-away          LDN with_pin 1 away_from_pin rest
 pin-away-hover    LDN with_pin 1 away_from_pin hover clair.backToPinnedURL
+pin-away-row-hover LDN with_pin 1 away_from_pin hover clair.pinRow
+pin-away-behind   LDN with_pin 1 away_from_pin behind 1 rest
+pin-away-behind-hover LDN with_pin 1 away_from_pin behind 1 hover clair.pinRow
+pin-away-behind-back LDN with_pin 1 away_from_pin behind 1 hover clair.backToPinnedURL
 folder-open-tab   LD  with_pin 2 folder_closed
 folder-tab-hover  LD  with_pin 2 folder_closed_hover
 nested-folders    LDN relaunched --nested-folders rest
@@ -329,6 +335,8 @@ recording-row-inactive LD relaunched --camera,--favorites,3 in_background_tab ca
 recording-row-speaker LD relaunched --camera,--favorites,3 in_background_tab camera.html?tone rest
 recording-pin     LD  relaunched --camera,--favorites,3 with_pin 1 recording camera.html rest
 recording-split   LD  relaunched --camera,--favorites,3 with_split recording camera.html rest
+recording-pinSplit LDN relaunched --camera with_pin_split recording camera.html rest
+recording-pinSplit-hover LDN relaunched --camera with_pin_split recording camera.html hover clair.splitChip.0
 recording-favorite LD relaunched --camera,--favorites,3 with_favorite 1 recording camera.html rest
 recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite_split recording camera.html rest
 panel-switcher-recording LD relaunched --camera,--favorites,3 recent_five in_background_tab camera.html switcher
@@ -1022,6 +1030,17 @@ load() {
   tree
 }
 away_from_pin() { load "counter.html?away"; "$@"; }
+# Shows the last Today tab, so the `$1`th pinned tab stays open behind it,
+# runs the rest of the line, and shows the pinned tab again.
+behind() {
+  local pin="$1"
+  show_last_tab
+  "${@:2}"
+  find_spot clair.pinRow "$pin"
+  probe "click $x $y" "sleep 1.5" >/dev/null
+  away
+  tree
+}
 # Loads the page `$1` in the tab that's shown, which can then go back, and
 # runs the rest of the line.
 loaded() { load "$1"; "${@:2}"; }

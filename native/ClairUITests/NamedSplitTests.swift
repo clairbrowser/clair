@@ -91,6 +91,23 @@ struct NamedSplitTests {
     }
   }
 
+  /// split-view spec, "Recording dot on a split": a named split's row shows
+  /// no dot while one of its pages records.
+  @Test func aNamedSplitShowsNoRecordingDot() throws {
+    w.controller.endRenaming(.split(news.tabID), change: .rename("Reading"))
+    let call = try #require(w.browser.tabs.first { $0.tabID == news.tabID } as? FakeTab)
+    w.browser.change(call.with(indicators: [.camera, .microphone]))
+    let content = try #require(splitRow())
+    guard case .namedSplit = content else {
+      Issue.record("A named split whose page records isn't one row")
+      return
+    }
+    let cell = NamedSplitCell(frame: NSRect(x: 0, y: 0, width: 240, height: Metrics.Row.pitch))
+    cell.show(content, id: "split", indent: 0)
+    cell.layoutSubtreeIfNeeded()
+    #expect(cell.recordingDot == nil)
+  }
+
   /// split-view spec, "The pinned split row": − while it's selected, and ×
   /// otherwise, its pages open or not.
   @Test func aPinnedSplitsButtonFollowsTheSelection() throws {

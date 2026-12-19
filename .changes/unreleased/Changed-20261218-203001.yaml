@@ -1,0 +1,3 @@
+kind: Changed
+body: A pinned tab away from its pinned page highlights after its icon when hovered, Back to Pinned URL fills the start of the row and slides the title, and a hovered tab's title runs closer to its close button.
+time: 2026-12-18T20:30:01.000000-05:00

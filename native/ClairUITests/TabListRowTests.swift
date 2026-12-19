@@ -72,7 +72,7 @@ struct TabListRowLayoutTests {
           pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
           isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, onChipClose: { _ in },
           menuItems: { _ in [] })), id: "split", indent: 0)
-    cell.box.onHover?(true)
+    cell.showHover(true)
     expectSoundLayout(of: cell, sizes: sizes())
     cell.setSplitPreview(SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil), side: .trailing)
     expectSoundLayout(of: cell, sizes: sizes())
@@ -110,8 +110,53 @@ struct TabListRowLayoutTests {
           isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })), id: "split",
       indent: deepest)
     expectSoundLayout(of: split, sizes: sizes())
-    split.box.onHover?(true)
+    split.showHover(true)
     expectSoundLayout(of: split, sizes: sizes())
+  }
+
+  /// A regression: seven folders deep, the row's button pulls the icon back
+  /// to make its room. Back to Pinned URL hides the button, and the icon,
+  /// let go, took the button from under the pointer, which showed the row's
+  /// button again, and so on while the pointer rested there. The icon keeps
+  /// its place while the button is hidden for that.
+  @Test func theIconStaysWhileBackToPinnedURLHidesTheButton() throws {
+    let call = FakeTab(id: 1, title: Self.long, indicators: .camera)
+    let cell = PinCell(frame: .zero)
+    cell.show(
+      .pin(
+        PinCell.Content(
+          pin: FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call, isAtPinnedURL: false),
+          tab: call, peek: nil, isActive: true, isWindowKey: true)), id: "pin", indent: 7 * Metrics.Folder.indent)
+    // In a container with a frame of its own, as the table's row: a window
+    // would grow to fit the row instead.
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 164, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 164, height: 41))
+    window.contentView = NSView()
+    window.contentView?.addSubview(container)
+    cell.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(cell)
+    NSLayoutConstraint.activate([
+      cell.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      cell.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      cell.topAnchor.constraint(equalTo: container.topAnchor),
+      cell.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+    ])
+    defer { window.contentView = nil }
+    func icon() throws -> NSRect {
+      cell.layoutSubtreeIfNeeded()
+      return frame(of: try #require(view("clair.tabFavicon", in: cell)), in: cell)
+    }
+    cell.setButtonHidden(true)
+    let free = try icon()
+    cell.setButtonHidden(false)
+    let held = try icon()
+    #expect(held.minX < free.minX)
+    cell.setButtonHidden(true, keepingIconPlace: true)
+    #expect(try icon() == held)
+    cell.setButtonHidden(true)
+    #expect(try icon() == free)
   }
 
   /// split-view spec, "Naming a split".
@@ -245,7 +290,7 @@ struct TabListRowLayoutTests {
         SplitCell.Content(
           pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
           onChipClose: { _ in }, menuItems: { _ in [] })), id: "split", indent: 0)
-    cell.box.onHover?(true)
+    cell.showHover(true)
     return cell
   }
 
@@ -265,6 +310,7 @@ struct TabListRowLayoutTests {
   @Test(arguments: splitRecordings)
   func aChipShowsTheDotForItsOwnPage(recording: [Bool]) throws {
     let cell = splitCell(recording: recording)
+    cell.showHover(false)
     let window = laidOut(cell, width: 300)
     defer { window.contentView = nil }
     for (index, records) in recording.enumerated() {
@@ -291,6 +337,65 @@ struct TabListRowLayoutTests {
     #expect(identifiers == expected)
   }
 
+  /// A pinned split's row, with its button, and the page that records.
+  private func pinnedSplitCell(recording: Int?) -> SplitCell {
+    let cell = SplitCell(frame: .zero)
+    let pages = (0..<2).map { index in
+      SplitChipPage(
+        title: Self.long, icon: nil,
+        tab: FakeTab(id: TabID(index + 1), title: "Page", indicators: recording == index ? .camera : []), pin: nil)
+    }
+    cell.show(
+      .split(
+        SplitCell.Content(
+          pages: pages, isActive: true, isWindowKey: true, button: .closeKeepingPins, onActivate: {}, onButton: {},
+          menuItems: { _ in [] })), id: "split", indent: 0)
+    return cell
+  }
+
+  /// split-view, "The pinned split row": under the pointer, the row's
+  /// button takes its room from the trailing chip alone, and the
+  /// leading chip keeps its half of the row.
+  @Test func theRowsButtonNarrowsTheTrailingChipAlone() throws {
+    let cell = pinnedSplitCell(recording: nil)
+    let window = laidOut(cell, width: 180)
+    defer { window.contentView = nil }
+    func chips() throws -> [NSRect] {
+      cell.layoutSubtreeIfNeeded()
+      return try (0..<2).map { frame(of: try #require(view("clair.splitChip.\($0)", in: cell)), in: cell) }
+    }
+    let rest = try chips()
+    #expect(nearly(rest[0].width, rest[1].width, in: cell))
+    cell.showHover(true)
+    let hovered = try chips()
+    #expect(view("clair.pinClose", in: cell) != nil)
+    #expect(hovered[0] == rest[0])
+    #expect(nearly(hovered[1].minX, rest[1].minX, in: cell))
+    #expect(nearly(rest[1].width - hovered[1].width, Metrics.Row.closeSize + Metrics.Split.chipGap, in: cell))
+    cell.showHover(false)
+    #expect(try chips() == rest)
+  }
+
+  /// A chip with less room after its icon than an ellipsis takes shows its
+  /// dot and icon without a title, as the trailing chip beside the row's
+  /// button in a narrow sidebar, and shows the title again with the room.
+  @Test func aChipWithNoRoomShowsNoTitle() throws {
+    let cell = pinnedSplitCell(recording: 1)
+    let window = laidOut(cell, width: 178)
+    defer { window.contentView = nil }
+    let leading = try #require(view("clair.splitChip.0", in: cell) as? SplitChipView)
+    let trailing = try #require(view("clair.splitChip.1", in: cell) as? SplitChipView)
+    #expect(leading.showsTitle && trailing.showsTitle)
+    cell.showHover(true)
+    cell.layoutSubtreeIfNeeded()
+    #expect(leading.showsTitle && !trailing.showsTitle)
+    let dot = frame(of: trailing.recordingDot, in: cell), chip = frame(of: trailing, in: cell)
+    #expect(!trailing.recordingDot.isHidden && dot.minX - chip.minX == 5 && dot.maxX < chip.maxX)
+    cell.showHover(false)
+    cell.layoutSubtreeIfNeeded()
+    #expect(trailing.showsTitle)
+  }
+
   /// A navigated pinned tab that records: Back to Pinned URL starts where
   /// the dot ends, 6 points before the icon, and is as far past it, so a
   /// press on the dot reaches the row, not the button.
@@ -310,7 +415,8 @@ struct TabListRowLayoutTests {
     #expect(back.width == 30 && back.height == 30)
     let middle = cell.box.convert(NSPoint(x: dot.midX, y: dot.midY), to: cell.box.superview)
     #expect(cell.box.superview?.hitTest(middle) !== backView)
-    // Not recording, it's Arc's 38 pt from 10 pt before the icon.
+    // Not recording, it's the pill's leading end: as wide as the
+    // pill is high, from the pill's edge 9 pt before the icon.
     let away = FakeTab(id: 2, title: "Elsewhere")
     let plain = PinCell(frame: .zero)
     plain.show(
@@ -322,7 +428,29 @@ struct TabListRowLayoutTests {
     defer { plainWindow.contentView = nil }
     let plainBack = frame(of: try #require(view("clair.backToPinnedURL", in: plain)), in: plain)
     let plainIcon = frame(of: try #require(view("clair.tabFavicon", in: plain)), in: plain)
-    #expect(plainIcon.minX - plainBack.minX == 10 && plainBack.width == 38)
+    #expect(plainIcon.minX - plainBack.minX == 9 && plainBack.size == NSSize(width: 36, height: 36))
+    #expect(plainBack.minX == 0 && nearly(plainBack.midY, plainIcon.midY, in: plain))
+  }
+
+  /// pinned-tabs, "The look of a row away from its pinned URL": what the row shows under the
+  /// pointer, selected or not.
+  @Test func anAwayPinsRowFillsAfterItsIconUnlessSelected() {
+    typealias Look = PinCell.HoverLook
+    func look(active: Bool, away: Bool = true, hovered: Bool, back: Bool = false) -> [Bool] {
+      let look = Look(isActive: active, isAway: away, isHovered: hovered, isBackHovered: back)
+      return [look.fillsPill, look.fillsAfterIcon, look.showsSlash, look.showsButton]
+    }
+    // Not selected: at rest the "/"; under the pointer the fill after the
+    // icon, no "/", and the button; under Back to Pinned URL none of them.
+    #expect(look(active: false, hovered: false) == [false, false, true, false])
+    #expect(look(active: false, hovered: true) == [false, true, false, true])
+    #expect(look(active: false, hovered: true, back: true) == [false, false, false, false])
+    // Selected: the pill is the row's, the "/" stays, and Back to Pinned URL
+    // takes the button away.
+    #expect(look(active: true, hovered: true) == [true, false, true, true])
+    #expect(look(active: true, hovered: true, back: true) == [true, false, false, false])
+    // At its pinned URL, a row fills whole, as any row.
+    #expect(look(active: false, away: false, hovered: true) == [true, false, false, true])
   }
 
   /// At the narrowest sidebar the title is cut short, and the favicon, the
@@ -375,6 +503,13 @@ struct TabListRowLayoutTests {
         #expect(lineFrame.minY > titleFrame.maxY - 1)
       }
     }
+    // Animated, the line is there at once to fade in, and a change without
+    // animation ends the fade: the line is gone, whole for its next showing.
+    cell.showLine(line, endingBlock: end, true, animated: true)
+    #expect(!line.isHidden)
+    cell.showLine(line, endingBlock: end, false)
+    #expect(line.isHidden && line.alphaValue == 1)
+    cell.layoutSubtreeIfNeeded()
     #expect(try appKitLayoutErrors(since: start).count == before.count)
   }
 

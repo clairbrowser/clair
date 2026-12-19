@@ -40,7 +40,9 @@ struct SplitChipPage {
 /// a chip per page with its favicon and title, a thin line between them while
 /// not selected, a grey pill each while selected. In Today, hovering the row
 /// shows a × on each chip, which closes that page; in the pinned section, the
-/// row shows − or ×. A split the user named shows as a `NamedSplitCell`.
+/// row shows − or ×, for which the trailing chip alone narrows
+/// (match-arc-pinned-split-hover). A split the user named shows as a
+/// `NamedSplitCell`.
 final class SplitCell: TabListCell {
   struct Content {
     let pages: [SplitChipPage]
@@ -105,7 +107,10 @@ final class SplitCell: TabListCell {
   required init(frame: NSRect) {
     super.init(frame: frame)
     chipRow.orientation = .horizontal
-    chipRow.distribution = .fillEqually
+    // Every chip but the last holds its share of the row (`makeChips`), and
+    // the last takes the rest: all of its own share, or less by the row's
+    // button while that shows.
+    chipRow.distribution = .fill
     chipRow.spacing = Metrics.Split.chipGap
     chipRow.setHuggingPriority(.init(1), for: .horizontal)
     row.orientation = .horizontal
@@ -188,6 +193,18 @@ final class SplitCell: TabListCell {
       ])
       chip.placeRecordingDot(in: box)
     }
+    // An equal share of the pill, less the row's insets and the gaps, for
+    // every chip but the last, with the row's button or without. It gives way
+    // below a control's size and a stack view's insets, so that in a pill too
+    // narrow for it the last chip keeps its icon (nest-tab-folders D5).
+    let share = 1 / CGFloat(max(count, 1))
+    let taken = (2 * Metrics.Split.inset + CGFloat(max(0, count - 1)) * Metrics.Split.chipGap) * share
+    NSLayoutConstraint.activate(
+      chips.dropLast().map { chip in
+        let width = chip.widthAnchor.constraint(equalTo: pill.widthAnchor, multiplier: share, constant: -taken)
+        width.priority = Self.chipSharePriority
+        return width
+      })
     // In the gap without taking room, behind the chips, so the chips stay
     // as close as Arc's and don't move as it hides while selected.
     for (index, divider) in dividers.enumerated() {
@@ -204,14 +221,21 @@ final class SplitCell: TabListCell {
     box.elementOrder = { [unowned self] in chips.flatMap { [$0.recordingDot, $0, $0.close] } + [button] }
   }
 
-  override func hoverChanged() {
+  override func hoverChanged() { showHover(box.isHovered) }
+
+  /// Shows the row as it is under the pointer, or away from it: its fill,
+  /// and its button or its chips' ×s.
+  func showHover(_ isHovered: Bool) {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
-    button.setHidden(!box.isHovered || content.button == nil)
-    for chip in chips { chip.showsClose = box.isHovered && content.onChipClose != nil }
+    pill.showRow(isActive: content.isActive, isHovered: isHovered, isWindowKey: content.isWindowKey)
+    button.setHidden(!isHovered || content.button == nil)
+    for chip in chips { chip.showsClose = isHovered && content.onChipClose != nil }
   }
 
   private static let dividerHeight: CGFloat = 16
+  /// How hard a chip holds its equal share of the row: below `.control` and
+  /// the stack views' insets (`defaultHigh`), above a title's wish for room.
+  private static let chipSharePriority = NSLayoutConstraint.Priority(rawValue: 740)
 
   // MARK: Clicks
 
@@ -259,6 +283,13 @@ final class SplitChipView: ElementView {
   private let icon = PageIconView()
   private let titleLabel = NSTextField.label(font: Metrics.Row.titleFont, color: .labelColor, takesClicks: false)
   private var page: SplitChipPage?
+  /// The least room a title shows in: its ellipsis. In less, as in the
+  /// trailing chip of a narrow sidebar's row beside the row's button, the
+  /// chip shows its dot and icon alone, not a cut ellipsis.
+  static let leastTitleWidth = ceil(("…" as NSString).size(withAttributes: [.font: Metrics.Row.titleFont]).width)
+  /// Whether the chip has room for its title, which it reads from its own
+  /// bounds as it lays out.
+  private(set) var showsTitle = true
 
   init(index: Int) {
     super.init(identifier: "clair.splitChip.\(index)")
@@ -342,6 +373,11 @@ final class SplitChipView: ElementView {
       if accessibilityLabel() != shown.title { setAccessibilityLabel(shown.title) }
       icon.icon = .pin(shown.icon, isLoading: shown.isLoading, size: Metrics.Row.faviconSize)
     }
+    // The room left after the icon, in the chip's own bounds: the title
+    // stays in the row's layout and only stops drawing.
+    let room = bounds.width - row.edgeInsets.left - Metrics.Row.iconSize - row.spacing - row.edgeInsets.right
+    showsTitle = room >= Self.leastTitleWidth
+    if (titleLabel.alphaValue == 1) != showsTitle { titleLabel.alphaValue = showsTitle ? 1 : 0 }
     super.layout()
   }
 }

@@ -297,8 +297,7 @@ struct TabListPressTests {
     #expect(effect(.todayTab(showsSpeaker: true), x: favicon) == TabListPress.Effect())
   }
 
-  /// A navigated pinned tab's Back to Pinned URL, 38 pt from 10 pt before
-  /// the icon, or while it records 30 pt from the dot's end: a press on the
+  /// A navigated pinned tab's Back to Pinned URL, the pill's leading 36 pt, or while it records 30 pt from the dot's end: a press on the
   /// dot selects the row.
   @Test func aRecordingPinsBackButtonLeavesTheDotToTheRow() {
     let dot: CGFloat = 8 + 9 + 4
@@ -363,10 +362,11 @@ struct TabListPressTests {
   }
 
   @Test func backToPinnedURLTakesItsPress() {
-    // A navigated-away pin's icon is a 38 pt button from 10 pt before it.
+    // A navigated-away pin's icon is a button: the pill's leading 36 pt.
     let icon: CGFloat = 8 + 9 + 9
     #expect(effect(.pinnedTab(navigated: true), x: icon) == TabListPress.Effect())
-    #expect(effect(.pinnedTab(navigated: true), x: 8 + 9 - 10 + 37) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true), x: 8 + 35) == TabListPress.Effect())
+    #expect(effect(.pinnedTab(navigated: true), x: 8 + 37) == selectsAndShrinks)
     #expect(effect(.pinnedTab(navigated: true), x: 120) == selectsAndShrinks)
     #expect(effect(.pinnedTab(navigated: false), x: icon) == selectsAndShrinks)
   }

@@ -100,5 +100,10 @@ enum PinFill {
 
   /// The Back to Pinned URL button under the pointer: Arc's hovered × or −
   /// background.
-  static let backButtonColor = NSColor(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.14))
+  static let backButtonColor = NSColor(light: NSColor(white: 0, alpha: 0.047), dark: NSColor(white: 1, alpha: 0.1))
+  /// Back to Pinned URL while the mouse is down on it: darker than under the
+  /// pointer in both modes. Both fills are the same on the selected row's
+  /// pill and on a row that isn't selected, as measured.
+  static let backButtonPressedColor = NSColor(
+    light: NSColor(white: 0, alpha: 0.065), dark: NSColor(white: 1, alpha: 0.065))
 }
