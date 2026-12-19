@@ -1,10 +1,19 @@
-<img height="128" src="https://github.com/clairbrowser/clair/raw/main/resources/icon/logo-large.svg" />
+<div align="center">
+  <img src="resources/icon/logo-large.svg"
+      title="Clair"
+      alt="Clair logo"
+      height="128" />
 
-# Clair
+  <h1>Clair</h1>
 
-Clair is an open-source browser for Mac.
+  <p>Clair is an open-source browser for Mac.</p>
 
-[![Builds Powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io)
+  <a href="https://getmac.io"
+     target="_blank">
+    <img src="https://getmac.io/badge.svg"
+         alt="Builds Powered by GetMac" />
+  </a>
+</div>
 
 ## Getting started
 
