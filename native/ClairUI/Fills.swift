@@ -89,10 +89,12 @@ enum PinFill {
     if selected {
       return NSColor(light: .white, dark: NSColor(white: 0.6, alpha: 1))
     }
-    // Arc's tiles sit 16 below the sidebar in Light Mode and 19 above it in
-    // Dark Mode, 22 and 29 under the pointer, out of 255.
+    // Arc's tiles sit 16 below the sidebar in Light Mode, 22 under the
+    // pointer, out of 255. In Dark Mode they take the URL field's fill,
+    // hovered or not, as the pinned extensions' tiles do.
+    let field = SidebarFill.fieldColor(hovered: hovered)
     return NSColor(
-      light: NSColor(white: 0, alpha: hovered ? 0.10 : 0.07), dark: NSColor(white: 1, alpha: hovered ? 0.12 : 0.08))
+      light: { _ in NSColor(white: 0, alpha: hovered ? 0.10 : 0.07) }, dark: { field.faded(1, in: $0) })
   }
 
   /// The divider's hairline, a little stronger than Arc's.
