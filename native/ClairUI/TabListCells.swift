@@ -88,8 +88,8 @@ class TabListTitleCell: TabListCell {
     column.addLayoutGuide(block)
     box.addSubview(constrained: button)
     titleToBottom = titleLabel.bottomAnchor.constraint(equalTo: block.bottomAnchor)
-    titleEnds[.button] = column.trailingAnchor.constraint(
-      equalTo: button.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
+    // Up to the button's frame, whose glyph starts 7 points further on.
+    titleEnds[.button] = column.trailingAnchor.constraint(equalTo: button.leadingAnchor)
     titleEnds[.edge] = column.trailingAnchor.constraint(
       equalTo: pill.trailingAnchor, constant: -(Metrics.Row.horizontalPadding + Metrics.Row.titleGap))
     // A pill with no room for the title has none, and its icon keeps its
@@ -284,10 +284,10 @@ class TabListTitleCell: TabListCell {
     updateTrailing()
   }
 
-  /// Ends the title, and the badge, before what shows after them: the badge
-  /// and the button 16 points after the title, the badge 8 before the
-  /// button, and with neither, the title 17 points before the pill's end
-  /// (Arc's).
+  /// Ends the title, and the badge, before what shows after them: the title
+  /// at the button's frame, or 16 points before the badge, the badge 8
+  /// before the button, and with neither, the title 17 points before the
+  /// pill's end.
   final func updateTrailing() {
     let showsButton = !button.isHidden
     let showsBadge = badge.map { !$0.isHidden } ?? false
@@ -321,15 +321,54 @@ class TabListTitleCell: TabListCell {
     return line.bottomAnchor.constraint(equalTo: block.bottomAnchor)
   }
 
-  /// Shows the line under the title, or not.
-  final func showLine(_ line: NSView, endingBlock: NSLayoutConstraint, _ shows: Bool) {
-    guard line.isHidden == shows else { return }
-    line.isHidden = !shows
+  /// Shows the line under the title, or not. Animated, the title slides up
+  /// to make its room, or back down, while the line fades, in an animation
+  /// group; without animation it ends one under way too.
+  final func showLine(_ line: NSView, endingBlock: NSLayoutConstraint, _ shows: Bool, animated: Bool = false) {
+    guard showsLine != shows || !animated else { return }
+    let changes = showsLine != shows
+    showsLine = shows
+    lineChange += 1
+    let change = lineChange
     // Off first, so the two ends never hold at once.
-    let (off, on) = shows ? (titleToBottom!, endingBlock) : (endingBlock, titleToBottom!)
-    off.isActive = false
-    on.isActive = true
+    func place() {
+      guard changes else { return }
+      let (off, on) = shows ? (titleToBottom!, endingBlock) : (endingBlock, titleToBottom!)
+      off.isActive = false
+      on.isActive = true
+    }
+    guard animated else {
+      line.isHidden = !shows
+      line.alphaValue = 1
+      place()
+      return
+    }
+    if shows && line.isHidden {
+      line.alphaValue = 0
+      line.isHidden = false
+    }
+    box.layoutSubtreeIfNeeded()
+    WindowMotion.run({ [self] context in
+      context.duration = Self.lineDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.allowsImplicitAnimation = true
+      place()
+      line.animator().alphaValue = shows ? 1 : 0
+      box.layoutSubtreeIfNeeded()
+    }) { [weak self, weak line] in
+      guard let self, let line, self.lineChange == change, !self.showsLine else { return }
+      line.isHidden = true
+      line.alphaValue = 1
+    }
   }
+
+  /// Whether the line under the title shows, or is on its way in, and how
+  /// many times that changed, for an animation's end to know it's the last.
+  private var showsLine = false
+  private var lineChange = 0
+  /// How long the title takes to slide for the line under it, as measured:
+  /// about five frames, slowing down.
+  static let lineDuration: TimeInterval = 0.1
 
   /// Shows the field that edits the title while `rename` is the row's, or
   /// the title.
@@ -425,8 +464,13 @@ final class RowButton: IconButton {
   }
 
   private static func glyph(_ systemImage: String) -> Glyph {
-    .symbol(systemImage, size: glyphSize, weight: .bold)
+    // The − is drawn larger than the ×: 13 points across and 2 thick, as
+    // measured, where the symbol at the ×'s size is 10 across.
+    systemImage == "minus"
+      ? .symbol(systemImage, size: minusSize, weight: .semibold)
+      : .symbol(systemImage, size: glyphSize, weight: .bold)
   }
+  static let minusSize: CGFloat = 15.5
 }
 
 // MARK: A Today tab
@@ -749,9 +793,10 @@ final class PinCell: TabListTitleCell {
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
   /// The "/" after the icon, while navigated away.
+  /// 15 points high and 2 across its stroke, 30% darker than the selected
+  /// row's pill, as measured: larger and heavier than the title's own "/".
   private let slash = NSTextField.label(
-    "/", font: .systemFont(ofSize: Metrics.Row.titleFont.pointSize, weight: .medium), color: .tertiaryLabelColor,
-    takesClicks: false)
+    "/", font: .systemFont(ofSize: 16, weight: .semibold), color: .primary(opacity: 0.36), takesClicks: false)
   /// The fill under the pointer of a row that is away from its pinned URL
   /// and isn't selected: from after the icon to the pill's end.
   private let awayFill = PillView()
@@ -793,7 +838,8 @@ final class PinCell: TabListTitleCell {
     NSLayoutConstraint.activate(backSize + [backLeading] + [
       // The "/" in the middle of its 10 points after the icon.
       slash.centerXAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.slashWidth / 2),
-      slash.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+      // The glyph's own middle is a point below its line's.
+      slash.centerYAnchor.constraint(equalTo: pill.centerYAnchor, constant: -1),
       awayFill.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.PinnedRow.hoverFillLeading),
       awayFill.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
       awayFill.topAnchor.constraint(equalTo: pill.topAnchor),
@@ -919,12 +965,14 @@ final class PinCell: TabListTitleCell {
     setButtonHidden(!look.showsButton || content.rename?.selectsAll == true)
     // D6: the icon turns into Back to Pinned URL under the pointer, covering
     // the "/", and the title moves up for a line under it. The button is the
-    // pill's leading end: a tint of the selected row's pill, or the fill of a
-    // hovered row.
-    backFill.fill = !isBackHovered ? nil : content.isActive ? PinFill.backButtonColor : SidebarFill.hoverColor
+    // pill's leading end, in the same tint on any row, darker while the mouse
+    // is down.
+    backFill.fill =
+      !isBackHovered ? nil : backButton.isPressed ? PinFill.backButtonPressedColor : PinFill.backButtonColor
     shapeBackFill()
     slash.setHidden(!look.showsSlash)
-    showLine(backLabel, endingBlock: backLabelEnd, isBackHovered)
+    showLine(
+      backLabel, endingBlock: backLabelEnd, isBackHovered, animated: window?.isVisible == true && !reducesMotion())
   }
 
   /// What a pinned tab's row shows under the pointer
@@ -995,7 +1043,11 @@ final class BackToPinnedURLButton: ElementView {
   /// Its tooltip, worded as the pointer comes over it, as a row's.
   var tooltip: String? { makeTooltip?() }
   private var makeTooltip: (() -> String?)?
-  private var isTracking = false
+  private var isTracking = false {
+    didSet { if isTracking != oldValue { onHover?() } }
+  }
+  /// Whether the mouse is down on it, which darkens its fill.
+  var isPressed: Bool { isTracking }
   private lazy var hover = HoverTracker(self) { [weak self] _ in
     self?.onHover?()
     self?.updateTooltip()

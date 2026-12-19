@@ -311,3 +311,18 @@ A pinned tab's row, in a folder or outside, SHALL show the speaker button a Toda
 #### Scenario: Away from the pinned URL
 - **WHEN** "Song" plays sound at another URL than its pinned URL
 - **THEN** its row shows its icon, the "/", the speaker button and the title, and a click on the icon still goes back to the pinned URL
+
+### Requirement: The motion and press of Back to Pinned URL
+When the pointer comes over or leaves the icon of a pinned tab away from its pinned URL, the title SHALL slide to make room for "Back to Pinned URL", or back, in about a tenth of a second, while that line fades, as in Arc; with Reduce Motion on, both SHALL change at once. While the mouse is down on the button, its fill SHALL be darker than under the pointer.
+
+#### Scenario: Coming over the icon
+- **WHEN** the pointer comes over the icon
+- **THEN** the title slides up and "Back to Pinned URL" fades in under it, and the button's fill shows at once
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the pointer comes over the icon
+- **THEN** the title and the line take their places at once
+
+#### Scenario: Mouse down
+- **WHEN** the user presses the mouse on the button
+- **THEN** its fill darkens, and the icon doesn't move or change size

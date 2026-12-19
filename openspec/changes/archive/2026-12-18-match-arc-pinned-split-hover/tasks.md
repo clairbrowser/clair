@@ -13,6 +13,10 @@
 - [x] 2.2 Make Back to Pinned URL the pill's leading 36 points, tinted with a straight edge on the selected row, and the "/" medium; verify the button's frame in `aRecordingPinsBackButtonLeavesTheDotUncovered` and its press in `TabListPressTests`
 - [x] 2.3 Add the `pin-away-row-hover`, `pin-away-behind`, `pin-away-behind-hover` and `pin-away-behind-back` states to `tests/probe/compare.sh`; run them with `pin-open-hover,pin-away,pin-away-hover,recording-pin` in every mode, compare them with `arc-reference/`, and put the report in the pull request
 
+- [x] 2.4 Slide the title and fade the line in an animation group (design D5); verify with the line's test that an animated show leaves the line there and a plain hide ends it
+- [x] 2.5 Darken Back to Pinned URL while the mouse is down, with the measured fills in both modes; verify by hand in the test copy, Light and Dark
+- [x] 2.6 End a hovered row's title at its button's frame and draw the − 13 points across (design D6); verify the row suites pass and measure the − in a capture
+
 ## 3. Checks
 
 - [x] 3.1 Add the `recording-pinSplit` and `recording-pinSplit-hover` states to `tests/probe/compare.sh`'s `recording` group, in light, dark and narrow, and to `tests/probe/README.md`

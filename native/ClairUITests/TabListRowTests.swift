@@ -387,7 +387,7 @@ struct TabListRowLayoutTests {
     #expect(plainBack.minX == 0 && nearly(plainBack.midY, plainIcon.midY, in: plain))
   }
 
-  /// pinned-tabs, "Navigated-away indicator": what the row shows under the
+  /// pinned-tabs, "The look of a row away from its pinned URL": what the row shows under the
   /// pointer, selected or not.
   @Test func anAwayPinsRowFillsAfterItsIconUnlessSelected() {
     typealias Look = PinCell.HoverLook
@@ -458,6 +458,13 @@ struct TabListRowLayoutTests {
         #expect(lineFrame.minY > titleFrame.maxY - 1)
       }
     }
+    // Animated, the line is there at once to fade in, and a change without
+    // animation ends the fade: the line is gone, whole for its next showing.
+    cell.showLine(line, endingBlock: end, true, animated: true)
+    #expect(!line.isHidden)
+    cell.showLine(line, endingBlock: end, false)
+    #expect(line.isHidden && line.alphaValue == 1)
+    cell.layoutSubtreeIfNeeded()
     #expect(try appKitLayoutErrors(since: start).count == before.count)
   }
 

@@ -13,6 +13,8 @@ The other screenshots match what Clair does already, and the specs didn't say so
 - Under the pointer, a pinned split's row narrows only its trailing chip for the row's − or ×. The leading chip keeps its place and its width.
 - A split's chip with less room after its favicon than an ellipsis takes shows no title: its recording dot, if any, and its favicon alone.
 - A pinned tab away from its pinned URL looks under the pointer as Arc's does: the fill after the icon on a row that isn't selected, Back to Pinned URL as the pill's leading 36 points, tinted on the selected row with a straight edge after the icon, no − or × beside it, and a medium-weight "/".
+- Hovering the icon slides the title up and fades "Back to Pinned URL" in, in about 0.1 s, and back; the button is darker while the mouse is down on it.
+- A hovered tab's or pinned tab's title runs up to its button's frame, 7 points before the glyph, where it ended 16 points earlier. The − of Close and Keep Pinned is 13 points across and 2 thick, as Arc's, where it was 10.
 - The specs say where the dot goes on a pinned tab that is away from its pinned URL, and that a named split shows none. No change in behaviour.
 
 Not in this change: a Today split's row, whose ×s lie over its chips' ends and narrow nothing.
@@ -26,7 +28,8 @@ None.
 ### Modified Capabilities
 
 - `split-view`: new requirements for the room the pinned split row's button takes, from the trailing chip, and for a chip without room for its title; a named split shows no recording dot.
-- `pinned-tabs`: a new requirement for the look of a row away from its pinned URL under the pointer.
+- `pinned-tabs`: new requirements for the look of a row away from its pinned URL under the pointer, and for the motion and the press of Back to Pinned URL.
+- `sidebar`: a new requirement for where a hovered row's title ends.
 - `sidebar`: a new requirement for the recording dot on a pinned tab away from its pinned URL.
 
 ## Impact

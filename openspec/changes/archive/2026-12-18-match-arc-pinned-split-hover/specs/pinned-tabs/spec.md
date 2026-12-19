@@ -20,3 +20,18 @@ While a pinned tab away from its pinned URL isn't selected, hovering its row SHA
 #### Scenario: Hovering the selected row's icon
 - **WHEN** the pointer then moves over the icon
 - **THEN** the leading end of the pill is tinted up to a straight edge after the icon, and the − goes
+
+### Requirement: The motion and press of Back to Pinned URL
+When the pointer comes over or leaves the icon of a pinned tab away from its pinned URL, the title SHALL slide to make room for "Back to Pinned URL", or back, in about a tenth of a second, while that line fades, as in Arc; with Reduce Motion on, both SHALL change at once. While the mouse is down on the button, its fill SHALL be darker than under the pointer.
+
+#### Scenario: Coming over the icon
+- **WHEN** the pointer comes over the icon
+- **THEN** the title slides up and "Back to Pinned URL" fades in under it, and the button's fill shows at once
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the pointer comes over the icon
+- **THEN** the title and the line take their places at once
+
+#### Scenario: Mouse down
+- **WHEN** the user presses the mouse on the button
+- **THEN** its fill darkens, and the icon doesn't move or change size

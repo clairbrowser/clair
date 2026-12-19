@@ -41,6 +41,23 @@ Frames of the owner's recording of Arc, sent on 2026-12-18 (346 × 106 px at 2 p
 
 **The title and its line.** The title's cap top is 13.5 pt below the pill's top at rest and 6.5 pt under Back to Pinned URL, with "Back to Pinned URL" under it. Clair's are within half a point.
 
+**The motion.** Coming onto the favicon, the title moves up over five frames at 60 fps (2, 4, 3, 3 and 2 px), while "Back to Pinned URL" fades in; leaving, it moves back over four or five. The fill changes in one frame.
+
+**Mouse down** (the owner's screenshots, 2026-12-18): pinned-away-selected-back-press.png, and light-back-hover.png, light-back-press.png, dark-back-hover.png, dark-back-press.png, dark-selected-back-hover.png and dark-selected-back-press.png, each cropped to the button. The fill against what is behind it:
+
+| | Not selected | Selected |
+|---|---|---|
+| Light, hover | 4.9% black | 4.5% black |
+| Light, mouse down | 6.8% black | 6.2% black |
+| Dark, hover | 10.3% white | 9.6% white |
+| Dark, mouse down | 6.5% white | 6.4% white |
+
+The button doesn't change size and the favicon doesn't move. With Cmd held, the line reads "Separate From Pinned Tab", which Clair doesn't have.
+
+**The "/", again.** On the selected pill: 15 pt high, 2 pt across its stroke on every row, 30.5% darker than the pill, centred on the pill's height, leaning 3.5 pt over its height.
+
+**The × and the −.** tab-hover-close.png, a hovered Today tab: the × is 10 pt across and high, its strokes 2.5 pt across, centred 18.25 pt from the pill's end, and the title could run to 7 pt before it. The − in the recording is 13 pt across and 2 pt thick.
+
 **The row's button.** Under the pointer the row that isn't selected shows −, where `match-arc-pin-buttons` found × in Arc 1.177.0. Clair keeps ×.
 
 Not observed: Dark Mode, a pinned split that isn't selected under the pointer (its ×), and how much room Arc's chip needs before it shows a title.

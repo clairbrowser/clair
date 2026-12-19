@@ -925,3 +925,10 @@ A pinned tab away from its pinned URL SHALL show the recording dot as any row do
 #### Scenario: Clicking the dot
 - **WHEN** the user clicks that row's dot
 - **THEN** the tab is selected, and stays away from its pinned URL
+
+### Requirement: A hovered row's title
+While a tab's or a pinned tab's row shows its close button, its title SHALL run up to the button's frame, 7 points before its glyph, as in Arc, and no shorter. The − of "Close and Keep Pinned" SHALL be 13 points across, as Arc's.
+
+#### Scenario: A long title under the pointer
+- **WHEN** the pointer comes over a Today tab whose title is longer than its row
+- **THEN** the title is cut short with an ellipsis that ends within a letter's width of the ×, 7 points before it at the nearest
