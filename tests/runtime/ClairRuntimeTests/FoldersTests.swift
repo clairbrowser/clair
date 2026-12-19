@@ -1145,6 +1145,11 @@ final class NestedFoldersTests: NativeWindowTestCase {
     defer { home.close() }
     _ = try await home.evaluate(
       "document.body.insertAdjacentHTML('beforeend', '<input id=note>'); document.getElementById('note').focus()")
+    browser.ui.typeText("a")
+    let before = await Harness.wait(for: 10) {
+      try await home.evaluate("document.getElementById('note').value") as? String == "a"
+    }
+    try require(before, "Before the popover, typing didn't reach the page's field")
     try await showPopover("Docs showed no popover over Home")
     browser.ui.typeKey(.escape, modifierFlags: [])
     _ = await Harness.wait(for: 10) { !field.exists }
@@ -1155,9 +1160,10 @@ final class NestedFoldersTests: NativeWindowTestCase {
     XCTAssertFalse(field.exists, "The popover came back after Esc with the pointer on the row")
     browser.ui.typeText("hi")
     let typed = await Harness.wait(for: 10) {
-      try await home.evaluate("document.getElementById('note').value") as? String == "hi"
+      try await home.evaluate("document.getElementById('note').value") as? String == "ahi"
     }
-    XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field")
+    let value = try await home.evaluate("document.getElementById('note').value") as? String
+    XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field, which holds \(value ?? "nothing")")
 
     // An open folder shows none.
     browser.folderRow("Docs").click()
