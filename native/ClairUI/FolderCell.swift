@@ -191,7 +191,11 @@ final class FolderIconView: ElementView {
   /// Shows `state`. `animated`, the front leans out or swings back and the
   /// dots fade, when the folder opened or closed, as long as its rows slide.
   func setState(_ new: PinsLogic.FolderIcon, animated: Bool) {
-    guard new != state else { return }
+    guard new != state else {
+      // A cell reused for another folder in the same state mid-animation.
+      if !animated { for shape in [back, front, dots] { shape.removeAnimation(forKey: Self.animationKey) } }
+      return
+    }
     let wasOpen = state == .open
     state = new
     // The folder's state, which the row can't carry as a value.

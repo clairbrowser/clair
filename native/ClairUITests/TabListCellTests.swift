@@ -265,6 +265,15 @@ struct TabListCellTests {
     cell.show(content(open: true), id: "row", indent: 0)
     #expect(animates())
     #expect(icon.front.path == FolderIconView.front(isOpen: true))
+    // The same row shown again goes on; another open folder's row doesn't.
+    cell.show(content(open: true), id: "row", indent: 0)
+    #expect(animates())
+    cell.show(content(open: true), id: "reused", indent: 0)
+    #expect(!animates())
+    cell.show(content(open: true), id: "row", indent: 0)
+    cell.show(content(open: false), id: "row", indent: 0)
+    cell.show(content(open: true), id: "row", indent: 0)
+    #expect(animates())
     cell.show(content(open: false, listing: true), id: "row", indent: 0)
     #expect(animates())
     #expect(icon.dots.opacity == 1)
@@ -740,6 +749,11 @@ struct TabListSlideTests {
   /// leaves nothing of it, and Reduce Motion slides nothing.
   @Test func anotherChangeEndsTheSlideAndReduceMotionHasNone() {
     show(open: true)
+    // Regression: an update with the same rows, as a title or a hover makes,
+    // ended the slide.
+    show(open: true)
+    #expect(coordinator.isSliding)
+    #expect(slides(1))
     show(open: false)
     #expect(coordinator.slideOverlays.count == 1)
     show(open: true)

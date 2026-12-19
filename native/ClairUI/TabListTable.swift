@@ -231,8 +231,6 @@ struct TabListTable {
       parent = new
       lastTarget = nil
       guard let table else { return }
-      // A slide under way ends where it was going (D5).
-      endSlide()
       let old = shown
       let previousHeights = heights
       let oldHeights = Dictionary(
@@ -245,6 +243,10 @@ struct TabListTable {
       let change = TabListChange.between(
         old ?? TabListChange.State(rows: []), state,
         animates: new.isLive && table.window != nil && !reduceMotion)
+      // A slide under way ends where it was going (D5) once the rows change
+      // again. It goes on through an update that only changes what they
+      // show, such as a title or the row under the pointer.
+      if old == nil || !change.isEmpty || heights != previousHeights { endSlide() }
       if old == nil {
         table.reloadData()
       } else if !change.isEmpty {
