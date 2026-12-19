@@ -49,6 +49,9 @@ final class NativeLayer {
   let sidebarMenu = SidebarMenuTarget()
   /// View › Hide Toolbar's target (add-page-toolbar D8).
   let toolbarMenu = ToolbarMenuTarget()
+  /// View › Hide Toolbar, which onboarding holds back: its last screen makes
+  /// the same choice.
+  private(set) var toolbarItem: NSMenuItem?
   /// Clair › Import from Another Browser… (add-browser-import D9).
   private(set) var importMenu: ImportMenu?
 
@@ -98,7 +101,7 @@ final class NativeLayer {
     if MainMenuTitles.addSidebarItem(to: NSApp.mainMenu, target: sidebarMenu) == nil {
       NativeLayer.logger.error("The main menu has no View menu; View › Hide Sidebar and Hide Toolbar aren't added")
     }
-    MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
+    toolbarItem = MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
     // add-tab-switcher-and-tabs-menu D5: in place of Chromium's Tab menu,
     // which the engine deleted, just after Spaces (add-help-menu-links D1).
     let tabsMenu = TabsMenu()
@@ -125,6 +128,9 @@ final class NativeLayer {
       var items = Array((helpMenu?.items ?? [:]).values)
       if let importMenu {
         items.append(importMenu.item)
+      }
+      if let toolbarItem {
+        items.append(toolbarItem)
       }
       onboardingMenus.begin(in: NSApp.mainMenu, items: items)
     }

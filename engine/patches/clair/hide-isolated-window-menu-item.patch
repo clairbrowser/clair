@@ -1,0 +1,17 @@
+# Chromium's File > New Isolated Window is for enterprise Isolated Mode,
+# which Clair doesn't offer. AppController hides it only once a profile
+# loads, so it showed during onboarding; it goes.
+
+--- a/chrome/browser/ui/cocoa/main_menu_builder.mm
++++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
+@@ -132,7 +132,9 @@
+                   .remove_if(is_pwa),
+               Item(IDS_NEW_ISOLATED_WINDOW_MAC)
+                   .command_id(IDC_NEW_ISOLATED_WINDOW)
+-                  .remove_if(is_pwa),
++                  // Clair: enterprise Isolated Mode isn't offered, and
++                  // AppController hides the item only once a profile loads.
++                  .remove_if(true),
+               Item(IDS_REOPEN_CLOSED_TABS_MAC)
+                   .command_id(IDC_RESTORE_TAB)
+                   .remove_if(is_pwa),

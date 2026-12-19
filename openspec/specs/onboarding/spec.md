@@ -188,11 +188,15 @@ Get Started SHALL finish onboarding, close its window and open Clair's first bro
 - **THEN** the browser window that opens has both Spaces, with their pinned tabs and their Today tabs
 
 ### Requirement: No browser window while onboarding shows
-While onboarding shows, Clair SHALL open no browser window, whatever asks for one. Menu commands that open a browser window or a page, Settings… and "Import from Another Browser…" SHALL be disabled. Clicking Clair's Dock icon SHALL bring the onboarding window forward. Quit Clair, Hide Clair and About Clair SHALL work as usual.
+While onboarding shows, Clair SHALL open no browser window, whatever asks for one. Menu commands that open a browser window or a page, Settings…, "Import from Another Browser…" and View › Hide Toolbar, whose choice onboarding's last screen makes, SHALL be disabled. Clicking Clair's Dock icon SHALL bring the onboarding window forward. Quit Clair, Hide Clair and About Clair SHALL work as usual.
 
 #### Scenario: New Window
 - **WHEN** onboarding shows and the user opens the File menu
 - **THEN** New Window is disabled, and Cmd+N opens nothing
+
+#### Scenario: Hide Toolbar
+- **WHEN** onboarding shows and the user opens the View menu
+- **THEN** Hide Toolbar is disabled, and Shift+Cmd+D changes nothing
 
 #### Scenario: The Dock icon
 - **WHEN** onboarding shows behind another app's windows and the user clicks Clair's Dock icon
