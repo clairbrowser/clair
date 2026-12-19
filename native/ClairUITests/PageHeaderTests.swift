@@ -621,6 +621,21 @@ struct PageHeaderTests {
     #expect(wait { header.siteControls.isHiddenOrHasHiddenAncestor })
   }
 
+  /// The controls the other pane's header takes back only fade in. The bug:
+  /// the split button, site controls and pinned extensions slid in from the
+  /// leading edge of their group, where it had left them out.
+  @Test func theOtherPanesControlsFadeInWhereTheyBelong() {
+    split()
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    let header = controller.toolbar
+    header.reducesMotion = { false }
+    settle()
+    model.hoveredPane = 0
+    #expect(wait { header.split.layer?.animation(forKey: "opacity") != nil })
+    #expect(header.split.layer?.animation(forKey: "position") == nil)
+  }
+
   /// Under Reduce Motion the controls go at once.
   @Test func reduceMotionLeavesThemOutAtOnce() {
     split()

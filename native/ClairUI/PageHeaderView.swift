@@ -802,6 +802,9 @@ final class PageHeaderView: TitleBarAreaView {
     fadeGeneration += 1
     let generation = fadeGeneration
     let coming = arrangement(content, next)
+    // Those their group left out.
+    let detached = Set((leadingGroup.detachedViews + trailingGroup.detachedViews).map(ObjectIdentifier.init))
+    let returning = fadeable.filter { detached.contains(ObjectIdentifier($0)) }
     fadingPriorities.merge(arrangement(shown, state)) { _, new in new }
     WindowMotion.run({ context in
       context.duration = Self.paneFade
@@ -811,6 +814,9 @@ final class PageHeaderView: TitleBarAreaView {
       self.shownContent = content
       self.needsUpdateConstraints = true
       self.layoutSubtreeIfNeeded()
+      // Those their group takes back only fade in where they belong: from
+      // where it left them, they'd slide there.
+      for view in returning { Self.stopMoving(view) }
     }) { [weak self] in
       guard let self, generation == self.fadeGeneration else { return }
       // Left out once out, unless another change came meanwhile.
@@ -818,6 +824,13 @@ final class PageHeaderView: TitleBarAreaView {
       self.fadingPriorities = [:]
       self.needsUpdateConstraints = true
     }
+  }
+
+  /// Stops `view` and what it holds moving or growing to their frames,
+  /// which leaves their fade.
+  private static func stopMoving(_ view: NSView) {
+    for key in ["position", "bounds"] { view.layer?.removeAnimation(forKey: key) }
+    for subview in view.subviews { stopMoving(subview) }
   }
 
   /// Whether `control` shows: in the window, not left out, which hides it,
