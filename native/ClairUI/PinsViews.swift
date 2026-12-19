@@ -57,6 +57,11 @@ protocol PinActions: AnyObject {
   func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID)
   /// Asks first when it has tabs.
   func deleteFolder(_ folderID: FolderID)
+  /// The pointer came over a folder's row `row`, or left it; a row that's
+  /// renamed isn't hovered (add-folder-hover-list D2).
+  func folderRowHoverChanged(_ folderID: FolderID, isHovered: Bool, row: NSView)
+  /// A click on a folder's row, after it opened or closed the folder.
+  func folderRowClicked(_ folderID: FolderID)
 }
 
 // MARK: Dragging between sections (design D5, D11)

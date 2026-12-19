@@ -66,6 +66,28 @@ final class FolderCell: TabListTitleCell {
     guard let content else { return }
     pill.showRow(isActive: false, isHovered: box.isHovered, isWindowKey: true)
     setButtonHidden(!PinsLogic.showsCloseFolder(content.folder, isHovered: box.isHovered) || content.rename != nil)
+    reportHover()
+  }
+
+  /// The folder whose row the pointer was last reported over, if any.
+  private var reportedHover: FolderID?
+
+  /// Tells the window when the pointer comes over the row or leaves it, as
+  /// not over it while it's renamed, for the folder's popover
+  /// (add-folder-hover-list D2). A cell given another folder's row reports
+  /// the first left.
+  private func reportHover() {
+    guard let content else { return }
+    let folderID = content.folder.folderID
+    let isHovered = box.isHovered && content.rename == nil
+    if let reported = reportedHover, reported != folderID || !isHovered {
+      reportedHover = nil
+      content.actions?.folderRowHoverChanged(reported, isHovered: false, row: box)
+    }
+    if isHovered, reportedHover == nil {
+      reportedHover = folderID
+      content.actions?.folderRowHoverChanged(folderID, isHovered: true, row: box)
+    }
   }
 
   // MARK: Clicks
@@ -73,6 +95,7 @@ final class FolderCell: TabListTitleCell {
   override func click(at point: NSPoint) {
     guard let content, content.rename == nil, box.frame.contains(point) else { return }
     content.actions?.toggleFolder(content.folder.folderID)
+    content.actions?.folderRowClicked(content.folder.folderID)
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {

@@ -82,6 +82,54 @@ enum Metrics {
     static let indent: CGFloat = 16
   }
 
+  /// A closed folder's popover (add-folder-hover-list D2, D5): Arc's width,
+  /// gap and field, with the sidebar's rows, six at most before it scrolls.
+  enum FolderPopover {
+    static let width: CGFloat = 239
+    /// From the sidebar's trailing edge.
+    static let gap: CGFloat = 5
+    /// The field's part, at the top.
+    static let fieldHeight: CGFloat = 48
+    /// Between the field's part and the rows.
+    static let listGap: CGFloat = 5
+    static let maxRows = 6
+    /// The least room between the popover and the window's top or bottom.
+    static let windowMargin: CGFloat = 8
+    static let cornerRadius: CGFloat = 10
+    /// The field's text, and the room before it.
+    static let fieldFont = NSFont.systemFont(ofSize: 14)
+    static let fieldInset: CGFloat = 14
+    static let rowInset: CGFloat = 5
+    /// How long the pointer rests on the row before it shows, how long it
+    /// stays once the pointer has left, and its fade, as Arc's.
+    static let delay: Duration = .milliseconds(500)
+    static let grace: Duration = .milliseconds(150)
+    static let fade: TimeInterval = 0.05
+
+    /// Its height for a folder of `tabCount` tabs, before the window has its
+    /// say.
+    static func height(tabCount: Int) -> CGFloat {
+      fieldHeight + listGap + Row.pitch * CGFloat(min(max(tabCount, 1), maxRows))
+    }
+
+    /// Its frame, in screen coordinates: beside the sidebar's trailing edge
+    /// `sidebarTrailing`, centred on the folder's row `row`, moved to stay
+    /// 8 pt inside `window`'s top and bottom, no taller than that allows, and
+    /// kept on `screen`, its visible frame.
+    static func frame(
+      row: NSRect, sidebarTrailing: CGFloat, window: NSRect, screen: NSRect, tabCount: Int
+    ) -> NSRect {
+      let room = max(0, window.height - 2 * windowMargin)
+      let height = min(height(tabCount: tabCount), room)
+      var y = row.midY - height / 2
+      y = min(max(y, window.minY + windowMargin), window.maxY - windowMargin - height)
+      y = min(max(y, screen.minY), screen.maxY - height)
+      var x = sidebarTrailing + gap
+      x = min(max(x, screen.minX), screen.maxX - width)
+      return NSRect(x: x, y: y, width: width, height: height)
+    }
+  }
+
   /// A split's row.
   enum Split {
     /// The gap between the chips.

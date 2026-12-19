@@ -580,6 +580,8 @@ enum PinsLogic {
       localized: "Separate Tabs", bundle: #bundle,
       comment: "Menu item of a split view, in the sidebar and the menu bar. Ends the split, keeping its tabs."),
     command: .separateTabs)
+  /// Copy Link's title, which a folder's popover's rows reuse.
+  static var copyLinkTitle: String { copyLink.title }
   private static let copyLink = MenuItem(
     title: String(
       localized: "Copy Link", bundle: #bundle, comment: "Menu item of a tab in the sidebar. Copies its page's address."),

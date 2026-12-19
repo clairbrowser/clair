@@ -18,6 +18,37 @@ extension BrowserWindowController {
       model.renaming = nil
     }
     beginNamingNewFolder()
+    focusPendingSplitPage()
+  }
+
+  // MARK: A split's page from a folder's popover (add-folder-hover-list)
+
+  func openSplitPage(_ pinID: PinID) {
+    pendingSplitPage = pinID
+    openPin(pinID)
+    focusPendingSplitPage()
+  }
+
+  /// The split of the page chosen is open: that page takes the keyboard.
+  private func focusPendingSplitPage() {
+    guard let pinID = pendingSplitPage, let pin = model.spaces.pin(pinID), pin.tabID != ClairTabIDNone,
+      model.tab(ofPin: pin)?.splitPartnerID != ClairTabIDNone
+    else { return }
+    pendingSplitPage = nil
+    if model.activeTabID != pin.tabID { activate(tab: pin.tabID) }
+  }
+
+  /// Another tab than the split's came to the front: the page chosen no
+  /// longer waits for it.
+  func forgetPendingSplitPage(unlessShowing tabID: TabID) {
+    guard let pinID = pendingSplitPage else { return }
+    guard let splitID = model.spaces.pin(pinID)?.pinnedSplitID else {
+      pendingSplitPage = nil
+      return
+    }
+    // A tab not listed yet may be the split's, just opened.
+    guard let tab = model.allTabs.first(where: { $0.tabID == tabID }) else { return }
+    if tab.pinID.flatMap({ model.spaces.pin($0)?.pinnedSplitID }) != splitID { pendingSplitPage = nil }
   }
 
   /// add-tab-folders D6: a folder New Folder added gets its name field once
@@ -143,6 +174,14 @@ extension BrowserWindowController {
 
   func removePin(_ pinID: PinID) {
     model.spaces.removePin(pinID)
+  }
+
+  func folderRowHoverChanged(_ folderID: FolderID, isHovered: Bool, row: NSView) {
+    folderPopover.rowHoverChanged(folderID, isHovered: isHovered, row: row)
+  }
+
+  func folderRowClicked(_ folderID: FolderID) {
+    folderPopover.rowClicked(folderID)
   }
 
   func closeKeepingPin(_ pinID: PinID) {

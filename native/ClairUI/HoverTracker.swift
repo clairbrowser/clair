@@ -52,17 +52,28 @@ final class HoverTracker: NSObject {
     // button is down: a drag passes over views without hovering over them.
     let isOver = NSEvent.pressedMouseButtons == 0 ? isPointerOver : isHovered && canBeHovered
     let rect = trackedRect
-    if area?.rect != rect || isOver != isHovered { track(rect, in: view, isOver: isOver) }
+    let activeAlways = isActiveAlways
+    if area?.rect != rect || isOver != isHovered || area?.options.contains(.activeAlways) != activeAlways {
+      track(rect, in: view, isOver: isOver, activeAlways: activeAlways)
+    }
     isHovered = isOver
+  }
+
+  /// Whether the area hears the pointer in a window that isn't key: one
+  /// that `staysWithoutKey`, and any while a child that stands for its
+  /// window has the keyboard, as an area active only in the key window
+  /// would hear nothing then.
+  private var isActiveAlways: Bool {
+    staysWithoutKey || view?.window.map { !$0.isKeyWindow && $0.isKeyForHover } ?? false
   }
 
   /// Makes the tracking area anew, knowing whether the pointer is in it, so
   /// that AppKit reports the next change. An area keeps no strong hold on its
   /// owner.
-  private func track(_ rect: NSRect, in view: NSView, isOver: Bool) {
+  private func track(_ rect: NSRect, in view: NSView, isOver: Bool, activeAlways: Bool) {
     if let area { view.removeTrackingArea(area) }
     var options: NSTrackingArea.Options = [.mouseEnteredAndExited]
-    options.insert(staysWithoutKey ? .activeAlways : .activeInKeyWindow)
+    options.insert(activeAlways ? .activeAlways : .activeInKeyWindow)
     if isOver { options.insert(.assumeInside) }
     let area = NSTrackingArea(rect: rect, options: options, owner: self)
     view.addTrackingArea(area)
@@ -80,13 +91,17 @@ final class HoverTracker: NSObject {
   }
 
   /// Whether the view shows, in its key window unless it `staysWithoutKey`.
+  /// A window whose key child stands for it counts as key
+  /// (add-folder-hover-list D1).
   private var canBeHovered: Bool {
     guard let view, let window = view.window else { return false }
-    return (window.isKeyWindow || staysWithoutKey) && !view.isHiddenOrHasHiddenAncestor
+    return (window.isKeyForHover || staysWithoutKey || pointerIsOverForTests != nil)
+      && !view.isHiddenOrHasHiddenAncestor
   }
 
   /// Whether a test's pointer rests over the view, in place of the real
-  /// pointer, which a test can't place.
+  /// pointer, which a test can't place. The view hovers in a window that
+  /// isn't key then, as a test's window can't be made key everywhere.
   var pointerIsOverForTests: (() -> Bool)?
 
   /// Whether the pointer is over the part of the view that shows.
@@ -96,12 +111,15 @@ final class HoverTracker: NSObject {
       trackedRect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil))
     else { return false }
     // Another window may be in front of one that isn't key.
-    return window.isKeyWindow
+    return window.isKeyForHover
       || NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
   }
 
+  /// The view's window, or a child of it, became key or stopped being.
   @objc private func keyChanged(_ notification: Notification) {
-    guard let window = notification.object as? NSWindow, window === view?.window else { return }
+    guard let window = notification.object as? NSWindow, let viewWindow = view?.window,
+      window === viewWindow || window.parent === viewWindow
+    else { return }
     update()
   }
 
@@ -111,5 +129,18 @@ final class HoverTracker: NSObject {
 
   @objc(mouseExited:) func mouseExited(with event: NSEvent) {
     isHovered = false
+  }
+}
+
+/// A child window that stands for its parent while it has the keyboard: the
+/// parent is drawn as key, and its views hover (add-folder-hover-list D1).
+@MainActor
+protocol StandsForParentWhileKey: NSWindow {}
+
+extension NSWindow {
+  /// Whether the window is key, or a child that stands for it is.
+  @MainActor
+  var isKeyForHover: Bool {
+    isKeyWindow || (childWindows ?? []).contains { $0 is any StandsForParentWhileKey && $0.isKeyWindow }
   }
 }

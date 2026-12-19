@@ -105,6 +105,17 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// Add Split View and New Tab open the command bar on the new pane once
   /// it's active.
   var opensCommandBarOnNewPane = false
+  /// When a closed folder's popover shows and goes (add-folder-hover-list
+  /// D2), and its panel (D1).
+  let folderPopover: FolderPopoverController
+  /// A page of a split that wasn't open, chosen in a folder's popover, which
+  /// takes the keyboard once the split is open.
+  var pendingSplitPage: PinID?
+  private(set) lazy var folderPopoverPresenter: FolderPopoverPresenter = {
+    let presenter = FolderPopoverPresenter(model: model, controller: folderPopover, actions: self)
+    presenter.onKeyChange = { [weak self] in self?.windowKeyChanged() }
+    return presenter
+  }()
   private var statusTimer: Task<Void, Never>?
   /// Shows and hides the overlays as the model changes (D9).
   private var overlaysEffect: ModelEffect?
@@ -142,6 +153,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
       showsToolbar: toolbarPreference.isOn)
     self.model = model
+    folderPopover = FolderPopoverController(model: model)
     sidebar = SidebarViewController(model: model)
     toolbar = PageHeaderView(model: model, slot: .pane(0))
     secondToolbar = PageHeaderView(model: model, slot: .pane(1))
@@ -162,6 +174,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       }
     }
     sidebar.start(actions: self)
+    folderPopover.presenter = folderPopoverPresenter
+    folderPopover.isBlocked = { [weak self] in
+      guard let self else { return true }
+      // A press, as a drag over the row; a menu; another window, a dialog's
+      // sheet or the tab switcher (D6).
+      return NSEvent.pressedMouseButtons != 0 || self.folderPopoverPresenter.isMenuOpen
+        || !self.browserWindow.isKeyForHover || self.browserWindow.attachedSheet != nil
+        || self.dialogs.showing != nil || self.tabSwitcher.state.isOpen
+    }
     for header in [toolbar, secondToolbar, peekToolbar] { header.actions = self }
     pageArea.card.toolbar = toolbar
     pageArea.secondCard.toolbar = secondToolbar
@@ -248,15 +269,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
       observers.append(
         center.addObserver(forName: name, object: browserWindow, queue: .main) { [weak self] _ in
-          MainActor.assumeIsolated {
-            guard let self else { return }
-            self.model.isWindowKey = self.browserWindow.isKeyWindow
-            // Another window or app: the switcher closes without switching.
-            if !self.browserWindow.isKeyWindow {
-              self.tabSwitcher.cancel()
-            }
-            self.offerCommandBarIfNew()
-          }
+          MainActor.assumeIsolated { self?.windowKeyChanged() }
         })
     }
     observers.append(
@@ -274,6 +287,26 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
           }
         })
     }
+  }
+
+  /// The window, or a folder's popover that stands for it, took the keyboard
+  /// or lost it (add-folder-hover-list D1, D6): the window is drawn as key
+  /// while either has it, and the popover goes once neither has.
+  private func windowKeyChanged() {
+    let isKey = browserWindow.isKeyForHover
+    model.isWindowKey = isKey
+    if !browserWindow.isKeyWindow {
+      // Another window or app: the switcher closes without switching.
+      tabSwitcher.cancel()
+    }
+    if !isKey {
+      // The keyboard may be passing between the two.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, !self.browserWindow.isKeyForHover else { return }
+        self.folderPopover.dismiss()
+      }
+    }
+    offerCommandBarIfNew()
   }
 
   /// Shows and hides the overlays, a turn after the model changes, and gives
@@ -684,6 +717,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       model.commandBar?.cancel()
     }
     model.setActiveTab(tabID)
+    forgetPendingSplitPage(unlessShowing: tabID)
     noteShownTab()
     if switched {
       model.reloadStop.tabSwitched(isLoading: model.activeTab?.isLoading == true)
