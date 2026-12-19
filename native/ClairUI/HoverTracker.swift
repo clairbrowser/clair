@@ -115,12 +115,16 @@ final class HoverTracker: NSObject {
       || NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
   }
 
-  /// The view's window, or a child of it, became key or stopped being.
+  /// The view's window, or a child of it, became key or stopped being. A turn
+  /// later: as the keyboard passes between the window and its child, one
+  /// resigns before the other becomes key, and the view would stop hovering
+  /// between the two, which ends the Esc of a folder's popover
+  /// (add-folder-hover-list D6).
   @objc private func keyChanged(_ notification: Notification) {
     guard let window = notification.object as? NSWindow, let viewWindow = view?.window,
       window === viewWindow || window.parent === viewWindow
     else { return }
-    update()
+    DispatchQueue.main.async { [weak self] in self?.update() }
   }
 
   @objc(mouseEntered:) func mouseEntered(with event: NSEvent) {

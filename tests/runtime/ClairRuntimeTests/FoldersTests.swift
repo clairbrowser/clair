@@ -1146,6 +1146,11 @@ final class NestedFoldersTests: NativeWindowTestCase {
     try await showPopover("Docs showed no popover over Home")
     browser.ui.typeKey(.escape, modifierFlags: [])
     _ = await Harness.wait(for: 10) { !field.exists }
+    // The pointer is still on the row: no popover until it leaves. (It came
+    // back as the keyboard passed from the panel to the window, which ended
+    // the row's hover for a moment.)
+    try await Task.sleep(for: .seconds(1.5))
+    XCTAssertFalse(field.exists, "The popover came back after Esc with the pointer on the row")
     browser.ui.typeText("hi")
     let typed = await Harness.wait(for: 10) {
       try await home.evaluate("document.getElementById('note').value") as? String == "hi"

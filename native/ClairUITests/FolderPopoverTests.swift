@@ -353,6 +353,17 @@ struct FolderPopoverControllerTests {
     #expect(presenter.events == ["show \(docs)", "hide", "show \(trip)"])
   }
 
+  /// A row crossed on the way, whose events came late and ended after the
+  /// row the pointer rests on began, didn't end the rest on it (a bug the
+  /// probe found).
+  @Test func aRowCrossedOnTheWayLeavesTheRestOnTheRow() {
+    controller.rowHoverChanged(docs, isHovered: true, row: row)
+    controller.rowHoverChanged(trip, isHovered: true, row: otherRow)
+    controller.rowHoverChanged(trip, isHovered: false, row: otherRow)
+    clock.advance(by: .milliseconds(500))
+    #expect(presenter.events == ["show \(docs)"])
+  }
+
   /// "Opening the folder".
   @Test func openingTheFolderClosesIt() {
     rest(on: docs)

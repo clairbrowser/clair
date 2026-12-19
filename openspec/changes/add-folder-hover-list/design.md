@@ -89,7 +89,7 @@ The height is worked out as the popover shows and kept while the user searches. 
 | A rename | `FolderCell.Content.rename != nil` |
 | The command bar, a dialog or the tab switcher showing | the window's model (*as built:* the command bar from the model; a dialog, a sheet and the tab switcher from the window controller, when the rest ends; once shown, a dialog or a sheet takes the keyboard, which closes it) |
 
-A mouse down on the row cancels the rest. The click that closes a folder then starts a new one, as in Arc; after Esc, only the pointer leaving the row does.
+A mouse down on the row cancels the rest. The click that closes a folder then starts a new one, as in Arc; after Esc, only the pointer leaving the row does. *Found in the probe:* as the keyboard passes from the panel back to the window, the panel resigns before the window becomes key, and the row stopped hovering between the two, which counted as the pointer leaving it and brought the popover back. `HoverTracker` follows a change of key a turn later.
 
 ### D7. A revealed sidebar counts it as a popover
 

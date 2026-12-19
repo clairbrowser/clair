@@ -75,6 +75,9 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   var onTabCountChange: ((Int) -> Void)?
 
   private let surface = NSVisualEffectView()
+  /// The magnifying glass before the field, and the line under it.
+  private let glyph = NSImageView.symbol("magnifyingglass", size: Metrics.FolderPopover.glyphSize, weight: .medium)
+  private let divider = NSBox()
   let field = OverlayTextField()
   private let list = NSView()
   let scrollView = NSScrollView()
@@ -111,16 +114,24 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     field.font = Metrics.FolderPopover.fieldFont
     field.delegate = self
     field.setAccessibilityIdentifier("clair.folderPopoverField")
+    addSubview(constrained: glyph)
     addSubview(constrained: field)
+    divider.boxType = .separator
+    addSubview(constrained: divider)
     makeList()
     addSubview(constrained: list)
     let inset = Metrics.FolderPopover.fieldInset
+    let fieldMiddle = Metrics.FolderPopover.fieldHeight / 2
     NSLayoutConstraint.activate([
       surface.leadingAnchor.constraint(equalTo: leadingAnchor), surface.trailingAnchor.constraint(equalTo: trailingAnchor),
       surface.topAnchor.constraint(equalTo: topAnchor), surface.bottomAnchor.constraint(equalTo: bottomAnchor),
-      field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+      glyph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+      glyph.centerYAnchor.constraint(equalTo: topAnchor, constant: fieldMiddle),
+      field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.FolderPopover.fieldLeading),
       field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-      field.centerYAnchor.constraint(equalTo: topAnchor, constant: Metrics.FolderPopover.fieldHeight / 2),
+      field.centerYAnchor.constraint(equalTo: topAnchor, constant: fieldMiddle),
+      divider.leadingAnchor.constraint(equalTo: leadingAnchor), divider.trailingAnchor.constraint(equalTo: trailingAnchor),
+      divider.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.FolderPopover.fieldHeight),
       list.leadingAnchor.constraint(equalTo: leadingAnchor), list.trailingAnchor.constraint(equalTo: trailingAnchor),
       list.topAnchor.constraint(
         equalTo: topAnchor, constant: Metrics.FolderPopover.fieldHeight + Metrics.FolderPopover.listGap),

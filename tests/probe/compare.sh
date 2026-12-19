@@ -589,6 +589,12 @@ shoot() {
     popover-*) rect="$(popover_rect)" ;;
     bar-*) rect="$(bar_rect)" ;;
   esac
+  # A surface the change adds, such as a new panel, isn't in the base: the
+  # report says so (compare).
+  if [[ -z "$rect" && "$side" == base ]]; then
+    touch "$dir/$state.absent"
+    return 0
+  fi
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
   # The tree is read as the second capture waits, not after it: what shows
@@ -1002,9 +1008,25 @@ hover_clear() {
 # the line, then closes the popover and opens the folder again.
 folder_popover() {
   find_spot clair.folderRow
-  probe "click $x $y" "sleep 1" "hover $away_x $away_y" "sleep 0.8" "hover $x $y" "sleep 1.2" >/dev/null
-  "$@"
-  probe "key escape" "sleep 0.5" "click $x $y" "sleep 1" >/dev/null
+  probe "click $x $y" "sleep 1" "hover $away_x $away_y" "sleep 0.8" >/dev/null
+  # The real pointer onto the row: the probe's hover jumps there, and the row
+  # doesn't always hear it. Then up to 3 s for the popover.
+  local k points=() shown=""
+  for k in 0 1 2 3 4 5 6 7 8 9 10; do
+    points+=("$((wx + away_x + (x - away_x) * k / 10))" "$((wy + away_y + (y - away_y) * k / 10))")
+  done
+  "$bin/mouse" path 16 "${points[@]}" >/dev/null
+  for k in 1 2 3 4 5 6; do
+    sleep 0.5
+    shown="$(own_window_rect)"
+    [[ -z "$shown" ]] || break
+  done
+  # Without the popover (a base from before it), nothing types into the
+  # sidebar: shoot marks the state absent.
+  if [[ -n "$shown" ]]; then "$@"; else shoot; fi
+  # Esc with the pointer away: with it on the row, no popover shows until the
+  # pointer has left the row.
+  probe "hover $away_x $away_y" "sleep 0.5" "key escape" "sleep 0.5" "click $x $y" "sleep 1" >/dev/null
   away
 }
 folder_closed_hover() {
@@ -1542,6 +1564,11 @@ moved=0 differences=0 compared=0
 compare() {
   local name="$1" a b pair result="" best="" found=""
   compared=$((compared + 1))
+  if [[ -f "$out/base/$name.absent" ]]; then
+    moved=$((moved + 1))
+    echo "$name: new: the base has nothing to capture; look through $out/head/$name.1.png"
+    return 0
+  fi
   for pair in "1 1" "2 2" "1 2" "2 1"; do
     read -r a b <<<"$pair"
     [[ -f "$out/base/$name.$a.png" && -f "$out/head/$name.$b.png" ]] || continue

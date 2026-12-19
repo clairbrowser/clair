@@ -69,6 +69,8 @@ final class FolderPopoverController {
   private var isPointerInPopover = false
   /// The folder's row under the pointer.
   private var hovered: (folderID: FolderID, row: NSView)?
+  /// Every row that reports the pointer over it, the latest last.
+  private var hoveredRows: [(folderID: FolderID, row: NSView)] = []
   /// The folder whose row the pointer rests on, and the wait for it.
   private(set) var restingOn: FolderID?
   private var rest: FolderPopoverTimer?
@@ -94,25 +96,35 @@ final class FolderPopoverController {
   /// renamed reports itself not hovered.
   func rowHoverChanged(_ folderID: FolderID, isHovered: Bool, row: NSView) {
     if isHovered {
-      hovered = (folderID, row)
-      if shown == folderID {
-        cancelGrace()
-        return
-      }
-      // While text is typed, other rows do nothing.
-      guard !isHeld, dismissed != folderID else { return }
-      startRest(on: folderID)
+      hoveredRows.removeAll { $0.folderID == folderID }
+      hoveredRows.append((folderID, row))
+      entered(folderID, row: row)
     } else {
+      hoveredRows.removeAll { $0.folderID == folderID }
+      if dismissed == folderID { dismissed = nil }
       guard hovered?.folderID == folderID else { return }
       hovered = nil
-      if dismissed == folderID { dismissed = nil }
       if restingOn == folderID { cancelRest() }
       if shown == folderID { pointerLeft() }
+      // Another row still reports the pointer: events that came late, such
+      // as a row crossed on the way, can end after the row it rests on began.
+      if let (other, row) = hoveredRows.last { entered(other, row: row) }
     }
   }
 
+  private func entered(_ folderID: FolderID, row: NSView) {
+    hovered = (folderID, row)
+    if shown == folderID {
+      cancelGrace()
+      return
+    }
+    // While text is typed, other rows do nothing.
+    guard !isHeld, dismissed != folderID else { return }
+    startRest(on: folderID)
+  }
+
   /// A click on the row of `folderID`, which has opened or closed it: one
-  /// that closed it under the pointer starts a new rest, as in Arc.
+  /// that closed it under the pointer starts a new rest.
   func rowClicked(_ folderID: FolderID) {
     cancelRest()
     if shown != nil { hide() }

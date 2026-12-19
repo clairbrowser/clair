@@ -82,7 +82,7 @@ enum Metrics {
     static let indent: CGFloat = 16
   }
 
-  /// A closed folder's popover (add-folder-hover-list D2, D5): Arc's width,
+  /// A closed folder's popover (add-folder-hover-list D2, D5): its width,
   /// gap and field, with the sidebar's rows, six at most before it scrolls.
   enum FolderPopover {
     static let width: CGFloat = 239
@@ -96,12 +96,15 @@ enum Metrics {
     /// The least room between the popover and the window's top or bottom.
     static let windowMargin: CGFloat = 8
     static let cornerRadius: CGFloat = 10
-    /// The field's text, and the room before it.
+    /// The field's text; the room before the magnifying glass, its size and
+    /// the field's place after it.
     static let fieldFont = NSFont.systemFont(ofSize: 14)
     static let fieldInset: CGFloat = 14
+    static let glyphSize: CGFloat = 13
+    static let fieldLeading: CGFloat = 36
     static let rowInset: CGFloat = 5
     /// How long the pointer rests on the row before it shows, how long it
-    /// stays once the pointer has left, and its fade, as Arc's.
+    /// stays once the pointer has left, and its fade.
     static let delay: Duration = .milliseconds(500)
     static let grace: Duration = .milliseconds(150)
     static let fade: TimeInterval = 0.05
