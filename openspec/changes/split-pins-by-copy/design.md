@@ -25,7 +25,8 @@ For a pin dragged or chosen in the sidebar while its page is closed, ClairUI ope
 
 **Non-Goals:**
 
-- Pinned and favorited splits, whose two pins hold their two pages, don't change.
+- Pinned and favorited splits keep their two pins and pages; only their row's menu and middle-click change.
+- Arc's other menu items (Share Split View…, Add Tab…, Convert to Vertical Split View, Change Icon…, Archive) aren't taken.
 - No link between a copy and the pin it came from: the copy is a plain Today tab from the moment it opens.
 - No change to the pin store's format.
 
@@ -75,12 +76,31 @@ ClairUI: `SplitRows.today`'s pin menus and `SplitChipPage.pin` for a Today split
 
 ### D6: Tests
 
-`FakeBrowser` mirrors D1, D3's restore rule and D4. Unit tests: a split from a pin's tab holds a copy and leaves the pin's tab alone and unsplit; a closed pin stays closed; the split's row place (D2); the pin isn't highlighted and selecting it shows its page alone. Runtime tests (`SplitViewTests`): Option+click in a pinned tab, a favorite dragged onto the page, Split with Tab on a pinned tab, a favorite's Peek opened in a split, Open Link in Split View from a favorite; `RestoreTests`: a saved Today split with a favorite's page comes back separated.
+`FakeBrowser` mirrors D1, D3's restore rule, D4 and D9. Unit tests: a split from a pin's tab holds a copy and leaves the pin's tab alone and unsplit; a closed pin stays closed; the split's row place (D2); the pin isn't highlighted and selecting it shows its page alone. Runtime tests (`SplitViewTests`): Option+click in a pinned tab, a favorite dragged onto the page, Split with Tab on a pinned tab, a favorite's Peek opened in a split, Open Link in Split View from a favorite; `RestoreTests`: a saved Today split with a favorite's page comes back separated. For D7 to D9, unit tests of `PinsLogic.splitMenu` for each kind of split, of the row's button by selection, and of the middle-click; runtime tests of the menu's Close Split View, Duplicate and Rename…, and of a page's Copy Link.
+
+### D7: The row's buttons
+
+`SplitRows.today` gives `SplitCell.Content` the row button `.closeSplit` and no `onChipClose` while the split isn't selected, and the reverse while it is; `SplitCell` already shows whichever it's given. The row button narrows the trailing chip as a pinned split's does. `onMiddleClick`, which `NamedSplitCell` has, comes to `SplitCell` too and closes the split (`closeSplit(of:)`) for every kind of split row; the chips' own middle-click goes.
+
+### D8: One menu builder
+
+`PinsLogic.splitMenu(kind:isOpen:canPin:canMoveToSpace:pages:)` returns the groups the spec lists, for a Today, pinned or favorited split, with a `.page(index)` entry per page whose submenu is `[copyLink, duplicate, mute]`. `SplitMenus.items` turns it into `MenuBuilder` entries, calling the actions that exist: `pin(tab:)`, `pinToFavorites(tab:)`, the pin store's unpin and remove, `separateSplit(of:)` or `separatePinnedSplit`, `moveTab` or `movePin`, `beginRenaming` with the split's row, `closeSplit(of:)`, `closeTabs(below:)`, and for a page `copyLink`, `duplicate` and `setMuted`. `SplitCell.Content.menuItems` loses its chip index, and `SplitRows.today`, `SplitRows.pinned`, `NamedSplitCell` and `FavoritesView`'s split tile all use it. `todayMenu`, `pinnedMenu` and `favoriteMenu` lose `inSplit`.
+
+Alternative considered: keep the chip menus and add group items. The author wants Arc's single menu.
+
+### D9: Duplicating a split
+
+`ClairBrowser` gains `-duplicateSplitOfTab:` and, for a pinned or favorited split whose pages may be closed, `-duplicatePinnedSplit:`. The engine duplicates each open page as `duplicateTab:` does, opens a closed page's pinned URL, places the two as D2 says, and calls `ClairSplits::Make` with the source's ratio, focusing the pane that corresponds to the focused one. Done in the engine because the two copies and the split must appear as one row at once; from ClairUI, two `duplicate` calls and a `split` would show three states.
+
+### D10: The menu's Close
+
+Close Tab in a split chip's menu does nothing today, by the author's report. ClairUI passes the chip's tab straight to `-closeTab:`, so the cause isn't visible from there. Before the item is replaced, the fault is reproduced in the test copy and traced in the engine, so that Close Split View doesn't sit on the same fault; what it was goes in the pull request.
 
 ## Risks / Trade-offs
 
 - [A copy loads the page a second time, and a page with unsaved state shows that state only in the pin's page] → This is Duplicate's behaviour, which the user already knows from the pin's menu.
 - [Open Link in Split View briefly makes a split with the pin's tab before D3 replaces the pane] → The replacement is posted in the same turn of the run loop as `LeadWith` is today; the runtime test checks the settled state.
+- [The per-tab pin items go from a split's menu: one page of a split can no longer be pinned by itself from there] → Separate Tabs first, as in Arc.
 - [The engine key changes] → `engine.yml` builds the branch's engine before the pull request is queued.
 - [An existing Today split with a pin's page is separated at the first launch] → Its pages both stay open; only the pairing goes.
 

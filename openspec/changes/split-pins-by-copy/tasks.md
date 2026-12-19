@@ -7,7 +7,7 @@
 - [ ] 1.3 In `OnSplitTabChanged(kAdded)`, separate a restored split holding a lone pin's tab and replace the pane of one Chromium made (D3); verify with the runtime tests of 4.2 and 4.3
 - [ ] 1.4 Add `-[ClairBrowser openCopyOfPin:]` to `native/ClairHost.h` and `clair_browser_bridge.mm` (D4); verify the header's comment says what it returns for an open pin, a closed pin and an unknown pin
 - [ ] 1.5 Remove the engine's cases for a bound tab in a Today split (D5), and update `docs/native-window.md` where it describes them; verify `grep -rn "Today split" engine/overlay` finds no such case left
-- [ ] 1.6 Push the branch and build its engine (`gh workflow run engine.yml -f ref=<branch>`); verify the run publishes `chromium-engine-<key>` for `scripts/engine/engine-key.sh`'s key
+- [ ] 1.6 Once 5.1 and 5.2, the other engine work, are in, push the branch and build its engine (`gh workflow run engine.yml -f ref=<branch>`); verify the run publishes `chromium-engine-<key>` for `scripts/engine/engine-key.sh`'s key
 
 ## 2. ClairUI: splitting from a pin
 
@@ -27,6 +27,16 @@
 - [ ] 4.2 Add `SplitViewTests` runtime tests: Option+click in a pinned tab, a favorite dragged onto the page (open and closed), Split with Tab on a pinned tab, a favorite's Peek opened in a split, and Open Link in Split View from a favorite; update the tests that expect a pin's page in a Today split; verify with `tests/runtime/run.sh` for `-only-testing:ClairRuntimeTests/SplitViewTests`
 - [ ] 4.3 Add a `RestoreTests` case that launches with a saved Today split holding a favorite's page; verify it comes back as the Today tab alone with the favorite's page open
 - [ ] 4.4 Run `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh --states split-shown,drop-split-pin,pin-open,favorite-shown,menu-pin,menu-favorite,menu-split --modes light`; verify the pixel report shows only the intended differences, and put it in the pull request
+
+## 5. The split row's buttons and menu
+
+- [ ] 5.1 Reproduce the menu's Close doing nothing on a split in the test copy (`tests/probe/launch-clair.sh`), trace it and fix its cause (D10); verify with a runtime test that fails before the fix, and name the cause in the pull request
+- [ ] 5.2 Add `-duplicateSplitOfTab:` and `-duplicatePinnedSplit:` to `native/ClairHost.h`, the bridge and `ClairSplits` (D9), before the engine build of 1.6; verify with the runtime test of 5.6
+- [ ] 5.3 Give a Today split's row its button by selection and every split row its middle-click (D7); verify with `SplitRowListTests` cases for a selected and an unselected Today split, a layout test of the row with the button at the 164 pt sidebar, and `tests/probe/compare.sh --states split-shown,split-hover,hover-split,hover-splitClose,pinSplit-shown,pinSplit-hover,hover-pinSplit`
+- [ ] 5.4 Add `PinsLogic.splitMenu` and `SplitMenus.items`, use them for Today, pinned, named and favorited splits, and remove `inSplit` from the tab menus (D8); verify with `PinsLogicTests` cases for each kind of split, open and closed, with one Space and two, and in an incognito window
+- [ ] 5.5 Add the new strings to `Localizable.xcstrings` with translators' comments, and mirror D9 in `FakeBrowser`; verify `scripts/check-localization.sh` passes and a `FakeSplitTests` case duplicates a Today split and a closed pinned split
+- [ ] 5.6 Add `SplitViewTests` runtime tests: Close Split View and a middle-click on a Today and a pinned split, Duplicate on both, Rename… from either chip, a page's Copy Link and Mute, and the favorited split's tile menu; verify with `tests/runtime/run.sh` for `-only-testing:ClairRuntimeTests/SplitViewTests`
+- [ ] 5.7 Capture the four hover states with the probe (selected and unselected, Today and pinned) and compare them with the author's Arc captures; verify the buttons match and put the captures' report in the pull request
 
 ## Workflow follow-up
 

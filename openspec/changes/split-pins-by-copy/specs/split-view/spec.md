@@ -107,6 +107,51 @@ A Today tab dropped on the middle of another Today tab's or a pinned tab's row, 
 - **WHEN** the user drops "Docs" on the top edge of the row of "News"
 - **THEN** "Docs" is listed just above "News", and no split is made
 
+### Requirement: Closing a page from its row
+Hovering a Today split's row while the split is selected SHALL show a close button at the trailing end of each chip, with the tooltip "Close tab", and ⌘W on the focused pane's chip, as in Arc. Each SHALL close its chip's tab only, as the pane's × does (see "Closing a pane"). Hovering one that isn't selected SHALL show one × at the row's trailing end instead, "Close Split View", which closes both its tabs, and its chips SHALL keep their divider and show no × of their own.
+
+#### Scenario: Closing one chip
+- **WHEN** a Today split shows "News" and "Docs" and the user hovers its row and clicks the "Docs" chip's ×
+- **THEN** "Docs" closes, and "News" shows alone, in the split's place in the list
+
+#### Scenario: Hovering the row
+- **WHEN** the window shows the split and the user hovers either chip of its row
+- **THEN** both the "News" chip and the "Docs" chip show a ×, and the row's end shows none
+
+#### Scenario: Hovering a split that isn't selected
+- **WHEN** the window shows another tab and the user hovers the split's row
+- **THEN** the row shows one × at its trailing end and none on its chips, and clicking it closes "News" and "Docs"
+
+### Requirement: The split row's menu
+Right-clicking a split's row SHALL open one menu for the whole split, as in Arc, the same wherever the row is clicked. A Today split's SHALL offer, with a divider between each group: Duplicate and a submenu per page; Pin Tab and Pin to Favorites; Separate Tabs and Move to Space ›; Rename…, which names the split ("Naming a split"); Close Split View and Close Tabs Below. Each item SHALL act on the whole split. Groups a tab's menu leaves out (`sidebar`, "Today tab menu") SHALL be left out here too.
+
+#### Scenario: A Today split's menu
+- **WHEN** there are two Spaces and the user right-clicks the "Docs" chip of a Today split of "News" and "Docs"
+- **THEN** the menu offers Duplicate, "News" ›, "Docs" ›, a divider, Pin Tab, Pin to Favorites, a divider, Separate Tabs, Move to Space, a divider, Rename…, a divider, Close Split View and Close Tabs Below
+
+#### Scenario: Copy Link
+- **WHEN** the user chooses "Docs" › Copy Link from that menu
+- **THEN** the URL of "Docs" is copied
+
+#### Scenario: Rename…
+- **WHEN** the user chooses Rename… from that menu
+- **THEN** the split's row turns into a field naming the split, and "Docs" keeps its title
+
+#### Scenario: The same menu on either chip
+- **WHEN** the user right-clicks the "News" chip instead
+- **THEN** the menu is the same
+
+### Requirement: The named split's row
+A named split SHALL show, in Today and in the pinned section, as one row in place of its chips: a badge with the number of its tabs where a tab's favicon is, and its name, as in Arc. Its tooltip SHALL show the name alone. Hovering a named Today split SHALL show one ×, "Close Split View", which closes both its tabs, selected or not; a pinned one SHALL show the − or × of "The pinned split row". Its menu SHALL be the split's ("The split row's menu").
+
+#### Scenario: A named split
+- **WHEN** a Space's Today tabs are "Mail" and a split of "News" and "Docs" named "Reading"
+- **THEN** the sidebar lists "Mail" and one row with a badge reading "2" and "Reading"
+
+#### Scenario: Closing it
+- **WHEN** the user hovers that row and clicks its ×
+- **THEN** "News" and "Docs" both close
+
 ## ADDED Requirements
 
 ### Requirement: Ways of splitting a pinned tab or favorite
@@ -130,3 +175,51 @@ After a split is made with a copy of its page, the pinned tab's row or favorite'
 #### Scenario: Closing the split
 - **WHEN** the user closes both tabs of a split made with a copy of the favorite "Mail"
 - **THEN** "Mail"'s page stays open with its tile
+
+### Requirement: The menu of a pinned or favorited split
+A pinned split's row SHALL have the split's menu ("The split row's menu") with Unpin Tab in place of Pin Tab, no Close Tabs Below, and Close Split View only while one of its pages is open. A favorited split's tile SHALL have it with Remove Favorite as its only pin item, and no Move to Space. Unpin Tab, Pin to Favorites, Remove Favorite, Separate Tabs and Move to Space SHALL act as "Pinning a split" and "Separating a pinned or favorited split" say.
+
+#### Scenario: A pinned split whose pages are closed
+- **WHEN** there is one Space and the user right-clicks a pinned split whose pages aren't open
+- **THEN** the menu offers Duplicate, a submenu per page, a divider, Unpin Tab, Pin to Favorites, a divider, Separate Tabs, a divider and Rename…
+
+#### Scenario: A favorited split
+- **WHEN** the user right-clicks either segment of a favorited split's tile while the window shows it
+- **THEN** the menu offers Duplicate, a submenu per page, a divider, Remove Favorite, a divider, Separate Tabs, a divider, Rename…, a divider and Close Split View
+
+### Requirement: A page's submenu in the split's menu
+The split's menu SHALL hold one submenu per page, in pane order, titled with the page's title or custom name, as its chip shows it. Each SHALL offer Copy Link, Duplicate, and Mute or Unmute, acting on that page as the same items of its tab's menu do. For a page of a pinned or favorited split that isn't open, Copy Link SHALL copy its pinned URL, and Mute SHALL be disabled.
+
+#### Scenario: Muting one page
+- **WHEN** the user chooses "Docs" › Mute in the menu of a split of "News" and "Docs"
+- **THEN** "Docs" is muted, and "News" isn't
+
+#### Scenario: Duplicating one page
+- **WHEN** the user chooses "Docs" › Duplicate
+- **THEN** a copy of "Docs" opens as a Today tab of its own, and the split keeps its two pages
+
+### Requirement: Duplicating a split
+Duplicate in the split's menu SHALL open a copy of each page as a new Today split, in the same pane order and with the same ratio, without the split's name, and show it. It SHALL be the row directly below a Today split, and the first row of Today for a pinned or favorited split, which SHALL stay as it was.
+
+#### Scenario: A Today split
+- **WHEN** the user chooses Duplicate on a Today split of "News" and "Docs" at a 2:1 ratio
+- **THEN** a second split of "News" and "Docs" at a 2:1 ratio is the row below it, and the window shows it
+
+#### Scenario: A pinned split
+- **WHEN** the user chooses Duplicate on a pinned split of "Mail" and "Calendar"
+- **THEN** a Today split of copies of "Mail" and "Calendar" is the first row of Today, and the pinned split stays pinned
+
+### Requirement: Closing a split from its menu or with a middle-click
+Close Split View in the split's menu, and a middle-click anywhere on a split's row, selected or not, SHALL close both its tabs, each with its leave-page confirmation. A pinned or favorited split SHALL keep its place and both its pins, as its − does. Close Tabs Below SHALL close the Today tabs below the split's row.
+
+#### Scenario: Close Split View
+- **WHEN** the user chooses Close Split View on a Today split of "News" and "Docs"
+- **THEN** "News" and "Docs" both close, and the row goes
+
+#### Scenario: A middle-click on a chip
+- **WHEN** the window shows a Today split of "News" and "Docs" and the user middle-clicks its "Docs" chip
+- **THEN** "News" and "Docs" both close
+
+#### Scenario: A pinned split
+- **WHEN** the user chooses Close Split View on a pinned split whose pages are open
+- **THEN** both pages close, and its row stays in the pinned section

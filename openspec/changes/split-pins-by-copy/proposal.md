@@ -11,7 +11,11 @@ A split made from a pinned tab or favorite today takes the pin's own page as a p
 - The pinned tab or favorite keeps its page, in its place, not selected. Selecting it shows its page alone. Closing or separating the split leaves it untouched.
 - A Today split that an earlier version made with a pin's page comes apart at the next launch: the Today tab alone in the split's place, and the page with its pin.
 - Rules that only served a pin's page in a Today split go: Split with Tab disabled on such a pin, its pane closing as Close and Keep Pinned, its chip's pin menu, and the highlight rule added earlier in this pull request.
-- Pinned and favorited splits (a split pinned as one item) are unchanged.
+- Pinned and favorited splits (a split pinned as one item) keep their two pages as their own.
+- The split row's hover buttons follow Arc: a Today split that isn't selected shows one × that closes both tabs, in place of a × on each chip, which only the selected one keeps. A middle-click on a split's row closes the whole split.
+- **BREAKING** A split's row and a favorited split's tile have one menu for the whole split, in place of a tab menu per chip: Duplicate and a submenu per page (Copy Link, Duplicate, Mute); the pin items; Separate Tabs and Move to Space; Rename…, which names the split; Close Split View and Close Tabs Below.
+- Duplicate on a split is new: it opens copies of both pages as a new Today split.
+- The menu's Close, which does nothing on a split today, is fixed with it.
 
 ## Capabilities
 
@@ -21,14 +25,14 @@ None.
 
 ### Modified Capabilities
 
-- `split-view`: a split with a pinned tab or favorite holds a copy of its page; Option+click, Split with Tab, drops, Peek's Open in Split View, closing a pane and relaunch follow.
+- `split-view`: a split with a pinned tab or favorite holds a copy of its page; Option+click, Split with Tab, drops, Peek's Open in Split View, closing a pane and relaunch follow. The split row's hover buttons, middle-click and menu change, and a split can be duplicated.
 - `favorites`: only a favorited split's pages load another site's URL in their pane.
 - `pinned-tabs`: Split with Tab on a pinned tab splits a copy of its page.
 
 ## Impact
 
 - **Engine** (`engine/overlay/chrome/browser/clair/window/clair_splits.*`, `clair_browser_window.*`, `clair_browser_bridge.mm`, `clair_peeks.*`, `clair_space_tabs.mm`): the split entry points take a copy in place of a pin's page, and the code for a pin's page in a Today split goes. The engine key changes, so `engine.yml` builds a new engine.
-- **`native/ClairHost.h`**: one new `ClairBrowser` method that opens the copy of a pin's page, for a pin dragged or chosen from the sidebar, open or closed.
-- **`ClairUI`**: `BrowserWindowController+Split.swift` no longer opens a closed pin before splitting; the split rows, menus and drop rules drop their cases for a pin in a Today split; `highlightedPinTab` goes.
+- **`native/ClairHost.h`**: two new `ClairBrowser` methods: one opens the copy of a pin's page, for a pin dragged or chosen from the sidebar, open or closed; one duplicates a split.
+- **`ClairUI`**: `BrowserWindowController+Split.swift` no longer opens a closed pin before splitting; the split rows, menus and drop rules drop their cases for a pin in a Today split; `highlightedPinTab` goes. `SplitCell`, `NamedSplitCell`, `SplitRows`, `FavoritesView` and `PinsLogic` get the row buttons and the split's menu, with new strings in `Localizable.xcstrings`.
 - **Tests**: `ClairUITests` fakes and split, pin and favorite suites; `tests/runtime` `SplitViewTests` and `RestoreTests`.
 - **Users**: an existing Today split holding a pin's page is separated once, at the first launch.
