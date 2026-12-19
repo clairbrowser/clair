@@ -1143,6 +1143,11 @@ final class NestedFoldersTests: NativeWindowTestCase {
     try await selectHome(in: browser)
     let home = try await browser.session(endingWith: "?home")
     defer { home.close() }
+    // A click in the page gives it the keyboard, as selecting its row doesn't
+    // always; then the field takes the page's focus.
+    browser.cardPoint(0.5, 0.8).click()
+    let pageHasKeyboard = await Harness.wait(for: 10) { try await home.evaluate("document.hasFocus()") as? Bool == true }
+    try require(pageHasKeyboard, "A click in Home's page didn't give it the keyboard")
     _ = try await home.evaluate(
       "document.body.insertAdjacentHTML('beforeend', '<input id=note>'); document.getElementById('note').focus()")
     browser.ui.typeText("a")
