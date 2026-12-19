@@ -36,7 +36,7 @@
 - [ ] 5.4 Add `PinsLogic.splitMenu` and `SplitMenus.items`, use them for Today, pinned, named and favorited splits, and remove `inSplit` from the tab menus (D8); verify with `PinsLogicTests` cases for each kind of split, open and closed, with one Space and two, and in an incognito window
 - [ ] 5.5 Add the new strings to `Localizable.xcstrings` with translators' comments, and mirror D9 in `FakeBrowser`; verify `scripts/check-localization.sh` passes and a `FakeSplitTests` case duplicates a Today split and a closed pinned split
 - [ ] 5.6 Add `SplitViewTests` runtime tests: Close Split View and a middle-click on a Today and a pinned split, Duplicate on both, Rename… from either chip, a page's Copy Link and Mute, and the favorited split's tile menu; verify with `tests/runtime/run.sh` for `-only-testing:ClairRuntimeTests/SplitViewTests`
-- [ ] 5.7 Capture the four hover states with the probe (selected and unselected, Today and pinned) and compare them with the author's Arc captures; verify the buttons match and put the captures' report in the pull request
+- [ ] 5.7 Capture the four hover states with the probe (selected and unselected, Today and pinned) and compare them with the Arc captures in `arc-reference/` (and `add-split-view`'s `today-split-hover.jpg`); verify the buttons match and put the captures' report in the pull request
 
 ## Workflow follow-up
 
