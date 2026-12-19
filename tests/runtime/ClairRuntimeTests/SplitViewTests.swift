@@ -643,11 +643,32 @@ final class SplitViewTests: NativeWindowTestCase {
     }
     XCTAssertTrue(both, "Selecting the pinned split didn't open both pages")
 
-    // Closing one pane takes its pin out; Restore Last Closed Tab brings the
-    // split back.
+    // Cmd+W closes both pages and keeps the pinned split, as its − does, as
+    // in Arc (split-pins-by-copy).
     browser.element("clair.pane.1").click()
     try await Task.sleep(for: .seconds(1))
     browser.ui.typeKey("w", modifierFlags: .command)
+    let bothClosed = await Harness.wait(for: 15) {
+      let leading = try await browser.target(endingWith: "split.html")
+      let trailing = try await browser.target(endingWith: "?split-same")
+      return leading == nil && trailing == nil
+    }
+    XCTAssertTrue(bothClosed, "Cmd+W didn't close both pages of the pinned split")
+    XCTAssertEqual(browser.splitRows, [split], "Cmd+W took the pinned split's row away")
+    browser.splitRow(split).click()
+    let openAgain = await Harness.wait(for: 20) {
+      let leading = try await browser.target(endingWith: "split.html")
+      let trailing = try await browser.target(endingWith: "?split-same")
+      return leading != nil && trailing != nil
+    }
+    try require(openAgain, "Selecting the pinned split didn't open its pages again")
+
+    // Closing one pane with its × takes its pin out; Restore Last Closed Tab
+    // brings the split back.
+    let paneClose = browser.element("clair.closePane", in: browser.element("clair.paneToolbar.1"))
+    browser.element("clair.pane.1").hover()
+    try require(paneClose.waitForExistence(timeout: 10), "The trailing pane's header has no ×")
+    paneClose.click()
     let out = await Harness.wait(for: 15) { browser.splitRows.isEmpty && browser.pinTitles.count == 1 }
     XCTAssertTrue(out, "Closing a pane didn't leave one pin: \(browser.pinTitles), \(browser.splitRows)")
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])

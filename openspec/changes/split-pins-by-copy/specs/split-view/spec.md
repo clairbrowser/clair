@@ -44,7 +44,7 @@ A Today tab's Split with Tab › SHALL be disabled, New Tab included, while that
 - **THEN** Split with Tab is enabled
 
 ### Requirement: Closing a pane
-Each pane's × in its header, Close This Tab in its split menu, Cmd+W and View › Close Split Pane (⌃⇧−) on the focused pane SHALL close that pane's tab only, with its leave-page confirmation. The other tab SHALL then show alone, active, in the split's place in the sidebar. A pane of a pinned or favorited split SHALL close as "Closing a pane of a pinned split" says.
+Each pane's × in its header, Close This Tab in its split menu, Cmd+W and View › Close Split Pane (⌃⇧−) on the focused pane SHALL close that pane's tab only, with its leave-page confirmation. The other tab SHALL then show alone, active, in the split's place in the sidebar. A pane of a pinned or favorited split SHALL close as "Closing a pane of a pinned split" says, except by Cmd+W, which SHALL close both its pages and keep the item, as its − does, as in Arc.
 
 #### Scenario: × on a pane
 - **WHEN** a split shows "News" and "Docs" and the user clicks × in the "Docs" pane's header
@@ -53,6 +53,10 @@ Each pane's × in its header, Close This Tab in its split menu, Cmd+W and View �
 #### Scenario: A page that asks before it's left
 - **WHEN** the pane's page asks before it's left and the user chooses to stay
 - **THEN** the split stays as it was
+
+#### Scenario: Cmd+W in a pinned split
+- **WHEN** a pinned split of "Mail" and "Calendar" shows, "Calendar" focused, and the user presses Cmd+W
+- **THEN** both pages close, and the pinned split stays in its place with both its pins
 
 ### Requirement: Splits after a relaunch
 Splits SHALL come back after a relaunch, when the last window is reopened after it closed (`spaces`, "Closing a window keeps its tabs") and after a crash, as splits of the same tabs, in the same order and place, with their ratio and focused pane. When the last window closed, only Today splits SHALL come back open: a pinned or favorite split SHALL come back not open. A Today split saved with a pinned tab's or favorite's own page, as earlier versions made, SHALL come back separated.

@@ -1175,6 +1175,21 @@ tabs::TabInterface* RowOf(tabs::TabInterface* tab) {
   return panes.front();
 }
 
+// Whether `tab` is a pane of a pinned or favorited split, whose two pins
+// share its record (add-split-view D10).
+bool IsPinnedSplitPane(const tabs::TabInterface* tab) {
+  const tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
+  ClairSpaceTabs* lists =
+      partner ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+  if (!lists) {
+    return false;
+  }
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* pin = store->Find(lists->PinOf(tab));
+  const clair::Pin* other = store->Find(lists->PinOf(partner));
+  return pin && other && !pin->split.empty() && pin->split == other->split;
+}
+
 // share-tabs-across-windows D2: `row` stopped showing in its window. If no
 // window shows it now, the most recently active window with a still of it
 // takes it back, without becoming key, as Arc does.
@@ -2787,11 +2802,20 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
         return true;
       }
       return false;
-    case IDC_CLOSE_TAB:
+    case IDC_CLOSE_TAB: {
       // A Peek's Cmd+W is ClairPeeks'; it runs first. While the window shows
       // a still, the still's row is the one closed.
-      CloseTab(still_tab_.Get() ? still_tab_.Get() : active);
+      tabs::TabInterface* target = still_tab_.Get() ? still_tab_.Get() : active;
+      // split-pins-by-copy: as in Arc, Cmd+W in a pinned or favorited split
+      // closes both its pages and keeps its pins, as its − does; in a Today
+      // split, the focused pane alone.
+      if (IsPinnedSplitPane(target)) {
+        CloseSplit(target);
+      } else {
+        CloseTab(target);
+      }
       return true;
+    }
     default:
       return false;
   }
