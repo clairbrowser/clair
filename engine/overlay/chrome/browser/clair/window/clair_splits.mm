@@ -264,6 +264,22 @@ bool ClairSplits::CanSplit(const tabs::TabInterface* tab) {
   return !tab->IsSplit() && !(peeks && peeks->ParentOf(tab));
 }
 
+// static
+void ClairSplits::PlaceBeside(tabs::TabInterface* copy,
+                              tabs::TabInterface* tab,
+                              bool after) {
+  ClairSpaceTabs* lists =
+      copy ? ClairSpaceTabs::ForWebContents(copy->GetContents()) : nullptr;
+  if (!lists || !tab) {
+    return;
+  }
+  const std::string space = lists->SpaceOf(tab);
+  if (!space.empty() && lists->SpaceOf(copy) != space) {
+    lists->SetSpace(copy, space);
+  }
+  lists->MoveTabBeside(copy, tab, after);
+}
+
 tabs::TabInterface* ClairSplits::CopyOfPinned(tabs::TabInterface* tab) {
   ClairSpaceTabs* lists =
       tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
@@ -697,6 +713,8 @@ void ClairSplits::LeaveOutPinnedPages(split_tabs::SplitTabId split,
     Separate(pinned);
     return;
   }
+  const bool pinned_leading = IsLeading(pinned);
+  PlaceBeside(copy, PartnerOf(pinned), /*after=*/!pinned_leading);
   Replace(pinned, copy);
   if (active && active != pinned && PartnerOf(active) == copy) {
     ActivateTab(active);

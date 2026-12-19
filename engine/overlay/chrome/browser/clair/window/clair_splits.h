@@ -77,6 +77,12 @@ class ClairSplits : public TabStripModelObserver {
   // has none, which leaves it closed. Null for an unknown pin or another
   // profile's, and in an incognito or guest window.
   tabs::TabInterface* CopyOfPin(const std::string& pin);
+  // A copy CopyOfPinned() made joins the Space of `tab`, the Today tab it
+  // splits with, if that's another, and its row goes right before or after
+  // `tab`'s, so the split's two panes share one Today list.
+  static void PlaceBeside(tabs::TabInterface* copy,
+                          tabs::TabInterface* tab,
+                          bool after);
   // Whether `tab` can be a pane of a new split once CopyOfPinned() has
   // passed it: a pinned tab's or favorite's page always, as a copy stands for
   // it, and any other tab of the window's rows that is neither a Peek nor in
