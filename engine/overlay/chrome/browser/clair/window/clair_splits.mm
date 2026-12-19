@@ -280,7 +280,7 @@ tabs::TabInterface* ClairSplits::CopyOfPin(const std::string& pin) {
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const clair::Pin* record = store->Find(pin);
   if (!lists || !lists->is_regular() || !record ||
-      store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile())) {
+      store->ProfileOf(*record) != clair::ClairProfiles::IDOf(lists->profile())) {
     return nullptr;
   }
   if (tabs::TabInterface* bound = lists->BoundTab(pin)) {
@@ -326,7 +326,7 @@ void ClairSplits::DuplicatePinned(const std::string& split) {
   const std::vector<const clair::Pin*> pins =
       record ? store->PinsOfSplit(split) : std::vector<const clair::Pin*>();
   if (!lists || !lists->is_regular() || pins.size() != 2 ||
-      store->ProfileOf(*pins[0]) != ClairProfiles::IDOf(lists->profile())) {
+      store->ProfileOf(*pins[0]) != clair::ClairProfiles::IDOf(lists->profile())) {
     return;
   }
   // The pane focused last while its pages are open as a split, or the
