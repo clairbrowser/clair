@@ -15,7 +15,7 @@ A split made from a pinned tab or favorite today takes the pin's own page as a p
 - The split row's hover buttons follow Arc: a Today split that isn't selected shows one × that closes both tabs, in place of a × on each chip, which only the selected one keeps. A middle-click on a split's row closes the whole split.
 - **BREAKING** A split's row and a favorited split's tile have one menu for the whole split, in place of a tab menu per chip: Duplicate and a submenu per page (Copy Link, Duplicate, Mute); the pin items; Separate Tabs and Move to Space; Rename…, which names the split; Close Split View and Close Tabs Below.
 - Duplicate on a split is new: it opens copies of both pages as a new Today split.
-- The menu's Close, which does nothing on a split today, is fixed with it.
+- The menu's Close, reported to do nothing on a split, goes with the chips' menus; Close Split View, covered by the runtime suite, replaces it. The report didn't reproduce (design D10).
 
 ## Capabilities
 

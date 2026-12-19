@@ -298,8 +298,10 @@ struct TabListCellTests {
     #expect(chips.map { $0.accessibilityLabel() } == ["A", "B"])
     // split-pins-by-copy D7, D8: the row has the split's one menu, on either
     // chip or between them, and a middle-click closes the split.
-    for x in [60, chipFrames[0].maxX + Metrics.Split.chipGap / 2, 160] {
-      #expect(cell.menuEntries(at: NSPoint(x: x, y: 20))?.first?.title == "Split")
+    // The gap between the chips, from the box's coordinates to the cell's.
+    let gap = cell.convert(NSPoint(x: chipFrames[0].maxX + Metrics.Split.chipGap / 2, y: 20), from: cell.box)
+    for point in [NSPoint(x: 60, y: 20), NSPoint(x: gap.x, y: 20), NSPoint(x: 160, y: 20)] {
+      #expect(cell.menuEntries(at: point)?.first?.title == "Split")
     }
     cell.middleClickAction(at: NSPoint(x: 160, y: 20))?()
     #expect(middleClicks == 1)

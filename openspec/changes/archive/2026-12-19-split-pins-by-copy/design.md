@@ -34,7 +34,9 @@ For a pin dragged or chosen in the sidebar while its page is closed, ClairUI ope
 
 ### D1: The engine makes the copy, in one place
 
-`ClairSplits` gains `CopyOfPinned(tab)`: for a tab bound to a pin with no split record, it duplicates the tab as `-[ClairBrowser duplicateTab:]` does for a pin (Chromium's `DuplicateTabAt`, or `WebContents::Clone` for a tab another window holds), in the background, as the first Today tab of the shown Space, and returns the copy; for any other tab it returns the tab. `SplitTabs`, `SplitWithNewTab`, `ReplacePane`, `OpenPeekInSplit` and `ClairSplits::OpenLink`'s new-tab branch pass each tab through it before making the split.
+`ClairSplits` gains `CopyOfPinned(tab)`: for any tab bound to a pin, a pinned or favorited split's page included, it duplicates the tab as `-[ClairBrowser duplicateTab:]` does for a pin (Chromium's `DuplicateTabAt`, or `WebContents::Clone` for a tab another window holds), in the background, as the first Today tab of the shown Space, and returns the copy; for any other tab it returns the tab. `SplitTabs`, `SplitWithNewTab`, `ReplacePane`, `OpenPeekInSplit` and `ClairSplits::OpenLink`'s new-tab branch pass each tab through it before making the split.
+
+As built, the entry points never get a page that's already a pane, so a pinned or favorited split's page reaches `CopyOfPinned` only when it's open apart from its partner. D3's check of a split Chromium made spares only a pane whose partner's pin shares its nonempty split record (`ClairSplits::IsLonePinnedPage`). The copy joins the Space of the Today tab it splits with when that's another (`ClairSplits::PlaceBeside`).
 
 Why here and not in ClairUI: Option+click, Open Link in Split View and Peek's button never pass through ClairUI with a choice to make, and the rule has to hold for all of them. ClairUI keeps passing the IDs it has.
 
@@ -72,6 +74,8 @@ Alternative considered: keep opening a closed pin first and let D1 copy it. That
 
 Engine: `MakeWithNewTab`'s and `SplitWithNewPage`'s pin cases, `Replace`'s check that the replaced pane isn't bound, the `whole_split` check when moving a tab to a Space, the refusal to pin a split with a bound pane, `RowIndex`'s and `KeepSplitName`'s notes on a bound tab in a Today split, the pane close as Close and Keep Pinned for a lone pin, and the last-window restore's handling of such a split. `LeavesFavorite` keeps `!active->IsSplit()`, which now only means a favorited split.
 
+As built, these stay, their notes reworded: `Replace`'s check that the replaced pane isn't bound, the `whole_split` check when moving a tab to a Space (`clair_space_tabs.mm`), the refusal to pin a split whose partner is bound, and auto-close's. A Today tab dropped on a pane of a shown pinned split still leaves that split's other page in a Chromium split with a Today tab, and these keep that page with its pin: `Replace` doesn't list a bound pane below the split, and the others don't move, pin or close it as a Today tab.
+
 ClairUI: `SplitRows.today`'s pin menus and `SplitChipPage.pin` for a Today split, `PinMenus`' disabled Split with Tab for a pin whose page is in a split and its Separate Tabs branch for a lone pin, `TabList`'s `inSplit` drop rule for a lone pin, and `BrowserWindowModel.highlightedPinTab` with its test, added earlier in this pull request: a lone pin's tab is never a split's pane, so `highlightedTab` is enough again.
 
 ### D6: Tests
@@ -95,6 +99,8 @@ Alternative considered: keep the chip menus and add group items. The author want
 ### D10: The menu's Close
 
 Close Tab in a split chip's menu does nothing today, by the author's report. ClairUI passes the chip's tab straight to `-closeTab:`, so the cause isn't visible from there. Before the item is replaced, the fault is reproduced in the test copy and traced in the engine, so that Close Split View doesn't sit on the same fault; what it was goes in the pull request.
+
+Outcome: the fault didn't reproduce on main's engine with the probe. Close Tab in the menu of either chip of a Today split, shown or not, and of a pinned tab's chip in a Today split, each closed its page; with the author's agreement, nothing more was traced. Close Split View, on `CloseSplit`, is covered by the runtime suite.
 
 ## Risks / Trade-offs
 

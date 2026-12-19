@@ -22,7 +22,7 @@ A pinned tab's or favorite's page SHALL never be a pane of a Today split, as in 
 - **THEN** the trailing pane shows a new Today tab at "Docs"'s pinned URL, and "Docs" stays not open
 
 ### Requirement: Option+click opens a split
-In a native window, Option+clicking a link SHALL open it in a new tab beside the page it was clicked in, as the trailing pane of a split, focused, instead of downloading it. Opening a link from a pinned tab or favorite this way SHALL make a split, not a Peek, with a copy of its page as the leading pane ("A split with a pinned tab or favorite"). Option+click inside a Peek SHALL act as a plain click.
+In a native window, Option+clicking a link SHALL open it in a new tab beside the page it was clicked in, as the trailing pane of a split, focused, instead of downloading it. Opening a link from a pinned tab or favorite whose page isn't in a split this way SHALL make a split, not a Peek, with a copy of its page as the leading pane ("A split with a pinned tab or favorite"). Option+click inside a Peek SHALL act as a plain click.
 
 #### Scenario: A page that isn't split
 - **WHEN** the window shows "News" alone and the user Option+clicks a link to `https://example.com/`
@@ -127,7 +127,7 @@ Hovering a Today split's row while the split is selected SHALL show a close butt
 - **THEN** the row shows one × at its trailing end and none on its chips, and clicking it closes "News" and "Docs"
 
 ### Requirement: The split row's menu
-Right-clicking a split's row SHALL open one menu for the whole split, as in Arc, the same wherever the row is clicked. A Today split's SHALL offer, with a divider between each group: Duplicate and a submenu per page; Pin Tab and Pin to Favorites; Separate Tabs and Move to Space ›; Rename…, which names the split ("Naming a split"); Close Split View and Close Tabs Below. Each item SHALL act on the whole split. Groups a tab's menu leaves out (`sidebar`, "Today tab menu") SHALL be left out here too.
+Right-clicking a split's row SHALL open one menu for the whole split, as in Arc, the same wherever the row is clicked. A Today split's SHALL offer, with a divider between each group: Duplicate and a submenu per page; Pin Tab and Pin to Favorites; Separate Tabs and Move to Space ›; Rename…, which names the split ("Naming a split"); Close Split View and Close Tabs Below. Groups a tab's menu leaves out (`sidebar`, "Today tab menu") SHALL be left out here too.
 
 #### Scenario: A Today split's menu
 - **WHEN** there are two Spaces and the user right-clicks the "Docs" chip of a Today split of "News" and "Docs"
@@ -159,7 +159,7 @@ A named split SHALL show, in Today and in the pinned section, as one row in plac
 ## ADDED Requirements
 
 ### Requirement: Ways of splitting a pinned tab or favorite
-Each of these SHALL make a split with a copy of a pinned tab's or favorite's page ("A split with a pinned tab or favorite"): Option+click or Open Link in Split View in its page, Split with Tab › and Add Split View, dragging it onto the page or onto a pane, a drop on its row or of it on a Today tab's row, and its Peek's Open in Split View. The split's row SHALL take the place of the Today tab it was made with, or be the first row of Today when it was made with a new tab.
+Each of these SHALL make a split with a copy of a pinned tab's or favorite's page ("A split with a pinned tab or favorite") outside a split: Option+click or Open Link in Split View in its page, Split with Tab › and Add Split View, dragging it onto the page or onto a pane, a drop on its row or of it on a Today tab's row, and its Peek's Open in Split View. The split's row SHALL take the place of the Today tab it was made with, or be the first row of Today when it was made with a new tab.
 
 #### Scenario: Open Link in Split View
 - **WHEN** the window shows the favorite "Mail" and the user chooses Open Link in Split View on a link in it
