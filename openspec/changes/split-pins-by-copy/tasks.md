@@ -30,7 +30,7 @@
 
 ## 5. The split row's buttons and menu
 
-- [ ] 5.1 Reproduce the menu's Close doing nothing on a split in the test copy (`tests/probe/launch-clair.sh`), trace it and fix its cause (D10); verify with a runtime test that fails before the fix, and name the cause in the pull request
+- [x] 5.1 Reproduce the menu's Close doing nothing on a split in the test copy (`tests/probe/launch-clair.sh`), trace it and fix its cause (D10); verify with a runtime test that fails before the fix, and name the cause in the pull request — Not reproduced on main's engine (`15fd4e79bac0c7f4`) with the probe: Close Tab in the menu of either chip of a Today split, shown or not, and of a pinned tab's chip in a Today split, each closed its page. With the author's agreement, nothing more is traced; the item goes with D8, and Close Split View, on `CloseSplit`, is covered by 5.6's runtime test.
 - [ ] 5.2 Add `-duplicateSplitOfTab:` and `-duplicatePinnedSplit:` to `native/ClairHost.h`, the bridge and `ClairSplits` (D9), before the engine build of 1.6; verify with the runtime test of 5.6
 - [ ] 5.3 Give a Today split's row its button by selection and every split row its middle-click (D7); verify with `SplitRowListTests` cases for a selected and an unselected Today split, a layout test of the row with the button at the 164 pt sidebar, and `tests/probe/compare.sh --states split-shown,split-hover,hover-split,hover-splitClose,pinSplit-shown,pinSplit-hover,hover-pinSplit`
 - [x] 5.4 Add `PinsLogic.splitMenu` and `SplitMenus.items`, use them for Today, pinned, named and favorited splits, and remove `inSplit` from the tab menus (D8); verify with `PinsLogicTests` cases for each kind of split, open and closed, with one Space and two, and in an incognito window
