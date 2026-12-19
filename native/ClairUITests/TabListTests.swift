@@ -132,6 +132,55 @@ struct TabListChangeTests {
     #expect(TabListChange.between(state([]), three, animates: true).style == .atOnce)
     #expect(TabListChange.between(three, three, animates: true).isEmpty)
   }
+
+  // MARK: The slide (animate-folder-open-and-close D1)
+
+  typealias Run = TabListChange.Slide.Run
+
+  /// A folder's rows are one run: as far up as they're tall together, with
+  /// the rows below them, from under the folder's row, which stays.
+  @Test func aFoldersRowsSlideAsOneBlock() {
+    let slide = TabListChange.slide(moving: IndexSet(1...3), heights: [41, 41, 41, 41, 58, 41])
+    #expect(slide.distances == [0, 123, 123, 123, 123, 123])
+    #expect(slide.runs == [Run(rows: 1..<4, height: 123, edgeDistance: 0)])
+  }
+
+  /// A row that stays among them, as the tab a closed folder lists, splits
+  /// them: what's below it comes from under it, and it moves with what's
+  /// above. First or last, it leaves one run.
+  @Test func aRowThatStaysSplitsTheRuns() {
+    let heights: [CGFloat] = [41, 41, 41, 41, 41, 58]
+    let middle = TabListChange.slide(moving: IndexSet([1, 2, 4]), heights: heights)
+    #expect(middle.distances == [0, 82, 82, 82, 123, 123])
+    #expect(
+      middle.runs == [
+        Run(rows: 1..<3, height: 82, edgeDistance: 0), Run(rows: 4..<5, height: 41, edgeDistance: 82),
+      ])
+    let first = TabListChange.slide(moving: IndexSet(2...4), heights: heights)
+    #expect(first.distances == [0, 0, 123, 123, 123, 123])
+    #expect(first.runs == [Run(rows: 2..<5, height: 123, edgeDistance: 0)])
+    let last = TabListChange.slide(moving: IndexSet(1...3), heights: heights)
+    #expect(last.distances == [0, 123, 123, 123, 123, 123])
+  }
+
+  /// The pinned section's first rows have no row above them to come from
+  /// under, and nothing moves in a list where nothing comes or goes.
+  @Test func theFirstRowsComeFromTheListsTop() {
+    let collapsed = TabListChange.slide(moving: IndexSet([0, 1, 3]), heights: [41, 41, 41, 41, 58])
+    #expect(collapsed.distances == [82, 82, 82, 123, 123])
+    #expect(collapsed.runs.map(\.edgeDistance) == [0, 82])
+    let still = TabListChange.slide(moving: IndexSet(), heights: [41, 58])
+    #expect(still.distances == [0, 0])
+    #expect(still.runs.isEmpty)
+  }
+
+  /// Thirty rows go thirty rows' way in the time two take, as in Arc.
+  @Test func manyRowsGoFurtherInTheSameTime() {
+    let slide = TabListChange.slide(moving: IndexSet(1...30), heights: Array(repeating: 41, count: 32))
+    #expect(slide.distances[31] == 1230)
+    #expect(slide.runs.first?.height == 1230)
+    #expect(TabListChange.Style.slide(opening: true).slideDuration == TabListChange.openingDuration)
+  }
 }
 
 /// Where a drag over the list lands, with Arc's zones
