@@ -307,8 +307,8 @@ final class FolderIconView: ElementView {
   /// "•••", on the closed front.
   static let dotsPath: CGPath = {
     let path = CGMutablePath()
-    for x in [6.6, 10.0, 13.4] {
-      path.addEllipse(in: CGRect(x: x - 1.1, y: 11.1 - 1.1, width: 2.2, height: 2.2))
+    for x in [6.2, 10.0, 13.8] {
+      path.addEllipse(in: CGRect(x: x - 1.45, y: 11.1 - 1.45, width: 2.9, height: 2.9))
     }
     return path
   }()
