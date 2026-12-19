@@ -104,7 +104,12 @@ final class FolderPopoverController {
     } else {
       hoveredRows.removeAll { $0.folderID == folderID }
       if dismissed == folderID { dismissed = nil }
-      guard hovered?.folderID == folderID else { return }
+      guard hovered?.folderID == folderID else {
+        // The shown row's leaving, come after a newer row's arrival: its
+        // grace starts, and the newer row's rest goes on.
+        if shown == folderID { pointerLeft() }
+        return
+      }
       hovered = nil
       if restingOn == folderID { cancelRest() }
       if shown == folderID { pointerLeft() }

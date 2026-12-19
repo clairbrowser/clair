@@ -589,9 +589,10 @@ shoot() {
     popover-*) rect="$(popover_rect)" ;;
     bar-*) rect="$(bar_rect)" ;;
   esac
-  # A surface the change adds, such as a new panel, isn't in the base: the
-  # report says so (compare).
-  if [[ -z "$rect" && "$side" == base ]]; then
+  # A surface the change adds, such as a new panel, isn't in the base: a
+  # state that says so with `absent_ok=1 shoot` is reported as new (compare).
+  # Any other state that captures nothing fails.
+  if [[ -z "$rect" && "$side" == base && -n "${absent_ok-}" ]]; then
     touch "$dir/$state.absent"
     return 0
   fi
@@ -1023,7 +1024,7 @@ folder_popover() {
   done
   # Without the popover (a base from before it), nothing types into the
   # sidebar: shoot marks the state absent.
-  if [[ -n "$shown" ]]; then "$@"; else shoot; fi
+  if [[ -n "$shown" ]]; then "$@"; else absent_ok=1 shoot; fi
   # Esc with the pointer away: with it on the row, no popover shows until the
   # pointer has left the row.
   probe "hover $away_x $away_y" "sleep 0.5" "key escape" "sleep 0.5" "click $x $y" "sleep 1" >/dev/null

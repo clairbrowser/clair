@@ -56,7 +56,14 @@ extension BrowserWindowController: TabSwitcherHost {
   var switcherWindow: NSWindow { browserWindow }
 
   var switcherMayAct: Bool {
-    browser != nil && browserWindow.isKeyWindow && dialogs.showing == nil && browserWindow.attachedSheet == nil
+    // Also while a folder's popover has the keyboard for the window.
+    browser != nil && browserWindow.isKeyForHover && dialogs.showing == nil && browserWindow.attachedSheet == nil
+  }
+
+  func switcherWillOpen() {
+    // Before the switcher opens: the keyboard coming back to the window as
+    // the popover goes would cancel it.
+    folderPopover.dismiss()
   }
 
   /// The recents as the rows they are now: a tab that joined a split since

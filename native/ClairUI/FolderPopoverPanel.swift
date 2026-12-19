@@ -240,8 +240,12 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   // MARK: The field
 
   func controlTextDidChange(_ notification: Notification) {
-    // The list hears of the text once an input method has committed it.
-    guard !field.hasMarkedText else { return }
+    // The list hears of the text once an input method has committed it;
+    // meanwhile the text being composed holds the popover.
+    guard !field.hasMarkedText else {
+      onTextChange?(false)
+      return
+    }
     text = field.text
     highlightsFirst = true
     needsUpdateConstraints = true

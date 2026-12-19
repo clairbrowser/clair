@@ -220,10 +220,14 @@ final class StubSwitcherHost: TabSwitcherHost {
   /// When set, previews wait here instead of arriving at once.
   var holdsPreviews = false
   var heldPreviews: [(TabID, (NSImage?) -> Void)] = []
+  /// How many times the switcher said it was about to open.
+  private(set) var willOpen = 0
 
   init() {
     switcherWindow.isReleasedWhenClosed = false
   }
+
+  func switcherWillOpen() { willOpen += 1 }
 
   func switcherCards(for entries: [TabID]) -> [SwitcherCard] {
     entries.map {
@@ -397,6 +401,14 @@ struct TabSwitcherKeyTests {
     host.recentTabIDs = [1]
     #expect(switcher.handle(key(48, .control)))
     #expect(!switcher.state.isOpen)
+  }
+
+  /// Ctrl+Tab tells the window before the switcher opens, so that a folder's
+  /// popover holding its keyboard goes first (a review finding).
+  @Test func theWindowHearsBeforeItOpens() {
+    switcher.handle(key(48, .control))
+    #expect(host.willOpen == 1)
+    #expect(switcher.state.isOpen)
   }
 
   @Test func theShownTabClosingCancels() {

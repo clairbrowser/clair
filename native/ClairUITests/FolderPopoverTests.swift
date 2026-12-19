@@ -167,6 +167,14 @@ struct FolderPopoverPlacementTests {
   @Test func itStaysOnTheScreen() {
     #expect(frame(rowMidY: 450, tabs: 2, trailing: 1400).maxX == 1440)
   }
+
+  /// A window partly below the screen: inside both the window and the
+  /// screen, scrolling sooner (a review finding).
+  @Test func inAWindowPartlyOffTheScreenItStaysInItsVisiblePart() {
+    let low = NSRect(x: 100, y: -350, width: 1000, height: 600)
+    let shown = frame(rowMidY: 80, tabs: 6, window: low)
+    #expect(shown.minY >= 8 && shown.maxY <= 242, "\(shown)")
+  }
 }
 
 // MARK: When it shows and goes (D2, D6)
@@ -364,6 +372,18 @@ struct FolderPopoverControllerTests {
     #expect(presenter.events == ["show \(docs)"])
   }
 
+  /// The shown row's leaving, reported after another row's arrival, still
+  /// starts its grace when that row's folder can't show one (a review
+  /// finding).
+  @Test func theShownRowsLateLeavingStartsItsGrace() {
+    rest(on: docs)
+    w.host.setFolder(trip, open: true)
+    controller.rowHoverChanged(trip, isHovered: true, row: otherRow)
+    controller.rowHoverChanged(docs, isHovered: false, row: row)
+    clock.advance(by: .milliseconds(500))
+    #expect(presenter.events == ["show \(docs)", "hide"])
+  }
+
   /// "Opening the folder".
   @Test func openingTheFolderClosesIt() {
     rest(on: docs)
@@ -488,6 +508,27 @@ struct FolderPopoverViewTests {
   }
 
   private func titles(_ view: FolderPopoverView) -> [String] { view.rows.map(\.title) }
+
+  /// Text an input method is composing holds the popover, as typed text
+  /// does (a review finding).
+  @Test func textBeingComposedHoldsIt() throws {
+    add("Spec")
+    let view = popover()
+    var reported: [Bool] = []
+    view.onTextChange = { reported.append($0) }
+    let window = try #require(view.window)
+    window.makeFirstResponder(view.field)
+    let editor = try #require(view.field.currentEditor() as? NSTextView)
+    let changed = Notification(name: NSControl.textDidChangeNotification, object: view.field)
+    editor.setMarkedText("k", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+    view.controlTextDidChange(changed)
+    #expect(reported == [false])
+    // The composition ends with nothing committed.
+    editor.unmarkText()
+    editor.string = ""
+    view.controlTextDidChange(changed)
+    #expect(reported.last == true, "\(reported)")
+  }
 
   private func rowView(_ index: Int, in view: FolderPopoverView) throws -> FolderPopoverRowView {
     try #require(view.table.view(atColumn: 0, row: index, makeIfNecessary: true) as? FolderPopoverRowView)

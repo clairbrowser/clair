@@ -22,6 +22,9 @@ protocol TabSwitcherHost: AnyObject {
   func requestSwitcherPreview(of tabID: TabID, size: NSSize, completion: @escaping (NSImage?) -> Void)
   /// Shows the tab chosen, as selecting its row or tile does.
   func showFromSwitcher(_ tabID: TabID)
+  /// The switcher is about to open: what holds the window's keyboard, such
+  /// as a folder's popover, goes.
+  func switcherWillOpen()
 }
 
 /// Ctrl+Tab's switcher for one window: a local key monitor, a mouse monitor
@@ -102,6 +105,7 @@ final class TabSwitcher {
         flags.isDisjoint(with: [.command, .option]), host?.switcherMayAct == true
       else { return false }
       take(event)
+      host?.switcherWillOpen()
       open(forward: !flags.contains(.shift))
       return true
     }

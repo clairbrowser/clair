@@ -122,10 +122,14 @@ enum Metrics {
     static func frame(
       row: NSRect, sidebarTrailing: CGFloat, window: NSRect, screen: NSRect, tabCount: Int
     ) -> NSRect {
-      let room = max(0, window.height - 2 * windowMargin)
+      // The part of the window on the screen: a window partly off it keeps
+      // the popover inside both.
+      let visible = window.intersection(screen)
+      let area = visible.isEmpty ? window : visible
+      let room = max(0, area.height - 2 * windowMargin)
       let height = min(height(tabCount: tabCount), room)
       var y = row.midY - height / 2
-      y = min(max(y, window.minY + windowMargin), window.maxY - windowMargin - height)
+      y = min(max(y, area.minY + windowMargin), area.maxY - windowMargin - height)
       y = min(max(y, screen.minY), screen.maxY - height)
       var x = sidebarTrailing + gap
       x = min(max(x, screen.minX), screen.maxX - width)

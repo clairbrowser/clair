@@ -358,8 +358,9 @@ format when a change to the captures would make older ones compare falsely.
   moved even when its pixels didn't.
 - **A new state** is a line in `compare.sh`'s `states`, in its group, and, if
   needed, a function beside the others. Each ends as it began, with the
-  pointer away. A surface the base doesn't have, such as a new panel, is
-  reported as `new`, with the head's capture to look through. `key_shot <key> <modifiers>` presses a key and captures at
+  pointer away. A state whose surface the base doesn't have, such as a new
+  panel, captures with `absent_ok=1 shoot` there and is reported as `new`,
+  with the head's capture to look through. `key_shot <key> <modifiers>` presses a key and captures at
   once what shows only for a moment, such as a toast, and `switcher [n]` holds
   Ctrl and presses Tab, once or `n` times, captures, and cancels with Esc.
   `confirm` reads the tree while Peek's Confirm shows and captures it after a
