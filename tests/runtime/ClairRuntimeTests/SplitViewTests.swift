@@ -919,13 +919,26 @@ final class SplitViewTests: NativeWindowTestCase {
       try await browser.pageCount(endingWith: "split.html") == before - 1 && browser.splitRows.isEmpty
     }
     XCTAssertTrue(closed, "Close Split View didn't close both pages: \(browser.splitRows)")
+  }
 
-    // A middle-click on the named split's row closes it.
-    try browser.middleClick(browser.element("clair.namedSplitRow"))
-    let gone = await Harness.wait(for: 15) { browser.namedSplitRows.isEmpty }
+  /// A middle-click on a split's row closes both its pages (tasks 5.6),
+  /// where the runner may post mouse events: hosted runners skip it, and
+  /// `TabListCellTests` covers the row's middle-click.
+  func testAMiddleClickClosesASplit() async throws {
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    try browser.splitWithTab("Counter a", inMenuOf: try XCTUnwrap(browser.tabRow(Self.links)))
+    let split = "\(Self.links), Counter a"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Split with Tab made no split: \(browser.splitRows)")
+    try browser.middleClick(browser.element("clair.splitChip.1", in: browser.splitRow(split)))
+    let gone = await Harness.wait(for: 15) { browser.splitRows.isEmpty }
     XCTAssertTrue(gone, "A middle-click didn't close the split")
-    let anyLinks = try await browser.pageCount(endingWith: "split.html")
-    XCTAssertEqual(anyLinks, 0, "A middle-click left a page of the split open")
+    let open = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(open, 0, "A middle-click left a page of the split open")
   }
 
   /// A pinned split's menu: Duplicate opens a Today split of copies first,
