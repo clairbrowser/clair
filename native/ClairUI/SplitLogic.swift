@@ -249,6 +249,10 @@ protocol SplitActions: AnyObject {
   func replacePane(of tabID: TabID, with newTabID: TabID)
   func setSplitRatio(_ ratio: Double, of tabID: TabID)
   func separatePinnedSplit(_ splitID: PinnedSplitID)
+  /// Duplicate in a split's menu: copies of its pages as a new Today split
+  /// (split-pins-by-copy D9).
+  func duplicateSplit(of tabID: TabID)
+  func duplicatePinnedSplit(_ splitID: PinnedSplitID)
   /// Focuses a pane, as a click in it does.
   func focusPane(_ tabID: TabID)
   /// A tab menu's Split with Tab › items for a Today tab, or a pin

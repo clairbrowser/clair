@@ -169,7 +169,7 @@ struct TabListDropPlaceTests {
   }
 
   @Test func otherRowsHaveHalves() {
-    let rows = [Row(kind: .split), Row(kind: .boundary), Row(kind: .todayTab, inSplit: true)]
+    let rows = [Row(kind: .split), Row(kind: .boundary)]
     for row in 0..<2 {
       #expect(place(rows, over: row, 0.3) == .gap(row))
       #expect(place(rows, over: row, 0.6) == .gap(row + 1))
@@ -241,7 +241,6 @@ struct TabListDropPlaceTests {
     // And what makes no split.
     (.pinnedTab(inSplit: false), Row(kind: .pinnedTab), false),
     (.todayTab(inSplit: true), Row(kind: .todayTab), false),
-    (.todayTab(inSplit: false), Row(kind: .pinnedTab, inSplit: true), false),
     (.todayTab(inSplit: false), Row(kind: .split), false),
     (.folder(height: 1), Row(kind: .todayTab), false),
   ])
@@ -407,31 +406,35 @@ struct TabListSplitDropTests {
     #expect(w.browser.activeTabID == docs.tabID)
   }
 
-  @Test func aTodayTabOnAClosedPinOpensItFirst() {
+  /// split-view, "A Today tab on a pinned tab": a copy at the pinned URL
+  /// splits, and the pin stays closed.
+  @Test func aTodayTabOnAClosedPinSplitsWithACopy() throws {
     let w = PinWindow()
     let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
     let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
     w.controller.drop(.tab(docs.tabID), on: .split(onto: .pin(mail), side: .trailing))
-    let pinTab = w.model.spaces.pin(mail)?.tabID ?? ClairTabIDNone
-    #expect(pinTab != ClairTabIDNone)
-    // The fake reports the pin's page before its openPin activates it, so
-    // the focus isn't checked here; the engine activates first.
-    #expect(w.browser.commands == ["openPin \(mail)", "split \(pinTab) \(docs.tabID) \(SplitSide.trailing.rawValue)"])
-    #expect(w.host.tab(pinTab)?.splitPartnerID == docs.tabID)
+    let copy = try #require(w.host.tab(w.host.tab(docs.tabID)?.splitPartnerID ?? ClairTabIDNone))
+    #expect(copy.pinID == nil && copy.urlText == "https://mail.example/")
     #expect(w.host.tab(docs.tabID)?.isLeadingPane == false)
-    // The pin keeps its row.
+    #expect(w.browser.activeTabID == docs.tabID)
+    // The pin keeps its row, not open.
     #expect(w.pinTitles == ["Mail"])
+    #expect(w.model.spaces.pin(mail)?.tabID == ClairTabIDNone)
   }
 
-  @Test func aFavoriteOnATodayTab() {
+  @Test func aFavoriteOnATodayTabSplitsWithACopy() throws {
     let w = PinWindow()
     let calendar = w.host.addPin(url: "https://cal.example/", title: "Calendar", inSpace: nil)
+    w.browser.openPin(calendar)
+    let pinTab = w.model.spaces.pin(calendar)?.tabID ?? ClairTabIDNone
     let news = w.browser.addTab(title: "News", url: "https://news.example/")
     w.controller.drop(.pin(calendar), on: .split(onto: .tab(news.tabID), side: .leading))
-    let pinTab = w.model.spaces.pin(calendar)?.tabID ?? ClairTabIDNone
-    #expect(w.host.tab(news.tabID)?.splitPartnerID == pinTab)
-    #expect(w.host.tab(pinTab)?.isLeadingPane == true)
-    #expect(w.browser.activeTabID == pinTab)
+    let copy = try #require(w.host.tab(w.host.tab(news.tabID)?.splitPartnerID ?? ClairTabIDNone))
+    #expect(copy.tabID != pinTab && copy.pinID == nil && copy.isLeadingPane)
+    #expect(w.browser.activeTabID == copy.tabID)
+    // The favorite keeps its page, outside the split.
+    #expect(w.host.tab(pinTab)?.splitPartnerID == ClairTabIDNone)
+    #expect(w.model.spaces.pin(calendar)?.tabID == pinTab)
   }
 
   @Test func aTabOnItselfMakesNothing() {
@@ -495,19 +498,14 @@ struct TodayGapTests {
 /// (migrate-sidebar-to-appkit D8).
 @MainActor
 struct TabListRenameRowsTests {
-  @Test func aPinnedPaneInATodaySplitProtectsBothItsRows() {
-    let mail = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
-    let pin = FakePin(id: "mail", url: "https://mail.example/", tab: mail)
-    let pinRow = TabList.Item.pinned(.pin(pin, at: PinsLogic.RowPlace()))
-    let splitRow = TabList.Item.tab(mail)
-    let rename = RowRename(row: .pin("mail"), selectsAll: true, caret: nil)
-    #expect(pinRow.isRenamed(by: rename, panes: [], panePins: []))
-    // The split's row shows the field in the pin's chip.
-    #expect(splitRow.isRenamed(by: rename, panes: [1, 2], panePins: ["mail"]))
-    // Another pin's rename, a tab's, or none.
-    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("docs"), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
-    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
-    #expect(!splitRow.isRenamed(by: nil, panes: [1, 2], panePins: ["mail"]))
+  @Test func aTodaySplitsRowIsRenamedByEitherPane() {
+    let news = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
+    let splitRow = TabList.Item.tab(news)
+    #expect(splitRow.isRenamed(by: RowRename(row: .split(1), selectsAll: true, caret: nil), panes: [1, 2]))
+    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2]))
+    // A pin's rename, or none.
+    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("mail"), selectsAll: true, caret: nil), panes: [1, 2]))
+    #expect(!splitRow.isRenamed(by: nil, panes: [1, 2]))
     // Each protected row takes no press.
     #expect(
       TabListPress.effect(of: .todaySplit, at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)

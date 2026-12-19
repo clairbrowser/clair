@@ -36,8 +36,6 @@ enum TabListDropPlace: Equatable {
     }
 
     var kind: Kind
-    /// Whether its page is one of a split's, shown as a Today split's row.
-    var inSplit = false
   }
 
   /// What's dragged.
@@ -83,8 +81,8 @@ enum TabListDropPlace: Equatable {
   /// Whether a drop on `target`'s middle makes a split (D9): a Today tab on
   /// a Today tab or a pinned tab, a pinned tab or favorite on a Today tab,
   /// as Split with Tab › makes them, with neither page already in a split.
+  /// A split's own row takes no such drop.
   static func splits(_ dragged: Dragged, onto target: Row) -> Bool {
-    guard !target.inSplit else { return false }
     switch (dragged, target.kind) {
     case (.todayTab(false), .todayTab), (.todayTab(false), .pinnedTab): return true
     case (.pinnedTab(false), .todayTab), (.favorite(false), .todayTab): return true

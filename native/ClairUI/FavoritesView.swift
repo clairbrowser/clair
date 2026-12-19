@@ -283,7 +283,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   private func showTiles(_ items: [any ClairPinnedItem]) {
-    let highlighted = model.highlightedPinTab
+    let highlighted = model.highlightedTab
     var old = Dictionary(tiles.compactMap { tile in tile.content.map { ($0.id, tile) } }, uniquingKeysWith: { a, _ in a })
     var shown: [FavoriteTileView] = []
     for item in items {
@@ -333,17 +333,20 @@ final class FavoritesView: NSView, NSDraggingSource {
       let pins = split.pins
       let tabs = pins.map { model.tab(ofPin: $0) }
       let isShown = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
+      let splitID = split.pinnedSplitID
+      let chipPages = zip(pins, tabs).map { pin, tab in
+        SplitChipPage(
+          title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin)
+      }
+      // The split's one menu, on either segment (split-pins-by-copy D8).
+      let menu = { [weak actions] in
+        SplitMenus.items(
+          kind: .favorite, pages: chipPages, pinnedSplitID: splitID, canPin: true, moveTargets: [], actions: actions,
+          rename: { [weak actions] in actions?.renameFavoritedSplit(splitID) })
+      }
       return FavoriteTileView.Content(
         id: PinsLogic.itemID(item),
-        pages: zip(pins, tabs).map { pin, tab in
-          FavoriteTileView.Page(
-            title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab),
-            menu: { [weak actions] in
-              PinMenus.items(
-                PinsLogic.favoriteMenu(isShown: isShown, isOpen: tab != nil, isMuted: tab?.isMuted == true, inSplit: true),
-                pin: pin, actions: actions)
-            })
-        },
+        pages: chipPages.map { FavoriteTileView.Page(title: $0.title, icon: $0.icon, menu: menu) },
         isSelected: isShown, isLoading: false, peek: nil, dragItem: .pin(pins.first?.pinID ?? ""),
         open: { [weak actions] in SplitRows.open(split, actions: actions) })
     }

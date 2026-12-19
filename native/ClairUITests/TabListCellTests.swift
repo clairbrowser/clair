@@ -282,11 +282,11 @@ struct TabListCellTests {
   }
 
   @Test func aSplitsChips() throws {
-    var closed: [Int] = []
+    var middleClicks = 0
     let content = SplitCell.Content(
       pages: ["A", "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: true,
-      isWindowKey: true, button: nil, onActivate: {}, onButton: {}, onChipClose: { closed.append($0) },
-      menuItems: { [.action("Chip \($0)", {})] })
+      isWindowKey: true, button: nil, onActivate: {}, onButton: {}, onChipClose: { _ in },
+      onMiddleClick: { middleClicks += 1 }, menuItems: { [.action("Split", {})] })
     let cell = cell(SplitCell.self, .split(content))
     #expect(cell.box.accessibilityLabel() == "A, B")
     let chips = try (0...1).map { try #require(element("clair.splitChip.\($0)", in: cell)) }
@@ -296,13 +296,13 @@ struct TabListCellTests {
     #expect(chipFrames.allSatisfy { nearly($0.width, 100.5, in: cell) })
     #expect(nearly(chipFrames[1].minX - chipFrames[0].maxX, Metrics.Split.chipGap, in: cell))
     #expect(chips.map { $0.accessibilityLabel() } == ["A", "B"])
-    // Each chip has its own menu and middle click; the row around them has
-    // the sidebar's.
-    #expect(cell.menuEntries(at: NSPoint(x: 60, y: 20))?.first?.title == "Chip 0")
-    #expect(cell.menuEntries(at: NSPoint(x: 160, y: 20))?.first?.title == "Chip 1")
-    #expect(cell.menuEntries(at: NSPoint(x: 60, y: 3)) == nil)
+    // split-pins-by-copy D7, D8: the row has the split's one menu, on either
+    // chip or between them, and a middle-click closes the split.
+    for x in [60, chipFrames[0].maxX + Metrics.Split.chipGap / 2, 160] {
+      #expect(cell.menuEntries(at: NSPoint(x: x, y: 20))?.first?.title == "Split")
+    }
     cell.middleClickAction(at: NSPoint(x: 160, y: 20))?()
-    #expect(closed == [1])
+    #expect(middleClicks == 1)
   }
 
   @Test func theBoundary() throws {

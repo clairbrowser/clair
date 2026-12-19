@@ -447,6 +447,16 @@ class ClairBrowserWindow : public BrowserWindow {
   // Opens `url` in a new foreground tab of the shown Space, or a new tab page
   // with the command bar when it's empty.
   void OpenInShownSpace(const GURL& url);
+  // Duplicate: a copy of `tab`, with its history, opened here as Chromium's
+  // DuplicateTabAt() does, whichever window holds `tab`, active when
+  // `active` and in the background otherwise. A pinned tab's or favorite's
+  // copy is the first Today tab of the shown Space
+  // (add-pinned-tabs-and-favorites D8); another window's tab's copy is the
+  // row below it. Null when Chromium can't duplicate it.
+  tabs::TabInterface* DuplicateTab(tabs::TabInterface* tab, bool active);
+  // split-pins-by-copy D4: a new background tab at `url`, the first Today tab
+  // of the shown Space.
+  tabs::TabInterface* OpenBackgroundTab(const GURL& url);
 
   // --- Split view (add-split-view design D2, D8, D10 to D12) ---
   // The pages shown while `active` is the active tab: it, its Peek or

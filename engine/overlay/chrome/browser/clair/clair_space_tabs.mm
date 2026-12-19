@@ -1002,8 +1002,9 @@ bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
 }
 
 // Where the row of `opener`, a row tab, starts in `list`: where either pane
-// is listed, as a pinned tab's page in a Today split is only through its
-// partner. Nothing when neither is, as for a pinned tab or a favorite.
+// is listed, as a pinned split's page whose partner a Today tab replaced is
+// only through that partner. Nothing when neither is, as for a pinned tab or
+// a favorite.
 std::optional<size_t> RowIndex(const std::vector<tabs::TabHandle>& list,
                                tabs::TabInterface* opener) {
   if (!opener) {
@@ -1265,7 +1266,7 @@ void ClairSpaceTabs::KeepSplitName(tabs::TabInterface* tab,
   }
   tag->split_name = name;
   // Its snapshot and its session tags, with its list, or for a bound tab, as
-  // a pinned tab's or favorite's page in a Today split, its own.
+  // a pinned split's page whose partner a Today tab replaced, its own.
   if (IsListed(tab)) {
     SplitChanged(tab);
   }
@@ -3070,8 +3071,8 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space) {
     return;
   }
   // add-split-view D7: a Today split moves whole, the other pane after this
-  // one; a pinned tab's or favorite's pane stays with its pin, and the split
-  // ends.
+  // one. A pinned split's page whose partner a Today tab replaced stays with
+  // its pin, and the split ends.
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   const bool whole_split = partner && lists->PinOf(partner).empty() &&
                            lists->SpaceOf(partner) == lists->SpaceOf(tab);
@@ -3277,8 +3278,8 @@ void PinTab(tabs::TabInterface* tab,
       favorite ? PinContainer::OfProfile(ClairProfiles::IDOf(lists->profile()))
       : folder.empty() ? PinContainer::OfSpace(space)
                        : PinContainer::OfFolder(space, folder);
-  // add-split-view D10: a split of two Today tabs is pinned as one; a split
-  // with a pinned tab or favorite isn't.
+  // add-split-view D10: a split of two Today tabs is pinned as one; one with
+  // a pinned split's page, whose partner a Today tab replaced, isn't.
   if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab)) {
     if (!lists->PinOf(partner).empty() || lists->SpaceOf(partner) != space) {
       return;
@@ -3917,7 +3918,7 @@ bool LeavesFavorite(ClairBrowserWindow* window, const GURL& url) {
   tabs::TabInterface* active =
       window ? window->browser()->tab_strip_model()->GetActiveTab() : nullptr;
   // add-split-view: a favorited split's pane loads it in place, as Arc's
-  // does.
+  // does. A favorite's page is in no other split (split-pins-by-copy D1).
   return lists && active && lists->IsFavoriteTab(active) &&
          !active->IsSplit() &&
          IsOtherSite(url, active->GetContents()->GetLastCommittedURL());

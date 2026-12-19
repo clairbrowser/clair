@@ -558,6 +558,10 @@ enum PinsLogic {
     // Split view's (add-split-view D9, D10).
     case splitWithTab
     case separateTabs
+    /// A split's menu (split-pins-by-copy D8): Close Split View, and the
+    /// submenu of the page at this index, in pane order.
+    case closeSplit
+    case page(Int)
   }
 
   struct MenuItem: Equatable {
@@ -641,56 +645,109 @@ enum PinsLogic {
     return items
   }
 
+  private static let closeTabsBelow = MenuItem(
+    title: String(
+      localized: "Close Tabs Below", bundle: #bundle,
+      comment: "Menu item of an unpinned tab or split view in the sidebar. Closes the unpinned tabs below it."),
+    command: .closeTabsBelow)
+  private static let removeFavorite = MenuItem(
+    title: String(
+      localized: "Remove Favorite", bundle: #bundle, comment: "Menu item of a favorite. Removes it from the favorites."),
+    command: .removeFavorite)
+
   /// A Today tab's menu (sidebar spec, "Today tab menu"): nil entries are
   /// dividers. Incognito and guest windows (`canPin` false) have neither pin
-  /// item, nor Rename…. A split row's chip (`inSplit`) has Separate Tabs in
-  /// place of Split with Tab (add-split-view, "The split row's menu").
-  static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool, inSplit: Bool = false) -> [MenuItem?] {
+  /// item, nor Rename….
+  static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool) -> [MenuItem?] {
     joined([
       [copyLink, duplicate],
       canPin ? [pinTab, pinToFavorites] : [],
-      [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
+      [splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
       (canPin ? [rename] : []) + [mute(isMuted)],
-      [
-        closeTab,
-        MenuItem(
-          title: String(
-            localized: "Close Tabs Below", bundle: #bundle,
-            comment: "Menu item of an unpinned tab in the sidebar. Closes the unpinned tabs below it."),
-          command: .closeTabsBelow),
-      ],
+      [closeTab, closeTabsBelow],
     ])
   }
 
   /// A pinned tab's menu (pinned-tabs spec, "Pinned tab menu"), with Close
-  /// Tab while its page is open; a pinned split's chip's has Separate Tabs in
-  /// place of Split with Tab, and no Edit Pinned Page.
-  static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool, inSplit: Bool = false) -> [MenuItem?] {
+  /// Tab while its page is open.
+  static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool) -> [MenuItem?] {
     joined([
       [copyLink, duplicate],
       [unpinTab, pinToFavorites],
-      [inSplit ? separateTabs : splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
-      [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
+      [splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
+      [rename, mute(isMuted, isEnabled: isOpen), editPinnedPage],
       isOpen ? [closeTab] : [],
     ])
   }
 
   /// A favorite's menu (favorites spec, "Favorite menu"), with Close Tab
-  /// only while the window shows its page. A favorited split's segment's has
-  /// Separate Tabs in place of Split with Tab, and no Edit Pinned Page.
-  static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool, inSplit: Bool = false) -> [MenuItem?] {
+  /// only while the window shows its page.
+  static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
     joined([
       [copyLink, duplicate],
-      [
-        MenuItem(
-          title: String(
-            localized: "Remove Favorite", bundle: #bundle,
-            comment: "Menu item of a favorite. Removes it from the favorites."), command: .removeFavorite)
-      ],
-      [inSplit ? separateTabs : splitWithTab],
-      [rename, mute(isMuted, isEnabled: isOpen)] + (inSplit ? [] : [editPinnedPage]),
+      [removeFavorite],
+      [splitWithTab],
+      [rename, mute(isMuted, isEnabled: isOpen), editPinnedPage],
       isShown ? [closeTab] : [],
     ])
+  }
+
+  /// The × on a Today split's row, and the split's menu item.
+  static let closeSplitView = String(
+    localized: "Close Split View", bundle: #bundle,
+    comment: """
+      Tooltip of the × on a split view's row in the sidebar's Today section, and menu item of a split view's row or \
+      a favorited split's tile. Closes both its tabs.
+      """)
+
+  /// Which split a split's menu is for.
+  enum SplitKind {
+    case today
+    /// A pinned split, in a Space's pinned section.
+    case pinned
+    /// A favorited split, a tile among the favorites.
+    case favorite
+  }
+
+  /// A page of a split, as its menu shows it: its title, as its chip shows
+  /// it, and whether it's open and muted.
+  struct SplitMenuPage: Equatable {
+    let title: String
+    var isOpen = true
+    var isMuted = false
+  }
+
+  /// A split's menu, one for the whole split, as Arc's (split-view spec, "The
+  /// split row's menu" and "The menu of a pinned or favorited split";
+  /// split-pins-by-copy D8): Duplicate and a submenu per page (`.page`, whose
+  /// items `splitPageMenu` gives); the pin items; Separate Tabs and Move to
+  /// Space; Rename…, which names the split; Close Split View, while a page is
+  /// open (`isOpen`), and Close Tabs Below. Incognito and guest windows
+  /// (`canPin` false) have neither pin item, nor Rename…, as a tab's menu.
+  static func splitMenu(
+    kind: SplitKind, isOpen: Bool, canPin: Bool, canMoveToSpace: Bool, pages: [SplitMenuPage]
+  ) -> [MenuItem?] {
+    let pins: [MenuItem] =
+      switch kind {
+      case .today: canPin ? [pinTab, pinToFavorites] : []
+      case .pinned: [unpinTab, pinToFavorites]
+      case .favorite: [removeFavorite]
+      }
+    let closeSplit = MenuItem(title: closeSplitView, command: .closeSplit)
+    return joined([
+      [duplicate] + pages.indices.map { MenuItem(title: pages[$0].title, command: .page($0)) },
+      pins,
+      [separateTabs] + (canMoveToSpace && kind != .favorite ? [moveToSpace] : []),
+      canPin || kind != .today ? [rename] : [],
+      (isOpen ? [closeSplit] : []) + (kind == .today ? [closeTabsBelow] : []),
+    ])
+  }
+
+  /// A page's submenu in its split's menu: Copy Link, Duplicate, and Mute or
+  /// Unmute, disabled while it isn't open (split-view spec, "A page's submenu
+  /// in the split's menu").
+  static func splitPageMenu(_ page: SplitMenuPage) -> [MenuItem] {
+    [copyLink, duplicate, mute(page.isMuted, isEnabled: page.isOpen)]
   }
 
   /// A folder's menu (tab-folders spec, "Folder menu"): Move to Space only

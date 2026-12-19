@@ -54,13 +54,13 @@ struct NamedSplitTests {
     #expect(NamedSplitCell.Content.nameChange(draft: two, current: "Reading", pageCount: 2) == .rename(two))
   }
 
-  @Test func renameInAChipsMenuNamesTheSplitAndAnEmptyNameUndoesIt() throws {
+  @Test func renameInTheSplitsMenuNamesTheSplitAndAnEmptyNameUndoesIt() throws {
     guard case .split(let chips) = splitRow() else {
       Issue.record("An unnamed split isn't a row of chips")
       return
     }
-    // Either chip's Rename… names the split, not its tab.
-    let renameChip = try #require(renameItem(chips.menuItems(1)))
+    // The split's Rename… names the split, not its tab.
+    let renameChip = try #require(renameItem(chips.menuItems()))
     renameChip()
     #expect(w.model.renaming?.row == .split(news.tabID))
     guard case .namedSplit(let field) = splitRow() else {

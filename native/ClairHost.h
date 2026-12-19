@@ -246,8 +246,7 @@ NS_SWIFT_NAME(ClairHost)
 // `folderID`, a folder of that Space (D5): the pin takes the tab's URL as its
 // pinned URL, its title, icon and custom name, and the tab, with its Peek,
 // stays open and bound to it. A folder of another Space is ignored. A tab of a
-// split of two Today tabs pins the split, as one pinned split with its ratio;
-// a tab of a split with a pinned tab or favorite is ignored.
+// split of two Today tabs pins the split, as one pinned split with its ratio.
 - (void)pinTab:(ClairTabID)tabID
       inFolder:(nullable ClairFolderID)folderID
        atIndex:(NSInteger)index NS_SWIFT_NAME(pin(tab:inFolder:at:));
@@ -752,8 +751,9 @@ NS_SWIFT_NAME(ClairTab)
 @property(nonatomic, readonly, copy, nullable) NSString *name;
 // The other tab of the tab's split, or ClairTabIDNone outside a split
 // (add-split-view design D1, D2). A split holds two tabs of one window, shown
-// side by side; the active tab is the focused pane. Its tabs may be two Today
-// tabs, a pinned split's, or a Today tab and a pinned tab's or favorite's.
+// side by side; the active tab is the focused pane. Its tabs are two Today
+// tabs or a pinned or favorited split's, never a lone pinned tab's or
+// favorite's (split-pins-by-copy design D1).
 @property(nonatomic, readonly) ClairTabID splitPartnerID;
 // Whether the tab is a split's leading pane. NO outside a split.
 @property(nonatomic, readonly) BOOL isLeadingPane;
@@ -1355,17 +1355,25 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)expandPeekOfTab:(ClairTabID)tabID NS_SWIFT_NAME(expandPeek(of:));
 // Turns the tab's Peek into a normal tab, as -expandPeekOfTab: does, as the
 // trailing, focused pane of a split with its parent (add-split-view design
-// D11). Ignored while the parent is in a split.
+// D11). A pinned tab's or favorite's copy leads in its place, and the parent
+// stays with its pin, without the Peek (split-pins-by-copy design D1). Ignored
+// while the parent is in a split.
 - (void)openPeekInSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(openPeekInSplit(of:));
 
 // --- Split view (add-split-view design D1, D2, D4, D8, D12) ---
 // Every call naming a tab works on any tab of the window's rows, whichever
 // window holds it, and the split it makes or changes is shown here. Focusing
 // a pane is -activateTab:.
+// A pinned tab's or favorite's page is never a pane of a Today split
+// (split-pins-by-copy design D1): each call below that would put one in a
+// split puts a copy of it there instead, made as -duplicateTab: makes a
+// pinned tab's copy, in the background, and leaves the pinned tab or favorite
+// as it was.
 // Makes a split of `tabID` and `otherID`, `otherID` on `side`, focused, with
-// equal panes. Either may be a Today tab, a pinned tab's or a favorite's.
-// Ignored when they're the same tab, either is a Peek, or either is in a
-// split.
+// equal panes. Either may be a Today tab, a pinned tab's or a favorite's,
+// which a copy stands for. The split's row is the Today tab's, or the first
+// of Today when both are pins' tabs. Ignored when they're the same tab,
+// either is a Peek, or either is in a split.
 - (void)splitTab:(ClairTabID)tabID
          withTab:(ClairTabID)otherID
             side:(ClairSplitSide)side NS_SWIFT_NAME(split(tab:with:side:));
@@ -1396,6 +1404,24 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)closeSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(closeSplit(of:));
 // Sets the leading pane's share of the width, clamped to 0.05 to 0.95.
 - (void)setSplitRatio:(double)ratio ofTab:(ClairTabID)tabID NS_SWIFT_NAME(setSplitRatio(_:of:));
+// Opens a copy of the pin's page as a background Today tab, first in the
+// shown Space (split-pins-by-copy design D4): a duplicate of its page while
+// it's open, in whichever window holds it, or a new tab at its pinned URL
+// while it isn't, which stays not open. Returns the copy's tab, which ClairUI
+// passes to the calls above, or ClairTabIDNone for an unknown pin, and in an
+// incognito or guest window.
+- (ClairTabID)openCopyOfPin:(ClairPinID)pinID NS_SWIFT_NAME(openCopy(ofPin:));
+// Duplicate in a Today split's menu (split-pins-by-copy design D9): opens a
+// copy of each of its pages, as -duplicateTab: does, as a new Today split with
+// the same pane order and ratio, unnamed, the pane matching the focused one
+// focused, as the row directly below the split's, and shows it. Ignored for a
+// tab outside a split.
+- (void)duplicateSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(duplicateSplit(of:));
+// Duplicate in a pinned or favorited split's menu: the same, with a page that
+// isn't open opened at its pinned URL, as the first row of Today in the shown
+// Space. The pinned or favorited split stays as it was, its pages open or
+// not. Ignored for an unknown split, and in an incognito or guest window.
+- (void)duplicatePinnedSplit:(ClairPinnedSplitID)splitID NS_SWIFT_NAME(duplicatePinnedSplit(_:));
 
 // --- Navigation of the active tab: back, forward, reload (which also
 // reloads a crashed page) and stop ---

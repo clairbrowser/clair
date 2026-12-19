@@ -18,15 +18,13 @@ enum MenuBuilder {
     case submenu(String, [Entry])
     /// An action with an icon, as a tab with its favicon (add-split-view D9).
     case icon(String, NSImage?, () -> Void)
-    /// A disabled submenu.
-    case disabledSubmenu(String)
     case separator
 
     /// The item's title, or nil for a separator.
     var title: String? {
       switch self {
       case .action(let title, _), .checked(let title, _), .disabled(let title), .submenu(let title, _),
-        .icon(let title, _, _), .disabledSubmenu(let title):
+        .icon(let title, _, _):
         title
       case .separator: nil
       }
@@ -48,10 +46,6 @@ enum MenuBuilder {
         menu.addItem(item)
       case .disabled(let title):
         menu.addItem(disabledItem(title))
-      case .disabledSubmenu(let title):
-        let item = disabledItem(title)
-        item.submenu = NSMenu()
-        menu.addItem(item)
       case .icon(let title, let image, let action):
         let item = item(title, action: action)
         item.setFavicon(image)

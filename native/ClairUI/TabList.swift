@@ -99,8 +99,8 @@ struct TabList {
     }
 
     /// Whether `rename` is one of the row's: for a Today row, of its panes'
-    /// tabs, or of the pins whose pages they are.
-    func isRenamed(by rename: RowRename?, panes: [TabID], panePins: [PinID]) -> Bool {
+    /// tabs.
+    func isRenamed(by rename: RowRename?, panes: [TabID]) -> Bool {
       guard let row = rename?.row else { return false }
       switch (self, row) {
       case (.pinned(.pin(let pin, _)), .pin(let pinID)): return pin.pinID == pinID
@@ -108,7 +108,6 @@ struct TabList {
       case (.pinned(.split(let split, _)), .pinnedSplit(let splitID)): return split.pinnedSplitID == splitID
       case (.pinned(.folder(let folder, _)), .folder(let folderID)): return folder.folderID == folderID
       case (.tab, .tab(let tabID)), (.tab, .split(let tabID)): return panes.contains(tabID)
-      case (.tab, .pin(let pinID)): return panePins.contains(pinID)
       default: return false
       }
     }
@@ -121,10 +120,9 @@ struct TabList {
     let rows = TabListLogic.rows(tabs)
     let peeks = model.rowPeeks(in: tabs)
     let highlighted = model.highlightedTab
-    let highlightedPin = model.highlightedPinTab
     let moveTargets = model.showsSpaces ? SpacesLogic.moveTargets(from: model.shownSpaceID, in: model.spaces.spaces) : []
     let collapsed = model.isPinnedSectionCollapsed
-    let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlightedPin)
+    let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlighted)
     // Under the Space header, pinned tabs or not, as in Arc.
     let showsDivider = PinsLogic.showsDivider(todayRowCount: rows.count, showsPins: model.showsPins)
     let listItems: [Item] =
@@ -140,8 +138,7 @@ struct TabList {
           pressKind: item.pressKind(isRecording: isRecording(item), showsSpeaker: showsSpeaker(item)),
           isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
-          content: content(
-            of: item, peeks: peeks, highlighted: highlighted, highlightedPin: highlightedPin, moveTargets: moveTargets))
+          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
       },
       isLive: isLive,
       dragged: { item in dragged(item, in: listItems) },
@@ -156,13 +153,11 @@ struct TabList {
       onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil)
   }
 
-  /// Whether the row shows a rename field. A pinned tab whose page is in a
-  /// Today split shows it in both its rows.
+  /// Whether the row shows a rename field.
   private func isRenamed(_ item: Item, by renaming: RowRename?, in allTabs: [any ClairTab]) -> Bool {
-    guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: [], panePins: []) }
+    guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: []) }
     let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] } ?? [tab.tabID]
-    // A Today split's pane holding a pinned tab's page renames the pin.
-    return item.isRenamed(by: renaming, panes: panes, panePins: panes.compactMap { model.pin(ofTab: $0)?.pinID })
+    return item.isRenamed(by: renaming, panes: panes)
   }
 
   /// The sidebar's own menu: the Space header's.
@@ -184,9 +179,9 @@ struct TabList {
 
   private func dropRow(_ item: Item) -> TabListDropPlace.Row {
     switch item {
-    case .pinned(.pin(let pin, _)):
-      TabListDropPlace.Row(
-        kind: .pinnedTab, inSplit: model.tab(ofPin: pin).map { $0.splitPartnerID != ClairTabIDNone } ?? false)
+    // A pinned tab's page is never a split's pane: a split with it holds a
+    // copy (split-pins-by-copy D1).
+    case .pinned(.pin): TabListDropPlace.Row(kind: .pinnedTab)
     case .pinned(.split): TabListDropPlace.Row(kind: .split)
     case .pinned(.folder(let folder, let place)):
       // Closed or open, the folder's middle takes a drop while it lists
@@ -217,8 +212,8 @@ struct TabList {
       return (.todayTab(inSplit: tab.map { $0.splitPartnerID != ClairTabIDNone } ?? false), row)
     case .pin(let pinID):
       guard let pin = model.spaces.pin(pinID) else { return nil }
-      let inSplit =
-        pin.pinnedSplitID != nil || model.tab(ofPin: pin).map { $0.splitPartnerID != ClairTabIDNone } ?? false
+      // A pinned or favorited split's pin is the whole split.
+      let inSplit = pin.pinnedSplitID != nil
       return (pin.isFavorite ? .favorite(inSplit: inSplit) : .pinnedTab(inSplit: inSplit), row)
     case .folder(let folderID):
       guard let folder = model.spaces.folder(folderID) else { return nil }
@@ -316,7 +311,7 @@ struct TabList {
 
   /// What the row's cell shows.
   private func content(
-    of item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, highlightedPin: TabID, moveTargets: [any ClairSpace]
+    of item: Item, peeks: [TabID: any ClairTab], highlighted: TabID, moveTargets: [any ClairSpace]
   ) -> TabListContent {
     switch item {
     case .pinned(.pin(let pin, _)):
@@ -324,7 +319,7 @@ struct TabList {
       let peek = tab.flatMap { $0.peekID != ClairTabIDNone ? model.pinTabs[$0.peekID] : nil }
       return .pin(
         PinCell.Content(
-          pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlightedPin,
+          pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted,
           isWindowKey: model.isWindowKey, moveTargets: moveTargets,
           rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil, actions: actions,
           tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:))))

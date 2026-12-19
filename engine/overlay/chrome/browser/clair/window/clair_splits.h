@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/functional/callback_forward.h"
@@ -66,6 +67,28 @@ class ClairSplits : public TabStripModelObserver {
             tabs::TabInterface* focus);
   // D2, D13b: a new tab page as the trailing, focused pane of `tab`'s split.
   void MakeWithNewTab(tabs::TabInterface* tab);
+  // split-pins-by-copy D1: `tab`, or for a pinned tab's or favorite's page, a
+  // copy of it made here as Duplicate makes one, in the background, the
+  // first Today tab of the shown Space, whichever window holds the page.
+  // Null when it can't be copied.
+  tabs::TabInterface* CopyOfPinned(tabs::TabInterface* tab);
+  // split-pins-by-copy D4: a copy of `pin`'s page as CopyOfPinned() makes
+  // it, or a new background tab at its pinned URL, first in Today, while it
+  // has none, which leaves it closed. Null for an unknown pin or another
+  // profile's, and in an incognito or guest window.
+  tabs::TabInterface* CopyOfPin(const std::string& pin);
+  // Whether `tab` can be a pane of a new split once CopyOfPinned() has
+  // passed it: a pinned tab's or favorite's page always, as a copy stands for
+  // it, and any other tab of the window's rows that is neither a Peek nor in
+  // a split.
+  static bool CanSplit(const tabs::TabInterface* tab);
+  // split-pins-by-copy D9: copies of the pages of `tab`'s split as a new
+  // Today split, with its pane order and ratio, unnamed, the row right below
+  // it, shown with the copy of the pane focused last focused.
+  void Duplicate(tabs::TabInterface* tab);
+  // The same for the pinned or favorited split `split`, a page that isn't
+  // open opening at its pinned URL, as the first row of Today.
+  void DuplicatePinned(const std::string& split);
   // D8: `replacement` takes `pane`'s place in its split, focused; `pane`
   // leaves the split with its page.
   void Replace(tabs::TabInterface* pane, tabs::TabInterface* replacement);
@@ -119,6 +142,21 @@ class ClairSplits : public TabStripModelObserver {
   // D6: a split Chromium made puts the tab that was active, the one the link
   // was clicked in, in the leading pane.
   void LeadWith(split_tabs::SplitTabId split, tabs::TabHandle leading);
+  // split-pins-by-copy D3: a split Chromium made holding a pinned tab's or
+  // favorite's page: restored, it ends, the page staying with its pin;
+  // otherwise a copy of the page takes its pane.
+  void LeaveOutPinnedPages(split_tabs::SplitTabId split, bool restored);
+  // Whether `tab` is a pinned tab's or favorite's page outside a pinned or
+  // favorited split with `partner`.
+  static bool IsLonePinnedPage(const tabs::TabInterface* tab,
+                               const tabs::TabInterface* partner);
+  // D9: `copies`, leading first, as a new Today split with `ratio`, the
+  // row right below `above`'s, or the first of Today without it, the copy at
+  // `focus_index` focused.
+  void MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
+                     double ratio,
+                     size_t focus_index,
+                     tabs::TabInterface* above);
   // D5: both panes of the shown split are visible, and a page leaving it
   // isn't unless the window shows it otherwise.
   void UpdateVisibility(const std::vector<tabs::TabInterface*>& panes);

@@ -228,6 +228,13 @@ extension BrowserWindowController {
     PinDialogs.showRename(of: pin, on: dialogs, spaces: model.spaces)
   }
 
+  func renameFavoritedSplit(_ splitID: PinnedSplitID) {
+    guard let split = model.favoriteItems.lazy.compactMap(\.split).first(where: { $0.pinnedSplitID == splitID }) else {
+      return
+    }
+    PinDialogs.showRename(ofSplit: split, on: dialogs, spaces: model.spaces)
+  }
+
   func clearToday() {
     guard model.showsPins, TabListLogic.rowCount(model.tabs) > 0 else { return }
     model.spaces.clearToday(inSpace: model.shownSpaceID)

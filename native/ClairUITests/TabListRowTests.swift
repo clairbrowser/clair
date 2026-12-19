@@ -64,14 +64,16 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: renaming, sizes: sizes())
   }
 
+  /// A Today split that isn't selected, hovered: its row's × narrows the
+  /// trailing chip (split-pins-by-copy D7).
   @Test func aSplitsRowIsSound() {
     let cell = SplitCell(frame: .zero)
     cell.show(
       .split(
         SplitCell.Content(
           pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, onChipClose: { _ in },
-          menuItems: { _ in [] })), id: "split", indent: 0)
+          isWindowKey: true, button: .closeSplit, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
+      indent: 0)
     cell.showHover(true)
     expectSoundLayout(of: cell, sizes: sizes())
     cell.setSplitPreview(SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil), side: .trailing)
@@ -107,7 +109,7 @@ struct TabListRowLayoutTests {
       .split(
         SplitCell.Content(
           pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })), id: "split",
+          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
       indent: deepest)
     expectSoundLayout(of: split, sizes: sizes())
     split.showHover(true)
@@ -289,7 +291,7 @@ struct TabListRowLayoutTests {
       .split(
         SplitCell.Content(
           pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
-          onChipClose: { _ in }, menuItems: { _ in [] })), id: "split", indent: 0)
+          onChipClose: { _ in }, menuItems: { [] })), id: "split", indent: 0)
     cell.showHover(true)
     return cell
   }
@@ -349,7 +351,7 @@ struct TabListRowLayoutTests {
       .split(
         SplitCell.Content(
           pages: pages, isActive: true, isWindowKey: true, button: .closeKeepingPins, onActivate: {}, onButton: {},
-          menuItems: { _ in [] })), id: "split", indent: 0)
+          menuItems: { [] })), id: "split", indent: 0)
     return cell
   }
 
@@ -662,7 +664,7 @@ struct TabListRowLayoutTests {
         .split(
           SplitCell.Content(
             pages: titles.map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })),
+            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })),
         id: "split", indent: 0)
       cell.layoutSubtreeIfNeeded()
     }

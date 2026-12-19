@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #import "chrome/browser/clair/clair_pin_store.h"
+#include "chrome/browser/clair/clair_profiles.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -82,11 +83,16 @@ ClairSplits::ClairSplits(ClairBrowserWindow* window)
     : window_(window), model_(window->browser()->tab_strip_model()) {
   model_->AddObserver(this);
   // A window that session restore filled before this existed watches its
-  // splits' panes.
+  // splits' panes, and ends those an earlier version saved with a pinned
+  // tab's or favorite's page (split-pins-by-copy D3).
   for (const split_tabs::SplitTabId& split : model_->ListSplits()) {
     for (tabs::TabInterface* tab : model_->GetSplitData(split)->ListTabs()) {
       Watch(tab);
     }
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ClairSplits::LeaveOutPinnedPages,
+                                  weak_factory_.GetWeakPtr(), split,
+                                  /*restored=*/true));
   }
 }
 
@@ -217,14 +223,148 @@ void ClairSplits::MakeWithNewTab(tabs::TabInterface* tab) {
   if (!new_tab) {
     return;
   }
-  // Its row is the split's: after the tab's in Today, or at the top when the
-  // tab is a pinned tab's or a favorite's.
-  if (ClairSpaceTabs* lists = window_->space_tabs()) {
-    if (!lists->SpaceOf(tab).empty() && lists->PinOf(tab).empty()) {
-      lists->MoveTabBeside(new_tab, tab, /*after=*/true);
-    }
+  // Its row is the split's, after the tab's in Today. A pinned tab's or
+  // favorite's page reaches here as its copy (split-pins-by-copy D1).
+  if (ClairSpaceTabs* lists = window_->space_tabs();
+      lists && !lists->SpaceOf(tab).empty()) {
+    lists->MoveTabBeside(new_tab, tab, /*after=*/true);
   }
   Make(tab, new_tab, /*other_leading=*/false, 0.5, new_tab);
+}
+
+// static
+bool ClairSplits::IsLonePinnedPage(const tabs::TabInterface* tab,
+                                   const tabs::TabInterface* partner) {
+  ClairSpaceTabs* lists =
+      tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+  const std::string pin = lists ? lists->PinOf(tab) : std::string();
+  if (pin.empty()) {
+    return false;
+  }
+  // add-split-view D10: a pinned or favorited split's pages are its own.
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* record = store->Find(pin);
+  const clair::Pin* other =
+      partner ? store->Find(lists->PinOf(partner)) : nullptr;
+  return !record || !other || record->split.empty() ||
+         record->split != other->split;
+}
+
+// static
+bool ClairSplits::CanSplit(const tabs::TabInterface* tab) {
+  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+  if (!holder) {
+    return false;
+  }
+  ClairSpaceTabs* lists = ClairSpaceTabs::ForWebContents(tab->GetContents());
+  if (lists && !lists->PinOf(tab).empty()) {
+    return true;
+  }
+  ClairPeeks* peeks = holder->peeks();
+  return !tab->IsSplit() && !(peeks && peeks->ParentOf(tab));
+}
+
+tabs::TabInterface* ClairSplits::CopyOfPinned(tabs::TabInterface* tab) {
+  ClairSpaceTabs* lists =
+      tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+  if (!lists || lists->PinOf(tab).empty()) {
+    return tab;
+  }
+  // As -[ClairBrowser duplicateTab:] copies a pinned tab, in the background:
+  // the pin keeps its page, which stays where it is.
+  return window_->DuplicateTab(tab, /*active=*/false);
+}
+
+tabs::TabInterface* ClairSplits::CopyOfPin(const std::string& pin) {
+  ClairSpaceTabs* lists = window_->space_tabs();
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* record = store->Find(pin);
+  if (!lists || !lists->is_regular() || !record ||
+      store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile())) {
+    return nullptr;
+  }
+  if (tabs::TabInterface* bound = lists->BoundTab(pin)) {
+    return CopyOfPinned(bound);
+  }
+  // A closed pin stays closed: the copy opens at its pinned URL, unbound.
+  return window_->OpenBackgroundTab(record->url);
+}
+
+void ClairSplits::Duplicate(tabs::TabInterface* tab) {
+  const std::vector<tabs::TabInterface*> panes = PanesOf(tab);
+  if (panes.size() != 2) {
+    return;
+  }
+  // A pinned or favorited split's pages are copied as its menu's Duplicate
+  // copies them, at the top.
+  if (ClairSpaceTabs* lists =
+          ClairSpaceTabs::ForWebContents(tab->GetContents())) {
+    const clair::Pin* pin =
+        clair::ClairPinStore::Get()->Find(lists->PinOf(panes[0]));
+    if (pin && !pin->split.empty()) {
+      DuplicatePinned(pin->split);
+      return;
+    }
+  }
+  const tabs::TabInterface* focused = LastFocusedPane(tab);
+  std::vector<tabs::TabInterface*> copies;
+  for (tabs::TabInterface* pane : panes) {
+    tabs::TabInterface* copy = window_->DuplicateTab(pane, /*active=*/false);
+    if (!copy) {
+      return;
+    }
+    copies.push_back(copy);
+  }
+  MakeDuplicate(copies, RatioOf(tab), focused == panes[1] ? 1 : 0,
+                panes.back());
+}
+
+void ClairSplits::DuplicatePinned(const std::string& split) {
+  ClairSpaceTabs* lists = window_->space_tabs();
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::PinnedSplit* record = store->FindSplit(split);
+  const std::vector<const clair::Pin*> pins =
+      record ? store->PinsOfSplit(split) : std::vector<const clair::Pin*>();
+  if (!lists || !lists->is_regular() || pins.size() != 2 ||
+      store->ProfileOf(*pins[0]) != ClairProfiles::IDOf(lists->profile())) {
+    return;
+  }
+  // The pane focused last while its pages are open as a split, or the
+  // leading one.
+  tabs::TabInterface* lead = lists->BoundTab(pins[0]->id);
+  tabs::TabInterface* trail = lists->BoundTab(pins[1]->id);
+  const size_t focus_index =
+      lead && PartnerOf(lead) == trail && LastFocusedPane(lead) == trail ? 1
+                                                                          : 0;
+  std::vector<tabs::TabInterface*> copies;
+  for (const clair::Pin* pin : pins) {
+    tabs::TabInterface* copy = CopyOfPin(pin->id);
+    if (!copy) {
+      return;
+    }
+    copies.push_back(copy);
+  }
+  MakeDuplicate(copies, record->ratio, focus_index, /*above=*/nullptr);
+}
+
+void ClairSplits::MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
+                                double ratio,
+                                size_t focus_index,
+                                tabs::TabInterface* above) {
+  if (copies.size() != 2) {
+    return;
+  }
+  // D2: one Today row, below the split it copies or at the top.
+  if (ClairSpaceTabs* lists = window_->space_tabs()) {
+    if (above && lists->SpaceOf(above) == lists->SpaceOf(copies[0])) {
+      lists->MoveTabBeside(copies[0], above, /*after=*/true);
+    } else {
+      lists->MoveTab(copies[0], 0);
+    }
+    lists->MoveTabBeside(copies[1], copies[0], /*after=*/true);
+  }
+  Make(copies[0], copies[1], /*other_leading=*/false, ratio,
+       copies[std::min<size_t>(focus_index, 1)]);
 }
 
 void ClairSplits::Replace(tabs::TabInterface* pane,
@@ -348,7 +488,13 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     target = partner->GetContents();
   } else {
     // A new tab right after the page, in the background, then the trailing,
-    // focused pane of a split with it. Its row keeps the page's place.
+    // focused pane of a split with it. Its row keeps the page's place. A
+    // pinned tab's or favorite's page stays with its pin, and a copy of it
+    // leads (split-pins-by-copy D1, D2).
+    source_tab = CopyOfPinned(source_tab);
+    if (!source_tab) {
+      return false;
+    }
     NavigateParams nav_params(window_->browser(), params.url, params.transition);
     nav_params.FillNavigateParamsFromOpenURLParams(params);
     nav_params.source_contents = source;
@@ -397,6 +543,10 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     target = partner->GetContents();
   } else if (new_contents) {
     // As for a link without a target: its contents, right after the page.
+    source_tab = CopyOfPinned(source_tab);
+    if (!source_tab) {
+      return false;
+    }
     NavigateParams nav_params(window_->browser(), std::move(new_contents));
     nav_params.source_contents = source;
     nav_params.url = target_url;
@@ -432,12 +582,8 @@ void ClairSplits::SplitWithNewPage(tabs::TabInterface* source,
   if (!tab || IndexOf(tab) == TabStripModel::kNoTab) {
     return;
   }
-  // From a pinned tab or favorite, whose row isn't in Today, the split's row
-  // is the new tab's, at the top.
-  if (ClairSpaceTabs* lists = window_->space_tabs();
-      lists && (!lists->PinOf(source).empty() || lists->SpaceOf(source).empty())) {
-    lists->MoveTab(tab, 0);
-  }
+  // A pinned tab's or favorite's page is `source` as its copy, the first
+  // Today row (split-pins-by-copy D2), so the split's row is the source's.
   Make(source, tab, /*other_leading=*/false, 0.5, tab);
 }
 
@@ -514,6 +660,47 @@ void ClairSplits::LeadWith(split_tabs::SplitTabId split,
   base::AutoReset<bool> changing(&changing_, true);
   model_->ReverseTabsInSplit(split);
   Changed(PanesOf(tab));
+}
+
+void ClairSplits::LeaveOutPinnedPages(split_tabs::SplitTabId split,
+                                      bool restored) {
+  if (!model_ || !model_->ContainsSplit(split)) {
+    return;
+  }
+  const std::vector<tabs::TabInterface*> panes =
+      model_->GetSplitData(split)->ListTabs();
+  if (panes.size() != 2) {
+    return;
+  }
+  tabs::TabInterface* pinned = nullptr;
+  for (size_t i = 0; i < panes.size(); ++i) {
+    if (IsLonePinnedPage(panes[i], panes[1 - i])) {
+      pinned = panes[i];
+      break;
+    }
+  }
+  if (!pinned) {
+    return;
+  }
+  // Restored, as an earlier version saved it: the Today tab alone in the
+  // split's place, and the page with its pin.
+  if (restored) {
+    Separate(pinned);
+    return;
+  }
+  // Open Link in Split View: the copy takes the page's pane, the page staying
+  // with its pin rather than becoming a row below, and the pane that was
+  // focused stays so.
+  tabs::TabInterface* active = model_->GetActiveTab();
+  tabs::TabInterface* copy = CopyOfPinned(pinned);
+  if (!copy || copy == pinned) {
+    Separate(pinned);
+    return;
+  }
+  Replace(pinned, copy);
+  if (active && active != pinned && PartnerOf(active) == copy) {
+    ActivateTab(active);
+  }
 }
 
 void ClairSplits::KeepPinnedRatio(split_tabs::SplitTabId split) {
@@ -618,17 +805,27 @@ void ClairSplits::OnSplitTabChanged(const SplitTabChange& change) {
       Profile* profile = window_->browser()->GetProfile();
       sessions::TabRestoreService* tab_restore =
           TabRestoreServiceFactory::GetForProfile(profile);
+      const bool restoring = SessionRestore::IsRestoring(profile) ||
+                             (tab_restore && tab_restore->IsRestoring());
       if (!changing_ &&
           added->reason() ==
               SplitTabChange::SplitTabAddReason::kNewSplitTabAdded &&
-          !SessionRestore::IsRestoring(profile) &&
-          !(tab_restore && tab_restore->IsRestoring()) &&
-          active && std::ranges::find(changed, active) != changed.end() &&
+          !restoring && active &&
+          std::ranges::find(changed, active) != changed.end() &&
           changed.front() != active) {
         base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE,
             base::BindOnce(&ClairSplits::LeadWith, weak_factory_.GetWeakPtr(),
                            change.split_id, active->GetHandle()));
+      }
+      // split-pins-by-copy D3: a split Chromium made, restored or from Open
+      // Link in Split View, never holds a pinned tab's or favorite's page,
+      // once its pane order is settled.
+      if (!changing_) {
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(&ClairSplits::LeaveOutPinnedPages,
+                                      weak_factory_.GetWeakPtr(),
+                                      change.split_id, restoring));
       }
       break;
     }

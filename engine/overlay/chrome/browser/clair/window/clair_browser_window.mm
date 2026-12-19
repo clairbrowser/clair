@@ -51,11 +51,14 @@
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service_base.h"
+#include "chrome/browser/sessions/session_service_lookup.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_handler.h"
 #include "chrome/browser/ui/autofill/save_address_bubble_controller.h"
 #include "chrome/browser/ui/autofill/update_address_bubble_controller.h"
 #include "chrome/browser/ui/browser.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -1151,7 +1154,9 @@ namespace {
 
 // The row `tab` shows in: its parent if it's a Peek, in whichever window;
 // for a split's pane, the split's row (add-split-view D2): its pane listed in
-// Today, or its leading pane when both are pinned tabs' or favorites'.
+// Today, or its leading pane when both are a pinned or favorited split's. A
+// lone pinned tab's or favorite's page is never a pane (split-pins-by-copy
+// D1).
 tabs::TabInterface* RowOf(tabs::TabInterface* tab) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
@@ -1630,8 +1635,7 @@ void ClairBrowserWindow::CloseTabsBelow(tabs::TabInterface* tab) {
   ClairBrowserWindow* holder = HolderOf(tab);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
   // add-split-view: a split is one row, which shows where its Today pane is
-  // listed when its other pane is a pinned tab or favorite. Neither pane is
-  // below it.
+  // listed. Neither pane is below it.
   tabs::TabInterface* row = RowOf(tab);
   std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(row);
   if (panes.empty()) {
@@ -1711,6 +1715,70 @@ void ClairBrowserWindow::OpenInShownSpace(const GURL& url) {
   Navigate(&params);
 }
 
+tabs::TabInterface* ClairBrowserWindow::DuplicateTab(tabs::TabInterface* tab,
+                                                     bool active) {
+  ClairBrowserWindow* holder = HolderOf(tab);
+  if (!tab || !holder) {
+    return nullptr;
+  }
+  TabStripModel* source_strip = holder->browser()->tab_strip_model();
+  const int source_index = source_strip->GetIndexOfTab(tab);
+  // Chromium's own guard, asked of the window that holds it.
+  if (source_index == TabStripModel::kNoTab ||
+      !chrome::CanDuplicateTabAt(holder->browser(), source_index)) {
+    return nullptr;
+  }
+  ClairSpaceTabs* lists = ClairSpaceTabs::ForWebContents(tab->GetContents());
+  const bool bound = lists && !lists->PinOf(tab).empty();
+  TabStripModel* strip = browser_->tab_strip_model();
+  content::WebContents* copy = nullptr;
+  if (holder == this && active) {
+    copy = chrome::DuplicateTabAt(browser_, source_index);
+  } else {
+    // share-tabs-across-windows D1: a copy of another window's tab opens
+    // here; DuplicateTabAt() would put it in that window, in whichever Space
+    // it shows. A copy in the background is made the same way, as
+    // DuplicateTabAt() always activates its copy, at the strip's end, where
+    // it parts no split's panes.
+    std::unique_ptr<content::WebContents> clone = tab->GetContents()->Clone();
+    copy = clone.get();
+    strip->InsertWebContentsAt(
+        strip->count(), std::move(clone),
+        (active ? AddTabTypes::ADD_ACTIVE : AddTabTypes::ADD_NONE) |
+            AddTabTypes::ADD_INHERIT_OPENER);
+    if (SessionServiceBase* session =
+            GetAppropriateSessionServiceIfExisting(browser_)) {
+      session->TabRestored(copy, /*pinned=*/false);
+    }
+  }
+  tabs::TabInterface* copied =
+      copy ? tabs::TabInterface::MaybeGetFromContents(copy) : nullptr;
+  if (copied && space_tabs_) {
+    // add-pinned-tabs-and-favorites D8: a pinned tab's or favorite's copy is
+    // a Today tab at the top.
+    if (bound) {
+      space_tabs_->MoveTab(copied, 0);
+    } else if (holder != this) {
+      space_tabs_->MoveTabBeside(copied, tab, /*after=*/true);
+    }
+  }
+  return copied;
+}
+
+tabs::TabInterface* ClairBrowserWindow::OpenBackgroundTab(const GURL& url) {
+  NavigateParams params(browser_, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+  params.disposition = WindowOpenDisposition::kNewBackgroundTab;
+  params.window_action = NavigateParams::WindowAction::kNoAction;
+  Navigate(&params);
+  content::WebContents* contents = params.navigated_or_inserted_contents;
+  tabs::TabInterface* tab =
+      contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
+  if (tab && space_tabs_) {
+    space_tabs_->MoveTab(tab, 0);
+  }
+  return tab;
+}
+
 // --- Split view (add-split-view D2, D8, D10 to D12) ---
 
 void ClairBrowserWindow::BringHere(tabs::TabInterface* tab,
@@ -1733,8 +1801,25 @@ void ClairBrowserWindow::BringHere(tabs::TabInterface* tab,
 void ClairBrowserWindow::SplitTabs(tabs::TabInterface* tab,
                                    tabs::TabInterface* other,
                                    bool other_leading) {
-  if (!tab || !other || tab == other || !splits_) {
+  if (!tab || !other || tab == other || !splits_ ||
+      !ClairSplits::CanSplit(tab) || !ClairSplits::CanSplit(other)) {
     return;
+  }
+  // split-pins-by-copy D1, D2: a pinned tab's or favorite's page stays with
+  // its pin, and a copy of it joins the split, beside the Today tab, whose
+  // place the split's row takes, or at the top with another copy.
+  const bool tab_copied = space_tabs_ && !space_tabs_->PinOf(tab).empty();
+  const bool other_copied = space_tabs_ && !space_tabs_->PinOf(other).empty();
+  tab = splits_->CopyOfPinned(tab);
+  other = splits_->CopyOfPinned(other);
+  if (!tab || !other) {
+    return;
+  }
+  if (tab_copied || other_copied) {
+    tabs::TabInterface* copy = other_copied ? other : tab;
+    tabs::TabInterface* beside = copy == other ? tab : other;
+    const bool copy_leading = (copy == other) == other_leading;
+    space_tabs_->MoveTabBeside(copy, beside, /*after=*/!copy_leading);
   }
   base::OnceClosure make = base::BindOnce(
       [](base::WeakPtr<ClairBrowserWindow> window, tabs::TabHandle first,
@@ -1760,7 +1845,13 @@ void ClairBrowserWindow::SplitTabs(tabs::TabInterface* tab,
 }
 
 void ClairBrowserWindow::SplitWithNewTab(tabs::TabInterface* tab) {
-  if (!tab || !splits_) {
+  if (!tab || !splits_ || !ClairSplits::CanSplit(tab)) {
+    return;
+  }
+  // split-pins-by-copy D1, D2: a pinned tab's or favorite's copy, the first
+  // Today row.
+  tab = splits_->CopyOfPinned(tab);
+  if (!tab) {
     return;
   }
   BringHere(tab, base::BindOnce(
@@ -1781,7 +1872,15 @@ void ClairBrowserWindow::ShowSplit(tabs::TabInterface* tab) {
 
 void ClairBrowserWindow::ReplacePane(tabs::TabInterface* pane,
                                      tabs::TabInterface* replacement) {
-  if (!pane || !replacement || !splits_ || HolderOf(pane) != this) {
+  if (!pane || !replacement || !splits_ || HolderOf(pane) != this ||
+      !ClairSplits::PartnerOf(pane) || replacement == pane ||
+      replacement == ClairSplits::PartnerOf(pane) ||
+      !ClairSplits::CanSplit(replacement)) {
+    return;
+  }
+  // split-pins-by-copy D1: a pinned tab's or favorite's copy.
+  replacement = splits_->CopyOfPinned(replacement);
+  if (!replacement) {
     return;
   }
   BringHere(replacement,
@@ -1977,8 +2076,17 @@ void ClairBrowserWindow::OpenPeekInSplit(tabs::TabInterface* tab) {
   if (!peek || ClairSplits::PartnerOf(parent)) {
     return;
   }
+  // split-pins-by-copy D1, D2: a pinned tab's or favorite's page stays with
+  // its pin, without its Peek, and a copy of it leads, the first Today row.
+  tabs::TabInterface* lead = holder->splits()->CopyOfPinned(parent);
+  if (!lead) {
+    return;
+  }
   peeks->Expand(parent);
-  holder->splits()->Make(parent, peek, /*other_leading=*/false, 0.5, peek);
+  if (lead != parent && holder->space_tabs()) {
+    holder->space_tabs()->MoveTabBeside(peek, lead, /*after=*/true);
+  }
+  holder->splits()->Make(lead, peek, /*other_leading=*/false, 0.5, peek);
 }
 
 // --- Window groups (add-profiles D3 to D6, D8, D13) ---

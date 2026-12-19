@@ -88,8 +88,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   // Split view (add-split-view design D8, D13a, D13b).
   /// Watches Option and Shift for the link status.
   nonisolated(unsafe) var flagsMonitor: Any?
-  /// A closed pin dropped on the page, which splits once its page opens.
-  var pendingPinSplit: (pinID: PinID, then: (TabID) -> Void)?
   /// While a tab the page showed is dragged over it, the tab shown before,
   /// which the page shows in its place and a drop splits with.
   var pageDragStandIn: (dragged: TabID, shown: TabID)?
@@ -605,7 +603,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     pinsChanged()
     tabsChanged()
     recentTabsChanged()
-    finishPendingPinSplit()
   }
 
   func favoritesDidChange(_ profileID: ProfileID) {
@@ -616,7 +613,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     pinsChanged()
     tabsChanged()
     recentTabsChanged()
-    finishPendingPinSplit()
   }
 
   /// The window's rows were added, closed or moved, or it shows another
