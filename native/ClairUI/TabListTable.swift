@@ -9,7 +9,8 @@ import ClairHost
 /// Space's page hands to the table's coordinator (migrate-sidebar-to-appkit
 /// D1 to D8, D17, D18): one column as wide as the sidebar, a cell per row, in
 /// a scroll view that fills the room down to the footer. The table slides a
-/// folder's tabs and the pinned section in and out, fades a tab's row in and
+/// folder's tabs and the pinned section in and out from under the row above
+/// them (animate-folder-open-and-close), fades a tab's row in and
 /// out as the tab opens and closes (D3), takes the mouse (D8,
 /// D12), and is the source and the destination of drags, with Arc's places,
 /// line and band (D5 to D7).
@@ -81,6 +82,17 @@ struct TabListTable {
     private var heights: [CGFloat] = []
     /// New rows to fade in once they're laid out.
     private var fadingIn: IndexSet?
+    /// A slide to start once the rows are laid out.
+    private var pendingSlide: PendingSlide?
+    /// Ends the slide that runs.
+    private var slideTimer: Timer?
+    /// The rows masked while they slide in.
+    private var maskedRows: [NSView] = []
+    /// The pictures of the rows that slide away, each run's in a view that
+    /// clips them.
+    private(set) var slideOverlays: [NSView] = []
+    /// Whether a slide runs.
+    private(set) var isSliding = false
     private var overflows: Bool?
     /// The press in progress.
     private var press: Press?
@@ -105,6 +117,8 @@ struct TabListTable {
     /// The target of the last place a drag was over, until the rows change.
     private var lastTarget: (place: TabListDropPlace, item: SidebarDragItem, target: SidebarDropTarget?)?
     private let line = TabListInsertionLine()
+    /// Whether Reduce Motion is on, which tests set.
+    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     /// The row view showing the band: rows may come and go under a drag.
     private weak var bandView: TabListRowView?
 
@@ -121,6 +135,23 @@ struct TabListTable {
       /// Whether moving the pointer lifts the row.
       var drags: Bool
       let isNewTab: Bool
+    }
+
+    /// A row that goes, as it looked, and where it was in the table.
+    private struct RowPicture {
+      let row: Int
+      let frame: NSRect
+      let image: NSImage
+    }
+
+    /// A folder's or the pinned section's slide
+    /// (animate-folder-open-and-close D2, D3).
+    private enum PendingSlide {
+      /// The rows that came slide down from under the row before them.
+      case opening(TabListChange.Slide)
+      /// The pictures of the rows that went slide up under it; `removals`
+      /// are their rows in the list before.
+      case closing(TabListChange.Slide, removals: IndexSet, heights: [CGFloat], pictures: [RowPicture])
     }
 
     /// A split a dragged tab would make with a row.
@@ -201,20 +232,25 @@ struct TabListTable {
       lastTarget = nil
       guard let table else { return }
       let old = shown
+      let previousHeights = heights
       let oldHeights = Dictionary(
         zip(old?.rows.map(\.id) ?? [], heights), uniquingKeysWith: { first, _ in first })
       let state = new.state
       shown = state
       ids = state.rows.map(\.id)
       heights = new.rows.map(\.height)
-      let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      let reduceMotion = reducesMotion()
       let change = TabListChange.between(
         old ?? TabListChange.State(rows: []), state,
         animates: new.isLive && table.window != nil && !reduceMotion)
+      // A slide under way ends where it was going (D5) once the rows change
+      // again. It goes on through an update that only changes what they
+      // show, such as a title or the row under the pointer.
+      if old == nil || !change.isEmpty || heights != previousHeights { endSlide() }
       if old == nil {
         table.reloadData()
       } else if !change.isEmpty {
-        apply(change, in: table)
+        apply(change, in: table, previousHeights: previousHeights)
       }
       // Rows that stayed and changed height, such as "New Tab" as the
       // divider comes and goes.
@@ -246,6 +282,10 @@ struct TabListTable {
       if let fading = fadingIn {
         fadingIn = nil
         fadeIn(fading, in: table)
+      }
+      if let slide = pendingSlide {
+        pendingSlide = nil
+        start(slide, in: table)
       }
       if bandView != nil || line.isShown, !isDropTargeted { clearFeedback() }
       updateHovers()
@@ -279,20 +319,21 @@ struct TabListTable {
       }
     }
 
-    private func apply(_ change: TabListChange, in table: NSTableView) {
+    private func apply(_ change: TabListChange, in table: NSTableView, previousHeights: [CGFloat]) {
       switch change.style {
-      case .slide:
-        NSAnimationContext.runAnimationGroup { context in
-          context.duration = change.style.slideDuration ?? 0
-          context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-          context.allowsImplicitAnimation = true
-          table.beginUpdates()
-          table.removeRows(at: change.removals, withAnimation: .slideUp)
-          table.insertRows(at: change.insertions, withAnimation: .slideDown)
-          table.endUpdates()
-        } completionHandler: { [weak self] in
-          MainActor.assumeIsolated { self?.updateHovers() }
-        }
+      case .slide(opening: true):
+        // The table's own slide shows the new rows at once where they end,
+        // so the rows go in at once and `start` slides them once they're
+        // laid out. Rows that go with them just go.
+        changeAtOnce(change, in: table)
+        pendingSlide = .opening(TabListChange.slide(moving: change.insertions, heights: heights))
+      case .slide(opening: false):
+        // The rows that go leave no view to slide, so their pictures do.
+        let pictures = pictures(of: change.removals, in: table)
+        changeAtOnce(change, in: table)
+        pendingSlide = .closing(
+          TabListChange.slide(moving: change.removals, heights: previousHeights), removals: change.removals,
+          heights: previousHeights, pictures: pictures)
       case .fade(opening: false):
         NSAnimationContext.runAnimationGroup { context in
           context.duration = TabListChange.fadeDuration
@@ -311,15 +352,19 @@ struct TabListTable {
         insert(change.insertions, in: table)
         fadingIn = change.insertions
       case .atOnce:
-        // Without reloading the rows that stay, so a row under a press, a
-        // drag or a rename keeps its view.
-        NSAnimationContext.runAnimationGroup { context in
-          context.duration = 0
-          table.beginUpdates()
-          table.removeRows(at: change.removals, withAnimation: [])
-          table.insertRows(at: change.insertions, withAnimation: [])
-          table.endUpdates()
-        }
+        changeAtOnce(change, in: table)
+      }
+    }
+
+    /// Without reloading the rows that stay, so a row under a press, a drag
+    /// or a rename keeps its view.
+    private func changeAtOnce(_ change: TabListChange, in table: NSTableView) {
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0
+        table.beginUpdates()
+        table.removeRows(at: change.removals, withAnimation: [])
+        table.insertRows(at: change.insertions, withAnimation: [])
+        table.endUpdates()
       }
     }
 
@@ -364,6 +409,150 @@ struct TabListTable {
         layer.add(slide, forKey: "slideDown")
       }
       CATransaction.commit()
+    }
+
+    // MARK: The slide (animate-folder-open-and-close D2, D3, D5)
+
+    /// The key of every animation a slide adds.
+    static let slideKey = "clair.slide"
+
+    /// The rows at `rows` that have a view, drawn as they look now.
+    private func pictures(of rows: IndexSet, in table: NSTableView) -> [RowPicture] {
+      rows.compactMap { row in
+        guard let view = table.rowView(atRow: row, makeIfNecessary: false),
+          let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+        else { return nil }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = NSImage(size: view.bounds.size)
+        image.addRepresentation(bitmap)
+        return RowPicture(row: row, frame: table.rect(ofRow: row), image: image)
+      }
+    }
+
+    /// `distance` up, as a translation of `layer` in the layer it's in.
+    private static func up(_ distance: CGFloat, for layer: CALayer) -> CGFloat {
+      layer.superlayer?.contentsAreFlipped() == false ? distance : -distance
+    }
+
+    private static func translation(from: CGFloat, to: CGFloat, over duration: TimeInterval) -> CABasicAnimation {
+      let slide = CABasicAnimation(keyPath: "transform.translation.y")
+      slide.fromValue = from
+      slide.toValue = to
+      slide.duration = duration
+      slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      // Until the timer ends the slide, so nothing shows at rest before it.
+      slide.fillMode = .both
+      slide.isRemovedOnCompletion = false
+      return slide
+    }
+
+    /// Starts `slide`, once the rows are laid out, and ends it by a timer: a
+    /// window out of sight may never reach an animation's completion.
+    private func start(_ slide: PendingSlide, in table: NSTableView) {
+      isSliding = true
+      let duration: TimeInterval
+      switch slide {
+      case .opening(let plan):
+        duration = TabListChange.openingDuration
+        slideIn(plan, in: table, over: duration)
+      case .closing(let plan, let removals, let heights, let pictures):
+        duration = TabListChange.closingDuration
+        slideOut(plan, removals: removals, heights: heights, pictures: pictures, in: table, over: duration)
+      }
+      let timer = Timer(timeInterval: duration, repeats: false) { [weak self] _ in
+        MainActor.assumeIsolated { self?.endSlide() }
+      }
+      // Also while a menu or a drag tracks the mouse.
+      RunLoop.main.add(timer, forMode: .common)
+      slideTimer = timer
+    }
+
+    /// Every row starts as far up as the rows that came above it are tall,
+    /// and a row that came is masked at the lower edge of the row its run
+    /// comes from under, which the mask follows.
+    private func slideIn(_ plan: TabListChange.Slide, in table: NSTableView, over duration: TimeInterval) {
+      table.enumerateAvailableRowViews { rowView, index in
+        guard plan.distances.indices.contains(index), plan.distances[index] > 0 else { return }
+        rowView.wantsLayer = true
+        guard let layer = rowView.layer else { return }
+        layer.add(
+          Self.translation(from: Self.up(plan.distances[index], for: layer), to: 0, over: duration),
+          forKey: Self.slideKey)
+        guard let run = plan.runs.first(where: { $0.rows.contains(index) }) else { return }
+        // The mask reaches up to the run's first row, and starts the run's
+        // height down, where the edge is from the row.
+        let above = table.rect(ofRow: index).minY - table.rect(ofRow: run.rows.lowerBound).minY
+        let isFlipped = layer.contentsAreFlipped()
+        let mask = CALayer()
+        mask.backgroundColor = NSColor.black.cgColor
+        mask.frame = CGRect(
+          x: 0, y: isFlipped ? -above : 0, width: layer.bounds.width, height: layer.bounds.height + above)
+        mask.add(
+          Self.translation(from: isFlipped ? run.height : -run.height, to: 0, over: duration), forKey: Self.slideKey)
+        layer.mask = mask
+        self.maskedRows.append(rowView)
+      }
+    }
+
+    /// The rows that stay start as far down as the rows that went above them
+    /// were tall. Each run's pictures slide up in a view that clips them,
+    /// which follows the lower edge of the row the run goes under.
+    private func slideOut(
+      _ plan: TabListChange.Slide, removals: IndexSet, heights: [CGFloat], pictures: [RowPicture],
+      in table: NSTableView, over duration: TimeInterval
+    ) {
+      let staying = plan.distances.indices.filter { !removals.contains($0) }
+      table.enumerateAvailableRowViews { rowView, index in
+        guard staying.indices.contains(index), plan.distances[staying[index]] > 0 else { return }
+        rowView.wantsLayer = true
+        guard let layer = rowView.layer else { return }
+        layer.add(
+          Self.translation(from: -Self.up(plan.distances[staying[index]], for: layer), to: 0, over: duration),
+          forKey: Self.slideKey)
+      }
+      for run in plan.runs {
+        let shown = pictures.filter { run.rows.contains($0.row) }
+        guard let first = shown.first else { continue }
+        let top = first.frame.minY - heights[run.rows.lowerBound..<first.row].reduce(0, +)
+        let clip = TabListSlideOverlay(
+          frame: NSRect(x: 0, y: top, width: table.bounds.width, height: run.height))
+        let content = TabListSlideOverlay(frame: clip.bounds)
+        clip.clipsToBounds = true
+        clip.addSubview(content)
+        for picture in shown {
+          let view = NSImageView(frame: picture.frame.offsetBy(dx: 0, dy: -top))
+          view.image = picture.image
+          view.imageScaling = .scaleNone
+          view.setAccessibilityElement(false)
+          content.addSubview(view)
+        }
+        table.addSubview(clip)
+        slideOverlays.append(clip)
+        guard let clipLayer = clip.layer, let contentLayer = content.layer else { continue }
+        clipLayer.add(
+          Self.translation(from: 0, to: Self.up(run.edgeDistance, for: clipLayer), over: duration),
+          forKey: Self.slideKey)
+        contentLayer.add(
+          Self.translation(from: 0, to: Self.up(run.height, for: contentLayer), over: duration),
+          forKey: Self.slideKey)
+      }
+    }
+
+    /// Ends a slide where it was going: its timer, or another change (D5).
+    private func endSlide() {
+      pendingSlide = nil
+      guard isSliding else { return }
+      isSliding = false
+      slideTimer?.invalidate()
+      slideTimer = nil
+      for view in slideOverlays { view.removeFromSuperview() }
+      slideOverlays = []
+      for view in maskedRows { view.layer?.mask = nil }
+      maskedRows = []
+      table?.enumerateAvailableRowViews { rowView, _ in
+        rowView.layer?.removeAnimation(forKey: Self.slideKey)
+      }
+      updateHovers()
     }
 
     /// Reports whether the rows overflow, once it changes.
@@ -850,6 +1039,26 @@ final class TabListRowView: NSTableRowView {
     NSColor.controlAccentColor.withAlphaComponent(Self.bandOpacity).setFill()
     bounds.fill()
   }
+}
+
+/// What holds the pictures of the rows that slide away as a folder closes
+/// (animate-folder-open-and-close D3): in the table over the rows, placed by
+/// its frame where the rows were, and gone when the slide ends. It takes no
+/// clicks and VoiceOver doesn't see it.
+final class TabListSlideOverlay: NSView {
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func accessibilityChildren() -> [Any]? { [] }
 }
 
 /// Where a drop between rows lands (D6): Arc's line, which is AppKit's, 2 pt

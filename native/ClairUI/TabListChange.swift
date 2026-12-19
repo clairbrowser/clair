@@ -126,6 +126,56 @@ struct TabListChange: Equatable {
     return change
   }
 
+  // MARK: The slide (animate-folder-open-and-close D1)
+
+  /// How the rows of a list move in a slide: of the new list for rows that
+  /// come, of the old one for rows that go. The rows that come or go form
+  /// runs of neighbours. Each run moves as one with the first row after it
+  /// that stays, and is hidden above the lower edge of the row before it that
+  /// stays, so a folder's tabs come from under its row as a block. The time
+  /// is the same for any number of rows, so a long run moves faster, as in
+  /// Arc.
+  struct Slide: Equatable {
+    /// Neighbouring rows that come or go together.
+    struct Run: Equatable {
+      var rows: Range<Int>
+      /// The rows' heights together, which is how far the run moves under
+      /// its edge.
+      var height: CGFloat
+      /// How far its edge, the lower edge of the staying row before it,
+      /// moves: the heights of the runs above it.
+      var edgeDistance: CGFloat
+    }
+
+    /// For each row of the list, how far above its place among all the rows
+    /// it is while none of the runs show.
+    var distances: [CGFloat] = []
+    var runs: [Run] = []
+  }
+
+  /// The slide of a list whose rows are `heights` tall, the rows at `moving`
+  /// coming or going.
+  static func slide(moving: IndexSet, heights: [CGFloat]) -> Slide {
+    var slide = Slide()
+    var above: CGFloat = 0
+    var index = 0
+    while index < heights.count {
+      guard moving.contains(index) else {
+        slide.distances.append(above)
+        index += 1
+        continue
+      }
+      var end = index
+      while end < heights.count, moving.contains(end) { end += 1 }
+      let height = heights[index..<end].reduce(0, +)
+      slide.runs.append(Slide.Run(rows: index..<end, height: height, edgeDistance: above))
+      above += height
+      slide.distances.append(contentsOf: Array(repeating: above, count: end - index))
+      index = end
+    }
+    return slide
+  }
+
   /// The folders listed before and after whose open state changed.
   private static func toggledFolders(_ old: [TabListRow], _ new: [TabListRow]) -> Set<String> {
     var before: [String: Bool] = [:]

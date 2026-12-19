@@ -214,6 +214,83 @@ struct TabListCellTests {
     #expect(element("clair.folderIcon", in: cell)?.accessibilityLabel() == "Open")
   }
 
+  // MARK: The folder's icon (animate-folder-open-and-close D4)
+
+  /// The kinds of a path's elements, in order.
+  private func elements(of path: CGPath) -> [CGPathElementType] {
+    var types: [CGPathElementType] = []
+    path.applyWithBlock { types.append($0.pointee.type) }
+    return types
+  }
+
+  /// A shape layer tweens between two paths only when their elements match.
+  @Test func theIconsClosedAndOpenPathsTween() {
+    #expect(elements(of: FolderIconView.back(isOpen: false)) == elements(of: FolderIconView.back(isOpen: true)))
+    #expect(elements(of: FolderIconView.front(isOpen: false)) == elements(of: FolderIconView.front(isOpen: true)))
+    #expect(FolderIconView.front(isOpen: false) != FolderIconView.front(isOpen: true))
+  }
+
+  /// The outline and the front trade places between Light and Dark Mode, and
+  /// every colour follows the tint.
+  @Test func theIconIsTintedForLightAndDarkMode() {
+    typealias Colors = FolderIconView.Colors
+    let blue = NSColor(srgbRed: 0.05, green: 0.09, blue: 1, alpha: 1)
+    let light = Colors(tint: blue, isDark: false)
+    let dark = Colors(tint: blue, isDark: true)
+    #expect(light.outline == blue)
+    #expect(dark.front == blue)
+    #expect(light.front == dark.outline)
+    #expect(light.front != blue)
+    #expect(light.back == dark.back)
+    #expect(Colors(tint: .systemGreen, isDark: false) != light)
+  }
+
+  /// The icon animates as its own folder opens or closes in a window, and
+  /// shows its state at once for another row's folder, for "•••" coming
+  /// alone, and with Reduce Motion.
+  @Test func theIconAnimatesOnlyAsItsFolderOpensOrCloses() throws {
+    let w = PinWindow()
+    func content(open: Bool, listing: Bool = false) -> TabListContent {
+      let pin = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: listing ? FakeTab(id: 1) : nil)
+      return .folder(
+        FolderCell.Content(folder: FakeFolder(id: "docs", name: "Docs", isOpen: open, pins: [pin]), actions: w.controller))
+    }
+    let cell = cell(FolderCell.self, content(open: false))
+    let window = NSWindow(contentRect: cell.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(cell)
+    let icon = try #require(element("clair.folderIcon", in: cell) as? FolderIconView)
+    func animates() -> Bool { icon.front.animation(forKey: FolderIconView.animationKey) != nil }
+    cell.reducesMotion = { false }
+    cell.show(content(open: true), id: "row", indent: 0)
+    #expect(animates())
+    #expect(icon.front.path == FolderIconView.front(isOpen: true))
+    // The same row shown again goes on; another open folder's row doesn't.
+    cell.show(content(open: true), id: "row", indent: 0)
+    #expect(animates())
+    cell.show(content(open: true), id: "reused", indent: 0)
+    #expect(!animates())
+    cell.show(content(open: true), id: "row", indent: 0)
+    cell.show(content(open: false), id: "row", indent: 0)
+    cell.show(content(open: true), id: "row", indent: 0)
+    #expect(animates())
+    cell.show(content(open: false, listing: true), id: "row", indent: 0)
+    #expect(animates())
+    #expect(icon.dots.opacity == 1)
+    // "•••" going alone.
+    cell.show(content(open: false), id: "row", indent: 0)
+    #expect(!animates())
+    #expect(icon.dots.opacity == 0)
+    // Another row's folder in the same cell.
+    cell.show(content(open: true), id: "other", indent: 0)
+    #expect(!animates())
+    #expect(icon.front.path == FolderIconView.front(isOpen: true))
+    cell.reducesMotion = { true }
+    cell.show(content(open: false), id: "other", indent: 0)
+    #expect(!animates())
+    #expect(icon.front.path == FolderIconView.front(isOpen: false))
+  }
+
   /// A pinned tab that plays sound shows the speaker a Today tab does.
   @Test func aPinnedTabsSpeaker() throws {
     func content(_ tab: FakeTab, navigated: Bool = false) -> TabListContent {
@@ -546,5 +623,151 @@ struct TabListTableMouseTests {
     #expect(w.host.tab(tab) != nil)
     coordinator.middleMouseUp()
     #expect(w.host.tab(tab) == nil)
+  }
+}
+
+/// A folder's slide in the table (animate-folder-open-and-close D2, D3, D5):
+/// in a window, since the rows that slide are the table's views.
+@MainActor
+struct TabListSlideTests {
+  private let w = PinWindow(suite: "TabListSlideTests")
+  private let window: NSWindow
+  private let coordinator: TabListTable.Coordinator
+  private let table: TabListTableView
+
+  /// The folder "Docs", closed, over "New Tab".
+  init() throws {
+    coordinator = TabListTable.Coordinator(Self.list(open: false, actions: w.controller))
+    let scroll = coordinator.makeView()
+    scroll.frame = NSRect(x: 0, y: 0, width: 228, height: 400)
+    window = NSWindow(contentRect: scroll.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(scroll)
+    table = try #require(scroll.documentView as? TabListTableView)
+    scroll.layoutSubtreeIfNeeded()
+    table.layoutSubtreeIfNeeded()
+    coordinator.reducesMotion = { false }
+  }
+
+  /// "Docs" with "Spec" and "Plan" under it while it's open, and "New Tab".
+  private static func list(open: Bool, actions: any WindowActions) -> TabListTable {
+    let folder = FakeFolder(id: "docs", name: "Docs", isOpen: open, pins: [])
+    var rows = [
+      TabListTable.Row(
+        listRow: TabListRow(id: "folder", kind: .folder("docs", isOpen: open)), height: 41, indent: 0,
+        dropRow: TabListDropPlace.Row(kind: .folder(listsItems: open)), pressKind: .folder(showsClose: false),
+        isRenaming: false, dragItem: nil, splitPage: nil,
+        content: .folder(FolderCell.Content(folder: folder, actions: actions)))
+    ]
+    if open {
+      for (index, title) in ["Spec", "Plan"].enumerated() {
+        rows.append(
+          TabListTable.Row(
+            listRow: TabListRow(id: title, kind: .pinned, under: ["docs"]), height: 41, indent: 16,
+            dropRow: TabListDropPlace.Row(kind: .pinnedTab), pressKind: .todayTab(showsSpeaker: false),
+            isRenaming: false, dragItem: nil, splitPage: nil,
+            content: .tab(
+              TabCell.Content(
+                tab: FakeTab(id: TabID(index + 1), title: title), isActive: false, isWindowKey: true, canPin: true,
+                actions: actions))))
+      }
+    }
+    rows.append(
+      TabListTable.Row(
+        listRow: TabListRow(id: "boundary", kind: .boundary), height: 58, indent: 0,
+        dropRow: TabListDropPlace.Row(kind: .boundary), pressKind: .boundary(dividerHeight: 17), isRenaming: false,
+        dragItem: nil, splitPage: nil,
+        content: .boundary(
+          BoundaryCell.Content(
+            showsDivider: true, showsClear: false, isHighlighted: false, menuItems: nil, actions: actions))))
+    return TabListTable(
+      space: "home", pinsCollapsed: false, rows: rows, isLive: true, dragged: { _ in nil }, target: { _, _, _ in nil },
+      onDrop: { _, _ in }, onPress: { _, _ in }, menuItems: nil, onOverflow: nil)
+  }
+
+  private func show(open: Bool) {
+    coordinator.update(Self.list(open: open, actions: w.controller))
+  }
+
+  private func layer(ofRow row: Int) -> CALayer? {
+    table.rowView(atRow: row, makeIfNecessary: false)?.layer
+  }
+
+  private func slides(_ row: Int) -> Bool {
+    layer(ofRow: row)?.animation(forKey: TabListTable.Coordinator.slideKey) != nil
+  }
+
+  /// Runs the run loop until the slide's timer has ended it, for at most two
+  /// seconds.
+  private func waitForTheSlideToEnd() -> Bool {
+    let deadline = Date.now + 2
+    while coordinator.isSliding, Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
+    return !coordinator.isSliding
+  }
+
+  /// The rows are in the table at once; the new ones are masked and move
+  /// with "New Tab", and the folder's row stays. The timer leaves no mask.
+  @Test func openingSlidesTheNewRowsMasked() {
+    show(open: true)
+    #expect(table.numberOfRows == 4)
+    #expect(coordinator.isSliding)
+    #expect(!slides(0))
+    #expect(layer(ofRow: 0)?.mask == nil)
+    for row in 1...2 {
+      #expect(slides(row))
+      #expect(layer(ofRow: row)?.mask != nil)
+    }
+    #expect(slides(3))
+    #expect(layer(ofRow: 3)?.mask == nil)
+    #expect(waitForTheSlideToEnd())
+    for row in 1...3 {
+      #expect(!slides(row))
+      #expect(layer(ofRow: row)?.mask == nil)
+    }
+  }
+
+  /// The rows leave the table at once, and their pictures slide in one
+  /// clipped view, a row's height each, until the timer takes it away.
+  @Test func closingSlidesPicturesOfTheRowsThatWent() throws {
+    show(open: true)
+    #expect(waitForTheSlideToEnd())
+    show(open: false)
+    #expect(table.numberOfRows == 2)
+    let overlay = try #require(coordinator.slideOverlays.first)
+    #expect(coordinator.slideOverlays.count == 1)
+    #expect(overlay.superview === table)
+    #expect(overlay.frame == NSRect(x: 0, y: 41, width: table.bounds.width, height: 82))
+    #expect(overlay.subviews.first?.subviews.map(\.frame.minY) == [0, 41])
+    #expect(slides(1))
+    #expect(waitForTheSlideToEnd())
+    #expect(coordinator.slideOverlays.isEmpty)
+    #expect(overlay.superview == nil)
+    #expect(!slides(1))
+  }
+
+  /// Regression guard for D5: a second click before the first slide ends
+  /// leaves nothing of it, and Reduce Motion slides nothing.
+  @Test func anotherChangeEndsTheSlideAndReduceMotionHasNone() {
+    show(open: true)
+    // Regression: an update with the same rows, as a title or a hover makes,
+    // ended the slide.
+    show(open: true)
+    #expect(coordinator.isSliding)
+    #expect(slides(1))
+    show(open: false)
+    #expect(coordinator.slideOverlays.count == 1)
+    show(open: true)
+    #expect(coordinator.slideOverlays.isEmpty)
+    #expect(!table.subviews.contains { $0 is TabListSlideOverlay })
+    #expect(waitForTheSlideToEnd())
+    coordinator.reducesMotion = { true }
+    show(open: false)
+    #expect(!coordinator.isSliding)
+    #expect(coordinator.slideOverlays.isEmpty)
+    #expect(!slides(1))
+    show(open: true)
+    #expect(table.numberOfRows == 4)
+    #expect(layer(ofRow: 1)?.mask == nil)
+    #expect(!slides(1))
   }
 }
