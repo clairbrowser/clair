@@ -1,3 +1,0 @@
-kind: Fixed
-body: In a split, the other pane's pinned extensions, site controls and split button fade in where they belong when the pointer moves over it, rather than sliding in from the left.
-time: 2026-12-18T20:11:29.867669-05:00

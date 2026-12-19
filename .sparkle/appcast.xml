@@ -8,6 +8,53 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>458</sparkle:version>
+      <sparkle:shortVersionString>0.9.0 (458)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.9.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Sat, 19 Dec 2026 06:23:38 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.9.0/Clair-0.9.0-arm64.dmg"
+        sparkle:edSignature="W7T4ONBlx0srcb9U7WiCFI+EW3J51ueDtVkeP61RE/qhATAficn355AHXkAbNeDgawQLdeSOQ5C0RvCVkunOAA=="
+        length="179543367"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.9.0/Clair-450-458.delta"
+          sparkle:deltaFrom="450"
+          sparkle:edSignature="+GeYoWsp3Bx6p9cRIKCWGo8I0Tv1/x/8kv4Gt5Rx6EvJ8T7y0BkEXlVv2MlULZvIBwSgyND3ARaLS0roeIDYDA=="
+          length="18523518"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.9.0/Clair-448-458.delta"
+          sparkle:deltaFrom="448"
+          sparkle:edSignature="CzyZrqZGSQl5gIeZ0UahAMyBmyxzx7AYTAKano9qWPaGWO0jhKGfI+3gqWx4tY8kBP6HMsgcPoZ+x9UOuwB+DQ=="
+          length="18502818"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.9.0/Clair-435-458.delta"
+          sparkle:deltaFrom="435"
+          sparkle:edSignature="2P6/TqPITHsSlVGlXiQ8xe0nSLSlQtWOgNjMDckM+QDYwjnpSMmmIRkwlks5sxWYdsA8beJwP+dcrWarOKE6BQ=="
+          length="18901038"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: Double-clicking the sidebar's edge puts the sidebar back at its default width.</li>
+      <li>Changed: The sidebar's pinned extensions draw their icons slightly smaller.</li>
+      <li>Changed: Hovering a pinned split in the sidebar narrows only its second tab to make room for the button, and a tab too narrow for its title shows its icon alone.</li>
+      <li>Changed: A pinned tab away from its pinned page highlights after its icon when hovered, Back to Pinned URL fills the start of the row and slides the title, and a hovered tab's title runs closer to its close button.</li>
+      <li>Fixed: The import's summary counts each extension once, rather than once for each profile it was installed in.</li>
+      <li>Fixed: In a split, the other pane's pinned extensions, site controls and split button fade in where they belong when the pointer moves over it, rather than sliding in from the left.</li>
+      <li>Updated: Update the engine to Chromium 159.0.8154.107 (ungoogled-chromium 159.0.8154.107-1)</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>450</sparkle:version>
       <sparkle:shortVersionString>0.8.1 (450)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
