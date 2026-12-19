@@ -1092,7 +1092,9 @@ final class NestedFoldersTests: NativeWindowTestCase {
     let field = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverField").firstMatch
     let rows = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverRow")
     func popoverTitles() -> [String] { rows.allElementsBoundByIndex.map(\.label) }
+    // Off the row first: resting on it again needs the pointer to arrive.
     func showPopover(_ message: String) async throws {
+      browser.element("clair.newTabRow").hover()
       browser.folderRow("Docs").hover()
       try require(field.waitForExistence(timeout: 10), message)
     }

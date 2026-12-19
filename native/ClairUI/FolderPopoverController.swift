@@ -35,14 +35,16 @@ protocol FolderPopoverClock {
 }
 
 /// The main actor's clock.
-struct FolderPopoverTaskClock: FolderPopoverClock {
+struct FolderPopoverRunLoopClock: FolderPopoverClock {
+  /// A timer on the run loop, in its common modes, as the window's other
+  /// waits: also during a drag or a live resize.
   func after(_ delay: Duration, _ body: @escaping @MainActor () -> Void) -> FolderPopoverTimer {
-    let task = Task { @MainActor in
-      try? await Task.sleep(for: delay)
-      guard !Task.isCancelled else { return }
-      body()
+    let seconds = Double(delay.components.seconds) + Double(delay.components.attoseconds) / 1e18
+    let timer = Timer(timeInterval: seconds, repeats: false) { _ in
+      MainActor.assumeIsolated { body() }
     }
-    return FolderPopoverTimer { task.cancel() }
+    RunLoop.main.add(timer, forMode: .common)
+    return FolderPopoverTimer { timer.invalidate() }
   }
 }
 
@@ -81,7 +83,7 @@ final class FolderPopoverController {
   private var dismissed: FolderID?
   private var effect: ModelEffect?
 
-  init(model: BrowserWindowModel, clock: any FolderPopoverClock = FolderPopoverTaskClock()) {
+  init(model: BrowserWindowModel, clock: any FolderPopoverClock = FolderPopoverRunLoopClock()) {
     self.model = model
     self.clock = clock
     effect = ModelEffect { [weak self] in self?.followModel() }
