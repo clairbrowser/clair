@@ -22,6 +22,7 @@
 // prints when it reached each, in milliseconds from the first, so a reveal
 // or a hover can be timed against a recording. A point repeated is a move
 // that goes nowhere, as a pointer pushed against the screen's edge sends.
+// The last point is posted again 150 ms later, unprinted.
 
 import CoreGraphics
 import Foundation
@@ -49,6 +50,12 @@ if arguments.first == "path" {
     let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
     print(String(format: "%.0f %g %g", elapsed, point.x, point.y))
   }
+  // The last move again, as `move` does: exiting straight after posting it
+  // sometimes lost it, leaving the pointer one point short.
+  usleep(150_000)
+  let last = CGPoint(x: numbers[numbers.count - 2], y: numbers[numbers.count - 1])
+  CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: last, mouseButton: .left)?
+    .post(tap: .cghidEventTap)
   exit(0)
 }
 guard arguments.count == 3, ["move", "click", "doubleclick", "middleclick"].contains(arguments[0]), numbers.count == 2 else {

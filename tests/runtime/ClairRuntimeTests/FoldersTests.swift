@@ -1074,6 +1074,110 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(open, in: browser, "Both tabs are where they were")
   }
 
+  /// tab-folders spec, "The popover beside a closed folder"
+  /// (add-folder-hover-list): resting on a closed folder shows its tabs, at
+  /// any depth; typing and Return show one, which the folder, still closed,
+  /// then lists; × and − act and leave the popover open; Esc gives the
+  /// keyboard back to the page's field; an open folder shows none.
+  func testAClosedFoldersPopover() async throws {
+    executionTimeAllowance = 300
+    var records = Records()
+    let docs = records.folder("Docs")
+    records.pin("Counter spec", counter("spec"), in: docs)
+    let drafts = records.folder("Drafts", in: docs)
+    records.pin("Counter plan", counter("plan"), in: drafts)
+    records.pin("Counter kiwi", counter("kiwi"), in: docs)
+    let browser = try await start(with: records, closed: [docs])
+    await expect(["[Docs]"], in: browser, "Closed, Docs lists")
+    let field = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverField").firstMatch
+    let rows = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverRow")
+    func popoverTitles() -> [String] { rows.allElementsBoundByIndex.map(\.label) }
+    // Off the row first: resting on it again needs the pointer to arrive.
+    func showPopover(_ message: String) async throws {
+      browser.element("clair.newTabRow").hover()
+      browser.folderRow("Docs").hover()
+      try require(field.waitForExistence(timeout: 10), message)
+    }
+
+    // Its tabs, flat, in the sidebar's order.
+    try await showPopover("Resting on Docs showed no popover")
+    let listed = await Harness.wait(for: 10) { popoverTitles() == ["Counter spec", "Counter plan", "Counter kiwi"] }
+    XCTAssertTrue(listed, "The popover lists \(popoverTitles())")
+
+    // The field has the keyboard: typing searches, and Return shows the tab.
+    browser.ui.typeText("ki")
+    let searched = await Harness.wait(for: 10) { popoverTitles() == ["Counter kiwi"] }
+    XCTAssertTrue(searched, "Searching \"ki\" lists \(popoverTitles())")
+    browser.ui.typeKey(.return, modifierFlags: [])
+    let kiwi = await browser.waitForTarget("?kiwi")
+    try require(kiwi, "Return didn't open Kiwi's page")
+    let gone = await Harness.wait(for: 10) { !field.exists }
+    XCTAssertTrue(gone, "The popover stayed after Return")
+    await expect(["[Docs]", "  Counter kiwi"], in: browser, "Docs, still closed, lists")
+    XCTAssertFalse(browser.isFolderOpen("Docs"), "Choosing a tab opened Docs")
+
+    // × removes a tab, − closes the selected one's page, and it stays.
+    try await showPopover("Docs showed no popover again")
+    let plan = rows.matching(NSPredicate(format: "label == 'Counter plan'")).firstMatch
+    plan.hover()
+    let remove = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverRemove").firstMatch
+    try require(remove.waitForExistence(timeout: 10), "Plan's row shows no ×")
+    remove.click()
+    let removed = await Harness.wait(for: 10) { popoverTitles() == ["Counter spec", "Counter kiwi"] }
+    XCTAssertTrue(removed, "× left \(popoverTitles())")
+    XCTAssertTrue(field.exists, "× closed the popover")
+    let kiwiRow = rows.matching(NSPredicate(format: "label == 'Counter kiwi'")).firstMatch
+    kiwiRow.hover()
+    let close = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverClose").firstMatch
+    try require(close.waitForExistence(timeout: 10), "The selected Kiwi's row shows no −")
+    close.click()
+    let closed = await browser.waitForTarget("?kiwi", open: false)
+    XCTAssertTrue(closed, "− didn't close Kiwi's page")
+    XCTAssertTrue(field.exists, "− closed the popover")
+    XCTAssertEqual(popoverTitles(), ["Counter spec", "Counter kiwi"], "− removed Kiwi")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let escaped = await Harness.wait(for: 10) { !field.exists }
+    XCTAssertTrue(escaped, "Esc didn't close the popover")
+
+    // Esc gives the keyboard back to the page's field it was in.
+    try await selectHome(in: browser)
+    let home = try await browser.session(endingWith: "?home")
+    defer { home.close() }
+    // A click in the page gives it the keyboard, as selecting its row doesn't
+    // always; then the field takes the page's focus.
+    browser.cardPoint(0.5, 0.8).click()
+    let pageHasKeyboard = await Harness.wait(for: 10) { try await home.evaluate("document.hasFocus()") as? Bool == true }
+    try require(pageHasKeyboard, "A click in Home's page didn't give it the keyboard")
+    _ = try await home.evaluate(
+      "document.body.insertAdjacentHTML('beforeend', '<input id=note>'); document.getElementById('note').focus()")
+    browser.ui.typeText("a")
+    let before = await Harness.wait(for: 10) {
+      try await home.evaluate("document.getElementById('note').value") as? String == "a"
+    }
+    try require(before, "Before the popover, typing didn't reach the page's field")
+    try await showPopover("Docs showed no popover over Home")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    _ = await Harness.wait(for: 10) { !field.exists }
+    // The pointer is still on the row: no popover until it leaves. (It came
+    // back as the keyboard passed from the panel to the window, which ended
+    // the row's hover for a moment.)
+    try await Task.sleep(for: .seconds(1.5))
+    XCTAssertFalse(field.exists, "The popover came back after Esc with the pointer on the row")
+    browser.ui.typeText("hi")
+    let typed = await Harness.wait(for: 10) {
+      try await home.evaluate("document.getElementById('note').value") as? String == "ahi"
+    }
+    let value = try await home.evaluate("document.getElementById('note').value") as? String
+    XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field, which holds \(value ?? "nothing")")
+
+    // An open folder shows none.
+    browser.folderRow("Docs").click()
+    _ = await Harness.wait(for: 10) { browser.isFolderOpen("Docs") }
+    browser.folderRow("Docs").hover()
+    try await Task.sleep(for: .seconds(1.5))
+    XCTAssertFalse(field.exists, "An open folder showed its popover")
+  }
+
   /// tab-folders spec, "A closed folder keeps a playing or recording tab
   /// listed", with Chromium's fake camera, which macOS doesn't ask about.
   func testAClosedFolderListsPlayingAndRecordingTabs() async throws {

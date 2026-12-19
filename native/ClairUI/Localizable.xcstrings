@@ -19907,6 +19907,9 @@
         }
       }
     },
+    "No tabs matching that search" : {
+      "comment" : "A sidebar folder's popover, in place of its tabs, when none matches what was typed in its search field."
+    },
     "Note: This only affects Favorites and Pinned tabs" : {
       "comment" : "Settings › Links: the note under the switch that opens links to other sites in Peek.",
       "localizations" : {
@@ -25296,6 +25299,9 @@
           }
         }
       }
+    },
+    "Search %@…" : {
+      "comment" : "Placeholder of the search field in a sidebar folder's popover. The folder's name."
     },
     "Search Engine" : {
       "comment" : "Settings › Profiles: a row that opens the profile's search engine settings in a tab.",
