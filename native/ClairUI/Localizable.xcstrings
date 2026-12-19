@@ -8099,7 +8099,7 @@
       }
     },
     "Close Split View" : {
-      "comment" : "Tooltip of the × on a named split view's row in the sidebar's Today section. Closes both its tabs."
+      "comment" : "Tooltip of the × on a split view's row in the sidebar's Today section, and menu item of a split view's row or a favorited split's tile. Closes both its tabs."
     },
     "Close Tab" : {
       "comment" : "Menu item of a tab in the sidebar. Closes that tab.",
@@ -8179,7 +8179,7 @@
       }
     },
     "Close Tabs Below" : {
-      "comment" : "Menu item of an unpinned tab in the sidebar. Closes the unpinned tabs below it.",
+      "comment" : "Menu item of an unpinned tab or split view in the sidebar. Closes the unpinned tabs below it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23789,6 +23789,9 @@
           }
         }
       }
+    },
+    "Rename Split View…" : {
+      "comment" : "Title of the dialog that names a favorited split view, two favorites shown side by side."
     },
     "Rename Tab…" : {
       "comment" : "Title of the dialog that names a favorite.",

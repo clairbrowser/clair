@@ -95,20 +95,6 @@ struct SplitLogicTests {
     #expect(SplitLogic.linkStatus(url: url, modifiers: [.option, .command], opensPeekOnShiftClick: true, inPeek: false) == url)
   }
 
-  /// D9: a pinned tab or favorite whose page is in a split can't make
-  /// another.
-  @MainActor
-  @Test func splitWithTabIsDisabledOnASplitPin() {
-    let split = FakePin(
-      id: "p", url: "https://mail.example/", title: "Mail", tab: FakeTab(id: 1, title: "Mail", splitPartnerID: 2))
-    let lone = FakePin(id: "q", url: "https://news.example/", title: "News", tab: FakeTab(id: 3, title: "News"))
-    let menu = PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: false)
-    let splitItem = PinMenus.items(menu, pin: split, actions: nil).first { $0.title == "Split with Tab" }
-    let loneItem = PinMenus.items(menu, pin: lone, actions: nil).first { $0.title == "Split with Tab" }
-    if case .disabledSubmenu = splitItem {} else { Issue.record("Split with Tab isn't disabled") }
-    if case .submenu = loneItem {} else { Issue.record("Split with Tab isn't a submenu") }
-  }
-
   /// A split's pane headers show with the toolbar off, where Hide Toolbar
   /// would do nothing.
   @Test(arguments: [true, false])
@@ -147,6 +133,32 @@ struct SplitRowListTests {
     #expect(TabListLogic.rowFamily(2, in: tabs) == [2, 3])
     #expect(SplitLogic.shownSplit(activeTabID: 3, in: tabs) == ShownSplit(leadingID: 2, trailingID: 3, ratio: 0.5, focusedIndex: 1))
     #expect(SplitLogic.shownSplit(activeTabID: 1, in: tabs) == nil)
+  }
+
+  /// split-pins-by-copy D7: hovered, a selected Today split's chips each
+  /// have a ×, and one that isn't selected has one × at its end instead,
+  /// which closes both its pages, as Arc's.
+  @MainActor
+  @Test(arguments: [true, false])
+  func aTodaySplitsButtonFollowsTheSelection(selected: Bool) throws {
+    let w = PinWindow(suite: "aTodaySplitsButtonFollowsTheSelection\(selected)")
+    let docs = w.browser.addTab(title: "Docs")
+    let news = w.browser.addTab(title: "News")
+    w.browser.split(tab: news.tabID, with: docs.tabID, side: .trailing)
+    if !selected { _ = w.browser.addTab(title: "Mail") }
+    let tab = try #require(w.host.tab(news.tabID))
+    guard
+      case .split(let content) = SplitRows.today(
+        tab, model: w.model, highlighted: w.model.highlightedTab, moveTargets: [], actions: w.controller)
+    else {
+      Issue.record("The split isn't a row of chips")
+      return
+    }
+    #expect(content.button == (selected ? nil : .closeSplit))
+    #expect((content.onChipClose != nil) == selected)
+    guard !selected else { return }
+    content.onButton()
+    #expect(w.host.tab(news.tabID) == nil && w.host.tab(docs.tabID) == nil)
   }
 }
 
@@ -190,6 +202,49 @@ struct FakeSplitTests {
     browser.activate(tab: news.tabID)
     browser.showSplit(of: mail.tabID)
     #expect(browser.activeTabID == docs.tabID)
+  }
+
+  /// split-pins-by-copy D1, D4: a split with a pinned tab's page holds a
+  /// copy, the page staying alone with its pin; a closed pin's copy opens at
+  /// its pinned URL, and the pin stays closed.
+  @Test func aSplitWithAPinsPageHoldsACopy() throws {
+    let host = browser.host
+    let plan = host.addPin(url: "https://plan.example/", title: "Plan")
+    browser.openPin(plan)
+    let page = try #require(host.boundTab(of: plan))
+    browser.split(tab: page.tabID, with: news.tabID, side: .trailing)
+    let copy = try #require(host.tab(tab(news).splitPartnerID))
+    #expect(copy.tabID != page.tabID && copy.pinID == nil && copy.isLeadingPane)
+    #expect(copy.urlText == "https://plan.example/")
+    #expect(host.boundTab(of: plan)?.splitPartnerID == ClairTabIDNone)
+    let calendar = host.addPin(url: "https://cal.example/", title: "Calendar")
+    let closedCopy = try #require(host.tab(browser.openCopy(ofPin: calendar)))
+    #expect(closedCopy.urlText == "https://cal.example/" && closedCopy.pinID == nil)
+    #expect(host.boundTab(of: calendar) == nil)
+  }
+
+  /// split-pins-by-copy D9: Duplicate copies a Today split's pages as the
+  /// row below it, and a closed pinned split's pinned URLs as the first row,
+  /// leaving it closed.
+  @Test func duplicatingASplitCopiesItsPages() throws {
+    let host = browser.host
+    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
+    browser.duplicateSplit(of: mail.tabID)
+    let rows = TabListLogic.rows(browser.tabs).map(\.tabID)
+    let splitRow = try #require(rows.firstIndex(of: mail.tabID))
+    let lead = try #require(host.tab(rows[splitRow + 1]))
+    let trail = try #require(host.tab(lead.splitPartnerID))
+    #expect(lead.title == "Mail" && lead.isLeadingPane && trail.title == "Docs")
+    // Shown, the copy of the pane focused last focused.
+    #expect(browser.activeTabID == trail.tabID)
+    let pins = host.addSplit(("https://plan.example/", "Plan"), ("https://cal.example/", "Calendar"))
+    let splitID = try #require(host.pinRecord(pins[0])?.splitID)
+    browser.duplicatePinnedSplit(splitID)
+    let firstRow = try #require(TabListLogic.rows(browser.tabs).first)
+    let first = try #require(host.tab(firstRow.tabID))
+    #expect(first.urlText == "https://plan.example/" && first.isLeadingPane)
+    #expect(host.tab(first.splitPartnerID)?.urlText == "https://cal.example/")
+    #expect(pins.allSatisfy { host.boundTab(of: $0) == nil })
   }
 }
 
@@ -257,6 +312,63 @@ struct SplitWindowTests {
     #expect(controller.model.shownSplit == nil)
     #expect(root.card.pageView === browser.pageView(for: docs.tabID))
     #expect(root.secondCard.pageView == nil)
+  }
+
+  /// Regression: a pinned tab's page became a Today split's pane, its row
+  /// was highlighted with the split's, and selecting it showed the split.
+  @Test func aSplitFromAPinnedTabLeavesThePinsRowAndPageAlone() throws {
+    let model = controller.model
+    controller.pin(tab: mail.tabID)
+    let pinID = try #require(model.pin(ofTab: mail.tabID)?.pinID)
+    browser.activate(tab: mail.tabID)
+    // As Option+click in its page does.
+    browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
+    let split = try #require(model.shownSplit)
+    #expect(split.leadingID != mail.tabID && split.trailingID == docs.tabID)
+    #expect(model.activePin == nil)
+    controller.openPin(pinID)
+    #expect(model.activeTabID == mail.tabID && model.shownSplit == nil)
+    #expect(model.activePin?.pinID == pinID)
+  }
+
+  /// split-pins-by-copy D2, D4: a pin dropped on the page, on a pane or on a
+  /// row, and its Split with Tab ›, each split a copy of its page in the
+  /// Today tab's place, the pin keeping its page, unsplit.
+  @Test func eachWayOfSplittingAPinSplitsACopy() throws {
+    let host = browser.host
+    let news = browser.addTab(title: "News", url: "https://news.example/")
+    controller.pin(tab: mail.tabID)
+    let pinID = try #require(controller.model.pin(ofTab: mail.tabID)?.pinID)
+    func expectACopy(beside tabID: TabID, at row: Int, leading: Bool) throws {
+      let copy = try #require(host.tab(host.tab(tabID)?.splitPartnerID ?? ClairTabIDNone))
+      #expect(copy.pinID == nil && copy.urlText == "https://mail.example/" && copy.isLeadingPane == leading)
+      #expect(TabListLogic.rows(browser.tabs).firstIndex { $0.tabID == tabID || $0.tabID == copy.tabID } == row)
+      #expect(host.boundTab(of: pinID)?.tabID == mail.tabID)
+      #expect(host.tab(mail.tabID)?.splitPartnerID == ClairTabIDNone)
+    }
+    // On the page's trailing half, which shows News, first in Today.
+    browser.activate(tab: news.tabID)
+    controller.pageArea.pageDrop.onDrop?(.pin(pinID), .half(.trailing))
+    try expectACopy(beside: news.tabID, at: 0, leading: false)
+    // On the trailing pane: the copy there takes another copy's place.
+    controller.pageArea.pageDrop.onDrop?(.pin(pinID), .pane(1))
+    try expectACopy(beside: news.tabID, at: 0, leading: false)
+    // On Docs's row, leading.
+    browser.separateSplit(of: news.tabID)
+    let docsRow = try #require(TabListLogic.rows(browser.tabs).firstIndex { $0.tabID == docs.tabID })
+    controller.drop(.pin(pinID), on: .split(onto: .tab(docs.tabID), side: .leading))
+    try expectACopy(beside: docs.tabID, at: docsRow, leading: true)
+    // Its Split with Tab › News.
+    browser.separateSplit(of: docs.tabID)
+    let newsRow = try #require(TabListLogic.rows(browser.tabs).firstIndex { $0.tabID == news.tabID })
+    let item = try #require(
+      controller.splitWithTabItems(tab: nil, pin: pinID).first { $0.title == "News" })
+    guard case .icon(_, _, let run) = item else {
+      Issue.record("News isn't an item with its favicon")
+      return
+    }
+    run()
+    try expectACopy(beside: news.tabID, at: newsRow, leading: true)
   }
 
   @Test func addSplitViewWhileSplitShowsAToast() {

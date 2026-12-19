@@ -34,6 +34,8 @@ protocol PinActions: AnyObject {
   func endRenaming(_ row: RowRename.Row, change: PinsLogic.NameChange)
   /// The favorite's "Rename Tab…" dialog.
   func renameFavorite(_ pinID: PinID)
+  /// A favorited split's Rename…, which names the split.
+  func renameFavoritedSplit(_ splitID: PinnedSplitID)
   func clearToday()
   func togglePinnedSection()
   func dismissFavoritesHint()
@@ -116,18 +118,16 @@ enum SidebarDropTarget: Equatable {
 // MARK: The menus of pinned tabs and favorites
 
 extension PinMenus {
-  /// A pinned tab's menu, with Move to Space's submenu; a pinned split's
-  /// chip's with `inSplit`, whose Rename… is `renameSplit`.
+  /// A pinned tab's menu, with Move to Space's submenu.
   static func pinnedItems(
-    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
-    inSplit: Bool = false, renameSplit: (() -> Void)? = nil
+    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let menu = PinsLogic.pinnedMenu(
-      isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit)
+      isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty)
     // Move to Space's submenu, found by its command, since its title is in
     // the user's language.
     let pinID = pin.pinID
-    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions, renameSplit: renameSplit)).map { entry, item in
+    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions)).map { entry, item in
       guard entry?.command == .moveToSpace, case .action(let title, _) = item else { return item }
       return .submenu(
         title,
@@ -142,34 +142,19 @@ extension PinMenus {
 /// The context menus of pinned tabs and favorites, as `MenuBuilder` entries.
 @MainActor
 enum PinMenus {
-  /// `renameSplit`, in a split's menu, is what its Rename… does: it names
-  /// the split (split-view spec, "Naming a split").
+  /// A pinned tab's or favorite's menu. Its Split with Tab › splits a copy
+  /// of its page, whatever splits hold copies already (split-pins-by-copy
+  /// D4).
   static func items(
-    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?,
-    renameSplit: (() -> Void)? = nil
+    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let pinID = pin.pinID
     return menu.map { item -> MenuBuilder.Entry in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
-      case .rename where renameSplit != nil:
-        return .action(item.title) { renameSplit?() }
       case .splitWithTab:
-        // Disabled while the pin's page is in a split (add-split-view D9).
-        if pin.tabs.contains(where: { $0.splitPartnerID != ClairTabIDNone }) {
-          return .disabledSubmenu(item.title)
-        }
         return .submenu(item.title, actions?.splitWithTabItems(tab: nil, pin: pinID) ?? [])
-      case .separateTabs:
-        // A pinned split's, or a Today split's holding the pin's page.
-        return .action(item.title) { [weak actions] in
-          if let splitID = pin.pinnedSplitID {
-            actions?.separatePinnedSplit(splitID)
-          } else if pin.tabID != ClairTabIDNone {
-            actions?.separateSplit(of: pin.tabID)
-          }
-        }
       case .editPinnedPage:
         return .submenu(
           item.title,
@@ -207,7 +192,7 @@ enum PinMenus {
     case .closeTab: actions?.closeKeepingPin(pinID)
     case .removeFavorite: actions?.removePin(pinID)
     case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
-      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs:
+      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs, .closeSplit, .page:
       break
     }
   }

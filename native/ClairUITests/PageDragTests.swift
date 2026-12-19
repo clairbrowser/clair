@@ -127,7 +127,8 @@ struct PageDragTests {
     #expect(w.browser.commands == before)
   }
 
-  /// A pinned tab whose press showed its page.
+  /// A pinned tab whose press showed its page: a copy of it splits with
+  /// the page shown before, and the pin keeps its own (split-pins-by-copy).
   @Test func aPressedPinMakesASplitWithThePageShownBefore() throws {
     let pinID = w.host.addPin(url: "https://plan.example/", title: "Plan")
     settle()
@@ -139,6 +140,9 @@ struct PageDragTests {
     #expect(model.activeTabID == mail.tabID)
     drop.onDrop?(.pin(pinID), .half(.trailing))
     settle()
-    #expect(w.browser.commands.contains("split \(mail.tabID) \(pin.tabID) \(SplitSide.trailing.rawValue)"), "\(w.browser.commands.suffix(4))")
+    let copy = try #require(w.host.tab(w.host.tab(mail.tabID)?.splitPartnerID ?? ClairTabIDNone))
+    #expect(copy.tabID != pin.tabID && copy.pinID == nil && copy.urlText == "https://plan.example/")
+    #expect(w.browser.commands.contains("openCopy \(pinID)"), "\(w.browser.commands.suffix(4))")
+    #expect(w.host.tab(pin.tabID)?.splitPartnerID == ClairTabIDNone)
   }
 }

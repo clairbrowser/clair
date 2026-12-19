@@ -682,51 +682,9 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 }
 
 - (void)duplicateTab:(ClairTabID)tabID {
-  const int index = [self indexOfTab:tabID];
-  if (index != TabStripModel::kNoTab) {
-    if (chrome::CanDuplicateTabAt(self.browser, index)) {
-      tabs::TabInterface* source = self.tabStrip->GetTabAtIndex(index);
-      ClairSpaceTabs* lists = _browserWindow->space_tabs();
-      const bool bound = lists && !lists->PinOf(source).empty();
-      content::WebContents* copy = chrome::DuplicateTabAt(self.browser, index);
-      // add-pinned-tabs-and-favorites D8: a pinned tab's or favorite's copy
-      // is a Today tab at the top.
-      if (tabs::TabInterface* copied =
-              copy ? tabs::TabInterface::MaybeGetFromContents(copy) : nullptr;
-          bound && copied) {
-        lists->MoveTab(copied, 0);
-      }
-    }
-    return;
-  }
-  // share-tabs-across-windows D1: a copy of another window's tab opens here,
-  // as Chromium's Duplicate does, right below it in the Space.
-  tabs::TabInterface* source = [self rowTabWithID:tabID];
-  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(source);
-  // Chromium's own guard, asked of the window that holds it. Its
-  // DuplicateTabAt() would put the copy in that window, in whichever Space
-  // it shows.
-  if (!source || !holder ||
-      !chrome::CanDuplicateTabAt(
-          holder->browser(),
-          holder->browser()->tab_strip_model()->GetIndexOfTab(source))) {
-    return;
-  }
-  std::unique_ptr<content::WebContents> copy = source->GetContents()->Clone();
-  content::WebContents* raw_copy = copy.get();
-  TabStripModel* strip = self.tabStrip;
-  strip->InsertWebContentsAt(
-      strip->count(), std::move(copy),
-      AddTabTypes::ADD_ACTIVE | AddTabTypes::ADD_INHERIT_OPENER);
-  tabs::TabInterface* copied = tabs::TabInterface::MaybeGetFromContents(raw_copy);
-  if (ClairSpaceTabs* lists = _browserWindow->space_tabs(); lists && copied) {
-    // add-pinned-tabs-and-favorites D8: a pinned tab's or favorite's copy is
-    // a Today tab at the top.
-    if (!lists->PinOf(source).empty()) {
-      lists->MoveTab(copied, 0);
-    } else {
-      lists->MoveTabBeside(copied, source, /*after=*/true);
-    }
+  // share-tabs-across-windows D1: a tab of any window's rows, copied here.
+  if (tabs::TabInterface* source = [self rowTabWithID:tabID]) {
+    _browserWindow->DuplicateTab(source, /*active=*/true);
   }
 }
 
@@ -874,6 +832,30 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   if (holder && holder->splits()) {
     holder->splits()->SetRatio(tab, ratio);
+  }
+}
+
+// --- ClairBrowser: copies for splits (split-pins-by-copy D4, D9) ---
+
+- (ClairTabID)openCopyOfPin:(ClairPinID)pinID {
+  ClairSplits* splits = _browserWindow ? _browserWindow->splits() : nullptr;
+  tabs::TabInterface* copy =
+      splits && pinID ? splits->CopyOfPin(base::SysNSStringToUTF8(pinID))
+                      : nullptr;
+  return copy ? clair::TabIDOf(copy->GetContents()) : ClairTabIDNone;
+}
+
+- (void)duplicateSplitOfTab:(ClairTabID)tabID {
+  tabs::TabInterface* tab = [self rowTabWithID:tabID];
+  if (tab && _browserWindow->splits()) {
+    _browserWindow->splits()->Duplicate(tab);
+  }
+}
+
+- (void)duplicatePinnedSplit:(ClairPinnedSplitID)splitID {
+  if (_browserWindow && _browserWindow->splits() && splitID) {
+    _browserWindow->splits()->DuplicatePinned(
+        base::SysNSStringToUTF8(splitID));
   }
 }
 

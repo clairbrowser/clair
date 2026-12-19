@@ -51,6 +51,72 @@ extension Browser {
   }
 }
 
+extension Browser {
+  /// The default profile's newest session file, the one written in clear.
+  func sessionFile() throws -> URL {
+    let folder = dataDirectory.appending(path: "Default/Sessions")
+    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+      .filter { $0.lastPathComponent.hasPrefix("Session_") }
+    guard let newest = files.max(by: { $0.lastPathComponent < $1.lastPathComponent }) else {
+      throw HarnessError("The default profile has no session file")
+    }
+    return newest
+  }
+
+  /// Marks the saved tab whose URL ends with `suffix` as bound to `pin`, as
+  /// an earlier version wrote a pinned tab's or favorite's page: Chromium's
+  /// kCommandAddTabExtraData, appended to the session while Clair is quit,
+  /// which a restore reads after the commands before it.
+  func bindSavedTab(endingWith suffix: String, toPin pin: String) throws {
+    let file = try sessionFile()
+    let data = try Data(contentsOf: file)
+    guard let tab = SessionCommands.tabs(in: data).last(where: { $0.url.hasSuffix(suffix) })?.id else {
+      throw HarnessError("The session has no tab at \(suffix)")
+    }
+    var payload = Pickle()
+    payload.int32(tab)
+    payload.string("clair_pin")
+    payload.string(pin)
+    let body = payload.data()
+    var command = Data()
+    withUnsafeBytes(of: UInt16(body.count + 1).littleEndian) { command.append(contentsOf: $0) }
+    command.append(33)  // kCommandAddTabExtraData
+    command.append(body)
+    let handle = try FileHandle(forWritingTo: file)
+    defer { try? handle.close() }
+    try handle.seekToEnd()
+    try handle.write(contentsOf: command)
+  }
+}
+
+/// Reads Chromium's session file (SNSS): each tab's saved navigations.
+enum SessionCommands {
+  /// Each kCommandUpdateTabNavigation's tab and URL, in the file's order.
+  static func tabs(in data: Data) -> [(id: Int32, url: String)] {
+    let bytes = [UInt8](data)
+    func int32(_ at: Int) -> Int32? {
+      guard at + 4 <= bytes.count else { return nil }
+      return Int32(bitPattern: UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16
+        | UInt32(bytes[at + 3]) << 24)
+    }
+    var tabs: [(Int32, String)] = []
+    var at = 8  // "SNSS" and the version
+    while at + 2 <= bytes.count {
+      let size = Int(bytes[at]) | Int(bytes[at + 1]) << 8
+      let start = at + 2
+      at = start + size
+      guard size > 0, at <= bytes.count else { break }
+      // The pickle: its payload's size, then the tab, the index and the URL.
+      guard bytes[start] == 6, let tab = int32(start + 5), let length = int32(start + 13), length >= 0,
+        start + 17 + Int(length) <= at
+      else { continue }
+      let url = String(decoding: bytes[(start + 17)..<(start + 17 + Int(length))], as: UTF8.self)
+      tabs.append((tab, url))
+    }
+    return tabs
+  }
+}
+
 /// Quitting and relaunching, with "When opening Clair, restore windows from
 /// previous session" on and off (add-spaces D11, add-profiles D6). Each test
 /// sets up everything one relaunch checks, since the relaunch is what takes
@@ -103,6 +169,53 @@ final class RestoreTests: NativeWindowTestCase {
   /// and tab it showed, both Spaces' tabs in order and a new tab page left
   /// in Home gone; Restore Last Closed Tab returns a tab to its Space and
   /// shows it.
+  /// split-pins-by-copy D3: a Today split an earlier version saved with a
+  /// favorite's own page comes back as its Today tab alone, in the split's
+  /// place, and the page open with its favorite (tasks 4.3). The session is
+  /// this version's, its tab marked as the favorite's while Clair is quit,
+  /// as an earlier version wrote it.
+  func testASavedSplitWithAFavoritesPageComesBackSeparated() async throws {
+    executionTimeAllowance = 300
+    try Harness.setRestoreWindows(true)
+    let browser = try await startBrowser()
+    let pins = try await browser.open(url("pins.html"))
+    pins.close()
+    browser.ui.activate()
+    _ = await browser.waitForActiveRow("Clair pins page")
+    try browser.tabMenuItem("Pin to Favorites").click()
+    let favorited = await browser.waitForFavorites { $0 == ["Clair pins page"] }
+    try require(favorited, "Tabs › Pin to Favorites made no favorite: \(browser.favoriteTitles)")
+    // Its page closes, keeping the favorite, so that the marked tab is its
+    // only page.
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let closed = await browser.waitForTarget("pins.html", open: false)
+    try require(closed, "Cmd+W didn't close the favorite's page")
+
+    for name in ["a", "b"] {
+      let page = try await browser.open(url("counter.html?\(name)"))
+      page.close()
+    }
+    let listed = await browser.waitForTabs { ["Counter a", "Counter b"].allSatisfy($0.contains) }
+    try require(listed, "The counters didn't open: \(browser.tabTitles)")
+    try browser.splitWithTab("Counter b", inMenuOf: try XCTUnwrap(browser.tabRow("Counter a")))
+    let split = "Counter a, Counter b"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Split with Tab made no split: \(browser.splitRows)")
+    let place = try XCTUnwrap(browser.todayRows.firstIndex(of: split))
+
+    try await browser.relaunch {
+      let favorite = try browser.pinRecords().first { ($0.value["url"] as? String)?.hasSuffix("pins.html") == true }
+      try browser.bindSavedTab(endingWith: "counter.html?b", toPin: try XCTUnwrap(favorite?.key))
+    }
+    let separated = await Harness.wait(for: 30) {
+      browser.todayRows.firstIndex(of: "Counter a") == place && browser.splitRows.isEmpty
+    }
+    XCTAssertTrue(separated, "The saved split didn't come back as Counter a alone, in its place: \(browser.todayRows)")
+    XCTAssertFalse(browser.tabTitles.contains("Counter b"), "The favorite's page came back as a Today tab")
+    let open = try await browser.target(endingWith: "counter.html?b")
+    XCTAssertNotNil(open, "The favorite's page didn't come back open")
+  }
+
   func testRestoringOnKeepsSpacesAndClosedTabs() async throws {
     try Harness.setRestoreWindows(true)
     let (browser, h1) = try await startWithPage("counter.html?h1")

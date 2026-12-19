@@ -15,6 +15,9 @@ enum PinDialogs {
 
   static let renameTitle = String(
     localized: "Rename Tab…", bundle: #bundle, comment: "Title of the dialog that names a favorite.")
+  static let renameSplitTitle = String(
+    localized: "Rename Split View…", bundle: #bundle,
+    comment: "Title of the dialog that names a favorited split view, two favorites shown side by side.")
   static let renamePlaceholder = String(
     localized: "Keep it short and sweet!", bundle: #bundle,
     comment: "Placeholder of the name field in the dialog that names a favorite.")
@@ -37,9 +40,9 @@ enum PinDialogs {
 
   // MARK: Pages
 
-  static func renamePage(state: ProfileNameState) -> ClairDialogPage {
+  static func renamePage(state: ProfileNameState, title: String = renameTitle) -> ClairDialogPage {
     ClairDialogPage(
-      title: renameTitle,
+      title: title,
       content: AnyView(
         PinTextField(state: state, placeholder: renamePlaceholder, identifier: "clair.renameFavoriteField")),
       buttons: [
@@ -105,6 +108,28 @@ enum PinDialogs {
       case .unchanged: break
       case .rename(let name): spaces.setName(name, forPin: pinID)
       case .clear: spaces.setName(nil, forPin: pinID)
+      }
+    }
+    return dialog
+  }
+
+  /// Asks for a favorited split's name (split-pins-by-copy D8); an empty one
+  /// clears it.
+  @discardableResult
+  static func showRename(
+    ofSplit split: any ClairPinnedSplit, on presenter: ClairDialogPresenter, spaces: SpacesModel
+  ) -> ClairDialog {
+    let state = ProfileNameState(text: split.name ?? "")
+    let dialog = ClairDialog(renamePage(state: state, title: renameSplitTitle))
+    bind(state, to: dialog, enabled: { _ in true })
+    let splitID = split.pinnedSplitID
+    let current = split.name
+    presenter.show(dialog) { answer in
+      guard answer == .accepted else { return }
+      switch PinsLogic.nameChange(draft: state.text, current: current) {
+      case .unchanged: break
+      case .rename(let name): spaces.setName(name, forPinnedSplit: splitID)
+      case .clear: spaces.setName(nil, forPinnedSplit: splitID)
       }
     }
     return dialog

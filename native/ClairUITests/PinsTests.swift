@@ -316,22 +316,58 @@ struct PinsLogicTests {
     #expect(menu.compactMap { $0 }.first { $0.command == .mute }?.isEnabled == false)
   }
 
-  /// add-split-view, "The split row's menu": a chip's menu has Separate Tabs
-  /// where Split with Tab would be, and no Edit Pinned Page.
-  @Test func aSplitChipsMenusSeparateTheSplit() {
+  /// split-view, "The split row's menu" and "The menu of a pinned or
+  /// favorited split": one menu for the whole split, with a submenu per page.
+  @Test(arguments: [
+    // A Today split, with two Spaces.
+    (
+      PinsLogic.SplitKind.today, true, true, true,
+      [
+        "Duplicate", "News", "Docs", "|", "Pin Tab", "Pin to Favorites", "|", "Separate Tabs", "Move to Space", "|",
+        "Rename…", "|", "Close Split View", "Close Tabs Below",
+      ]
+    ),
+    // In an incognito window, with one Space: no pin items, nor Rename….
+    (
+      .today, true, false, false,
+      ["Duplicate", "News", "Docs", "|", "Separate Tabs", "|", "Close Split View", "Close Tabs Below"]
+    ),
+    // A pinned split whose pages are closed, with one Space.
+    (
+      .pinned, false, true, false,
+      ["Duplicate", "News", "Docs", "|", "Unpin Tab", "Pin to Favorites", "|", "Separate Tabs", "|", "Rename…"]
+    ),
+    // Open, with two Spaces.
+    (
+      .pinned, true, true, true,
+      [
+        "Duplicate", "News", "Docs", "|", "Unpin Tab", "Pin to Favorites", "|", "Separate Tabs", "Move to Space", "|",
+        "Rename…", "|", "Close Split View",
+      ]
+    ),
+    // A favorited split, open: no Move to Space whatever the Spaces.
+    (
+      .favorite, true, true, true,
+      [
+        "Duplicate", "News", "Docs", "|", "Remove Favorite", "|", "Separate Tabs", "|", "Rename…", "|",
+        "Close Split View",
+      ]
+    ),
+  ])
+  func aSplitsMenu(kind: PinsLogic.SplitKind, isOpen: Bool, canPin: Bool, canMoveToSpace: Bool, expected: [String]) {
+    let pages = [PinsLogic.SplitMenuPage(title: "News"), PinsLogic.SplitMenuPage(title: "Docs")]
     #expect(
-      titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true, inSplit: true)) == [
-        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Separate Tabs", "|", "Rename…", "Mute",
-        "|", "Close Tab", "Close Tabs Below",
-      ])
-    #expect(
-      titles(PinsLogic.pinnedMenu(isOpen: false, isMuted: false, canMoveToSpace: false, inSplit: true)) == [
-        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Separate Tabs", "|", "Rename…", "Mute",
-      ])
-    #expect(
-      titles(PinsLogic.favoriteMenu(isShown: false, isOpen: false, isMuted: false, inSplit: true)) == [
-        "Copy Link", "Duplicate", "|", "Remove Favorite", "|", "Separate Tabs", "|", "Rename…", "Mute",
-      ])
+      titles(PinsLogic.splitMenu(kind: kind, isOpen: isOpen, canPin: canPin, canMoveToSpace: canMoveToSpace, pages: pages))
+        == expected)
+  }
+
+  /// split-view, "A page's submenu in the split's menu": Mute is disabled
+  /// for a page that isn't open.
+  @Test(arguments: [true, false])
+  func aSplitPagesSubmenu(isOpen: Bool) {
+    let menu = PinsLogic.splitPageMenu(PinsLogic.SplitMenuPage(title: "Docs", isOpen: isOpen, isMuted: false))
+    #expect(titles(menu) == ["Copy Link", "Duplicate", "Mute"])
+    #expect(menu.first { $0.command == .mute }?.isEnabled == isOpen)
   }
 
   /// sidebar, "Incognito": the menu starts with Copy Link and Duplicate,

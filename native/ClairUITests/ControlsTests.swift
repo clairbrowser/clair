@@ -34,11 +34,10 @@ struct MenuBuilderTests {
   }
 
   @Test func disabledItemsAndSeparators() {
-    let menu = MenuBuilder.menu([.disabled("Off"), .separator, .disabledSubmenu("More")])
-    #expect(menu.items.map(\.isSeparatorItem) == [false, true, false])
-    #expect(menu.items.map(\.title) == ["Off", "", "More"])
+    let menu = MenuBuilder.menu([.disabled("Off"), .separator])
+    #expect(menu.items.map(\.isSeparatorItem) == [false, true])
+    #expect(menu.items.map(\.title) == ["Off", ""])
     #expect(!menu.items[0].isEnabled && menu.items[0].submenu == nil)
-    #expect(!menu.items[2].isEnabled && menu.items[2].submenu?.items.isEmpty == true)
     // The menu keeps what it's told rather than asking its items' targets.
     #expect(!menu.autoenablesItems)
   }

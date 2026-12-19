@@ -67,6 +67,54 @@ extension Browser {
   func pageCount() async throws -> Int {
     try await pageTargets().count
   }
+
+  /// How many open pages' URLs end with `suffix`.
+  func pageCount(endingWith suffix: String) async throws -> Int {
+    try await pageTargets().filter { $0.url.hasSuffix(suffix) }.count
+  }
+
+  /// The named split rows' labels.
+  var namedSplitRows: [String] { titles(of: "clair.namedSplitRow") }
+
+  /// The Today rows' labels in the list's order, a tab's and a split's.
+  var todayRows: [String] {
+    guard let window = try? nativeWindow.snapshot() else { return [] }
+    var labels: [String] = []
+    func collect(_ element: any XCUIElementSnapshot) {
+      if ["clair.tabRow", "clair.splitRow"].contains(element.identifier) {
+        labels.append(element.label)
+      }
+      element.children.forEach(collect)
+    }
+    collect(window)
+    return labels
+  }
+
+  /// Chooses `item` in the submenu `title` of `row`'s context menu.
+  func choose(_ item: String, inSubmenu title: String, ofMenuOf row: XCUIElement) throws {
+    row.rightClick()
+    let found = visibleMenuItem(title)
+    try require(found != nil, "The menu has no \(title)")
+    guard let submenu = found else { return }
+    submenu.hover()
+    let entry = submenu.menuItems[item]
+    try require(entry.waitForExistence(timeout: 5), "\(title) has no \(item)")
+    entry.click()
+  }
+
+  /// A middle-click on `element`, with the mouse's own events. Skips the
+  /// test where the runner may not post them.
+  func middleClick(_ element: XCUIElement) throws {
+    guard CGPreflightPostEventAccess() else {
+      throw XCTSkip("The test runner may not post mouse events, which a middle-click needs")
+    }
+    let point = CGPoint(x: element.frame.midX, y: element.frame.midY)
+    for type in [CGEventType.mouseMoved, .otherMouseDown, .otherMouseUp] {
+      let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .center)
+      event?.post(tap: .cghidEventTap)
+      usleep(150_000)
+    }
+  }
 }
 
 extension DevToolsSession {
@@ -595,11 +643,32 @@ final class SplitViewTests: NativeWindowTestCase {
     }
     XCTAssertTrue(both, "Selecting the pinned split didn't open both pages")
 
-    // Closing one pane takes its pin out; Restore Last Closed Tab brings the
-    // split back.
+    // Cmd+W closes both pages and keeps the pinned split, as its − does, as
+    // in Arc (split-pins-by-copy).
     browser.element("clair.pane.1").click()
     try await Task.sleep(for: .seconds(1))
     browser.ui.typeKey("w", modifierFlags: .command)
+    let bothClosed = await Harness.wait(for: 15) {
+      let leading = try await browser.target(endingWith: "split.html")
+      let trailing = try await browser.target(endingWith: "?split-same")
+      return leading == nil && trailing == nil
+    }
+    XCTAssertTrue(bothClosed, "Cmd+W didn't close both pages of the pinned split")
+    XCTAssertEqual(browser.splitRows, [split], "Cmd+W took the pinned split's row away")
+    browser.splitRow(split).click()
+    let openAgain = await Harness.wait(for: 20) {
+      let leading = try await browser.target(endingWith: "split.html")
+      let trailing = try await browser.target(endingWith: "?split-same")
+      return leading != nil && trailing != nil
+    }
+    try require(openAgain, "Selecting the pinned split didn't open its pages again")
+
+    // Closing one pane with its × takes its pin out; Restore Last Closed Tab
+    // brings the split back.
+    let paneClose = browser.element("clair.closePane", in: browser.element("clair.paneToolbar.1"))
+    browser.element("clair.pane.1").hover()
+    try require(paneClose.waitForExistence(timeout: 10), "The trailing pane's header has no ×")
+    paneClose.click()
     let out = await Harness.wait(for: 15) { browser.splitRows.isEmpty && browser.pinTitles.count == 1 }
     XCTAssertTrue(out, "Closing a pane didn't leave one pin: \(browser.pinTitles), \(browser.splitRows)")
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
@@ -636,25 +705,287 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(separated, "Separate Tabs didn't leave two favorites: \(browser.favoriteTitles)")
     XCTAssertFalse(browser.element("clair.favoriteSplitTile").exists, "The split tile stayed")
 
-    // A Today split with the links favorite's page comes back from the last
-    // window's close as its Today tab alone, the favorite not open.
+    // Option+click in the links favorite's page makes a Today split of a
+    // copy of it, which comes back from the last window's close as a split,
+    // the favorite not open (split-pins-by-copy).
     browser.favoriteTile(Self.links).click()
     let favoriteOpen = await browser.waitForTarget("split.html")
     try require(favoriteOpen, "The links favorite didn't open")
     let favorite = try await browser.session(endingWith: "split.html")
     defer { favorite.close() }
     try await favorite.optionClick("second")
-    let todayTitle = "Counter split-second"
-    let today = await browser.waitForSplitRows { $0.contains { $0.contains(todayTitle) } }
-    try require(today, "Option+click in the favorite made no split: \(browser.splitRows)")
+    let todaySplit = "\(Self.links), Counter split-second"
+    let today = await browser.waitForSplitRows { $0.contains(todaySplit) }
+    try require(today, "Option+click in the favorite made no split of a copy: \(browser.splitRows)")
     try await Task.sleep(for: .seconds(3))
     try await browser.closeLastWindow()
     try browser.clickDockIcon()
-    let alone = await browser.waitForTabs(60) { $0.contains(todayTitle) }
-    XCTAssertTrue(alone, "The split's Today tab didn't come back: \(browser.tabTitles)")
+    let reopened = await browser.waitForSplitRows(60) { $0.contains(todaySplit) }
+    XCTAssertTrue(reopened, "The split of the copy didn't come back: \(browser.splitRows)")
     try await Task.sleep(for: .seconds(2))
-    XCTAssertTrue(browser.splitRows.isEmpty, "The split with a favorite came back as a split: \(browser.splitRows)")
-    let linksOpen = try await browser.target(endingWith: "split.html") != nil
-    XCTAssertFalse(linksOpen, "The favorite's page came back open")
+    let copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 1, "The favorite's page came back open beside its copy")
+  }
+
+  // MARK: split-pins-by-copy
+
+  /// A pinned tab's page is never a Today split's pane: Option+click in it
+  /// splits a copy, the pinned row isn't selected, and selecting it shows its
+  /// page alone; its Split with Tab › splits another copy, in the Today
+  /// tab's place (tasks 4.2).
+  func testSplittingAPinnedTabSplitsACopy() async throws {
+    executionTimeAllowance = 300
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    browser.ui.typeKey("d", modifierFlags: .command)
+    let pinned = await browser.waitForPins { $0 == [Self.links] }
+    try require(pinned, "Cmd+D didn't pin the page of links: \(browser.pinTitles)")
+
+    // Option+click: a split of a copy and the link, the first Today row.
+    try await links.optionClick("same")
+    let split = "\(Self.links), Counter split-same"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Option+click in the pinned tab made no split of a copy: \(browser.splitRows)")
+    var copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 2, "The pinned tab's page isn't beside its copy")
+    XCTAssertTrue(browser.splitRow(split).isSelected, "The split's row isn't selected")
+    XCTAssertFalse(browser.pinRow(Self.links).isSelected, "The pinned row is selected with the split's")
+
+    // Selecting the pinned tab shows its page alone.
+    browser.pinRow(Self.links).click()
+    let alone = await Harness.wait(for: 15) {
+      browser.pinRow(Self.links).isSelected && !browser.element("clair.pane.1").exists
+    }
+    XCTAssertTrue(alone, "Selecting the pinned tab didn't show its page alone")
+    XCTAssertFalse(browser.splitRow(split).isSelected, "The split's row stayed selected")
+    let visible = try await browser.visibility(of: links)
+    XCTAssertEqual(visible, "visible", "The pinned tab's own page isn't shown")
+
+    // Its Split with Tab › Counter a: a copy beside Counter a, in its place.
+    let place = try XCTUnwrap(browser.todayRows.firstIndex(of: "Counter a"))
+    try browser.splitWithTab("Counter a", inMenuOf: browser.pinRow(Self.links))
+    let second = "\(Self.links), Counter a"
+    let withTab = await Harness.wait(for: 15) { browser.todayRows.firstIndex(of: second) == place }
+    XCTAssertTrue(withTab, "Split with Tab made no split of a copy where Counter a was: \(browser.todayRows)")
+    copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 3, "Split with Tab didn't split a copy")
+    XCTAssertEqual(browser.pinTitles, [Self.links], "The pinned tab left the pinned section")
+  }
+
+  /// A favorite dragged onto the page, open and closed, its Peek's Open in
+  /// Split View, and Open Link in Split View in its page each split a copy
+  /// of its page, which stays with its tile, closed if it was (tasks 4.2).
+  func testSplittingAFavoriteSplitsACopy() async throws {
+    executionTimeAllowance = 420
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    let pinToFavorites = try browser.tabMenuItem("Pin to Favorites")
+    pinToFavorites.click()
+    let favorited = await browser.waitForFavorites { $0 == [Self.links] }
+    try require(favorited, "Tabs › Pin to Favorites made no favorite: \(browser.favoriteTitles)")
+
+    // Open, dragged onto Counter a's page.
+    browser.tabRow("Counter a")?.click()
+    _ = await browser.waitForActiveRow("Counter a")
+    browser.heldDrag(
+      from: browser.favoriteTile(Self.links).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+    let open = "Counter a, \(Self.links)"
+    var made = await browser.waitForSplitRows { $0 == [open] }
+    XCTAssertTrue(made, "Dropping the open favorite made no split of a copy: \(browser.splitRows)")
+    var copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 2, "The favorite's page isn't beside its copy")
+    try browser.chooseViewItem("Separate Tabs")
+    _ = await browser.waitForSplitRows { $0.isEmpty }
+
+    // Its Peek's Open in Split View: a copy leads, and the Peek's page
+    // trails; the favorite keeps its page, without the Peek.
+    browser.favoriteTile(Self.links).click()
+    _ = await Harness.wait(for: 10) { browser.favoriteTile(Self.links).isSelected }
+    try await links.shiftClick("other")
+    try require(browser.peek.waitForExistence(timeout: 15), "Shift+click in the favorite showed no Peek")
+    let peekButton = browser.element("clair.peekSplit")
+    try require(peekButton.waitForExistence(timeout: 5), "The favorite's Peek has no Open in Split View")
+    peekButton.click()
+    made = await browser.waitForSplitRows { $0.contains { $0.hasPrefix("\(Self.links), ") } }
+    XCTAssertTrue(made, "Open in Split View from the favorite's Peek made no split: \(browser.splitRows)")
+    XCTAssertFalse(browser.peek.exists, "The Peek stayed")
+    copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 3, "The favorite's page isn't beside the copies")
+    try browser.chooseViewItem("Separate Tabs")
+    _ = await browser.waitForSplitRows { $0.isEmpty }
+
+    // Open Link in Split View in its page: the first Today row.
+    browser.favoriteTile(Self.links).click()
+    _ = await Harness.wait(for: 10) { browser.favoriteTile(Self.links).isSelected }
+    try await links.rightClick("second")
+    let item = browser.ui.menuItems["Open Link in Split View"]
+    try require(item.waitForExistence(timeout: 10), "The link's context menu has no Open Link in Split View")
+    item.click()
+    let fromMenu = "\(Self.links), Counter split-second"
+    made = await browser.waitForSplitRows { $0.first == fromMenu }
+    XCTAssertTrue(made, "Open Link in Split View made no split of a copy first: \(browser.splitRows)")
+    XCTAssertFalse(browser.favoriteTile(Self.links).isSelected, "The favorite is selected with the split")
+    copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 4, "Open Link in Split View put the favorite's own page in the split")
+
+    // Closed, dragged onto the page: a copy at its URL, and it stays closed.
+    // Close Tab is in the tile's menu while the window shows its page.
+    browser.favoriteTile(Self.links).click()
+    _ = await Harness.wait(for: 10) { browser.favoriteTile(Self.links).isSelected }
+    try browser.choose("Close Tab", inMenuOf: browser.favoriteTile(Self.links))
+    let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "split.html") == 3 }
+    try require(closed, "Close Tab didn't close the favorite's page")
+    browser.tabRow("Counter a")?.click()
+    _ = await browser.waitForActiveRow("Counter a")
+    browser.heldDrag(
+      from: browser.favoriteTile(Self.links).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+    made = await browser.waitForSplitRows { $0.contains(open) }
+    XCTAssertTrue(made, "Dropping the closed favorite made no split of a copy: \(browser.splitRows)")
+    copies = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(copies, 4, "Dropping the closed favorite opened its page")
+  }
+
+  /// The split row's buttons and its one menu (tasks 5.6): one × on a
+  /// Today split that isn't selected, Duplicate, a page's Copy Link and
+  /// Mute, Rename… from either chip, Close Split View and a middle-click;
+  /// and a pinned split's and a favorited split's menus.
+  func testTheSplitRowsButtonsAndMenu() async throws {
+    executionTimeAllowance = 420
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    let other = try await browser.open(url("counter.html?other"))
+    defer { other.close() }
+    browser.tabRow(Self.links)?.click()
+    _ = await browser.waitForActiveRow(Self.links)
+    try browser.splitWithTab("Counter a", inMenuOf: try XCTUnwrap(browser.tabRow(Self.links)))
+    let split = "\(Self.links), Counter a"
+    var made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Split with Tab made no split: \(browser.splitRows)")
+
+    // Not selected, hovered: one × at the row's end, none on the chips.
+    browser.tabRow("Counter other")?.click()
+    _ = await browser.waitForActiveRow("Counter other")
+    browser.element("clair.splitChip.0", in: browser.splitRow(split)).hover()
+    let rowClose = browser.element("clair.splitRowClose", in: browser.splitRow(split))
+    XCTAssertTrue(rowClose.waitForExistence(timeout: 5), "A split that isn't selected shows no × under the pointer")
+    XCTAssertFalse(
+      browser.element("clair.splitClose.0", in: browser.splitRow(split)).exists,
+      "A split that isn't selected shows a × on its chip")
+
+    // A page's Copy Link and Mute.
+    NSPasteboard.general.clearContents()
+    try browser.choose("Copy Link", inSubmenu: "Counter a", ofMenuOf: browser.element("clair.splitChip.0"))
+    let copied = await Harness.wait(for: 5) {
+      NSPasteboard.general.string(forType: .string)?.hasSuffix("counter.html?a") == true
+    }
+    XCTAssertTrue(copied, "Counter a › Copy Link didn't copy its URL")
+    try browser.choose("Mute", inSubmenu: "Counter a", ofMenuOf: browser.element("clair.splitChip.1"))
+    browser.element("clair.splitChip.1").rightClick()
+    let submenu = browser.visibleMenuItem("Counter a")
+    submenu?.hover()
+    XCTAssertTrue(
+      submenu?.menuItems["Unmute"].waitForExistence(timeout: 5) == true, "Counter a › Mute didn't mute its page")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey(.escape, modifierFlags: [])
+
+    // Duplicate: a second split of copies, the row below it, shown.
+    try browser.choose("Duplicate", inMenuOf: browser.splitRow(split))
+    made = await browser.waitForSplitRows { $0 == [split, split] }
+    XCTAssertTrue(made, "Duplicate made no second split below the first: \(browser.splitRows)")
+
+    // Rename… from the trailing chip names the split.
+    try browser.choose("Rename…", inMenuOf: browser.element("clair.splitChip.1"))
+    let field = browser.element("clair.renameField")
+    try require(field.waitForExistence(timeout: 5), "Rename… showed no field")
+    field.typeText("Reading\r")
+    let named = await Harness.wait(for: 10) { browser.namedSplitRows == ["Reading"] }
+    XCTAssertTrue(named, "Rename… didn't name the split: \(browser.namedSplitRows)")
+
+    // Close Split View on the other closes both its pages.
+    let before = try await browser.pageCount(endingWith: "split.html")
+    try browser.choose("Close Split View", inMenuOf: browser.splitRow(split))
+    let closed = await Harness.wait(for: 15) {
+      try await browser.pageCount(endingWith: "split.html") == before - 1 && browser.splitRows.isEmpty
+    }
+    XCTAssertTrue(closed, "Close Split View didn't close both pages: \(browser.splitRows)")
+  }
+
+  /// A middle-click on a split's row closes both its pages (tasks 5.6),
+  /// where the runner may post mouse events: hosted runners skip it, and
+  /// `TabListCellTests` covers the row's middle-click.
+  func testAMiddleClickClosesASplit() async throws {
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    try browser.splitWithTab("Counter a", inMenuOf: try XCTUnwrap(browser.tabRow(Self.links)))
+    let split = "\(Self.links), Counter a"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Split with Tab made no split: \(browser.splitRows)")
+    try browser.middleClick(browser.element("clair.splitChip.1", in: browser.splitRow(split)))
+    let gone = await Harness.wait(for: 15) { browser.splitRows.isEmpty }
+    XCTAssertTrue(gone, "A middle-click didn't close the split")
+    let open = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(open, 0, "A middle-click left a page of the split open")
+  }
+
+  /// A pinned split's menu: Duplicate opens a Today split of copies first,
+  /// Close Split View closes its pages and keeps its row; Pin to Favorites
+  /// makes a tile whose menu is the split's (tasks 5.6).
+  func testAPinnedSplitsMenu() async throws {
+    executionTimeAllowance = 300
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    try await links.optionClick("same")
+    let split = "\(Self.links), Counter split-same"
+    var made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Option+click made no split")
+    browser.ui.typeKey("d", modifierFlags: .command)
+    let pinned = await Harness.wait(for: 15) { browser.pinTitles.isEmpty && browser.splitRows == [split] }
+    try require(pinned, "Cmd+D didn't pin the split")
+
+    // Duplicate: a Today split of copies, and the pinned split stays.
+    try browser.choose("Duplicate", inMenuOf: browser.splitRow(split))
+    made = await browser.waitForSplitRows { $0 == [split, split] }
+    XCTAssertTrue(made, "Duplicate on the pinned split made no Today split: \(browser.splitRows)")
+    var open = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(open, 2, "Duplicate didn't open a copy beside the pinned page")
+
+    // Close Split View on the pinned split: its pages close, its row stays.
+    let rows = browser.nativeWindow.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == 'clair.splitRow' AND label == %@", split)).allElementsBoundByIndex
+    let pinnedRow = try XCTUnwrap(rows.first)
+    try browser.choose("Close Split View", inMenuOf: pinnedRow)
+    let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "split.html") == 1 }
+    XCTAssertTrue(closed, "Close Split View didn't close the pinned split's pages")
+    XCTAssertEqual(browser.splitRows.count, 2, "Close Split View took the pinned split's row away")
+
+    // Pin to Favorites: the tile's menu is the split's.
+    try browser.choose("Pin to Favorites", inMenuOf: pinnedRow)
+    let tile = browser.element("clair.favoriteSplitTile")
+    try require(tile.waitForExistence(timeout: 15), "Pin to Favorites made no split tile")
+    browser.element("clair.splitChip.1", in: tile).rightClick()
+    for title in ["Duplicate", "Remove Favorite", "Separate Tabs", "Rename…"] {
+      XCTAssertNotNil(browser.visibleMenuItem(title), "The favorited split's menu has no \(title)")
+    }
+    XCTAssertNil(browser.visibleMenuItem("Move to Space"), "The favorited split's menu has Move to Space")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    open = try await browser.pageCount(endingWith: "split.html")
+    XCTAssertEqual(open, 1, "The tile's menu opened a page")
   }
 }

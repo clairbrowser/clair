@@ -38,11 +38,13 @@ struct SplitChipPage {
 
 /// A split as one row in the sidebar, as in Arc (add-split-view design D13):
 /// a chip per page with its favicon and title, a thin line between them while
-/// not selected, a grey pill each while selected. In Today, hovering the row
-/// shows a × on each chip, which closes that page; in the pinned section, the
-/// row shows − or ×, for which the trailing chip alone narrows
-/// (match-arc-pinned-split-hover). A split the user named shows as a
-/// `NamedSplitCell`.
+/// not selected, a grey pill each while selected. Hovering a selected Today
+/// split shows a × on each chip, which closes that page, and one that isn't
+/// selected a × at the row's end, which closes both (split-pins-by-copy D7);
+/// in the pinned section, the row shows − or ×. The row's button takes its
+/// room from the trailing chip alone (match-arc-pinned-split-hover). A
+/// middle-click anywhere on the row closes the split, and it has one menu,
+/// the split's. A split the user named shows as a `NamedSplitCell`.
 final class SplitCell: TabListCell {
   struct Content {
     let pages: [SplitChipPage]
@@ -53,27 +55,28 @@ final class SplitCell: TabListCell {
     /// Shows the split, as a press on the row does; VoiceOver's action.
     let onActivate: () -> Void
     let onButton: () -> Void
-    /// Closes a chip's page, by its index: its × and a middle-click.
+    /// Closes a chip's page, by its index: its ×, or nil for none.
     var onChipClose: ((Int) -> Void)?
     /// The chip of the focused pane while the split shows, whose × Cmd+W is.
     var focusedIndex: Int?
-    /// Each chip's context menu, by its index.
-    let menuItems: (Int) -> [MenuBuilder.Entry]
+    /// A middle-click's action, anywhere on the row.
+    var onMiddleClick: (() -> Void)?
+    /// The split's context menu, wherever the row is right-clicked.
+    let menuItems: () -> [MenuBuilder.Entry]
   }
 
   /// The button the row shows on hover.
   enum Button: Equatable {
     case closeKeepingPins
     case removePin
-    /// A named Today split's ×, which closes both its pages.
+    /// A Today split's × while it isn't selected, or a named one's, which
+    /// closes both its pages.
     case closeSplit
 
     var help: String {
       switch self {
       case .closeSplit:
-        String(
-          localized: "Close Split View", bundle: #bundle,
-          comment: "Tooltip of the × on a named split view's row in the sidebar's Today section. Closes both its tabs.")
+        PinsLogic.closeSplitView
       case .closeKeepingPins:
         String(
           localized: "Close and Keep Pinned", bundle: #bundle,
@@ -239,19 +242,20 @@ final class SplitCell: TabListCell {
 
   // MARK: Clicks
 
-  /// The chip at `point`, between which and above which the row is the
+  /// Whether `point` is on the row's pill, around which the row is the
   /// sidebar's own.
-  private func chip(at point: NSPoint) -> Int? {
-    chips.firstIndex { $0.bounds.contains($0.convert(point, from: self)) }
+  private func isOnRow(_ point: NSPoint) -> Bool {
+    row.convert(row.bounds, to: self).contains(point)
   }
 
   override func middleClickAction(at point: NSPoint) -> (() -> Void)? {
-    guard let index = chip(at: point), let close = content?.onChipClose else { return nil }
-    return { close(index) }
+    guard let content, isOnRow(point) else { return nil }
+    return content.onMiddleClick
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {
-    chip(at: point).flatMap { content?.menuItems($0) }
+    guard let content, isOnRow(point) else { return nil }
+    return content.menuItems()
   }
 }
 

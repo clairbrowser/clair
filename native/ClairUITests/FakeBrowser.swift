@@ -1284,20 +1284,116 @@ final class FakeBrowser: NSObject, ClairBrowser {
         tab.peekParentID == ClairTabIDNone, other.peekParentID == ClairTabIDNone,
         tab.splitPartnerID == ClairTabIDNone, other.splitPartnerID == ClairTabIDNone
       else { return }
+      // split-pins-by-copy D1, D2: a pinned tab's or favorite's page stays
+      // with its pin, and its copy joins the split. The split's row takes
+      // the place of the tab listed first, as the engine's does, so the
+      // newer tab moves beside the older one (ClairUI's own copies too).
+      let first = copyOfPinned(tab), second = copyOfPinned(other)
+      if second > first {
+        moveRow(second, beside: first, after: side == .trailing)
+      } else {
+        moveRow(first, beside: second, after: side == .leading)
+      }
       // Both come here first, as a take does.
-      for row in [tab, other] where row.browserID != browserID {
+      for row in [first, second].compactMap(rowTab) where row.browserID != browserID {
         moveFamilyHere(row.tabID)
       }
-      makeSplit(tabID, with: otherID, otherLeading: side == .leading)
+      makeSplit(first, with: second, otherLeading: side == .leading)
     }
+  }
+
+  /// split-pins-by-copy D1: the tab, or for a pinned tab's or favorite's
+  /// page a copy of it, a new Today tab at the top of the shown Space.
+  private func copyOfPinned(_ tab: FakeTab) -> TabID {
+    guard tab.pinID != nil else { return tab.tabID }
+    return addCopy(title: tab.title, url: tab.urlText)
+  }
+
+  /// A new background Today tab at `url`, first in the shown Space.
+  private func addCopy(title: String, url: String) -> TabID {
+    let copy = FakeTab(id: host.newTabID(), title: title, url: url, spaceID: shownSpaceID, browserID: browserID)
+    host.pageViews[copy.tabID] = NSView()
+    mutate(shownSpaceID) { $0.insert(copy, at: 0) }
+    return copy.tabID
+  }
+
+  /// Moves a Today tab's row right before or after another's, in its Space.
+  private func moveRow(_ tabID: TabID, beside anchorID: TabID, after: Bool) {
+    guard let tab = host.tab(tabID), let anchor = host.tab(anchorID), tab.spaceID == anchor.spaceID else { return }
+    mutate(tab.spaceID) { list in
+      guard let moved = list.first(where: { $0.tabID == tabID }) else { return }
+      list.removeAll { $0.tabID == tabID }
+      let family = TabListLogic.rowFamily(anchorID, in: list)
+      guard let first = list.firstIndex(where: { family.contains($0.tabID) }),
+        let last = list.lastIndex(where: { family.contains($0.tabID) })
+      else { return list.insert(moved, at: 0) }
+      list.insert(moved, at: after ? last + 1 : first)
+    }
+  }
+
+  func openCopy(ofPin pinID: PinID) -> TabID {
+    var copy = ClairTabIDNone
+    host.operation {
+      record("openCopy \(pinID)")
+      guard profileKind == .regular, let record = host.pinRecord(pinID) else { return }
+      // A closed pin stays closed: the copy opens at its pinned URL.
+      let bound = host.boundTab(of: pinID)
+      copy = addCopy(title: bound?.title ?? record.title, url: bound?.urlText ?? record.url)
+    }
+    return copy
+  }
+
+  func duplicateSplit(of tabID: TabID) {
+    host.operation {
+      record("duplicateSplit \(tabID)")
+      guard let tab = rowTab(tabID), let partner = host.tab(tab.splitPartnerID) else { return }
+      if let pinID = tab.pinID, let splitID = host.pinRecord(pinID)?.splitID {
+        duplicatePinnedSplitHere(splitID)
+        return
+      }
+      let (lead, trail) = tab.isLeadingPane ? (tab, partner) : (partner, tab)
+      let focused = host.lastActive(row: trail.tabID) > host.lastActive(row: lead.tabID) ? 1 : 0
+      let copies = [lead, trail].map { addCopy(title: $0.title, url: $0.urlText) }
+      // The row right below the split's.
+      moveRow(copies[0], beside: trail.tabID, after: true)
+      moveRow(copies[1], beside: copies[0], after: true)
+      host.setSplit(copies[0], copies[1], ratio: lead.splitRatio)
+      setActive(copies[focused])
+    }
+  }
+
+  func duplicatePinnedSplit(_ splitID: PinnedSplitID) {
+    host.operation {
+      record("duplicatePinnedSplit \(splitID)")
+      duplicatePinnedSplitHere(splitID)
+    }
+  }
+
+  /// Copies of a pinned or favorited split's pages, or its pinned URLs, as
+  /// the first Today row, shown.
+  private func duplicatePinnedSplitHere(_ splitID: PinnedSplitID) {
+    guard profileKind == .regular, let split = host.splitRecord(splitID) else { return }
+    let pins = host.pinRecords(ofSplit: splitID)
+    guard pins.count == 2 else { return }
+    let copies = pins.map { pin in
+      let bound = host.boundTab(of: pin.id)
+      return addCopy(title: bound?.title ?? pin.title, url: bound?.urlText ?? pin.url)
+    }
+    moveRow(copies[0], beside: copies[1], after: false)
+    host.setSplit(copies[0], copies[1], ratio: split.ratio)
+    setActive(copies[0])
   }
 
   func splitWithNewTab(_ tabID: TabID) {
     host.operation {
       record("splitWithNewTab \(tabID)")
-      guard let tab = rowTab(tabID), tab.peekParentID == ClairTabIDNone, tab.splitPartnerID == ClairTabIDNone else {
+      guard let pane = rowTab(tabID), pane.peekParentID == ClairTabIDNone, pane.splitPartnerID == ClairTabIDNone
+      else {
         return
       }
+      // split-pins-by-copy D1: a pinned tab's or favorite's copy.
+      let tabID = copyOfPinned(pane)
+      guard let tab = rowTab(tabID) else { return }
       if tab.browserID != browserID {
         moveFamilyHere(tabID)
       }
@@ -1330,10 +1426,17 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func replacePane(of tabID: TabID, with newTabID: TabID) {
     host.operation {
       record("replacePane \(tabID) \(newTabID)")
-      guard let pane = tab(tabID), let partner = host.tab(pane.splitPartnerID), let replacement = rowTab(newTabID),
-        replacement.splitPartnerID == ClairTabIDNone, replacement.peekParentID == ClairTabIDNone,
+      guard let pane = tab(tabID), let partner = host.tab(pane.splitPartnerID), let dropped = rowTab(newTabID),
+        dropped.splitPartnerID == ClairTabIDNone, dropped.peekParentID == ClairTabIDNone,
         newTabID != pane.splitPartnerID
       else { return }
+      // split-pins-by-copy D1: a pinned tab's or favorite's copy, beside the
+      // other pane.
+      let newTabID = copyOfPinned(dropped)
+      if newTabID != dropped.tabID {
+        moveRow(newTabID, beside: partner.tabID, after: !pane.isLeadingPane)
+      }
+      guard let replacement = rowTab(newTabID) else { return }
       if replacement.browserID != browserID {
         moveFamilyHere(newTabID)
       }
@@ -1417,7 +1520,13 @@ final class FakeBrowser: NSObject, ClairBrowser {
         parent.splitPartnerID == ClairTabIDNone
       else { return }
       unlinkPeek(peek.tabID)
-      host.setSplit(parent.tabID, peek.tabID)
+      // split-pins-by-copy D1: a pinned tab's or favorite's page stays with
+      // its pin, and its copy leads, the first Today row.
+      let lead = copyOfPinned(parent)
+      if lead != parent.tabID {
+        moveRow(peek.tabID, beside: lead, after: true)
+      }
+      host.setSplit(lead, peek.tabID)
       setActive(peek.tabID)
     }
   }
