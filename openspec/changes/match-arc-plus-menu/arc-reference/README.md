@@ -63,4 +63,4 @@ The recordings couldn't show these. The author tried them in Arc on 2026-12-20.
 - **A click outside only closes the popover.** A click on a tab's row doesn't show the tab.
 - **In a sidebar narrower than the popover** (`menu-narrow-light.jpg`, a sidebar of 181 pt): the popover keeps its 210 pt, starts 6 pt inside the window's leading edge and reaches 35 pt over the page. The arrow's tip is at the button's centre. No row is highlighted there, the pointer having left the rows.
 - **The keys.** As the popover opens, with the pointer not yet over it, New Tab is highlighted, and Up, Down and Return move the highlight and choose. Once the pointer has been over the rows and left, so that no row is highlighted, Up, Down and Return do nothing.
-- **A held press released away from the rows** closes the popover.
+- **A held press released away from the rows** closes the popover, and so does one released on the plus button without having moved off it.

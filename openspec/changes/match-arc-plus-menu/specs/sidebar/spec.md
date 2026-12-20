@@ -89,7 +89,7 @@ The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, w
 - **THEN** the highlighted row and the line are tinted green
 
 ### Requirement: Opening the plus menu
-The plus menu SHALL open as the plus button is pressed, not as it's released, as in Arc. Holding the press, moving onto a row and releasing there SHALL choose that row, so one press and release makes a choice. Releasing on the button SHALL leave the popover open, and releasing anywhere else SHALL close it, choosing nothing.
+The plus menu SHALL open as the plus button is pressed, not as it's released, as in Arc. Holding the press, moving onto a row and releasing there SHALL choose that row, so one press and release makes a choice. A quick click on the button SHALL leave the popover open. Releasing a press that was held, on the button or anywhere else but a row, SHALL close it, choosing nothing.
 
 #### Scenario: The press
 - **WHEN** the user presses the plus button and holds
@@ -99,9 +99,13 @@ The plus menu SHALL open as the plus button is pressed, not as it's released, as
 - **WHEN** the user presses the plus button, moves onto New Folder while holding, and releases
 - **THEN** the popover closes and a new folder shows with its name field open
 
-#### Scenario: A plain click
-- **WHEN** the user presses and releases the plus button without moving
+#### Scenario: A quick click
+- **WHEN** the user clicks the plus button, releasing at once
 - **THEN** the popover stays open
+
+#### Scenario: Held and released on the button
+- **WHEN** the user presses the plus button, holds for a second without moving, and releases
+- **THEN** the popover closes and nothing is made
 
 #### Scenario: Released away from the rows
 - **WHEN** the user presses the plus button, moves over the page while holding, and releases
