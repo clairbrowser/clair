@@ -151,7 +151,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   `windows` (window IDs and frames, by app name or process ID, and whether
   each is on screen, off screen or ordered in but transparent), `drag` (a drag
   with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click,
-  middle click or scroll, sideways too, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
+  middle click, right-click or scroll, sideways too, in screen points, a click with Cmd, Shift, Option or
+  Control held, and where the pointer is), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
   Delete that an input method sees, and screenshots between them), `reveal` (times the
   hidden sidebar's reveal after real pointer moves, in Arc or Clair, over
@@ -534,6 +535,12 @@ test settings right by hand. A discarded copy stays beside the lock as
   coordinates (and `click-element.sh`'s) start at its corner, and its `hover`
   doesn't bring up a sidebar row's close button. Use `build/probe/bin/mouse
   move|click x y` in screen points instead.
+- **Modifier clicks in Arc**: Arc's sidebar takes `build/probe/bin/mouse click
+  <x> <y> cmd` and `… shift` as Cmd+click and Shift+click, and `mouse
+  rightclick <x> <y>` opens a row's menu. They move the real pointer in the
+  owner's own Arc, by fixed coordinates: read `mouse where` before each step
+  and stop when it isn't where the last step left it, since the owner moving
+  the mouse, or switching Space, puts the next click on another row.
 - **Held modifiers**: the probe's `key` releases its modifiers after each key,
   so it can't hold Ctrl across Tabs for the tab switcher. Use
   `build/probe/bin/keys` after `activate`, for example
