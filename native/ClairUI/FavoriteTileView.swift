@@ -12,7 +12,8 @@ import ClairHost
 /// and a ring blending from one page's colour to the other's
 /// (add-split-view, "The favorite split tile").
 ///
-/// A click opens it, a right-click opens its menu (a split's, the page's
+/// A click opens it, a double-click also takes a favorite back to its pinned
+/// URL, a right-click opens its menu (a split's, the page's
 /// under the pointer), and a drag moves it, which `FavoritesView` starts.
 ///
 /// Its pages' segments are layout guides side by side, a 1 pt line apart,
@@ -41,6 +42,10 @@ final class FavoriteTileView: ElementView {
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
     let open: () -> Void
+    /// What the second click of a double-click does after `open`: Back to
+    /// Pinned URL, for a favorite; a favorited split has none
+    /// (reset-favorite-on-double-click D2).
+    var goBack: (() -> Void)? = nil
 
     var isSplit: Bool { pages.count > 1 }
   }
@@ -323,7 +328,11 @@ final class FavoriteTileView: ElementView {
   override func mouseUp(with event: NSEvent) {
     guard pressStart != nil else { return }
     pressStart = nil
-    if bounds.contains(convert(event.locationInWindow, from: nil)) { content?.open() }
+    guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+    content?.open()
+    // The second release of a double-click, as Arc's; a third does nothing
+    // more (reset-favorite-on-double-click D1).
+    if event.clickCount == 2 { content?.goBack?() }
   }
 
   /// A middle click does nothing, here or behind the tile.

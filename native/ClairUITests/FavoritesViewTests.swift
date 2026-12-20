@@ -513,13 +513,42 @@ struct FavoritesViewTests {
 
   /// A mouse event at `point` of `tile`, in the test's window.
   private func event(
-    _ type: NSEvent.EventType, at point: NSPoint, of tile: NSView, modifiers: NSEvent.ModifierFlags = []
+    _ type: NSEvent.EventType, at point: NSPoint, of tile: NSView, modifiers: NSEvent.ModifierFlags = [],
+    clickCount: Int = 1
   ) throws -> NSEvent {
     let window = try #require(tile.window)
     return try #require(
       NSEvent.mouseEvent(
         with: type, location: tile.convert(point, to: nil), modifierFlags: modifiers, timestamp: 0,
-        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1))
+  }
+
+  /// favorites, "Double-clicking a favorite goes back to its pinned URL": a
+  /// double-click sends a favorite navigated away back, once, and neither a
+  /// favorite at its pinned URL, which the host would reload, nor a
+  /// favorited split, which has no Back to Pinned URL.
+  @Test(arguments: [(false, true, 1), (false, false, 0), (true, true, 0)])
+  func aDoubleClickGoesBackToThePinnedURL(isSplit: Bool, isNavigatedAway: Bool, goesBack: Int) throws {
+    let pinID =
+      isSplit
+      ? w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)[0]
+      : w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+    settle()
+    w.controller.openPin(pinID)
+    settle()
+    if isNavigatedAway {
+      w.browser.change(try #require(w.host.boundTab(of: pinID)).with(url: "https://a.example/settings"))
+      // The engine posts the pins again once the navigation commits.
+      w.host.rebind(pinID, to: try #require(w.host.boundTab(of: pinID)))
+      settle()
+    }
+    let tile = try #require(view.tiles.first)
+    let middle = NSPoint(x: tile.bounds.midX, y: tile.bounds.midY)
+    for clickCount in 1...2 {
+      tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile, clickCount: clickCount))
+      tile.mouseUp(with: try event(.leftMouseUp, at: middle, of: tile, clickCount: clickCount))
+    }
+    #expect(w.host.commands.filter { $0 == "returnToPinnedURL \(pinID)" }.count == goesBack)
   }
 
   /// A pressed tile draws smaller about its middle, as a pressed row does,

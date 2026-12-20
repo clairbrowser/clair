@@ -368,7 +368,13 @@ final class FavoritesView: NSView, NSDraggingSource {
       ],
       isSelected: isSelected, isLoading: tab?.isLoading == true, peek: peek,
       isRecording: tab?.indicators.isRecording == true, dragItem: .pin(pinID),
-      open: { [weak actions] in actions?.openPin(pinID) })
+      open: { [weak actions] in actions?.openPin(pinID) },
+      goBack: { [weak model, weak actions] in
+        // The pin as it is now: the first click may have opened it, and the
+        // host reloads a page already at its pinned URL (D2).
+        guard let pin = model?.spaces.pin(pinID), PinsLogic.isNavigatedAway(pin) else { return }
+        actions?.returnToPinnedURL(pinID)
+      })
   }
 
   // MARK: Clicks
