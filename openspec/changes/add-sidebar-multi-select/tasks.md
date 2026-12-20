@@ -20,7 +20,7 @@
 - [x] 3.1 Add `SidebarDragItem.rows` and its payload (D4), left out of the page's drop zones. Verify with unit tests: the payload's round trip, a bad payload refused, a row inside a selected folder left out, and the page's zones reporting no operation.
 - [x] 3.2 Add `SelectionDrop.plan` (D5) and `TabListDropPlace`'s `.several` and folder rules. Verify with unit tests for each scenario of "Dropping a selection between rows", "A selection makes no split" and "A selection with a folder".
 - [x] 3.3 Run the plan from `drop(_:on:)`, and take the selection on the Space header and the favorites. Verify with unit tests with a recording `WindowActions` for each scenario of "Dropping a selection on the Space header or the favorites", and that the selection ends after the drop.
-- [ ] 3.4 Draw the dragged pill with its second edge and count, beside `arc-reference/drag-between-today-tabs.jpg`. Verify with a unit test that the image of three rows differs from one row's and holds the count, and by eye in the test copy in Light and Dark Mode.
+- [x] 3.4 Draw the dragged pill with its second edge and count, beside `arc-reference/drag-between-today-tabs.jpg`. Verify with a unit test that the image of three rows differs from one row's and holds the count, and by eye in the test copy in Light and Dark Mode.
 - [ ] 3.5 Add runtime tests to `tests/runtime/`: three Today tabs dropped between two others land in the list's order; two Today tabs dropped in the pinned section are pinned in order; a selection with a folder dropped below the divider moves nothing. Verify that they pass in `quality.yml` on the branch, and compare the three groups' durations.
 
 ## 4. The menu
@@ -36,9 +36,9 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Check by hand with `tests/probe/` against `specs/` and `arc-reference/`, with real Cmd+clicks and Shift+clicks: each scenario of selecting, the press held on a selected row, a drag of several rows over each kind of place, the page and the favorites, and both menus. Verify that each matches the spec, and record in `design.md` anything that differs.
+- [x] 6.1 Check by hand with `tests/probe/` against `specs/` and `arc-reference/`, with real Cmd+clicks and Shift+clicks: each scenario of selecting, the press held on a selected row, a drag of several rows over each kind of place, the page and the favorites, and both menus. Verify that each matches the spec, and record in `design.md` anything that differs.
 - [ ] 6.2 Run `tests/probe/resize-walk.sh --states` for the sidebar's states with rows selected, at 500 × 300 and a 164 pt sidebar. Verify that it reports no layout fault.
-- [ ] 6.3 Add a Changie fragment (New): Cmd+click and Shift+click select several tabs in the sidebar, to drag, close or group them together. Verify that it's in the pull request.
+- [x] 6.3 Add a Changie fragment (New): Cmd+click and Shift+click select several tabs in the sidebar, to drag, close or group them together. Verify that it's in the pull request.
 - [ ] 6.4 Run `scripts/check-localization.sh`, `openspec validate --all --strict` and the merge gate. Verify that CI passes on the last commit, with the engine for the branch's key published.
 
 ## Workflow follow-up

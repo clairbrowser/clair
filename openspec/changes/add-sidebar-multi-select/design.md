@@ -115,6 +115,21 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 - **Arc's selected fill isn't its hover's.** In Light Mode it's about twice as dark: 11% against the hover's 6%, which is Clair's hover too. In Arc's Dark Mode, in the probe Space's theme, both barely show. With the hover's fill, Clair's selected rows are clear beside the active tab's in both modes, but an unselected row under the pointer looks like a selected one. A fill of its own, as Arc's, would tell them apart; it needs the spec's "fill of a row under the pointer" changed, which is the author's to decide.
 
+### Checked by hand (task 6.1, 2026-12-20)
+
+In the test copy, on the branch's engine, with the mouse's own Cmd+clicks, Shift+clicks and drags (`tests/probe/`), each of these did what `specs/` says:
+
+- **Selecting:** Cmd+click on Today tabs, a pinned tab and a folder; Shift+click from the active pinned tab across the divider, and a second one in place of the first; the list's empty space; Esc, which keeps the selection.
+- **The press held on a selected row:** nothing while the button is down, and its tab active, alone, on release.
+- **Drags of several rows:** between Today tabs, onto the Space header, to the top of the pinned section with a folder among them, below the divider with a folder (no line, nothing moved, the rows still selected), over the page (the pill stays a pill, no zone opens, a drop changes nothing) and above the Space header, where the favorites' drop zone opens and a drop makes them favorites in order.
+- **The menus:** the selection's for Today tabs, for a pinned and a Today tab, and with a folder; a row's own outside the selection, with the selection kept; New Folder with 2 Items, with its name field.
+- **Cmd+W:** three selected tabs close together, and the active tab alone with nothing selected.
+
+What differs from Arc, beside the order of a drop among Today tabs and Cmd+click on the active tab's row:
+
+- **Over the favorites,** the dragged selection turns into one tile, as one row does, without its count.
+- **A selected row's fill** is the hover's (D8).
+
 ## Risks / Trade-offs
 
 - [A plan's indexes are wrong for some mix of sections and folders] → The plan is pure and tested for each pair of source and target, with rows before and after the target; task 1.1 checks the engine against it first.
