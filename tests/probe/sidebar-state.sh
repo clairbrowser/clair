@@ -27,8 +27,9 @@
 # server too, for a page Clair marks not secure (localhost counts as secure);
 # Chromium then warns about the switch above every page.
 #
-# --spaces gives the profile 1 to 9 Spaces in place of two: the third has no
-# icon, so its switcher item is a dot. --many-tabs adds twelve Today tabs, so
+# --spaces gives the profile 1 to 20 Spaces in place of two: the third has no
+# icon, so its switcher item is a dot, and twenty are more than the switcher
+# has room for, so it scrolls. --many-tabs adds twelve Today tabs, so
 # the list scrolls and the line above the footer shows. --download starts a
 # download in the tab that shows at the end: one held at 50% (running), or
 # one that has finished and that no one has looked at yet (done), or one that
@@ -89,7 +90,7 @@ while (($# > 0)); do
 done
 [[ "$width" =~ ^[0-9]+$ ]] || die "--width needs a number"
 [[ "$favorites" =~ ^[0-9]$ ]] || die "--favorites needs a number from 0 to 9"
-[[ "$spaces" =~ ^[1-9]$ ]] || die "--spaces needs a number from 1 to 9"
+[[ "$spaces" =~ ^[0-9]+$ ]] && ((spaces >= 1 && spaces <= 20)) || die "--spaces needs a number from 1 to 20"
 [[ "$more_extensions" =~ ^[0-9]+$ ]] && ((more_extensions <= 40)) || die "--more-extensions needs a number from 0 to 40"
 [[ -z "$download" || "$download" =~ ^(running|done|failed)$ ]] || die "--download needs running, done or failed"
 [[ -z "$update" || "$update" == waiting || "$update" == complete ]] || die "--update needs waiting or complete"
@@ -169,10 +170,12 @@ JSON
 # The Spaces after Home, one line each: Work, with an icon, then Spaces
 # without one.
 other_spaces() {
-  local n
+  local n digits=0123456789ABCDEFGHIJK
   ((spaces < 2)) || echo "    \"$work_space\": {\"name\": \"Work\", \"icon\": \"💼\", \"order\": \"a1\", \"profile\": \"$profile_id\"},"
   for ((n = 3; n <= spaces; n++)); do
-    echo "    \"00000000-0000-4000-8000-00000000001$n\": {\"name\": \"Space $n\", \"order\": \"a$n\", \"profile\": \"$profile_id\"},"
+    # An order key's digits are 0 to 9, then A to Z: a3 to a9, then aA to aK.
+    printf '    "00000000-0000-4000-8000-%012d": {"name": "Space %d", "order": "a%s", "profile": "%s"},\n' \
+      "$((10 + n))" "$n" "${digits:n:1}" "$profile_id"
   done
 }
 

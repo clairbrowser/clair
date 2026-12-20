@@ -7,6 +7,7 @@
 // mouse doubleclick <x> <y>
 // mouse middleclick <x> <y>
 // mouse path <ms> <x> <y> [<x> <y>]...
+// mouse scroll <x> <y> <dx> <dy>
 //
 // Moves the real pointer to a point in screen points (as `probe.sh send tree`
 // prints frames), and clicks there with `click`, twice with `doubleclick`, or
@@ -23,6 +24,11 @@
 // or a hover can be timed against a recording. A point repeated is a move
 // that goes nowhere, as a pointer pushed against the screen's edge sends.
 // The last point is posted again 150 ms later, unprinted.
+//
+// `scroll` moves the pointer to the point and scrolls there by <dx> and <dy>
+// points, in steps as a wheel sends, for what the probe's `scroll` doesn't
+// reach, such as the Space switcher's strip. A positive <dx> shows what is
+// before the start, a negative one what is past the end.
 
 import CoreGraphics
 import Foundation
@@ -56,6 +62,35 @@ if arguments.first == "path" {
   let last = CGPoint(x: numbers[numbers.count - 2], y: numbers[numbers.count - 1])
   CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: last, mouseButton: .left)?
     .post(tap: .cghidEventTap)
+  exit(0)
+}
+if arguments.first == "scroll" {
+  guard numbers.count == 4, arguments.count == 5, numbers.allSatisfy({ $0.isFinite && abs($0) <= 100_000 }) else {
+    FileHandle.standardError.write("usage: mouse scroll <x> <y> <dx> <dy>\n".data(using: .utf8)!)
+    exit(2)
+  }
+  guard CGPreflightPostEventAccess() else {
+    FileHandle.standardError.write("mouse: this shell may not post events (Privacy & Security > Accessibility)\n".data(using: .utf8)!)
+    exit(1)
+  }
+  let point = CGPoint(x: numbers[0], y: numbers[1])
+  for _ in 0..<2 {
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+      .post(tap: .cghidEventTap)
+    usleep(150_000)
+  }
+  // Ten steps, 20 ms apart.
+  let steps = 10
+  var sent = (dx: 0, dy: 0)
+  for step in 1...steps {
+    let dx = Int((numbers[2] * Double(step) / Double(steps)).rounded()) - sent.dx
+    let dy = Int((numbers[3] * Double(step) / Double(steps)).rounded()) - sent.dy
+    sent = (sent.dx + dx, sent.dy + dy)
+    CGEvent(
+      scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(dy), wheel2: Int32(dx), wheel3: 0)?
+      .post(tap: .cghidEventTap)
+    usleep(20_000)
+  }
   exit(0)
 }
 guard arguments.count == 3, ["move", "click", "doubleclick", "middleclick"].contains(arguments[0]), numbers.count == 2 else {

@@ -149,8 +149,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
-  with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click or
-  middle click, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
+  with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click,
+  middle click or scroll, sideways too, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
   Delete that an input method sees, and screenshots between them), `reveal` (times the
   hidden sidebar's reveal after real pointer moves, in Arc or Clair, over
@@ -301,8 +301,11 @@ format when a change to the captures would make older ones compare falsely.
   the sidebar, but for its footer; `footer` the footer's states, among the
   sidebar's (its buttons hovered and pressed, the plus menu, the downloads
   list, the Space switcher with one, three and nine Spaces, a Space's item
-  hovered, pressed and dragged, a download running and done, and the line
-  above it while the list scrolls); `toolbar` the toolbar above the page, a split's pane headers
+  hovered, pressed and dragged, an item of nine under the pointer, where the
+  strip is compact and the item widens, with and without an icon, and its
+  tooltip above it (match-arc-space-indicators), twenty Spaces, which scroll,
+  at the strip's start and scrolled to its end, a download running and done,
+  and the line above it while the list scrolls); `toolbar` the toolbar above the page, a split's pane headers
   and the Peek's toolbar (at rest, each button hovered and pressed, the host
   under the pointer, its menus, a page loading, one that isn't secure,
   pinned extensions, the Site Control Center opened from
@@ -396,8 +399,9 @@ format when a change to the captures would make older ones compare falsely.
   makes `http://insecure.test:8765/` the page server, a page Clair marks not
   secure (localhost counts as secure); Chromium then shows a bar about the
   switch above every page, which is why only the states that need it use it.
-  `--spaces <n>` gives the profile 1 to 9 Spaces in place of two; from the
-  third on they have no icon, so their switcher items are dots.
+  `--spaces <n>` gives the profile 1 to 20 Spaces in place of two; from the
+  third on they have no icon, so their switcher items are dots, and twenty
+  are more than the switcher has room for, so it scrolls.
   `--nested-folders` has "Mail" and "Docs" pinned alone, "Docs" holding a tab
   and a folder in a folder down to the seventh, the deepest, which holds a tab.
   `--camera` gives Clair a fake camera, which macOS doesn't ask about, and

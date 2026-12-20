@@ -88,6 +88,8 @@ final class SpaceSwitcherView: ElementView {
   private var settleReveals = false
   /// The strip is being laid out by `slide`, which scrolls by itself.
   private var isSliding = false
+  /// The switcher's width as last laid out: another one is a resize.
+  private var laidOutWidth: CGFloat = 0
 
   var isWindowKey = true
 
@@ -160,6 +162,8 @@ final class SpaceSwitcherView: ElementView {
   func show(_ items: [SpacesLogic.SwitcherItem], newSpaceDot shows: Bool) {
     let oldCurrent = currentID
     let hadItems = !views.isEmpty
+    // The strip's layout says whether it's compact, and which item is wide.
+    if items.map(\.spaceID) != self.items.map(\.spaceID) || shows == newSpaceDot.isHidden { needsLayout = true }
     self.items = items
     // Each Space keeps its view, so a press on it survives an update.
     var reused: [SpaceID: SpaceSwitcherItemView] = [:]
@@ -192,8 +196,6 @@ final class SpaceSwitcherView: ElementView {
     newSpaceDot.isHidden = !shows
     if dragged.map({ id in !items.contains { $0.spaceID == id } }) ?? false { endDrag() }
     if let hoveredID, !items.contains(where: { $0.spaceID == hoveredID }) { self.hoveredID = nil }
-    // The strip's layout says whether it's compact, and which item is wide.
-    needsLayout = true
     let hasWide = wideID.map { id in items.contains { $0.spaceID == id } } ?? true
     if currentID != oldCurrent, hasWide, hadItems, isCompact, animates {
       // The items slide to the new current Space's, which is an animation:
@@ -202,6 +204,7 @@ final class SpaceSwitcherView: ElementView {
       scheduleSettle()
     } else if !hasWide || (currentID != oldCurrent && !isPressing) {
       wideID = wantedWideID
+      needsLayout = true
     }
   }
 
@@ -264,6 +267,12 @@ final class SpaceSwitcherView: ElementView {
     isCompact = Self.isCompact(stripWidth: bounds.width - dot, items: views.count)
     applyWide(animated: false)
     super.layout()
+    // A resize keeps the current Space's item in view, also when the strip,
+    // wider than its room, keeps its own layout.
+    if bounds.width != laidOutWidth {
+      laidOutWidth = bounds.width
+      stripWasLaidOut()
+    }
   }
 
   /// The items' centres along the strip, as laid out: the wide one is wider
@@ -336,8 +345,9 @@ final class SpaceSwitcherView: ElementView {
 
   // MARK: Scrolling
 
-  /// The strip has its items' new frames: after a resize or a change of the
-  /// Spaces, the current Space's item stays in view.
+  /// The strip has its items' new frames, or the switcher a new width: after
+  /// a resize or a change of the Spaces, the current Space's item stays in
+  /// view.
   private func stripWasLaidOut() {
     guard !isSliding, !(settleScheduled && settleReveals) else { return }
     reveal(animated: false)

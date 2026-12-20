@@ -264,6 +264,26 @@ struct SidebarFooterTests {
     #expect(footer.frame.width == SidebarState.widthRange.lowerBound)
   }
 
+  /// A sideways scroll over an item moves the strip under the pointer, up to
+  /// its end, where the last Space's item shows, and a layout pass leaves it
+  /// there (sidebar spec, "Scrolling the strip").
+  @Test func aSidewaysScrollMovesTheStrip() throws {
+    _ = addFourteenSpaces()
+    let views = itemViews
+    let wheel = try #require(
+      CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: -400, wheel3: 0))
+    views[1].scrollWheel(with: try #require(NSEvent(cgEvent: wheel)))
+    settle()
+    let switcher = try switcherView
+    #expect(switcher.clipView.bounds.minX > 0)
+    #expect(nearly(switcher.clipView.bounds.maxX, switcher.documentView.frame.width, in: footer))
+    #expect(try isInView(views[13]))
+    #expect(try !isInView(views[0]))
+    // A resize keeps the current Space's item in view.
+    setWidth(SidebarState.widthRange.lowerBound + 1)
+    #expect(try isInView(views[0]))
+  }
+
   /// Showing a Space whose item is out of sight scrolls the strip until the
   /// item shows whole, as the wide one, after a layout pass; the New Space
   /// form's dot, after the last item, shows as the form opens.
