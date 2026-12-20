@@ -44,7 +44,7 @@ The panel's content view draws one path, the rounded rectangle joined to the arr
 Three rows at most: an `NSStackView` of `PlusMenuRow` views and a line, in the content view. Each row is an icon (`NSImageView.symbol`), a title (`NSTextField.label`, 13 pt semibold) and an optional shortcut label, 40 pt tall. The highlight is one layer the content view moves behind the highlighted row.
 
 - **The items** stay `SpacesLogic.plusMenu(showsSpaces:)`. Each case gains its symbol, title and shortcut there or in a small extension, so the view has no `switch` of its own over what a row does but the action.
-- **The highlight** is state of the content view: `highlighted` starts at the last row. `mouseMoved` over a row sets it; the pointer leaving the rows leaves it where it was. Up and Down step over the rows and go round.
+- **The highlight** is state of the content view: `highlighted`, optional, starts at the last row. The pointer over a row sets it, and the pointer leaving the rows clears it, as in Arc. Up and Down step over the rows and go round; from none, Down takes the first and Up the last. Return with none does nothing.
 - **⌘T** is drawn as text in the row. While the panel is key, ⌘T itself still reaches the main menu, which opens the command bar; the panel closes as it loses key.
 - **Alternative: `NSTableView`,** as the folder's popover. It earns its keep there with scrolling and reuse; three fixed rows need neither.
 
@@ -53,18 +53,18 @@ Three rows at most: an `NSStackView` of `PlusMenuRow` views and a line, in the c
 Pure, in `Metrics.PlusMenu` or `PlusMenuLogic`, from the button's frame and the window's frame on screen:
 
 - The body's bottom is 16 pt above the button's top. The arrow hangs 5 pt below the body, into that gap.
-- The body's trailing edge is the button's. If that puts its leading edge before the window's leading edge plus 8 pt, it moves to start there.
-- The arrow's tip is 3 pt before the button's centre, so the arrow slides along the body's bottom edge as the body moves, and never nearer than the corner's radius to either end.
+- The body's trailing edge is the button's. If that puts its leading edge before the window's leading edge plus 6 pt, it moves to start there, as Arc's does (`arc-reference/menu-narrow-light.jpg`).
+- The arrow's tip is at the button's centre or 19 pt before the body's trailing edge, whichever comes first. That gives Arc's two measurements: 3 pt before the centre while the trailing edges line up, and the centre once the body has moved.
 - In a right-to-left layout the same holds mirrored.
 
-At 164 pt the body starts 8 pt inside the window and reaches about 54 pt over the page.
+At 164 pt the body starts 6 pt inside the window and reaches 52 pt over the page.
 
-### D5. The button stops being a pull-down and gains an "open" look
+### D5. The button opens on the press and gains an "open" look
 
-`SidebarFooterView` drops `plus.makeMenu` and sets `onClick`, which toggles `model.isPlusMenuOpen`. A `ModelEffect` shows and closes the panel from it, since showing a window isn't for a layout pass.
+`SidebarFooterView` drops `plus.makeMenu`. `IconButton` gains `onPress`, called from `mouseDown` in place of the click's tracking, which sets `model.isPlusMenuOpen`. A `ModelEffect` shows and closes the panel from it, since showing a window isn't for a layout pass.
 
-- **Opens on the click,** not on the press, as the downloads button beside it. Arc's recordings can't tell the two apart (`arc-reference/`, "Not known"); if a probe with a real press in task 2.4 shows Arc opening on the press, the button opens there instead, with no change to the specs.
-- **The click that closes.** With the panel key, a click on the button first makes the panel resign key, which closes it, and would then open it again. The button ignores clicks while the menu is open or was closed by this same event, as `downloads.ignoresClicks` does for its popover.
+- **Opens on the press,** as Arc's and as the pull-down it replaces. After showing the panel, the button follows the pointer itself until the release (`window.trackEvents` for dragged and up events), handing the pointer's place to the panel's content view, which highlights the row under it. A release over a row chooses it. A release anywhere else, on the button included, leaves the popover open; Arc's behavior for a release away from the rows isn't known, and a click outside closes it after that anyway.
+- **The press that closes.** With the panel key, a press on the button first makes the panel resign key, which closes it, and would then open it again. The button ignores a press while the menu is open or was closed by this same event, as `downloads.ignoresClicks` does for its popover.
 - **The ×** is the plus's layer turned 45°, an animation transform on the glyph's layer, which the layout rules allow. It starts 100 ms after the popover starts to show and takes 70 ms; on closing it starts 60 ms after the fade starts and takes 50 ms. With Reduce Motion the transform is set without an animation.
 - **No hover fill and no tooltip while open:** `IconButton` gains a flag for it, read where it updates its fill and its tooltip.
 - **Accessibility.** The button keeps the role of a menu button and the title "New", now stated by `SidebarFooterView` and not implied by `makeMenu`. The panel's content view has the role of a menu, and each row that of a menu item, with the identifiers `clair.plusMenu`, `clair.plusMenu.newSpace`, `clair.plusMenu.newFolder` and `clair.plusMenu.newTab`. `accessibilityPerformPress` on a row chooses it.
@@ -76,7 +76,7 @@ At 164 pt the body starts 8 pt inside the window and reaches about 54 pt over th
 - **Showing:** keeps the browser window's first responder, places the panel (D4), adds it as a child, makes it key and fades it in over 50 ms, growing from 0.96 at the arrow's tip. Sets `model.isPlusMenuOpen`, which `isSidebarPopoverOpen` counts.
 - **Closing without a choice** (Esc, the panel resigning key, the footer or the button hiding, the window closing): fades out over 50 ms, makes the browser window key again, and AppKit restores its responder.
 - **Closing with a choice:** closes first, without waiting for the fade, then calls the action, so the New Space form, the folder's name field or the command bar takes the keyboard from the browser window and not from a panel on its way out.
-- **A click outside does nothing else.** The panel resigns key on the press. The view under it gets the click as the first click in a window that wasn't key; the presenter swallows that one event with a local monitor it holds only while the panel shows, which also catches clicks in the browser window that AppKit wouldn't treat as key-changing.
+- **A click outside does nothing else,** as in Arc. The panel resigns key on the press. The view under it gets the click as the first click in a window that wasn't key; the presenter swallows that one event with a local monitor it holds only while the panel shows, which also catches clicks in the browser window that AppKit wouldn't treat as key-changing.
 - **The folder's popover** doesn't show while the plus menu is open: `FolderPopoverController`'s suppressions gain `isPlusMenuOpen`, beside "while a menu is open".
 - **Reduce Motion:** no fade, no growing, no turning.
 
@@ -92,12 +92,11 @@ Task 3.1 measures Clair's closed icon the same way before moving anything, since
 
 ## Risks / Trade-offs
 
-- [The swallowed click differs from Arc, which may pass it on] → The spec says a closing click does nothing else, as a menu's and the downloads list's. If the author prefers Arc's once probed, it's one monitor removed and one scenario changed.
-- [A key child panel delays its first frame: the folder's popover measured 200 to 350 ms late, from the engine's work as the browser window loses key] → Measure in task 2.4 at 60 fps. Here the panel shows on a click, where the folder's waited 500 ms first, so the delay is the whole wait. If it's over about 100 ms, show the panel before making it key, or keep the browser window key and take the keys with a local monitor.
+- [A key child panel delays its first frame: the folder's popover measured 200 to 350 ms late, from the engine's work as the browser window loses key] → Measure in task 2.4 at 60 fps. Here the panel shows on a press, where the folder's waited 500 ms first, so the delay is the whole wait. If it's over about 100 ms, show the panel before making it key, or keep the browser window key and take the keys with a local monitor.
 - [The runtime suite's helpers find menu items of the button] → They change to the rows' identifiers in the same commit as the button (task 3.3), and `quality.yml` runs on the branch before merging.
 - [VoiceOver may not announce a panel's menu role as it does a real menu] → Checked by hand in task 2.4; the fallback is the role of a list with buttons.
 - [The accent colour mixed to Arc's strength may read weakly for Graphite] → Tuned with Blue, Green and Graphite in task 2.5.
 
 ## Open Questions
 
-- Whether Arc opens on the press or the release, moves the highlight off a row the pointer left, and passes a closing click on (`arc-reference/`, "Not known"). Task 2.4 probes them; none changes the approach.
+- Whether Arc closes the popover when a held press is released away from the rows, and what its keys do (`arc-reference/`, "Not known"). Task 2.4 tries them; neither changes the approach.

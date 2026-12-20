@@ -70,7 +70,7 @@ While the Site Control Center, the downloads list, a folder's popover (`tab-fold
 ## ADDED Requirements
 
 ### Requirement: The plus menu's place and look
-The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, with an arrow on its bottom edge that points at the plus button, as in Arc. Its trailing edge SHALL line up with the button's where the window has room, and it SHALL otherwise move just far enough to stay inside the window, the arrow still on the button. Its highlight and lines SHALL be tinted with the Mac's accent colour, where Arc's take the Space's colour, in Light and in Dark Mode.
+The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, with an arrow on its bottom edge that points at the plus button, as in Arc. Its trailing edge SHALL line up with the button's where the window has room, and it SHALL otherwise start 6 pt inside the window's leading edge and reach over the page, the arrow still on the button. Its highlight and lines SHALL be tinted with the Mac's accent colour, where Arc's take the Space's colour, in Light and in Dark Mode.
 
 #### Scenario: A wide sidebar
 - **WHEN** the sidebar is 300 pt wide and the user clicks the plus button
@@ -78,7 +78,7 @@ The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, w
 
 #### Scenario: The narrowest sidebar
 - **WHEN** the sidebar is 164 pt wide and the user clicks the plus button
-- **THEN** the popover is 210 pt wide, starts inside the window's leading edge and reaches over the page, and its arrow points at the button
+- **THEN** the popover is 210 pt wide, starts 6 pt inside the window's leading edge and reaches over the page, and its arrow points at the middle of the button
 
 #### Scenario: Dark Mode
 - **WHEN** the Mac is in Dark Mode and the plus menu is open
@@ -88,8 +88,23 @@ The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, w
 - **WHEN** the Mac's accent colour is green and the plus menu is open
 - **THEN** the highlighted row and the line are tinted green
 
+### Requirement: Opening the plus menu
+The plus menu SHALL open as the plus button is pressed, not as it's released, as in Arc. Holding the press, moving onto a row and releasing there SHALL choose that row, so one press and release makes a choice. Releasing anywhere else SHALL leave the popover open.
+
+#### Scenario: The press
+- **WHEN** the user presses the plus button and holds
+- **THEN** the popover is open before the button is released
+
+#### Scenario: Press, move and release
+- **WHEN** the user presses the plus button, moves onto New Folder while holding, and releases
+- **THEN** the popover closes and a new folder shows with its name field open
+
+#### Scenario: A plain click
+- **WHEN** the user presses and releases the plus button without moving
+- **THEN** the popover stays open
+
 ### Requirement: Choosing in the plus menu
-New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under the pointer SHALL take the highlight, and Up and Down SHALL move it over the rows, going round the ends. Return or a click SHALL choose the highlighted row and close the popover. The keyboard SHALL be the popover's while it's open, and SHALL go back where it was when it closes without a choice.
+New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under the pointer SHALL take the highlight, and when the pointer leaves the rows, no row SHALL be highlighted. Up and Down SHALL move the highlight over the rows, going round the ends, and with no row highlighted Down SHALL take the first and Up the last. Return or a click SHALL choose the highlighted row and close the popover. The keyboard SHALL be the popover's while it's open, and go back where it was when it closes without a choice.
 
 #### Scenario: Opening
 - **WHEN** the user clicks the plus button
@@ -98,6 +113,18 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 #### Scenario: The pointer
 - **WHEN** the pointer moves onto New Folder
 - **THEN** New Folder is highlighted, and New Tab isn't
+
+#### Scenario: The pointer leaves
+- **WHEN** the pointer moves from New Folder to the page outside the popover
+- **THEN** no row is highlighted
+
+#### Scenario: Return with no row highlighted
+- **WHEN** no row is highlighted and the user presses Return
+- **THEN** the popover stays open and nothing is made
+
+#### Scenario: Down with no row highlighted
+- **WHEN** no row is highlighted and the user presses Down
+- **THEN** New Space is highlighted
 
 #### Scenario: Up past the first row
 - **WHEN** New Space is highlighted and the user presses Up
@@ -112,7 +139,7 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 - **THEN** New Tab stays highlighted
 
 ### Requirement: Closing the plus menu
-The plus menu SHALL close on Esc, on a click outside it, on a click on the plus button, when a row is chosen, and when its window stops being the one the user works in. A click that closes it SHALL do nothing else. It SHALL fade in and out, as Arc's, and with Reduce Motion show and go at once.
+The plus menu SHALL close on Esc, on a click outside it, on a click on the plus button, when a row is chosen, and when its window stops being the one the user works in. A click that closes it SHALL do nothing else, as in Arc: a click on a tab's row SHALL NOT show that tab. It SHALL fade in and out, as Arc's, and with Reduce Motion show and go at once.
 
 #### Scenario: Esc
 - **WHEN** the user types in a page, opens the plus menu and presses Esc

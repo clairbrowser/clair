@@ -8,12 +8,12 @@ The author also found the name of a folder sitting about 1 pt closer to its icon
 
 ## What Changes
 
-- **A popover in place of the menu.** A click on the footer's plus opens Clair's own popover above the footer, 210 pt wide at every sidebar width, in Light and Dark Mode. Its arrow points at the plus button, and its trailing edge lines up with the button's (`arc-reference/`).
+- **A popover in place of the menu.** A press on the footer's plus opens Clair's own popover above the footer, 210 pt wide at every sidebar width, in Light and Dark Mode. Its arrow points at the plus button, and its trailing edge lines up with the button's (`arc-reference/`).
 - **Rows as Arc's.** Each row has an icon, a semibold title and, for New Tab, ⌘T at its trailing end. New Space and New Folder come first, then a thin line, then New Tab. The icons are the SF Symbols `plus.rectangle.portrait`, `folder` and `plus.rectangle`.
 - **"New Space" loses its ellipsis** here, as in Arc. The Spaces menu keeps "New Space…".
-- **New Tab is highlighted as the popover opens.** The pointer and Up and Down move the highlight, and Return or a click chooses.
+- **New Tab is highlighted as the popover opens.** The pointer and Up and Down move the highlight, which goes when the pointer leaves the rows, and Return or a click chooses. Pressing the button, moving onto a row and releasing chooses it too.
 - **The plus turns into a ×** while the popover is open, by rotating, and back as it closes. The button shows no hover fill meanwhile.
-- **Closing.** Esc, a click outside, a click on the ×, a choice, or the window losing the keyboard to another window or app.
+- **Closing.** Esc, a click outside, a click on the ×, a choice, or the window losing the keyboard to another window or app. A click that closes it does nothing else, as in Arc.
 - **It fades** in and out, as Arc's. With Reduce Motion, it shows and goes at once, and the glyph changes without rotating.
 - **Incognito and guest windows** still offer New Tab alone, in the same popover.
 - **A revealed sidebar stays** while the popover is open.
@@ -32,7 +32,7 @@ None.
 
 ### Modified Capabilities
 
-- `sidebar`: "Sidebar footer" and "Plus menu" describe the popover in place of the menu; "A revealed sidebar waits for its popovers" counts it. Adds "The plus menu's place and look", "Choosing in the plus menu", "Closing the plus menu" and "The plus button while its menu is open".
+- `sidebar`: "Sidebar footer" and "Plus menu" describe the popover in place of the menu; "A revealed sidebar waits for its popovers" counts it. Adds "The plus menu's place and look", "Opening the plus menu", "Choosing in the plus menu", "Closing the plus menu" and "The plus button while its menu is open".
 
 ## Impact
 
