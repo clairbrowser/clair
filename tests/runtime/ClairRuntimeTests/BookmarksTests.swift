@@ -100,7 +100,7 @@ final class BookmarksTests: NativeWindowTestCase {
   // MARK: The menu and the Bookmarks Bar (task 3.4)
 
   /// The seeded Bookmarks Bar moves to the top of Other Bookmarks at launch,
-  /// the Heads Up dialog says so once, and the menu lists Other Bookmarks'
+  /// the Bookmarks Bar notice says so once, and the menu lists Other Bookmarks'
   /// contents directly. A bookmark an extension later creates in the bar
   /// moves too, with no dialog, and a relaunch shows none either.
   func testTheBookmarksBarMovesIntoTheMenuWithOneNotice() async throws {
@@ -111,10 +111,10 @@ final class BookmarksTests: NativeWindowTestCase {
 
     let noticed = await browser.waitForDialog(seconds: 30)
     try require(noticed, "No dialog said that the Bookmarks Bar moved")
-    XCTAssertEqual(browser.dialogTitle, "Heads Up")
+    XCTAssertEqual(browser.dialogTitle, "Clair doesn't have a bookmarks bar")
     XCTAssertTrue(
       browser.dialog.staticTexts[
-        "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu."
+        "Items saved to the Bookmarks Bar or imported from another browser appear directly under the Bookmarks menu instead."
       ].exists, "The notice's message is wrong")
     browser.ui.typeKey(.return, modifierFlags: [])
     let dismissed = await browser.waitForDialog(false)

@@ -201,10 +201,10 @@ final class BookmarkDialogTests {
 struct BookmarksBarNoticeTests {
   @Test func hasTheTitleMessageAndOneOK() {
     let page = BookmarksBarNotice.page()
-    #expect(page.title == "Heads Up")
+    #expect(page.title == "Clair doesn't have a bookmarks bar")
     #expect(
       page.message
-        == "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu.")
+        == "Items saved to the Bookmarks Bar or imported from another browser appear directly under the Bookmarks menu instead.")
     #expect(page.buttons.map(\.title) == ["OK"])
     #expect(page.buttons.first?.shortcut == .defaultAction)
     #expect(page.leadingButton == nil)

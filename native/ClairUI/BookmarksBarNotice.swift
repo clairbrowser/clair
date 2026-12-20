@@ -11,11 +11,11 @@ import AppKit
 @MainActor
 enum BookmarksBarNotice {
   static let title = String(
-    localized: "Heads Up", bundle: #bundle,
+    localized: "Clair doesn't have a bookmarks bar", bundle: #bundle,
     comment: "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar.")
   static let message = String(
     localized:
-      "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu.",
+      "Items saved to the Bookmarks Bar or imported from another browser appear directly under the Bookmarks menu instead.",
     bundle: #bundle,
     comment: "Message of the notice shown the first time bookmarks are moved out of a bookmarks bar.")
   static let ok = String(localized: "OK", bundle: #bundle, comment: "Button that closes an alert.")
