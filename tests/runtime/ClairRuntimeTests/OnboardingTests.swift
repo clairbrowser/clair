@@ -105,6 +105,21 @@ final class OnboardingTests: NativeWindowTestCase {
       let newWindow = browser.ui.menuBars.menuItems["New Window"]
       XCTAssertTrue(newWindow.waitForExistence(timeout: 10), "The File menu has no New Window")
       XCTAssertFalse(newWindow.isEnabled, "New Window is enabled during onboarding")
+      // The engine removes Chromium's item, which shows until a profile loads.
+      XCTAssertFalse(
+        browser.ui.menuBars.menuItems["New Isolated Window"].exists, "The File menu shows New Isolated Window")
+      browser.ui.typeKey(.escape, modifierFlags: [])
+    }
+
+    // View › Hide Toolbar disabled: onboarding's last screen makes its choice.
+    let view = browser.ui.menuBars.menuBarItems["View"]
+    if view.waitForExistence(timeout: 10) {
+      view.click()
+      let toolbar = browser.ui.menuBars.menuItems.matching(
+        NSPredicate(format: "title IN %@", ["Hide Toolbar", "Show Toolbar"])
+      ).firstMatch
+      XCTAssertTrue(toolbar.waitForExistence(timeout: 10), "The View menu has no Hide Toolbar")
+      XCTAssertFalse(toolbar.isEnabled, "Hide Toolbar is enabled during onboarding")
       browser.ui.typeKey(.escape, modifierFlags: [])
     }
 

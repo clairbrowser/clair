@@ -5,8 +5,9 @@
 import AppKit
 
 /// What the menu bar holds back while onboarding shows (add-onboarding design
-/// D8): every command that opens a browser window or a page, Settings… and
-/// "Import from Another Browser…". It takes those items over, validating them
+/// D8): every command that opens a browser window or a page, Settings…,
+/// "Import from Another Browser…" and View › Hide Toolbar, whose choice
+/// onboarding's last screen makes. It takes those items over, validating them
 /// as disabled, so their key equivalents do nothing too, and greys the
 /// History and Bookmarks menus, whose items Chromium builds as they open.
 /// `end()` hands every item back as it was. Clair's Spaces, Tabs, Pins and
@@ -46,8 +47,8 @@ final class OnboardingMenuGuard: NSObject, NSMenuItemValidation {
   var isHolding: Bool { mainMenu != nil }
 
   /// Takes the items over in `mainMenu`: Chromium's by tag anywhere in it,
-  /// and `items`, Clair's own, such as the Import and Help items. A second
-  /// call does nothing.
+  /// and `items`, Clair's own, such as the Import, Help and Hide Toolbar
+  /// items. A second call does nothing.
   func begin(in mainMenu: NSMenu?, items: [NSMenuItem] = []) {
     guard let mainMenu, !isHolding else { return }
     self.mainMenu = mainMenu
