@@ -182,9 +182,13 @@ final class SelectionTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     listed = await browser.waitForCounters(self.titles("x", "home"))
     XCTAssertTrue(listed, "Cmd+W didn't close both selected tabs: \(browser.tabTitles)")
-    let rest = browser.tabTitles
+    // With nothing selected, Cmd+W is the engine's: the active tab alone.
+    // "x" is made active first, since the tab shown after a close may be a
+    // pinned one, whose row stays.
+    try row("x", in: browser).click()
+    _ = await browser.waitForActiveRow("Counter x")
     browser.ui.typeKey("w", modifierFlags: .command)
-    listed = await browser.waitForTabs { $0.count == rest.count - 1 }
+    listed = await browser.waitForCounters(titles("home"))
     XCTAssertTrue(listed, "Cmd+W with nothing selected didn't close the active tab alone: \(browser.tabTitles)")
   }
 }

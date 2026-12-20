@@ -12,7 +12,7 @@
 - [x] 2.1 Add `BrowserWindowModel.selection` and have `TabListTable` apply the press (D2): toggle and extend on the press, the deferred release, the empty space. Verify with unit tests on the coordinator for each scenario of "A press on a selected row" and the pressing scenarios of "Ending the selection".
 - [x] 2.2 End the selection when the active tab or the Space changes (D3). Verify with unit tests of the `ModelEffect` for both, and that a menu opening doesn't end it.
 - [x] 2.3 Draw a selected row (D8) in every kind of row's cell. Verify with an observation test per cell kind that changes the selection and finds the fill after a layout pass, and `expectSoundLayout` unchanged for the cells.
-- [ ] 2.4 Compare the fill with Arc's in Light and Dark Mode (`arc-reference/selection.jpg`), and add the state `sidebar-selection` to `tests/probe/compare.sh`. Verify with `compare.sh --states sidebar-selection`, whose pixel report goes in the pull request, and record the fill chosen in `design.md`.
+- [x] 2.4 Compare the fill with Arc's in Light and Dark Mode (`arc-reference/selection.jpg`), and add the state `sidebar-selection` to `tests/probe/compare.sh`. Verify with `compare.sh --states sidebar-selection`, whose pixel report goes in the pull request, and record the fill chosen in `design.md`.
 - [x] 2.5 Update `specs/sidebar/spec.md`'s press in the code's comments and `docs/native-window.md` ("Where things are": the selection, its logic). Verify that every file and decision it names exists.
 
 ## 3. Dragging the selection
