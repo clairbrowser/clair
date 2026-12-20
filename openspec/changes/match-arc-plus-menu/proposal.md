@@ -17,7 +17,7 @@ The author also found the name of a folder sitting about 1 pt closer to its icon
 - **It fades** in and out, as Arc's. With Reduce Motion, it shows and goes at once, and the glyph changes without rotating.
 - **Incognito and guest windows** still offer New Tab alone, in the same popover.
 - **A revealed sidebar stays** while the popover is open.
-- **The folder's name** moves 1 pt away from its icon, to Arc's gap. No requirement changes: the `tab-folders` spec already says the row is "as in Arc".
+- **The folder's icon** moves 1 pt away from its name, to Arc's gap; the name stays lined up with the tabs' titles. No requirement changes: the `tab-folders` spec already says the row is "as in Arc".
 
 **Out of scope:**
 - Arc's New Easel, New Boost and New Split rows. Clair has none of the three (New Split is in its own menus).

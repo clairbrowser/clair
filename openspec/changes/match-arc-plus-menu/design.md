@@ -82,9 +82,11 @@ At 164 pt the body starts 8 pt inside the window and reaches about 54 pt over th
 
 ### D7. The folder's gap
 
-The screenshots give 6.5 pt from the icon's ink to the name in Arc and 5.5 pt in Clair, with the icon and the text the same size in both. They are cropped differently, so they don't say which of the two is out of place: `FolderCell`'s comment has the name lined up with the tabs' titles on purpose.
+The author's screenshots give 6.5 pt from an open folder's icon to its name in Arc and 5.5 pt in Clair, with the icon and the text the same size in both.
 
-Task 3.1 measures Arc with `tests/probe/` first: a folder's row above a tab's row, the icon's and the name's leading edges against the favicon's and the title's. Then either the name moves 1 pt after (a gap of its own for folders in `Metrics.Folder`) or the icon 1 pt before (its inset), whichever Arc shows. No requirement changes either way.
+A third screenshot, of Arc's sidebar with closed folders above a tab, says which of the two is out of place. In Arc the folder's name starts where the tab's title does (89 to 90 px against 91 px at 2 px per point, the difference being the bold letters' side bearing), and the closed icon, 19 pt wide, is centred on the favicon. Its ink ends 9.5 pt before the name. So the name stays where `FolderCell` has it, lined up with the tabs' titles, and the icon is what moves: 1 pt towards the leading edge in Clair, at least while it's open.
+
+Task 3.1 measures Clair's closed icon the same way before moving anything, since only its open icon has been compared: if the closed one already ends 9.5 pt before the name, the open drawing alone is 1 pt off inside `FolderIconView`; if it's 8.5 pt, the icon's place is. No requirement changes either way.
 
 ## Risks / Trade-offs
 
