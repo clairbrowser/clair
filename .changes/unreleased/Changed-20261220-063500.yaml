@@ -1,0 +1,3 @@
+kind: Changed
+body: The sidebar's + button opens a menu styled as Arc's, which opens as the button is pressed, and the + turns into a × while it's open.
+time: 2026-12-20T06:35:00.165381-05:00

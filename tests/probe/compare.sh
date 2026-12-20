@@ -117,7 +117,7 @@ menu-folder       L   menu clair.folderRow
 menu-split        L   menu clair.splitChip.1 2
 menu-newTab       L   menu clair.newTabRow
 [footer]
-menu-new          LD  click_open clair.footerNew
+panel-menu-new    LD  click_open clair.footerNew
 downloads-list    LD  click_open clair.downloads
 [sidebar]
 menu-more         LD  menu_more

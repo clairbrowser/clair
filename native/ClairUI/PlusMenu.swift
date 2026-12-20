@@ -285,6 +285,15 @@ final class PlusMenuSurfaceView: NSView {
     didSet { if highlightRect != oldValue { needsDisplay = true } }
   }
 
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    // Drawn again at a new size, as the shape is the bounds'.
+    layerContentsRedrawPolicy = .duringViewResize
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -317,11 +326,6 @@ final class PlusMenuSurfaceView: NSView {
       let radius = Metrics.PlusMenu.highlightRadius
       NSBezierPath(roundedRect: highlightRect, xRadius: radius, yRadius: radius).fill()
     }
-  }
-
-  override func setFrameSize(_ newSize: NSSize) {
-    super.setFrameSize(newSize)
-    shapeChanged()
   }
 
   /// The window's shadow follows the shape, once it's drawn.

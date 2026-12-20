@@ -226,11 +226,7 @@ final class SharedTabsTests: NativeWindowTestCase {
   /// Creates a Space from the window's plus menu and closes the command bar
   /// its new tab page opens with.
   func createSpace(_ name: String, in window: NativeWindow) async throws {
-    let plus = window.element("clair.footerNew")
-    plus.click()
-    let item = plus.menuItems["New Space…"]
-    try require(item.waitForExistence(timeout: 5), "The plus menu has no New Space…")
-    item.click()
+    try window.browser.choosePlusMenuRow("newSpace", in: window.element)
     let field = window.element("clair.newSpaceName")
     try require(field.waitForExistence(timeout: 10), "The New Space form didn't open")
     // Typing needs the field focused; the form focuses it as it appears,

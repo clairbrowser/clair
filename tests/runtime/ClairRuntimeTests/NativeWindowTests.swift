@@ -81,6 +81,21 @@ extension Browser {
     (root ?? nativeWindow).descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
 
+  /// The plus menu's row `name` (`newSpace`, `newFolder` or `newTab`), in
+  /// the popover's own panel (match-arc-plus-menu D5).
+  func plusMenuRow(_ name: String) -> XCUIElement {
+    ui.descendants(matching: .any).matching(identifier: "clair.plusMenu.\(name)").firstMatch
+  }
+
+  /// Clicks the plus button of the window `root`, the first native window's
+  /// when nil, and then its popover's row `name`.
+  func choosePlusMenuRow(_ name: String, in root: XCUIElement? = nil) throws {
+    element("clair.footerNew", in: root).click()
+    let row = plusMenuRow(name)
+    try require(row.waitForExistence(timeout: 5), "The plus menu has no \(name) row")
+    row.click()
+  }
+
   var sidebar: XCUIElement { element("clair.sidebar") }
 
   /// Pins the window's one extension from the Site Control Center, and
@@ -930,6 +945,70 @@ final class DownloadsTests: NativeWindowTestCase {
     let seen = await Harness.wait(for: 15) { (button.value as? String) != "New" }
     XCTAssertTrue(seen, "Opening the download didn't clear its mark")
     _ = try? Harness.run("/usr/bin/pkill", ["-x", "TextEdit"])
+  }
+}
+
+/// The sidebar's footer: its plus menu, Clair's own popover
+/// (match-arc-plus-menu; sidebar spec, "Keys in the plus menu" and "Closing
+/// the plus menu").
+@MainActor
+final class SidebarFooterTests: NativeWindowTestCase {
+  func testThePlusMenusKeysAndClicks() async throws {
+    let (browser, first) = try await startWithPage("index.html?first")
+    defer { first.close() }
+    let second = try await browser.open(url("index.html?second"))
+    defer { second.close() }
+    let listed = await Harness.wait(for: 15) { browser.tabRows.count == 2 }
+    try require(listed, "The sidebar doesn't list both tabs")
+    let plus = browser.element("clair.footerNew")
+    let newTab = browser.plusMenuRow("newTab")
+    func openPopover() async throws {
+      plus.click()
+      try require(newTab.waitForExistence(timeout: 5), "The plus button opened no popover")
+    }
+    func popoverClosed() async -> Bool { await Harness.wait(for: 10) { !newTab.exists } }
+
+    // Esc gives the keyboard back to the page's field it was in.
+    browser.cardPoint(0.5, 0.8).click()
+    let pageHasKeyboard = await Harness.wait(for: 10) {
+      try await second.evaluate("document.hasFocus()") as? Bool == true
+    }
+    try require(pageHasKeyboard, "A click in the page didn't give it the keyboard")
+    _ = try await second.evaluate(
+      "document.body.insertAdjacentHTML('beforeend', '<input id=note>'); document.getElementById('note').focus()")
+    browser.ui.typeText("a")
+    let before = await Harness.wait(for: 10) {
+      try await second.evaluate("document.getElementById('note').value") as? String == "a"
+    }
+    try require(before, "Before the popover, typing didn't reach the page's field")
+    try await openPopover()
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let escaped = await popoverClosed()
+    XCTAssertTrue(escaped, "Esc didn't close the popover")
+    browser.ui.typeText("hi")
+    let typed = await Harness.wait(for: 10) {
+      try await second.evaluate("document.getElementById('note').value") as? String == "ahi"
+    }
+    let value = try await second.evaluate("document.getElementById('note').value") as? String
+    XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field, which holds \(value ?? "nothing")")
+
+    // A click on another tab's row only closes the popover.
+    let shown = browser.activeRow
+    try await openPopover()
+    let other = try XCTUnwrap(browser.tabRows.first { !$0.isSelected }, "No row of a tab that isn't shown")
+    other.click()
+    let closedByTheRow = await popoverClosed()
+    XCTAssertTrue(closedByTheRow, "A click on a tab's row didn't close the popover")
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.activeRow, shown, "The click that closed the popover also showed the tab")
+
+    // New Tab is highlighted as it opens: Return opens the command bar.
+    try await openPopover()
+    browser.ui.typeKey(.return, modifierFlags: [])
+    let field = browser.element("clair.commandBarField")
+    XCTAssertTrue(field.waitForExistence(timeout: 10), "Return in the plus menu didn't open the command bar")
+    let closedByReturn = await popoverClosed()
+    XCTAssertTrue(closedByReturn, "Return didn't close the popover")
   }
 }
 
