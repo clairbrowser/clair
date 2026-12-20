@@ -166,7 +166,7 @@ struct SidebarFooterTests {
     return find(in: footer).filter { $0.item != nil }.sorted { $0.frame.minX < $1.frame.minX }
   }
 
-  /// As in Arc, nine Spaces' items are whole at exactly 22 pt, in a 279 pt
+  /// Nine Spaces' items are whole at exactly 22 pt, in a 279 pt
   /// sidebar, and compact one point narrower: the others then show a small
   /// dot, and the current one keeps 22.5 pt (sidebar spec, "Items of exactly
   /// 22 points").

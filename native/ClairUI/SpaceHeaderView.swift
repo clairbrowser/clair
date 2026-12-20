@@ -47,10 +47,10 @@ enum SpaceHeaderEdit: Equatable {
   case icon
 }
 
-/// The current Space's icon and name above the tab list, as in Arc
+/// The current Space's icon and name above the tab list
 /// (migrate-sidebar-to-appkit D18): the icon, an emoji 16.5 pt across from
-/// 18 pt in, then the name 44 pt in, or the name alone from 16 pt in. Under the pointer, while the Space has pinned
-/// tabs or folders, a pill shows, the name slides aside for the chevron, and
+/// 18 pt in, then the name 44 pt in, or the name alone from 16 pt in. Under
+/// the pointer, while the Space has pinned tabs or folders, a pill shows, the name slides aside for the chevron, and
 /// a click anywhere on it collapses or expands the pinned section; the More
 /// button opens its menu, as a right-click does. Rename Space… turns the name
 /// into a field, with "Done" where the More button is. A row or tile dropped
@@ -158,7 +158,7 @@ final class SpaceHeaderView: ElementView {
     iconBox.isHidden = true
     // The icon and its dashed square are wider than the icon's room in the
     // row, and centred on it. The emoji sits 1 pt above the square's middle,
-    // which puts its middle half a point under the name's, as in Arc.
+    // which puts its middle half a point under the name's.
     icon.size = Metrics.SpaceHeader.iconFontSize
     for (view, lift) in [(icon, Metrics.SpaceHeader.iconLift), (iconFrame, 0)] as [(NSView, CGFloat)] {
       iconBox.addSubview(constrained: view)

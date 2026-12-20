@@ -5,7 +5,7 @@
 import AppKit
 import ClairHost
 
-/// The footer's Space switcher, as in Arc (migrate-sidebar-to-appkit D21,
+/// The footer's Space switcher (migrate-sidebar-to-appkit D21,
 /// match-arc-space-indicators): one item per Space, in order, the Space's
 /// icon or a dot, the current one darker. Absent with one Space. Clicking an
 /// item shows its Space; dragging one along the strip moves it there, and Esc
@@ -19,7 +19,7 @@ import ClairHost
 /// fit beside the buttons in the narrowest sidebar. The New Space form's dot
 /// after them is always 34 pt.
 ///
-/// As in Arc, the items change with the room: once they would be narrower
+/// The items change with the room: once they would be narrower
 /// than 22 pt, the strip turns compact. Every item but one is then a 4 pt
 /// dot, its icon too, and the wide one keeps 22.5 pt, its icon or its 8 pt
 /// dot, while the others narrow further. The wide item is the one under the
@@ -42,18 +42,18 @@ final class SpaceSwitcherView: ElementView {
   static let minimumItemWidth: CGFloat = 7
   static let dotSize: CGFloat = 8
   /// The icon's font size. An emoji is drawn about a quarter larger than
-  /// its font size, so 12.5 pt gives Arc's icons, 15 pt across, measured
+  /// its font size, so 12.5 pt gives icons 15 pt across, as measured
   /// with the recordings' own emoji (match-arc-space-indicators,
   /// arc-reference).
   static let iconFontSize: CGFloat = 12.5
-  /// Items narrower than this make the strip compact, as Arc's: one item
+  /// Items narrower than this make the strip compact: one item
   /// stays `wideItemWidth` wide, and the others show a smaller dot.
   static let compactItemWidth: CGFloat = 22
   /// What the wide item of a compact strip keeps.
   static let wideItemWidth: CGFloat = 22.5
   static let compactDotSize: CGFloat = 4
   /// How long a change of an item's look or of the wide item takes, eased
-  /// out: Arc's take 150 to 200 ms. The hover fill fades out faster.
+  /// out (match-arc-space-indicators D5). The hover fill fades out faster.
   static var motion: TimeInterval = 0.18
   static let fillFadeOut: TimeInterval = 0.12
   /// The items' tooltips change at once from one to the next (D1a).
@@ -263,7 +263,7 @@ final class SpaceSwitcherView: ElementView {
   /// left out, would be narrower than `compactItemWidth`: from the strip's
   /// room, not from an item's frame, which Auto Layout rounds to the
   /// backing's pixels, a whole point on a 1x display, where 21.7 pt items
-  /// would come out 22. Items of exactly 22 pt are whole, as Arc's.
+  /// would come out 22. Items of exactly 22 pt are whole.
   static func isCompact(stripWidth width: CGFloat, items count: Int) -> Bool {
     guard count > 0, width > 0 else { return false }
     return width / CGFloat(count) < compactItemWidth - 0.001
@@ -732,7 +732,7 @@ final class SpaceSwitcherItemView: NSView {
       ink = NSColor.primary(opacity: look.dotInk).cgColor
     }
     // An icon shrinks towards the dot it turns into, and comes back at its
-    // full size, as Arc's: only its fade shows it arrive.
+    // full size: only its fade shows it arrive.
     let showsIcon = look.dotOpacity == 0
     if showsIcon {
       change(animated: false) {
@@ -821,7 +821,7 @@ final class SpaceSwitcherItemView: NSView {
 
   // MARK: The tooltip
 
-  /// The item's tooltip, as Arc's (D1, D2): the Space's name, its profile
+  /// The item's tooltip (D1, D2): the Space's name, its profile
   /// and its shortcut, above the item where it is on the screen, in the
   /// switcher's group.
   var tooltip: Tooltip? {

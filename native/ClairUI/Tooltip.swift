@@ -4,7 +4,7 @@
 
 import AppKit
 
-/// A tooltip in Arc's style (design D18): the label, a chip and the
+/// Clair's tooltip (design D18): the label, a chip and the
 /// shortcut's keys in a capsule, below and after the pointer or above a
 /// rectangle the control gives. AppKit's tooltips never show in Chromium's
 /// window, so Clair draws its own, in a small window of its own above the
@@ -19,7 +19,7 @@ struct Tooltip: Equatable {
     case above(NSRect)
   }
 
-  /// Between a rectangle's top and the capsule above it, as Arc's switcher.
+  /// Between a rectangle's top and the capsule above it.
   static let gapAbove: CGFloat = 3
 
   var text: String
@@ -510,7 +510,7 @@ final class TooltipContentView: NSView {
   }
 }
 
-/// The tooltip's chip, as the profile's in Arc's Space switcher: a 22 pt
+/// The tooltip's chip, as the profile's in the Space switcher's: a 22 pt
 /// capsule a step darker than the tooltip's, with a name in the tooltip's
 /// ink, 8 pt in from each end (match-arc-space-indicators D2). The name is
 /// whole: the tooltip is as wide as it needs.

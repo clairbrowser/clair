@@ -173,8 +173,8 @@ enum Metrics {
     static let leading: CGFloat = 16
     /// The dashed square that shows while the icon is picked.
     static let iconSize: CGFloat = 26
-    /// Arc's emoji: 16.5 pt across, from 18 pt in, with the name 44 pt in.
-    /// The icon's room in the row; its square is centred on it.
+    /// The emoji is 16.5 pt across, from 18 pt in, with the name 44 pt in
+    /// (match-arc-space-indicators D3c). The icon's room in the row; its square is centred on it.
     static let iconWidth: CGFloat = 20
     static let iconFontSize: CGFloat = 14
     static let iconLift: CGFloat = 1
