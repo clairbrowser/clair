@@ -141,6 +141,29 @@ struct LayoutCheckTests {
     #expect(reports.isEmpty)
   }
 
+  /// Regression: the runtime suite failed on "CapsuleLabelView (clair.toast)
+  /// has an ambiguous layout, at {{0, 0}, {0, 0}}". AppKit hadn't laid the
+  /// window out yet in the turn the toast was added, and a label has no size
+  /// in the layout before its first pass, so a sound view read as ambiguous.
+  @Test func passesASoundViewAddedSinceTheLastLayoutPass() throws {
+    let window = Self.window(holding: Widthless(), sound: true)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let content = try #require(window.contentView)
+    let toast = CapsuleLabelView(
+      text: "Cannot Add New Pane", font: CapsuleLabelView.toastFont, identifier: "clair.toast")
+    content.addSubview(constrained: toast)
+    NSLayoutConstraint.activate([
+      toast.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+      toast.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+    ])
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.check()
+    #expect(reports.isEmpty, "\(reports)")
+  }
+
   /// Once started, it checks after the run loop's turn, without being asked.
   @Test func checksAfterATurnOfTheRunLoop() {
     let window = Self.window(holding: Widthless(), sound: false)
