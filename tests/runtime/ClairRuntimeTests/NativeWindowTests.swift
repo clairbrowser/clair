@@ -958,10 +958,15 @@ final class SidebarFooterTests: NativeWindowTestCase {
   func testThePlusMenusKeysAndClicks() async throws {
     let (browser, first) = try await startWithPage("index.html?first")
     defer { first.close() }
+    let listedFirst = await Harness.wait(for: 15) { !browser.tabRows.isEmpty }
+    try require(listedFirst, "The sidebar lists no tab")
+    let count = browser.tabRows.count
     let second = try await browser.open(url("index.html?second"))
     defer { second.close() }
-    let listed = await Harness.wait(for: 15) { browser.tabRows.count == 2 }
-    try require(listed, "The sidebar doesn't list both tabs")
+    let listed = await Harness.wait(for: 15) { browser.tabRows.count == count + 1 }
+    try require(listed, "The sidebar doesn't list the second tab")
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: second) == "visible" }
+    try require(shown, "The second tab isn't shown")
     let plus = browser.element("clair.footerNew")
     let newTab = browser.plusMenuRow("newTab")
     func openPopover() async throws {
@@ -995,14 +1000,14 @@ final class SidebarFooterTests: NativeWindowTestCase {
     XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field, which holds \(value ?? "nothing")")
 
     // A click on another tab's row only closes the popover.
-    let shown = browser.activeRow
+    let active = browser.activeRow
     try await openPopover()
     let other = try XCTUnwrap(browser.tabRows.first { !$0.isSelected }, "No row of a tab that isn't shown")
     other.click()
     let closedByTheRow = await popoverClosed()
     XCTAssertTrue(closedByTheRow, "A click on a tab's row didn't close the popover")
     try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.activeRow, shown, "The click that closed the popover also showed the tab")
+    XCTAssertEqual(browser.activeRow, active, "The click that closed the popover also showed the tab")
 
     // New Tab is highlighted as it opens: Return opens the command bar.
     try await openPopover()
