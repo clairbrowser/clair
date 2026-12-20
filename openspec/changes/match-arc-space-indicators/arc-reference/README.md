@@ -18,7 +18,7 @@ Widths marked "about" are estimates: those recordings are cropped to the footer.
 
 - The strip's room is about the sidebar's width less 83 pt, between the two buttons, which keep their places at every width.
 - Whole strip: each item has min(34, room ÷ Spaces) pt, and the items touch. At 34 pt the strip is centred between the buttons. Measured pitch: 34 pt from 366 down to 321 pt, 31.5 at 304, 28.5 at 282, 27 at 274, 26.5 at about 268, 23 at 246, 22 at 238.
-- The strip is whole at 237 pt, with items of exactly 22 pt, and compact at 236. The change takes one frame, with no animation. Only narrowing was recorded.
+- The strip is whole at 237 pt, with items of exactly 22 pt, and compact at 236. The change takes one frame, with no animation. The recording only narrows the sidebar; widening it is the same in reverse, as the owner confirms.
 - Compact strip: one wide item of 22.5 pt, and the others share the rest evenly: 20.5 pt each at about 224 pt, 17 at about 207, 9.5 at about 165. All seven Spaces fit at 164 pt, with no clipping and no scrolling. The strip's width doesn't change with which item is the wide one.
 - Icons are 15 to 16 pt, the large dot 8 pt and the small dot 4 pt, at every width.
 - The current Space's icon has its full colour; the others are grey and dimmed. On a footer of rgb(182, 176, 193), the current Space's dot is rgb(83, 81, 86) and another's rgb(133, 127, 138).
@@ -64,7 +64,6 @@ Not recorded: the owner's description. With more Spaces than the sidebar has roo
 
 ## What the recordings leave open
 
-- **The change from compact to whole while the sidebar is dragged wider.** `resize breakpoints` only narrows: none of its frames is wider than the one before. The recordings at fixed widths show the same strip at each width as the drag does on its way down, whole at about 268 pt and compact at about 224, so the strip follows the width alone; what isn't shown is the frame where a widening drag crosses 22 pt.
 - **The tooltip's delay.** Bounded, not measured: 400 to 600 ms after the pointer last moved in `hover tooltip`, where the pointer was on the item as the recording began, and between 330 and 720 ms after the pointer arrived in `width 1 hover`, which has no frames in between. Both agree with Clair's 470 ms.
 - **The easing.** Every animation is fastest at its start and slows; the colour's fade was sampled frame by frame (0.13, 0.30, 0.46, 0.61, 0.73, 0.81, 0.87, 0.93, 0.97, 1 of the way). No curve was fitted to it.
 - **Another number of Spaces.** Every recording has seven, so that the strip turns compact at 22 pt an item, and not at a sidebar of 237 pt, is inferred.
