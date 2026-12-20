@@ -69,6 +69,10 @@ The owner chose the new recordings' measurement over the earlier probe's: the ho
 
 A press is the item's box, so it is 2 pt shorter and, at the strip's two ends, 1 pt narrower than today; between items the boxes meet where they overlapped. `isCompact(stripWidth:items:)` and the tests' `expectEvenlySpaced` lose their overlap term.
 
+### D3b: An icon is 15 pt across, on the dots' line
+
+The owner found Clair's emoji larger than Arc's. Measured with the recordings' own emoji in a strip of seven Spaces at the recording's width (`width 4 hover`), Clair's were 19 pt across where Arc's are 14 to 15.5: the switcher drew them with a 15 pt font, and an emoji is drawn about a quarter larger than its font size. `iconFontSize` is 12.5 pt, which gives 14.5 to 15.5 pt, within a pixel of Arc's for each of the five. Arc's sit 1 pt above the dots' centre line; Clair's stay centred on it, which the owner prefers to a pixel match. The Space header's emoji, which the owner also finds larger than Arc's, is another view's and not in this change: no recording shows Arc's header.
+
 ### D4: The wide item is the hovered one, or the current one
 
 `SpaceSwitcherView` owns the answer. Each item reports its hover to the switcher, which sets `isWide` on one item: in a compact strip, the hovered item if there is one, else the current Space's. `isWide` replaces `isCurrent` in the width constraints (`updateWidthConstraints`) and in `isCompact`'s `!isCurrent`. Outside a compact strip the wide item is always the current one, as today, so a whole strip's layout doesn't change under the pointer.
@@ -91,6 +95,8 @@ While a press or a reorder drag lasts, the wide item doesn't change: the switche
 ### D5: Layers that animate, in place of one bitmap
 
 An item's `content` layer becomes three: the grey icon, the full-colour icon over it, and the dot, a layer with a corner radius. Then each change is a property Core Animation animates: the colour is the top icon's opacity; the dot's size is its bounds and radius, its colour its background; an icon turning into a dot is the icon's opacity and scale with the dot's opacity. The fill's colour fades. One duration, `SpaceSwitcherView.motion` (0.18 s, ease-out), as Arc's are 150 to 200 ms; the fill fades out in 0.12 s.
+
+An icon that arrives, as the wide item's or under the pointer, shows at its full size and only fades in, as Arc's; only the one that leaves shrinks towards its dot.
 
 The slide is the strip's layout animated: when the wide item changes, the switcher changes the constraints and runs `layoutSubtreeIfNeeded()` in an `NSAnimationContext` group with `allowsImplicitAnimation`, the same duration and curve. The layers follow their views.
 

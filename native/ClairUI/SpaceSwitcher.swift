@@ -41,7 +41,11 @@ final class SpaceSwitcherView: ElementView {
   /// buttons. Past it, the strip scrolls.
   static let minimumItemWidth: CGFloat = 7
   static let dotSize: CGFloat = 8
-  static let iconSize: CGFloat = 15
+  /// The icon's font size. An emoji is drawn about a quarter larger than
+  /// its font size, so 12.5 pt gives Arc's icons, 15 pt across, measured
+  /// with the recordings' own emoji (match-arc-space-indicators,
+  /// arc-reference).
+  static let iconFontSize: CGFloat = 12.5
   /// Items narrower than this make the strip compact, as Arc's: one item
   /// stays `wideItemWidth` wide, and the others show a smaller dot.
   static let compactItemWidth: CGFloat = 22
@@ -720,12 +724,21 @@ final class SpaceSwitcherItemView: NSView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       ink = NSColor.primary(opacity: look.dotInk).cgColor
     }
+    // An icon shrinks towards the dot it turns into, and comes back at its
+    // full size, as Arc's: only its fade shows it arrive.
+    let showsIcon = look.dotOpacity == 0
+    if showsIcon {
+      change(animated: false) {
+        for icon in [greyIcon, colourIcon] { icon.transform = CATransform3DIdentity }
+      }
+    }
     change(animated: animated) {
       greyIcon.opacity = Float(look.greyIconOpacity)
       colourIcon.opacity = Float(look.colourIconOpacity)
-      // An icon shrinks towards the dot it turns into.
-      let scale = look.dotOpacity == 0 ? 1 : Self.iconDotScale
-      for icon in [greyIcon, colourIcon] { icon.transform = CATransform3DMakeScale(scale, scale, 1) }
+      if !showsIcon {
+        let scale = Self.iconDotScale
+        for icon in [greyIcon, colourIcon] { icon.transform = CATransform3DMakeScale(scale, scale, 1) }
+      }
       dot.opacity = Float(look.dotOpacity)
       dot.bounds = CGRect(x: 0, y: 0, width: look.dotDiameter, height: look.dotDiameter)
       dot.cornerRadius = look.dotDiameter / 2
@@ -758,12 +771,12 @@ final class SpaceSwitcherItemView: NSView {
     placeLayers(animated: false)
   }
 
-  /// The icon at 15 pt in a box as wide as its text, in whole pixels, and as
+  /// The icon, 15 pt across, in a box as wide as its text, in whole pixels, and as
   /// tall as an item, centred on a line of the system font, which is shorter
   /// than the emoji font's, as text in the footer is. `saturation` below 1
   /// takes some of its colour away.
   static func image(of icon: String, scale: CGFloat, saturation: CGFloat) -> (image: CGImage, size: CGSize)? {
-    let font = NSFont.systemFont(ofSize: SpaceSwitcherView.iconSize)
+    let font = NSFont.systemFont(ofSize: SpaceSwitcherView.iconFontSize)
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: icon, attributes: [.font: font]))
     let width = CTLineGetTypographicBounds(line, nil, nil, nil)
     let size = CGSize(width: (width * scale).rounded(.up) / scale, height: SpaceSwitcherView.itemHeight)
