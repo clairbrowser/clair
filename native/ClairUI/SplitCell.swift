@@ -100,6 +100,7 @@ final class SplitCell: TabListCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// The chips, side by side, and the row's button.
   private let row = NSStackView()
   private let chipRow = NSStackView()
@@ -157,7 +158,7 @@ final class SplitCell: TabListCell {
         button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
       self.button.onClick = content.onButton
     }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = content.onActivate
     hoverChanged()
   }
@@ -230,7 +231,8 @@ final class SplitCell: TabListCell {
   /// and its button or its chips' ×s.
   func showHover(_ isHovered: Bool) {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: isHovered, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     button.setHidden(!isHovered || content.button == nil)
     for chip in chips { chip.showsClose = isHovered && content.onChipClose != nil }
   }

@@ -2811,8 +2811,13 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
       }
       return false;
     case IDC_CLOSE_TAB: {
-      // A Peek's Cmd+W is ClairPeeks'; it runs first. While the window shows
-      // a still, the still's row is the one closed.
+      // A Peek's Cmd+W is ClairPeeks'; it runs first. Then the sidebar's
+      // rows selected together close together, which ClairUI does
+      // (add-sidebar-multi-select D7).
+      if ([clair_window() closeSelection]) {
+        return true;
+      }
+      // While the window shows a still, the still's row is the one closed.
       tabs::TabInterface* target = still_tab_.Get() ? still_tab_.Get() : active;
       // split-pins-by-copy: as in Arc, Cmd+W in a pinned or favorited split
       // closes both its pages and keeps its pins, as its − does; in a Today

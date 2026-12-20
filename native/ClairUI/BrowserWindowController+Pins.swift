@@ -204,7 +204,7 @@ extension BrowserWindowController {
 
   func copyLink(ofPin pinID: PinID) {
     guard let pin = model.spaces.pin(pinID) else { return }
-    copyLinkToPasteboard(PinsLogic.link(of: pin))
+    copyLinkToPasteboard(model.link(of: pin))
   }
 
   func duplicate(pin pinID: PinID) {
@@ -291,6 +291,13 @@ extension BrowserWindowController {
   }
 
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget) {
+    // A drop leaves nothing selected but the active tab (tab-selection spec,
+    // "Ending the selection").
+    defer { model.endSelection() }
+    if case .rows(let rows) = item {
+      drop(rows: rows, on: target)
+      return
+    }
     if case .split(let onto, let side) = target {
       split(dropping: item, onto: onto, side: side)
       return
@@ -332,7 +339,7 @@ extension BrowserWindowController {
       model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, at: index)
     case (.folder(let folderID), .folder(let outerID, let index)):
       model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, folder: outerID, at: index)
-    case (.folder, _), (_, .split):
+    case (.folder, _), (_, .split), (.rows, _):
       break
     }
   }
@@ -351,6 +358,11 @@ extension BrowserWindowController {
       let folderID = model.spaces.createFolder(
         named: PinsLogic.newFolderName, inSpace: model.shownSpaceID, at: model.pinnedItems.count)
     else { return }
+    nameNewFolder(folderID)
+  }
+
+  /// Shows a new folder's name field, once it's listed.
+  func nameNewFolder(_ folderID: FolderID) {
     pendingNewFolder = folderID
     beginNamingNewFolder()
   }

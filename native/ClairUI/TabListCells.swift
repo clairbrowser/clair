@@ -519,6 +519,7 @@ final class TabCell: TabListTitleCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// What the row's tooltip was last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
@@ -587,7 +588,7 @@ final class TabCell: TabListTitleCell {
       updateTrailing()
     }
     button.onClick = { [weak actions] in actions?.close(tab: tabID) }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.activate(tab: tabID) }
     hoverChanged()
   }
@@ -629,7 +630,8 @@ final class TabCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!box.isHovered || content.rename?.selectsAll == true)
@@ -797,6 +799,7 @@ final class PinCell: TabListTitleCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// What the row's tooltips were last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
@@ -914,7 +917,7 @@ final class PinCell: TabListTitleCell {
         actions?.removePin(pinID)
       }
     }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.openPin(pinID) }
     isShowingAnotherRow = !isSameRow
     hoverChanged()
@@ -971,8 +974,10 @@ final class PinCell: TabListTitleCell {
     guard let content else { return }
     let look = HoverLook(
       isActive: content.isActive, isAway: !backButton.isHidden, isHovered: box.isHovered, isBackHovered: isBackHovered)
-    pill.showRow(isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey)
-    awayFill.fill = look.fillsAfterIcon ? SidebarFill.hoverColor : nil
+    pill.showRow(
+      isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey, isSelected: isSelected)
+    // A selected row keeps the selection's fill under the pointer, whole.
+    awayFill.fill = look.fillsAfterIcon && !isSelected ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!look.showsButton || content.rename?.selectsAll == true, keepingIconPlace: isBackHovered)

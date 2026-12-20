@@ -21,6 +21,19 @@ struct TabListTable {
   static let dragImagePadding: CGFloat = 8
   /// How far the pointer moves with the button down before a drag starts.
   static let dragThreshold: CGFloat = 4
+  /// The count on a dragged selection's pill, Arc's
+  /// (drag-between-today-tabs.jpg): a red disc 18 pt across at the pill's
+  /// top-leading corner, and the second pill's edge showing past the first's
+  /// trailing end and below it.
+  enum DragBadge {
+    static let diameter: CGFloat = 18
+    /// How far the disc's centre is in from the pill's corner.
+    static let inset: CGFloat = 1
+    static let color = NSColor(srgbRed: 0.94, green: 0.27, blue: 0.27, alpha: 1)
+    static let font = NSFont.systemFont(ofSize: 11, weight: .bold)
+    /// How far the second pill shows past the first.
+    static let stack = NSSize(width: 6, height: 3)
+  }
 
   /// A row as the table sees it.
   struct Row {
@@ -38,6 +51,19 @@ struct TabListTable {
     /// Its page's chip in the split a drop on it would make.
     let splitPage: SplitChipPage?
     let content: TabListContent
+    /// Whether it's selected, which it shows, and whether with other rows,
+    /// which a press on it waits for (add-sidebar-multi-select D2, D8).
+    var isSelected = false
+    var isSelectedWithOthers = false
+  }
+
+  /// What a press does to the selected rows (add-sidebar-multi-select D2).
+  enum SelectionChange: Equatable {
+    /// Cmd+click on the row at this index.
+    case toggle(Int)
+    /// Shift+click on it.
+    case extend(Int)
+    case end
   }
 
   /// The Space whose list it is, and whether its pinned section is collapsed.
@@ -60,6 +86,15 @@ struct TabListTable {
   let menuItems: [MenuBuilder.Entry]?
   /// Whether the rows overflow, for the line above the footer.
   let onOverflow: ((Bool) -> Void)?
+  var onSelect: (SelectionChange) -> Void = { _ in }
+  /// What a drag from a row selected with others carries: the selected rows.
+  var selectionDrag: SidebarDragItem?
+  /// The menu of the rows selected together, while there are several.
+  var selectionMenu: (() -> [MenuBuilder.Entry])?
+  /// How many rows are selected, which the dragged pill's badge reads, and
+  /// the row whose pill it is: the active tab's, while it's selected (D4).
+  var selectionCount = 0
+  var selectionLead: Int?
 
   var state: TabListChange.State {
     TabListChange.State(space: space, rows: rows.map(\.listRow), pinsCollapsed: pinsCollapsed)
@@ -135,6 +170,11 @@ struct TabListTable {
       /// Whether moving the pointer lifts the row.
       var drags: Bool
       let isNewTab: Bool
+      /// What it makes active on release, for a row selected with others
+      /// (add-sidebar-multi-select D2); nil for any other press.
+      var onRelease: TabListPress.Selection?
+      /// Whether the release is the row's click: not with Command or Shift.
+      var clicks = true
     }
 
     /// A row that goes, as it looked, and where it was in the table.
@@ -297,6 +337,7 @@ struct TabListTable {
     private func show(_ index: Int, in cell: TabListCell, slide: TimeInterval? = nil) {
       let row = parent.rows[index]
       cell.show(row.content, id: ids[index], indent: row.indent, slide: slide)
+      cell.isSelected = row.isSelected
       cell.isPressed = ids[index] == shrunkID
       showSplit(in: cell, id: ids[index])
     }
@@ -735,19 +776,37 @@ struct TabListTable {
     /// also brings its window forward.
     func mouseDown(_ event: NSEvent, isFirstClick: Bool) -> Bool {
       endPress()
-      guard let table, let row = row(at: point(of: event)) else { return false }
+      guard let table, let row = row(at: point(of: event)) else {
+        // The list's empty space ends the selection, before the press drags
+        // the window (add-sidebar-multi-select D2).
+        if parent.isLive { parent.onSelect(.end) }
+        return false
+      }
       guard parent.isLive else { return true }
       let rect = table.rect(ofRow: row)
       let point = point(of: event)
       let model = parent.rows[row]
       let effect = TabListPress.effect(
         of: model.pressKind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
-        indent: model.indent, control: event.modifierFlags.contains(.control), isRenaming: model.isRenaming)
+        indent: model.indent, control: event.modifierFlags.contains(.control),
+        command: event.modifierFlags.contains(.command), shift: event.modifierFlags.contains(.shift),
+        isSelectedWithOthers: model.isSelectedWithOthers, isRenaming: model.isRenaming)
       let isNewTab = isOnNewTab(event)
-      press = Press(id: ids[row], start: event.locationInWindow, drags: effect.drags, isNewTab: isNewTab)
+      press = Press(
+        id: ids[row], start: event.locationInWindow, drags: effect.drags, isNewTab: isNewTab,
+        onRelease: effect.picks == .endsOnRelease ? effect.selects : nil,
+        clicks: effect.picks != .toggles && effect.picks != .extends)
       if isNewTab { (cell(at: row) as? BoundaryCell)?.isNewTabPressed = true }
       if effect.shrinks && !isFirstClick { shrunkID = ids[row] }
-      if effect.selects != .none { parent.onPress(row, effect.selects) }
+      // The model's change shows with the next layout: `parent` and its rows
+      // are as they were until then.
+      switch effect.picks {
+      case .toggles: parent.onSelect(.toggle(row))
+      case .extends: parent.onSelect(.extend(row))
+      case .endsOnPress: parent.onSelect(.end)
+      case .endsOnRelease, .keeps: break
+      }
+      if effect.picks != .endsOnRelease, effect.selects != .none { parent.onPress(row, effect.selects) }
       return true
     }
 
@@ -771,6 +830,14 @@ struct TabListTable {
       endPress()
       guard let (cell, point) = cell(under: event), cell.rowID == press.id else { return }
       let index = ids.firstIndex(of: press.id)
+      // Cmd+click and Shift+click pick the row and nothing else.
+      guard press.clicks else { return }
+      // A row selected with others, released without a drag: the selection
+      // ends, then the press does what it would have (D2).
+      if let selects = press.onRelease {
+        parent.onSelect(.end)
+        if let index, selects != .none { parent.onPress(index, selects) }
+      }
       if event.clickCount == 2, let index, !parent.rows[index].isRenaming {
         cell.doubleClick(at: point)
       }
@@ -799,6 +866,14 @@ struct TabListTable {
     /// The row's menu, or the sidebar's own where no row has one (D4).
     func menu(for event: NSEvent) -> NSMenu? {
       guard parent.isLive else { return nil }
+      // A row selected with others opens the selection's menu; any other
+      // row its own, and the selection stays (tab-selection spec, "Which
+      // menu a right click opens").
+      if let row = row(at: point(of: event)), parent.rows[row].isSelectedWithOthers,
+        let entries = parent.selectionMenu?()
+      {
+        return MenuBuilder.menu(entries)
+      }
       if let (cell, point) = cell(under: event), let entries = cell.menuEntries(at: point) {
         return MenuBuilder.menu(entries)
       }
@@ -810,7 +885,10 @@ struct TabListTable {
     /// Lifts row `row`: the table is the drag source, the row stays where it
     /// is until the drop, and the image is the row as a pill with a shadow.
     private func beginDrag(of row: Int, with event: NSEvent, in table: NSTableView) {
-      guard parent.rows.indices.contains(row), let item = parent.rows[row].dragItem else { return }
+      guard parent.rows.indices.contains(row), let own = parent.rows[row].dragItem else { return }
+      // A row selected with others carries them all (D4).
+      let selection = parent.rows[row].isSelectedWithOthers ? parent.selectionDrag : nil
+      let item = selection ?? own
       let pasteboardItem = NSPasteboardItem()
       pasteboardItem.setString(item.payload, forType: SidebarDragItem.pasteboardType)
       let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
@@ -820,9 +898,23 @@ struct TabListTable {
         x: rect.minX + Metrics.Row.inset + indent, y: rect.minY,
         width: rect.width - 2 * Metrics.Row.inset - indent, height: rect.height)
       let padding = TabListTable.dragImagePadding
+      // Several rows are one pill, the active tab's or else this row's, with
+      // their count (D4). It lifts from the pressed row's place.
+      let count = selection == nil ? nil : parent.selectionCount
+      var shown = row
+      if count != nil, let lead = parent.selectionLead, parent.rows.indices.contains(lead),
+        table.view(atColumn: 0, row: lead, makeIfNecessary: false) != nil
+      {
+        shown = lead
+      }
+      let shownIndent = parent.rows[shown].indent
+      let shownRect = table.rect(ofRow: shown)
+      let shownPill = NSRect(
+        x: shownRect.minX + Metrics.Row.inset + shownIndent, y: shownRect.minY,
+        width: pill.width, height: shownRect.height)
       draggingItem.setDraggingFrame(
         pill.insetBy(dx: -padding, dy: -padding),
-        contents: liftedImage(of: row, pill: pill, in: table))
+        contents: liftedImage(of: shown, pill: shownPill, in: table, count: count))
       let session = table.beginDraggingSession(with: [draggingItem], event: event, source: self)
       session.animatesToStartingPositionsOnCancelOrFail = true
       session.draggingFormation = .none
@@ -830,38 +922,13 @@ struct TabListTable {
 
     /// The row as Arc lifts it (drag-row-lifted.jpg): its pill, white in
     /// Light Mode, with a shadow, under the row as it's drawn now.
-    private func liftedImage(of row: Int, pill: NSRect, in table: NSTableView) -> NSImage? {
+    private func liftedImage(of row: Int, pill: NSRect, in table: NSTableView, count: Int? = nil) -> NSImage? {
       guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) else { return nil }
       let area = table.convert(pill, to: cell)
       guard let bitmap = cell.bitmapImageRepForCachingDisplay(in: area) else { return nil }
       cell.cacheDisplay(in: area, to: bitmap)
-      let padding = TabListTable.dragImagePadding
       let isDark = table.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-      let fill =
-        isDark ? NSColor.white.withAlphaComponent(0.24) : NSColor.controlBackgroundColor.withAlphaComponent(0.9)
-      let size = NSSize(width: pill.width + 2 * padding, height: pill.height + 2 * padding)
-      return NSImage(size: size, flipped: true) { _ in
-        // The row's pill: 36 pt, 2 pt from its top.
-        let shape = NSRect(
-          x: padding, y: padding + Metrics.Row.pillInset, width: pill.width, height: Metrics.Row.pillHeight)
-        let path = NSBezierPath(roundedRect: shape, xRadius: Metrics.Row.cornerRadius, yRadius: Metrics.Row.cornerRadius)
-        NSGraphicsContext.saveGraphicsState()
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
-        shadow.shadowBlurRadius = 6
-        shadow.shadowOffset = NSSize(width: 0, height: -2)
-        shadow.set()
-        // Opaque under the shadow, so the shadow doesn't show through.
-        (isDark ? NSColor(white: 0.25, alpha: 1) : NSColor.white).setFill()
-        path.fill()
-        NSGraphicsContext.restoreGraphicsState()
-        fill.setFill()
-        path.fill()
-        bitmap.draw(
-          in: NSRect(x: padding, y: padding, width: pill.width, height: pill.height), from: .zero,
-          operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        return true
-      }
+      return TabListTable.liftedImage(of: bitmap, size: pill.size, isDark: isDark, count: count)
     }
 
     func draggingSession(
@@ -878,6 +945,60 @@ struct TabListTable {
       SidebarDragItem.endDrag()
       dragEnded()
       updateHovers()
+    }
+  }
+}
+
+extension TabListTable {
+  /// A lifted row's image: `row`, the row as it's drawn, `size` across, on
+  /// its pill with a shadow, and room around it for the shadow. With `count`,
+  /// several rows dragged together: a second pill's edge under the first and
+  /// the count on a red disc at the pill's top-leading corner
+  /// (add-sidebar-multi-select D4).
+  static func liftedImage(of row: NSBitmapImageRep?, size pill: NSSize, isDark: Bool, count: Int? = nil) -> NSImage {
+    let padding = dragImagePadding
+    let fill =
+      isDark ? NSColor.white.withAlphaComponent(0.24) : NSColor.controlBackgroundColor.withAlphaComponent(0.9)
+    let size = NSSize(width: pill.width + 2 * padding, height: pill.height + 2 * padding)
+    return NSImage(size: size, flipped: true) { _ in
+      // The row's pill: 36 pt, 2 pt from its top.
+      let shape = NSRect(
+        x: padding, y: padding + Metrics.Row.pillInset, width: pill.width, height: Metrics.Row.pillHeight)
+      // Opaque under the shadow, so the shadow doesn't show through.
+      let base = isDark ? NSColor(white: 0.25, alpha: 1) : NSColor.white
+      let draw = { (shape: NSRect) in
+        let path = NSBezierPath(roundedRect: shape, xRadius: Metrics.Row.cornerRadius, yRadius: Metrics.Row.cornerRadius)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
+        shadow.shadowBlurRadius = 6
+        shadow.shadowOffset = NSSize(width: 0, height: -2)
+        shadow.set()
+        base.setFill()
+        path.fill()
+        NSGraphicsContext.restoreGraphicsState()
+        fill.setFill()
+        path.fill()
+      }
+      if count != nil { draw(shape.offsetBy(dx: DragBadge.stack.width, dy: DragBadge.stack.height)) }
+      draw(shape)
+      row?.draw(
+        in: NSRect(x: padding, y: padding, width: pill.width, height: pill.height), from: .zero,
+        operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      if let count {
+        let disc = NSRect(
+          x: shape.minX + DragBadge.inset - DragBadge.diameter / 2,
+          y: shape.minY + DragBadge.inset - DragBadge.diameter / 2, width: DragBadge.diameter,
+          height: DragBadge.diameter)
+        DragBadge.color.setFill()
+        NSBezierPath(ovalIn: disc).fill()
+        // A number, in the user's digits: no wording of Clair's.
+        let text = NSAttributedString(
+          string: count.formatted(), attributes: [.font: DragBadge.font, .foregroundColor: NSColor.white])
+        let textSize = text.size()
+        text.draw(at: NSPoint(x: disc.midX - textSize.width / 2, y: disc.midY - textSize.height / 2))
+      }
+      return true
     }
   }
 }

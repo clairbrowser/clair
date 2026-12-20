@@ -1704,6 +1704,13 @@ NS_SWIFT_NAME(ClairWindow)
 // snapshot that lists it. ClairUI flies a glyph to the downloads button.
 - (void)downloadDidStart:(NSString *)downloadID NS_SWIFT_NAME(downloadDidStart(_:));
 
+// --- Rows selected together (add-sidebar-multi-select design D7) ---
+// Close Tab (Cmd+W) asks first, after a Peek's own: with more than one row of
+// the sidebar selected, ClairUI closes each selected tab, as Close Tab in its
+// own menu does, and returns YES; Chromium then closes nothing more. NO, with
+// nothing selected but the active tab, and Chromium closes that tab as ever.
+- (BOOL)closeSelection;
+
 // --- The window ---
 // Chromium is closing the window. ClairUI lets go of its views and the
 // browser; Chromium closes the NSWindow itself.

@@ -705,7 +705,7 @@ A Today tab or pinned tab dropped in the list's empty space below the last Today
 - **THEN** "Docs" stays where it was
 
 ### Requirement: Selecting on the press
-A Today tab's or pinned tab's row SHALL select its tab when the primary mouse button goes down on it, as in Arc, not when the button is released. A folder's row and the "New Tab" row SHALL act when the button is released. A press on one of the row's buttons, or with Control held, SHALL NOT select.
+A Today tab's or pinned tab's row SHALL select its tab when the primary mouse button goes down on it, as in Arc, not when the button is released. A folder's row and the "New Tab" row SHALL act when the button is released. A press on one of the row's buttons, or with Control held, SHALL NOT select. A press with Command or Shift held, or on a row selected with others, SHALL follow `tab-selection` instead.
 
 #### Scenario: Pressing a tab's row
 - **WHEN** the user presses the mouse button on the row of the Today tab "News" and holds it
@@ -726,6 +726,10 @@ A Today tab's or pinned tab's row SHALL select its tab when the primary mouse bu
 #### Scenario: The close button
 - **WHEN** the user presses the mouse button on the close button of a tab that isn't active
 - **THEN** the tab isn't selected
+
+#### Scenario: With Command held
+- **WHEN** "Mail" is the active tab and the user presses the row of "News" with Command held
+- **THEN** "Mail" is still the active tab, and "News" is selected with it
 
 ### Requirement: Pressing a row
 While the primary mouse button is down on a Today tab's row, a pinned tab's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc, until the button is released or a drag of it starts. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.

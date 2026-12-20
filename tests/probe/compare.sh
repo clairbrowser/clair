@@ -41,8 +41,9 @@ out="$work/compare"
 # (match-arc-pinned-split-hover); before 5, none of a closed folder's popover
 # (add-folder-hover-list); before 6, none of the Space switcher under the
 # pointer in a compact strip, with its tooltip or scrolling
-# (match-arc-space-indicators).
-capture_format=6
+# (match-arc-space-indicators); before 7, none of rows selected together
+# (add-sidebar-multi-select).
+capture_format=7
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -107,6 +108,7 @@ press-downloads   LD  press clair.downloads
 press-space       LD  press clair.space.2
 [sidebar]
 press-tab         LD  press_row clair.tabRow 4
+sidebar-selection LDN selection
 press-tabClose    LD  press_trailing clair.tabRow
 press-speaker     LD  press clair.tabSpeaker
 menu-tab          L   menu clair.tabRow
@@ -851,6 +853,21 @@ switcher() {
   away
 }
 # The menu a right-click opens.
+# Two Today tabs selected with the active one, by Cmd+click
+# (add-sidebar-multi-select). A click on the active tab's row, the fourth,
+# ends the selection. A build from before it takes each Cmd+click as a click,
+# which the last click puts right too.
+selection() {
+  find_spot clair.tabRow 1
+  probe "click $x $y cmd" "sleep 0.4" >/dev/null
+  find_spot clair.tabRow 2
+  probe "click $x $y cmd" "sleep 0.4" >/dev/null
+  away
+  shoot
+  find_spot clair.tabRow 4
+  probe "click $x $y" "sleep 0.6" >/dev/null
+  away
+}
 menu() {
   find_spot "$@"
   probe "hover $x $y" "sleep 0.8" "rclick $x $y" "sleep 1" >/dev/null

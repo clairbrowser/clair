@@ -57,6 +57,7 @@ final class NamedSplitCell: TabListTitleCell {
     comment: "Placeholder of the field that names a split view in the sidebar, while it's empty, as in Arc.")
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   private let countBadge = SplitCountBadge()
   /// The name the tooltip was last worded from.
   private var tooltipName: String?
@@ -95,14 +96,15 @@ final class NamedSplitCell: TabListTitleCell {
     let button = content.button
     self.button.show(button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
     self.button.onClick = content.onButton
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = content.onActivate
     hoverChanged()
   }
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     setButtonHidden(!box.isHovered || content.rename != nil)
   }
 

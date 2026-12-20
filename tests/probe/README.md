@@ -151,7 +151,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   `windows` (window IDs and frames, by app name or process ID, and whether
   each is on screen, off screen or ordered in but transparent), `drag` (a drag
   with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click,
-  middle click or scroll, sideways too, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
+  middle click, right-click or scroll, sideways too, in screen points, a click with Cmd, Shift, Option or
+  Control held, and where the pointer is), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
   Delete that an input method sees, and screenshots between them), `reveal` (times the
   hidden sidebar's reveal after real pointer moves, in Arc or Clair, over
@@ -241,13 +242,14 @@ These come from the add-peek change (its design.md has the numbers):
 tests/probe/resize-walk.sh                          # every state
 tests/probe/resize-walk.sh --states split,peek --steps 3
 tests/probe/resize-walk.sh --appearance dark --incognito
+tests/probe/resize-walk.sh --states shown,narrowest --selection
 tests/probe/resize-walk.sh --list
 ```
 
 `resize-walk.sh` checks that the window's layout holds at every size
 (adopt-idiomatic-appkit-window D12). It launches the checkout's Clair, or
 `--app`'s, in `sidebar-state.sh`'s state, and in each state (the sidebar
-shown at its default width and at its widest, hidden and revealed; the
+shown at its default width, at its widest and at its narrowest, hidden and revealed; the
 toolbar; a split; a Peek; the command bar; find; a page in full screen)
 resizes the window from 500 × 300 to the screen's visible size and back, in
 `--steps` steps each way. After each step it reads the tree, and an element
@@ -257,6 +259,12 @@ log from the walk's start, and an AppKit layout error ("Unable to
 simultaneously satisfy constraints") or a layout check's report that no
 state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
+`--selection` Cmd+clicks the first two Today tabs after each launch, so the
+walk runs with three rows selected (add-sidebar-multi-select), and fails a
+state whose tree doesn't show them selected. It goes only with the states
+`shown`, `hidden`, `revealed`, `widest` and `narrowest`, whose setup keeps a
+selection, and not with `--incognito`. The state `narrowest` has the
+sidebar at 164 points, its least.
 `--appearance light` or `dark` switches the Mac to that mode for the walk and
 back after it, and `--incognito` walks an incognito window, which it opens
 after each launch; it has no Spaces, so the `split` state is skipped there.
@@ -534,6 +542,12 @@ test settings right by hand. A discarded copy stays beside the lock as
   coordinates (and `click-element.sh`'s) start at its corner, and its `hover`
   doesn't bring up a sidebar row's close button. Use `build/probe/bin/mouse
   move|click x y` in screen points instead.
+- **Modifier clicks in Arc**: Arc's sidebar takes `build/probe/bin/mouse click
+  <x> <y> cmd` and `… shift` as Cmd+click and Shift+click, and `mouse
+  rightclick <x> <y>` opens a row's menu. They move the real pointer in the
+  owner's own Arc, by fixed coordinates: read `mouse where` before each step
+  and stop when it isn't where the last step left it, since the owner moving
+  the mouse, or switching Space, puts the next click on another row.
 - **Held modifiers**: the probe's `key` releases its modifiers after each key,
   so it can't hold Ctrl across Tabs for the tab switcher. Use
   `build/probe/bin/keys` after `activate`, for example

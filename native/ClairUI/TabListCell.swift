@@ -53,6 +53,28 @@ class TabListCell: NSTableCellView {
   /// (nest-tab-folders D5).
   private(set) var indent: CGFloat = 0
 
+  /// Whether the row is selected with Cmd+click or Shift+click, or as the
+  /// active tab's among such rows: it shows the selection's fill, darker than
+  /// a row's under the pointer, and the active tab's row keeps its own look
+  /// (add-sidebar-multi-select D8).
+  var isSelected = false {
+    didSet {
+      guard isSelected != oldValue else { return }
+      hoverChanged()
+      updateAccessibilitySelected()
+    }
+  }
+
+  /// Whether the row is the active tab's, which a subclass says.
+  var isActiveRow: Bool { false }
+
+  /// VoiceOver reads the active tab's row as selected, and the rows selected
+  /// with it.
+  func updateAccessibilitySelected() {
+    let selected = isActiveRow || isSelected
+    if box.isAccessibilitySelected() != selected { box.setAccessibilitySelected(selected) }
+  }
+
   /// Whether a press draws the row smaller (D8).
   var isPressed = false {
     didSet { if isPressed != oldValue { updateScale() } }
@@ -100,6 +122,7 @@ class TabListCell: NSTableCellView {
     if !isSameRow {
       setSplitPreview(nil, side: .leading)
       isPressed = false
+      isSelected = false
     }
     show(content, isSameRow: isSameRow)
   }
@@ -342,11 +365,14 @@ final class PillView: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The active row's pill, the hovered one's, or none.
-  func showRow(isActive: Bool, isHovered: Bool, isWindowKey: Bool) {
+  /// The active row's pill, a selected row's, the hovered one's, or none.
+  func showRow(isActive: Bool, isHovered: Bool, isWindowKey: Bool, isSelected: Bool = false) {
     if isActive {
       // Lighter while the window isn't key, as in Arc.
       fill = isWindowKey ? Self.activeFill : Self.inactiveWindowFill
+    } else if isSelected {
+      // Under the pointer or not, as in Arc.
+      fill = SidebarFill.selectedColor
     } else {
       fill = isHovered ? SidebarFill.hoverColor : nil
     }

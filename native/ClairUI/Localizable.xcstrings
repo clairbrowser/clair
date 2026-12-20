@@ -8468,6 +8468,9 @@
         }
       }
     },
+    "Close Tabs" : {
+      "comment" : "Menu item of several tabs selected together in the sidebar. Closes them all."
+    },
     "Close Tabs Below" : {
       "comment" : "Menu item of an unpinned tab or split view in the sidebar. Closes the unpinned tabs below it.",
       "localizations" : {
@@ -9469,6 +9472,9 @@
         }
       }
     },
+    "Copied Links" : {
+      "comment" : "Brief notice after Copy Links, in the menu of several tabs selected together in the sidebar, copies their addresses."
+    },
     "Copy Link" : {
       "comment" : "Menu item of a tab in the sidebar. Copies its page's address.",
       "localizations" : {
@@ -9545,6 +9551,9 @@
           }
         }
       }
+    },
+    "Copy Links" : {
+      "comment" : "Menu item of several tabs selected together in the sidebar. Copies their pages' addresses."
     },
     "Copy Page URL" : {
       "comment" : "New tab page: what Shift-Command-C does, which copies the page's address.",
@@ -19445,6 +19454,29 @@
         }
       }
     },
+    "New Folder with %lld Items" : {
+      "comment" : "Menu item of several rows selected together in the sidebar, tabs and folders. Makes a folder and moves them into it. The placeholder is how many rows are selected, two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "New Folder with %lld Item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "New Folder with %lld Items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Next" : {
       "comment" : "Onboarding, welcome screen: the button that goes on to importing from another browser.",
       "localizations" : {
@@ -22142,6 +22174,9 @@
           }
         }
       }
+    },
+    "Pin Tabs" : {
+      "comment" : "Menu item of several unpinned tabs selected together in the sidebar. Pins them to the Space."
     },
     "Pin to Favorites" : {
       "comment" : "Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the sidebar.",
@@ -29845,6 +29880,9 @@
           }
         }
       }
+    },
+    "Unpin Tabs" : {
+      "comment" : "Menu item of several pinned tabs selected together in the sidebar. Turns them back into unpinned tabs."
     },
     "Untitled" : {
       "comment" : "The name a new folder gets, until the user renames it. It's kept as the folder's name.",
