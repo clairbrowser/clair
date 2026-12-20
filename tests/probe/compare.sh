@@ -117,7 +117,7 @@ menu-folder       L   menu clair.folderRow
 menu-split        L   menu clair.splitChip.1 2
 menu-newTab       L   menu clair.newTabRow
 [footer]
-panel-menu-new    LD  click_open clair.footerNew
+panel-menu-new    LD  plus_menu
 downloads-list    LD  click_open clair.downloads
 [sidebar]
 menu-more         LD  menu_more
@@ -697,6 +697,16 @@ click_open() {
   find_spot "$@"
   probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" >/dev/null
   shoot
+  probe "key escape" "sleep 0.5" >/dev/null
+  away
+}
+# The footer's plus menu, Clair's own popover (match-arc-plus-menu), opened
+# with a click. A base from before it opens the system's menu, which isn't a
+# panel: the state is new there.
+plus_menu() {
+  find_spot clair.footerNew
+  probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" >/dev/null
+  if [[ -n "$(own_window_rect)" ]]; then shoot; else absent_ok=1 shoot; fi
   probe "key escape" "sleep 0.5" >/dev/null
   away
 }
