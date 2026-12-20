@@ -71,9 +71,11 @@ final class SidebarFooterView: NSView {
     // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
     // opens on the press (match-arc-plus-menu D5). Arc's also offers Easels,
     // Boosts and Split View, which Clair hasn't.
+    // No tooltip, as Arc's: "New" is what VoiceOver reads.
     plus.help = String(
       localized: "New", bundle: #bundle,
-      comment: "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.")
+      comment: "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.")
+    plus.showsTooltip = false
     plus.setAccessibilityIdentifier("clair.footerNew")
     plus.isMenuButton = true
     plus.onPress = { [weak self] press in

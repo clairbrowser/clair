@@ -36,6 +36,8 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for Arc's si
 
 The panel's content view draws one path, the rounded rectangle joined to the arrow, filled with the surface's colour, and the panel takes its shadow from that shape (`hasShadow`, invalidated when the shape changes). The arrow is part of the content view, so the panel's frame is the body plus the arrow's height.
 
+- **As built:** the window's shadow drew a grey rim round the shape, which Arc's popover hasn't, so the panel has none and `PlusMenuSurfaceView` draws a soft shadow of its own (`Metrics.PlusMenu.shadow…`), in a transparent room 24 pt wide all round the popover: the panel's frame is the body, the arrow and that room. A press in the room is outside the popover and closes it; the content view's accessibility frame leaves the room out. The arrow is one outline with the body, its sides curving out of the body's edge into a rounded tip, as the author asked: drawn as a triangle against the body, it looked added on.
+
 - **Colours** are in `Metrics.PlusMenu` or beside `SidebarFill`, resolved for the appearance: an opaque surface (`#FBFBFD` light; a near black in Dark Mode, without Arc's navy, which is its Space's colour), the highlight and the line from `controlAccentColor` mixed into the surface to Arc's strength, the titles and icons `labelColor`, and the shortcut a lighter tint in Light Mode and a grey in Dark Mode. They are tuned beside `arc-reference/` in task 2.5.
 - **The panel takes the browser window's appearance,** as the folder's popover does.
 
@@ -70,7 +72,8 @@ At 164 pt the body starts 6 pt inside the window and reaches 52 pt over the page
 - **The press that closes.** With the panel key, a press on the button first makes the panel resign key, which closes it, and would then open it again. The button ignores a press while the menu is open or was closed by this same event, as `downloads.ignoresClicks` does for its popover.
 - **As built:** the click monitor of D6 takes every press in the browser window while the popover shows, the button's included, before AppKit hands it to the window, so the press closes the popover and never reaches the button. The presenter also ignores a press that begins while it's open.
 - **The ×** is the plus's layer turned 45°, an animation transform on the glyph's layer, which the layout rules allow. As built, the plus is the pinned section's chevron's `RotatingGlyphView`, moved to a file of its own, tinted by its button and given a delay. It starts 100 ms after the popover starts to show and takes 70 ms; on closing it starts 60 ms after the fade starts and takes 50 ms. With Reduce Motion the transform is set without an animation.
-- **No hover fill and no tooltip while open:** `IconButton` gains a flag for it, read where it updates its fill and its tooltip.
+- **No hover fill while open:** `IconButton` gains a flag for it, read where it updates its fill and its tooltip.
+- **No tooltip at all,** as Arc's, at the author's request while the change was built: the footer turns the button's tooltip off (`showsTooltip`), and "New" stays its VoiceOver title.
 - **Accessibility.** The button keeps the role of a menu button and the title "New", now stated by `SidebarFooterView` and not implied by `makeMenu`. The panel's content view has the role of a menu, and each row that of a menu item, with the identifiers `clair.plusMenu`, `clair.plusMenu.newSpace`, `clair.plusMenu.newFolder` and `clair.plusMenu.newTab`. `accessibilityPerformPress` on a row chooses it.
 
 ### D6. Showing and closing
@@ -97,6 +100,7 @@ Task 3.1 measures Clair's closed icon the same way before moving anything, since
 ## Risks / Trade-offs
 
 - [A key child panel delays its first frame: the folder's popover measured 200 to 350 ms late, from the engine's work as the browser window loses key] → Measure in task 2.4 at 60 fps. Here the panel shows on a press, where the folder's waited 500 ms first, so the delay is the whole wait. If it's over about 100 ms, show the panel before making it key, or keep the browser window key and take the keys with a local monitor.
+  - **Measured** in a virtual Mac, which lags while the probe drives it: Clair's log had the press reach the button 2 ms after the event and the panel drawn 12 to 40 ms after it, while the recordings showed the first frame 100 to 350 ms after the press, the 50 ms fade already over. Showing the panel and making it key a turn, or 300 ms, later changed nothing, so the lag is the virtual Mac's screen and the panel is made key as it shows. Recheck on a Mac of its own.
 - [The runtime suite's helpers find menu items of the button] → They change to the rows' identifiers in the same commit as the button (task 3.3), and `quality.yml` runs on the branch before merging.
 - [VoiceOver may not announce a panel's menu role as it does a real menu] → Checked by hand in task 2.4; the fallback is the role of a list with buttons.
 - [The accent colour mixed to Arc's strength may read weakly for Graphite] → Tuned with Blue, Green and Graphite in task 2.5.

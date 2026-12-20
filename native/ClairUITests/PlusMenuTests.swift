@@ -128,8 +128,7 @@ struct PlusMenuViewTests {
   /// The content, in a window at the panel's size for `items`.
   private func view(_ items: [SpacesLogic.PlusMenuItem] = all) -> PlusMenuView {
     let view = PlusMenuView(items: items)
-    let size = NSSize(
-      width: Metrics.PlusMenu.width, height: Metrics.PlusMenu.bodyHeight(items) + Metrics.PlusMenu.arrowHeight)
+    let size = Metrics.PlusMenu.contentSize(items)
     let window = NSWindow(
       contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
@@ -146,8 +145,7 @@ struct PlusMenuViewTests {
 
   @Test func itLaysOutSoundly() {
     for items in [all, incognito] {
-      let height = Metrics.PlusMenu.bodyHeight(items) + Metrics.PlusMenu.arrowHeight
-      expectSoundLayout(of: PlusMenuView(items: items), sizes: [NSSize(width: Metrics.PlusMenu.width, height: height)])
+      expectSoundLayout(of: PlusMenuView(items: items), sizes: [Metrics.PlusMenu.contentSize(items)])
     }
   }
 
@@ -167,13 +165,17 @@ struct PlusMenuViewTests {
     #expect((view.accessibilityChildren() as? [NSView])?.count == 3)
   }
 
-  /// The rows' places, as Arc's: below 8 pt of padding, the line's 17 pt
-  /// between the groups.
-  @Test func theRowsSitAsArcs() {
+  /// The rows' places, as Arc's, inside the shadow's room: below 8 pt of
+  /// padding, the line's 17 pt between the groups; and New Tab's highlight
+  /// behind it as it opens, which once read the rows' frames before the
+  /// column had placed them.
+  @Test func theRowsAndTheHighlightSitAsArcs() {
     let view = view()
-    let frames = view.rows.map { $0.convert($0.bounds, to: view) }
+    let margin = Metrics.PlusMenu.shadowMargin
+    let frames = view.rows.map { $0.convert($0.bounds, to: view).offsetBy(dx: -margin, dy: -margin) }
     #expect(frames.map(\.minY) == [8, 48, 105])
-    #expect(frames.allSatisfy { $0.height == 40 && $0.width == 210 })
+    #expect(frames.allSatisfy { $0.minX == 0 && $0.height == 40 && $0.width == 210 })
+    #expect(view.surface.highlightRect == NSRect(x: margin + 8, y: margin + 105, width: 194, height: 40))
   }
 
   /// "The pointer" and "The pointer leaves".
@@ -202,23 +204,38 @@ struct PlusMenuViewTests {
     #expect(chosen == [.newSpace])
   }
 
-  /// "Return", "Return with no row highlighted" and "Esc with no row
-  /// highlighted".
-  @Test func theKeys() {
+  /// "Return", "Down from New Space", "Return with no row highlighted" and
+  /// "Esc with no row highlighted", as key events: the keys once reached no
+  /// command, swallowed with the beep of the keys that do nothing.
+  @Test func theKeys() throws {
     let view = view()
     var chosen: [SpacesLogic.PlusMenuItem] = []
     var escaped = 0
     view.onChoose = { chosen.append($0) }
     view.onEscape = { escaped += 1 }
-    view.insertNewline(nil)
-    #expect(chosen == [.newTab])
+    let window = try #require(view.window)
+    func press(_ characters: String, _ keyCode: UInt16) throws {
+      view.keyDown(
+        with: try #require(
+          NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+            keyCode: keyCode)))
+    }
+    let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+    try press(down, 125)
+    #expect(view.highlight.row == 0)
+    try press(down, 125)
+    try press("\r", 36)
+    #expect(chosen == [.newFolder])
+    try press("x", 7)
     view.pointerMoved(to: middle(of: 0, in: view))
     view.pointerMoved(to: nil)
-    view.insertNewline(nil)
-    view.moveDown(nil)
-    #expect(chosen == [.newTab])
+    try press("\r", 36)
+    try press(down, 125)
+    #expect(chosen == [.newFolder])
     #expect(view.highlight.row == nil)
-    view.cancelOperation(nil)
+    try press("\u{1b}", 53)
     #expect(escaped == 1)
   }
 }

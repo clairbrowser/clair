@@ -68,7 +68,7 @@ enum PlusMenuRelease: Equatable {
 enum PlusMenuFill {
   static let surface = NSColor(name: nil) {
     $0.isDark
-      ? NSColor(srgbRed: 0x16 / 255, green: 0x16 / 255, blue: 0x19 / 255, alpha: 1)
+      ? NSColor(srgbRed: 0x06 / 255, green: 0x06 / 255, blue: 0x08 / 255, alpha: 1)
       : NSColor(srgbRed: 0xFB / 255, green: 0xFB / 255, blue: 0xFD / 255, alpha: 1)
   }
   /// The accent colour's share of the highlight and the line, as Arc's.
@@ -76,8 +76,10 @@ enum PlusMenuFill {
     surface.mix(with: .controlAccentColor, by: $0.isDark ? 0.43 : 0.3)
   }
   static let line = highlight
+  /// The titles and icons: black, or white in Dark Mode, as Arc's.
+  static let title = NSColor(name: nil) { $0.isDark ? .white : .black }
   static let shortcut = NSColor(name: nil) {
-    $0.isDark ? NSColor(white: 1, alpha: 0.33) : surface.mix(with: .controlAccentColor, by: 0.45)
+    $0.isDark ? NSColor(white: 1, alpha: 0.33) : surface.mix(with: .controlAccentColor, by: 0.55)
   }
 }
 
@@ -94,7 +96,9 @@ final class PlusMenuPanel: NSPanel, StandsForParentWhileKey {
     super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     isOpaque = false
     backgroundColor = .clear
-    hasShadow = true
+    // The content draws its own, around the shape: a window's shadow has a
+    // rim that Arc's popover hasn't.
+    hasShadow = false
     isReleasedWhenClosed = false
     hidesOnDeactivate = false
     becomesKeyOnlyIfNeeded = false
@@ -127,7 +131,7 @@ final class PlusMenuView: ElementView {
     set { surface.tipX = newValue }
   }
 
-  private let surface = PlusMenuSurfaceView()
+  let surface = PlusMenuSurfaceView()
   private let column = NSStackView()
   /// The items shown, the line included, and the rows' views.
   let items: [SpacesLogic.PlusMenuItem]
@@ -149,12 +153,15 @@ final class PlusMenuView: ElementView {
     column.spacing = 0
     addSubview(constrained: column)
     let pad = Metrics.PlusMenu.padding
+    let margin = Metrics.PlusMenu.shadowMargin
     NSLayoutConstraint.activate([
       surface.leadingAnchor.constraint(equalTo: leadingAnchor), surface.trailingAnchor.constraint(equalTo: trailingAnchor),
       surface.topAnchor.constraint(equalTo: topAnchor), surface.bottomAnchor.constraint(equalTo: bottomAnchor),
-      column.leadingAnchor.constraint(equalTo: leadingAnchor), column.trailingAnchor.constraint(equalTo: trailingAnchor),
-      column.topAnchor.constraint(equalTo: topAnchor, constant: pad),
-      column.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -pad - Metrics.PlusMenu.arrowHeight),
+      column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
+      column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
+      column.topAnchor.constraint(equalTo: topAnchor, constant: margin + pad),
+      column.bottomAnchor.constraint(
+        lessThanOrEqualTo: bottomAnchor, constant: -margin - pad - Metrics.PlusMenu.arrowHeight),
     ])
     for item in items {
       if item == .divider {
@@ -179,16 +186,7 @@ final class PlusMenuView: ElementView {
 
   private func highlightChanged() {
     for (index, row) in rows.enumerated() { row.setAccessibilitySelected(index == highlight.row) }
-    needsLayout = true
-  }
-
-  override func layout() {
-    super.layout()
-    let inset = Metrics.PlusMenu.highlightInset
-    surface.highlightRect = highlight.row.map { index in
-      let frame = rows[index].convert(rows[index].bounds, to: surface)
-      return NSRect(x: inset, y: frame.minY, width: bounds.width - 2 * inset, height: frame.height)
-    }
+    surface.highlighted = highlight.row.map { rows[$0] }
   }
 
   /// The row under `point`, in the view's coordinates.
@@ -235,7 +233,13 @@ final class PlusMenuView: ElementView {
   }
 
   override func mouseDown(with event: NSEvent) {
-    pressedRow = row(at: convert(event.locationInWindow, from: nil))
+    let point = convert(event.locationInWindow, from: nil)
+    // Beside the shape, in the shadow's room, is outside the popover.
+    guard surface.shape.contains(convert(point, to: surface)) else {
+      onEscape?()
+      return
+    }
+    pressedRow = row(at: point)
   }
 
   override func mouseDragged(with event: NSEvent) {
@@ -268,21 +272,39 @@ final class PlusMenuView: ElementView {
 
   /// Other keys do nothing, without the system's beep.
   override func insertText(_ insertString: Any) {}
-  override func doCommand(by selector: Selector) {}
+  override func doCommand(by selector: Selector) {
+    if responds(to: selector) { super.doCommand(by: selector) }
+  }
 
   // MARK: Accessibility
 
   override func accessibilityChildren() -> [Any]? { rows }
+
+  /// The popover's own frame, without the shadow's room around it.
+  override func accessibilityFrame() -> NSRect {
+    let margin = Metrics.PlusMenu.shadowMargin
+    return window.map { $0.convertToScreen(convert(bounds.insetBy(dx: margin, dy: margin), to: nil)) } ?? .zero
+  }
 }
 
 /// The surface and its arrow, one drawn shape (D2), and the highlight
-/// behind the highlighted row.
+/// behind the highlighted row, where the row is as it's drawn.
 final class PlusMenuSurfaceView: NSView {
   var tipX: CGFloat = 0 {
     didSet { if tipX != oldValue { shapeChanged() } }
   }
+  weak var highlighted: NSView? {
+    didSet { if highlighted !== oldValue { needsDisplay = true } }
+  }
+
+  /// The highlight's rectangle: the highlighted row's, inset from the
+  /// popover's sides.
   var highlightRect: NSRect? {
-    didSet { if highlightRect != oldValue { needsDisplay = true } }
+    guard let highlighted else { return nil }
+    let frame = highlighted.convert(highlighted.bounds, to: self)
+    let body = self.body
+    let inset = Metrics.PlusMenu.highlightInset
+    return NSRect(x: body.minX + inset, y: frame.minY, width: body.width - 2 * inset, height: frame.height)
   }
 
   override init(frame: NSRect) {
@@ -297,30 +319,58 @@ final class PlusMenuSurfaceView: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The body: the bounds above the arrow.
+  /// The body: inside the shadow's room, above the arrow.
   private var body: NSRect {
-    NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - Metrics.PlusMenu.arrowHeight))
+    typealias M = Metrics.PlusMenu
+    let inner = bounds.insetBy(dx: M.shadowMargin, dy: M.shadowMargin)
+    return NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: max(0, inner.height - M.arrowHeight))
   }
 
-  /// The body's rounded rectangle joined to the arrow under it.
+  /// The body's rounded rectangle and the arrow under it, one outline: the
+  /// arrow's sides curve out of the body's edge and meet in a rounded tip,
+  /// as Arc's, rather than a triangle set against it.
   var shape: NSBezierPath {
     typealias M = Metrics.PlusMenu
-    let path = NSBezierPath(roundedRect: body, xRadius: M.cornerRadius, yRadius: M.cornerRadius)
-    let half = M.arrowWidth / 2
-    // Kept clear of the corners.
-    let tip = min(max(tipX, M.cornerRadius + half), bounds.width - M.cornerRadius - half)
-    let arrow = NSBezierPath()
-    arrow.move(to: NSPoint(x: tip - half, y: body.maxY - 0.5))
-    arrow.line(to: NSPoint(x: tip, y: bounds.maxY))
-    arrow.line(to: NSPoint(x: tip + half, y: body.maxY - 0.5))
-    arrow.close()
-    path.append(arrow)
+    let b = body, r = M.cornerRadius, a = M.arrowHeight
+    // From the tip to where a side leaves the body's edge, its curve
+    // included.
+    let reach = M.arrowWidth / 2 + M.arrowJoin
+    let tip = min(max(tipX, b.minX + r + reach), b.maxX - r - reach)
+    let bottom = b.maxY
+    let path = NSBezierPath()
+    path.move(to: NSPoint(x: b.minX + r, y: b.minY))
+    path.appendArc(from: NSPoint(x: b.maxX, y: b.minY), to: NSPoint(x: b.maxX, y: b.minY + r), radius: r)
+    path.appendArc(from: NSPoint(x: b.maxX, y: bottom), to: NSPoint(x: b.maxX - r, y: bottom), radius: r)
+    path.line(to: NSPoint(x: tip + reach, y: bottom))
+    // Down the trailing side, round the tip and up the leading one (the
+    // view is flipped: down is towards the button).
+    path.curve(
+      to: NSPoint(x: tip + 1, y: bottom + a - 0.7), controlPoint1: NSPoint(x: tip + M.arrowWidth / 2, y: bottom),
+      controlPoint2: NSPoint(x: tip + 2, y: bottom + a - 1.6))
+    path.curve(
+      to: NSPoint(x: tip - 1, y: bottom + a - 0.7), controlPoint1: NSPoint(x: tip + 0.4, y: bottom + a),
+      controlPoint2: NSPoint(x: tip - 0.4, y: bottom + a))
+    path.curve(
+      to: NSPoint(x: tip - reach, y: bottom), controlPoint1: NSPoint(x: tip - 2, y: bottom + a - 1.6),
+      controlPoint2: NSPoint(x: tip - M.arrowWidth / 2, y: bottom))
+    path.appendArc(from: NSPoint(x: b.minX, y: bottom), to: NSPoint(x: b.minX, y: bottom - r), radius: r)
+    path.appendArc(from: NSPoint(x: b.minX, y: b.minY), to: NSPoint(x: b.minX + r, y: b.minY), radius: r)
+    path.close()
     return path
   }
 
   override func draw(_ dirtyRect: NSRect) {
+    typealias M = Metrics.PlusMenu
+    NSGraphicsContext.saveGraphicsState()
+    let shadow = NSShadow()
+    let isDark = effectiveAppearance.isDark
+    shadow.shadowColor = NSColor.black.withAlphaComponent(isDark ? M.darkShadowOpacity : M.shadowOpacity)
+    shadow.shadowBlurRadius = M.shadowBlur
+    shadow.shadowOffset = NSSize(width: 0, height: M.shadowOffset)
+    shadow.set()
     PlusMenuFill.surface.setFill()
     shape.fill()
+    NSGraphicsContext.restoreGraphicsState()
     if let highlightRect {
       PlusMenuFill.highlight.setFill()
       let radius = Metrics.PlusMenu.highlightRadius
@@ -328,11 +378,8 @@ final class PlusMenuSurfaceView: NSView {
     }
   }
 
-  /// The window's shadow follows the shape, once it's drawn.
   private func shapeChanged() {
     needsDisplay = true
-    guard let window else { return }
-    DispatchQueue.main.async { [weak window] in window?.invalidateShadow() }
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -373,13 +420,14 @@ final class PlusMenuRowView: ElementView {
   init(item: SpacesLogic.PlusMenuItem) {
     typealias M = Metrics.PlusMenu
     self.item = item
-    icon = NSImageView.symbol(item.symbol ?? "", size: M.iconSize, weight: .medium, color: .labelColor)
-    titleLabel = NSTextField.label(item.title ?? "", font: M.titleFont, isElement: false, takesClicks: false)
+    icon = NSImageView.symbol(item.symbol ?? "", size: M.iconSize, weight: M.iconWeight, color: PlusMenuFill.title)
+    titleLabel = NSTextField.label(
+      item.title ?? "", font: M.titleFont, color: PlusMenuFill.title, isElement: false, takesClicks: false)
     shortcutLabel =
       item.shortcut.isEmpty
       ? nil
       : NSTextField.label(
-        item.shortcut.joined(), font: M.shortcutFont, color: PlusMenuFill.shortcut, isElement: false,
+        item.shortcut.joined(separator: " "), font: M.shortcutFont, color: PlusMenuFill.shortcut, isElement: false,
         takesClicks: false)
     super.init(.menuItem, identifier: Self.identifier(item))
     setAccessibilityLabel(item.title)
@@ -525,7 +573,6 @@ final class PlusMenuPresenter {
       }
       scale(view, from: Metrics.PlusMenu.growFrom, to: 1)
     }
-    panel.invalidateShadow()
     model.isPlusMenuOpen = true
     watchClicks()
   }
@@ -537,8 +584,11 @@ final class PlusMenuPresenter {
     let place = Metrics.PlusMenu.place(
       button: buttonFrame, window: parent.frame, bodyHeight: Metrics.PlusMenu.bodyHeight(view.items),
       rightToLeft: button.userInterfaceLayoutDirection == .rightToLeft)
-    if panel.frame != place.frame { panel.setFrame(place.frame, display: true) }
-    view.tipX = place.tipX - place.frame.minX
+    // With the shadow's room around the popover.
+    let margin = Metrics.PlusMenu.shadowMargin
+    let frame = place.frame.insetBy(dx: -margin, dy: -margin)
+    if panel.frame != frame { panel.setFrame(frame, display: true) }
+    view.tipX = place.tipX - frame.minX
   }
 
   /// Scales the content about the arrow's tip, from `from` to `to`, as it
@@ -549,7 +599,8 @@ final class PlusMenuPresenter {
     // The tip, from the layer's anchor at its origin: at the bottom, which
     // is the origin unless the layer above it is flipped.
     let flipped = layer.superlayer?.isGeometryFlipped ?? false
-    let pivot = CGPoint(x: view.tipX, y: flipped ? view.bounds.height : 0)
+    let margin = Metrics.PlusMenu.shadowMargin
+    let pivot = CGPoint(x: view.tipX, y: flipped ? view.bounds.height - margin : margin)
     func transform(_ scale: CGFloat) -> CATransform3D {
       var t = CATransform3DMakeTranslation(pivot.x, pivot.y, 0)
       t = CATransform3DScale(t, scale, scale, 1)

@@ -18685,7 +18685,7 @@
       }
     },
     "New" : {
-      "comment" : "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.",
+      "comment" : "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

@@ -566,10 +566,12 @@ struct SidebarFooterTests {
   // MARK: The plus menu (match-arc-plus-menu D5)
 
   /// VoiceOver reads the plus as a menu button named "New", which it no
-  /// longer gets from a pull-down's menu.
-  @Test func thePlusReadsAsAMenuButton() {
+  /// longer gets from a pull-down's menu; and "No tooltip on the plus
+  /// button", though "New" is its help.
+  @Test func thePlusReadsAsAMenuButtonWithNoTooltip() {
     #expect(footer.plus.accessibilityRole() == .menuButton)
     #expect(footer.plus.accessibilityTitle() == "New")
+    #expect(!footer.plus.showsTooltip)
   }
 
   /// "Opening" and "Closing": the plus turns an eighth of a turn into a ×

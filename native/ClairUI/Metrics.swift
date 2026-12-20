@@ -183,6 +183,8 @@ enum Metrics {
     static let gap: CGFloat = 16
     static let arrowWidth: CGFloat = 10
     static let arrowHeight: CGFloat = 5
+    /// The curve where each of the arrow's sides leaves the body's edge.
+    static let arrowJoin: CGFloat = 2
     /// The arrow's tip, at most this far before the body's trailing edge.
     static let arrowTipInset: CGFloat = 19
     /// The least room between the body and the window's leading edge.
@@ -199,11 +201,25 @@ enum Metrics {
     /// The icon's middle, the title's start and the shortcut's end, from
     /// the popover's edges.
     static let iconCentre: CGFloat = 27.5
-    static let iconSize: CGFloat = 15
+    static let iconSize: CGFloat = 16
+    static let iconWeight = NSFont.Weight.semibold
     static let titleLeading: CGFloat = 50
     static let shortcutTrailing: CGFloat = 20
     static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
     static let shortcutFont = NSFont.systemFont(ofSize: 13)
+    /// The shadow, drawn around the shape in a transparent room this wide
+    /// all round the popover's panel.
+    static let shadowMargin: CGFloat = 24
+    static let shadowBlur: CGFloat = 16
+    static let shadowOffset: CGFloat = -3
+    static let shadowOpacity: CGFloat = 0.14
+    static let darkShadowOpacity: CGFloat = 0.5
+
+    /// The content's size for `items`: the popover and the shadow's room.
+    static func contentSize(_ items: [SpacesLogic.PlusMenuItem]) -> NSSize {
+      NSSize(width: width + 2 * shadowMargin, height: bodyHeight(items) + arrowHeight + 2 * shadowMargin)
+    }
+
     /// The fade in and out, and the scale it grows from at the arrow's tip.
     static let fade: TimeInterval = 0.05
     static let growFrom: CGFloat = 0.96

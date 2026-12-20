@@ -2,6 +2,33 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Tooltips in Arc's wording
+The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", and a pinned extension's action title, or its name when that's empty. The footer's plus button SHALL show no tooltip, as Arc's.
+
+#### Scenario: Tooltip on back
+- **WHEN** the pointer rests on the back button
+- **THEN** a tooltip reads "Go back"
+
+#### Scenario: Tooltip on a tab's close button
+- **WHEN** the pointer rests on a tab's close button
+- **THEN** a tooltip reads "Close tab" with the keys ⌘ and W
+
+#### Scenario: Tooltip on the revealed sidebar's button
+- **WHEN** the toolbar is off, the hidden sidebar is revealed and the pointer rests on its sidebar button
+- **THEN** a tooltip reads "Lock sidebar"
+
+#### Scenario: Tooltip on the toolbar's sidebar button
+- **WHEN** the toolbar is shown, the sidebar is hidden, and the pointer rests on the toolbar's sidebar button
+- **THEN** a tooltip reads "Show sidebar" with the keys ⌘ and S
+
+#### Scenario: Tooltip on a pinned extension
+- **WHEN** a pinned extension has set its action's title to "3 logins for this site" and the pointer rests on its tile
+- **THEN** a tooltip reads "3 logins for this site"
+
+#### Scenario: No tooltip on the plus button
+- **WHEN** the pointer rests on the footer's plus button
+- **THEN** no tooltip shows
+
 ### Requirement: Sidebar footer
 The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu. While the tab list scrolls, a thin line SHALL separate it from the footer.
 
@@ -185,7 +212,7 @@ The plus menu SHALL close on Esc, on a click outside it, on a click on the plus 
 - **THEN** the popover shows without a fade
 
 ### Requirement: The plus button while its menu is open
-While the plus menu is open, the plus button's glyph SHALL be a ×, as in Arc: the plus SHALL turn into it as the popover opens, and back as it closes. The button SHALL show no hover fill and no tooltip meanwhile. With Reduce Motion, the glyph SHALL change without turning. VoiceOver SHALL read the button as a menu button named "New" either way, and the popover's rows as a menu's items.
+While the plus menu is open, the plus button's glyph SHALL be a ×, as in Arc: the plus SHALL turn into it as the popover opens, and back as it closes. The button SHALL show no hover fill meanwhile. With Reduce Motion, the glyph SHALL change without turning. VoiceOver SHALL read the button as a menu button named "New" either way, and the popover's rows as a menu's items.
 
 #### Scenario: Opening
 - **WHEN** the user clicks the plus button
