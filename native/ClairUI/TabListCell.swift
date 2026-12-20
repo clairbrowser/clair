@@ -58,7 +58,21 @@ class TabListCell: NSTableCellView {
   /// pointer, and the active tab's row keeps its own look
   /// (add-sidebar-multi-select D8).
   var isSelected = false {
-    didSet { if isSelected != oldValue { hoverChanged() } }
+    didSet {
+      guard isSelected != oldValue else { return }
+      hoverChanged()
+      updateAccessibilitySelected()
+    }
+  }
+
+  /// Whether the row is the active tab's, which a subclass says.
+  var isActiveRow: Bool { false }
+
+  /// VoiceOver reads the active tab's row as selected, and the rows selected
+  /// with it.
+  func updateAccessibilitySelected() {
+    let selected = isActiveRow || isSelected
+    if box.isAccessibilitySelected() != selected { box.setAccessibilitySelected(selected) }
   }
 
   /// Whether the row's pill is filled as a row under the pointer.

@@ -48,6 +48,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **"New Tab" and a row's buttons** are as today, whatever is held. Control still opens the menu.
 - **The table's empty space** ends the selection on the press, before the window drag that a press there starts.
 - **A rename field** takes its own clicks, as today.
+- **A press with Command or Shift** starts no drag, and its release isn't the row's click.
 - **Command on the active tab's row** does nothing, whatever else is selected. Arc hands the active tab to the one other selected row, and does nothing with more; the author chose the one rule.
 
 ### D3. When the selection ends
@@ -55,6 +56,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **By the user's press or command:** in the handlers of D2, D5 and D6.
 - **By another active tab or Space:** a `ModelEffect` on `activeTabID` and `shownSpaceID` clears it. A deferred press's own activation runs after its clear, so it doesn't matter which comes first.
 - **Not by a menu opening or closing,** and not by the window losing the keyboard.
+- **The same effect trims the stored rows** to the listed ones when the list changes, so a row that left and comes back, as with its folder, isn't selected again.
 
 ### D4. What a drag carries
 
@@ -75,7 +77,9 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 - **What the user sees:** the table lays out once, after the turn: one change from the first state to the last, animated as one.
 - **Checked (task 1.1, 2026-12-20):** a scratch build ran `unpin(_:to:)` and two `move(tab:to:)` in one turn, on a pinned tab "A" and Today tabs "E", "D", "C", "B", each to the end of Today. The engine placed each call on the result of the one before, the list ended as planned ("C", "B", "A", "E", "D"), the table logged one change, 12 ms after the calls, and a 60 fps recording shows the first order in one frame and the last in the next, with none in between.
 - **The model lags the calls.** In that turn `SpacesModel` listed the tabs as they were before the first call, after each of the three. So a plan is worked out whole from the state before its first call, as the pure function has to anyway, and nothing in a turn reads the model to place the next row.
-- **A selection with a folder:** `TabListDropPlace.place` gets the tallest selected folder's height and whether any row is a tab, and answers `.nowhere` outside the pinned section, in a selected folder, and where the depth would pass `ClairMaxFolderDepth`.
+- **Rows already in place** make no call: a row lands before the dragged rows that wait their turn right above the place, so a selection dropped on itself changes nothing.
+- **An incognito or guest window** lists its own tabs among its Space's. The window turns the place into the Space's index first and plans over the Space's list.
+- **A selection with a folder:** `TabListDropPlace.place` gets the tallest selected folder's height and the selected rows, and answers `.nowhere` below the divider, on a selected folder's row and on a folder's row where the depth would pass `ClairMaxFolderDepth`. Between the rows of a selected folder, or of one too deep, the plan is nil, so the list has no target there and shows no line, as for a single folder that can't go.
 - **No split:** `TabListDropPlace.Dragged` gains `.several`, which `splits(_:onto:)` never accepts.
 - **Alternative: batch calls in `ClairHost.h`** (`moveItems:…`). The engine would place the rows in one step, but the contract and the overlay would grow a second copy of each move, for a result the plan already gives. Kept in reserve: task 1.1 runs a three-row plan by hand in the test copy, and if the list shows a state in between, or the engine reorders within a turn, this decision changes to the batch calls before any other task starts.
 
@@ -83,7 +87,8 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 `PinsLogic.selectionMenu(_:)`, pure, takes what the selection holds (how many rows, whether all are Today or all pinned, whether a folder is among them and how tall, whether any page is open, which enables Mute as a single row's menu does, and whether all open ones are muted, whether the window shows pins, whether there's another Space) and returns the items of `specs/`. `SelectionMenus.items` gives each its closure over the rows.
 
-- **Each command runs per row, in the list's order,** through the same `WindowActions` as a single row's, in one turn. New Folder with N Items creates the folder as `newFolder()` does and then runs the plan of D5 into it.
+- **Each command runs on every row, in one turn** (`performOnSelection(_:)`). Copy Links, Duplicate, Mute and Close Tabs call what a single row's command calls, per row, in the list's order. The commands that place rows go through the plan of D5, since the model lags the calls (D5): Pin Tabs to the end of the pinned section, Unpin Tabs to the top of Today, Pin to Favorites to the end of the favorites, and New Folder with N Items into the folder it creates as `newFolder()` does, which the plan is told of.
+- **Move to Space** moves the pinned rows and folders in the list's order, each to the end of the other Space's pinned section, and then the Today tabs last first, each to the top of its list, so both keep their order.
 - **Copy Links** joins the URLs with a newline: `PinsLogic.allPins` already walks a folder.
 - **The text:** Copy Links, Pin Tabs, Unpin Tabs and Close Tabs are new lookups; "New Folder with %lld Items" is one lookup with English's plural forms in the catalog.
 - **Which menu:** `TabListTable.menu(for:)` asks whether the row under the event is selected with others.
@@ -97,7 +102,18 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 ### D8. The rows' look
 
-`TabListCell` gets `isSelected`, read with the rest of the row's state in its layout pass, and draws the hover's fill for it. The active tab's row ignores it. The cells of folders, splits and named splits do the same.
+`TabListCell` gets `isSelected`, which the list's update sets with the row's content, and draws the hover's fill for it. The active tab's row ignores it. The cells of folders, splits and named splits do the same. VoiceOver reads a selected row as selected, as it reads the active tab's.
+
+- **The fill chosen (task 2.4): the hover's,** as the spec says. Measured on 2026-12-20, with a row under the pointer beside two selected rows:
+
+  | | Plain | Under the pointer | Selected | Active |
+  |---|---|---|---|---|
+  | Arc, Light Mode | 228 223 238 | 215 211 228 | 203 200 214 | 245 245 246 |
+  | Arc, Dark Mode | 19 14 32 | 17 13 32 | 16 13 30 | 219 218 221 |
+  | Clair, Light Mode | 233 233 233 | 221 221 221 | 221 221 221 | 250 250 250 |
+  | Clair, Dark Mode | 13 14 20 | 35 36 40 | 35 36 40 | 71 71 75 |
+
+- **Arc's selected fill isn't its hover's.** In Light Mode it's about twice as dark: 11% against the hover's 6%, which is Clair's hover too. In Arc's Dark Mode, in the probe Space's theme, both barely show. With the hover's fill, Clair's selected rows are clear beside the active tab's in both modes, but an unselected row under the pointer looks like a selected one. A fill of its own, as Arc's, would tell them apart; it needs the spec's "fill of a row under the pointer" changed, which is the author's to decide.
 
 ## Risks / Trade-offs
 
@@ -109,5 +125,5 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 ## Open Questions
 
-- Whether a selected row's fill should be the hover's exactly or a shade of its own, once seen beside the active tab's row in Dark Mode (task 2.4).
-- The dragged pill's badge: its size and offset, tuned by eye (task 3.4).
+- Whether a selected row's fill should be the hover's exactly or a shade of its own, as Arc's is (D8). Built as the hover's, as specified; for the author.
+- The dragged pill's badge (task 3.4) is an 18 pt disc centred 1 pt in from the pill's top-leading corner, and the second pill shows 6 pt past the first's trailing end and 3 pt below it, beside `arc-reference/drag-between-today-tabs.jpg`.

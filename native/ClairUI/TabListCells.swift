@@ -519,6 +519,7 @@ final class TabCell: TabListTitleCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// What the row's tooltip was last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
@@ -587,7 +588,7 @@ final class TabCell: TabListTitleCell {
       updateTrailing()
     }
     button.onClick = { [weak actions] in actions?.close(tab: tabID) }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.activate(tab: tabID) }
     hoverChanged()
   }
@@ -797,6 +798,7 @@ final class PinCell: TabListTitleCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// What the row's tooltips were last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
@@ -914,7 +916,7 @@ final class PinCell: TabListTitleCell {
         actions?.removePin(pinID)
       }
     }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.openPin(pinID) }
     isShowingAnotherRow = !isSameRow
     hoverChanged()
