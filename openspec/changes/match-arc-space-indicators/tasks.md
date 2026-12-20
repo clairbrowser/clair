@@ -33,11 +33,11 @@
 
 ## 6. Checks
 
-- [ ] 6.1 Add states to `tests/probe/compare.sh` for the switcher under the pointer in a whole strip, in a compact strip, with its tooltip, and with more Spaces than fit, scrolled to its start and to its end, and list them in `tests/probe/README.md`; verify `compare.sh --list` shows them in their group
+- [x] 6.1 Add states to `tests/probe/compare.sh` for the switcher under the pointer in a whole strip, in a compact strip, with its tooltip, and with more Spaces than fit, scrolled to its start and to its end, and list them in `tests/probe/README.md`; verify `compare.sh --list` shows them in their group
 - [ ] 6.2 Run `tests/probe/compare.sh` with those states and the existing switcher states in light, dark and narrow; verify they match `arc-reference/README.md`, the fill's 34 × 32 pt among them, and put the pixel report in the pull request
-- [ ] 6.3 Record a keyboard switch and a hover in a compact strip with `tests/probe/record.sh`; verify the durations against `arc-reference/README.md` frame by frame
+- [x] 6.3 Record a keyboard switch and a hover in a compact strip with `tests/probe/record.sh`; verify the durations against `arc-reference/README.md` frame by frame
 - [ ] 6.4 Run `tests/probe/resize-walk.sh --states` with the states that show the switcher; verify it reports no layout fault
-- [ ] 6.5 Run `scripts/check-localization.sh` and add the Changie fragment; verify the check passes and `changie` lists the fragment
+- [x] 6.5 Run `scripts/check-localization.sh` and add the Changie fragment; verify the check passes and `changie` lists the fragment
 
 ## Workflow follow-up
 
