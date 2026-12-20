@@ -20,9 +20,12 @@ struct SidebarFooterTests {
   private let window: NSWindow
   private let footer: SidebarFooterView
   private let width: NSLayoutConstraint
+  /// The suite's own, so the items it hovers show no tooltip in the app's,
+  /// which other suites read.
+  private let tooltips = TooltipCenter()
 
   init() {
-    footer = SidebarFooterView(model: w.model, actions: w.controller)
+    footer = SidebarFooterView(model: w.model, actions: w.controller, tooltips: tooltips)
     window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 600, height: 100), styleMask: .borderless, backing: .buffered,
       defer: true)
@@ -93,8 +96,9 @@ struct SidebarFooterTests {
     // In the middle, between the buttons, at its items' full width.
     #expect(try downloads.maxX < strip.minX && strip.maxX < plus.minX)
     #expect(try nearly(strip.midX, (downloads.maxX + plus.minX) / 2, in: footer))
-    // Two 36 pt items, overlapping by 2 pt.
-    #expect(strip.width == 2 * SpaceSwitcherView.itemWidth + SpaceSwitcherView.spacing)
+    // Two 34 pt items, which touch, 32 pt high.
+    #expect(strip.width == 2 * SpaceSwitcherView.itemWidth)
+    #expect(strip.height == SpaceSwitcherView.itemHeight)
     #expect(nearly(strip.midY, footer.bounds.midY, in: footer))
     let first = try #require(view("clair.space.1"))
     let second = try #require(view("clair.space.2"))
@@ -105,9 +109,9 @@ struct SidebarFooterTests {
     #expect(second.accessibilityLabel() == "Work")
   }
 
-  /// The items alike and evenly spaced, each overlapping the next by the
-  /// strip's spacing, within one backing pixel, and none outside the strip
-  /// or the footer. The current Space's item, at `current`, may be wider.
+  /// The items alike and evenly spaced, each touching the next, within one
+  /// backing pixel, and none outside the strip or the footer. The wide item,
+  /// at `current`, may be wider.
   private func expectEvenlySpaced(
     _ items: [NSRect], in strip: NSRect, current: Int? = nil, sourceLocation: SourceLocation = #_sourceLocation
   ) throws {
@@ -123,8 +127,7 @@ struct SidebarFooterTests {
       #expect(item.maxX <= footer.bounds.maxX, sourceLocation: sourceLocation)
     }
     for (item, next) in zip(items, items.dropFirst()) {
-      #expect(
-        nearly(next.minX - item.maxX, SpaceSwitcherView.spacing, in: footer), "\(items)", sourceLocation: sourceLocation)
+      #expect(nearly(next.minX - item.maxX, 0, in: footer), "\(items)", sourceLocation: sourceLocation)
     }
   }
 
@@ -135,8 +138,8 @@ struct SidebarFooterTests {
 
   /// Nine Spaces fit between the buttons in the narrowest sidebar, their
   /// items narrowed alike, none narrower than its least, and the current
-  /// Space's, the first, at a compact strip's width. In the narrowest the
-  /// plus moves a few points towards the edge to make room.
+  /// Space's, the first, at a compact strip's wide item's width. The buttons
+  /// keep their places.
   @Test(arguments: [164] as [CGFloat])
   func nineSpacesFitBetweenTheButtons(width: CGFloat) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
@@ -146,10 +149,12 @@ struct SidebarFooterTests {
     #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherTrailingGap)
     let items = try items(9)
     try expectEvenlySpaced(items, in: strip, current: 0)
-    // The plus stays inside the sidebar.
-    #expect(try plus.maxX <= footer.bounds.maxX)
-    #expect(items[0].width == SpaceSwitcherView.compactItemWidth)
+    #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
+    #expect(nearly(items[0].width, SpaceSwitcherView.wideItemWidth, in: footer))
     #expect(items[1].width >= SpaceSwitcherView.minimumItemWidth)
+    // They all show: the strip doesn't scroll.
+    let switcher = try #require(view("clair.spaceSwitcher") as? SpaceSwitcherView)
+    #expect(nearly(switcher.documentView.frame.width, switcher.clipView.bounds.width, in: footer))
     #expect(items[1].width < SpaceSwitcherView.compactItemWidth)
     #expect(zip(items, items.dropFirst()).allSatisfy { $0.minX < $1.minX })
   }
@@ -161,10 +166,11 @@ struct SidebarFooterTests {
     return find(in: footer).filter { $0.item != nil }.sorted { $0.frame.minX < $1.frame.minX }
   }
 
-  /// As in Arc, nine Spaces' items turn compact once they narrow to 24 pt,
-  /// at a 281 pt sidebar, and not in a wider one: the others then show a
-  /// small dot, and the current one keeps its 24 pt.
-  @Test(arguments: [(281, true), (284, false)] as [(CGFloat, Bool)])
+  /// Nine Spaces' items are whole at exactly 22 pt, in a 279 pt
+  /// sidebar, and compact one point narrower: the others then show a small
+  /// dot, and the current one keeps 22.5 pt (sidebar spec, "Items of exactly
+  /// 22 points").
+  @Test(arguments: [(278, true), (279, false)] as [(CGFloat, Bool)])
   func nineSpacesTurnCompactInANarrowSidebar(width: CGFloat, compact: Bool) throws {
     w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
     setWidth(width)
@@ -172,18 +178,21 @@ struct SidebarFooterTests {
     #expect(views.count == 9)
     #expect(!views[0].isCompact)
     #expect(views.dropFirst().allSatisfy { $0.isCompact == compact })
-    #expect(views[0].frame.width >= SpaceSwitcherView.compactItemWidth)
-    if !compact { #expect(views.allSatisfy { nearly($0.frame.width, views[0].frame.width, in: footer) }) }
+    if compact {
+      #expect(nearly(views[0].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
+    } else {
+      #expect(views.allSatisfy { nearly($0.frame.width, SpaceSwitcherView.compactItemWidth, in: footer) })
+    }
   }
 
   /// The strip is compact from its room, not from its items' rounded
-  /// frames: nine Spaces in a 281 pt sidebar's 200 pt are 24 pt each, and
-  /// in a 284 pt sidebar's 203 pt 24.3 pt, which a 1x display rounds to 24.
+  /// frames: nine Spaces in a 279 pt sidebar's 198 pt are 22 pt each, which
+  /// is whole, and in 197 pt 21.9 pt, which a 1x display rounds to 22.
   @Test func compactnessComesFromTheRoom() {
-    #expect(SpaceSwitcherView.isCompact(stripWidth: 200, items: 9))
-    #expect(!SpaceSwitcherView.isCompact(stripWidth: 203, items: 9))
-    #expect(SpaceSwitcherView.isCompact(stripWidth: 112, items: 5))
-    #expect(!SpaceSwitcherView.isCompact(stripWidth: 114, items: 5))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 198, items: 9))
+    #expect(SpaceSwitcherView.isCompact(stripWidth: 197, items: 9))
+    #expect(!SpaceSwitcherView.isCompact(stripWidth: 110, items: 5))
+    #expect(SpaceSwitcherView.isCompact(stripWidth: 109, items: 5))
     #expect(!SpaceSwitcherView.isCompact(stripWidth: 0, items: 0))
   }
 
@@ -194,8 +203,8 @@ struct SidebarFooterTests {
     #expect(itemViews.allSatisfy { !$0.isCompact })
   }
 
-  /// Showing another Space in a compact strip: its item widens to 24 pt and
-  /// shows itself whole, and the one it leaves narrows to a dot, after a
+  /// Showing another Space in a compact strip: its item widens to 22.5 pt
+  /// and shows itself whole, and the one it leaves narrows to a dot, after a
   /// layout pass, with nothing telling the switcher.
   @Test func anotherSpaceShownInACompactStripTakesTheWideItem() throws {
     let ids = w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
@@ -205,25 +214,113 @@ struct SidebarFooterTests {
     let views = itemViews
     #expect(views[4].item?.isCurrent == true)
     #expect(!views[4].isCompact)
-    #expect(views[4].frame.width == SpaceSwitcherView.compactItemWidth)
+    #expect(nearly(views[4].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
     #expect(views[0].isCompact)
     #expect(views[0].frame.width < SpaceSwitcherView.compactItemWidth)
   }
 
-  /// More than fit at their narrowest: the plus button goes out past the
-  /// sidebar's edge, rather than an item narrowing further.
-  @Test func moreThanFitPushThePlusOut() throws {
-    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9", "10", "11")
+  // MARK: More Spaces than fit (match-arc-space-indicators D6)
+
+  private var switcherView: SpaceSwitcherView {
+    get throws { try #require(view("clair.spaceSwitcher") as? SpaceSwitcherView) }
+  }
+
+  /// Fourteen Spaces in the narrowest sidebar, the first shown.
+  private func addFourteenSpaces() -> [SpaceID] {
+    let ids = w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
     setWidth(SidebarState.widthRange.lowerBound)
+    return ids
+  }
+
+  /// Whether `view` shows whole in the switcher's room.
+  private func isInView(_ view: NSView) throws -> Bool {
+    let switcher = try switcherView
+    let frame = view.convert(view.bounds, to: switcher)
+    return frame.minX >= -0.01 && frame.maxX <= switcher.bounds.maxX + 0.01
+  }
+
+  /// More than fit at their narrowest: the strip keeps its room between the
+  /// buttons, which stay where they are with two Spaces, and its document is
+  /// wider than what shows, with the last items out of sight (sidebar spec,
+  /// "More Spaces than fit").
+  @Test func moreThanFitScrollInTheSwitchersRoom() throws {
+    w.host.addSpaces("2")
+    setWidth(SidebarState.widthRange.lowerBound)
+    let (downloadsBefore, plusBefore) = (try downloads, try plus)
+    w.host.addSpaces("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
+    settle()
+    #expect(try plus == plusBefore)
+    #expect(try downloads == downloadsBefore)
     let strip = try switcher
-    #expect(try items(11).dropFirst().allSatisfy { nearly($0.width, SpaceSwitcherView.minimumItemWidth, in: footer) })
     #expect(try strip.minX - downloads.maxX == Metrics.Footer.switcherLeadingGap)
     #expect(try plus.minX - strip.maxX == Metrics.Footer.switcherTrailingGap)
-    #expect(try plus.maxX > footer.bounds.maxX - Metrics.Footer.inset)
+    let switcher = try switcherView
+    #expect(switcher.documentView.frame.width > switcher.clipView.bounds.width + 1)
+    let views = itemViews
+    #expect(views.count == 14)
+    #expect(views.dropFirst().allSatisfy { nearly($0.frame.width, SpaceSwitcherView.minimumItemWidth, in: footer) })
+    #expect(try isInView(views[0]))
+    #expect(try !isInView(views[13]))
     #expect(footer.frame.width == SidebarState.widthRange.lowerBound)
   }
 
-  /// The New Space form's dot after the items keeps its 36 pt, also where
+  /// A sideways scroll over an item moves the strip under the pointer, up to
+  /// its end, where the last Space's item shows, and a layout pass leaves it
+  /// there (sidebar spec, "Scrolling the strip").
+  @Test func aSidewaysScrollMovesTheStrip() throws {
+    _ = addFourteenSpaces()
+    let views = itemViews
+    let wheel = try #require(
+      CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: -400, wheel3: 0))
+    views[1].scrollWheel(with: try #require(NSEvent(cgEvent: wheel)))
+    settle()
+    let switcher = try switcherView
+    #expect(switcher.clipView.bounds.minX > 0)
+    #expect(nearly(switcher.clipView.bounds.maxX, switcher.documentView.frame.width, in: footer))
+    #expect(try isInView(views[13]))
+    #expect(try !isInView(views[0]))
+    // A resize keeps the current Space's item in view.
+    setWidth(SidebarState.widthRange.lowerBound + 1)
+    #expect(try isInView(views[0]))
+  }
+
+  /// Showing a Space whose item is out of sight scrolls the strip until the
+  /// item shows whole, as the wide one, after a layout pass; the New Space
+  /// form's dot, after the last item, shows as the form opens.
+  @Test func theCurrentSpacesItemScrollsIntoView() throws {
+    let ids = addFourteenSpaces()
+    w.controller.showSpace(ids[12])
+    settle()
+    let views = itemViews
+    #expect(views[13].item?.isCurrent == true)
+    #expect(nearly(views[13].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
+    #expect(try isInView(views[13]))
+    #expect(try !isInView(views[0]))
+    // Back to the first: no further than shows it.
+    w.controller.showSpace(FakeHost.homeID)
+    settle()
+    #expect(try isInView(itemViews[0]))
+    #expect(try switcherView.clipView.bounds.minX == 0)
+    w.model.newSpaceForm = NewSpaceFormState()
+    settle()
+    #expect(try isInView(try #require(view("clair.space.new"))))
+  }
+
+  /// Regression: with the pointer resting on an item, which stays the wide
+  /// one, showing a Space out of sight from the keyboard left its item out
+  /// of sight where nothing animates, as with Reduce Motion.
+  @Test func theCurrentSpacesItemScrollsIntoViewUnderAHover() throws {
+    let ids = addFourteenSpaces()
+    let views = itemViews
+    hover(views[0])
+    w.controller.showSpace(ids[12])
+    settle()
+    #expect(views[0].isWide)
+    #expect(try isInView(views[13]))
+    hover(views[0], false)
+  }
+
+  /// The New Space form's dot after the items keeps its 34 pt, also where
   /// the items narrow.
   @Test(arguments: [164] as [CGFloat])
   func theNewSpaceDotKeepsItsWidth(width: CGFloat) throws {
@@ -263,8 +360,9 @@ struct SidebarFooterTests {
     #expect(elements(footer) == ["clair.downloads", "clair.spaceSwitcher", "clair.space.1", "clair.space.2", "clair.footerNew"])
   }
 
-  /// With one Space, three and nine, at both sidebar limits.
-  @Test(arguments: [1, 9])
+  /// With one Space, nine, and fourteen, which scroll in the narrowest, at
+  /// both sidebar limits.
+  @Test(arguments: [1, 9, 14])
   func theLayoutIsSoundAtEachSidebarWidth(spaces: Int) {
     if spaces > 1 { _ = w.host.addSpaces(Array((2...spaces).map(String.init))) }
     settle()
@@ -274,6 +372,195 @@ struct SidebarFooterTests {
       NSSize(width: $0, height: Metrics.Footer.height)
     }
     expectSoundLayout(of: footer, sizes: sizes)
+  }
+
+  // MARK: Under the pointer (match-arc-space-indicators D3a, D4, D5)
+
+  /// Puts the test's pointer on `view`, or takes it off, and lets the
+  /// switcher settle.
+  private func hover(_ view: SpaceSwitcherItemView, _ isOver: Bool = true) {
+    view.hover.pointerIsOverForTests = { isOver }
+    view.hover.update()
+    settle()
+  }
+
+  /// Nine Spaces in the default sidebar, a compact strip, the second with an
+  /// icon and the first shown.
+  private func addNineSpaces() {
+    _ = w.host.createSpace(named: "2", icon: "💼")
+    w.host.addSpaces("3", "4", "5", "6", "7", "8", "9")
+    setWidth(SidebarState.defaultWidth)
+  }
+
+  /// The fill under the pointer is the item's size, 34 × 32 pt and 27 × 32
+  /// where six Spaces' items have narrowed, so it covers no neighbour.
+  @Test(arguments: [(400, 34), (243, 27)] as [(CGFloat, CGFloat)])
+  func theFillIsTheItemsSize(width: CGFloat, item: CGFloat) throws {
+    w.host.addSpaces("2", "3", "4", "5", "6")
+    setWidth(width)
+    let view = itemViews[2]
+    #expect(view.fill.opacity == 0)
+    hover(view)
+    #expect(view.fill.opacity == 1)
+    #expect(view.fill.frame == view.bounds)
+    #expect(view.bounds.size == NSSize(width: item, height: 32))
+    #expect(view.fill.cornerRadius == Metrics.IconButton.cornerRadius)
+    hover(view, false)
+    #expect(view.fill.opacity == 0)
+  }
+
+  /// A whole strip's looks: the current Space's dark dot, another's grey
+  /// icon or light dot, and under the pointer its icon in full colour or
+  /// its dot darker, with nothing moving.
+  @Test func aWholeStripsItemsLook() throws {
+    _ = w.host.createSpace(named: "2", icon: "💼")
+    w.host.addSpaces("3")
+    settle()
+    let views = itemViews
+    let frames = views.map(\.frame)
+    typealias Item = SpaceSwitcherItemView
+    #expect(views[0].look.dotInk == Item.currentDotOpacity)
+    #expect(views[0].dot.opacity == 1)
+    #expect(views[0].dot.bounds.width == SpaceSwitcherView.dotSize)
+    #expect(views[1].greyIcon.opacity == Float(Item.otherOpacity))
+    #expect(views[1].colourIcon.opacity == 0)
+    #expect(views[1].dot.opacity == 0)
+    #expect(views[1].greyIcon.contents != nil && views[1].colourIcon.contents != nil)
+    #expect(views[2].look.dotInk == Item.otherDotOpacity)
+    hover(views[1])
+    #expect(views[1].colourIcon.opacity == 1)
+    #expect(views[1].greyIcon.opacity == 0)
+    #expect(views[1].fill.opacity == 1)
+    hover(views[1], false)
+    hover(views[2])
+    #expect(views[2].look.dotInk == Item.hoveredDotOpacity)
+    #expect(views[2].dot.bounds.width == SpaceSwitcherView.dotSize)
+    #expect(views[2].fill.opacity == 1)
+    // The current Space's, under the pointer, changes only by its fill.
+    hover(views[2], false)
+    hover(views[0])
+    #expect(views[0].look.dotInk == Item.currentDotOpacity)
+    #expect(itemViews.map(\.frame) == frames)
+    hover(views[0], false)
+  }
+
+  /// A compact strip's looks at rest: the current Space's item is the wide
+  /// one, with its large dark dot, and the others are small light dots,
+  /// their icons too.
+  @Test func aCompactStripsItemsLook() throws {
+    addNineSpaces()
+    let views = itemViews
+    typealias Item = SpaceSwitcherItemView
+    #expect(views[0].isWide)
+    #expect(views[0].dot.bounds.width == SpaceSwitcherView.dotSize)
+    #expect(views[0].look.dotInk == Item.currentDotOpacity)
+    for view in views.dropFirst() {
+      #expect(view.dot.bounds.width == SpaceSwitcherView.compactDotSize)
+      #expect(view.dot.opacity == 1)
+      #expect(view.look.dotInk == Item.otherDotOpacity)
+      #expect(view.greyIcon.opacity == 0 && view.colourIcon.opacity == 0)
+    }
+  }
+
+  /// In a compact strip the item under the pointer is the wide one, with its
+  /// icon in full colour and no fill, and the current Space's a small dot;
+  /// the strip keeps its width, and leaving puts it back (sidebar spec,
+  /// "Switcher item under the pointer").
+  @Test func theHoveredItemIsTheWideOneInACompactStrip() throws {
+    addNineSpaces()
+    let views = itemViews
+    let strip = try switcher
+    let resting = views.map(\.frame)
+    hover(views[1])
+    #expect(views[1].isWide && !views[0].isWide)
+    #expect(nearly(views[1].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
+    #expect(nearly(views[0].frame.width, views[2].frame.width, in: footer))
+    #expect(views[1].colourIcon.opacity == 1)
+    #expect(views[1].dot.opacity == 0)
+    #expect(views[1].fill.opacity == 0)
+    #expect(views[0].dot.bounds.width == SpaceSwitcherView.compactDotSize)
+    #expect(views[0].look.dotInk == SpaceSwitcherItemView.otherDotOpacity)
+    #expect(try switcher == strip)
+    try expectEvenlySpaced(views.map { $0.convert($0.bounds, to: footer) }, in: strip, current: 1)
+    // A Space without an icon shows the large dark dot.
+    hover(views[1], false)
+    hover(views[3])
+    #expect(views[3].isWide)
+    #expect(views[3].dot.bounds.width == SpaceSwitcherView.dotSize)
+    #expect(views[3].look.dotInk == SpaceSwitcherItemView.currentDotOpacity)
+    hover(views[3], false)
+    #expect(views[0].isWide)
+    #expect(views.map(\.frame) == resting)
+    // Over the current Space's item, the strip is as at rest.
+    hover(views[0])
+    #expect(views.map(\.frame) == resting)
+    #expect(views[0].fill.opacity == 0)
+    hover(views[0], false)
+  }
+
+  /// A hover in a compact strip animates the items' layers and their slide,
+  /// in a window that shows; with Reduce Motion on, nothing does, and the
+  /// items are in their places at once.
+  @Test(arguments: [false, true])
+  func aHoverAnimatesUnlessReduceMotionIsOn(reducesMotion: Bool) throws {
+    addNineSpaces()
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    try switcherView.reducesMotion = { reducesMotion }
+    // So slow that it's still under way when the test looks.
+    let motion = SpaceSwitcherView.motion
+    SpaceSwitcherView.motion = 5
+    defer { SpaceSwitcherView.motion = motion }
+    let views = itemViews
+    hover(views[3])
+    let layers = [views[3].dot, views[0].dot, views[3].layer, views[0].layer]
+    let moving = layers.contains { !($0?.animationKeys() ?? []).isEmpty }
+    #expect(moving == !reducesMotion)
+    // Where they go either way.
+    #expect(nearly(views[3].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
+    #expect(views[3].dot.bounds.width == SpaceSwitcherView.dotSize)
+    hover(views[3], false)
+  }
+
+  // MARK: The tooltip (match-arc-space-indicators D1, D2)
+
+  /// Each item's tooltip is above the item's own frame on the screen, in
+  /// the switcher's group, also once the item has widened under the pointer
+  /// in a compact strip.
+  @Test func eachItemsTooltipIsAboveTheItem() throws {
+    addNineSpaces()
+    let views = itemViews
+    func onScreen(_ view: NSView) -> NSRect { window.convertToScreen(view.convert(view.bounds, to: nil)) }
+    for view in views {
+      let tooltip = try #require(view.tooltip)
+      #expect(tooltip.placement == .above(onScreen(view)))
+      #expect(tooltip.group == SpaceSwitcherView.tooltipGroup)
+    }
+    #expect(views[1].tooltip?.text == "2")
+    #expect(views[1].tooltip?.shortcut == ["⌃", "2"])
+    #expect(views[1].tooltip?.chip == nil)
+    let narrow = onScreen(views[3])
+    hover(views[3])
+    #expect(onScreen(views[3]).width > narrow.width)
+    #expect(views[3].tooltip?.placement == .above(onScreen(views[3])))
+    #expect(tooltips.owner == views[3].tooltip)
+    hover(views[3], false)
+    #expect(tooltips.owner == nil)
+  }
+
+  /// A second profile gives the items' tooltips their profile's chip, and
+  /// renaming it changes them, after a layout pass, with nothing telling the
+  /// footer.
+  @Test func theTooltipsChipFollowsTheProfiles() throws {
+    w.host.addSpaces("2")
+    settle()
+    #expect(itemViews[0].tooltip?.chip == nil)
+    _ = w.host.addProfile("Office")
+    settle()
+    #expect(itemViews[0].tooltip?.chip == "Default")
+    w.host.renameProfile(FakeHost.defaultProfileID, to: "Personal")
+    settle()
+    #expect(itemViews[0].tooltip?.chip == "Personal")
   }
 
   // MARK: Following the model
@@ -447,6 +734,34 @@ struct SpaceSwitcherPressTests {
   @Test func aDropMovesTheSpace() throws {
     try dragTravelToTheFront(escape: false)
     #expect(names == ["Travel", "Home", "Work"])
+  }
+
+  /// In a compact strip the wide item stays where it is during a press and
+  /// its drag, though the pointer is on the pressed item, and the drop moves
+  /// the Space (match-arc-space-indicators D4).
+  @Test func aDropMovesTheSpaceInACompactStrip() throws {
+    host.addSpaces(["4", "5", "6", "7", "8", "9"])
+    settle()
+    let views = items
+    let last = try #require(views.last)
+    #expect(views[0].isWide && last.isCompact)
+    last.mouseDown(with: try mouse(.leftMouseDown, last))
+    last.hover.pointerIsOverForTests = { true }
+    last.hover.update()
+    settle()
+    #expect(views[0].isWide && !last.isWide, "The wide item changed during a press")
+    let distance = views[0].frame.midX - last.frame.midX
+    last.mouseDragged(with: try mouse(.leftMouseDragged, last, dx: distance))
+    settle()
+    #expect(views[0].isWide && !last.isWide, "The wide item changed during a drag")
+    last.mouseUp(with: try mouse(.leftMouseUp, last, dx: distance))
+    settle()
+    #expect(names.first == "9")
+    // Released, the item under the pointer is the wide one.
+    #expect(last.isWide)
+    // Off it, for the app's tooltip, which other suites read.
+    last.hover.pointerIsOverForTests = { false }
+    last.hover.update()
   }
 
   @Test func escCancelsTheDrag() throws {

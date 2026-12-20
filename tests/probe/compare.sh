@@ -39,8 +39,10 @@ out="$work/compare"
 # there were none of the states with nested folders; before 4, none of a
 # pinned split's recording states or a pinned tab's away from its pinned URL
 # (match-arc-pinned-split-hover); before 5, none of a closed folder's popover
-# (add-folder-hover-list).
-capture_format=5
+# (add-folder-hover-list); before 6, none of the Space switcher under the
+# pointer in a compact strip, with its tooltip or scrolling
+# (match-arc-space-indicators).
+capture_format=6
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -229,6 +231,11 @@ spaces-3          LDN relaunched --spaces,3 rest
 spaces-3-hover    LD  relaunched --spaces,3 hover clair.space.3
 spaces-9          LDN relaunched --spaces,9 rest
 spaces-9-new      LD  relaunched --spaces,9 new_space rest
+spaces-9-hover    LDN relaunched --spaces,9 hover clair.space.4
+spaces-9-hover-icon LD relaunched --spaces,9 hover clair.space.2
+panel-tooltip-space LD relaunched --spaces,9 space_tooltip clair.space.2
+spaces-20         LDN relaunched --spaces,20 rest
+spaces-20-end     LDN relaunched --spaces,20 scrolled_across clair.space.2 -400
 downloading       LDN relaunched --download,running rest
 downloading-hover LD  relaunched --download,running hover clair.downloads
 downloading-press LD  relaunched --download,running press clair.downloads
@@ -772,6 +779,28 @@ link_status() {
   shoot
   away
   sleep 1
+}
+# A Space switcher item's tooltip, above the item, which the base may not
+# have (match-arc-space-indicators).
+space_tooltip() {
+  find_spot "$@"
+  probe "hover $x $y" "sleep 1.2" >/dev/null
+  absent_ok=1 shoot
+  away
+}
+# Scrolls sideways by `$2` points over the element with the identifier `$1`,
+# as the Space switcher with more Spaces than fit, captures it at rest there,
+# and scrolls back. With real wheel events (tools/mouse.swift): the probe's
+# scroll doesn't reach the switcher.
+scrolled_across() {
+  find_spot "$1"
+  "$bin/mouse" scroll "$((wx + x))" "$((wy + y))" "$2" 0
+  sleep 1
+  away
+  shoot
+  "$bin/mouse" scroll "$((wx + x))" "$((wy + y))" "$((-$2))" 0
+  sleep 1
+  away
 }
 # A tooltip that waits 2 s, as a row's title's.
 hover_long() {

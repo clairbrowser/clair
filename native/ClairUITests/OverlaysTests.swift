@@ -199,12 +199,69 @@ struct OverlaySizeTests {
   /// (adopt-idiomatic-appkit-window D12).
   @Test(arguments: [
     Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
-    Tooltip(text: "Counter\nDouble-click to rename"),
+    Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"),
   ])
   func tooltipLayoutIsSound(_ tooltip: Tooltip) {
     let content = TooltipContentView()
     let size = content.show(tooltip)
     expectSoundLayout(of: content, sizes: [size])
+  }
+
+  /// The chip, as a Space's profile, sits between the text and the keys,
+  /// 6 pt from each, 22 pt high; a tooltip without one shows none
+  /// (match-arc-space-indicators D2).
+  @Test func tooltipChipSitsBetweenTheTextAndTheKeys() throws {
+    let content = TooltipContentView()
+    let plain = content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"]))
+    #expect(content.chip.isHidden)
+    let chipped = content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"))
+    #expect(!content.chip.isHidden)
+    #expect(content.chip.text == "Office")
+    func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: content) }
+    let chip = frame(content.chip)
+    let name = TextSize.of("Office", font: TooltipContentView.Metrics.font)
+    #expect(chip.height == TooltipChipView.height)
+    #expect(abs(chip.width - (name.width + 2 * TooltipChipView.padding)) <= 1)
+    // From the text's end: a label's frame is wider than its alignment rect.
+    let title = content.title
+    let text = try #require(title.superview).convert(title.alignmentRect(forFrame: title.frame), to: content)
+    #expect(abs(chip.minX - text.maxX - 6) <= 1, "\(chip) after \(text)")
+    #expect(abs(frame(try #require(content.keys.first)).minX - chip.maxX - 6) <= 1)
+    #expect(abs(chipped.width - plain.width - chip.width - 6) <= 1)
+    #expect(chipped.height == plain.height)
+    // None again.
+    #expect(content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"])) == plain)
+    #expect(content.chip.isHidden)
+  }
+
+  /// A tooltip placed above a rectangle has its capsule centred over it,
+  /// 3 pt above its top, and moves sideways only as far as keeps it on the
+  /// screen; the pointer's placement is below and after the pointer
+  /// (match-arc-space-indicators D1).
+  @Test func tooltipSitsAboveARectangleOrByThePointer() {
+    let margin = TooltipContentView.margin
+    let size = CGSize(width: 120 + 2 * margin, height: 28 + 2 * margin)
+    let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
+    let pointer = NSPoint(x: 500, y: 400)
+    func capsule(_ placement: Tooltip.Placement) -> NSRect {
+      TooltipWindow.kept(TooltipWindow.frame(size: size, placement: placement, pointer: pointer), in: screen)
+        .insetBy(dx: margin, dy: margin)
+    }
+    let item = NSRect(x: 300, y: 10, width: 34, height: 32)
+    let above = capsule(.above(item))
+    #expect(above.midX == item.midX)
+    #expect(above.minY == item.maxY + Tooltip.gapAbove)
+    #expect(above.size == CGSize(width: 120, height: 28))
+    // At the screen's edge it's whole, and no longer centred; as high.
+    let edge = capsule(.above(NSRect(x: 4, y: 10, width: 34, height: 32)))
+    #expect(edge.minX == margin)
+    #expect(edge.minY == above.minY)
+    let trailing = capsule(.above(NSRect(x: 980, y: 10, width: 20, height: 32)))
+    #expect(trailing.maxX == screen.maxX - margin)
+    // The pointer's: the capsule's top-leading corner 10 pt after and below.
+    let byPointer = capsule(.pointer)
+    #expect(byPointer.minX == pointer.x + 10)
+    #expect(byPointer.maxY == pointer.y - 10)
   }
 
   @Test func tooltipContentIsHiddenFromVoiceOver() {
