@@ -329,7 +329,8 @@ struct TabList {
       return .folder(
         FolderCell.Content(
           folder: folder, canNest: place.depth + 1 < ClairMaxFolderDepth, moveTargets: moveTargets,
-          rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions))
+          rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions,
+          model: model))
     case .boundary(let showsDivider):
       return .boundary(
         BoundaryCell.Content(

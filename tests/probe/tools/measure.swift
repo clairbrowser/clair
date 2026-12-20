@@ -6,6 +6,8 @@
 // Pixel measurements of screenshots and recorded frames, in pixels from the
 // top-left corner. A <test> picks pixels:
 //   white    every channel at least 250
+//   light    every channel at least 200 (a light surface over pages/colour.html,
+//            whose blue has red 122 and whose links have blue 100)
 //   blue     blue at least 20 above red (a coloured page, washed or not)
 //   accent   blue at least 90 above red (an accent-coloured glyph)
 //   dark     luminance below 100
@@ -17,9 +19,10 @@
 //   runs  <png> row|col <n> <test> [min]   runs of matching pixels along a row
 //                                          or column, at least `min` long
 //   track <dir> <test> [x y w h] [min]     per frame: the bounding box of the
-//                                          rows whose longest run is at least
-//                                          `min` (default 1) long; prints
-//                                          only changes
+//                                          longest runs of the rows whose
+//                                          longest run is at least `min`
+//                                          (default 1) long; prints only
+//                                          changes
 //   lum   <dir> <x> <y> <w> <h>            per frame: the darkest luminance in
 //                                          the rectangle; prints only changes
 //   match <dir> <a.png> <b.png> <x> <y> <w> <h>
@@ -91,10 +94,11 @@ typealias Test = (Int, Int, Int, Int) -> Bool
 func test(_ name: String) -> Test {
   switch name {
   case "white": return { r, g, b, _ in r >= 250 && g >= 250 && b >= 250 }
+  case "light": return { r, g, b, _ in r >= 200 && g >= 200 && b >= 200 }
   case "blue": return { r, _, b, a in b - r > 20 && a > 200 }
   case "accent": return { r, _, b, a in b - r > 90 && a > 200 }
   case "dark": return { r, g, b, _ in (r + g + b) / 3 < 100 }
-  default: fail("measure: unknown test \(name): white, blue, accent or dark")
+  default: fail("measure: unknown test \(name): white, light, blue, accent or dark")
   }
 }
 
@@ -125,22 +129,29 @@ func box(_ b: (Int, Int, Int, Int)) -> String {
   b.2 < 0 ? "none" : "\(b.0) \(b.1) \(b.2 - b.0 + 1) \(b.3 - b.1 + 1)"
 }
 
-/// The bounding box of the rows whose longest matching run is at least `min`.
-func bbox(_ image: Image, _ match: Test, _ r: (Int, Int, Int, Int), min: Int = 1) -> (Int, Int, Int, Int) {
+/// The bounding box of the rows whose longest matching run is at least `min`:
+/// of every matching pixel in them, or, `longestRuns`, of those runs alone,
+/// which `track` uses to leave out what's beside the shape it follows.
+func bbox(
+  _ image: Image, _ match: Test, _ r: (Int, Int, Int, Int), min: Int = 1, longestRuns: Bool = false
+) -> (Int, Int, Int, Int) {
   var b = (Int.max, Int.max, -1, -1)
   for y in r.1..<(r.1 + r.3) {
-    var start = -1, best = (0, -1)
+    var start = -1, best = (0, -1), first = Int.max, last = -1
     for x in r.0...(r.0 + r.2) {
       let on = x < r.0 + r.2 && image.passes(x, y, match)
       if on {
         if start < 0 { start = x }
+        first = Swift.min(first, x)
+        last = x
       } else if start >= 0 {
         if x - start > best.1 - best.0 + 1 { best = (start, x - 1) }
         start = -1
       }
     }
     if best.1 >= best.0, best.1 - best.0 + 1 >= min {
-      b = (Swift.min(b.0, best.0), Swift.min(b.1, y), max(b.2, best.1), max(b.3, y))
+      let span = longestRuns ? best : (first, last)
+      b = (Swift.min(b.0, span.0), Swift.min(b.1, y), max(b.2, span.1), max(b.3, y))
     }
   }
   return b
@@ -195,7 +206,7 @@ case "track" where args.count >= 3:
     let image = Image(path)
     let r = rect(args, at: 3, in: image)
     let minimum = args.count == 8 ? int(args[7]) : (args.count == 4 ? int(args[3]) : 1)
-    let line = box(bbox(image, match, r, min: minimum))
+    let line = box(bbox(image, match, r, min: minimum, longestRuns: true))
     if line != previous { print(label(path), line) }
     previous = line
   }

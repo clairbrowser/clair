@@ -5,7 +5,9 @@
 // windows <owner name or pid>
 // Lists an app's normal windows, on screen or not: window ID, frame in
 // screen points (top-left origin), whether it's on screen, and title, for
-// screencapture -l and -R. A process ID picks one copy of an app.
+// screencapture -l and -R. A process ID picks one copy of an app. A window
+// ordered in but wholly transparent, as Clair's folder popover while the
+// pointer rests on a folder's row, is "transparent", not "on screen".
 import CoreGraphics
 
 let args = CommandLine.arguments
@@ -22,9 +24,10 @@ where (pid.map { (window[kCGWindowOwnerPID as String] as? Int) == $0 }
 {
   let bounds = window[kCGWindowBounds as String] as? [String: Double] ?? [:]
   let onScreen = (window[kCGWindowIsOnscreen as String] as? Bool) == true
+  let isTransparent = (window[kCGWindowAlpha as String] as? Double) == 0
   print(
     window[kCGWindowNumber as String] ?? "?",
     "\(Int(bounds["X"] ?? 0)),\(Int(bounds["Y"] ?? 0)),\(Int(bounds["Width"] ?? 0)),\(Int(bounds["Height"] ?? 0))",
-    onScreen ? "on screen" : "off screen",
+    !onScreen ? "off screen" : isTransparent ? "transparent" : "on screen",
     window[kCGWindowName as String] as? String ?? "")
 }
