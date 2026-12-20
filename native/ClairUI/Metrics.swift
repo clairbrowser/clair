@@ -90,8 +90,14 @@ enum Metrics {
     static let gap: CGFloat = 5
     /// The field's part, at the top.
     static let fieldHeight: CGFloat = 48
-    /// Between the field's part and the rows.
-    static let listGap: CGFloat = 5
+    /// Between the field's part and the rows, so that the first row's pill is
+    /// as far from the line, 5 pt, as every pill is from the sides
+    /// (match-arc-folder-popover-motion D7).
+    static let listGap: CGFloat = 3
+    /// Below the last row, so that its pill is as far from the bottom, 5 pt,
+    /// as from the sides, `rowInset` (match-arc-folder-popover-motion D7).
+    /// Rows scroll through it.
+    static let listBottom: CGFloat = 2
     static let maxRows = 6
     /// The least room between the popover and the window's top or bottom.
     static let windowMargin: CGFloat = 8
@@ -103,16 +109,37 @@ enum Metrics {
     static let glyphSize: CGFloat = 13
     static let fieldLeading: CGFloat = 36
     static let rowInset: CGFloat = 5
-    /// How long the pointer rests on the row before it shows, how long it
-    /// stays once the pointer has left, and its fade.
-    static let delay: Duration = .milliseconds(500)
-    static let grace: Duration = .milliseconds(150)
-    static let fade: TimeInterval = 0.05
+    /// How long the pointer rests on the row before it shows, and how long
+    /// it stays once the pointer has left, as in Arc (match-arc-folder-popover-motion).
+    static let delay: Duration = .milliseconds(400)
+    static let grace: Duration = .milliseconds(100)
+    /// Its growing in from the folder's row as it shows, and shrinking back
+    /// as it goes, as in Arc: from three quarters of its size and
+    /// transparent, easing out over 0.15 s, and back easing in over 0.1 s.
+    static let showDuration: TimeInterval = 0.15
+    static let hideDuration: TimeInterval = 0.1
+    static let startScale: CGFloat = 0.75
+    /// White over its material in Light Mode, and the window's background
+    /// in Dark Mode, so that the page shows through it as little as through
+    /// Arc's.
+    static let tintOpacity: CGFloat = 0.7
+
+    /// How far its animation has gone `t` of its way through its time, 0 to
+    /// 1: easing out as it shows, in as it goes.
+    static func eased(_ t: Double, showing: Bool) -> CGFloat {
+      let t = CGFloat(min(max(t, 0), 1))
+      return showing ? 1 - pow(1 - t, 3) : t * t
+    }
+
+    /// Its scale when it has shown `shown` of the way.
+    static func scale(shown: CGFloat) -> CGFloat {
+      startScale + (1 - startScale) * shown
+    }
 
     /// Its height for a folder of `tabCount` tabs, before the window has its
     /// say.
     static func height(tabCount: Int) -> CGFloat {
-      fieldHeight + listGap + Row.pitch * CGFloat(min(max(tabCount, 1), maxRows))
+      fieldHeight + listGap + Row.pitch * CGFloat(min(max(tabCount, 1), maxRows)) + listBottom
     }
 
     /// Its frame, in screen coordinates: beside the sidebar's trailing edge
@@ -134,6 +161,16 @@ enum Metrics {
       var x = sidebarTrailing + gap
       x = min(max(x, screen.minX), screen.maxX - width)
       return NSRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// The room between the folder's row `row` and its popover `popover`,
+    /// in which the pointer keeps the popover: as wide as the gap between
+    /// them, and as tall as both together, so a slanting way across counts
+    /// (match-arc-folder-popover-motion D9).
+    static func between(row: NSRect, popover: NSRect) -> NSRect {
+      let minX = min(row.maxX, popover.minX), maxX = max(row.maxX, popover.minX)
+      let minY = min(row.minY, popover.minY), maxY = max(row.maxY, popover.maxY)
+      return NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
   }
 

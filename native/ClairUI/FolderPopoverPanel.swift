@@ -75,6 +75,12 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   var onTabCountChange: ((Int) -> Void)?
 
   private let surface = NSVisualEffectView()
+  /// Over the material, so that the page shows through less, as in Arc.
+  private let tint = DynamicFillView(
+    color: NSColor(name: nil) { appearance in
+      (appearance.isDark ? NSColor.windowBackgroundColor : .white).withAlphaComponent(
+        Metrics.FolderPopover.tintOpacity)
+    })
   /// The magnifying glass before the field, and the line under it.
   private let glyph = NSImageView.symbol("magnifyingglass", size: Metrics.FolderPopover.glyphSize, weight: .medium)
   private let divider = NSBox()
@@ -103,6 +109,8 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     self.folderID = folderID
     self.actions = actions
     super.init(.group, identifier: "clair.folderPopoverContent")
+    // Its layer scales as it grows in and shrinks away.
+    wantsLayer = true
     surface.material = .popover
     surface.blendingMode = .behindWindow
     surface.state = .active
@@ -111,6 +119,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     surface.layer?.cornerCurve = .continuous
     surface.layer?.masksToBounds = true
     addSubview(constrained: surface)
+    surface.addSubview(constrained: tint)
     field.font = Metrics.FolderPopover.fieldFont
     field.delegate = self
     field.setAccessibilityIdentifier("clair.folderPopoverField")
@@ -125,6 +134,10 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     NSLayoutConstraint.activate([
       surface.leadingAnchor.constraint(equalTo: leadingAnchor), surface.trailingAnchor.constraint(equalTo: trailingAnchor),
       surface.topAnchor.constraint(equalTo: topAnchor), surface.bottomAnchor.constraint(equalTo: bottomAnchor),
+      tint.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+      tint.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+      tint.topAnchor.constraint(equalTo: surface.topAnchor),
+      tint.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
       glyph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
       glyph.centerYAnchor.constraint(equalTo: topAnchor, constant: fieldMiddle),
       field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.FolderPopover.fieldLeading),
@@ -164,6 +177,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     scrollView.autohidesScrollers = true
     scrollView.horizontalScrollElasticity = .none
     scrollView.automaticallyAdjustsContentInsets = false
+    scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Metrics.FolderPopover.listBottom, right: 0)
     list.translatesAutoresizingMaskIntoConstraints = false
     list.addSubview(constrained: scrollView)
     list.addSubview(constrained: emptyLabel)
@@ -518,12 +532,26 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   /// The panel showing, if any.
   private(set) var panel: FolderPopoverPanel?
   private(set) var view: FolderPopoverView?
+  /// The showing panel's growing in, while it lasts.
+  private(set) var appearing: FolderPopoverAnimation?
+  /// A panel closed, to show the next popover in.
+  private var spare: FolderPopoverPanel?
+  /// The panel on the screen, transparent, while the pointer rests on a
+  /// folder's row (`preparePopover(beside:)`).
+  private(set) var prepared: FolderPopoverPanel?
+  /// The panels shrinking away, each closed as its animation ends.
+  private(set) var leaving: [FolderPopoverAnimation] = []
   private weak var parentWindow: NSWindow?
   /// The row it shows beside, in screen coordinates, and the sidebar's
   /// trailing edge, as it showed.
   private var rowFrame = NSRect.zero
   private var sidebarTrailing: CGFloat = 0
   private var monitor: Any?
+  /// Passes keys to the panel until it has the keyboard.
+  private var keyMonitor: Any?
+  /// The window whose keys `keyMonitor` passes on: a popover shrinking away
+  /// stops only its own, not those of one shown or gone since.
+  private weak var keysPassedFrom: NSWindow?
   private var observers: [any NSObjectProtocol] = []
   /// The panel's own, which go with it.
   private var panelObservers: [any NSObjectProtocol] = []
@@ -557,6 +585,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   isolated deinit {
     (observers + panelObservers).forEach(NotificationCenter.default.removeObserver)
     if let monitor { NSEvent.removeMonitor(monitor) }
+    if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
   }
 
   /// Whether a menu is open, other than a row's in the popover.
@@ -567,6 +596,11 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
 
   func showPopover(of folderID: FolderID, beside row: NSView) {
     guard let parent = row.window, let controller else { return }
+    // Whether a popover still has the keyboard, the one showing or one
+    // shrinking away: it moves from there at once, as the browser window
+    // doesn't take part.
+    let popoverHasKeyboard = panel?.isKeyWindow == true || leaving.contains { $0.panel.isKeyWindow }
+    stopPassingKeys()
     removePanel()
     let view = FolderPopoverView(model: model, folderID: folderID, actions: actions)
     view.onTextChange = { [weak controller] isEmpty in controller?.textChanged(isEmpty: isEmpty) }
@@ -574,7 +608,11 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     view.onChoose = { [weak controller] in controller?.dismiss() }
     view.onPointerInside = { [weak controller] isInside in controller?.pointerInPopoverChanged(isInside) }
     view.onTabCountChange = { [weak self] count in self?.place(tabCount: count) }
-    let panel = FolderPopoverPanel()
+    let panel = prepared ?? spare ?? FolderPopoverPanel()
+    if prepared == nil { spare = nil }
+    prepared = nil
+    panel.ignoresMouseEvents = false
+    panel.alphaValue = 1
     panel.onEscape = { [weak controller] in controller?.escape() }
     panel.contentView = view
     // Light or dark as the browser window, as an incognito window is dark
@@ -584,8 +622,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     self.view = view
     parentWindow = parent
     rowFrame = parent.convertToScreen(row.convert(row.bounds, to: nil))
-    let sidebar = Self.sidebar(around: row) ?? row
-    sidebarTrailing = parent.convertToScreen(sidebar.convert(sidebar.bounds, to: nil)).maxX
+    sidebarTrailing = Self.sidebarTrailing(of: row, in: parent)
     view.layoutSubtreeIfNeeded()
     place(tabCount: view.tabCount)
     for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
@@ -594,19 +631,117 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
           MainActor.assumeIsolated { self?.onKeyChange?() }
         })
     }
-    parent.addChildWindow(panel, ordered: .above)
-    let fades = !reducesMotion()
-    panel.alphaValue = fades ? 0 : 1
+    model.folderPopoverFolder = folderID
+    watchClicks()
+    // Grows in from the row, transparent and small before it's on the
+    // screen, and takes the keyboard once it has grown: the browser window
+    // giving the keyboard up holds back what the screen shows by a third of
+    // a second, as the engine takes it in, which would swallow the
+    // animation (match-arc-folder-popover-motion). A key pressed meanwhile
+    // goes to the field at once. With Reduce Motion it shows and takes the
+    // keyboard at once.
+    if reducesMotion() {
+      if panel.parent !== parent { parent.addChildWindow(panel, ordered: .above) }
+      takeKeyboard()
+      return
+    }
+    let animation = FolderPopoverAnimation(panel: panel, view: view, anchor: anchor(in: panel), showing: true, from: 0)
+    animation.onEnd = { [weak self, weak animation] in
+      guard let self, self.appearing === animation else { return }
+      self.appearing = nil
+      self.takeKeyboard()
+    }
+    appearing = animation
+    panel.alphaValue = 0
+    if panel.parent !== parent { parent.addChildWindow(panel, ordered: .above) }
+    animation.start()
+    if popoverHasKeyboard {
+      takeKeyboard()
+    } else {
+      passKeys(from: parent, to: panel, withShortcuts: false) { [weak self] in self?.takeKeyboard() }
+    }
+  }
+
+  /// Gives the showing panel the keyboard, with its field the first
+  /// responder.
+  private func takeKeyboard() {
+    stopPassingKeys()
+    guard let panel, let view else { return }
     panel.makeKeyAndOrderFront(nil)
     view.takeKeyboard()
-    if fades {
-      NSAnimationContext.runAnimationGroup { context in
-        context.duration = Metrics.FolderPopover.fade
-        panel.animator().alphaValue = 1
+  }
+
+  /// Until the keyboard moves from `from` to `to`, a key pressed in `from`
+  /// moves it at once, by `move`, and goes to `to`: typing as the popover
+  /// grows in still searches, and typing as it shrinks away reaches the
+  /// page. A shortcut with Command or Control goes on as it would, moving
+  /// the keyboard first only `withShortcuts`.
+  private func passKeys(from: NSWindow, to: NSWindow, withShortcuts: Bool, move: @escaping () -> Void) {
+    stopPassingKeys()
+    keysPassedFrom = from
+    keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak from, weak to] event in
+      let isShortcut = !event.modifierFlags.intersection([.command, .control]).isEmpty
+      // A key typed by a test may come without its window: the key one's.
+      let isFrom = event.window == nil || event.window === from
+      let target = MainActor.assumeIsolated { () -> NSWindow? in
+        guard let self, let from, let to, from.isKeyWindow, isFrom, !isShortcut || withShortcuts else { return nil }
+        self.stopPassingKeys()
+        move()
+        return to
       }
+      guard let target, !isShortcut else { return event }
+      target.sendEvent(event)
+      return nil
     }
-    model.isFolderPopoverShown = true
-    watchClicks()
+  }
+
+  private func stopPassingKeys() {
+    if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+    keyMonitor = nil
+    keysPassedFrom = nil
+  }
+
+  /// Where the popover grows from and shrinks to: its leading edge, level
+  /// with the folder's row, in its content's flipped coordinates.
+  private func anchor(in panel: NSWindow) -> CGPoint {
+    let frame = panel.frame
+    return CGPoint(x: 0, y: min(max(frame.maxY - rowFrame.midY, 0), frame.height))
+  }
+
+  /// Puts a panel on the screen beside `row`, transparent and letting
+  /// clicks through, while the pointer rests there, for the popover to show
+  /// in: a window ordered in as the rest ends reaches the screen a tenth of
+  /// a second late, which swallows the start of its growing in
+  /// (match-arc-folder-popover-motion).
+  func preparePopover(beside row: NSView) {
+    guard let parent = row.window else { return }
+    let panel = prepared ?? spare ?? FolderPopoverPanel()
+    if prepared == nil { spare = nil }
+    prepared = panel
+    panel.alphaValue = 0
+    panel.ignoresMouseEvents = true
+    let rowFrame = parent.convertToScreen(row.convert(row.bounds, to: nil))
+    let trailing = Self.sidebarTrailing(of: row, in: parent)
+    panel.setFrame(
+      Self.frame(row: rowFrame, sidebarTrailing: trailing, parent: parent, tabCount: 1), display: false)
+    if panel.parent !== parent {
+      panel.parent?.removeChildWindow(panel)
+      parent.addChildWindow(panel, ordered: .above)
+    }
+  }
+
+  var isPointerBetweenRowAndPopover: Bool {
+    guard let panel else { return false }
+    // Inclusive of its edges: the pointer on the popover's or the row's edge
+    // is between them too.
+    let between = Metrics.FolderPopover.between(row: rowFrame, popover: panel.frame).insetBy(dx: -1, dy: -1)
+    return between.contains(NSEvent.mouseLocation)
+  }
+
+  func cancelPreparation() {
+    guard let prepared else { return }
+    self.prepared = nil
+    close(prepared)
   }
 
   /// The panel's frame for a folder of `tabCount` tabs, worked out as it
@@ -614,10 +749,20 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   /// tooltip's: a window's frame.
   private func place(tabCount: Int) {
     guard let panel, let parent = parentWindow else { return }
-    let screen = (parent.screen ?? NSScreen.main)?.visibleFrame ?? .infinite
-    let frame = Metrics.FolderPopover.frame(
-      row: rowFrame, sidebarTrailing: sidebarTrailing, window: parent.frame, screen: screen, tabCount: tabCount)
+    let frame = Self.frame(row: rowFrame, sidebarTrailing: sidebarTrailing, parent: parent, tabCount: tabCount)
     if panel.frame != frame { panel.setFrame(frame, display: true) }
+  }
+
+  private static func frame(row: NSRect, sidebarTrailing: CGFloat, parent: NSWindow, tabCount: Int) -> NSRect {
+    let screen = (parent.screen ?? NSScreen.main)?.visibleFrame ?? .infinite
+    return Metrics.FolderPopover.frame(
+      row: row, sidebarTrailing: sidebarTrailing, window: parent.frame, screen: screen, tabCount: tabCount)
+  }
+
+  /// The trailing edge, on the screen, of the sidebar that holds `row`.
+  private static func sidebarTrailing(of row: NSView, in parent: NSWindow) -> CGFloat {
+    let sidebar = Self.sidebar(around: row) ?? row
+    return parent.convertToScreen(sidebar.convert(sidebar.bounds, to: nil)).maxX
   }
 
   /// The sidebar that holds `view`, whose trailing edge the popover is
@@ -647,25 +792,46 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   func hidePopover() {
     if let monitor { NSEvent.removeMonitor(monitor) }
     monitor = nil
-    model.isFolderPopoverShown = false
+    stopPassingKeys()
+    model.folderPopoverFolder = nil
     guard let panel else { return }
     stopObservingPanel()
     let parent = parentWindow
-    // The browser window takes the keyboard back, which gives it to the
-    // view that had it (D1).
-    if panel.isKeyWindow, let parent, parent.isVisible { parent.makeKey() }
     self.panel = nil
-    view = nil
-    guard !reducesMotion(), panel.isVisible else {
-      Self.close(panel)
+    let view = self.view
+    self.view = nil
+    let shown = appearing?.shown ?? 1
+    appearing?.stop()
+    appearing = nil
+    guard !reducesMotion(), panel.isVisible, let view else {
+      Self.giveKeyboardBack(from: panel, to: parent)
+      close(panel)
       return
     }
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = Metrics.FolderPopover.fade
-      panel.animator().alphaValue = 0
-    } completionHandler: {
-      MainActor.assumeIsolated { Self.close(panel) }
+    // Shrinks back from where its growing in got to, and then gives the
+    // browser window the keyboard back, for the reason it takes it late.
+    let animation = FolderPopoverAnimation(
+      panel: panel, view: view, anchor: anchor(in: panel), showing: false, from: shown)
+    animation.onEnd = { [weak self, weak animation] in
+      Self.giveKeyboardBack(from: panel, to: parent)
+      Self.close(panel)
+      guard let self else { return }
+      self.spare = panel
+      self.leaving.removeAll { $0 === animation }
+      // Its own keys, not another popover's, shown or gone since.
+      if self.keysPassedFrom === panel { self.stopPassingKeys() }
     }
+    leaving.append(animation)
+    animation.start()
+    if panel.isKeyWindow, let parent {
+      passKeys(from: panel, to: parent, withShortcuts: true) { Self.giveKeyboardBack(from: panel, to: parent) }
+    }
+  }
+
+  /// The browser window takes the keyboard back from `panel`, if it still
+  /// has it, which gives it to the view that had it (D1).
+  private static func giveKeyboardBack(from panel: NSWindow, to parent: NSWindow?) {
+    if panel.isKeyWindow, let parent, parent.isVisible { parent.makeKey() }
   }
 
   private func stopObservingPanel() {
@@ -675,14 +841,123 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
 
   private func removePanel() {
     stopObservingPanel()
-    if let panel { Self.close(panel) }
+    appearing?.stop()
+    appearing = nil
+    if let panel { close(panel) }
     panel = nil
     view = nil
+  }
+
+  /// Closes `panel`, and keeps it to show the next popover in.
+  private func close(_ panel: FolderPopoverPanel) {
+    Self.close(panel)
+    spare = panel
   }
 
   private static func close(_ panel: FolderPopoverPanel) {
     panel.parent?.removeChildWindow(panel)
     panel.orderOut(nil)
     panel.contentView = nil
+  }
+}
+
+/// A folder's popover growing in from its row as it shows, or shrinking back
+/// as it goes, as in Arc (match-arc-folder-popover-motion): the panel's
+/// opacity and its content's scale about `anchor`, a frame at a time on the
+/// display link, with the window's shadow taken again each frame so it
+/// follows the content's shape, which a Core Animation transform alone
+/// wouldn't move. Its time starts at its first frame, so work on the main
+/// thread before that doesn't cut it short.
+@MainActor
+final class FolderPopoverAnimation: NSObject {
+  let panel: NSWindow
+  private let view: NSView
+  private let anchor: CGPoint
+  private let showing: Bool
+  private let from: CGFloat
+  private let duration: TimeInterval
+  private var started: CFTimeInterval?
+  private var link: CADisplayLink?
+  /// Ends it should the display stop sending frames, as for a view whose
+  /// window closed meanwhile: the link would hold it, and it the window.
+  private var deadline: Timer?
+  /// Runs once it has ended, not when it's stopped.
+  var onEnd: (() -> Void)?
+  /// How far the popover shows, from 0, transparent and small, to 1.
+  private(set) var shown: CGFloat
+
+  init(panel: NSWindow, view: NSView, anchor: CGPoint, showing: Bool, from: CGFloat) {
+    self.panel = panel
+    self.view = view
+    self.anchor = anchor
+    self.showing = showing
+    self.from = from
+    shown = from
+    // What's left of the way, as when it goes before it has fully shown.
+    let full = showing ? Metrics.FolderPopover.showDuration : Metrics.FolderPopover.hideDuration
+    duration = full * Double(showing ? 1 - from : from)
+  }
+
+  /// Draws its first state, and follows the display from the next frame.
+  func start() {
+    apply(from)
+    let link = view.displayLink(target: self, selector: #selector(step))
+    link.add(to: .main, forMode: .common)
+    self.link = link
+    let deadline = Timer(timeInterval: duration + Self.slack, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated { self?.finishNow() }
+    }
+    RunLoop.main.add(deadline, forMode: .common)
+    self.deadline = deadline
+  }
+
+  /// How long past its time it may go before the deadline ends it: well
+  /// past a first frame the engine's work holds back.
+  private static let slack: TimeInterval = 1
+
+  /// Ends at once, as its last frame would: for tests, which can't time a
+  /// frame against the run loop's other work.
+  func finishNow() {
+    guard link != nil else { return }
+    end()
+  }
+
+  /// Stops where it is, without ending.
+  func stop() {
+    link?.invalidate()
+    link = nil
+    deadline?.invalidate()
+    deadline = nil
+  }
+
+  @objc private func step(_ link: CADisplayLink) {
+    let now = link.timestamp
+    let started = self.started ?? now
+    self.started = started
+    let t = duration > 0 ? (now - started) / duration : 1
+    guard t < 1 else {
+      end()
+      return
+    }
+    let eased = Metrics.FolderPopover.eased(t, showing: showing)
+    apply(from + ((showing ? 1 : 0) - from) * eased)
+  }
+
+  private func end() {
+    stop()
+    apply(showing ? 1 : 0)
+    onEnd?()
+  }
+
+  private func apply(_ shown: CGFloat) {
+    self.shown = shown
+    panel.alphaValue = shown
+    if let layer = view.layer {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      layer.sublayerTransform = layer.scaling(Metrics.FolderPopover.scale(shown: shown), about: anchor)
+      CATransaction.commit()
+    }
+    panel.invalidateShadow()
   }
 }

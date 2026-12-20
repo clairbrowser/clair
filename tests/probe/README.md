@@ -148,7 +148,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   is a press held for the hold time).
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
-  `windows` (window IDs and frames, by app name or process ID), `drag` (a drag
+  `windows` (window IDs and frames, by app name or process ID, and whether
+  each is on screen, off screen or ordered in but transparent), `drag` (a drag
   with real mouse events, in screen points), `mouse` (a real pointer move, a timed path of moves, click, double-click,
   middle click or scroll, sideways too, in screen points), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
@@ -159,7 +160,9 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
   centres instead), and `measure`:
   - `pixel`, `line` (every pixel along a row or column, for profiles such as a
-    shadow's falloff), `bbox`, `runs` on one image;
+    shadow's falloff), `bbox`, `runs` on one image, picking pixels with a
+    test: `white`, `light` (a light surface, such as a popover, over
+    `pages/colour.html`), `blue`, `accent` or `dark`;
   - `diff` on two images: how many pixels differ, by how much at most, and
     where;
   - `track` (a bounding box per frame), `lum` (the darkest pixel in a

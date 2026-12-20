@@ -356,9 +356,11 @@ final class BrowserWindowModel {
   /// Whether Chromium's bubbles, extension popups and the Site Control
   /// Center attach to the sidebar's controls rather than the page header's.
   var bubblesInSidebar: Bool { sidebarShowsControls && (!showsPageHeader || usedSidebarControls) }
-  /// Whether a closed folder's popover shows beside the sidebar
-  /// (add-folder-hover-list D7).
-  var isFolderPopoverShown = false
+  /// The closed folder whose popover shows beside the sidebar, if any
+  /// (add-folder-hover-list D7). Its row stays lit meanwhile
+  /// (match-arc-folder-popover-motion D8).
+  var folderPopoverFolder: FolderID?
+  var isFolderPopoverShown: Bool { folderPopoverFolder != nil }
   /// A revealed sidebar stays revealed while one of its popovers is open
   /// (arc-site-control-center design D8), a folder's too.
   var isSidebarPopoverOpen: Bool { isSiteControlCenterOpen || isDownloadsListOpen || isFolderPopoverShown }

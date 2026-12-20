@@ -13,6 +13,14 @@ protocol FolderPopoverPresenting: AnyObject {
   func showPopover(of folderID: FolderID, beside row: NSView)
   /// Hides the popover, giving the window the keyboard back.
   func hidePopover()
+  /// Readies the popover of a folder whose row `row` the pointer rests on,
+  /// so that it shows as soon as the rest ends.
+  func preparePopover(beside row: NSView)
+  /// The rest ended without the popover showing.
+  func cancelPreparation()
+  /// Whether the pointer is between the shown popover's row and the popover,
+  /// on its way from one to the other.
+  var isPointerBetweenRowAndPopover: Bool { get }
 }
 
 /// A wait the controller can cancel.
@@ -127,7 +135,7 @@ final class FolderPopoverController {
     }
     // While text is typed, other rows do nothing.
     guard !isHeld, dismissed != folderID else { return }
-    startRest(on: folderID)
+    startRest(on: folderID, row: row)
   }
 
   /// A click on the row of `folderID`, which has opened or closed it: one
@@ -135,19 +143,26 @@ final class FolderPopoverController {
   func rowClicked(_ folderID: FolderID) {
     cancelRest()
     if shown != nil { hide() }
-    guard hovered?.folderID == folderID, dismissed != folderID else { return }
-    startRest(on: folderID)
+    guard let hovered, hovered.folderID == folderID, dismissed != folderID else { return }
+    startRest(on: folderID, row: hovered.row)
   }
 
-  private func startRest(on folderID: FolderID) {
-    cancelRest()
+  private func startRest(on folderID: FolderID, row: NSView) {
+    rest?.cancel()
     restingOn = folderID
+    // The panel readied for another row moves to this one.
+    if canShow(folderID) {
+      presenter?.preparePopover(beside: row)
+    } else {
+      presenter?.cancelPreparation()
+    }
     rest = clock.after(Metrics.FolderPopover.delay) { [weak self] in self?.restEnded() }
   }
 
   private func cancelRest() {
     rest?.cancel()
     rest = nil
+    if restingOn != nil { presenter?.cancelPreparation() }
     restingOn = nil
   }
 
@@ -155,7 +170,10 @@ final class FolderPopoverController {
     rest = nil
     guard let folderID = restingOn else { return }
     restingOn = nil
-    guard let hovered, hovered.folderID == folderID, canShow(folderID) else { return }
+    guard let hovered, hovered.folderID == folderID, canShow(folderID) else {
+      presenter?.cancelPreparation()
+      return
+    }
     if shown != nil { hide() }
     shown = folderID
     isHeld = false
@@ -214,14 +232,20 @@ final class FolderPopoverController {
   }
 
   /// The pointer may have left both the row and the popover: with nothing
-  /// typed, it goes after the grace.
+  /// typed, it goes after the grace, unless the pointer is then between
+  /// them, as in Arc, where the grace starts again
+  /// (match-arc-folder-popover-motion D9).
   private func pointerLeft() {
     guard let shown, !isHeld, !isPointerInPopover, hovered?.folderID != shown, grace == nil else { return }
     grace = clock.after(Metrics.FolderPopover.grace) { [weak self] in
       guard let self else { return }
       self.grace = nil
       guard self.shown == shown, !self.isHeld, !self.isPointerInPopover, self.hovered?.folderID != shown else { return }
-      self.hide()
+      if self.presenter?.isPointerBetweenRowAndPopover == true {
+        self.pointerLeft()
+      } else {
+        self.hide()
+      }
     }
   }
 

@@ -18,6 +18,8 @@ final class FolderCell: TabListTitleCell {
     /// The rename in progress on this row, if any.
     var rename: RowRename?
     weak var actions: (any WindowActions)?
+    /// The window's, which says whether the folder's popover shows.
+    weak var model: BrowserWindowModel?
   }
 
   private var content: Content?
@@ -59,12 +61,27 @@ final class FolderCell: TabListTitleCell {
     if box.accessibilityLabel() != folder.name { box.setAccessibilityLabel(folder.name) }
     box.onAccessibilityPress =
       content.rename == nil ? { [weak actions] in actions?.toggleFolder(folderID) } : nil
+    showsPopover = content.model?.folderPopoverFolder == folderID
+    hoverChanged()
+  }
+
+  /// Whether the folder's popover shows, which keeps the row lit as the
+  /// pointer goes over to it, as in Arc (match-arc-folder-popover-motion D8).
+  private var showsPopover = false
+
+  /// Reads whether the folder's popover shows: AppKit lays the box out again
+  /// when that changes.
+  override func layoutRow() {
+    guard let content else { return }
+    let showsPopover = content.model?.folderPopoverFolder == content.folder.folderID
+    guard showsPopover != self.showsPopover else { return }
+    self.showsPopover = showsPopover
     hoverChanged()
   }
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: false, isHovered: box.isHovered, isWindowKey: true)
+    pill.showRow(isActive: false, isHovered: box.isHovered || showsPopover, isWindowKey: true)
     setButtonHidden(!PinsLogic.showsCloseFolder(content.folder, isHovered: box.isHovered) || content.rename != nil)
     reportHover()
   }

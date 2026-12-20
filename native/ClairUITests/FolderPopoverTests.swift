@@ -152,6 +152,16 @@ struct FolderPopoverPlacementTests {
     #expect(shown.width == 239)
   }
 
+  /// The room between them spans the gap, as tall as the row and the
+  /// popover together.
+  @Test func theRoomBetweenTheRowAndThePopover() {
+    let row = NSRect(x: 110, y: 430, width: 220, height: 40)
+    let popover = frame(rowMidY: 450, tabs: 2)
+    #expect(
+      Metrics.FolderPopover.between(row: row, popover: popover)
+        == NSRect(x: 330, y: popover.minY, width: 15, height: popover.height))
+  }
+
   @Test func itStaysInsideTheWindowNearItsTopAndBottom() {
     #expect(frame(rowMidY: 880, tabs: 8).maxY == 892)
     #expect(frame(rowMidY: 20, tabs: 8).minY == 8)
@@ -210,15 +220,27 @@ final class FolderPopoverTestClock: FolderPopoverClock {
 final class RecordingFolderPopover: FolderPopoverPresenting {
   private(set) var events: [String] = []
   private(set) var shown: FolderID?
+  /// Whether a panel is readied for the rest under way.
+  private(set) var isPrepared = false
+  var isPointerBetweenRowAndPopover = false
 
   func showPopover(of folderID: FolderID, beside row: NSView) {
     events.append("show \(folderID)")
     shown = folderID
+    isPrepared = false
   }
 
   func hidePopover() {
     events.append("hide")
     shown = nil
+  }
+
+  func preparePopover(beside row: NSView) {
+    isPrepared = true
+  }
+
+  func cancelPreparation() {
+    isPrepared = false
   }
 }
 
@@ -262,10 +284,22 @@ struct FolderPopoverControllerTests {
 
   @Test func restingOnAClosedFolderShowsIt() {
     controller.rowHoverChanged(docs, isHovered: true, row: row)
-    clock.advance(by: .milliseconds(499))
+    clock.advance(by: .milliseconds(399))
     #expect(presenter.shown == nil)
     clock.advance(by: .milliseconds(1))
     #expect(presenter.events == ["show \(docs)"])
+  }
+
+  /// A rest readies the panel, which passing over gives up, and an open
+  /// folder's doesn't (match-arc-folder-popover-motion).
+  @Test func aRestReadiesThePanelWhichPassingOverGivesUp() {
+    controller.rowHoverChanged(docs, isHovered: true, row: row)
+    #expect(presenter.isPrepared)
+    controller.rowHoverChanged(docs, isHovered: false, row: row)
+    #expect(!presenter.isPrepared)
+    w.host.setFolder(docs, open: true)
+    controller.rowHoverChanged(docs, isHovered: true, row: row)
+    #expect(!presenter.isPrepared)
   }
 
   /// "Passing over".
@@ -317,11 +351,11 @@ struct FolderPopoverControllerTests {
   @Test func itStaysWhileThePointerIsOnTheRowOrInIt() {
     rest(on: docs)
     controller.rowHoverChanged(docs, isHovered: false, row: row)
-    clock.advance(by: .milliseconds(100))
+    clock.advance(by: .milliseconds(60))
     controller.pointerInPopoverChanged(true)
     clock.advance(by: .seconds(1))
     controller.pointerInPopoverChanged(false)
-    clock.advance(by: .milliseconds(100))
+    clock.advance(by: .milliseconds(60))
     controller.rowHoverChanged(docs, isHovered: true, row: row)
     clock.advance(by: .seconds(1))
     #expect(presenter.events == ["show \(docs)"])
@@ -331,9 +365,23 @@ struct FolderPopoverControllerTests {
   @Test func itGoesAMomentAfterThePointerLeaves() {
     rest(on: docs)
     controller.rowHoverChanged(docs, isHovered: false, row: row)
-    clock.advance(by: .milliseconds(149))
+    clock.advance(by: .milliseconds(99))
     #expect(presenter.shown == docs)
     clock.advance(by: .milliseconds(1))
+    #expect(presenter.events == ["show \(docs)", "hide"])
+  }
+
+  /// "Slowly into the popover" (match-arc-folder-popover-motion D9): the
+  /// pointer between the row and the popover keeps it, however long it
+  /// takes, and it goes a grace after the pointer leaves that room.
+  @Test func thePointerBetweenTheRowAndThePopoverKeepsIt() {
+    rest(on: docs)
+    controller.rowHoverChanged(docs, isHovered: false, row: row)
+    presenter.isPointerBetweenRowAndPopover = true
+    clock.advance(by: .seconds(1))
+    #expect(presenter.shown == docs)
+    presenter.isPointerBetweenRowAndPopover = false
+    clock.advance(by: .milliseconds(100))
     #expect(presenter.events == ["show \(docs)", "hide"])
   }
 
@@ -348,7 +396,7 @@ struct FolderPopoverControllerTests {
     #expect(presenter.events == ["show \(docs)"])
     controller.rowHoverChanged(trip, isHovered: false, row: otherRow)
     controller.textChanged(isEmpty: true)
-    clock.advance(by: .milliseconds(150))
+    clock.advance(by: .milliseconds(100))
     #expect(presenter.events == ["show \(docs)", "hide"])
   }
 
@@ -448,6 +496,32 @@ struct FolderRowHoverTests {
       .folder(FolderCell.Content(folder: folder, rename: rename, actions: w.controller)), id: "folder-\(docs)",
       indent: 0)
     #expect(w.controller.folderPopover.restingOn == nil)
+  }
+
+  /// match-arc-folder-popover-motion D8: the row stays lit while its
+  /// folder's popover shows, with the pointer gone from it, and only its own.
+  @Test func theRowStaysLitWhileItsPopoverShows() throws {
+    let w = PinWindow()
+    let docs = w.host.addFolder("Docs", open: false)
+    let trip = w.host.addFolder("Trip", open: false)
+    w.host.addPin(url: "https://spec.example/", title: "Spec", folder: docs)
+    let folder = try #require(w.model.pinnedItems.first { $0.folder?.folderID == docs }?.folder)
+    let cell = FolderCell(frame: NSRect(x: 0, y: 0, width: 240, height: Metrics.Row.pitch))
+    let window = NSWindow(
+      contentRect: cell.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = cell
+    cell.show(
+      .folder(FolderCell.Content(folder: folder, actions: w.controller, model: w.model)), id: "folder-\(docs)",
+      indent: 0)
+    cell.layoutSubtreeIfNeeded()
+    #expect(cell.pill.fill == nil)
+    w.model.folderPopoverFolder = docs
+    cell.layoutSubtreeIfNeeded()
+    #expect(cell.pill.fill == SidebarFill.hoverColor)
+    w.model.folderPopoverFolder = trip
+    cell.layoutSubtreeIfNeeded()
+    #expect(cell.pill.fill == nil)
   }
 }
 
@@ -719,6 +793,24 @@ struct FolderPopoverPresenterTests {
     w.host.addPin(url: "https://spec.example/", title: "Spec", folder: docs)
   }
 
+  /// An animation whose view gets no frames, as when its window closes as
+  /// it shrinks away, still ends, by its deadline (a leak CodeRabbit found:
+  /// the display link held it, and it the panel and the window).
+  @Test func itEndsWithoutFrames() {
+    let panel = NSPanel(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+    panel.isReleasedWhenClosed = false
+    let view = NSView()
+    view.wantsLayer = true
+    let animation = FolderPopoverAnimation(panel: panel, view: view, anchor: .zero, showing: false, from: 1)
+    var ended = false
+    animation.onEnd = { ended = true }
+    animation.start()
+    let limit = Date.now + 5
+    while !ended, Date.now < limit { RunLoop.main.run(until: .now + 0.05) }
+    #expect(ended)
+    #expect(panel.alphaValue == 0)
+  }
+
   @Test func whileItShowsTheWindowCountsItAsAPopoverAndKey() throws {
     let presenter = w.controller.folderPopoverPresenter
     presenter.reducesMotion = { true }
@@ -741,5 +833,60 @@ struct FolderPopoverPresenterTests {
     presenter.hidePopover()
     #expect(!w.model.isSidebarPopoverOpen)
     #expect(panel.parent == nil && !panel.isVisible)
+  }
+
+  /// It grows in, transparent and small, and takes the keyboard once it has
+  /// grown; it shrinks away before it closes (match-arc-folder-popover-motion).
+  @Test func itGrowsInThenTakesTheKeyboardAndShrinksAwayBeforeClosing() throws {
+    let presenter = w.controller.folderPopoverPresenter
+    presenter.reducesMotion = { false }
+    let window = w.controller.browserWindow
+    window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
+    let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
+    try #require(window.contentView).addSubview(row)
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    presenter.showPopover(of: docs, beside: row)
+    let panel = try #require(presenter.panel)
+    let layer = try #require(presenter.view?.layer)
+    let appearing = try #require(presenter.appearing)
+    #expect(panel.alphaValue == 0)
+    #expect(!CATransform3DIsIdentity(layer.sublayerTransform))
+    #expect(!panel.isKeyWindow)
+    appearing.finishNow()
+    #expect(panel.alphaValue == 1)
+    #expect(CATransform3DIsIdentity(layer.sublayerTransform))
+    #expect(presenter.appearing == nil)
+    presenter.hidePopover()
+    #expect(panel.isVisible)
+    try #require(presenter.leaving.first).finishNow()
+    #expect(panel.parent == nil && !panel.isVisible)
+    #expect(presenter.leaving.isEmpty)
+  }
+
+  /// The panel readied while the pointer rests is on the screen, transparent
+  /// and letting clicks through, and is the one that shows; a rest that ends
+  /// without it closes it (match-arc-folder-popover-motion).
+  @Test func thePanelReadiedDuringTheRestIsTheOneThatShows() throws {
+    let presenter = w.controller.folderPopoverPresenter
+    presenter.reducesMotion = { true }
+    let window = w.controller.browserWindow
+    window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
+    let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
+    try #require(window.contentView).addSubview(row)
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    presenter.preparePopover(beside: row)
+    let prepared = try #require(presenter.prepared)
+    #expect(prepared.parent === window && prepared.isVisible)
+    #expect(prepared.alphaValue == 0 && prepared.ignoresMouseEvents)
+    presenter.cancelPreparation()
+    #expect(presenter.prepared == nil && !prepared.isVisible)
+    presenter.preparePopover(beside: row)
+    presenter.showPopover(of: docs, beside: row)
+    let panel = try #require(presenter.panel)
+    #expect(panel === prepared)
+    #expect(panel.alphaValue == 1 && !panel.ignoresMouseEvents)
+    presenter.hidePopover()
   }
 }
