@@ -563,6 +563,73 @@ struct SidebarFooterTests {
     #expect(itemViews[0].tooltip?.chip == "Personal")
   }
 
+  // MARK: The plus menu (match-arc-plus-menu D5)
+
+  /// VoiceOver reads the plus as a menu button named "New", which it no
+  /// longer gets from a pull-down's menu.
+  @Test func thePlusReadsAsAMenuButton() {
+    #expect(footer.plus.accessibilityRole() == .menuButton)
+    #expect(footer.plus.accessibilityTitle() == "New")
+  }
+
+  /// "Opening" and "Closing": the plus turns an eighth of a turn into a ×
+  /// and back, after the popover starts to show or to fade; "Reduce
+  /// Motion": at once.
+  @Test(arguments: [false, true])
+  func thePlusTurnsIntoAnX(reducesMotion: Bool) {
+    footer.reducesMotion = { reducesMotion }
+    let glyph = footer.plusGlyph
+    w.model.isPlusMenuOpen = true
+    settle()
+    #expect(glyph.angle == Metrics.PlusMenu.turn)
+    #expect((glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) != nil) == !reducesMotion)
+    #expect(footer.plus.isOpen)
+    w.model.isPlusMenuOpen = false
+    settle()
+    #expect(glyph.angle == 0)
+    #expect(!footer.plus.isOpen)
+  }
+
+  /// "Press, move and release": the popover is open before the release, and
+  /// releasing on New Folder makes a folder, through the button's own
+  /// following of the pointer.
+  @Test func pressMoveAndReleaseChooses() throws {
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    let presenter = w.controller.plusMenuPresenter
+    presenter.reducesMotion = { true }
+    defer { presenter.close() }
+    let folders = PinsLogic.allFolders(w.model.pinnedItems).count
+    let button = footer.plus
+    let start = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+    func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    // The press opens it; its drag and release are posted for the button to
+    // follow, to New Folder's middle.
+    var wasOpen = false
+    let original = try #require(button.onPress)
+    button.onPress = { press in
+      original(press)
+      guard press == .began else { return }
+      wasOpen = presenter.isOpen
+      guard let panel = presenter.panel, let row = presenter.view?.rows[1] else { return }
+      let middle = row.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), to: nil)
+      let target = window.convertPoint(fromScreen: panel.convertPoint(toScreen: middle))
+      for type in [NSEvent.EventType.leftMouseDragged, .leftMouseUp] {
+        if let posted = try? event(type, at: target) { NSApp.postEvent(posted, atStart: false) }
+      }
+    }
+    button.mouseDown(with: try event(.leftMouseDown, at: start))
+    settle()
+    #expect(wasOpen)
+    #expect(!presenter.isOpen)
+    #expect(PinsLogic.allFolders(w.model.pinnedItems).count == folders + 1)
+  }
+
   // MARK: Following the model
 
   @Test func theDownloadsButtonReadsItsProgressAndTheUnseenDownloads() throws {

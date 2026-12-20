@@ -174,6 +174,79 @@ enum Metrics {
     }
   }
 
+  /// The footer's plus menu, as Arc's (match-arc-plus-menu D2 to D6;
+  /// `arc-reference/`).
+  enum PlusMenu {
+    static let width: CGFloat = 210
+    /// From the body's bottom down to the button's top, which the arrow
+    /// hangs into.
+    static let gap: CGFloat = 16
+    static let arrowWidth: CGFloat = 10
+    static let arrowHeight: CGFloat = 5
+    /// The arrow's tip, at most this far before the body's trailing edge.
+    static let arrowTipInset: CGFloat = 19
+    /// The least room between the body and the window's leading edge.
+    static let windowMargin: CGFloat = 6
+    static let cornerRadius: CGFloat = 12
+    /// Above the first row and below the last.
+    static let padding: CGFloat = 8
+    static let rowHeight: CGFloat = 40
+    /// Between two groups: 8, a line of 1, and 8.
+    static let lineHeight: CGFloat = 17
+    static let lineInset: CGFloat = 12
+    static let highlightInset: CGFloat = 8
+    static let highlightRadius: CGFloat = 8
+    /// The icon's middle, the title's start and the shortcut's end, from
+    /// the popover's edges.
+    static let iconCentre: CGFloat = 27.5
+    static let iconSize: CGFloat = 15
+    static let titleLeading: CGFloat = 50
+    static let shortcutTrailing: CGFloat = 20
+    static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let shortcutFont = NSFont.systemFont(ofSize: 13)
+    /// The fade in and out, and the scale it grows from at the arrow's tip.
+    static let fade: TimeInterval = 0.05
+    static let growFrom: CGFloat = 0.96
+    /// The plus's turn into a ×: after the popover starts to show, and
+    /// after it starts to fade.
+    static let turn: CGFloat = .pi / 4
+    static let openTurnDelay: TimeInterval = 0.1
+    static let openTurn: TimeInterval = 0.07
+    static let closeTurnDelay: TimeInterval = 0.06
+    static let closeTurn: TimeInterval = 0.05
+    /// A release this soon after the press, still on the button, leaves
+    /// the popover open, as a system pull-down does (D5).
+    static let clickTime: TimeInterval = 0.3
+
+    /// The body's height for `items`: the rows, a line between groups and
+    /// the padding.
+    static func bodyHeight(_ items: [SpacesLogic.PlusMenuItem]) -> CGFloat {
+      items.reduce(2 * padding) { $0 + ($1 == .divider ? lineHeight : rowHeight) }
+    }
+
+    /// Where the popover goes (D4), in screen coordinates: its panel's frame,
+    /// the body and the arrow under it, and the arrow tip's x. The body's
+    /// trailing edge is the button's, moved to start `windowMargin` inside
+    /// `window` where that's before its leading edge; the tip is at the
+    /// button's middle or `arrowTipInset` before the body's trailing edge,
+    /// whichever comes first. Mirrored right to left.
+    static func place(
+      button: NSRect, window: NSRect, bodyHeight: CGFloat, rightToLeft: Bool = false
+    ) -> (frame: NSRect, tipX: CGFloat) {
+      let x: CGFloat
+      let tipX: CGFloat
+      if rightToLeft {
+        x = min(button.minX, window.maxX - windowMargin - width)
+        tipX = max(button.midX, x + arrowTipInset)
+      } else {
+        x = max(button.maxX - width, window.minX + windowMargin)
+        tipX = min(button.midX, x + width - arrowTipInset)
+      }
+      let bodyBottom = button.maxY + gap
+      return (NSRect(x: x, y: bodyBottom - arrowHeight, width: width, height: bodyHeight + arrowHeight), tipX)
+    }
+  }
+
   /// A split's row.
   enum Split {
     /// The gap between the chips.

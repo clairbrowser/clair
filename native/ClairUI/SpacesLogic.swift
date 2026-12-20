@@ -124,12 +124,44 @@ enum SpacesLogic {
     let isEnabled: Bool
   }
 
-  /// An item of the footer's plus menu (sidebar spec, "Plus menu").
+  /// An item of the footer's plus menu (sidebar spec, "Plus menu"), with its
+  /// icon, its title and its shortcut, as Arc's rows (match-arc-plus-menu
+  /// D3).
   enum PlusMenuItem: Equatable {
     case newSpace, newFolder, divider, newTab
+
+    /// The row's SF Symbol, or nil for the line.
+    var symbol: String? {
+      switch self {
+      case .newSpace: "plus.rectangle.portrait"
+      case .newFolder: "folder"
+      case .divider: nil
+      case .newTab: "plus.rectangle"
+      }
+    }
+
+    /// The row's title, or nil for the line. New Space has no ellipsis
+    /// here, as in Arc; the Spaces menu keeps its own.
+    var title: String? {
+      switch self {
+      case .newSpace:
+        String(
+          localized: "New Space", bundle: #bundle,
+          comment: "Row of the popover the sidebar's + button opens. Starts making a new Space.")
+      case .newFolder:
+        String(
+          localized: "New Folder", bundle: #bundle,
+          comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
+      case .divider: nil
+      case .newTab: NewTabRowView.title
+      }
+    }
+
+    /// The keys shown at the row's trailing end, as the menu bar's.
+    var shortcut: [String] { self == .newTab ? ["⌘", "T"] : [] }
   }
 
-  /// The plus menu: New Space…, New Folder, a divider and New Tab, or New
+  /// The plus menu: New Space, New Folder, a divider and New Tab, or New
   /// Tab alone in incognito and guest windows.
   static func plusMenu(showsSpaces: Bool) -> [PlusMenuItem] {
     showsSpaces ? [.newSpace, .newFolder, .divider, .newTab] : [.newTab]

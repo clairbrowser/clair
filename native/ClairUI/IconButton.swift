@@ -13,8 +13,19 @@ import AppKit
 /// button's, which is Clair's design (`Metrics.IconButton`), not the glyph's.
 ///
 /// With `makeMenu`, it's a pull-down: the menu opens on the press, under the
-/// button, and VoiceOver reads it as a menu button.
+/// button, and VoiceOver reads it as a menu button. With `onPress`, it opens
+/// something of its own on the press and follows the pointer until the
+/// release, as the footer's plus does (match-arc-plus-menu D5).
 class IconButton: NSButton {
+  /// A press of a button with `onPress`: its start, the pointer's moves and
+  /// its release, the pointer's place on the screen, how long after the
+  /// press, and whether it was on the button.
+  enum Press: Equatable {
+    case began
+    case moved(NSPoint)
+    case ended(NSPoint, after: TimeInterval, onButton: Bool)
+  }
+
   /// What the button shows, in its middle.
   enum Glyph: Equatable {
     case symbol(String, size: CGFloat, weight: NSFont.Weight)
@@ -71,6 +82,23 @@ class IconButton: NSButton {
   var onClick: () -> Void = {}
   /// Builds the menu, as it opens, for a pull-down.
   var makeMenu: (() -> NSMenu?)?
+  /// What a press does, in place of a click: called as it begins, as the
+  /// pointer moves and at the release. The keyboard and VoiceOver begin it
+  /// alone.
+  var onPress: ((Press) -> Void)?
+  /// Whether VoiceOver reads it as a menu button named `help`, as a
+  /// pull-down.
+  var isMenuButton = false
+  /// Whether what it opens is open: no hover fill and no tooltip meanwhile.
+  var isOpen = false {
+    didSet {
+      guard isOpen != oldValue else { return }
+      updateFill(animated: true)
+      updateTooltip()
+    }
+  }
+  /// Whether VoiceOver reads it as a pull-down.
+  private var isPullDown: Bool { makeMenu != nil || isMenuButton }
   /// Whether clicks pass through the button to what's behind it, while it
   /// looks as it does.
   var ignoresClicks = false
@@ -222,7 +250,7 @@ class IconButton: NSButton {
   private func updateFill(animated: Bool) {
     guard let layer else { return }
     var color: CGColor?
-    if hover.isHovered && isEnabled && hasHoverBackground {
+    if hover.isHovered && isEnabled && hasHoverBackground && !isOpen {
       effectiveAppearance.performAsCurrentDrawingAppearance {
         color = NSColor.labelColor.withAlphaComponent(Self.hoverOpacity).cgColor
       }
@@ -291,7 +319,7 @@ class IconButton: NSButton {
   /// the pointer show its own after its delay.
   private func updateTooltip() {
     let center = TooltipCenter.shared
-    let tooltip = showsTooltip ? Tooltip(text: help, shortcut: shortcut) : nil
+    let tooltip = showsTooltip && !isOpen ? Tooltip(text: help, shortcut: shortcut) : nil
     if hover.isHovered, tooltip == nil {
       center.pointer(isOver: false, self, tooltip: nil)
       center.dismiss()
@@ -318,11 +346,41 @@ class IconButton: NSButton {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    if onPress != nil {
+      trackPress(from: event)
+      return
+    }
     guard makeMenu != nil else {
       super.mouseDown(with: event)
       return
     }
     openMenu()
+  }
+
+  /// Begins the press, then follows the pointer until the release.
+  private func trackPress(from down: NSEvent) {
+    guard let onPress, let window else { return }
+    onPress(.began)
+    window.trackEvents(
+      matching: [.leftMouseDragged, .leftMouseUp], timeout: NSEvent.foreverDuration, mode: .eventTracking
+    ) { event, stop in
+      guard let event else {
+        stop.pointee = true
+        return
+      }
+      MainActor.assumeIsolated {
+        let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
+        guard event.type == .leftMouseUp else {
+          onPress(.moved(point))
+          return
+        }
+        let local = window.convertPoint(fromScreen: point)
+        let onButton = bounds.contains(convert(local, from: nil))
+        onPress(.ended(point, after: event.timestamp - down.timestamp, onButton: onButton))
+        stop.pointee = true
+      }
+    }
+    hover.update()
   }
 
   /// Opens the menu under the button, or over it where the screen has no
@@ -354,6 +412,10 @@ class IconButton: NSButton {
   override func drawFocusRingMask() { bounds.fill() }
 
   override func performClick(_ sender: Any?) {
+    if let onPress {
+      onPress(.began)
+      return
+    }
     guard makeMenu != nil else {
       super.performClick(sender)
       return
@@ -364,11 +426,11 @@ class IconButton: NSButton {
   // MARK: Accessibility
 
   override func isAccessibilityElement() -> Bool { true }
-  override func accessibilityRole() -> NSAccessibility.Role? { makeMenu != nil ? .menuButton : .button }
+  override func accessibilityRole() -> NSAccessibility.Role? { isPullDown ? .menuButton : .button }
   /// A pull-down's name is its title; empty, rather than nil, keeps its
   /// symbol's own description ("add") from standing in for a label.
-  override func accessibilityLabel() -> String? { makeMenu != nil ? "" : accessibilityText ?? help }
-  override func accessibilityTitle() -> String? { makeMenu != nil ? help : nil }
+  override func accessibilityLabel() -> String? { isPullDown ? "" : accessibilityText ?? help }
+  override func accessibilityTitle() -> String? { isPullDown ? help : nil }
   override func accessibilityChildren() -> [Any]? { [] }
 
   /// The button itself, wherever on it, as VoiceOver and XCUITest ask what's
@@ -382,6 +444,11 @@ class IconButton: NSButton {
 
   override func accessibilityPerformPress() -> Bool {
     guard isEnabled else { return false }
+    if let onPress {
+      // After the accessibility call returns, as a menu's.
+      DispatchQueue.main.async { onPress(.began) }
+      return true
+    }
     guard makeMenu != nil else {
       onClick()
       return true
@@ -392,7 +459,7 @@ class IconButton: NSButton {
   }
 
   override func accessibilityPerformShowMenu() -> Bool {
-    makeMenu != nil ? accessibilityPerformPress() : super.accessibilityPerformShowMenu()
+    isPullDown ? accessibilityPerformPress() : super.accessibilityPerformShowMenu()
   }
 }
 
