@@ -14,9 +14,10 @@
 
 ## 3. The compact strip
 
-- [ ] 3.1 Turn compact below 22 pt with a 22.5 pt wide item (design D3); verify by moving `nineSpacesTurnCompactInANarrowSidebar`, `compactnessComesFromTheRoom` and `anotherSpaceShownInACompactStripTakesTheWideItem` to the new widths, with a case at exactly 22 pt, and that `nineSpacesFitBetweenTheButtons` and `theLayoutIsSoundAtEachSidebarWidth` still pass
-- [ ] 3.2 Make the hovered item the wide one in a compact strip, with no fill, and the current one a small dot (design D4); verify with a `SidebarFooterTests` test that hovering the fourth of nine Spaces gives it 22.5 pt and the current one the others' width, that the strip keeps its width, that leaving puts it back, and that a whole strip's frames don't change under the pointer
-- [ ] 3.3 Keep the wide item during a press and a reorder drag (design D4); verify the reorder suite passes with a compact strip in `aDropMovesTheSpace`
+- [ ] 3.1 Make an item 34 × 32 pt with no overlap, its fill and focus ring 6 pt round, and its narrowest 7 pt (design D3, D3a); verify by moving `eachSpaceHasAnItemBetweenTheButtons`, `theNewSpaceDotKeepsItsWidth` and `expectEvenlySpaced` to the new sizes, with a test that the hovered item's fill layer has the item's bounds at 34 pt and at 27 pt
+- [ ] 3.2 Turn compact below 22 pt with a 22.5 pt wide item (design D3); verify by moving `nineSpacesTurnCompactInANarrowSidebar`, `compactnessComesFromTheRoom` and `anotherSpaceShownInACompactStripTakesTheWideItem` to the new widths, with a case at exactly 22 pt, and that `nineSpacesFitBetweenTheButtons` and `theLayoutIsSoundAtEachSidebarWidth` still pass
+- [ ] 3.3 Make the hovered item the wide one in a compact strip, with no fill, and the current one a small dot (design D4); verify with a `SidebarFooterTests` test that hovering the fourth of nine Spaces gives it 22.5 pt and the current one the others' width, that the strip keeps its width, that leaving puts it back, and that a whole strip's frames don't change under the pointer
+- [ ] 3.4 Keep the wide item during a press and a reorder drag (design D4); verify the reorder suite passes with a compact strip in `aDropMovesTheSpace`
 
 ## 4. Motion
 
@@ -33,7 +34,7 @@
 ## 6. Checks
 
 - [ ] 6.1 Add states to `tests/probe/compare.sh` for the switcher under the pointer in a whole strip, in a compact strip, with its tooltip, and with more Spaces than fit, scrolled to its start and to its end, and list them in `tests/probe/README.md`; verify `compare.sh --list` shows them in their group
-- [ ] 6.2 Run `tests/probe/compare.sh` with those states and the existing switcher states in light, dark and narrow; verify they match `arc-reference/README.md`, settle design.md's open question on the fill's size, and put the pixel report in the pull request
+- [ ] 6.2 Run `tests/probe/compare.sh` with those states and the existing switcher states in light, dark and narrow; verify they match `arc-reference/README.md`, the fill's 34 × 32 pt among them, and put the pixel report in the pull request
 - [ ] 6.3 Record a keyboard switch and a hover in a compact strip with `tests/probe/record.sh`; verify the durations against `arc-reference/README.md` frame by frame
 - [ ] 6.4 Run `tests/probe/resize-walk.sh --states` with the states that show the switcher; verify it reports no layout fault
 - [ ] 6.5 Run `scripts/check-localization.sh` and add the Changie fragment; verify the check passes and `changie` lists the fragment

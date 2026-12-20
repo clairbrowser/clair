@@ -6,7 +6,7 @@ See `proposal.md` for the differences from Arc and `arc-reference/README.md` for
 
 Today (`native/ClairUI/SpaceSwitcher.swift`):
 
-- `SpaceSwitcherView` is a stack of `SpaceSwitcherItemView`s whose widths follow one layout guide, 36 pt down to 10. In `layout()` it tells its items whether the strip is compact, from the strip's room (`isCompact(stripWidth:items:)`), at 24 pt or narrower.
+- `SpaceSwitcherView` is a stack of `SpaceSwitcherItemView`s whose widths follow one layout guide, 36 pt down to 10, 34 pt high, overlapping by 2 pt. In `layout()` it tells its items whether the strip is compact, from the strip's room (`isCompact(stripWidth:items:)`), at 24 pt or narrower.
 - The current Space's item has its own width constraints (at least the guide's, at least 24 pt), switched on `item.isCurrent`.
 - An item draws its icon or dot as a bitmap into one `content` layer, with every implicit animation off, and shows its hover fill at once. It sets `toolTip`, which never shows.
 - `TooltipCenter` shows one tooltip, `Tooltip(text:shortcut:)`, below and after the pointer, after 470 ms, and hides it at once when the pointer leaves the control. Moving to another control hides it and starts the delay again.
@@ -17,15 +17,14 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 
 **Goals:**
 
-- The switcher behaves as the recordings show, at Clair's item sizes.
+- The switcher behaves as the recordings show, at the sizes they show.
 - The tooltip's new chip and its place are options of `Tooltip` any control can use.
 
 **Non-Goals:**
 
 - The fade-out of Arc's tooltip as the pointer leaves, about 250 ms: Clair's tooltips hide at once, everywhere.
 - Arc's tooltip colours, and a profile icon: Clair's profiles have none.
-- The size of an item, its box for clicks and for the hover fill: 36 × 34 pt, each overlapping the next by 2 pt, which gives the 34 pt between items in a wide sidebar. An earlier probe of Arc measured it; one of the new recordings suggests 34 × 32 pt without an overlap, which the probe comparison is to settle (Open Questions) before anything changes.
-- The New Space form's dot, the extra dot after the items while a Space is being made: it keeps its 36 pt, takes no clicks, and gets no tooltip, no hover and no new motion.
+- The New Space form's dot, the extra dot after the items while a Space is being made: it is as wide as an item at its widest, now 34 pt, takes no clicks, and gets no tooltip, no hover and no new motion.
 - The reorder drag in a strip that scrolls: it works among the items in sight and doesn't scroll the strip.
 - A fade at the strip's clipped ends: the owner describes none in Arc.
 - Any change to `ClairHost.h` or the engine.
@@ -62,7 +61,13 @@ The chip shows only with more than one profile: with one, it says nothing, as th
 
 ### D3: Compact below 22 pt, the wide item 22.5 pt
 
-`compactItemWidth` becomes 22, and `isCompact(stripWidth:items:)` answers whether the even share is below it, less the same tolerance: Arc's strip is whole at exactly 22 pt. A new `wideItemWidth` is 22.5 pt, what the wide item keeps. `minimumItemWidth` stays 10 pt unless nine Spaces no longer fit the narrowest sidebar's 80 pt with a 22.5 pt item; the existing test `nineSpacesFitBetweenTheButtons` decides.
+`compactItemWidth` becomes 22, and `isCompact(stripWidth:items:)` answers whether the even share is below it, less the same tolerance: Arc's strip is whole at exactly 22 pt. A new `wideItemWidth` is 22.5 pt, what the wide item keeps. `minimumItemWidth` becomes 7 pt: with a 22.5 pt wide item and no overlap (D3a), eight others share 57.5 of the narrowest sidebar's 80 pt, 7.2 pt each, so nine Spaces still fit there, as `nineSpacesFitBetweenTheButtons` checks. Arc's own minimum isn't known: its seven Spaces had 9.5 pt each at 164 pt. A 4 pt dot every 7 pt leaves 3 pt between dots.
+
+### D3a: An item is 34 × 32 pt, and the items touch
+
+The owner chose the new recordings' measurement over the earlier probe's: the hover fill is as wide as the item and 32 pt high, 34 pt wide where the items have room, with nothing between two items. So `itemWidth` becomes 34, `itemHeight` 32 and `spacing` 0: the same 34 pt from one item to the next, and the same strip width, as 36 pt items overlapping by 2. The fill is the item's bounds with a corner radius of 6 pt, `Metrics.IconButton.cornerRadius`, as the 32 pt buttons beside it; Arc's measures 6 to 7. Its colour stays `SidebarFill.hoverColor`, the sidebar's own, which is close to Arc's 8% black. The focus ring follows the same shape.
+
+A press is the item's box, so it is 2 pt shorter and, at the strip's two ends, 1 pt narrower than today; between items the boxes meet where they overlapped. `isCompact(stripWidth:items:)` and the tests' `expectEvenlySpaced` lose their overlap term.
 
 ### D4: The wide item is the hovered one, or the current one
 
@@ -114,6 +119,3 @@ When the current Space changes, `show(_:)` scrolls its item into view after the 
 - [Existing tests pin 24 pt] → `nineSpacesTurnCompactInANarrowSidebar` and `anotherSpaceShownInACompactStripTakesTheWideItem` move to 22 and 22.5 pt with the change that needs them.
 - [Three layers per item cost more than one] → At most a dozen items; the icons are still drawn once per change of icon, size or appearance.
 
-## Open Questions
-
-- The hover agent's measurement puts Arc's whole-strip fill at the item's 34 × 32 pt, where Clair's item is 36 × 34 pt from an earlier probe. Which is right is for `tests/probe/compare.sh` to say; this change keeps Clair's.

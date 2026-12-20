@@ -64,6 +64,12 @@ While a switcher item's tooltip shows, moving the pointer onto another item SHAL
 - **WHEN** a tooltip shows, the pointer moves up onto the tab list, and then back onto an item
 - **THEN** the tooltip hides as the pointer leaves, and shows again only after the delay
 
+### Requirement: Switcher item's size and fill
+As in Arc, a switcher item SHALL be 34 points wide where the footer has room and 32 points high, and the items SHALL touch without overlapping. The fill an item shows under the pointer SHALL be the item's size, with rounded corners as the footer's buttons have. A press anywhere in an item's box SHALL be that item's.
+#### Scenario: The fill's size
+- **WHEN** the pointer is on an item in a sidebar wide enough for the items' widest, then in one where they have narrowed to 27 points
+- **THEN** the fill is 34 points wide and 32 high in the first and 27 wide and 32 high in the second, and it covers no part of a neighbouring item
+
 ### Requirement: Switcher item under the pointer
 In a whole strip, the item under the pointer SHALL show a fill, and its icon in full colour or its dot darker, with no item moving. In a compact strip, as in Arc, the item under the pointer SHALL be the wide one, showing its Space's icon in full colour or the large dot, while the current Space's item is a small dot like the others, and no fill SHALL show. The strip's width SHALL stay the same. When the pointer leaves the strip, the current Space's item SHALL be the wide one again.
 
