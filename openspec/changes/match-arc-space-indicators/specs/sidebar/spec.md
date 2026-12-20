@@ -71,3 +71,22 @@ As in Arc, the switcher SHALL animate what changes in it in under 0.2 seconds: a
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on, the strip is compact and the pointer moves onto another Space's item
 - **THEN** the items are in their new places and sizes at once
+
+### Requirement: Space switcher scrolls when it doesn't fit
+With more Spaces than the switcher's room holds at its items' narrowest, the strip SHALL keep its room between the footer's buttons, be clipped at its ends and scroll sideways, as Arc's, without a visible scroller. The downloads button and the plus button SHALL keep their places. When the current Space changes, the strip SHALL scroll just far enough to show that Space's item whole. Hovering an item and its tooltip SHALL work as in a strip that fits.
+
+#### Scenario: More Spaces than fit
+- **WHEN** there are fourteen Spaces in a sidebar of 164 points
+- **THEN** the plus button is where it is with two Spaces, the strip ends before it, the last Spaces' items are out of sight, and no scroller shows
+
+#### Scenario: Scrolling the strip
+- **WHEN** the user then scrolls sideways over the switcher
+- **THEN** the items move under the pointer until the last Space's item shows, and clicking it shows that Space
+
+#### Scenario: Switching to a Space out of sight
+- **WHEN** the strip shows its first items, the window shows the first Space, and the user chooses the fourteenth from the Spaces menu
+- **THEN** the strip scrolls until the fourteenth Space's item shows whole, as the wide item
+
+#### Scenario: Spaces that fit
+- **WHEN** there are nine Spaces in a sidebar of 164 points
+- **THEN** every item shows and the strip doesn't scroll

@@ -11,6 +11,7 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 - An item draws its icon or dot as a bitmap into one `content` layer, with every implicit animation off, and shows its hover fill at once. It sets `toolTip`, which never shows.
 - `TooltipCenter` shows one tooltip, `Tooltip(text:shortcut:)`, below and after the pointer, after 470 ms, and hides it at once when the pointer leaves the control. Moving to another control hides it and starts the delay again.
 - A Space has a `profileID`; a profile has only a name (`ClairHost.h`).
+- With more Spaces than fit at 10 pt each, the footer's row grows past the footer: its trailing constraint is below required (`SidebarFooterView`, `end`), so the plus button goes out past the sidebar's edge and the last items with it.
 
 ## Goals / Non-Goals
 
@@ -23,7 +24,9 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 
 - Arc's tooltip timing: its content changing in one frame from an item to the next, and its fade-out. The owner settled on Clair's usual behaviour, where the tooltip hides and shows again after the delay.
 - Arc's tooltip colours, and a profile icon: Clair's profiles have none.
-- The items' 36 × 34 pt and their 2 pt overlap, the reorder drag, the New Space form's dot.
+- The items' 36 × 34 pt and their 2 pt overlap, the New Space form's dot.
+- The reorder drag in a strip that scrolls: it works among the items in sight and doesn't scroll the strip.
+- A fade at the strip's clipped ends: the owner describes none in Arc.
 - Any change to `ClairHost.h` or the engine.
 
 ## Decisions
@@ -77,11 +80,23 @@ Nothing animates when the strip turns compact or whole as it's resized (Arc chan
 
 *Alternative:* a cross-fade (`CATransition`) of the one bitmap layer. Less code, but the dots would fade between sizes where Arc's grow, and a fade can't slide.
 
+### D6: The strip scrolls in the switcher's own room
+
+`SpaceSwitcherView` holds its strip in a horizontal `NSScrollView` with no scrollers, no background and no vertical scrolling, in place of holding it directly. The strip, the document view, is at least as wide as the clip view at a priority below the items' narrowing, and never narrower than its items at `minimumItemWidth`: while the Spaces fit, it is exactly the clip view's width and everything lays out as today; with more, it is wider and scrolls. The switcher's own width no longer follows its items past the room it has, so the footer's row always ends at the footer's edge: `end` becomes a required constraint, and the plus keeps its place.
+
+When the current Space changes, `show(_:)` scrolls its item into view after the layout (`scrollToVisible`), inside the same animation group as the slide (D5), at once with Reduce Motion on. A resize keeps the current item in view the same way, without an animation.
+
+`isCompact(stripWidth:items:)` takes the document's width, so a scrolling strip is always compact. The tooltip's rectangle (D1) is the switcher's frame, not the strip's, so it doesn't move with the scroll. The New Space form's dot stays the strip's last view and scrolls with it; the form scrolls the strip to its end as it opens.
+
+*Alternatives:* narrowing the items below 10 pt (nothing left to click on, and no end to it); wrapping to a second line (the footer is one 50 pt band); hand-rolled scrolling by translating the strip's layer (no elasticity or momentum, and the tracking areas wouldn't follow).
+
 ## Risks / Trade-offs
 
 - [A layout animated inside a layout pass] → The wide item changes from a hover or a model change, not from `layout()`: the switcher marks itself and animates in the hover callback and in `show(_:)`, never while laying out, and `isInCompactStrip` is still set in `layout()` without an animation.
 - [Hover while the sidebar is being resized, or as the strip turns compact under the pointer] → `isWide` is worked out again in `layout()` from the same three inputs, without an animation.
 - [The tooltip's fixed place hides it under a popover or off a small screen] → It is kept on the screen as today; nothing else shows above the footer while the pointer rests there.
+- [A scroll view takes the scroll wheel from the tab list above it] → It only takes events over the footer's switcher, and passes vertical ones on, having no vertical scrolling.
+- [Scrolling moves the items under a resting pointer, so the hovered, wide item changes as the strip moves] → That is the compact hover working as specified; the tooltip hides as the pointer's item changes, as from any control to the next.
 - [Existing tests pin 24 pt] → `nineSpacesTurnCompactInANarrowSidebar` and `anotherSpaceShownInACompactStripTakesTheWideItem` move to 22 and 22.5 pt with the change that needs them.
 - [Three layers per item cost more than one] → At most a dozen items; the icons are still drawn once per change of icon, size or appearance.
 

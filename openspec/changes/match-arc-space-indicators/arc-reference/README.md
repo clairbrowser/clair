@@ -58,6 +58,10 @@ Compact strip (about 211 pt):
 - A Space without an icon that becomes current has its dot grow from 4 to 8 pt and darken, in about 150 ms.
 - The items between slide about 4 pt as the slots change.
 
+## More Spaces than fit
+
+Not recorded: the owner's description. With more Spaces than the sidebar has room for, the strip is clipped and scrolls sideways, with no scroller showing.
+
 ## Not recorded
 
-The sidebar being widened; the strip with another number of Spaces, or with more than fit; the tooltip near the trailing edge of the screen; the delay before the tooltip, measured from the pointer's arrival; the easing curves.
+The sidebar being widened; the strip with another number of Spaces, the tooltip near the trailing edge of the screen; the delay before the tooltip, measured from the pointer's arrival; the easing curves.
