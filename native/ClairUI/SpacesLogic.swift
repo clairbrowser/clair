@@ -41,28 +41,42 @@ enum SpacesLogic {
     let name: String
     /// The Space's emoji, or nil for a dot.
     let icon: String?
-    let isCurrent: Bool
+    private(set) var isCurrent: Bool
     /// For the runtime suite: "clair.space.1" for the first Space.
     let identifier: String
+    /// The name of the Space's profile, for its tooltip's chip: nil with one
+    /// profile, where it says nothing (match-arc-space-indicators D2).
+    var profileName: String?
+    /// The keys that show the Space, ⌃1 to ⌃9, for its tooltip: none from the
+    /// tenth Space on.
+    var shortcut: [String] = []
 
     var id: SpaceID { spaceID }
 
     /// The same item, not marked current, as while the New Space form shows.
     var notCurrent: SwitcherItem {
-      SwitcherItem(spaceID: spaceID, name: name, icon: icon, isCurrent: false, identifier: identifier)
+      var item = self
+      item.isCurrent = false
+      return item
     }
   }
 
+  /// How many Spaces have a shortcut: ⌃1 to ⌃9.
+  static let shortcutCount = 9
+
   /// One item per Space, in order, or none with one Space unless
-  /// `includingOne`, as while the New Space form shows.
-  static func switcherItems(_ spaces: [any ClairSpace], shown: SpaceID, includingOne: Bool = false)
-    -> [SwitcherItem]
-  {
+  /// `includingOne`, as while the New Space form shows. Each has its
+  /// profile's name while there is more than one of `profiles`.
+  static func switcherItems(
+    _ spaces: [any ClairSpace], profiles: [any ClairProfile] = [], shown: SpaceID, includingOne: Bool = false
+  ) -> [SwitcherItem] {
     guard spaces.count > 1 || (includingOne && !spaces.isEmpty) else { return [] }
     return spaces.enumerated().map { index, space in
       SwitcherItem(
         spaceID: space.spaceID, name: space.name, icon: space.icon, isCurrent: space.spaceID == shown,
-        identifier: "clair.space.\(index + 1)")
+        identifier: "clair.space.\(index + 1)",
+        profileName: profiles.count > 1 ? profiles.first { $0.profileID == space.profileID }?.name : nil,
+        shortcut: index < shortcutCount ? ["⌃", "\(index + 1)"] : [])
     }
   }
 

@@ -20,7 +20,7 @@ extension NSLayoutConstraint.Priority {
   /// the window's own size, which AppKit holds at 500, so the window can be
   /// made narrower than the sidebar and the page's minimum want, and the
   /// sidebar gives way; above the split view's holding priorities. What in
-  /// the sidebar may give way, such as the end of the footer's row, does so
+  /// the sidebar may give way, such as the Space switcher's strip, does so
   /// below it, or it would widen the sidebar instead.
   static let sidebarWidth = NSLayoutConstraint.Priority(rawValue: 400)
   /// What in the page area may give way (adopt-idiomatic-appkit-window

@@ -87,6 +87,23 @@ struct SpacesLogicTests {
     #expect(items.map(\.identifier) == ["clair.space.1", "clair.space.2"])
   }
 
+  /// An item has its profile's name while there are two profiles, and none
+  /// with one; the first nine have the keys of their shortcut
+  /// (match-arc-space-indicators D2).
+  @Test func switcherItemsHaveTheirProfileAndTheirKeys() {
+    let profiles = [FakeProfile(id: "p", name: "Personal"), FakeProfile(id: "o", name: "Office")]
+    let ten: [any ClairSpace] = (1...10).map { FakeSpace(id: "\($0)", name: "\($0)", profile: $0 == 2 ? "o" : "p") }
+    let two = SpacesLogic.switcherItems(ten, profiles: profiles, shown: "1")
+    #expect(two.prefix(3).map(\.profileName) == ["Personal", "Office", "Personal"])
+    #expect(two[1].shortcut == ["⌃", "2"])
+    #expect(two[8].shortcut == ["⌃", "9"])
+    #expect(two[9].shortcut.isEmpty)
+    #expect(two[1].notCurrent.profileName == "Office")
+    let one = SpacesLogic.switcherItems(ten, profiles: [profiles[0]], shown: "1")
+    #expect(one.allSatisfy { $0.profileName == nil })
+    #expect(one[0].shortcut == ["⌃", "1"])
+  }
+
   @Test func aDraggedSpaceLandsInTheNearestSlot() {
     // Five items 34 pt apart: half a pitch or more moves one slot.
     #expect(SpacesLogic.dragTarget(from: 4, translation: -136, pitch: 34, count: 5) == 0)

@@ -10,11 +10,13 @@ import ClairHost
 /// menu trailing and the Space switcher between them, in one row
 /// (adopt-idiomatic-appkit-window D6). The switcher has Arc's room, from
 /// 1 pt after the downloads button up to the plus, and its items narrow so
-/// that nine Spaces fit in the narrowest sidebar, the plus moving a few
-/// points towards the edge; more than fit at their narrowest push it out past
-/// the sidebar's edge. The
-/// line above the footer shows while the list scrolls, unless the update
-/// banner, which has its own, shows.
+/// that nine Spaces fit in the narrowest sidebar; more than fit at their
+/// narrowest scroll in that room, and the buttons keep their places
+/// (match-arc-space-indicators D6). The line above the footer shows while
+/// the list scrolls, unless the update banner, which has its own, shows.
+///
+/// It reads the Spaces and the profiles, whose names the switcher's tooltips
+/// show.
 ///
 /// It reads the model in `updateConstraints()`, which AppKit runs again when
 /// what it read changes (D9): the switcher's items change its row's
@@ -39,10 +41,12 @@ final class SidebarFooterView: NSView {
   /// The downloads list, while it shows.
   var popover: NSPopover? { anchor.popover }
 
-  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
+  /// `tooltips` is where the switcher's items show theirs: the app's, but in
+  /// tests.
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, tooltips: TooltipCenter = .shared) {
     self.model = model
     self.actions = actions
-    switcher = SpaceSwitcherView(actions: actions)
+    switcher = SpaceSwitcherView(actions: actions, tooltips: tooltips)
     anchor = PopoverAnchorView(
       // Above the button: the anchor is flipped, so its top is minY.
       edge: .minY, wants: { [weak model] in model?.isDownloadsListOpen ?? false },
@@ -88,16 +92,11 @@ final class SidebarFooterView: NSView {
     row.setCustomSpacing(Metrics.Footer.switcherLeadingGap, after: downloadsSlot)
     row.setCustomSpacing(Metrics.Footer.switcherTrailingGap, after: switcher)
     addSubview(constrained: row)
-    // A strip too long for the sidebar, even at its narrowest items, makes
-    // the row longer than the footer, which pushes the plus button out past
-    // the sidebar's edge: the row's end gives way before its margins or its
-    // controls, and before the sidebar's chosen width, which it would
-    // otherwise widen.
-    let end = row.trailingAnchor.constraint(equalTo: trailingAnchor)
-    end.priority = .sidebarWidth - 10
+    // The row ends at the footer's edge, whatever the strip holds: a strip
+    // too long for its room scrolls there (match-arc-space-indicators D6).
     NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor), end, row.topAnchor.constraint(equalTo: topAnchor),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
     updateLine()
   }
@@ -121,7 +120,9 @@ final class SidebarFooterView: NSView {
     // The form's dot follows every Space's, even the only one's.
     let items =
       model.showsSpaces
-      ? SpacesLogic.switcherItems(model.spaces.spaces, shown: model.shownSpaceID, includingOne: creating) : []
+      ? SpacesLogic.switcherItems(
+        model.spaces.spaces, profiles: model.spaces.profiles, shown: model.shownSpaceID, includingOne: creating)
+      : []
     switcher.show(creating ? items.map(\.notCurrent) : items, newSpaceDot: creating)
     switcher.isHidden = items.isEmpty && !(creating && model.showsSpaces)
     let isWindowKey = model.isWindowKey
