@@ -210,6 +210,23 @@ struct TabListRowLayoutTests {
     return window
   }
 
+  /// A regression: a folder's name sat 1 pt closer to its icon than in Arc,
+  /// the icon centred on a favicon's place. The icon starts a point before
+  /// that, and the name still starts where a tab's title does.
+  @Test func aFoldersIconSitsAsArcsBeforeItsName() throws {
+    let folder = FolderCell(frame: .zero)
+    folder.show(.folder(FolderCell.Content(folder: FakeFolder(id: "docs", name: "Docs"))), id: "folder", indent: 0)
+    let folderWindow = laidOut(folder, width: 300)
+    defer { folderWindow.contentView = nil }
+    let tab = fullTabCell(indicators: [], isAudible: false)
+    let tabWindow = laidOut(tab, width: 300)
+    defer { tabWindow.contentView = nil }
+    let icon = frame(of: try #require(view("clair.folderIcon", in: folder)), in: folder)
+    let favicon = frame(of: try #require(view("clair.tabFavicon", in: tab)), in: tab)
+    #expect(icon.midX == favicon.midX - Metrics.Folder.iconLead)
+    #expect(frame(of: folder.titleLabel, in: folder).minX == frame(of: tab.titleLabel, in: tab).minX)
+  }
+
   /// The dot shows where the favicon's frame starts without it, centred on
   /// the pill, and the favicon, the speaker and the title are 14 points
   /// further in, as in Arc.

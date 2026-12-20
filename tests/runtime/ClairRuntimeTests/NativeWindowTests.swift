@@ -88,12 +88,14 @@ extension Browser {
   }
 
   /// Clicks the plus button of the window `root`, the first native window's
-  /// when nil, and then its popover's row `name`.
+  /// when nil, and then its popover's row `name`, by its place: XCUITest
+  /// clicks an element with a menu item's role only in a menu of the
+  /// system's, and waits for one to open.
   func choosePlusMenuRow(_ name: String, in root: XCUIElement? = nil) throws {
     element("clair.footerNew", in: root).click()
     let row = plusMenuRow(name)
     try require(row.waitForExistence(timeout: 5), "The plus menu has no \(name) row")
-    row.click()
+    row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
   }
 
   var sidebar: XCUIElement { element("clair.sidebar") }

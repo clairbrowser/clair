@@ -28,10 +28,15 @@ final class FolderCell: TabListTitleCell {
   required init(frame: NSRect) {
     super.init(frame: frame)
     titleLabel.font = Metrics.Folder.nameFont
-    // Arc's icon is wider than a favicon, centred where favicons are, so the
-    // name lines up with the tabs' titles.
+    // Arc's icon is wider than a favicon, about centred where favicons are,
+    // and the name lines up with the tabs' titles. The icon sits a point
+    // further towards the leading edge, so its ink ends 9.5 pt before the
+    // name while closed and 6.5 pt while open, as Arc's (match-arc-plus-menu
+    // D7).
     let overhang = (FolderIconView.size.width - Metrics.Row.iconSize) / 2
-    placeLeading(icon, inset: Metrics.Row.horizontalPadding - overhang, gap: Metrics.Row.titleGap - overhang)
+    let lead = Metrics.Folder.iconLead
+    placeLeading(
+      icon, inset: Metrics.Row.horizontalPadding - overhang - lead, gap: Metrics.Row.titleGap - overhang + lead)
     titleLabel.setAccessibilityIdentifier("clair.folderName")
     box.setAccessibilityIdentifier("clair.folderRow")
     box.elementOrder = { [unowned self] in [icon, field, titleLabel, button] }

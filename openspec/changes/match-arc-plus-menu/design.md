@@ -38,6 +38,7 @@ The panel's content view draws one path, the rounded rectangle joined to the arr
 
 - **As built:** the window's shadow drew a grey rim round the shape, which Arc's popover hasn't, so the panel has none and `PlusMenuSurfaceView` draws a soft shadow of its own (`Metrics.PlusMenu.shadow…`), in a transparent room 24 pt wide all round the popover: the panel's frame is the body, the arrow and that room. A press in the room is outside the popover and closes it; the content view's accessibility frame leaves the room out. The arrow is one outline with the body, its sides curving out of the body's edge into a rounded tip, as the author asked: drawn as a triangle against the body, it looked added on.
 
+- **As built, the colours** are `PlusMenuFill`, beside the view, and were tuned beside `arc-reference/` and by the author: an opaque `#FBFBFD` in Light Mode; in Dark Mode a dark grey, `#242428`, lighter than the sidebar with a white hairline at 10% along the outline, since a near black blended into the dark sidebar, where the shadow doesn't show; the highlight and the line the accent colour mixed into the surface by 30%, or 43% in Dark Mode; the titles and icons black or white; the shortcut, "⌘ T" with Arc's space, the accent mixed by 55% in Light Mode and white at 33% in Dark Mode. The icons are 16 pt semibold symbols.
 - **Colours** are in `Metrics.PlusMenu` or beside `SidebarFill`, resolved for the appearance: an opaque surface (`#FBFBFD` light; a near black in Dark Mode, without Arc's navy, which is its Space's colour), the highlight and the line from `controlAccentColor` mixed into the surface to Arc's strength, the titles and icons `labelColor`, and the shortcut a lighter tint in Light Mode and a grey in Dark Mode. They are tuned beside `arc-reference/` in task 2.5.
 - **The panel takes the browser window's appearance,** as the folder's popover does.
 
@@ -96,6 +97,8 @@ A third screenshot, of Arc's sidebar with closed folders above a tab, says which
 A fourth, of an open folder in Arc above a tab, agrees: the name again starts where the title does, the open icon's ink starts where the closed one's does and reaches 3 pt further towards the name, and it starts 28.5 to 29 pt before the name, against 28 pt in Clair's screenshot.
 
 Task 3.1 measures Clair's closed icon the same way before moving anything, since only its open icon has been compared: if the closed one already ends 9.5 pt before the name, the open drawing alone is 1 pt off inside `FolderIconView`; if it's 8.5 pt, the icon's place is. No requirement changes either way.
+
+- **Measured:** in the test copy, at 2 px per point, the closed icon's ink ended 8.5 pt before the name and the open one's 5.5 pt, with the name starting where a tab's title does (both at 44 pt from the window's edge). So the icon's place was 1 pt off: `FolderCell` places it `Metrics.Folder.iconLead`, 1 pt, before a favicon's middle and keeps the name where it was. Measured again after: 9.5 pt closed and 6.5 pt open, the name still at the tab title's 44 pt.
 
 ## Risks / Trade-offs
 

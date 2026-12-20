@@ -80,6 +80,9 @@ enum Metrics {
     static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
     /// How far a folder's tabs are indented, as Arc's.
     static let indent: CGFloat = 16
+    /// How far the icon sits before a favicon's middle, towards the leading
+    /// edge, which puts it as far from the name as Arc's.
+    static let iconLead: CGFloat = 1
   }
 
   /// A closed folder's popover (add-folder-hover-list D2, D5): its width,

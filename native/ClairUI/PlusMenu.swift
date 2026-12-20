@@ -68,7 +68,7 @@ enum PlusMenuRelease: Equatable {
 enum PlusMenuFill {
   static let surface = NSColor(name: nil) {
     $0.isDark
-      ? NSColor(srgbRed: 0x06 / 255, green: 0x06 / 255, blue: 0x08 / 255, alpha: 1)
+      ? NSColor(srgbRed: 0x24 / 255, green: 0x24 / 255, blue: 0x28 / 255, alpha: 1)
       : NSColor(srgbRed: 0xFB / 255, green: 0xFB / 255, blue: 0xFD / 255, alpha: 1)
   }
   /// The accent colour's share of the highlight and the line, as Arc's.
@@ -76,6 +76,9 @@ enum PlusMenuFill {
     surface.mix(with: .controlAccentColor, by: $0.isDark ? 0.43 : 0.3)
   }
   static let line = highlight
+  /// A hairline along the outline in Dark Mode, where the shadow doesn't
+  /// show against the dark sidebar.
+  static let outline = NSColor(name: nil) { $0.isDark ? NSColor(white: 1, alpha: 0.1) : .clear }
   /// The titles and icons: black, or white in Dark Mode, as Arc's.
   static let title = NSColor(name: nil) { $0.isDark ? .white : .black }
   static let shortcut = NSColor(name: nil) {
@@ -371,6 +374,16 @@ final class PlusMenuSurfaceView: NSView {
     PlusMenuFill.surface.setFill()
     shape.fill()
     NSGraphicsContext.restoreGraphicsState()
+    if isDark {
+      // Inside the outline, along the arrow too, so it's one edge.
+      NSGraphicsContext.saveGraphicsState()
+      let edge = shape
+      edge.addClip()
+      PlusMenuFill.outline.setStroke()
+      edge.lineWidth = 2
+      edge.stroke()
+      NSGraphicsContext.restoreGraphicsState()
+    }
     if let highlightRect {
       PlusMenuFill.highlight.setFill()
       let radius = Metrics.PlusMenu.highlightRadius
