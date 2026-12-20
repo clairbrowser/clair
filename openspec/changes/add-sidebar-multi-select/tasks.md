@@ -2,7 +2,7 @@
 
 ## 1. The selection's rules
 
-- [ ] 1.1 Check D5's assumption in the test copy (`tests/probe/launch-clair.sh`): from a scratch build, run three existing moves in one turn (two Today tabs and a pinned tab to the end of Today) and record the list at 60 fps. Verify that the list changes once, to the planned order, and note the result in `design.md`; if it doesn't, stop and change D5 with the author.
+- [x] 1.1 Check D5's assumption in the test copy (`tests/probe/launch-clair.sh`): from a scratch build, run three existing moves in one turn (two Today tabs and a pinned tab to the end of Today) and record the list at 60 fps. Verify that the list changes once, to the planned order, and note the result in `design.md`; if it doesn't, stop and change D5 with the author.
 - [ ] 1.2 Add `TabSelection` and `TabSelectionLogic` (D1): toggle, extend with the anchor and the last range, clear, and the derived selection. Verify with unit tests for each scenario of "Adding rows with Cmd+click", "The active tab's row is selected", "Selecting a range with Shift+click" and "The selection belongs to a window" in `specs/tab-selection/spec.md`.
 - [ ] 1.3 Give `TabListPress.effect` Command, Shift and the selected row (D2). Verify with unit tests for each row of D2's table, for "New Tab", a row's button and a rename field with each modifier, and for "What can be selected".
 - [x] 1.4 Add `mouse click|rightclick … [cmd|shift|alt|ctrl]` and `mouse where` to `tests/probe/tools/mouse.swift`, with their note in `tests/probe/README.md`. Verify that `tools/build.sh` compiles it and that `mouse click 1 2 bogus` exits 2 with the usage.
