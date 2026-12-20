@@ -50,8 +50,9 @@ enum SpaceHeaderEdit: Equatable {
 /// The current Space's icon and name above the tab list
 /// (migrate-sidebar-to-appkit D18): the icon, an emoji 16.5 pt across from
 /// 18 pt in, then the name 44 pt in, or the name alone from 16 pt in. Under
-/// the pointer, while the Space has pinned tabs or folders, a pill shows, the name slides aside for the chevron, and
-/// a click anywhere on it collapses or expands the pinned section; the More
+/// the pointer, while the Space has pinned tabs or folders, a pill shows, the
+/// name slides aside for the chevron, and a click anywhere on it collapses
+/// or expands the pinned section; the More
 /// button opens its menu, as a right-click does. Rename Space… turns the name
 /// into a field, with "Done" where the More button is. A row or tile dropped
 /// on it is pinned last, under Arc's band (D7).
