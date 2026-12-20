@@ -171,7 +171,14 @@ enum Metrics {
     /// Tab" row's, as in Arc.
     static let bottomGap: CGFloat = 4.5
     static let leading: CGFloat = 16
+    /// The dashed square that shows while the icon is picked.
     static let iconSize: CGFloat = 26
+    /// Arc's emoji: 16.5 pt across, from 18 pt in, with the name 44 pt in.
+    /// The icon's room in the row; its square is centred on it.
+    static let iconWidth: CGFloat = 20
+    static let iconFontSize: CGFloat = 14
+    static let iconLift: CGFloat = 1
+    static let iconGap: CGFloat = 8
     static let nameGap: CGFloat = 2
     /// Arc's name: 13 pt semibold, in the sidebar's secondary grey.
     static let nameFont = NSFont.systemFont(ofSize: 13, weight: .semibold)

@@ -48,8 +48,8 @@ enum SpaceHeaderEdit: Equatable {
 }
 
 /// The current Space's icon and name above the tab list, as in Arc
-/// (migrate-sidebar-to-appkit D18): the icon 26 pt across from 16 pt in, then
-/// the name, or the name alone. Under the pointer, while the Space has pinned
+/// (migrate-sidebar-to-appkit D18): the icon, an emoji 16.5 pt across from
+/// 18 pt in, then the name 44 pt in, or the name alone from 16 pt in. Under the pointer, while the Space has pinned
 /// tabs or folders, a pill shows, the name slides aside for the chevron, and
 /// a click anywhere on it collapses or expands the pinned section; the More
 /// button opens its menu, as a right-click does. Rename Space… turns the name
@@ -156,16 +156,22 @@ final class SpaceHeaderView: ElementView {
     titleRow.spacing = Metrics.SpaceHeader.nameGap
     titleRow.detachesHiddenViews = true
     iconBox.isHidden = true
-    for view in [icon, iconFrame] as [NSView] {
+    // The icon and its dashed square are wider than the icon's room in the
+    // row, and centred on it. The emoji sits 1 pt above the square's middle,
+    // which puts its middle half a point under the name's, as in Arc.
+    icon.size = Metrics.SpaceHeader.iconFontSize
+    for (view, lift) in [(icon, Metrics.SpaceHeader.iconLift), (iconFrame, 0)] as [(NSView, CGFloat)] {
       iconBox.addSubview(constrained: view)
       NSLayoutConstraint.activate([
-        view.leadingAnchor.constraint(equalTo: iconBox.leadingAnchor),
-        view.trailingAnchor.constraint(equalTo: iconBox.trailingAnchor),
-        view.topAnchor.constraint(equalTo: iconBox.topAnchor), view.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor),
+        view.centerXAnchor.constraint(equalTo: iconBox.centerXAnchor),
+        view.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
+        view.topAnchor.constraint(equalTo: iconBox.topAnchor, constant: -lift),
+        view.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor, constant: -lift),
       ])
     }
     titleRow.addArrangedSubview(iconBox)
     titleRow.addArrangedSubview(nameLabel)
+    titleRow.setCustomSpacing(Metrics.SpaceHeader.iconGap, after: iconBox)
     // The strip reads the name: a label's cell is an element of its own
     // even when the label isn't one.
     nameLabel.cell?.setAccessibilityElement(false)
@@ -194,7 +200,7 @@ final class SpaceHeaderView: ElementView {
       chevron.topAnchor.constraint(equalTo: topAnchor),
       more.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.SpaceHeader.moreTrailing),
       more.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
-      iconBox.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
+      iconBox.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconWidth),
       iconBox.heightAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
       rowStart, rowEnd, titleRow.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
     ])
