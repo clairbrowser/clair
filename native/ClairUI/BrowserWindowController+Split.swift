@@ -88,7 +88,7 @@ extension BrowserWindowController: SplitActions {
     case .pin(let pinID):
       guard let pin = model.spaces.pin(pinID), pin.tabID != ClairTabIDNone else { return nil }
       return model.tab(ofPin: pin) ?? PinsLogic.tab(of: pin)
-    case .folder: return nil
+    case .folder, .rows: return nil
     }
   }
 
@@ -172,7 +172,8 @@ extension BrowserWindowController: SplitActions {
     switch item {
     case .tab(let tabID): return tabID
     case .pin(let pinID): return copy(ofPin: pinID)
-    case .folder: return nil
+    // A selection makes no split (add-sidebar-multi-select D4).
+    case .folder, .rows: return nil
     }
   }
 
@@ -319,8 +320,10 @@ extension BrowserWindowController: SplitActions {
 extension SidebarDragItem {
   /// Whether it's a tab or a pin, which can join a split.
   var isTabOrPin: Bool {
-    if case .folder = self { return false }
-    return true
+    switch self {
+    case .tab, .pin: true
+    case .folder, .rows: false
+    }
   }
 
   var pinID: PinID? {

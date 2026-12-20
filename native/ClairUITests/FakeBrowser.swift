@@ -1753,6 +1753,7 @@ final class RecordingWindow: NSObject, ClairWindow {
   func downloadProgressDidChange(_ progress: DownloadProgress) { calls.append("progress \(progress.count)") }
   func downloadDidStart(_ downloadID: String) { calls.append("downloadStarted \(downloadID)") }
   func browserDidClose() { calls.append("closed") }
+  func closeSelection() -> Bool { false }
   func peekDidKeepEscape(for duration: TimeInterval) { calls.append("keptEscape \(duration)") }
   func showBookmarkDialog(_ bookmark: any ClairBookmark) { calls.append("bookmarkDialog \(bookmark.bookmarkID)") }
   func showBookmarksBarNotice() { calls.append("bookmarksBarNotice") }

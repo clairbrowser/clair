@@ -130,6 +130,15 @@ struct TabList {
     let isLive = actions != nil
     let renaming = model.renaming
     let allTabs = model.allTabs
+    // The rows selected with Cmd+click and Shift+click, in the list that
+    // takes presses (add-sidebar-multi-select D1).
+    let listed = isLive && !model.selection.isEmpty ? model.listedRows : nil
+    let selected =
+      listed.map {
+        TabSelectionLogic.selected(picked: model.selection.picked, activeRow: $0.active, listed: $0.rows)
+      } ?? []
+    let selectedSet = Set(selected.map(\.payload))
+    let isSelected = { (item: Item) in item.dragItem.map { selectedSet.contains($0.payload) } ?? false }
     return TabListTable(
       space: spaceID, pinsCollapsed: collapsed,
       rows: listItems.map { item in
@@ -138,7 +147,8 @@ struct TabList {
           pressKind: item.pressKind(isRecording: isRecording(item), showsSpeaker: showsSpeaker(item)),
           isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
-          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
+          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets),
+          isSelected: isSelected(item), isSelectedWithOthers: selected.count > 1 && isSelected(item))
       },
       isLive: isLive,
       dragged: { item in dragged(item, in: listItems) },
@@ -150,7 +160,33 @@ struct TabList {
         if listItems.indices.contains(index) { select(listItems[index]) }
       },
       menuItems: model.showsSpaces && isLive ? sidebarMenuItems : nil,
-      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil)
+      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil,
+      onSelect: { [model] change in
+        switch change {
+        case .toggle(let index):
+          if listItems.indices.contains(index), let row = listItems[index].dragItem { model.toggleSelection(of: row) }
+        case .extend(let index):
+          if listItems.indices.contains(index), let row = listItems[index].dragItem { model.extendSelection(to: row) }
+        case .end:
+          model.endSelection()
+        }
+      },
+      selectionDrag: selected.count > 1 ? Self.drag(of: selected, pinned: pinned) : nil,
+      selectionMenu: selected.count > 1
+        ? { [model, weak actions] in SelectionMenus.items(model: model, actions: actions) } : nil,
+      selectionCount: selected.count,
+      selectionLead: listed?.active.flatMap { active in
+        selected.contains(active) ? listItems.firstIndex { $0.dragItem == active } : nil
+      })
+  }
+
+  /// What a drag of the selected rows carries: a row listed under a selected
+  /// folder goes with its folder (add-sidebar-multi-select D4).
+  static func drag(of selected: [SidebarDragItem], pinned: [PinsLogic.PinnedRow]) -> SidebarDragItem {
+    let rows = TabSelectionLogic.dragged(selected) { row in
+      pinned.first { TabSelectionLogic.row($0) == row }?.place.under.map(\.folderID) ?? []
+    }
+    return rows.count == 1 ? rows[0] : .rows(rows)
   }
 
   /// Whether the row shows a rename field.
@@ -218,6 +254,13 @@ struct TabList {
     case .folder(let folderID):
       guard let folder = model.spaces.folder(folderID) else { return nil }
       return (.folder(height: PinsLogic.height(of: folder)), row)
+    case .rows(let rows):
+      let indexes = rows.compactMap { row in listItems.firstIndex { $0.dragItem == row } }
+      let heights = rows.compactMap { row -> Int? in
+        guard case .folder(let folderID) = row, let folder = model.spaces.folder(folderID) else { return nil }
+        return PinsLogic.height(of: folder)
+      }
+      return (.several(folderHeight: heights.max() ?? 0, rows: Set(indexes)), nil)
     }
   }
 
@@ -226,6 +269,9 @@ struct TabList {
     of place: TabListDropPlace, item: SidebarDragItem, draggedRow: Int?, in listItems: [Item],
     pinned: [PinsLogic.PinnedRow]
   ) -> SidebarDropTarget? {
+    if case .rows(let rows) = item {
+      return target(of: place, rows: rows, in: listItems, pinned: pinned)
+    }
     switch place {
     case .gap(let gap):
       // As `onMove` and `onInsert` placed rows: the row being moved no
@@ -252,6 +298,31 @@ struct TabList {
       default: return nil
       }
     }
+  }
+
+  /// Where several rows dropped at `place` go: where one row would, counted
+  /// in the list as it is, or nil where the rows can't go
+  /// (add-sidebar-multi-select D5).
+  private func target(
+    of place: TabListDropPlace, rows: [SidebarDragItem], in listItems: [Item], pinned: [PinsLogic.PinnedRow]
+  ) -> SidebarDropTarget? {
+    let target: SidebarDropTarget?
+    switch place {
+    case .gap(let gap):
+      target = PinsLogic.listDrop(
+        destination: gap, rows: pinned, items: items, collapsed: model.isPinnedSectionCollapsed, boundaryCount: 1,
+        today: tabs
+      ).map(Self.target(of:))
+    case .intoFolder(let row):
+      guard case .pinned(.folder(let folder, _)) = listItems[row] else { return nil }
+      target = .folder(folder.folderID, 0)
+    case .nowhere, .split:
+      target = nil
+    }
+    guard let target,
+      SelectionDrop.plan(rows: rows, target: target, state: SelectionDrop.State(items: items, today: tabs)) != nil
+    else { return nil }
+    return target
   }
 
   private func draggedFolder(_ item: SidebarDragItem) -> (any ClairFolder)? {

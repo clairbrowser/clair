@@ -119,6 +119,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private var statusTimer: Task<Void, Never>?
   /// Shows and hides the overlays as the model changes (D9).
   private var overlaysEffect: ModelEffect?
+  /// Ends the selection of rows as the active tab or the Space changes
+  /// (add-sidebar-multi-select D3).
+  private var selectionEffect: ModelEffect?
+  var selectionPlace: SelectionPlace?
   /// How the find view opens, once updateOverlays makes it (D14).
   private struct FindOpening {
     /// Whether the field takes the keyboard.
@@ -221,6 +225,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.isWindowKey = browserWindow.isKeyWindow
     observeWindow()
     overlaysEffect = ModelEffect { [weak self] in self?.updateOverlays() }
+    selectionEffect = ModelEffect { [weak self] in self?.followSelection() }
     setUpWindowDrag()
     spaces.addListener(self)
     model.reloadTabs()
@@ -1276,7 +1281,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         shareURL: URL(string: link), identifier: "clair.copiedURL"))
   }
 
-  private func copyToPasteboard(_ text: String) {
+  func copyToPasteboard(_ text: String) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(text, forType: .string)
   }

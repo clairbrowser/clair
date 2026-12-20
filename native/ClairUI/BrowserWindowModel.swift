@@ -106,6 +106,8 @@ final class BrowserWindowModel {
       return PinsLogic.icon(of: pin, tab: tab(ofPin: pin))
     case .folder:
       return nil
+    case .rows(let rows):
+      return rows.first.flatMap { icon(of: $0) }
     }
   }
 
@@ -125,6 +127,9 @@ final class BrowserWindowModel {
       }
     case .folder:
       break
+    case .rows(let rows):
+      // A selection shows as its first row does.
+      return rows.first.map { icons(of: $0) } ?? []
     }
     return [icon(of: item)]
   }
@@ -315,6 +320,55 @@ final class BrowserWindowModel {
   var renaming: RowRename?
   /// Whether the shown Space's pinned section is collapsed.
   var isPinnedSectionCollapsed = false
+  /// The rows of the tab list picked with Cmd+click and Shift+click
+  /// (add-sidebar-multi-select D1). Read `selectedRows` for what's selected.
+  private(set) var selection = TabSelection()
+
+  /// The rows of the shown Space's list that can be selected, in its order.
+  var listedRows: TabSelectionLogic.Listed {
+    let highlighted = highlightedTab
+    return TabSelectionLogic.listed(
+      pinned: PinsLogic.pinnedRows(pinnedItems, collapsed: isPinnedSectionCollapsed, highlighted: highlighted),
+      today: tabs, highlighted: highlighted)
+  }
+
+  /// The selected rows, in the list's order: the picked ones that are still
+  /// listed, with the active tab's row. Empty while none is picked.
+  var selectedRows: [SidebarDragItem] {
+    guard !selection.isEmpty else { return [] }
+    let listed = listedRows
+    return TabSelectionLogic.selected(picked: selection.picked, activeRow: listed.active, listed: listed.rows)
+  }
+
+  /// Cmd+click on `row`.
+  func toggleSelection(of row: SidebarDragItem) {
+    let listed = listedRows
+    var new = selection
+    new.toggle(row, activeRow: listed.active, listed: listed.rows)
+    if new != selection { selection = new }
+  }
+
+  /// Shift+click on `row`.
+  func extendSelection(to row: SidebarDragItem) {
+    let listed = listedRows
+    var new = selection
+    new.extend(to: row, activeRow: listed.active, listed: listed.rows)
+    if new != selection { selection = new }
+  }
+
+  /// Leaves nothing selected but the active tab.
+  func endSelection() {
+    if !selection.isEmpty { selection.clear() }
+  }
+
+  /// Forgets the picked rows that left the list, so that one that comes back,
+  /// as its folder opens again, isn't selected.
+  func trimSelection() {
+    guard !selection.isEmpty else { return }
+    var new = selection
+    new.trim(to: listedRows.rows)
+    if new != selection { selection = new }
+  }
   /// Whether the tab list's rows overflow it, so it scrolls, which shows the
   /// line above the footer (migrate-sidebar-to-appkit D4).
   var tabListOverflows = false

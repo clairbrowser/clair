@@ -96,6 +96,9 @@ final class PageDropView: NSView {
     let payload = sender.draggingPasteboard.string(
       forType: NSPasteboard.PasteboardType(SidebarDragItem.type.identifier))
     item = payload.flatMap(SidebarDragItem.init(payload:))
+    // Several rows make no split: the zones stay shut and the pill a pill
+    // (add-sidebar-multi-select D4).
+    if case .rows = item { item = nil }
     originals = [:]
     card = nil
     return update(sender)

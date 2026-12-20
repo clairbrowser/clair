@@ -39,8 +39,12 @@ protocol PinActions: AnyObject {
   func clearToday()
   func togglePinnedSection()
   func dismissFavoritesHint()
-  /// A row or tile dropped somewhere it moves to.
+  /// A row or tile dropped somewhere it moves to, or several rows selected
+  /// together, which land there in the list's order
+  /// (add-sidebar-multi-select D5).
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget)
+  /// A command of the menu of the rows selected together, on each of them.
+  func performOnSelection(_ command: SelectionCommand)
 
   // Folders (add-tab-folders design D4, D6 to D8, D11); New Folder is a
   // SpaceActions call.
@@ -67,16 +71,26 @@ protocol PinActions: AnyObject {
 // MARK: Dragging between sections (design D5, D11)
 
 /// What a row or tile carries while dragged.
-enum SidebarDragItem: Equatable {
+indirect enum SidebarDragItem: Equatable {
   case tab(TabID)
   case pin(PinID)
   /// A folder, with everything in it, which moves only within its Space's
   /// pinned section (add-tab-folders D4).
   case folder(FolderID)
+  /// Several rows of the tab list, selected together, in the list's order
+  /// (add-sidebar-multi-select D4): each a tab, a pin or a folder.
+  case rows([SidebarDragItem])
 
   var isFolder: Bool {
     if case .folder = self { return true }
     return false
+  }
+
+  /// Whether it's a folder, or several rows with a folder among them, which
+  /// go only where a folder can.
+  var holdsFolder: Bool {
+    if case .rows(let rows) = self { return rows.contains(where: \.isFolder) }
+    return isFolder
   }
 
   /// Its own type, so a page's text or link dropped on the sidebar is
@@ -90,15 +104,31 @@ enum SidebarDragItem: Equatable {
     case .tab(let tabID): "tab:\(tabID)"
     case .pin(let pinID): "pin:\(pinID)"
     case .folder(let folderID): "folder:\(folderID)"
+    // No ID has a comma: a tab's is a number, a pin's and a folder's a UUID.
+    case .rows(let rows): "rows:" + rows.map(\.payload).joined(separator: ",")
     }
   }
 
   nonisolated init?(payload: String) {
+    if payload.hasPrefix("rows:") {
+      let rows = payload.dropFirst(5).split(separator: ",", omittingEmptySubsequences: false).map {
+        SidebarDragItem(row: String($0))
+      }
+      // Several rows, each a row: one that isn't refuses them all.
+      guard rows.count > 1, !rows.contains(nil) else { return nil }
+      self = .rows(rows.compactMap { $0 })
+    } else {
+      self.init(row: payload)
+    }
+  }
+
+  /// One row's payload.
+  private nonisolated init?(row payload: String) {
     if payload.hasPrefix("tab:"), let tabID = TabID(payload.dropFirst(4)) {
       self = .tab(tabID)
-    } else if payload.hasPrefix("pin:") {
+    } else if payload.hasPrefix("pin:"), payload.count > 4 {
       self = .pin(String(payload.dropFirst(4)))
-    } else if payload.hasPrefix("folder:") {
+    } else if payload.hasPrefix("folder:"), payload.count > 7 {
       self = .folder(String(payload.dropFirst(7)))
     } else {
       return nil
@@ -197,7 +227,8 @@ enum PinMenus {
     case .closeTab: actions?.closeKeepingPin(pinID)
     case .removeFavorite: actions?.removePin(pinID)
     case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
-      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs, .closeSplit, .page:
+      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs, .closeSplit, .page,
+      .newFolderWithItems:
       break
     }
   }

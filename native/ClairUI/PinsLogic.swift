@@ -562,6 +562,9 @@ enum PinsLogic {
     /// submenu of the page at this index, in pane order.
     case closeSplit
     case page(Int)
+    /// New Folder with N Items, in the menu of rows selected together
+    /// (add-sidebar-multi-select D6).
+    case newFolderWithItems
   }
 
   struct MenuItem: Equatable {
@@ -750,6 +753,88 @@ enum PinsLogic {
   /// in the split's menu").
   static func splitPageMenu(_ page: SplitMenuPage) -> [MenuItem] {
     [copyLink, duplicate, mute(page.isMuted, isEnabled: page.isOpen)]
+  }
+
+  // MARK: The menu of rows selected together (add-sidebar-multi-select D6)
+
+  /// What the rows selected together hold, as their menu needs it.
+  struct SelectionMenuState: Equatable {
+    /// How many rows are selected.
+    var count = 0
+    /// Whether every row is in Today, or every row a pinned tab or split.
+    var allToday = false
+    var allPinned = false
+    /// How many folders deep the tallest selected folder is, counting
+    /// itself; 0 without a folder.
+    var tallestFolder = 0
+    /// Whether a selected tab's page is open, and whether every open one is
+    /// muted.
+    var hasOpenPage = false
+    var allMuted = false
+    /// Whether the window shows pins: not an incognito or guest window.
+    var showsPins = true
+    var canMoveToSpace = false
+  }
+
+  /// The menu of rows selected together (tab-selection spec, "The menu of
+  /// selected tabs", "The menu of a selection with a folder" and "Selections
+  /// in incognito and guest windows"): nil entries are dividers. Each
+  /// command is one a single row's menu has, worded for several, and acts on
+  /// every selected row.
+  static func selectionMenu(_ state: SelectionMenuState) -> [MenuItem?] {
+    let copyLinks = MenuItem(
+      title: String(
+        localized: "Copy Links", bundle: #bundle,
+        comment: "Menu item of several tabs selected together in the sidebar. Copies their pages' addresses."),
+      command: .copyLink)
+    let newFolder = MenuItem(
+      title: String(
+        localized: "New Folder with \(state.count) Items", bundle: #bundle,
+        comment: """
+          Menu item of several rows selected together in the sidebar, tabs and folders. Makes a folder and moves them \
+          into it. The placeholder is how many rows are selected, two or more.
+          """),
+      command: .newFolderWithItems,
+      // The new folder is one deeper than the folders that go in it.
+      isEnabled: 1 + state.tallestFolder <= ClairMaxFolderDepth)
+    let closeTabs = MenuItem(
+      title: String(
+        localized: "Close Tabs", bundle: #bundle,
+        comment: "Menu item of several tabs selected together in the sidebar. Closes them all."),
+      command: .closeTab)
+    let move = (state.canMoveToSpace ? [moveToSpace] : []) + (state.showsPins ? [newFolder] : [])
+    guard state.tallestFolder == 0 else {
+      return joined([[copyLinks], move, state.hasOpenPage ? [closeTabs] : []])
+    }
+    var pins: [MenuItem] = []
+    if state.showsPins {
+      if state.allToday {
+        pins.append(
+          MenuItem(
+            title: String(
+              localized: "Pin Tabs", bundle: #bundle,
+              comment: "Menu item of several unpinned tabs selected together in the sidebar. Pins them to the Space."),
+            command: .pin))
+      } else if state.allPinned {
+        pins.append(
+          MenuItem(
+            title: String(
+              localized: "Unpin Tabs", bundle: #bundle,
+              comment: """
+                Menu item of several pinned tabs selected together in the sidebar. Turns them back into unpinned \
+                tabs.
+                """),
+            command: .unpin))
+      }
+      pins.append(pinToFavorites)
+    }
+    return joined([
+      [copyLinks, duplicate],
+      pins,
+      move,
+      [mute(state.allMuted, isEnabled: state.hasOpenPage)],
+      state.hasOpenPage ? [closeTabs] : [],
+    ])
   }
 
   /// A folder's menu (tab-folders spec, "Folder menu"): Move to Space only

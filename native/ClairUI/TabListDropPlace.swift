@@ -45,6 +45,10 @@ enum TabListDropPlace: Equatable {
     case favorite(inSplit: Bool)
     /// A folder `height` folders deep, counting itself.
     case folder(height: Int)
+    /// Several rows selected together, the rows at `rows` of the list
+    /// (add-sidebar-multi-select D5). `folderHeight` is how deep the tallest
+    /// folder among them is, counting itself, or 0 without a folder.
+    case several(folderHeight: Int, rows: Set<Int>)
   }
 
   /// The share of a row's height, from its top or bottom edge, that's the
@@ -59,17 +63,28 @@ enum TabListDropPlace: Equatable {
   static func place(
     rows: [Row], over row: Int?, fraction: CGFloat, leading: Bool, dragged: Dragged, draggedRow: Int?
   ) -> TabListDropPlace {
-    guard let row, rows.indices.contains(row) else { return .gap(rows.count) }
+    // Rows selected with a folder go only where the folder can: nowhere
+    // below the divider (tab-selection spec, "A selection with a folder").
+    var staysPinned = false
+    if case .several(let folderHeight, _) = dragged { staysPinned = folderHeight > 0 }
+    let pinnedEnd = rows.firstIndex { $0.kind == .boundary } ?? rows.count
+    guard let row, rows.indices.contains(row) else { return staysPinned ? .nowhere : .gap(rows.count) }
     let halves: TabListDropPlace = fraction < 0.5 ? .gap(row) : .gap(row + 1)
+    if staysPinned, case .gap(let gap) = halves, gap > pinnedEnd { return .nowhere }
     let middle = fraction >= edge && fraction <= 1 - edge
     switch rows[row].kind {
     case .folder(let listsItems, let depth):
       // The row of a folder that lists something has no middle.
       guard middle, !listsItems else { return halves }
-      if case .folder(let height) = dragged, row == draggedRow || depth + height > ClairMaxFolderDepth {
+      switch dragged {
+      case .folder(let height) where row == draggedRow || depth + height > ClairMaxFolderDepth:
         return .nowhere
+      // Not in a selected folder, nor deeper than folders nest.
+      case .several(let height, let selected) where selected.contains(row) || (height > 0 && depth + height > ClairMaxFolderDepth):
+        return .nowhere
+      default:
+        return .intoFolder(row: row)
       }
-      return .intoFolder(row: row)
     case .todayTab, .pinnedTab:
       guard middle, row != draggedRow, splits(dragged, onto: rows[row]) else { return halves }
       return .split(row: row, side: leading ? .leading : .trailing)
@@ -81,7 +96,8 @@ enum TabListDropPlace: Equatable {
   /// Whether a drop on `target`'s middle makes a split (D9): a Today tab on
   /// a Today tab or a pinned tab, a pinned tab or favorite on a Today tab,
   /// as Split with Tab › makes them, with neither page already in a split.
-  /// A split's own row takes no such drop.
+  /// A split's own row takes no such drop, and several rows make none
+  /// (tab-selection spec, "A selection makes no split").
   static func splits(_ dragged: Dragged, onto target: Row) -> Bool {
     switch (dragged, target.kind) {
     case (.todayTab(false), .todayTab), (.todayTab(false), .pinnedTab): return true

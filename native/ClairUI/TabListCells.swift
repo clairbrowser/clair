@@ -629,7 +629,7 @@ final class TabCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
+    pill.showRow(isActive: content.isActive, isHovered: fillsAsHovered, isWindowKey: content.isWindowKey)
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!box.isHovered || content.rename?.selectsAll == true)
@@ -971,7 +971,8 @@ final class PinCell: TabListTitleCell {
     guard let content else { return }
     let look = HoverLook(
       isActive: content.isActive, isAway: !backButton.isHidden, isHovered: box.isHovered, isBackHovered: isBackHovered)
-    pill.showRow(isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: look.fillsPill || isSelected, isWindowKey: content.isWindowKey)
     awayFill.fill = look.fillsAfterIcon ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.

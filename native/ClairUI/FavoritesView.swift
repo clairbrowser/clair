@@ -426,9 +426,10 @@ final class FavoritesView: NSView, NSDraggingSource {
     // Only Clair's own drags, which say when they end and so close the zone:
     // another app's has no source here.
     // A folder stays in the pinned section (tab-folders spec, "Reordering
-    // folders").
+    // folders"), and so do rows selected with one (tab-selection spec, "A
+    // selection with a folder").
     dragItem = sender.draggingSource == nil ? nil : SidebarDragItem(sender.draggingPasteboard)
-    if dragItem?.isFolder == true { dragItem = nil }
+    if dragItem?.holdsFolder == true { dragItem = nil }
     originals = [:]
     lifted = nil
     // A new drag of Clair's: the zone stays open for it until it ends.

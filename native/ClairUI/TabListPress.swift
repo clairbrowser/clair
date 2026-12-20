@@ -5,7 +5,8 @@
 import Foundation
 
 /// What a press of the primary mouse button on a row of the tab list does
-/// (migrate-sidebar-to-appkit D8, D12). The table takes the press.
+/// (migrate-sidebar-to-appkit D8, D12), and to the rows selected with Cmd+click
+/// and Shift+click (add-sidebar-multi-select D2). The table takes the press.
 enum TabListPress {
   /// How much smaller a pressed row draws, about its centre: Arc's, about
   /// 1 pt each side of a row.
@@ -44,11 +45,31 @@ enum TabListPress {
     case chip(Int)
   }
 
+  /// What a press does to the rows selected with others
+  /// (add-sidebar-multi-select D2).
+  enum Picks: Equatable {
+    /// Nothing: a row's button, "New Tab", a rename field, a Control-click.
+    case keeps
+    /// Command: adds the row, or takes it out.
+    case toggles
+    /// Shift: selects from the anchor to the row.
+    case extends
+    /// A row outside the selection: the selection ends on the press.
+    case endsOnPress
+    /// A row selected with others: nothing while the button is down, so the
+    /// press can drag them all. Released without a drag, the selection ends
+    /// and the press does then what `selects` says and the row's click.
+    case endsOnRelease
+  }
+
   struct Effect: Equatable {
     var shrinks = false
+    /// What the press makes active: on the press, or on release where
+    /// `picks` is `.endsOnRelease`.
     var selects = Selection.none
     /// Whether moving the pointer with the button down lifts the row.
     var drags = false
+    var picks = Picks.keeps
   }
 
   /// What a press `point` from the top-leading corner of a row of `size`
@@ -57,9 +78,30 @@ enum TabListPress {
   /// row's buttons, at the places their metrics give, take the press
   /// themselves; Control opens the row's menu, and a rename field takes its
   /// own clicks.
+  ///
+  /// With `command` or `shift` held, a row that can be selected is picked
+  /// and nothing else: its tab stays as it is, and a folder stays open or
+  /// closed. A press on a row selected with others
+  /// (`isSelectedWithOthers`) waits for the release. Any other press on a
+  /// row ends the selection first (add-sidebar-multi-select D2).
   static func effect(
     of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat = 0, control: Bool = false,
-    isRenaming: Bool = false
+    command: Bool = false, shift: Bool = false, isSelectedWithOthers: Bool = false, isRenaming: Bool = false
+  ) -> Effect {
+    var effect = plainEffect(of: kind, at: point, in: size, indent: indent, control: control, isRenaming: isRenaming)
+    // What takes the press itself, and "New Tab", are as ever, whatever is
+    // held.
+    guard effect.drags else { return effect }
+    if command || shift {
+      return Effect(picks: command ? .toggles : .extends)
+    }
+    effect.picks = isSelectedWithOthers ? .endsOnRelease : .endsOnPress
+    return effect
+  }
+
+  /// What a press does to the row itself.
+  private static func plainEffect(
+    of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat, control: Bool, isRenaming: Bool
   ) -> Effect {
     guard !control, !isRenaming, point.x >= 0, point.x < size.width, point.y >= 0, point.y < size.height else {
       return Effect()

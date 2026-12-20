@@ -53,6 +53,17 @@ class TabListCell: NSTableCellView {
   /// (nest-tab-folders D5).
   private(set) var indent: CGFloat = 0
 
+  /// Whether the row is selected with Cmd+click or Shift+click, or as the
+  /// active tab's among such rows: it shows the fill of a row under the
+  /// pointer, and the active tab's row keeps its own look
+  /// (add-sidebar-multi-select D8).
+  var isSelected = false {
+    didSet { if isSelected != oldValue { hoverChanged() } }
+  }
+
+  /// Whether the row's pill is filled as a row under the pointer.
+  var fillsAsHovered: Bool { box.isHovered || isSelected }
+
   /// Whether a press draws the row smaller (D8).
   var isPressed = false {
     didSet { if isPressed != oldValue { updateScale() } }
@@ -100,6 +111,7 @@ class TabListCell: NSTableCellView {
     if !isSameRow {
       setSplitPreview(nil, side: .leading)
       isPressed = false
+      isSelected = false
     }
     show(content, isSameRow: isSameRow)
   }
