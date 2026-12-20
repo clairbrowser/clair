@@ -64,12 +64,7 @@ extension NativeWindowTestCase {
   /// Creates a Space from the Spaces menu or the footer's plus menu.
   func createSpace(_ name: String, in browser: Browser, fromPlusMenu: Bool = false) async throws {
     if fromPlusMenu {
-      let plus = browser.element("clair.footerNew")
-      plus.click()
-      // The plus menu's own item: the Spaces menu has one of the same title.
-      let item = plus.menuItems["New Space…"]
-      try require(item.waitForExistence(timeout: 5), "The plus menu has no New Space…")
-      item.click()
+      try browser.choosePlusMenuRow("newSpace")
     } else {
       try browser.chooseSpacesItem("New Space…")
     }

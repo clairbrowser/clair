@@ -80,6 +80,9 @@ enum Metrics {
     static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
     /// How far a folder's tabs are indented, as Arc's.
     static let indent: CGFloat = 16
+    /// How far the icon sits before a favicon's middle, towards the leading
+    /// edge, which puts it as far from the name as Arc's.
+    static let iconLead: CGFloat = 1
   }
 
   /// A closed folder's popover (add-folder-hover-list D2, D5): its width,
@@ -171,6 +174,95 @@ enum Metrics {
       let minX = min(row.maxX, popover.minX), maxX = max(row.maxX, popover.minX)
       let minY = min(row.minY, popover.minY), maxY = max(row.maxY, popover.maxY)
       return NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+  }
+
+  /// The footer's plus menu, as Arc's (match-arc-plus-menu D2 to D6;
+  /// `arc-reference/`).
+  enum PlusMenu {
+    static let width: CGFloat = 210
+    /// From the body's bottom down to the button's top, which the arrow
+    /// hangs into.
+    static let gap: CGFloat = 16
+    static let arrowWidth: CGFloat = 10
+    static let arrowHeight: CGFloat = 5
+    /// The curve where each of the arrow's sides leaves the body's edge.
+    static let arrowJoin: CGFloat = 2
+    /// The arrow's tip, at most this far before the body's trailing edge.
+    static let arrowTipInset: CGFloat = 19
+    /// The least room between the body and the window's leading edge.
+    static let windowMargin: CGFloat = 6
+    static let cornerRadius: CGFloat = 12
+    /// Above the first row and below the last.
+    static let padding: CGFloat = 8
+    static let rowHeight: CGFloat = 40
+    /// Between two groups: 8, a line of 1, and 8.
+    static let lineHeight: CGFloat = 17
+    static let lineInset: CGFloat = 12
+    static let highlightInset: CGFloat = 8
+    static let highlightRadius: CGFloat = 8
+    /// The icon's middle, the title's start and the shortcut's end, from
+    /// the popover's edges.
+    static let iconCentre: CGFloat = 27.5
+    static let iconSize: CGFloat = 16
+    static let iconWeight = NSFont.Weight.semibold
+    static let titleLeading: CGFloat = 50
+    static let shortcutTrailing: CGFloat = 20
+    static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let shortcutFont = NSFont.systemFont(ofSize: 13)
+    /// The shadow, drawn around the shape in a transparent room this wide
+    /// all round the popover's panel.
+    static let shadowMargin: CGFloat = 24
+    static let shadowBlur: CGFloat = 16
+    static let shadowOffset: CGFloat = -3
+    static let shadowOpacity: CGFloat = 0.14
+    static let darkShadowOpacity: CGFloat = 0.5
+
+    /// The content's size for `items`: the popover and the shadow's room.
+    static func contentSize(_ items: [SpacesLogic.PlusMenuItem]) -> NSSize {
+      NSSize(width: width + 2 * shadowMargin, height: bodyHeight(items) + arrowHeight + 2 * shadowMargin)
+    }
+
+    /// The fade in and out, and the scale it grows from at the arrow's tip.
+    static let fade: TimeInterval = 0.05
+    static let growFrom: CGFloat = 0.96
+    /// The plus's turn into a ×: after the popover starts to show, and
+    /// after it starts to fade.
+    static let turn: CGFloat = .pi / 4
+    static let openTurnDelay: TimeInterval = 0.1
+    static let openTurn: TimeInterval = 0.07
+    static let closeTurnDelay: TimeInterval = 0.06
+    static let closeTurn: TimeInterval = 0.05
+    /// A release this soon after the press, still on the button, leaves
+    /// the popover open, as a system pull-down does (D5).
+    static let clickTime: TimeInterval = 0.3
+
+    /// The body's height for `items`: the rows, a line between groups and
+    /// the padding.
+    static func bodyHeight(_ items: [SpacesLogic.PlusMenuItem]) -> CGFloat {
+      items.reduce(2 * padding) { $0 + ($1 == .divider ? lineHeight : rowHeight) }
+    }
+
+    /// Where the popover goes (D4), in screen coordinates: its panel's frame,
+    /// the body and the arrow under it, and the arrow tip's x. The body's
+    /// trailing edge is the button's, moved to start `windowMargin` inside
+    /// `window` where that's before its leading edge; the tip is at the
+    /// button's middle or `arrowTipInset` before the body's trailing edge,
+    /// whichever comes first. Mirrored right to left.
+    static func place(
+      button: NSRect, window: NSRect, bodyHeight: CGFloat, rightToLeft: Bool = false
+    ) -> (frame: NSRect, tipX: CGFloat) {
+      let x: CGFloat
+      let tipX: CGFloat
+      if rightToLeft {
+        x = min(button.minX, window.maxX - windowMargin - width)
+        tipX = max(button.midX, x + arrowTipInset)
+      } else {
+        x = max(button.maxX - width, window.minX + windowMargin)
+        tipX = min(button.midX, x + width - arrowTipInset)
+      }
+      let bodyBottom = button.maxY + gap
+      return (NSRect(x: x, y: bodyBottom - arrowHeight, width: width, height: bodyHeight + arrowHeight), tipX)
     }
   }
 

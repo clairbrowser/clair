@@ -116,6 +116,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     presenter.onKeyChange = { [weak self] in self?.windowKeyChanged() }
     return presenter
   }()
+  /// The footer's plus menu (match-arc-plus-menu D6).
+  private(set) lazy var plusMenuPresenter: PlusMenuPresenter = {
+    let presenter = PlusMenuPresenter(model: model, actions: self)
+    presenter.onKeyChange = { [weak self] in self?.windowKeyChanged() }
+    return presenter
+  }()
   private var statusTimer: Task<Void, Never>?
   /// Shows and hides the overlays as the model changes (D9).
   private var overlaysEffect: ModelEffect?
@@ -183,7 +189,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let self else { return true }
       // A press, as a drag over the row; a menu; another window, a dialog's
       // sheet or the tab switcher (D6).
-      return NSEvent.pressedMouseButtons != 0 || self.folderPopoverPresenter.isMenuOpen
+      return NSEvent.pressedMouseButtons != 0 || self.folderPopoverPresenter.isMenuOpen || self.model.isPlusMenuOpen
         || !self.browserWindow.isKeyForHover || self.browserWindow.attachedSheet != nil
         || self.dialogs.showing != nil || self.tabSwitcher.state.isOpen
     }
@@ -1147,6 +1153,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   // MARK: WindowActions
+
+  func plusMenuPress(_ press: IconButton.Press, on button: NSView) {
+    plusMenuPresenter.press(press, on: button)
+  }
 
   // The update banner (add-update-banners D2, D6).
 

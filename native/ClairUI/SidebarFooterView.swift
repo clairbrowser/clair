@@ -30,9 +30,9 @@ final class SidebarFooterView: NSView {
   /// The downloads button with its anchor over it.
   private let downloadsSlot = DownloadsSlot()
   private let switcher: SpaceSwitcherView
-  private let plus = IconButton(
-    glyph: .symbol("plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight),
-    size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
+  /// The plus's glyph, which turns into a × while its menu is open.
+  let plusGlyph = RotatingGlyphView(symbol: "plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
+  let plus: IconButton
   /// Where the downloads list hangs, over the button, which can't hold it:
   /// while it shows, it's an accessibility element, so that AppKit lists the
   /// popover in it, after the button and before the switcher.
@@ -40,12 +40,20 @@ final class SidebarFooterView: NSView {
   private let line = CALayer()
   /// The downloads list, while it shows.
   var popover: NSPopover? { anchor.popover }
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  /// Turns the plus as its menu opens and closes.
+  private var plusEffect: ModelEffect?
+  /// Whether the plus shows the menu open.
+  private var plusShowsOpen = false
 
   /// `tooltips` is where the switcher's items show theirs: the app's, but in
   /// tests.
   init(model: BrowserWindowModel, actions: (any WindowActions)?, tooltips: TooltipCenter = .shared) {
     self.model = model
     self.actions = actions
+    plus = IconButton(
+      glyph: .view(plusGlyph), size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
     switcher = SpaceSwitcherView(actions: actions, tooltips: tooltips)
     anchor = PopoverAnchorView(
       // Above the button: the anchor is flipped, so its top is minY.
@@ -60,13 +68,20 @@ final class SidebarFooterView: NSView {
       self.model.isDownloadsListOpen.toggle()
       if self.model.isDownloadsListOpen { self.actions?.downloadsListOpened() }
     }
-    // The plus menu (sidebar spec, "Plus menu"): Arc's also offers Easels,
+    // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
+    // opens on the press (match-arc-plus-menu D5). Arc's also offers Easels,
     // Boosts and Split View, which Clair hasn't.
+    // No tooltip, as Arc's: "New" is what VoiceOver reads.
     plus.help = String(
       localized: "New", bundle: #bundle,
-      comment: "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.")
+      comment: "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.")
+    plus.showsTooltip = false
     plus.setAccessibilityIdentifier("clair.footerNew")
-    plus.makeMenu = { [weak self] in self?.plusMenu() }
+    plus.isMenuButton = true
+    plus.onPress = { [weak self] press in
+      guard let self else { return }
+      self.actions?.plusMenuPress(press, on: self.plus)
+    }
     switcher.isHidden = true
 
     // The button and its anchor are one place in the row, in the order
@@ -99,6 +114,7 @@ final class SidebarFooterView: NSView {
       row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
     updateLine()
+    plusEffect = ModelEffect { [weak self] in self?.followPlusMenu() }
   }
 
   @available(*, unavailable)
@@ -148,37 +164,17 @@ final class SidebarFooterView: NSView {
     }
   }
 
-  private func plusMenu() -> NSMenu {
-    var entries: [MenuBuilder.Entry] = []
-    for item in SpacesLogic.plusMenu(showsSpaces: model.showsSpaces) {
-      switch item {
-      case .newSpace:
-        entries.append(
-          .action(
-            String(
-              localized: "New Space…", bundle: #bundle,
-              comment: "Item in the sidebar's + menu. Starts making a new Space.")
-          ) { [weak actions] in actions?.beginNewSpace() })
-      case .newFolder:
-        entries.append(
-          .action(
-            String(
-              localized: "New Folder", bundle: #bundle,
-              comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
-          ) { [weak actions] in actions?.newFolder() })
-      case .divider:
-        entries.append(.separator)
-      case .newTab:
-        entries.append(.action(NewTabRowView.title) { [weak actions] in actions?.newTab() })
-      }
-    }
-    let menu = MenuBuilder.menu(entries)
-    // ⌘T beside New Tab, as the menu bar's.
-    if let newTab = menu.items.last {
-      newTab.keyEquivalent = "t"
-      newTab.keyEquivalentModifierMask = .command
-    }
-    return menu
+  /// The plus turns into a × as its menu opens, after the popover starts
+  /// to show, and back as it closes, after its fade starts; with Reduce
+  /// Motion, at once. Its hover fill and tooltip go meanwhile (D5).
+  private func followPlusMenu() {
+    let isOpen = model.isPlusMenuOpen
+    guard isOpen != plusShowsOpen else { return }
+    plusShowsOpen = isOpen
+    plus.isOpen = isOpen
+    typealias M = Metrics.PlusMenu
+    let duration = reducesMotion() ? nil : isOpen ? M.openTurn : M.closeTurn
+    plusGlyph.setAngle(isOpen ? M.turn : 0, duration: duration, delay: isOpen ? M.openTurnDelay : M.closeTurnDelay)
   }
 
   // MARK: Layout

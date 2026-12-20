@@ -18537,7 +18537,7 @@
       }
     },
     "New" : {
-      "comment" : "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.",
+      "comment" : "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18999,7 +18999,7 @@
       }
     },
     "New Space" : {
-      "comment" : "The name a Space made in Manage Spaces gets, until the user renames it. It's kept as the Space's name.\nWhat VoiceOver reads for the space switcher's last button, which makes a Space.",
+      "comment" : "Row of the popover the sidebar's + button opens. Starts making a new Space.\nThe name a Space made in Manage Spaces gets, until the user renames it. It's kept as the Space's name.\nWhat VoiceOver reads for the space switcher's last button, which makes a Space.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19076,7 +19076,7 @@
       }
     },
     "New Space…" : {
-      "comment" : "Item in the sidebar's + menu. Starts making a new Space.\nSpaces menu item. Starts making a Space.",
+      "comment" : "Spaces menu item. Starts making a Space.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

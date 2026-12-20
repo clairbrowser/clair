@@ -49,6 +49,9 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func keepDownload(_ downloadID: String)
   func discardDownload(_ downloadID: String)
   func downloadsListOpened()
+  /// The footer's plus button's press, which opens its menu and chooses in
+  /// it (match-arc-plus-menu D5).
+  func plusMenuPress(_ press: IconButton.Press, on button: NSView)
   func openDownloadsPage()
   /// Shows or hides the toolbar in every window (add-page-toolbar D8).
   func setToolbarShown(_ shown: Bool)

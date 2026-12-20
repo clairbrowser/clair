@@ -415,9 +415,13 @@ final class BrowserWindowModel {
   /// (match-arc-folder-popover-motion D8).
   var folderPopoverFolder: FolderID?
   var isFolderPopoverShown: Bool { folderPopoverFolder != nil }
+  /// Whether the footer's plus menu is open (match-arc-plus-menu D6).
+  var isPlusMenuOpen = false
   /// A revealed sidebar stays revealed while one of its popovers is open
-  /// (arc-site-control-center design D8), a folder's too.
-  var isSidebarPopoverOpen: Bool { isSiteControlCenterOpen || isDownloadsListOpen || isFolderPopoverShown }
+  /// (arc-site-control-center design D8), a folder's and the plus menu too.
+  var isSidebarPopoverOpen: Bool {
+    isSiteControlCenterOpen || isDownloadsListOpen || isFolderPopoverShown || isPlusMenuOpen
+  }
   var isWindowKey = true
   /// Whether the window is in macOS full screen, where the top row has no
   /// window controls to make room for.

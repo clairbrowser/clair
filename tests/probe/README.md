@@ -310,7 +310,7 @@ format when a change to the captures would make older ones compare falsely.
   states, so a change checks its own surfaces in minutes; with `--states` as
   well, it runs both. `--list` prints each state with its group. `sidebar` is
   the sidebar, but for its footer; `footer` the footer's states, among the
-  sidebar's (its buttons hovered and pressed, the plus menu, the downloads
+  sidebar's (its buttons hovered and pressed, the plus menu's popover, the downloads
   list, the Space switcher with one, three and nine Spaces, a Space's item
   hovered, pressed and dragged, an item of nine under the pointer, where the
   strip is compact and the item widens, with and without an icon, and its
