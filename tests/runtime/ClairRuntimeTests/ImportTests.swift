@@ -389,7 +389,7 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(counts.contains("1 history entry"), "Summary: \(counts)")
     try await browser.finishImport()
 
-    // No Heads Up: nothing landed in the Bookmarks Bar.
+    // No Bookmarks Bar notice: nothing landed in the Bookmarks Bar.
     try await Task.sleep(for: .seconds(2))
     XCTAssertFalse(browser.dialog.exists, "A dialog showed after the import: \(browser.dialogTitle ?? "")")
     let menu = try browser.openBookmarksMenu()
