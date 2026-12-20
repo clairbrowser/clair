@@ -24,7 +24,8 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 
 - The fade-out of Arc's tooltip as the pointer leaves, about 250 ms: Clair's tooltips hide at once, everywhere.
 - Arc's tooltip colours, and a profile icon: Clair's profiles have none.
-- The items' 36 × 34 pt and their 2 pt overlap, the New Space form's dot.
+- The size of an item, its box for clicks and for the hover fill: 36 × 34 pt, each overlapping the next by 2 pt, which gives the 34 pt between items in a wide sidebar. An earlier probe of Arc measured it; one of the new recordings suggests 34 × 32 pt without an overlap, which the probe comparison is to settle (Open Questions) before anything changes.
+- The New Space form's dot, the extra dot after the items while a Space is being made: it keeps its 36 pt, takes no clicks, and gets no tooltip, no hover and no new motion.
 - The reorder drag in a strip that scrolls: it works among the items in sight and doesn't scroll the strip.
 - A fade at the strip's clipped ends: the owner describes none in Arc.
 - Any change to `ClairHost.h` or the engine.
