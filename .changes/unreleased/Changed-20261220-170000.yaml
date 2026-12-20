@@ -1,0 +1,3 @@
+kind: Changed
+body: In a split, the other pane's header shows all its buttons only while the pointer is near it, as in Arc, not anywhere over its page.
+time: 2026-12-20T17:00:00.000000-05:00

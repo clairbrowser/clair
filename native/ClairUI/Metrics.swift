@@ -380,6 +380,12 @@ enum Metrics {
     /// Between two controls of a group: Arc's are 36 pt apart.
     static let spacing: CGFloat = 4
     static let verticalInset: CGFloat = 4
+    /// The header's height, Arc's 32 pt.
+    static let height = IconButton.toolbarHeight + 2 * verticalInset
+    /// How far below a split's unfocused pane's header the pointer still
+    /// shows that header's controls: Arc's reach from the window's top to
+    /// 28 pt below the header (measured 2026-12-20).
+    static let otherPaneReach: CGFloat = 28
     /// The link icon's button, which ends where the host's background
     /// starts, and the gap between it and the not-secure lock.
     static let linkWidth: CGFloat = 22

@@ -204,7 +204,7 @@ struct PageHeaderState: Equatable {
 
   /// Which of the toolbar's groups the header in `slot` shows, from the
   /// little of the model it depends on: the split, the toolbar preference
-  /// and the pane under the pointer.
+  /// and the pane whose header the pointer is near.
   @MainActor
   static func content(model: BrowserWindowModel, slot: PageHeaderSlot) -> PageHeaderContent {
     switch slot {

@@ -222,8 +222,9 @@ final class BrowserWindowModel {
     let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: allTabs)
     if split != shownSplit { shownSplit = split }
   }
-  /// The pane under the pointer, whose header shows all its controls
-  /// (add-split-view spec, "Controls of the other pane").
+  /// The pane whose header the pointer is near (`PaneHoverBand`), which
+  /// shows all its controls (add-split-view spec, "Controls of the other
+  /// pane").
   var hoveredPane: Int?
   /// The ratio while the divider is dragged, before the engine has it, and
   /// the panes of the split it's dragged in.
