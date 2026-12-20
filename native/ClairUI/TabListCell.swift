@@ -54,8 +54,8 @@ class TabListCell: NSTableCellView {
   private(set) var indent: CGFloat = 0
 
   /// Whether the row is selected with Cmd+click or Shift+click, or as the
-  /// active tab's among such rows: it shows the fill of a row under the
-  /// pointer, and the active tab's row keeps its own look
+  /// active tab's among such rows: it shows the selection's fill, darker than
+  /// a row's under the pointer, and the active tab's row keeps its own look
   /// (add-sidebar-multi-select D8).
   var isSelected = false {
     didSet {
@@ -74,9 +74,6 @@ class TabListCell: NSTableCellView {
     let selected = isActiveRow || isSelected
     if box.isAccessibilitySelected() != selected { box.setAccessibilitySelected(selected) }
   }
-
-  /// Whether the row's pill is filled as a row under the pointer.
-  var fillsAsHovered: Bool { box.isHovered || isSelected }
 
   /// Whether a press draws the row smaller (D8).
   var isPressed = false {
@@ -368,11 +365,14 @@ final class PillView: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The active row's pill, the hovered one's, or none.
-  func showRow(isActive: Bool, isHovered: Bool, isWindowKey: Bool) {
+  /// The active row's pill, a selected row's, the hovered one's, or none.
+  func showRow(isActive: Bool, isHovered: Bool, isWindowKey: Bool, isSelected: Bool = false) {
     if isActive {
       // Lighter while the window isn't key, as in Arc.
       fill = isWindowKey ? Self.activeFill : Self.inactiveWindowFill
+    } else if isSelected {
+      // Under the pointer or not, as in Arc.
+      fill = SidebarFill.selectedColor
     } else {
       fill = isHovered ? SidebarFill.hoverColor : nil
     }

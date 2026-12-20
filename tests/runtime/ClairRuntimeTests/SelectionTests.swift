@@ -26,6 +26,14 @@ extension Browser {
     return titles
   }
 
+  /// The Today rows of the counter pages, in order: the window's first tab,
+  /// its new tab page, is listed after them and isn't one.
+  var counterTitles: [String] { tabTitles.filter { $0.hasPrefix("Counter ") } }
+
+  func waitForCounters(_ titles: [String], seconds: TimeInterval = 15) async -> Bool {
+    await Harness.wait(for: seconds) { self.counterTitles == titles }
+  }
+
   func waitForSelection(_ titles: [String], seconds: TimeInterval = 10) async -> Bool {
     await Harness.wait(for: seconds) { self.selectedTabTitles == titles }
   }
@@ -77,7 +85,7 @@ final class SelectionTests: NativeWindowTestCase {
     defer { home.close() }
     let tabs = try await openCounters(browser, ["a", "b", "c", "d", "e"])
     defer { tabs.forEach { $0.close() } }
-    var listed = await browser.waitForTabs { $0 == self.titles("e", "d", "c", "b", "a", "home") }
+    var listed = await browser.waitForCounters(self.titles("e", "d", "c", "b", "a", "home"))
     try require(listed, "The tabs aren't listed newest first: \(browser.tabTitles)")
 
     // "e" is active: with "c" and "a", three rows.
@@ -90,7 +98,7 @@ final class SelectionTests: NativeWindowTestCase {
 
     // Between "b" and "home", by the row of "c".
     browser.drag(try row("c", in: browser), to: try row("home", in: browser), fraction: 0.1)
-    listed = await browser.waitForTabs { $0 == self.titles("d", "b", "e", "c", "a", "home") }
+    listed = await browser.waitForCounters(self.titles("d", "b", "e", "c", "a", "home"))
     XCTAssertTrue(listed, "The three rows didn't land together, in the list's order: \(browser.tabTitles)")
     selected = await browser.waitForSelection(titles("e"))
     XCTAssertTrue(selected, "The drop left rows selected: \(browser.selectedTabTitles)")
@@ -102,7 +110,7 @@ final class SelectionTests: NativeWindowTestCase {
     browser.drag(try row("c", in: browser), to: browser.element("clair.newTabRow"), fraction: 0.05)
     let pinned = await browser.waitForPins { $0 == self.titles("e", "c") }
     XCTAssertTrue(pinned, "The two rows weren't pinned in order: \(browser.pinTitles)")
-    listed = await browser.waitForTabs { $0 == self.titles("d", "b", "a", "home") }
+    listed = await browser.waitForCounters(self.titles("d", "b", "a", "home"))
     XCTAssertTrue(listed, "The pinned rows are still Today tabs: \(browser.tabTitles)")
 
     // A folder, the active pinned tab and a Today tab, below the last tab.
@@ -116,7 +124,7 @@ final class SelectionTests: NativeWindowTestCase {
     browser.drag(try row("d", in: browser), to: try row("home", in: browser), fraction: 0.9)
     try await Task.sleep(for: .seconds(2))
     XCTAssertEqual(browser.pinnedSection, section, "Rows selected with a folder moved below the divider")
-    XCTAssertEqual(browser.tabTitles, titles("d", "b", "a", "home"), "Rows selected with a folder moved")
+    XCTAssertEqual(browser.counterTitles, titles("d", "b", "a", "home"), "Rows selected with a folder moved")
   }
 
   /// tab-selection spec, "New Folder with N Items" and "Closing a selection":
@@ -149,7 +157,7 @@ final class SelectionTests: NativeWindowTestCase {
     browser.ui.typeText("Pair\r")
     let named = await browser.waitForPinnedSection { $0.contains("[Pair]") }
     XCTAssertTrue(named, "The name field didn't name the folder: \(browser.pinnedSection)")
-    var listed = await browser.waitForTabs { $0 == self.titles("a", "home") }
+    var listed = await browser.waitForCounters(self.titles("a", "home"))
     XCTAssertTrue(listed, "The filed tabs are still Today tabs: \(browser.tabTitles)")
 
     // Close Tabs: "a", active, and the pinned "wiki", whose page is open.
@@ -157,7 +165,7 @@ final class SelectionTests: NativeWindowTestCase {
     _ = await browser.waitForActiveRow("Counter a")
     browser.commandClick(browser.pinRow("Counter wiki"))
     try browser.chooseOnScreen("Close Tabs", inMenuOf: try row("a", in: browser))
-    listed = await browser.waitForTabs { $0 == self.titles("home") }
+    listed = await browser.waitForCounters(self.titles("home"))
     XCTAssertTrue(listed, "Close Tabs didn't close the Today tab: \(browser.tabTitles)")
     let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "counter.html?wiki") == 0 }
     XCTAssertTrue(closed, "Close Tabs didn't close the pinned tab's page")
@@ -166,13 +174,13 @@ final class SelectionTests: NativeWindowTestCase {
     // Cmd+W: "z", active, and "y" close together; then the active tab alone.
     let more = try await openCounters(browser, ["x", "y", "z"])
     defer { more.forEach { $0.close() } }
-    listed = await browser.waitForTabs { $0 == self.titles("z", "y", "x", "home") }
+    listed = await browser.waitForCounters(self.titles("z", "y", "x", "home"))
     try require(listed, "The tabs aren't listed newest first: \(browser.tabTitles)")
     browser.commandClick(try row("y", in: browser))
     selected = await browser.waitForSelection(titles("z", "y"))
     try require(selected, "Cmd+click didn't select the row: \(browser.selectedTabTitles)")
     browser.ui.typeKey("w", modifierFlags: .command)
-    listed = await browser.waitForTabs { $0 == self.titles("x", "home") }
+    listed = await browser.waitForCounters(self.titles("x", "home"))
     XCTAssertTrue(listed, "Cmd+W didn't close both selected tabs: \(browser.tabTitles)")
     let rest = browser.tabTitles
     browser.ui.typeKey("w", modifierFlags: .command)

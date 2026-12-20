@@ -103,7 +103,8 @@ final class NamedSplitCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: fillsAsHovered, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     setButtonHidden(!box.isHovered || content.rename != nil)
   }
 

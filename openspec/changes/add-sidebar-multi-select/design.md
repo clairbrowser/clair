@@ -102,9 +102,10 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 ### D8. The rows' look
 
-`TabListCell` gets `isSelected`, which the list's update sets with the row's content, and draws the hover's fill for it. The active tab's row ignores it. The cells of folders, splits and named splits do the same. VoiceOver reads a selected row as selected, as it reads the active tab's.
+`TabListCell` gets `isSelected`, which the list's update sets with the row's content, and `PillView.showRow` draws the selection's fill for it, `SidebarFill.selectedColor`, under the pointer or not. The active tab's row ignores it. The cells of folders, splits and named splits do the same. VoiceOver reads a selected row as selected, as it reads the active tab's.
 
-- **The fill chosen (task 2.4): the hover's,** as the spec says. Measured on 2026-12-20, with a row under the pointer beside two selected rows:
+- **The fill chosen (task 2.4): a fill of its own, about twice the hover's,** as Arc's: 12% of the label colour in Light Mode and 18% white in Dark Mode, against the hover's 6% and 9%. The author chose it on 2026-12-20, over the hover's fill the change first specified, once Arc's was measured.
+- **Arc and Clair, measured on 2026-12-20,** with a row under the pointer beside two selected rows, Clair's with the hover's fill for both:
 
   | | Plain | Under the pointer | Selected | Active |
   |---|---|---|---|---|
@@ -113,7 +114,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
   | Clair, Light Mode | 233 233 233 | 221 221 221 | 221 221 221 | 250 250 250 |
   | Clair, Dark Mode | 13 14 20 | 35 36 40 | 35 36 40 | 71 71 75 |
 
-- **Arc's selected fill isn't its hover's.** In Light Mode it's about twice as dark: 11% against the hover's 6%, which is Clair's hover too. In Arc's Dark Mode, in the probe Space's theme, both barely show. With the hover's fill, Clair's selected rows are clear beside the active tab's in both modes, but an unselected row under the pointer looks like a selected one. A fill of its own, as Arc's, would tell them apart; it needs the spec's "fill of a row under the pointer" changed, which is the author's to decide.
+- **Arc's selected fill isn't its hover's.** In Light Mode it's about twice as dark: 11% against the hover's 6%, which is Clair's hover too, and a selected row under the pointer keeps the selected fill. In Arc's Dark Mode, in the probe Space's theme, both barely show, so Clair's Dark Mode fill is twice its own hover's. With the hover's fill, an unselected row under the pointer looked like a selected one.
 
 ### Checked by hand (task 6.1, 2026-12-20)
 
@@ -128,7 +129,6 @@ In the test copy, on the branch's engine, with the mouse's own Cmd+clicks, Shift
 What differs from Arc, beside the order of a drop among Today tabs and Cmd+click on the active tab's row:
 
 - **Over the favorites,** the dragged selection turns into one tile, as one row does, without its count.
-- **A selected row's fill** is the hover's (D8).
 
 ## Risks / Trade-offs
 
@@ -140,5 +140,5 @@ What differs from Arc, beside the order of a drop among Today tabs and Cmd+click
 
 ## Open Questions
 
-- Whether a selected row's fill should be the hover's exactly or a shade of its own, as Arc's is (D8). Built as the hover's, as specified; for the author.
+- A selected row's fill: decided, a fill of its own (D8).
 - The dragged pill's badge (task 3.4) is an 18 pt disc centred 1 pt in from the pill's top-leading corner, and the second pill shows 6 pt past the first's trailing end and 3 pt below it, beside `arc-reference/drag-between-today-tabs.jpg`.

@@ -70,6 +70,12 @@ enum SidebarFill {
   /// A hovered row or button.
   static let hoverColor = NSColor(light: .primary(opacity: 0.06), dark: NSColor(white: 1, alpha: 0.09))
 
+  /// A row selected with Cmd+click or Shift+click: Arc's, about twice its
+  /// hover's, so a row under the pointer and a selected one can be told apart
+  /// (add-sidebar-multi-select D8). Arc's measures 11% in Light Mode against
+  /// its hover's 6%.
+  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.18))
+
   /// A chip of the split that shows.
   static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.1))
 

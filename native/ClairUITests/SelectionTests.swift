@@ -574,10 +574,10 @@ struct SelectionListTests {
       }.first { $0.rowID == id })
   }
 
-  /// D8, each kind of row: a selected row shows the hover's fill after a
-  /// layout pass, with nothing telling it, and loses it with the selection.
-  /// The active tab's row keeps its own.
-  @Test func selectedRowsShowTheHoversFill() throws {
+  /// D8, each kind of row: a selected row shows the selection's fill, darker
+  /// than the hover's, after a layout pass, with nothing telling it, and
+  /// loses it with the selection. The active tab's row keeps its own.
+  @Test func selectedRowsShowTheSelectionsFill() throws {
     // A Today split, a split the user named, and a pinned split.
     let more = w.addToday("Left", "Right", "One", "Two", active: "Left")
     w.browser.makeSplit(more["Left"]!.tabID, with: more["Right"]!.tabID)
@@ -602,12 +602,12 @@ struct SelectionListTests {
     for (_, row, _) in rows { w.model.toggleSelection(of: row) }
     settle()
     for (id, _, _) in rows {
-      #expect(try cell(id: id).pill.fill === SidebarFill.hoverColor, "\(id)")
+      #expect(try cell(id: id).pill.fill === SidebarFill.selectedColor, "\(id)")
     }
     // The active tab's row keeps its own look, selected or not.
     let active = try cell("Mail")
     #expect(active.isSelected)
-    #expect(active.pill.fill != nil && active.pill.fill !== SidebarFill.hoverColor && active.pill.hasShadow)
+    #expect(active.pill.fill != nil && active.pill.fill !== SidebarFill.selectedColor && active.pill.hasShadow)
     w.model.endSelection()
     settle()
     for (id, _, _) in rows {

@@ -79,11 +79,15 @@ A click with Shift held on a row SHALL select every listed row from the anchor t
 - **THEN** "A" and "C" to "F" are selected, and "B" isn't
 
 ### Requirement: A selected row's look
-A selected row SHALL show the fill of a row under the pointer, in a window that is key or not, and the active tab's row SHALL keep its own look. A selected row under the pointer SHALL show its buttons as any row does.
+A selected row SHALL show a fill of its own, about twice as dark as the fill of a row under the pointer, as in Arc, in a window that is key or not, and the active tab's row SHALL keep its own look. A selected row under the pointer SHALL keep that fill and show its buttons as any row does.
 
 #### Scenario: Selected and active
 - **WHEN** "Mail" is active and "News" is selected
-- **THEN** the row of "News" has the hover's fill with the pointer elsewhere, and the row of "Mail" looks as an active tab's does
+- **THEN** the row of "News" has the selection's fill with the pointer elsewhere, and the row of "Mail" looks as an active tab's does
+
+#### Scenario: Beside a row under the pointer
+- **WHEN** "News" is selected and the pointer is over the row of "Blog", which isn't
+- **THEN** the row of "Blog" has the hover's fill, lighter than that of "News"
 
 #### Scenario: A selected folder
 - **WHEN** the folder "Trip" is selected

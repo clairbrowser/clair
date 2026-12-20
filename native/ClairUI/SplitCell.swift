@@ -231,9 +231,8 @@ final class SplitCell: TabListCell {
   /// and its button or its chips' ×s.
   func showHover(_ isHovered: Bool) {
     guard let content else { return }
-    // A selected row is filled as one under the pointer, without its buttons
-    // (add-sidebar-multi-select D8).
-    pill.showRow(isActive: content.isActive, isHovered: isHovered || isSelected, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     button.setHidden(!isHovered || content.button == nil)
     for chip in chips { chip.showsClose = isHovered && content.onChipClose != nil }
   }

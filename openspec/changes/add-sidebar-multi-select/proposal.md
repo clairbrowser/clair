@@ -7,7 +7,7 @@ Clair's sidebar acts on one row at a time: moving five tabs into a folder takes 
 ## What Changes
 
 - **Selecting several rows.** Cmd+click adds a row of the tab list to the selection or takes it out, and Shift+click selects a range. Today tabs, pinned tabs, split rows and folders can be selected. The active tab stays active and counts as selected.
-- **A selected row's look:** the fill of a row under the pointer, while the active tab keeps its own.
+- **A selected row's look:** a fill of its own, darker than that of a row under the pointer, as in Arc, while the active tab keeps its own.
 - **A press on a selected row** waits for the release before it makes the row's tab active, so that the press can start a drag of the whole selection.
 - **Dragging the selection.** A drag from a selected row carries every selected row, as one pill with a count. Dropped between rows, into a folder, on the Space header or on the favorites, they land together in the list's order: pinned, unpinned or made favorites as a single row dropped there would be.
 - **Places that take one row only.** A selection makes no split, on a tab's row or on the page, and a selection with a folder in it drops only where a folder can go.

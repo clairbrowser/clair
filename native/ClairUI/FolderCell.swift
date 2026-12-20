@@ -81,7 +81,8 @@ final class FolderCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: false, isHovered: fillsAsHovered || showsPopover, isWindowKey: true)
+    pill.showRow(
+      isActive: false, isHovered: box.isHovered || showsPopover, isWindowKey: true, isSelected: isSelected)
     setButtonHidden(!PinsLogic.showsCloseFolder(content.folder, isHovered: box.isHovered) || content.rename != nil)
     reportHover()
   }
