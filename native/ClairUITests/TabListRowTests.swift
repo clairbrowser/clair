@@ -223,7 +223,7 @@ struct TabListRowLayoutTests {
     defer { tabWindow.contentView = nil }
     let icon = frame(of: try #require(view("clair.folderIcon", in: folder)), in: folder)
     let favicon = frame(of: try #require(view("clair.tabFavicon", in: tab)), in: tab)
-    #expect(icon.midX == favicon.midX - Metrics.Folder.iconLead)
+    #expect(favicon.midX - icon.midX == 1)
     #expect(frame(of: folder.titleLabel, in: folder).minX == frame(of: tab.titleLabel, in: tab).minX)
   }
 

@@ -574,6 +574,14 @@ struct SidebarFooterTests {
     #expect(!footer.plus.showsTooltip)
   }
 
+  /// Runs the run loop until `condition` holds, for what follows the model
+  /// a turn later, or for at most two seconds.
+  private func wait(until condition: () -> Bool) -> Bool {
+    let deadline = Date.now + 2
+    while !condition(), Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
+    return condition()
+  }
+
   /// "Opening" and "Closing": the plus turns an eighth of a turn into a ×
   /// and back, after the popover starts to show or to fade; "Reduce
   /// Motion": at once.
@@ -582,14 +590,49 @@ struct SidebarFooterTests {
     footer.reducesMotion = { reducesMotion }
     let glyph = footer.plusGlyph
     w.model.isPlusMenuOpen = true
-    settle()
+    #expect(wait { footer.plus.isOpen })
     #expect(glyph.angle == Metrics.PlusMenu.turn)
     #expect((glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) != nil) == !reducesMotion)
-    #expect(footer.plus.isOpen)
     w.model.isPlusMenuOpen = false
-    settle()
+    #expect(wait { !footer.plus.isOpen })
     #expect(glyph.angle == 0)
-    #expect(!footer.plus.isOpen)
+  }
+
+  /// The press, with its drag and release, or Esc, posted for the button to
+  /// follow as it opens the popover; returns whether it was open before the
+  /// release.
+  private func press(
+    to row: Int, escapingFirst escapes: Bool = false, presenter: PlusMenuPresenter
+  ) throws -> Bool {
+    let button = footer.plus
+    let start = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+    func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    let escape = try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+        isARepeat: false, keyCode: 53))
+    var wasOpen = false
+    let original = try #require(button.onPress)
+    defer { button.onPress = original }
+    button.onPress = { [window] press in
+      original(press)
+      guard press == .began else { return }
+      wasOpen = presenter.isOpen
+      guard let panel = presenter.panel, let row = presenter.view?.rows[row] else { return }
+      let middle = row.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), to: nil)
+      let target = window.convertPoint(fromScreen: panel.convertPoint(toScreen: middle))
+      if let posted = try? event(.leftMouseDragged, at: target) { NSApp.postEvent(posted, atStart: false) }
+      if escapes { NSApp.postEvent(escape, atStart: false) }
+      if let posted = try? event(.leftMouseUp, at: target) { NSApp.postEvent(posted, atStart: false) }
+    }
+    button.mouseDown(with: try event(.leftMouseDown, at: start))
+    return wasOpen
   }
 
   /// "Press, move and release": the popover is open before the release, and
@@ -602,34 +645,25 @@ struct SidebarFooterTests {
     presenter.reducesMotion = { true }
     defer { presenter.close() }
     let folders = PinsLogic.allFolders(w.model.pinnedItems).count
-    let button = footer.plus
-    let start = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
-    func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
-      try #require(
-        NSEvent.mouseEvent(
-          with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-    }
-    // The press opens it; its drag and release are posted for the button to
-    // follow, to New Folder's middle.
-    var wasOpen = false
-    let original = try #require(button.onPress)
-    button.onPress = { press in
-      original(press)
-      guard press == .began else { return }
-      wasOpen = presenter.isOpen
-      guard let panel = presenter.panel, let row = presenter.view?.rows[1] else { return }
-      let middle = row.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), to: nil)
-      let target = window.convertPoint(fromScreen: panel.convertPoint(toScreen: middle))
-      for type in [NSEvent.EventType.leftMouseDragged, .leftMouseUp] {
-        if let posted = try? event(type, at: target) { NSApp.postEvent(posted, atStart: false) }
-      }
-    }
-    button.mouseDown(with: try event(.leftMouseDown, at: start))
-    settle()
-    #expect(wasOpen)
+    #expect(try press(to: 1, presenter: presenter))
     #expect(!presenter.isOpen)
-    #expect(PinsLogic.allFolders(w.model.pinnedItems).count == folders + 1)
+    #expect(wait { PinsLogic.allFolders(w.model.pinnedItems).count == folders + 1 })
+  }
+
+  /// A regression: Esc while the press was held didn't reach the popover,
+  /// and the release over New Folder still made a folder.
+  @Test func escWhileThePressIsHeldChoosesNothing() throws {
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    let presenter = w.controller.plusMenuPresenter
+    presenter.reducesMotion = { true }
+    defer { presenter.close() }
+    let folders = PinsLogic.allFolders(w.model.pinnedItems).count
+    #expect(try press(to: 1, escapingFirst: true, presenter: presenter))
+    #expect(!presenter.isOpen)
+    // The release that follows reaches the window, and makes nothing.
+    RunLoop.main.run(until: .now + 0.1)
+    #expect(PinsLogic.allFolders(w.model.pinnedItems).count == folders)
   }
 
   // MARK: Following the model

@@ -24,6 +24,8 @@ class IconButton: NSButton {
     case began
     case moved(NSPoint)
     case ended(NSPoint, after: TimeInterval, onButton: Bool)
+    /// Esc while the press is held: the press ends choosing nothing.
+    case cancelled
   }
 
   /// What the button shows, in its middle.
@@ -362,13 +364,23 @@ class IconButton: NSButton {
     guard let onPress, let window else { return }
     onPress(.began)
     window.trackEvents(
-      matching: [.leftMouseDragged, .leftMouseUp], timeout: NSEvent.foreverDuration, mode: .eventTracking
+      matching: [.leftMouseDragged, .leftMouseUp, .keyDown], timeout: NSEvent.foreverDuration, mode: .eventTracking
     ) { event, stop in
       guard let event else {
         stop.pointee = true
         return
       }
       MainActor.assumeIsolated {
+        if event.type == .keyDown {
+          // Esc ends the press; other keys go where they would have.
+          if event.keyCode == 53 {
+            onPress(.cancelled)
+            stop.pointee = true
+          } else {
+            NSApp.sendEvent(event)
+          }
+          return
+        }
         let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
         guard event.type == .leftMouseUp else {
           onPress(.moved(point))

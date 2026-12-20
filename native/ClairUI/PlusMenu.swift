@@ -537,6 +537,8 @@ final class PlusMenuPresenter {
       case .keepOpen: break
       case .close: close()
       }
+    case .cancelled:
+      close()
     }
   }
 
@@ -676,6 +678,12 @@ final class PlusMenuPresenter {
     let view = self.view
     self.panel = nil
     self.view = nil
+    // The panel on its way out chooses and closes nothing, and takes no
+    // clicks, as it fades.
+    view?.onChoose = nil
+    view?.onEscape = nil
+    panel.onEscape = nil
+    panel.ignoresMouseEvents = true
     // The browser window takes the keyboard back, which gives it to the
     // view that had it.
     if panel.isKeyWindow, let parent = parentWindow, parent.isVisible { parent.makeKey() }

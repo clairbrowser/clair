@@ -361,7 +361,30 @@ struct PlusMenuPresenterTests {
     defer { finish() }
     presenter.press(.began, on: button)
     w.controller.newTab()
-    RunLoop.main.run(until: .now + 0.05)
+    let deadline = Date.now + 2
+    while presenter.isOpen, Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
     #expect(!presenter.isOpen)
+  }
+
+  /// A popover fading out chooses nothing: a row's press as it goes, from
+  /// the panel the presenter has let go, makes nothing.
+  @Test func aPopoverOnItsWayOutChoosesNothing() throws {
+    defer { finish() }
+    presenter.reducesMotion = { false }
+    presenter.press(.began, on: button)
+    let view = try #require(presenter.view)
+    presenter.close()
+    view.choose(1)
+    view.insertNewline(nil)
+    #expect(actions.calls.isEmpty)
+  }
+
+  /// Esc while the press that opened it is held closes it, choosing nothing.
+  @Test func escWhileThePressIsHeldCloses() throws {
+    defer { finish() }
+    presenter.press(.began, on: button)
+    presenter.press(.cancelled, on: button)
+    #expect(!presenter.isOpen)
+    #expect(actions.calls.isEmpty)
   }
 }

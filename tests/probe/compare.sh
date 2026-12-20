@@ -42,8 +42,9 @@ out="$work/compare"
 # (add-folder-hover-list); before 6, none of the Space switcher under the
 # pointer in a compact strip, with its tooltip or scrolling
 # (match-arc-space-indicators); before 7, none of rows selected together
-# (add-sidebar-multi-select).
-capture_format=7
+# (add-sidebar-multi-select); before 8, `menu-new`, the system's menu, in
+# place of `panel-menu-new`, the plus menu's popover (match-arc-plus-menu).
+capture_format=8
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 

@@ -14,6 +14,12 @@ final class RotatingGlyphView: NSView, TintedGlyph {
   let glyph = CALayer()
   /// The angle it's drawn at, or turning to.
   private(set) var angle: CGFloat = 0
+  /// The angle its layer's drawing has, which a turn's transform turns on
+  /// from.
+  private var drawnAngle: CGFloat = 0
+  /// Counts the turns, so that only the latest one's end redraws: a turn
+  /// replaced by another ends too, and would cut the new one short.
+  private var turns = 0
   var tint = NSColor.secondaryLabelColor {
     didSet { if tint != oldValue { redraw() } }
   }
@@ -37,21 +43,33 @@ final class RotatingGlyphView: NSView, TintedGlyph {
   /// Turns the glyph to `angle`, anticlockwise as it's seen when negative,
   /// over `duration` after `delay`, or at once.
   func setAngle(_ angle: CGFloat, duration: CFTimeInterval?, delay: CFTimeInterval = 0) {
-    let from = self.angle
     self.angle = angle
+    turns += 1
     guard let duration, window != nil else {
       redraw()
       return
     }
+    // From where the glyph shows, which is part of the way through a turn
+    // it reverses.
+    let shown = (glyph.presentation()?.value(forKeyPath: "transform.rotation.z") as? NSNumber).map {
+      CGFloat($0.doubleValue)
+    } ?? 0
+    let end = angle - drawnAngle
     // The drawing it starts from turns, frame by frame, and gives way to the
     // one it ends at: from one matrix to the other, it would shrink on the
     // way.
     let steps = 12
+    let turn = turns
     CATransaction.begin()
-    CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { self?.redraw() } }
+    CATransaction.setCompletionBlock { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, self.turns == turn else { return }
+        self.redraw()
+      }
+    }
     let animation = CAKeyframeAnimation(keyPath: "transform")
     animation.values = (0...steps).map { step in
-      NSValue(caTransform3D: turn((angle - from) * CGFloat(step) / CGFloat(steps)))
+      NSValue(caTransform3D: self.turn(shown + (end - shown) * CGFloat(step) / CGFloat(steps)))
     }
     animation.duration = duration
     animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -94,6 +112,7 @@ final class RotatingGlyphView: NSView, TintedGlyph {
     let scale = window?.backingScaleFactor ?? 2
     glyph.contentsScale = scale
     glyph.contents = drawing(scale: scale)
+    drawnAngle = angle
     CATransaction.commit()
   }
 
