@@ -19,6 +19,13 @@ As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its ite
 
 ## ADDED Requirements
 
+### Requirement: Space switcher with room to spare
+Where the footer has more room than the switcher's items need, as in Arc, the items SHALL be 34 points apart and no further, however wide the sidebar, and the strip SHALL be centred between the footer's buttons.
+
+#### Scenario: Switcher with room to spare
+- **WHEN** there are seven Spaces in a sidebar of 400 points, and the user widens it to 500
+- **THEN** at both widths the items are 34 points apart, and the strip is as far from the downloads button as from the plus button
+
 ### Requirement: Space switcher tooltip
 Resting the pointer on a switcher item SHALL show Clair's tooltip after its usual delay, as Arc's: the Space's name, then a chip with the name of the Space's profile, then the keys of the Space's shortcut, in one line. The chip SHALL show only while there is more than one profile, and the keys only for the first nine Spaces. The tooltip SHALL sit above the switcher, its leading edge at the footer's leading inset, in the same place whichever item the pointer is on.
 
