@@ -23,6 +23,7 @@ Keep these screenshots. They move with the change when it's archived.
 - **The active tab** counts as selected: with two rows Cmd+clicked, the menu says "Share 3 Items…" and a drag counts 3.
 - **Shift+click** selects from an anchor to the row clicked. The anchor is the active tab's row at first, and then the row last added with Cmd+click. A second Shift+click replaces the first one's range, and rows picked with Cmd stay.
 - **Cmd+click on the active tab's row,** as the author reports it, not probed here: with one other row selected, the active tab leaves the selection and the other row's tab becomes active; with more than one other selected, nothing happens. Clair does nothing in both cases.
+- **Favorites** can't be selected with others, as the author reports it, not probed here.
 - **A folder** can be Cmd+clicked into a selection with pinned tabs and Today tabs.
 - **A selected row** has a grey fill. Whether it's exactly the hover's wasn't measured.
 - **A press on a selected row that isn't active** does nothing while the button is down. On release, the row's tab is active and nothing else is selected.
@@ -62,5 +63,4 @@ A right click on a selected row opens the selection's menu. A right click on a r
 - **A middle click on a selected row.** The author's middle button is taken by macOS.
 - **Archive Tabs, Remove Pins, Delete, Duplicate and Open in Split View** on a selection.
 - **A drop on the favorites, on the page, or on a tab's row to make a split.**
-- **Cmd+click on a favorite.**
 - **A selection as the active tab changes from the keyboard,** or the Space does.
