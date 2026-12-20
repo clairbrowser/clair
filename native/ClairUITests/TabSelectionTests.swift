@@ -176,6 +176,25 @@ struct SelectionDropPlanTests {
     #expect(run(own, on: Array(1...7)) == [1, 2, 3, 5, 4, 6, 7])
   }
 
+  /// A regression: a tab the engine won't pin, about:blank's, took a place
+  /// in the plan, so the rows after it landed one place too far.
+  @Test func aTabTheEngineWontPinTakesNoPlace() {
+    var state = SelectionDrop.State(pinned: [pin("x"), pin("y")], today: today(3))
+    state.unpinnable = [1]
+    let rows: [SidebarDragItem] = [.tab(1), .tab(2), .tab(3)]
+    #expect(
+      SelectionDrop.plan(rows: rows, target: .pinned(0), state: state)
+        == [.pin(tab: 2, folder: nil, at: 0), .pin(tab: 3, folder: nil, at: 1)])
+    #expect(
+      SelectionDrop.plan(rows: rows, target: .favorites(4), state: state)
+        == [.favorite(tab: 2, at: 4), .favorite(tab: 3, at: 5)])
+    // Among Today tabs it moves as any tab.
+    #expect(SelectionDrop.plan(rows: [.tab(1), .tab(2)], target: .today(3), state: state)?.count == 2)
+    // What the window's list says of its tabs: a split counts both panes.
+    #expect(PinsLogic.isPinnable(URL(string: "https://a.example/")) && PinsLogic.isPinnable(URL(string: "chrome://settings")))
+    #expect(!PinsLogic.isPinnable(URL(string: "about:blank")) && !PinsLogic.isPinnable(nil))
+  }
+
   /// "Where they already are": no call at all.
   @Test func rowsDroppedWhereTheyAreMakeNoCall() {
     let state = SelectionDrop.State(today: today(4))

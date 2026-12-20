@@ -261,7 +261,9 @@ state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
 `--selection` Cmd+clicks the first two Today tabs after each launch, so the
 walk runs with three rows selected (add-sidebar-multi-select), and fails a
-state whose tree doesn't show them selected. The state `narrowest` has the
+state whose tree doesn't show them selected. It goes only with the states
+`shown`, `hidden`, `revealed`, `widest` and `narrowest`, whose setup keeps a
+selection, and not with `--incognito`. The state `narrowest` has the
 sidebar at 164 points, its least.
 `--appearance light` or `dark` switches the Mac to that mode for the walk and
 back after it, and `--incognito` walks an incognito window, which it opens

@@ -34,6 +34,7 @@ extension BrowserWindowController {
   /// Several rows dropped together: the plan of the calls each row's drop
   /// makes, run in one turn, so the list changes once.
   func drop(rows: [SidebarDragItem], on target: SidebarDropTarget) {
+    guard model.takesDrop(of: .rows(rows)) else { return }
     var target = target
     var today = model.tabs
     if model.listsOwnTabsOnly {
@@ -103,7 +104,7 @@ extension BrowserWindowController {
     defer { model.endSelection() }
     switch command {
     case .copyLinks:
-      copyToPasteboard(rows.flatMap(\.links).joined(separator: "\n"))
+      copyToPasteboard(rows.flatMap(model.links(of:)).joined(separator: "\n"))
       showToast(
         String(
           localized: "Copied Links", bundle: #bundle,
@@ -135,11 +136,15 @@ extension BrowserWindowController {
       // A pinned tab or a folder goes to the end of the other Space's pinned
       // section, so they go in the list's order; a Today tab to the top of
       // its list, so the last goes first.
+      // A row listed in a selected folder goes with its folder, as in a drag.
+      let goesAlone = { (item: SidebarDragItem) in dragRows.contains(item) }
       for row in rows {
         switch row {
-        case .pin(let pin, _): movePin(pin.pinID, toSpace: spaceID)
-        case .pinnedSplit(let split, _): if let pin = split.pins.first { movePin(pin.pinID, toSpace: spaceID) }
-        case .folder(let folder): moveFolder(folder.folderID, toSpace: spaceID)
+        case .pin(let pin, _): if goesAlone(.pin(pin.pinID)) { movePin(pin.pinID, toSpace: spaceID) }
+        case .pinnedSplit(let split, _):
+          if let pin = split.pins.first(where: { goesAlone(.pin($0.pinID)) }) { movePin(pin.pinID, toSpace: spaceID) }
+        case .folder(let folder):
+          if goesAlone(.folder(folder.folderID)) { moveFolder(folder.folderID, toSpace: spaceID) }
         case .tab, .todaySplit: break
         }
       }

@@ -42,17 +42,6 @@ enum SelectedRow {
     }
   }
 
-  /// What Copy Links copies for the row: both pages of a split, and every
-  /// tab of a folder.
-  var links: [String] {
-    switch self {
-    case .tab(let tab): [TabListLogic.link(of: tab)].compactMap { $0 }
-    case .todaySplit(let leading, let trailing): [leading, trailing].compactMap(TabListLogic.link(of:))
-    case .pin(let pin, _): [PinsLogic.link(of: pin)]
-    case .pinnedSplit(let split, _): split.pins.map(PinsLogic.link(of:))
-    case .folder(let folder): PinsLogic.pins(of: folder).map(PinsLogic.link(of:))
-    }
-  }
 }
 
 /// A command of the selection's menu, which the window runs on every selected
@@ -74,6 +63,35 @@ enum SelectionCommand: Equatable {
 }
 
 extension BrowserWindowModel {
+  /// What Copy Link copies for a pinned tab, its page read as the window
+  /// last heard of it.
+  func link(of pin: any ClairPin) -> String {
+    PinsLogic.link(of: pin, tab: tab(ofPin: pin))
+  }
+
+  /// What Copy Links copies for a selected row: both pages of a split, and
+  /// every tab of a folder.
+  func links(of row: SelectedRow) -> [String] {
+    switch row {
+    case .tab(let tab): [TabListLogic.link(of: tab)].compactMap { $0 }
+    case .todaySplit(let leading, let trailing): [leading, trailing].compactMap(TabListLogic.link(of:))
+    case .pin(let pin, _): [link(of: pin)]
+    case .pinnedSplit(let split, _): split.pins.map(link(of:))
+    case .folder(let folder): PinsLogic.pins(of: folder).map(link(of:))
+    }
+  }
+
+  /// Whether this window takes a drop of `item`. Rows dragged together are
+  /// taken only as this window's own selection: each lands by its place in
+  /// this window's list, in its Space, so rows of another window, or of the
+  /// Space this one showed before, are refused whole rather than placed in
+  /// part.
+  func takesDrop(of item: SidebarDragItem) -> Bool {
+    guard case .rows(let rows) = item else { return true }
+    let selected = selectedRows
+    return !rows.isEmpty && rows.allSatisfy(selected.contains)
+  }
+
   /// The selected rows, in the list's order, as their commands see them.
   var selectedRowItems: [SelectedRow] {
     let rows = selectedRows

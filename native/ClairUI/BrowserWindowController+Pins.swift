@@ -204,7 +204,7 @@ extension BrowserWindowController {
 
   func copyLink(ofPin pinID: PinID) {
     guard let pin = model.spaces.pin(pinID) else { return }
-    copyLinkToPasteboard(PinsLogic.link(of: pin))
+    copyLinkToPasteboard(model.link(of: pin))
   }
 
   func duplicate(pin pinID: PinID) {

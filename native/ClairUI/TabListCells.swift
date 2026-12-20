@@ -976,7 +976,8 @@ final class PinCell: TabListTitleCell {
       isActive: content.isActive, isAway: !backButton.isHidden, isHovered: box.isHovered, isBackHovered: isBackHovered)
     pill.showRow(
       isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey, isSelected: isSelected)
-    awayFill.fill = look.fillsAfterIcon ? SidebarFill.hoverColor : nil
+    // A selected row keeps the selection's fill under the pointer, whole.
+    awayFill.fill = look.fillsAfterIcon && !isSelected ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!look.showsButton || content.rename?.selectsAll == true, keepingIconPlace: isBackHovered)

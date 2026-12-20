@@ -40,6 +40,14 @@ extension PinWindow {
   func select(_ rows: SidebarDragItem...) {
     for row in rows { model.toggleSelection(of: row) }
   }
+
+  /// Selects `rows`, as the window they're dragged in has them, and drops
+  /// them: a window takes only its own selection.
+  func dropSelected(_ rows: [SidebarDragItem], on target: SidebarDropTarget) {
+    model.endSelection()
+    for row in rows { model.toggleSelection(of: row) }
+    controller.drop(.rows(rows), on: target)
+  }
 }
 
 /// The menu of rows selected together (add-sidebar-multi-select D6;
@@ -133,14 +141,13 @@ struct SelectionCommandTests {
     let w = PinWindow()
     let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
     let tabs = w.addToday("A", "News", "Docs")
-    w.select(.pin(mail), .tab(tabs["News"]!.tabID))
-    w.controller.drop(.rows([.pin(mail), .tab(tabs["News"]!.tabID)]), on: .today(3))
+    w.dropSelected([.pin(mail), .tab(tabs["News"]!.tabID)], on: .today(3))
     #expect(w.pinTitles.isEmpty)
     #expect(w.todayTitles == ["A", "Docs", "Mail", "News"])
     w.controller.drop(.tab(w.model.tabs[2].tabID), on: .pinned(0))
     #expect(w.pinTitles == ["Mail"])
     // The header's drop: the end of the pinned section.
-    w.controller.drop(.rows([.tab(tabs["News"]!.tabID), .tab(tabs["Docs"]!.tabID)]), on: .pinned(1))
+    w.dropSelected([.tab(tabs["News"]!.tabID), .tab(tabs["Docs"]!.tabID)], on: .pinned(1))
     #expect(w.pinTitles == ["Mail", "News", "Docs"])
     #expect(w.todayTitles == ["A"])
   }
@@ -152,10 +159,10 @@ struct SelectionCommandTests {
     w.host.addPin(url: "https://two.example/", title: "Two", inSpace: nil)
     let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
     let tabs = w.addToday("A", "News", "Docs")
-    w.controller.drop(.rows([.tab(tabs["News"]!.tabID), .tab(tabs["Docs"]!.tabID)]), on: .favorites(1))
+    w.dropSelected([.tab(tabs["News"]!.tabID), .tab(tabs["Docs"]!.tabID)], on: .favorites(1))
     #expect(w.favoriteTitles == ["One", "News", "Docs", "Two"])
     #expect(w.todayTitles == ["A"])
-    w.controller.drop(.rows([.pin(mail), .tab(tabs["A"]!.tabID)]), on: .favorites(4))
+    w.dropSelected([.pin(mail), .tab(tabs["A"]!.tabID)], on: .favorites(4))
     #expect(w.favoriteTitles == ["One", "News", "Docs", "Two", "Mail", "A"])
     #expect(w.pinTitles.isEmpty)
   }
@@ -168,13 +175,13 @@ struct SelectionCommandTests {
     let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
     let trip = w.host.addFolder("Trip")
     let tabs = w.addToday("A", "News")
-    let rows = SidebarDragItem.rows([.pin(mail), .folder(trip), .tab(tabs["News"]!.tabID)])
-    w.controller.drop(rows, on: .today(2))
-    w.controller.drop(rows, on: .favorites(0))
-    w.controller.drop(rows, on: .folder(trip, 0))
+    let rows: [SidebarDragItem] = [.pin(mail), .folder(trip), .tab(tabs["News"]!.tabID)]
+    w.dropSelected(rows, on: .today(2))
+    w.dropSelected(rows, on: .favorites(0))
+    w.dropSelected(rows, on: .folder(trip, 0))
     #expect(titles(w.model.pinnedItems) == ["Mail", "Trip"])
     #expect(w.todayTitles == ["A", "News"])
-    w.controller.drop(.rows([.folder(trip), .tab(tabs["News"]!.tabID)]), on: .pinned(0))
+    w.dropSelected([.folder(trip), .tab(tabs["News"]!.tabID)], on: .pinned(0))
     #expect(titles(w.model.pinnedItems) == ["Trip", "News", "Mail"])
   }
 
@@ -188,8 +195,10 @@ struct SelectionCommandTests {
     let tabs = ["A", "B", "C", "D"].enumerated().map { index, title in
       browser.addTab(title: title, at: index, activate: index == 0)
     }
+    controller.model.toggleSelection(of: .tab(tabs[1].tabID))
     controller.drop(.rows([.tab(tabs[0].tabID), .tab(tabs[1].tabID)]), on: .today(4))
     #expect(TabListLogic.rows(controller.model.tabs).map(\.title) == ["C", "D", "A", "B"])
+    controller.model.toggleSelection(of: .tab(tabs[1].tabID))
     controller.drop(.rows([.tab(tabs[0].tabID), .tab(tabs[1].tabID)]), on: .pinned(0))
     #expect(host.pins(inSpace: browser.shownSpaceID).isEmpty)
   }
@@ -214,6 +223,59 @@ struct SelectionCommandTests {
           "https://right.example/",
         ].joined(separator: "\n"))
     #expect(w.model.selectedRows.isEmpty)
+  }
+
+  /// A regression: Copy Links copied a pinned tab's page as the pins' last
+  /// update had it, so the URL before its last navigation, where the window
+  /// had heard of the newer one.
+  @Test func copyLinksReadsAPinnedTabsPageAsItIsNow() {
+    let w = PinWindow()
+    let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    w.controller.pin(tab: docs.tabID)
+    let pinID = w.model.pins[0].pinID
+    let tabs = w.addToday("Mail")
+    // The tab changes, and the engine hasn't posted the pins again.
+    w.browser.change(w.host.boundTab(of: pinID)!.with(title: "Guide", url: "https://docs.example/guide"))
+    w.select(.pin(pinID))
+    #expect(w.model.activeTabID == tabs["Mail"]!.tabID)
+    NSPasteboard.general.clearContents()
+    w.controller.performOnSelection(.copyLinks)
+    #expect(NSPasteboard.general.string(forType: .string) == "https://docs.example/guide\nhttps://mail.example/")
+  }
+
+  /// A regression: Move to Space moved a pinned tab selected with its
+  /// folder out of the folder, to the other Space's pinned section, where a
+  /// drag keeps it in its folder.
+  @Test func moveToSpaceKeepsARowInItsSelectedFolder() throws {
+    let w = PinWindow()
+    let work = try #require(w.host.addSpaces("Work").first)
+    let trip = w.host.addFolder("Trip")
+    let map = w.host.addPin(url: "https://map.example/", title: "Map", folder: trip)
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    w.addToday("A")
+    w.select(.folder(trip), .pin(map), .pin(mail))
+    w.controller.performOnSelection(.moveToSpace(work))
+    let moved = w.host.pinnedItems(inSpace: work)
+    #expect(titles(moved) == ["Trip", "Mail"])
+    #expect(moved.first?.folder.map { titles($0.items) } == ["Map"])
+  }
+
+  /// Rows dragged together land by their places in the list of the window
+  /// they were selected in: another window, whose list and Space may be
+  /// others, takes none of them, rather than some.
+  @Test func anotherWindowsSelectionIsRefusedWhole() {
+    let w = PinWindow()
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    let tabs = w.addToday("A", "News")
+    let rows = SidebarDragItem.rows([.pin(mail), .tab(tabs["News"]!.tabID)])
+    #expect(!w.model.takesDrop(of: rows))
+    w.controller.drop(rows, on: .today(2))
+    w.controller.drop(rows, on: .favorites(0))
+    #expect(w.pinTitles == ["Mail"])
+    #expect(w.todayTitles == ["A", "News"])
+    #expect(w.favoriteTitles.isEmpty)
+    w.select(.pin(mail), .tab(tabs["News"]!.tabID))
+    #expect(w.model.takesDrop(of: rows))
   }
 
   /// "Pin Tabs", and Unpin Tabs back: each in the list's order.
@@ -374,17 +436,34 @@ struct SelectionListTests {
     trip = w.host.addFolder("Trip", open: false)
     tabs = w.addToday("Mail", "News", "Docs", "Blog")
     w.controller.resize(to: NSSize(width: 1200, height: 800))
-    settle()
+    settle(until: { (try? row("Blog")) != nil })
   }
 
   var root: NSView { w.controller.rootViewController.view }
 
-  /// Lets the list follow the model, and lays it out.
-  func settle() {
-    for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
-      root.layoutSubtreeIfNeeded()
+  /// Whether as many cells show as selected as the model has rows selected.
+  var listShowsTheSelection: Bool {
+    guard let table = try? table() else { return false }
+    let shown = (0..<table.numberOfRows).count { index in
+      (table.view(atColumn: 0, row: index, makeIfNecessary: true) as? TabListCell)?.isSelected == true
     }
+    return shown == w.model.selectedRows.count
+  }
+
+  /// Lets the list follow the model: turns of the run loop, each followed by
+  /// a layout, until `condition` holds, the list showing the model's
+  /// selection where none is given. One turn at least, for the effects the
+  /// model runs a turn later, and two seconds at most.
+  func settle(until condition: () -> Bool) {
+    for _ in 0..<200 {
+      RunLoop.main.run(until: .now + 0.01)
+      root.layoutSubtreeIfNeeded()
+      if condition() { return }
+    }
+  }
+
+  func settle() {
+    settle { listShowsTheSelection }
   }
 
   func table() throws -> TabListTableView {
@@ -473,12 +552,12 @@ struct SelectionListTests {
     try click("Docs", .command)
     let coordinator = try #require(try table().coordinator)
     _ = coordinator.mouseDown(try event(.leftMouseDown, on: "News"), isFirstClick: false)
-    settle()
+    settle { (try? cell("News").isPressed) == true }
     #expect(activeTitle == "Mail")
     #expect(w.selectedTitles == ["Mail", "News", "Docs"])
     #expect(try cell("News").isPressed)
     coordinator.mouseUp(try event(.leftMouseUp, on: "News"))
-    settle()
+    settle { activeTitle == "News" && w.model.selectedRows.isEmpty }
     #expect(activeTitle == "News")
     #expect(w.model.selectedRows.isEmpty)
   }
@@ -539,12 +618,12 @@ struct SelectionListTests {
     #expect(w.selectedTitles == ["Mail", "News", "Docs"])
     // Cmd+2, as the engine reports it.
     w.browser.activate(tab: tabs["Blog"]!.tabID)
-    settle()
+    settle { w.model.selectedRows.isEmpty }
     #expect(w.model.selectedRows.isEmpty)
     try click("News", .command)
     #expect(w.selectedTitles == ["News", "Blog"])
     w.controller.showSpace(work)
-    settle()
+    settle { w.model.selection.isEmpty }
     #expect(w.model.selection.isEmpty)
   }
 
@@ -553,15 +632,15 @@ struct SelectionListTests {
   @Test func aRowThatLeftTheListStaysOut() throws {
     w.host.addPin(url: "https://map.example/", title: "Map", folder: trip)
     w.host.setFolder(trip, open: true)
-    settle()
+    settle { (try? row("Map")) != nil }
     try click("Map", .command)
     try click("News", .command)
     #expect(w.selectedTitles == ["Map", "Mail", "News"])
     w.host.setFolder(trip, open: false)
-    settle()
+    settle { w.selectedTitles == ["Mail", "News"] && listShowsTheSelection }
     #expect(w.selectedTitles == ["Mail", "News"])
     w.host.setFolder(trip, open: true)
-    settle()
+    settle { (try? row("Map")) != nil }
     #expect(w.selectedTitles == ["Mail", "News"])
   }
 
@@ -585,7 +664,7 @@ struct SelectionListTests {
     w.host.setSplitName("Pair", forTab: more["One"]!.tabID)
     w.host.addSplit(("https://a.example/", "Alpha"), ("https://b.example/", "Beta"))
     w.browser.activate(tab: tabs["Mail"]!.tabID)
-    settle()
+    settle { (try? cell(id: "tab-\(more["One"]!.tabID)")) != nil && (try? cell("Mail").isActiveRow) == true }
     let pinnedSplit = try #require(w.model.pinnedItems.compactMap(\.split).first)
     let pinnedSplitRow = try #require(pinnedSplit.pins.first?.pinID)
     let rows: [(String, SidebarDragItem, TabListCell.Type)] = [

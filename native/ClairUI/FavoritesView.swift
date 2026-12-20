@@ -430,6 +430,8 @@ final class FavoritesView: NSView, NSDraggingSource {
     // selection with a folder").
     dragItem = sender.draggingSource == nil ? nil : SidebarDragItem(sender.draggingPasteboard)
     if dragItem?.holdsFolder == true { dragItem = nil }
+    // Rows selected together in another window aren't this one's to place.
+    if let item = dragItem, !model.takesDrop(of: item) { dragItem = nil }
     originals = [:]
     lifted = nil
     // A new drag of Clair's: the zone stays open for it until it ends.

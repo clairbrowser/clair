@@ -255,6 +255,8 @@ struct TabList {
       guard let folder = model.spaces.folder(folderID) else { return nil }
       return (.folder(height: PinsLogic.height(of: folder)), row)
     case .rows(let rows):
+      // Another window's selection isn't this list's to place.
+      guard model.takesDrop(of: item) else { return nil }
       let indexes = rows.compactMap { row in listItems.firstIndex { $0.dragItem == row } }
       let heights = rows.compactMap { row -> Int? in
         guard case .folder(let folderID) = row, let folder = model.spaces.folder(folderID) else { return nil }

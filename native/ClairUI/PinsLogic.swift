@@ -353,6 +353,15 @@ enum PinsLogic {
 
   // MARK: The pinned URL (design D6)
 
+  /// The schemes a pinned URL may have, as the engine's `IsPinnableURL`.
+  static let pinnableSchemes: Set<String> = ["http", "https", "file", "chrome"]
+
+  /// Whether the engine pins a tab at `url`: it refuses any other scheme,
+  /// about:blank's among them, and a tab with no URL.
+  static func isPinnable(_ url: URL?) -> Bool {
+    url?.scheme.map { pinnableSchemes.contains($0.lowercased()) } ?? false
+  }
+
   /// The URL Edit Pinned URL saves for what the user typed, or nil while it
   /// isn't one: an http, https, file or chrome URL, with https added to a
   /// host typed alone, as Chromium's fix-up does.
@@ -362,7 +371,7 @@ enum PinsLogic {
     let lowered = trimmed.lowercased()
     if let schemeEnd = lowered.range(of: "://") {
       let scheme = String(lowered[..<schemeEnd.lowerBound])
-      guard ["http", "https", "file", "chrome"].contains(scheme), let url = URL(string: trimmed) else {
+      guard pinnableSchemes.contains(scheme), let url = URL(string: trimmed) else {
         return nil
       }
       return scheme == "file" || (url.host()?.isEmpty == false) ? url : nil
@@ -379,8 +388,10 @@ enum PinsLogic {
 
   /// What Copy Link copies: the page's current URL, or the pinned URL while
   /// it's closed.
-  static func link(of pin: any ClairPin) -> String {
-    if let tab = tab(of: pin), let link = TabListLogic.link(of: tab) {
+  /// `tab` is the pin's page as the window last heard of it, where it knows:
+  /// the pin's own copy of its tab is as old as the pins' last update.
+  static func link(of pin: any ClairPin, tab: (any ClairTab)? = nil) -> String {
+    if let tab = tab ?? Self.tab(of: pin), let link = TabListLogic.link(of: tab) {
       return link
     }
     return pin.url.absoluteString

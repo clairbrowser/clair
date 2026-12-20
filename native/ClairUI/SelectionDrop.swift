@@ -59,6 +59,10 @@ enum SelectionDrop {
   struct State: Equatable {
     var pinned: [Node] = []
     var today: [TodayRow] = []
+    /// The Today rows the engine won't pin or make favorites, for their URL.
+    /// A drop that would pin them leaves them where they are, and counts no
+    /// place for them.
+    var unpinnable: Set<TabID> = []
   }
 
   /// The calls that put `rows`, in the list's order, at `target`: where one
@@ -80,28 +84,36 @@ enum SelectionDrop {
       guard let id = nodeID(of: row, in: state.pinned), let path = path(to: id, in: state.pinned) else { return true }
       return !path.dropLast().contains(where: folders.contains)
     }
+    // A tab the engine won't pin stays a Today tab.
+    let pinnable = rows.filter { row in
+      if case .tab(let tabID) = row { return !state.unpinnable.contains(tabID) }
+      return true
+    }
     switch target {
     case .today(let index):
       guard folders.isEmpty else { return nil }
       return todayPlan(rows: rows, index: index, state: state)
     case .pinned(let index):
-      return pinnedPlan(rows: rows, folder: nil, index: index, state: state)
+      return pinnedPlan(rows: pinnable, folder: nil, index: index, state: state)
     case .folder(let folderID, let index):
       guard let path = path(to: folderID, in: state.pinned), !path.contains(where: folders.contains) else {
         return nil
       }
       let tallest = folders.compactMap { node($0, in: state.pinned)?.height }.max() ?? 0
       guard path.count + tallest <= ClairMaxFolderDepth else { return nil }
-      return pinnedPlan(rows: rows, folder: folderID, index: index, state: state)
+      return pinnedPlan(rows: pinnable, folder: folderID, index: index, state: state)
     case .favorites(let index):
       guard folders.isEmpty else { return nil }
-      return rows.enumerated().compactMap { offset, row in
+      // Each takes the place after the one before it that became a favorite.
+      var calls: [Call] = []
+      for row in pinnable {
         switch row {
-        case .tab(let tabID): .favorite(tab: tabID, at: index + offset)
-        case .pin(let pinID): .movePinToFavorites(pinID, at: index + offset)
-        case .folder, .rows: nil
+        case .tab(let tabID): calls.append(.favorite(tab: tabID, at: index + calls.count))
+        case .pin(let pinID): calls.append(.movePinToFavorites(pinID, at: index + calls.count))
+        case .folder, .rows: break
         }
       }
+      return calls
     case .split:
       return nil
     }
@@ -311,5 +323,11 @@ extension SelectionDrop.State {
     self.today = TabListLogic.rows(today).map { tab in
       SelectionDrop.TodayRow(tab: tab.tabID, tabCount: TabListLogic.rowFamily(tab.tabID, in: today).count)
     }
+    // A split is pinned whole, or not at all: both panes' URLs count.
+    unpinnable = Set(
+      TabListLogic.rows(today).filter { tab in
+        let partner = today.first { $0.tabID == tab.splitPartnerID && tab.splitPartnerID != ClairTabIDNone }
+        return !PinsLogic.isPinnable(tab.url) || partner.map { !PinsLogic.isPinnable($0.url) } ?? false
+      }.map(\.tabID))
   }
 }

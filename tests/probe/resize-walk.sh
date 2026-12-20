@@ -42,6 +42,9 @@
 # --selection Cmd+clicks the first two Today tabs after each launch, so they
 # are selected with the active one (add-sidebar-multi-select); a state whose
 # tree has fewer than three selected tab rows while the sidebar shows fails.
+# It goes only with the states that keep a selection (shown, hidden,
+# revealed, widest and narrowest), named with --states, and not with
+# --incognito.
 #
 # Each fault is printed, and the exit status is 1 when there is any. A few
 # that main has too, and that a later phase of the change fixes, are printed
@@ -81,6 +84,17 @@ done
 for state in $states; do
   [[ " $all_states " == *" $state "* ]] || die "no state named $state; see --list"
 done
+# An incognito window has no Today tabs to select, and the other states'
+# setup presses a row or changes the active tab, which ends the selection.
+[[ -z "$selection" || -z "$incognito" ]] || die "--selection doesn't go with --incognito"
+if [[ -n "$selection" ]]; then
+  for state in $states; do
+    case "$state" in
+      shown | hidden | revealed | widest | narrowest) ;;
+      *) die "--selection goes with the states shown, hidden, revealed, widest and narrowest: name them with --states" ;;
+    esac
+  done
+fi
 
 # One script at a time changes Clair's preferences: a second would save the
 # first's test settings as the owner's (lib.sh).
