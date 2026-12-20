@@ -1,0 +1,90 @@
+# Design
+
+## Context
+
+See `proposal.md` for the differences from Arc and `arc-reference/README.md` for the measurements.
+
+Today (`native/ClairUI/SpaceSwitcher.swift`):
+
+- `SpaceSwitcherView` is a stack of `SpaceSwitcherItemView`s whose widths follow one layout guide, 36 pt down to 10. In `layout()` it tells its items whether the strip is compact, from the strip's room (`isCompact(stripWidth:items:)`), at 24 pt or narrower.
+- The current Space's item has its own width constraints (at least the guide's, at least 24 pt), switched on `item.isCurrent`.
+- An item draws its icon or dot as a bitmap into one `content` layer, with every implicit animation off, and shows its hover fill at once. It sets `toolTip`, which never shows.
+- `TooltipCenter` shows one tooltip, `Tooltip(text:shortcut:)`, below and after the pointer, after 470 ms, and hides it at once when the pointer leaves the control. Moving to another control hides it and starts the delay again.
+- A Space has a `profileID`; a profile has only a name (`ClairHost.h`).
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The switcher behaves as the recordings show, at Clair's item sizes.
+- The tooltip's new chip and its place are options of `Tooltip` any control can use.
+
+**Non-Goals:**
+
+- Arc's tooltip timing: its content changing in one frame from an item to the next, and its fade-out. The owner settled on Clair's usual behaviour, where the tooltip hides and shows again after the delay.
+- Arc's tooltip colours, and a profile icon: Clair's profiles have none.
+- The items' 36 × 34 pt and their 2 pt overlap, the reorder drag, the New Space form's dot.
+- Any change to `ClairHost.h` or the engine.
+
+## Decisions
+
+### D1: The tooltip's place is an option of `Tooltip`
+
+`Tooltip` gains `placement`, `.pointer` by default, or `.above(NSRect)`, a rectangle in screen coordinates: the capsule's leading edge at the rectangle's, its bottom edge `Tooltip.gapAbove` (3 pt) above the rectangle's top. `TooltipWindow.show` places the capsule from it, then keeps it on the screen as it does today.
+
+The switcher's items give the same rectangle: the switcher's frame, with its leading edge moved to the footer's leading inset (`Metrics.Footer.inset`, 8 pt from the sidebar's edge). That is Arc's place: one spot for every item, 3 pt above the 34 pt items, which is 20 pt above the strip's middle.
+
+*Alternatives:* a closure on `Tooltip` that answers the origin (not `Equatable`, and the centre compares tooltips to follow a changing label); a second tooltip window for the switcher (two of everything D18 of `replace-browser-window` is careful about). The owner left this choice open.
+
+### D2: The profile chip is a field of `Tooltip`
+
+`Tooltip` gains `chip: String?`. `TooltipContentView` shows it between the text and the keys: a 22 pt capsule, the name in the tooltip's ink at 12 pt medium, 8 pt of padding each side, on a fill a step darker than the tooltip's (the ink at about 12%). It is shown as it comes, the name being the user's. The row's spacing stays 6 pt.
+
+`SpacesLogic.SwitcherItem` gains `profileName: String?`, nil with one profile, and `shortcut: [String]`, `["⌃", "1"]` to `["⌃", "9"]` for the first nine and empty after, spelled as the tooltip's other shortcuts are. `SidebarFooterView.update()` already reads the Spaces in `updateConstraints()`; it reads the profiles there too, so a renamed profile or a second one lays the footer out again.
+
+The chip shows only with more than one profile: with one, it says nothing, as the rest of Clair hides its profile controls then (profiles spec, "one profile"). This is the design's call, not the recording's, which had two.
+
+### D3: Compact below 22 pt, the wide item 22.5 pt
+
+`compactItemWidth` becomes 22, and `isCompact(stripWidth:items:)` answers whether the even share is below it, less the same tolerance: Arc's strip is whole at exactly 22 pt. A new `wideItemWidth` is 22.5 pt, what the wide item keeps. `minimumItemWidth` stays 10 pt unless nine Spaces no longer fit the narrowest sidebar's 80 pt with a 22.5 pt item; the existing test `nineSpacesFitBetweenTheButtons` decides.
+
+### D4: The wide item is the hovered one, or the current one
+
+`SpaceSwitcherView` owns the answer. Each item reports its hover to the switcher, which sets `isWide` on one item: in a compact strip, the hovered item if there is one, else the current Space's. `isWide` replaces `isCurrent` in the width constraints (`updateWidthConstraints`) and in `isCompact`'s `!isCurrent`. Outside a compact strip the wide item is always the current one, as today, so a whole strip's layout doesn't change under the pointer.
+
+What an item draws comes from three inputs: `isCurrent`, `isHovered`, and whether the strip is compact.
+
+| | whole strip | compact strip |
+|---|---|---|
+| wide (hovered, or current at rest) | n/a | icon in full colour, or the 8 pt dot at the current dot's opacity |
+| current, hovered or not | full colour, or the dark 8 pt dot | wide unless another is hovered; then a 4 pt dot |
+| another Space, hovered | full colour, or the 8 pt dot at a middle opacity (0.45); the fill | the wide item; no fill |
+| another Space | grey icon, or the light 8 pt dot | 4 pt dot |
+
+The pointer stays inside the item that widens: the strip's width is constant, and the items that move are those between the old wide item and the new one, so the hovered item keeps one edge and moves the other outwards. It never leaves the pointer, and the hover can't flicker.
+
+While a press or a reorder drag lasts, the wide item doesn't change: the switcher ignores hover changes until the release.
+
+*Alternative:* each item deciding from its own hover (the current Space's item can't know another is hovered).
+
+### D5: Layers that animate, in place of one bitmap
+
+An item's `content` layer becomes three: the grey icon, the full-colour icon over it, and the dot, a layer with a corner radius. Then each change is a property Core Animation animates: the colour is the top icon's opacity; the dot's size is its bounds and radius, its colour its background; an icon turning into a dot is the icon's opacity and scale with the dot's opacity. The fill's colour fades. One duration, `SpaceSwitcherView.motion` (0.18 s, ease-out), as Arc's are 150 to 200 ms; the fill fades out in 0.12 s.
+
+The slide is the strip's layout animated: when the wide item changes, the switcher changes the constraints and runs `layoutSubtreeIfNeeded()` in an `NSAnimationContext` group with `allowsImplicitAnimation`, the same duration and curve. The layers follow their views.
+
+Nothing animates when the strip turns compact or whole as it's resized (Arc changes in one frame), when an item first appears, or with Reduce Motion on, read through a `reducesMotion` closure as the folder popover's, so tests can set it.
+
+*Alternative:* a cross-fade (`CATransition`) of the one bitmap layer. Less code, but the dots would fade between sizes where Arc's grow, and a fade can't slide.
+
+## Risks / Trade-offs
+
+- [A layout animated inside a layout pass] → The wide item changes from a hover or a model change, not from `layout()`: the switcher marks itself and animates in the hover callback and in `show(_:)`, never while laying out, and `isInCompactStrip` is still set in `layout()` without an animation.
+- [Hover while the sidebar is being resized, or as the strip turns compact under the pointer] → `isWide` is worked out again in `layout()` from the same three inputs, without an animation.
+- [The tooltip's fixed place hides it under a popover or off a small screen] → It is kept on the screen as today; nothing else shows above the footer while the pointer rests there.
+- [Existing tests pin 24 pt] → `nineSpacesTurnCompactInANarrowSidebar` and `anotherSpaceShownInACompactStripTakesTheWideItem` move to 22 and 22.5 pt with the change that needs them.
+- [Three layers per item cost more than one] → At most a dozen items; the icons are still drawn once per change of icon, size or appearance.
+
+## Open Questions
+
+- The hover agent's measurement puts Arc's whole-strip fill at the item's 34 × 32 pt, where Clair's item is 36 × 34 pt from an earlier probe. Which is right is for `tests/probe/compare.sh` to say; this change keeps Clair's.

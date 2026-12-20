@@ -1,0 +1,73 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Space switcher follows the sidebar's width
+As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they would be narrower than 22 points, the strip SHALL be compact: every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 22.5 points and show its icon or its dot. The strip SHALL turn compact, and whole again, without an animation.
+
+#### Scenario: Switcher in a narrow sidebar
+- **WHEN** there are nine Spaces, the second with an icon, the window shows the first, and the user narrows the sidebar from 400 to 228 points
+- **THEN** the switcher's items narrow, and at 228 points the second Space's item and the seven without an icon are small dots, and the first's is a larger, darker dot
+
+#### Scenario: Switcher in a wide sidebar
+- **WHEN** there are three Spaces, or nine in a sidebar of 300 points or wider
+- **THEN** each item shows its Space's icon, or a dot for a Space without one
+
+#### Scenario: Items of exactly 22 points
+- **WHEN** the sidebar is narrowed until the switcher's items are exactly 22 points wide, then by one more point
+- **THEN** every item shows its icon or its dot at 22 points, and the strip is compact one point narrower
+
+## ADDED Requirements
+
+### Requirement: Space switcher tooltip
+Resting the pointer on a switcher item SHALL show Clair's tooltip after its usual delay, as Arc's: the Space's name, then a chip with the name of the Space's profile, then the keys of the Space's shortcut, in one line. The chip SHALL show only while there is more than one profile, and the keys only for the first nine Spaces. The tooltip SHALL sit above the switcher, its leading edge at the footer's leading inset, in the same place whichever item the pointer is on.
+
+#### Scenario: Second Space of two profiles
+- **WHEN** there are two profiles, the second Space is "Work" and uses the profile "Office", and the pointer rests on its item
+- **THEN** a tooltip above the switcher shows "Work", a chip with "Office", and the keys ⌃ and 2
+
+#### Scenario: One profile
+- **WHEN** there is one profile and the pointer rests on the first Space's item
+- **THEN** the tooltip shows the Space's name and the keys ⌃ and 1, and no chip
+
+#### Scenario: Tenth Space
+- **WHEN** there are ten Spaces and the pointer rests on the tenth's item
+- **THEN** the tooltip shows no keys
+
+#### Scenario: Same place for every item
+- **WHEN** the pointer rests on the first Space's item, then on the last's
+- **THEN** both tooltips have the same leading edge and the same bottom edge, above the switcher
+
+### Requirement: Switcher item under the pointer
+In a whole strip, the item under the pointer SHALL show a fill, and its icon in full colour or its dot darker, with no item moving. In a compact strip, as in Arc, the item under the pointer SHALL be the wide one, showing its Space's icon in full colour or the large dot, while the current Space's item is a small dot like the others, and no fill SHALL show. The strip's width SHALL stay the same. When the pointer leaves the strip, the current Space's item SHALL be the wide one again.
+
+#### Scenario: Hovering in a whole strip
+- **WHEN** the strip is whole and the pointer is on the item of a Space that isn't current and has an icon
+- **THEN** the item shows the hover fill and its icon in full colour, and every item keeps its frame
+
+#### Scenario: Hovering another Space in a compact strip
+- **WHEN** the strip is compact, the window shows the first Space, and the pointer is on the item of the fourth, which has an icon
+- **THEN** the fourth's item is 22.5 points wide and shows its icon in full colour without a fill, the first's is a small dot, and the strip is as wide as before
+
+#### Scenario: Leaving a compact strip
+- **WHEN** the pointer then leaves the switcher
+- **THEN** the first Space's item is the wide one again, and the fourth's is a small dot
+
+#### Scenario: Hovering the current Space in a compact strip
+- **WHEN** the strip is compact and the pointer is on the current Space's item
+- **THEN** the strip looks as it does without the pointer
+
+### Requirement: Space switcher motion
+As in Arc, the switcher SHALL animate what changes in it in under 0.2 seconds: an icon's colour fades when its Space becomes or stops being current or hovered; a dot grows or shrinks between its sizes; the hover fill fades in and out; and in a compact strip the items slide as the wide item changes. With Reduce Motion on, each of these SHALL change at once.
+
+#### Scenario: Switching Spaces in a whole strip
+- **WHEN** the strip is whole, the window shows the third Space and the user presses Ctrl+4
+- **THEN** the third Space's icon fades to grey as the fourth's takes its colour, and no item moves
+
+#### Scenario: Switching Spaces in a compact strip
+- **WHEN** the strip is compact, the window shows the fourth Space and the user presses Ctrl+1
+- **THEN** the first Space's item widens as the fourth's narrows to a small dot, and the items between them slide to their new places
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on, the strip is compact and the pointer moves onto another Space's item
+- **THEN** the items are in their new places and sizes at once
