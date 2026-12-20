@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Tooltips in Arc's wording
-The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", and a pinned extension's action title, or its name when that's empty. The footer's plus button SHALL show no tooltip, as Arc's.
+The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", and a pinned extension's action title, or its name when that's empty.
 
 #### Scenario: Tooltip on back
 - **WHEN** the pointer rests on the back button
@@ -25,16 +25,17 @@ The sidebar's controls SHALL have Clair's own tooltips, never the system's, in A
 - **WHEN** a pinned extension has set its action's title to "3 logins for this site" and the pointer rests on its tile
 - **THEN** a tooltip reads "3 logins for this site"
 
-#### Scenario: No tooltip on the plus button
-- **WHEN** the pointer rests on the footer's plus button
-- **THEN** no tooltip shows
 
 ### Requirement: Sidebar footer
-The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu. While the tab list scrolls, a thin line SHALL separate it from the footer.
+The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu, and SHALL show no tooltip, as Arc's. While the tab list scrolls, a thin line SHALL separate it from the footer.
 
 #### Scenario: Plus menu
 - **WHEN** the user clicks the footer's plus button
 - **THEN** a popover shows New Space, New Folder and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
+
+#### Scenario: No tooltip on the plus button
+- **WHEN** the pointer rests on the footer's plus button
+- **THEN** no tooltip shows
 
 #### Scenario: Line above the footer
 - **WHEN** the window has more tabs than the list can show
