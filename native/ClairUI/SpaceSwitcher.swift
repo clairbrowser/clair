@@ -209,6 +209,13 @@ final class SpaceSwitcherView: ElementView {
     } else if !hasWide || (currentID != oldCurrent && !isPressing) {
       wideID = wantedWideID
       needsLayout = true
+      // Where the wide item stays the one under the pointer, nothing lays
+      // the strip out again, and a current Space out of sight would stay
+      // there: a turn later, as above, without the slide.
+      if currentID != oldCurrent, hadItems {
+        settleReveals = true
+        scheduleSettle()
+      }
     }
   }
 
@@ -729,7 +736,11 @@ final class SpaceSwitcherItemView: NSView {
     let showsIcon = look.dotOpacity == 0
     if showsIcon {
       change(animated: false) {
-        for icon in [greyIcon, colourIcon] { icon.transform = CATransform3DIdentity }
+        // A shrink still under way would keep showing until it ends.
+        for icon in [greyIcon, colourIcon] {
+          icon.removeAnimation(forKey: "transform")
+          icon.transform = CATransform3DIdentity
+        }
       }
     }
     change(animated: animated) {

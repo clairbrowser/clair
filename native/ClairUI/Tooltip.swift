@@ -287,8 +287,10 @@ final class TooltipWindow: NSPanel {
     let frame = Self.kept(
       Self.frame(size: size, placement: tooltip.placement, pointer: origin), in: screen?.visibleFrame)
     setFrame(frame, display: true)
-    if parent == nil, let parent = Self.window(under: origin) {
-      parent.addChildWindow(self, ordered: .above)
+    // A tooltip handed on within its group can be another window's now.
+    if let under = Self.window(under: origin), under !== self, under !== parent {
+      parent?.removeChildWindow(self)
+      under.addChildWindow(self, ordered: .above)
     }
     // Light or dark as the window it shows over, as an incognito window is
     // dark whatever the system's appearance.

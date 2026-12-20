@@ -306,6 +306,20 @@ struct SidebarFooterTests {
     #expect(try isInView(try #require(view("clair.space.new"))))
   }
 
+  /// Regression: with the pointer resting on an item, which stays the wide
+  /// one, showing a Space out of sight from the keyboard left its item out
+  /// of sight where nothing animates, as with Reduce Motion.
+  @Test func theCurrentSpacesItemScrollsIntoViewUnderAHover() throws {
+    let ids = addFourteenSpaces()
+    let views = itemViews
+    hover(views[0])
+    w.controller.showSpace(ids[12])
+    settle()
+    #expect(views[0].isWide)
+    #expect(try isInView(views[13]))
+    hover(views[0], false)
+  }
+
   /// The New Space form's dot after the items keeps its 34 pt, also where
   /// the items narrow.
   @Test(arguments: [164] as [CGFloat])
@@ -427,6 +441,7 @@ struct SidebarFooterTests {
     hover(views[0])
     #expect(views[0].look.dotInk == Item.currentDotOpacity)
     #expect(itemViews.map(\.frame) == frames)
+    hover(views[0], false)
   }
 
   /// A compact strip's looks at rest: the current Space's item is the wide
@@ -480,6 +495,7 @@ struct SidebarFooterTests {
     hover(views[0])
     #expect(views.map(\.frame) == resting)
     #expect(views[0].fill.opacity == 0)
+    hover(views[0], false)
   }
 
   /// A hover in a compact strip animates the items' layers and their slide,
@@ -503,6 +519,7 @@ struct SidebarFooterTests {
     // Where they go either way.
     #expect(nearly(views[3].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
     #expect(views[3].dot.bounds.width == SpaceSwitcherView.dotSize)
+    hover(views[3], false)
   }
 
   // MARK: The tooltip (match-arc-space-indicators D1, D2)

@@ -35,7 +35,7 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 
 `Tooltip` gains `placement`, `.pointer` by default, or `.above(NSRect)`, a rectangle in screen coordinates: the capsule centred over the rectangle, its bottom edge `Tooltip.gapAbove` (3 pt) above the rectangle's top. `TooltipWindow.show` places the capsule from it, then keeps it on the screen as it does today.
 
-A switcher item gives its own frame, on the screen. That is Arc's place: over the item, 3 pt above the 34 pt items, which is 20 pt above the strip's middle. Arc centres it there and moves it only to stay on the screen, as the owner made clear: in the recording the window was at the screen's edge, so every tooltip started at the same place. Clair's tooltip window is already kept inside the screen's visible frame, the capsule 14 pt in by its shadow's margin, where Arc's is about 8 pt in.
+A switcher item gives its own frame, on the screen. That is Arc's place: over the item, 3 pt above the 32 pt items (D3a), which is 19 pt above the strip's middle. Arc centres it there and moves it only to stay on the screen, as the owner made clear: in the recording the window was at the screen's edge, so every tooltip started at the same place. Clair's tooltip window is already kept inside the screen's visible frame, the capsule 14 pt in by its shadow's margin, where Arc's is about 8 pt in.
 
 The item is the wide one in a compact strip, and its frame changes as it widens (D4, D5). It gives its tooltip again after its layout, which `TooltipCenter` already follows for a control whose tooltip changes, so the tooltip, shown after its delay, is over the item where it ended. Centred over the item, not the pointer: it then doesn't depend on where in the item the pointer came to rest.
 
@@ -71,7 +71,11 @@ A press is the item's box, so it is 2 pt shorter and, at the strip's two ends, 1
 
 ### D3b: An icon is 15 pt across, on the dots' line
 
-The owner found Clair's emoji larger than Arc's. Measured with the recordings' own emoji in a strip of seven Spaces at the recording's width (`width 4 hover`), Clair's were 19 pt across where Arc's are 14 to 15.5: the switcher drew them with a 15 pt font, and an emoji is drawn about a quarter larger than its font size. `iconFontSize` is 12.5 pt, which gives 14.5 to 15.5 pt, within a pixel of Arc's for each of the five. Arc's sit 1 pt above the dots' centre line; Clair's stay centred on it, which the owner prefers to a pixel match. The Space header's emoji, which the owner also finds larger than Arc's, is another view's and not in this change: no recording shows Arc's header.
+The owner found Clair's emoji larger than Arc's. Measured with the recordings' own emoji in a strip of seven Spaces at the recording's width (`width 4 hover`), Clair's were 19 pt across where Arc's are 14 to 15.5: the switcher drew them with a 15 pt font, and an emoji is drawn about a quarter larger than its font size. `iconFontSize` is 12.5 pt, which gives 14.5 to 15.5 pt, within a pixel of Arc's for each of the five. Arc's sit 1 pt above the dots' centre line; Clair's stay centred on it, which the owner prefers to a pixel match. The Space header's emoji, which the owner also found larger than Arc's, is another view's, and no recording shows Arc's header; the owner sent a screenshot of it and asked for it in this change (D3c).
+
+### D3c: The Space header's emoji is Arc's size and place
+
+In the owner's screenshot of Arc's header (a briefcase, at 2x), the emoji's dark pixels span 33 × 29 px from 36 px in, the name starts 88 px in, and the emoji's middle is 1 px under the name's. Clair's, from an 18 pt font in a 26 pt box 16 pt in, spanned 40 × 35 px from 39 px, 9 px before the name, 3 px under its middle. The header's emoji is now a 14 pt font's (33 × 29 px), in room 20 pt wide from 16 pt in with an 8 pt gap to the name, which still starts 44 pt in, and lifted 1 pt: it measures from 35 px, 1 px under the name's middle. The dashed square that shows while the icon is picked keeps its 26 pt, centred on the emoji, so it starts 13 pt in instead of 16.
 
 ### D4: The wide item is the hovered one, or the current one
 

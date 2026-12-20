@@ -50,7 +50,7 @@ Resting the pointer on a switcher item SHALL show Clair's tooltip after its usua
 - **THEN** the tooltip starts at the screen's edge, whole, and is no longer centred over the item
 
 ### Requirement: Space switcher tooltip follows the pointer
-While a switcher item's tooltip shows, moving the pointer onto another item SHALL show that item's tooltip at once, as Arc's, in its own place and without hiding in between or waiting for the delay. Moving the pointer off the switcher SHALL hide the tooltip, and coming back SHALL wait for the delay again. A click SHALL hide it until the pointer leaves the item, as for Clair's other tooltips.
+While a switcher item's tooltip shows, moving the pointer onto another item SHALL show that item's tooltip at once, as Arc's, in its own place and without hiding in between or waiting for the delay. Moving the pointer off the switcher SHALL hide the tooltip within 0.1 seconds, and coming back once it has hidden SHALL wait for the delay again. A click SHALL hide it until the pointer leaves the item, as for Clair's other tooltips.
 
 #### Scenario: From one item to the next
 - **WHEN** the first Space's tooltip shows and the pointer moves onto the second Space's item
@@ -62,7 +62,7 @@ While a switcher item's tooltip shows, moving the pointer onto another item SHAL
 
 #### Scenario: Leaving and coming back
 - **WHEN** a tooltip shows, the pointer moves up onto the tab list, and then back onto an item
-- **THEN** the tooltip hides as the pointer leaves, and shows again only after the delay
+- **THEN** the tooltip hides within 0.1 seconds of the pointer leaving, and, once hidden, shows again only after the delay
 
 ### Requirement: Switcher item's size and fill
 As in Arc, a switcher item SHALL be 34 points wide where the footer has room and 32 points high, and the items SHALL touch without overlapping. The fill an item shows under the pointer SHALL be the item's size, with rounded corners as the footer's buttons have. A press anywhere in an item's box SHALL be that item's.

@@ -90,7 +90,7 @@ while (($# > 0)); do
 done
 [[ "$width" =~ ^[0-9]+$ ]] || die "--width needs a number"
 [[ "$favorites" =~ ^[0-9]$ ]] || die "--favorites needs a number from 0 to 9"
-[[ "$spaces" =~ ^[0-9]+$ ]] && ((spaces >= 1 && spaces <= 20)) || die "--spaces needs a number from 1 to 20"
+[[ "$spaces" =~ ^([1-9]|1[0-9]|20)$ ]] || die "--spaces needs a number from 1 to 20"
 [[ "$more_extensions" =~ ^[0-9]+$ ]] && ((more_extensions <= 40)) || die "--more-extensions needs a number from 0 to 40"
 [[ -z "$download" || "$download" =~ ^(running|done|failed)$ ]] || die "--download needs running, done or failed"
 [[ -z "$update" || "$update" == waiting || "$update" == complete ]] || die "--update needs waiting or complete"
