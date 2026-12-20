@@ -104,7 +104,7 @@ See `proposal.md` for the motivation, and `arc-reference/README.md` for what Arc
 
 `TabListCell` gets `isSelected`, which the list's update sets with the row's content, and `PillView.showRow` draws the selection's fill for it, `SidebarFill.selectedColor`, under the pointer or not. The active tab's row ignores it. The cells of folders, splits and named splits do the same. VoiceOver reads a selected row as selected, as it reads the active tab's.
 
-- **The fill chosen (task 2.4): a fill of its own, about twice the hover's,** as Arc's: 12% of the label colour in Light Mode and 18% white in Dark Mode, against the hover's 6% and 9%. The author chose it on 2026-12-20, over the hover's fill the change first specified, once Arc's was measured.
+- **The fill chosen (task 2.4): a fill of its own, about twice the hover's,** as Arc's: 12% of the label colour in Light Mode, against the hover's 6%, and 14% white in Dark Mode, between the hover's 9% and the active tab's 24%. At 18% white, twice the hover's, a selected row measured 57 beside the active tab's 71 in `compare.sh`'s capture, too close to tell apart. The author chose it on 2026-12-20, over the hover's fill the change first specified, once Arc's was measured.
 - **Arc and Clair, measured on 2026-12-20,** with a row under the pointer beside two selected rows, Clair's with the hover's fill for both:
 
   | | Plain | Under the pointer | Selected | Active |
