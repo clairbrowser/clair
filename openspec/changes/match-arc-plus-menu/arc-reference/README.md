@@ -1,6 +1,6 @@
 # Arc's plus menu: reference stills and measurements
 
-Taken from two screen recordings the author made of Arc on 2026-12-20, one in Light and one in Dark Mode, at 60 frames a second and 2 px per point, of a sidebar 226 pt wide. The stills are frames of those recordings. Arc wasn't probed with `tests/probe/` for this change. What the recordings can't show, the author tried by hand ("What the author found in Arc"), and the rest is under "Not known".
+Taken from two screen recordings the author made of Arc on 2026-12-20, one in Light and one in Dark Mode, at 60 frames a second and 2 px per point, of a sidebar 226 pt wide. The stills are frames of those recordings. Arc wasn't probed with `tests/probe/` for this change. What the recordings can't show, the author tried by hand ("What the author found in Arc").
 
 Keep these stills. They move with the change when it's archived.
 
@@ -62,7 +62,5 @@ The recordings couldn't show these. The author tried them in Arc on 2026-12-20.
 - **The highlight leaves** when the pointer leaves a row.
 - **A click outside only closes the popover.** A click on a tab's row doesn't show the tab.
 - **In a sidebar narrower than the popover** (`menu-narrow-light.jpg`, a sidebar of 181 pt): the popover keeps its 210 pt, starts 6 pt inside the window's leading edge and reaches 35 pt over the page. The arrow's tip is at the button's centre. No row is highlighted there, the pointer having left the rows.
-
-## Not known
-
-- What Up, Down and Return do, and whether releasing a held press away from the rows closes the popover.
+- **The keys.** As the popover opens, with the pointer not yet over it, New Tab is highlighted, and Up, Down and Return move the highlight and choose. Once the pointer has been over the rows and left, so that no row is highlighted, Up, Down and Return do nothing.
+- **A held press released away from the rows** closes the popover.

@@ -89,7 +89,7 @@ The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, w
 - **THEN** the highlighted row and the line are tinted green
 
 ### Requirement: Opening the plus menu
-The plus menu SHALL open as the plus button is pressed, not as it's released, as in Arc. Holding the press, moving onto a row and releasing there SHALL choose that row, so one press and release makes a choice. Releasing anywhere else SHALL leave the popover open.
+The plus menu SHALL open as the plus button is pressed, not as it's released, as in Arc. Holding the press, moving onto a row and releasing there SHALL choose that row, so one press and release makes a choice. Releasing on the button SHALL leave the popover open, and releasing anywhere else SHALL close it, choosing nothing.
 
 #### Scenario: The press
 - **WHEN** the user presses the plus button and holds
@@ -102,6 +102,10 @@ The plus menu SHALL open as the plus button is pressed, not as it's released, as
 #### Scenario: A plain click
 - **WHEN** the user presses and releases the plus button without moving
 - **THEN** the popover stays open
+
+#### Scenario: Released away from the rows
+- **WHEN** the user presses the plus button, moves over the page while holding, and releases
+- **THEN** the popover closes and nothing is made
 
 ### Requirement: Choosing in the plus menu
 New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under the pointer SHALL take the highlight, and when the pointer leaves the rows, no row SHALL be highlighted. A click on a row SHALL choose it and close the popover.
@@ -123,7 +127,7 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 - **THEN** the popover closes and the command bar opens for a new tab
 
 ### Requirement: Keys in the plus menu
-The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. Up and Down SHALL move the highlight over the rows, going round the ends, and with no row highlighted Down SHALL take the first and Up the last. Return SHALL choose the highlighted row and close the popover, and do nothing with no row highlighted.
+The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. While a row is highlighted, Up and Down SHALL move the highlight over the rows, going round the ends, and Return SHALL choose the highlighted row and close the popover. Once the pointer has left the rows and none is highlighted, Up, Down and Return SHALL do nothing, as in Arc; Esc SHALL still close the popover.
 
 #### Scenario: Return
 - **WHEN** the plus menu has just opened and the user presses Return
@@ -135,6 +139,14 @@ The keyboard SHALL be the plus menu's while it's open, and go back where it was 
 
 #### Scenario: Down with no row highlighted
 - **WHEN** no row is highlighted and the user presses Down
+- **THEN** no row is highlighted
+
+#### Scenario: Esc with no row highlighted
+- **WHEN** no row is highlighted and the user presses Esc
+- **THEN** the popover closes
+
+#### Scenario: Down from New Space
+- **WHEN** the plus menu has just opened and the user presses Down
 - **THEN** New Space is highlighted
 
 #### Scenario: Up past the first row

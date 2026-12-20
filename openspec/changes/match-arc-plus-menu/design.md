@@ -44,7 +44,7 @@ The panel's content view draws one path, the rounded rectangle joined to the arr
 Three rows at most: an `NSStackView` of `PlusMenuRow` views and a line, in the content view. Each row is an icon (`NSImageView.symbol`), a title (`NSTextField.label`, 13 pt semibold) and an optional shortcut label, 40 pt tall. The highlight is one layer the content view moves behind the highlighted row.
 
 - **The items** stay `SpacesLogic.plusMenu(showsSpaces:)`. Each case gains its symbol, title and shortcut there or in a small extension, so the view has no `switch` of its own over what a row does but the action.
-- **The highlight** is state of the content view: `highlighted`, optional, starts at the last row. The pointer over a row sets it, and the pointer leaving the rows clears it, as in Arc. Up and Down step over the rows and go round; from none, Down takes the first and Up the last. Return with none does nothing.
+- **The highlight** is state of the content view: `highlighted`, optional, starts at the last row. The pointer over a row sets it, and the pointer leaving the rows clears it, as in Arc. Up and Down step over the rows and go round. With none, Up, Down and Return do nothing, as in Arc, and Esc still closes.
 - **⌘T** is drawn as text in the row. While the panel is key, ⌘T itself still reaches the main menu, which opens the command bar; the panel closes as it loses key.
 - **Alternative: `NSTableView`,** as the folder's popover. It earns its keep there with scrolling and reuse; three fixed rows need neither.
 
@@ -63,7 +63,7 @@ At 164 pt the body starts 6 pt inside the window and reaches 52 pt over the page
 
 `SidebarFooterView` drops `plus.makeMenu`. `IconButton` gains `onPress`, called from `mouseDown` in place of the click's tracking, which sets `model.isPlusMenuOpen`. A `ModelEffect` shows and closes the panel from it, since showing a window isn't for a layout pass.
 
-- **Opens on the press,** as Arc's and as the pull-down it replaces. After showing the panel, the button follows the pointer itself until the release (`window.trackEvents` for dragged and up events), handing the pointer's place to the panel's content view, which highlights the row under it. A release over a row chooses it. A release anywhere else, on the button included, leaves the popover open; Arc's behavior for a release away from the rows isn't known, and a click outside closes it after that anyway.
+- **Opens on the press,** as Arc's and as the pull-down it replaces. After showing the panel, the button follows the pointer itself until the release (`window.trackEvents` for dragged and up events), handing the pointer's place to the panel's content view, which highlights the row under it. A release over a row chooses it. A release on the button leaves the popover open, which is the plain click. A release anywhere else closes it and chooses nothing, as in Arc.
 - **The press that closes.** With the panel key, a press on the button first makes the panel resign key, which closes it, and would then open it again. The button ignores a press while the menu is open or was closed by this same event, as `downloads.ignoresClicks` does for its popover.
 - **The ×** is the plus's layer turned 45°, an animation transform on the glyph's layer, which the layout rules allow. It starts 100 ms after the popover starts to show and takes 70 ms; on closing it starts 60 ms after the fade starts and takes 50 ms. With Reduce Motion the transform is set without an animation.
 - **No hover fill and no tooltip while open:** `IconButton` gains a flag for it, read where it updates its fill and its tooltip.
@@ -96,7 +96,3 @@ Task 3.1 measures Clair's closed icon the same way before moving anything, since
 - [The runtime suite's helpers find menu items of the button] → They change to the rows' identifiers in the same commit as the button (task 3.3), and `quality.yml` runs on the branch before merging.
 - [VoiceOver may not announce a panel's menu role as it does a real menu] → Checked by hand in task 2.4; the fallback is the role of a list with buttons.
 - [The accent colour mixed to Arc's strength may read weakly for Graphite] → Tuned with Blue, Green and Graphite in task 2.5.
-
-## Open Questions
-
-- Whether Arc closes the popover when a held press is released away from the rows, and what its keys do (`arc-reference/`, "Not known"). Task 2.4 tries them; neither changes the approach.
