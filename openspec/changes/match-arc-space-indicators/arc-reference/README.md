@@ -44,7 +44,7 @@ Compact strip:
 
 - One line in a capsule about 28 pt high, with a soft shadow and no arrow: the Space's name, a chip with a round profile icon and the profile's name, and two key caps, ⌘ and the number.
 - About 11 pt before the name, 7.5 between the name and the chip, 6 between the chip and the keys, 3 between the keys, 10 after them. The chip is about 22 pt high.
-- It sits above the strip: its bottom edge about 16 pt above the top of the large dot, 20 pt above the strip's middle. Its leading edge is about 8 pt from the window's edge whichever item is under the pointer; it isn't centred on the item or the pointer.
+- It sits above the strip: its bottom edge about 16 pt above the top of the large dot, 20 pt above the strip's middle. It is centred over the item under the pointer where there is room, and moved sideways to stay on the screen, as the owner says. In the recording the window was at the screen's leading edge and every tooltip was wider than the room before its item's middle, so each started about 8 pt from the edge.
 - It appears, in one frame, 400 to 600 ms after the pointer last moved. From one item to the next its content changes in one frame, without hiding. When the pointer leaves, it fades out over about 250 ms.
 
 ## Switching Spaces from the keyboard

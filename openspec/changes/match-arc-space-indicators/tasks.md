@@ -3,13 +3,13 @@
 ## 1. The tooltip's chip and place
 
 - [ ] 1.1 Add `Tooltip.chip` and show it in `TooltipContentView` between the text and the keys (design D2); verify with a tooltip test that the view holds the chip's text between its title and its keys, and none for a tooltip without one, and with `expectSoundLayout` at the tooltip's fitting size
-- [ ] 1.2 Add `Tooltip.placement` and place the capsule above a rectangle in `TooltipWindow.show` (design D1); verify with a test that the capsule's leading edge and bottom edge follow the rectangle, and that the pointer's placement is as before
+- [ ] 1.2 Add `Tooltip.placement` and place the capsule above a rectangle in `TooltipWindow.show` (design D1); verify with a test that the capsule is centred over the rectangle with its bottom edge above it, that a rectangle at the screen's edge keeps the capsule on the screen, and that the pointer's placement is as before
 - [ ] 1.3 Describe the chip and the placement in `docs/native-window.md` where it describes the tooltip; verify the section reads true against the code
 
 ## 2. The switcher's tooltip
 
 - [ ] 2.1 Give `SpacesLogic.SwitcherItem` its profile's name, nil with one profile, and its shortcut's keys, empty from the tenth Space on (design D2); verify with a `SpacesLogic` test of two profiles, one profile and ten Spaces
-- [ ] 2.2 Read the profiles in `SidebarFooterView.update()` and show each item's tooltip through `TooltipCenter`, above the switcher at the footer's inset, in place of `toolTip` (design D1); verify with a `SidebarFooterTests` test that the first and the last item give tooltips with the same rectangle, and an observation test that renaming a profile changes an item's tooltip after a layout pass
+- [ ] 2.2 Read the profiles in `SidebarFooterView.update()` and show each item's tooltip through `TooltipCenter`, above its own frame, in place of `toolTip` (design D1); verify with a `SidebarFooterTests` test that each item's tooltip has that item's frame on the screen, also after the item widens in a compact strip, and an observation test that renaming a profile changes an item's tooltip after a layout pass
 
 ## 3. The compact strip
 

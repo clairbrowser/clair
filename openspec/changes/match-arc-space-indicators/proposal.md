@@ -13,7 +13,7 @@ The owner recorded Arc's Space switcher, the indicators at the bottom of the sid
 
 ## What Changes
 
-- A switcher item shows Clair's tooltip after the usual delay: the Space's name, a chip with its profile's name while there is more than one profile, and the keys of its shortcut, ⌃1 to ⌃9, for the first nine Spaces. It shows above the switcher, in one place whichever item the pointer is on, as Arc's.
+- A switcher item shows Clair's tooltip after the usual delay: the Space's name, a chip with its profile's name while there is more than one profile, and the keys of its shortcut, ⌃1 to ⌃9, for the first nine Spaces. It shows above the switcher, centred over the item the pointer is on and kept on the screen, as Arc's.
 - Clair's tooltip gains a chip between its text and its keys, and a place of its own that a control can give it in place of the pointer's.
 - The strip turns compact once its items would be narrower than 22 points, where it was 24 or narrower, and its wide item is 22.5 points, where it was 24.
 - In a compact strip, the item under the pointer is the wide one: its Space's icon in full colour, or the large dot, while the current Space's item is a small dot. No fill shows behind it. When the pointer leaves the strip, the current Space's item is the wide one again.

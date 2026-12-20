@@ -27,7 +27,7 @@ Where the footer has more room than the switcher's items need, as in Arc, the it
 - **THEN** at both widths the items are 34 points apart, and the strip is as far from the downloads button as from the plus button
 
 ### Requirement: Space switcher tooltip
-Resting the pointer on a switcher item SHALL show Clair's tooltip after its usual delay, as Arc's: the Space's name, then a chip with the name of the Space's profile, then the keys of the Space's shortcut, in one line. The chip SHALL show only while there is more than one profile, and the keys only for the first nine Spaces. The tooltip SHALL sit above the switcher, its leading edge at the footer's leading inset, in the same place whichever item the pointer is on.
+Resting the pointer on a switcher item SHALL show Clair's tooltip after its usual delay, as Arc's: the Space's name, then a chip with the name of the Space's profile, then the keys of the Space's shortcut, in one line. The chip SHALL show only while there is more than one profile, and the keys only for the first nine Spaces. The tooltip SHALL sit above the switcher, centred over the item the pointer is on, and moved sideways only as far as keeps it on the screen.
 
 #### Scenario: Second Space of two profiles
 - **WHEN** there are two profiles, the second Space is "Work" and uses the profile "Office", and the pointer rests on its item
@@ -41,9 +41,13 @@ Resting the pointer on a switcher item SHALL show Clair's tooltip after its usua
 - **WHEN** there are ten Spaces and the pointer rests on the tenth's item
 - **THEN** the tooltip shows no keys
 
-#### Scenario: Same place for every item
-- **WHEN** the pointer rests on the first Space's item, then on the last's
-- **THEN** both tooltips have the same leading edge and the same bottom edge, above the switcher
+#### Scenario: Centred over its item
+- **WHEN** the window is away from the screen's edges and the pointer rests on the first Space's item, then on the last's
+- **THEN** each tooltip is centred over its own item, and both have the same bottom edge, above the switcher
+
+#### Scenario: Window at the screen's edge
+- **WHEN** the window's leading edge is the screen's and the pointer rests on the first Space's item, whose tooltip is wider than the room before the item's middle
+- **THEN** the tooltip starts at the screen's edge, whole, and is no longer centred over the item
 
 ### Requirement: Switcher item under the pointer
 In a whole strip, the item under the pointer SHALL show a fill, and its icon in full colour or its dot darker, with no item moving. In a compact strip, as in Arc, the item under the pointer SHALL be the wide one, showing its Space's icon in full colour or the large dot, while the current Space's item is a small dot like the others, and no fill SHALL show. The strip's width SHALL stay the same. When the pointer leaves the strip, the current Space's item SHALL be the wide one again.

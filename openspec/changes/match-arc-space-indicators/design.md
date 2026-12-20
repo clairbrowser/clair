@@ -33,9 +33,11 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 
 ### D1: The tooltip's place is an option of `Tooltip`
 
-`Tooltip` gains `placement`, `.pointer` by default, or `.above(NSRect)`, a rectangle in screen coordinates: the capsule's leading edge at the rectangle's, its bottom edge `Tooltip.gapAbove` (3 pt) above the rectangle's top. `TooltipWindow.show` places the capsule from it, then keeps it on the screen as it does today.
+`Tooltip` gains `placement`, `.pointer` by default, or `.above(NSRect)`, a rectangle in screen coordinates: the capsule centred over the rectangle, its bottom edge `Tooltip.gapAbove` (3 pt) above the rectangle's top. `TooltipWindow.show` places the capsule from it, then keeps it on the screen as it does today.
 
-The switcher's items give the same rectangle: the switcher's frame, with its leading edge moved to the footer's leading inset (`Metrics.Footer.inset`, 8 pt from the sidebar's edge). That is Arc's place: one spot for every item, 3 pt above the 34 pt items, which is 20 pt above the strip's middle.
+A switcher item gives its own frame, on the screen. That is Arc's place: over the item, 3 pt above the 34 pt items, which is 20 pt above the strip's middle. Arc centres it there and moves it only to stay on the screen, as the owner made clear: in the recording the window was at the screen's edge, so every tooltip started at the same place. Clair's tooltip window is already kept inside the screen's visible frame, the capsule 14 pt in by its shadow's margin, where Arc's is about 8 pt in.
+
+The item is the wide one in a compact strip, and its frame changes as it widens (D4, D5). It gives its tooltip again after its layout, which `TooltipCenter` already follows for a control whose tooltip changes, so the tooltip, shown after its delay, is over the item where it ended. Centred over the item, not the pointer: it then doesn't depend on where in the item the pointer came to rest.
 
 *Alternatives:* a closure on `Tooltip` that answers the origin (not `Equatable`, and the centre compares tooltips to follow a changing label); a second tooltip window for the switcher (two of everything D18 of `replace-browser-window` is careful about). The owner left this choice open.
 
@@ -86,7 +88,7 @@ Nothing animates when the strip turns compact or whole as it's resized (Arc chan
 
 When the current Space changes, `show(_:)` scrolls its item into view after the layout (`scrollToVisible`), inside the same animation group as the slide (D5), at once with Reduce Motion on. A resize keeps the current item in view the same way, without an animation.
 
-`isCompact(stripWidth:items:)` takes the document's width, so a scrolling strip is always compact. The tooltip's rectangle (D1) is the switcher's frame, not the strip's, so it doesn't move with the scroll. The New Space form's dot stays the strip's last view and scrolls with it; the form scrolls the strip to its end as it opens.
+`isCompact(stripWidth:items:)` takes the document's width, so a scrolling strip is always compact. The tooltip's rectangle (D1) is the item's frame; an item scrolled away from the pointer is no longer hovered, and its tooltip hides. The New Space form's dot stays the strip's last view and scrolls with it; the form scrolls the strip to its end as it opens.
 
 *Alternatives:* narrowing the items below 10 pt (nothing left to click on, and no end to it); wrapping to a second line (the footer is one 50 pt band); hand-rolled scrolling by translating the strip's layer (no elasticity or momentum, and the tracking areas wouldn't follow).
 
@@ -94,7 +96,7 @@ When the current Space changes, `show(_:)` scrolls its item into view after the 
 
 - [A layout animated inside a layout pass] → The wide item changes from a hover or a model change, not from `layout()`: the switcher marks itself and animates in the hover callback and in `show(_:)`, never while laying out, and `isInCompactStrip` is still set in `layout()` without an animation.
 - [Hover while the sidebar is being resized, or as the strip turns compact under the pointer] → `isWide` is worked out again in `layout()` from the same three inputs, without an animation.
-- [The tooltip's fixed place hides it under a popover or off a small screen] → It is kept on the screen as today; nothing else shows above the footer while the pointer rests there.
+- [The tooltip, above the footer, covers the last tab rows] → Only while the pointer rests on the switcher, as Arc's; it takes no clicks.
 - [A scroll view takes the scroll wheel from the tab list above it] → It only takes events over the footer's switcher, and passes vertical ones on, having no vertical scrolling.
 - [Scrolling moves the items under a resting pointer, so the hovered, wide item changes as the strip moves] → That is the compact hover working as specified; the tooltip hides as the pointer's item changes, as from any control to the next.
 - [Existing tests pin 24 pt] → `nineSpacesTurnCompactInANarrowSidebar` and `anotherSpaceShownInACompactStripTakesTheWideItem` move to 22 and 22.5 pt with the change that needs them.
