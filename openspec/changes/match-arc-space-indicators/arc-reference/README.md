@@ -62,6 +62,10 @@ Compact strip (about 211 pt):
 
 Not recorded: the owner's description. With more Spaces than the sidebar has room for, the strip is clipped and scrolls sideways, with no scroller showing.
 
-## Not recorded
+## What the recordings leave open
 
-The sidebar being widened; the strip with another number of Spaces, the tooltip near the trailing edge of the screen; the delay before the tooltip, measured from the pointer's arrival; the easing curves.
+- **The change from compact to whole while the sidebar is dragged wider.** `resize breakpoints` only narrows: none of its frames is wider than the one before. The recordings at fixed widths show the same strip at each width as the drag does on its way down, whole at about 268 pt and compact at about 224, so the strip follows the width alone; what isn't shown is the frame where a widening drag crosses 22 pt.
+- **The tooltip's delay.** Bounded, not measured: 400 to 600 ms after the pointer last moved in `hover tooltip`, where the pointer was on the item as the recording began, and between 330 and 720 ms after the pointer arrived in `width 1 hover`, which has no frames in between. Both agree with Clair's 470 ms.
+- **The easing.** Every animation is fastest at its start and slows; the colour's fade was sampled frame by frame (0.13, 0.30, 0.46, 0.61, 0.73, 0.81, 0.87, 0.93, 0.97, 1 of the way). No curve was fitted to it.
+- **Another number of Spaces.** Every recording has seven, so that the strip turns compact at 22 pt an item, and not at a sidebar of 237 pt, is inferred.
+- **The tooltip near the trailing edge of the screen.**
