@@ -242,13 +242,14 @@ These come from the add-peek change (its design.md has the numbers):
 tests/probe/resize-walk.sh                          # every state
 tests/probe/resize-walk.sh --states split,peek --steps 3
 tests/probe/resize-walk.sh --appearance dark --incognito
+tests/probe/resize-walk.sh --states shown,narrowest --selection
 tests/probe/resize-walk.sh --list
 ```
 
 `resize-walk.sh` checks that the window's layout holds at every size
 (adopt-idiomatic-appkit-window D12). It launches the checkout's Clair, or
 `--app`'s, in `sidebar-state.sh`'s state, and in each state (the sidebar
-shown at its default width and at its widest, hidden and revealed; the
+shown at its default width, at its widest and at its narrowest, hidden and revealed; the
 toolbar; a split; a Peek; the command bar; find; a page in full screen)
 resizes the window from 500 × 300 to the screen's visible size and back, in
 `--steps` steps each way. After each step it reads the tree, and an element
@@ -258,6 +259,10 @@ log from the walk's start, and an AppKit layout error ("Unable to
 simultaneously satisfy constraints") or a layout check's report that no
 state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
+`--selection` Cmd+clicks the first two Today tabs after each launch, so the
+walk runs with three rows selected (add-sidebar-multi-select), and fails a
+state whose tree doesn't show them selected. The state `narrowest` has the
+sidebar at 164 points, its least.
 `--appearance light` or `dark` switches the Mac to that mode for the walk and
 back after it, and `--incognito` walks an incognito window, which it opens
 after each launch; it has no Spaces, so the `split` state is skipped there.

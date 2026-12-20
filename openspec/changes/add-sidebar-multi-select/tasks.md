@@ -37,7 +37,7 @@
 ## 6. Integration
 
 - [x] 6.1 Check by hand with `tests/probe/` against `specs/` and `arc-reference/`, with real Cmd+clicks and Shift+clicks: each scenario of selecting, the press held on a selected row, a drag of several rows over each kind of place, the page and the favorites, and both menus. Verify that each matches the spec, and record in `design.md` anything that differs.
-- [ ] 6.2 Run `tests/probe/resize-walk.sh --states` for the sidebar's states with rows selected, at 500 × 300 and a 164 pt sidebar. Verify that it reports no layout fault.
+- [x] 6.2 Run `tests/probe/resize-walk.sh --states` for the sidebar's states with rows selected, at 500 × 300 and a 164 pt sidebar. Verify that it reports no layout fault.
 - [x] 6.3 Add a Changie fragment (New): Cmd+click and Shift+click select several tabs in the sidebar, to drag, close or group them together. Verify that it's in the pull request.
 - [ ] 6.4 Run `scripts/check-localization.sh`, `openspec validate --all --strict` and the merge gate. Verify that CI passes on the last commit, with the engine for the branch's key published.
 
