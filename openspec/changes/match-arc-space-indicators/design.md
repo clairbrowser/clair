@@ -22,7 +22,7 @@ Today (`native/ClairUI/SpaceSwitcher.swift`):
 
 **Non-Goals:**
 
-- Arc's tooltip timing: its content changing in one frame from an item to the next, and its fade-out. The owner settled on Clair's usual behaviour, where the tooltip hides and shows again after the delay.
+- The fade-out of Arc's tooltip as the pointer leaves, about 250 ms: Clair's tooltips hide at once, everywhere.
 - Arc's tooltip colours, and a profile icon: Clair's profiles have none.
 - The items' 36 × 34 pt and their 2 pt overlap, the New Space form's dot.
 - The reorder drag in a strip that scrolls: it works among the items in sight and doesn't scroll the strip.
@@ -40,6 +40,16 @@ A switcher item gives its own frame, on the screen. That is Arc's place: over th
 The item is the wide one in a compact strip, and its frame changes as it widens (D4, D5). It gives its tooltip again after its layout, which `TooltipCenter` already follows for a control whose tooltip changes, so the tooltip, shown after its delay, is over the item where it ended. Centred over the item, not the pointer: it then doesn't depend on where in the item the pointer came to rest.
 
 *Alternatives:* a closure on `Tooltip` that answers the origin (not `Equatable`, and the centre compares tooltips to follow a changing label); a second tooltip window for the switcher (two of everything D18 of `replace-browser-window` is careful about). The owner left this choice open.
+
+### D1a: Tooltips of one group change at once
+
+`Tooltip` gains `group: String?`, nil by default. `TooltipCenter` remembers the group of the tooltip that shows. When the control that owns it stops being the owner and the one that takes over has a tooltip of the same group, the centre skips the delay: it shows the new tooltip in the window that is already up, at the new tooltip's place, with no fade, as it already does for a control whose label changes.
+
+The pointer can leave one control before it enters the next, by an event or by a gap between them. So when the owner of a showing, grouped tooltip leaves and nothing of its group takes over, the centre keeps the tooltip up for a grace of 0.1 s (`TooltipCenter.groupGrace`), then hides it; an owner of the same group arriving within it takes the window over. A tooltip without a group hides at once, as today, and so does any tooltip on a click. Only a tooltip that shows passes its window on: crossing items before the delay has run shows nothing early.
+
+The switcher's items share the group `"clair.spaceSwitcher"`. Nothing else has one yet; the top row's buttons or a row's buttons can take one later without more code.
+
+*Alternatives:* the switcher as one hovered control whose tooltip changes with the item under the pointer, which the centre follows today (no new code in the centre, but the switcher would track the pointer itself beside its items' trackers, and no other controls could reuse it); a group as the common superview (the footer's buttons would then join the switcher's, and Arc's don't).
 
 ### D2: The profile chip is a field of `Tooltip`
 
@@ -98,7 +108,8 @@ When the current Space changes, `show(_:)` scrolls its item into view after the 
 - [Hover while the sidebar is being resized, or as the strip turns compact under the pointer] → `isWide` is worked out again in `layout()` from the same three inputs, without an animation.
 - [The tooltip, above the footer, covers the last tab rows] → Only while the pointer rests on the switcher, as Arc's; it takes no clicks.
 - [A scroll view takes the scroll wheel from the tab list above it] → It only takes events over the footer's switcher, and passes vertical ones on, having no vertical scrolling.
-- [Scrolling moves the items under a resting pointer, so the hovered, wide item changes as the strip moves] → That is the compact hover working as specified; the tooltip hides as the pointer's item changes, as from any control to the next.
+- [Scrolling moves the items under a resting pointer, so the hovered, wide item changes as the strip moves] → That is the compact hover working as specified; the tooltip, if it shows, follows to the item now under the pointer (D1a).
+- [The grace keeps a grouped tooltip up for 0.1 s after the pointer leaves the switcher] → Arc's fades for 0.25 s there; a click still hides it at once.
 - [Existing tests pin 24 pt] → `nineSpacesTurnCompactInANarrowSidebar` and `anotherSpaceShownInACompactStripTakesTheWideItem` move to 22 and 22.5 pt with the change that needs them.
 - [Three layers per item cost more than one] → At most a dozen items; the icons are still drawn once per change of icon, size or appearance.
 

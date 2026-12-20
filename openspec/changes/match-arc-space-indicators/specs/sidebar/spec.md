@@ -49,6 +49,21 @@ Resting the pointer on a switcher item SHALL show Clair's tooltip after its usua
 - **WHEN** the window's leading edge is the screen's and the pointer rests on the first Space's item, whose tooltip is wider than the room before the item's middle
 - **THEN** the tooltip starts at the screen's edge, whole, and is no longer centred over the item
 
+### Requirement: Space switcher tooltip follows the pointer
+While a switcher item's tooltip shows, moving the pointer onto another item SHALL show that item's tooltip at once, as Arc's, in its own place and without hiding in between or waiting for the delay. Moving the pointer off the switcher SHALL hide the tooltip, and coming back SHALL wait for the delay again. A click SHALL hide it until the pointer leaves the item, as for Clair's other tooltips.
+
+#### Scenario: From one item to the next
+- **WHEN** the first Space's tooltip shows and the pointer moves onto the second Space's item
+- **THEN** the tooltip shows the second Space's name, profile and keys at once, centred over the second item
+
+#### Scenario: Before the tooltip shows
+- **WHEN** the pointer crosses the first item and comes to rest on the second before any tooltip has shown
+- **THEN** the second Space's tooltip shows after the usual delay
+
+#### Scenario: Leaving and coming back
+- **WHEN** a tooltip shows, the pointer moves up onto the tab list, and then back onto an item
+- **THEN** the tooltip hides as the pointer leaves, and shows again only after the delay
+
 ### Requirement: Switcher item under the pointer
 In a whole strip, the item under the pointer SHALL show a fill, and its icon in full colour or its dot darker, with no item moving. In a compact strip, as in Arc, the item under the pointer SHALL be the wide one, showing its Space's icon in full colour or the large dot, while the current Space's item is a small dot like the others, and no fill SHALL show. The strip's width SHALL stay the same. When the pointer leaves the strip, the current Space's item SHALL be the wide one again.
 
