@@ -104,7 +104,7 @@ The plus menu SHALL open as the plus button is pressed, not as it's released, as
 - **THEN** the popover stays open
 
 ### Requirement: Choosing in the plus menu
-New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under the pointer SHALL take the highlight, and when the pointer leaves the rows, no row SHALL be highlighted. Up and Down SHALL move the highlight over the rows, going round the ends, and with no row highlighted Down SHALL take the first and Up the last. Return or a click SHALL choose the highlighted row and close the popover. The keyboard SHALL be the popover's while it's open, and go back where it was when it closes without a choice.
+New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under the pointer SHALL take the highlight, and when the pointer leaves the rows, no row SHALL be highlighted. A click on a row SHALL choose it and close the popover.
 
 #### Scenario: Opening
 - **WHEN** the user clicks the plus button
@@ -118,6 +118,17 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 - **WHEN** the pointer moves from New Folder to the page outside the popover
 - **THEN** no row is highlighted
 
+#### Scenario: A click on a row
+- **WHEN** the user clicks New Tab in the popover
+- **THEN** the popover closes and the command bar opens for a new tab
+
+### Requirement: Keys in the plus menu
+The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. Up and Down SHALL move the highlight over the rows, going round the ends, and with no row highlighted Down SHALL take the first and Up the last. Return SHALL choose the highlighted row and close the popover, and do nothing with no row highlighted.
+
+#### Scenario: Return
+- **WHEN** the plus menu has just opened and the user presses Return
+- **THEN** the popover closes and the command bar opens for a new tab
+
 #### Scenario: Return with no row highlighted
 - **WHEN** no row is highlighted and the user presses Return
 - **THEN** the popover stays open and nothing is made
@@ -129,10 +140,6 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 #### Scenario: Up past the first row
 - **WHEN** New Space is highlighted and the user presses Up
 - **THEN** New Tab is highlighted
-
-#### Scenario: Return
-- **WHEN** the plus menu has just opened and the user presses Return
-- **THEN** the popover closes and the command bar opens for a new tab
 
 #### Scenario: One row
 - **WHEN** the plus menu of an incognito window is open and the user presses Down

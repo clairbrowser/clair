@@ -32,7 +32,7 @@ None.
 
 ### Modified Capabilities
 
-- `sidebar`: "Sidebar footer" and "Plus menu" describe the popover in place of the menu; "A revealed sidebar waits for its popovers" counts it. Adds "The plus menu's place and look", "Opening the plus menu", "Choosing in the plus menu", "Closing the plus menu" and "The plus button while its menu is open".
+- `sidebar`: "Sidebar footer" and "Plus menu" describe the popover in place of the menu; "A revealed sidebar waits for its popovers" counts it. Adds "The plus menu's place and look", "Opening the plus menu", "Choosing in the plus menu", "Keys in the plus menu", "Closing the plus menu" and "The plus button while its menu is open".
 
 ## Impact
 
