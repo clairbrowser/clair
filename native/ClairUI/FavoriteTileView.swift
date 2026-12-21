@@ -72,7 +72,7 @@ final class FavoriteTileView: ElementView {
   static let recordingDotInset: CGFloat = 10
   /// Where the notes start, from the tile's centre: at the icon's top, and
   /// they drift towards the tile's leading corner, as in Arc.
-  static let notesOffset = CGPoint(x: -3, y: -Metrics.FavoriteTile.iconSize / 2 + 2)
+  static let notesOffset = CGPoint(x: -Metrics.FavoriteTile.iconSize / 2, y: -Metrics.FavoriteTile.iconSize / 2 + 2)
 
   private(set) var content: Content?
   /// Starts a drag of the tile from a press that moved.

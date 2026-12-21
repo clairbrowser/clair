@@ -352,7 +352,7 @@ enum Metrics {
     /// that shows above it under the pointer.
     static let rowHeight: CGFloat = 33
     static let titleRowHeight: CGFloat = 33
-    static let cornerRadius: CGFloat = 9
+    static let cornerRadius: CGFloat = 7
     /// The first and last controls' centres, from the card's sides; the
     /// others are spread evenly between them.
     static let controlInset: CGFloat = 22
@@ -360,7 +360,7 @@ enum Metrics {
     /// 164 pt sidebar exactly.
     static let buttonSize: CGFloat = 26
     static let buttonCornerRadius: CGFloat = 6
-    static let glyphSize: CGFloat = 13
+    static let glyphSize: CGFloat = 15
     static let glyphWeight = NSFont.Weight.semibold
     static let closeGlyphSize: CGFloat = 12
     static let faviconSize: CGFloat = 16
@@ -376,10 +376,12 @@ enum Metrics {
     static let behindInset: CGFloat = 4
     /// Between the cards of a fanned stack.
     static let fanGap: CGFloat = 5
-    /// How fast the title row and the fan open and close, and a card comes
-    /// and goes.
-    static let hoverDuration: TimeInterval = 0.15
-    static let arrivalDuration: TimeInterval = 0.12
+    /// How much of the card behind shows through it.
+    static let behindOpacity: CGFloat = 0.72
+    /// How fast one card's title row opens and closes, easing out, and a
+    /// stack of several fans out and back. A card comes and goes at once.
+    static let hoverDuration: TimeInterval = 0.2
+    static let fanDuration: TimeInterval = 0.25
 
     /// A card's height: its controls, with its title row while expanded.
     static func cardHeight(expanded: Bool) -> CGFloat {

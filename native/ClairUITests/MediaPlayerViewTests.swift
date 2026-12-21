@@ -196,10 +196,10 @@ struct MediaPlayerViewTests {
         mediaActions: [.previousTrack, .nextTrack]))
     layOut()
     #expect(card.playButton.help == "Play")
-    #expect(card.playButton.glyph == .symbol("play.fill", size: 13, weight: .semibold))
+    #expect(card.playButton.glyph == .symbol("play.fill", size: 15, weight: .semibold))
     #expect(card.previousButton.isEnabled && card.nextButton.isEnabled)
     #expect(card.muteButton.help == "Unmute this tab")
-    #expect(card.muteButton.glyph == .symbol("speaker.slash.fill", size: 13, weight: .semibold))
+    #expect(card.muteButton.glyph == .symbol("speaker.slash.fill", size: 15, weight: .semibold))
     #expect(card.titleLabel.stringValue == "Another song")
     #expect(first(PageIconView.self, in: card.tabButton)?.icon == .favicon(favicon))
   }
@@ -504,6 +504,18 @@ struct MediaPlayerViewTests {
     layOut()
     #expect(!players.notes.isHidden && players.notes.isAnimating)
 
+    // Behind a newer card of another site, they rise from its own edge.
+    let newer = browser.addTab(title: "Newer", url: "https://radio2.example/", activate: false)
+    browser.change(newer.with(mediaPlayback: .playing))
+    layOut()
+    layOut()
+    #expect(players.cards.map(\.tabID).prefix(2) == [newer.tabID, music.tabID])
+    #expect(!players.notes.isHidden)
+    #expect(players.notes.frame.maxY == players.cards[1].frame.minY + MusicNotesView.hiddenBelow)
+    browser.closeTabNow(newer.tabID)
+    layOut()
+    layOut()
+
     browser.change(music.with(mediaPlayback: .paused))
     layOut()
     layOut()
@@ -517,8 +529,9 @@ struct MediaPlayerViewTests {
 
   // MARK: Motion (task 4.5)
 
-  /// In a window on screen, the fan and the title row open over the hover's
-  /// duration; with Reduce Motion they're in place at once.
+  /// In a window on screen, the fan and the title row open over the fan's
+  /// duration; with Reduce Motion they're in place at once. A card comes and
+  /// goes at once either way, as in Arc (`theStackFollowsTheCards`).
   @Test(arguments: [false, true])
   func theFanAnimatesUnlessMotionIsReduced(reduced: Bool) throws {
     addPlaying(1)
@@ -526,9 +539,9 @@ struct MediaPlayerViewTests {
     controller.browserWindow.orderFront(nil)
     defer { controller.browserWindow.orderOut(nil) }
     settle()
-    let hover = MediaPlayerStackView.hoverDuration
-    MediaPlayerStackView.hoverDuration = 5
-    defer { MediaPlayerStackView.hoverDuration = hover }
+    let fan = MediaPlayerStackView.fanDuration
+    MediaPlayerStackView.fanDuration = 5
+    defer { MediaPlayerStackView.fanDuration = fan }
     players.area.hover.pointerIsOverForTests = { true }
     players.area.hover.update()
     #expect(players.isFanned)
@@ -542,34 +555,7 @@ struct MediaPlayerViewTests {
     }
     // Its frame is the final one either way; only what's drawn moves.
     #expect(behind.frame.height == 66)
-    #expect(Metrics.MediaPlayer.hoverDuration == 0.15)
-  }
-
-  /// A card that comes fades in and one that goes fades out, in a window on
-  /// screen; with Reduce Motion, and in a window that isn't, they're there
-  /// and gone at once.
-  @Test(arguments: [false, true])
-  func aCardFadesInAndOutUnlessMotionIsReduced(reduced: Bool) throws {
-    sidebar.reducesMotion = { reduced }
-    controller.browserWindow.orderFront(nil)
-    defer { controller.browserWindow.orderOut(nil) }
-    settle()
-    let arrival = MediaPlayerStackView.arrivalDuration
-    MediaPlayerStackView.arrivalDuration = 5
-    defer { MediaPlayerStackView.arrivalDuration = arrival }
-    let other = browser.addTab(title: "Other", activate: false)
-    browser.change(other.with(mediaPlayback: .playing))
-    layOut()
-    let card = try #require(players.cards.first)
-    #expect(card.tabID == other.tabID)
-    #expect(card.alphaValue == (reduced ? 1 : 0))
-    settle()
-    #expect(card.alphaValue == 1)
-    #expect((card.layer?.animation(forKey: "opacity")?.duration == 5) == !reduced)
-    browser.change(other.with(mediaPlayback: MediaPlayback.none))
-    settle()
-    #expect(players.cards.map(\.tabID) == [playing.tabID])
-    // The card that goes is still there, fading, unless motion is reduced.
-    #expect((card.superview != nil) == !reduced)
+    // Arc's: 0.2 s for one card's title row, 0.25 s for a fan.
+    #expect(Metrics.MediaPlayer.hoverDuration == 0.2 && Metrics.MediaPlayer.fanDuration == 0.25)
   }
 }

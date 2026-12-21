@@ -64,7 +64,7 @@ The buttons use SF Symbols (`backward.end.fill`, `play.fill`, `pause.fill`, `for
 
 The fanned stack is capped to the cards that fit between the sidebar's top views and the footer, so no required constraint fails at 500 × 300: the stack holds its height at priority 450, below the window's size (500), the list's least height (998) and the favorites' (900). When layout gives it less than it asked for, it shows the newest cards that fit and asks for exactly their height, so the list still ends 8 pt above the topmost.
 
-The cards are read from the model in `updateConstraints()`. A card that comes or goes fades, started by a `ModelEffect` after the layout pass that placed it; the stack's height doesn't animate then.
+The cards are read from the model in `updateConstraints()`. A card comes and goes at once, as Arc's does; only the title row and the fan animate, from the pointer's events.
 
 The stack's height includes 8 pt above its topmost card (`arc-reference/README.md`, "The line above the card"), so the list ends that far above it, and the stack draws the overflow line at its own top edge while `tabListOverflows`. `UpdateBannerView.room` gains the same 8 pt above its pill or card, and draws its line at the top of that room, only while no player card shows; the footer keeps drawing the line only while neither a card nor a banner shows. One view owns the line at a time: the topmost of the stack, the banner and the footer.
 
@@ -74,7 +74,7 @@ The banner's slot animates its own height today. The player stack takes its plac
 
 ### D7. The notes are one layer-backed view, shared by cards and tiles
 
-`MusicNotesView` draws the two glyphs (`music.note`, `music.quarternote.3` or the nearest SF Symbols to Arc's) as layers and runs a repeating keyframe animation: rise, drift and fade, in turns. It is hidden from accessibility, takes no clicks, and shows nothing under Reduce Motion, following the setting's changes as `RecordingDotView` does. On a card it sits behind the card, above the favicon, so the notes come out from behind the top edge; on a favorite's tile it sits over the tile above the icon, placed by anchors so the icon's frame doesn't change. Its timing and path come from task 1.4's recording.
+`MusicNotesView` draws the two glyphs (`music.note`, `music.quarternote.3` or the nearest SF Symbols to Arc's) as layers and runs a repeating keyframe animation: rise, drift and fade, in turns. It is hidden from accessibility, takes no clicks, and shows nothing under Reduce Motion, following the setting's changes as `RecordingDotView` does. On a card it sits behind the card, above the favicon, so the notes come out from behind the top edge, and the card whose edge shows behind a newer one shows them from its own edge, as in Arc; on a favorite's tile it sits over the tile above the icon, placed by anchors so the icon's frame doesn't change. Its timing and path are the average of task 1.4's recording: Arc's notes come at irregular intervals, and the owner asked for a best effort rather than an exact copy.
 
 ### D8. Strings
 
@@ -92,4 +92,4 @@ Six new lookups in `Localizable.xcstrings`: "Back to Tab", "Previous Track", "Ne
 
 ## Open Questions
 
-- The card's corner radius, shadow and Dark Mode colours, and the durations and curves of the title row, the fan, and a card's arrival and leaving. Task 1.3 measures them into `arc-reference/README.md`; none changes the specs or the task list.
+- None. The card's corner radius, shadow and Dark Mode colours, and the timing of the title row, the fan, and a card's arrival and leaving are in `arc-reference/README.md`, "Measured while implementing".

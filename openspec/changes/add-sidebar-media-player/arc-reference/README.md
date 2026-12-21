@@ -39,6 +39,26 @@ Keep these screenshots. They move with the change when it's archived.
 
 **The line above the card (from the owner's recording, 201 pt sidebar).** When the tab list reaches down to the card, a 1 pt line across the sidebar's width marks where the list ends, and the card's top edge is 8 pt below the line, with the sidebar's background between them. It is the same with the update card open: the line is 8 pt above the raised player card, and the row above is cut at the line. The player card's bottom and the pill's top are about 9 pt apart, with no line between them.
 
-## Not measured yet
+## Measured while implementing (tasks 1.3 and 1.4)
 
-The card's corner radius and shadow, its colours in Dark Mode, how a card appears and leaves, how the title row and the fan open, the notes' exact path and timing, the × button's tooltip on screen, and whether a dismissed card comes back when its tab plays again. Tasks 1.3 and 1.4 cover them.
+Probed on 2026-12-20 in the same window, with real pointer moves (`build/probe/bin/mouse`), 60 fps recordings (`record.sh`) and `measure` on their frames. The recordings aren't kept.
+
+**The card's look.** The corners are circular with a 7 pt radius (the first lit pixel of the top rows fits it within half a pixel). The fill is white, 253, 253, 255. The shadow is faint and even all round: the sidebar is about 6 of 255 darker at the card's edge, fading out over about 8 pt, with no offset. The glyphs' ink is 124 on the white card, about half black; the previous and next glyphs are 13 pt wide, the pause glyph 8.5 pt, which SF Symbols draws at about 15 pt semibold. A dimmed glyph is fainter and not half clear as well.
+
+**Dark Mode.** The card is darker than the sidebar (5, 6, 39 on 23, 13, 32 in the owner's tinted Space), with a 1 px lighter edge, about 25 of 255 lighter than the fill. The glyphs are 170, about two thirds white, and dimmed ones 59, about a fifth.
+
+**The card behind.** It shows through: its fill reads 240 at its top on a sidebar of 197, about 72% white. The card behind a music site's newer card shows its own notes, rising from its own top edge.
+
+**Under the pointer.** One card's title row opens in about 200 ms, fast at first and slowing (9, 11, 10, 9, 7, 6, 3, 3, 2 px a frame), and closes in about 180 ms. A stack of two fans out in about 250 ms on the same curve and closes in about 230 ms.
+
+**Arriving and leaving.** The card is there, or gone, from one frame to the next: no fade and no slide, both when its tab is left and when it shows.
+
+**The close button.** Its tooltip reads "Close Mini Player". It takes the card away and the media keeps playing. The card came back after its tab was shown and left again while it played, as `media-player`'s "Dismissing a card" says. A return after a pause in the background wasn't probed: nothing in Arc pauses a dismissed tab without showing it.
+
+**Two tabs playing.** Both go on playing: starting one doesn't pause the other. (A pause seen while probing came from the owner's AirPods, which pause whatever plays when they're taken out.)
+
+**The notes.** They aren't a fixed loop: a note appears every 0.6 to 0.9 s, in turn before and after the favicon's middle, a single note and a beamed pair, each about 8 pt tall. It is at its darkest within a frame or two, about a fifth black on the sidebar, then rises about 9 pt and fades out within about 0.45 s. On a favorite's tile they start at the icon's top-leading corner and rise about 12 pt to the tile's top, several showing at once.
+
+## What Clair does differently
+
+The owner asked for a best effort rather than an exact copy. Clair's notes are one repeating animation, a note every 0.8 s with Arc's rise and fade, in place of Arc's irregular emitter. Its Dark Mode card is a neutral near-black with a light edge, since Clair's Spaces have no tint. A tab without a favicon shows the globe its row shows, where Arc shows a grey square.

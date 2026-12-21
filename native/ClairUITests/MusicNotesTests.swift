@@ -25,37 +25,38 @@ struct MusicNotesTests {
     return (window, notes)
   }
 
-  /// A single note, then a beamed pair: each has half the period, in which
-  /// it rises 10 pt, drifts and fades in and out, and is clear for the
-  /// other's half, for ever.
+  /// A single note, then a beamed pair, one every 0.8 s: each is there
+  /// almost at once, rises 9 pt as it fades, and is clear for the rest of
+  /// the period, for ever.
   @Test func theNotesRiseInTurns() throws {
     let motion = MusicNotesView.motion
     #expect(MusicNotesView.symbols == ["music.note", "music.quarternote.3"])
-    #expect(motion.period == 2)
-    for (index, turn) in [(0, [0, 0.2, 0.5]), (1, [0.5, 0.7, 1])] {
+    #expect(motion.period == 1.6)
+    for (index, turn) in [(0, [0, 0.03, 0.28]), (1, [0.5, 0.53, 0.78])] {
       let group = MusicNotesView.animation(forNote: index, beginningAt: 4)
       #expect(group.duration == motion.period && group.repeatCount == .infinity && group.beginTime == 4)
       let parts = try #require(group.animations as? [CAKeyframeAnimation])
       #expect(parts.map(\.keyPath) == ["position.y", "position.x", "opacity"])
       for part in parts {
-        #expect(part.keyTimes?.map(\.doubleValue) == [0] + turn + [1])
+        let times = try #require(part.keyTimes?.map(\.doubleValue))
+        #expect(zip(times, [0] + turn + [1]).allSatisfy { abs($0 - $1) < 1e-9 })
       }
       // Up is negative in a flipped view; nothing shows outside its turn.
-      #expect(parts[0].values as? [CGFloat] == [0, 0, -6, -10, 0])
-      #expect(parts[1].values as? [CGFloat] == [0, 0, 1.5, 3, 0])
-      #expect(parts[2].values as? [Float] == [0, 0, 1, 0, 0])
+      #expect(parts[0].values as? [CGFloat] == [0, 0, -1, -9, 0])
+      #expect(parts[1].values as? [CGFloat] == [0, 0, 0, 1.5, 0])
+      #expect(parts[2].values as? [Float] == [0, 0, 0.85, 0, 0])
       #expect(parts[0].isAdditive && parts[1].isAdditive && !parts[2].isAdditive)
     }
     // On a favorite's tile they drift the other way.
     let leading = MusicNotesView.animation(forNote: 0, driftsToLeading: true, beginningAt: 0)
-    #expect((leading.animations?[1] as? CAKeyframeAnimation)?.values as? [CGFloat] == [0, 0, -1.5, -3, 0])
+    #expect((leading.animations?[1] as? CAKeyframeAnimation)?.values as? [CGFloat] == [0, 0, 0, -1.5, 0])
   }
 
   /// Every notes view starts its period on the same clock.
   @Test func theNotesShareAPhase() {
-    #expect(MusicNotesView.phaseStart(at: 10.7) == 10)
-    #expect(MusicNotesView.phaseStart(at: 11.9) == 10)
-    #expect(MusicNotesView.phaseStart(at: 12) == 12)
+    #expect(abs(MusicNotesView.phaseStart(at: 10.7) - 9.6) < 1e-9)
+    #expect(abs(MusicNotesView.phaseStart(at: 11.1) - 9.6) < 1e-9)
+    #expect(abs(MusicNotesView.phaseStart(at: 11.3) - 11.2) < 1e-9)
   }
 
   /// They rise while playing in a window, and stop, with nothing left

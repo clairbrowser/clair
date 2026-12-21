@@ -123,9 +123,9 @@ final class MediaPlayerCardView: ElementView {
     background.cornerRadius = M.cornerRadius
     background.cornerCurve = .continuous
     background.borderWidth = 1
-    background.shadowRadius = 6
-    // Down, as the layer's geometry runs in a flipped view.
-    background.shadowOffset = CGSize(width: 0, height: 1)
+    // Arc's: faint and even all round.
+    background.shadowRadius = 4
+    background.shadowOffset = .zero
     layer?.addSublayer(background)
 
     icon.faviconSize = M.faviconSize
@@ -136,7 +136,11 @@ final class MediaPlayerCardView: ElementView {
     closeButton.help = MediaPlayerText.close
     closeButton.setAccessibilityIdentifier("clair.mediaPlayer.close")
     titleLabel.setAccessibilityIdentifier("clair.mediaPlayer.title")
-    for button in controls + [closeButton] { button.cornerRadius = M.buttonCornerRadius }
+    for button in controls + [closeButton] {
+      button.cornerRadius = M.buttonCornerRadius
+      // Arc's dimmed glyphs are fainter, not half clear as well.
+      button.opacityWhenDisabled = 1
+    }
 
     tabButton.onClick = { [weak self] in self?.act { $0.showMediaTab($1.tabID) } }
     previousButton.onClick = { [weak self] in self?.act { $0.changeMediaTrack(toNext: false, tab: $1.tabID) } }
@@ -266,6 +270,7 @@ final class MediaPlayerCardView: ElementView {
     show(closeButton, isExpanded && !isBehind)
     controlsRow.alphaValue = isBehind ? 0 : 1
     titleRow.alphaValue = isExpanded && !isBehind ? 1 : 0
+    background.opacity = Float(isBehind ? Metrics.MediaPlayer.behindOpacity : 1)
   }
 
   /// Whether the title and the close button show.
@@ -288,12 +293,13 @@ final class MediaPlayerCardView: ElementView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      // The update banner's open card.
-      background.backgroundColor = NSColor.controlBackgroundColor.cgColor
+      // As in Arc: white, or in Dark Mode darker than the sidebar, with a
+      // light edge.
       let isDark = effectiveAppearance.isDark
-      background.borderColor = NSColor.primary(opacity: isDark ? 0.1 : 0).cgColor
+      background.backgroundColor = (isDark ? NSColor(white: 0.09, alpha: 1) : NSColor.white).cgColor
+      background.borderColor = NSColor.primary(opacity: isDark ? 0.12 : 0).cgColor
       background.shadowColor = NSColor.black.cgColor
-      background.shadowOpacity = isDark ? 0.4 : 0.12
+      background.shadowOpacity = isDark ? 0.3 : 0.06
     }
     CATransaction.commit()
   }
@@ -334,10 +340,10 @@ final class MediaPlayerCardView: ElementView {
 /// ends above it; it includes 8 pt above the topmost card, where the line
 /// shows while the list scrolls.
 ///
-/// It reads the window's cards in `updateConstraints()`, and the front
-/// card's tab, for the notes, in `layout()`. A card's fade in and out, and
-/// the fan's opening, are animations, which start from the pointer's events
-/// and from an effect of the model, never in a layout pass (D9).
+/// It reads the window's cards in `updateConstraints()`, and its cards'
+/// tabs, for the notes, in `layout()`. A card comes and goes at once, as in
+/// Arc; the fan's opening is an animation, which starts from the pointer's
+/// events, never in a layout pass (D9).
 final class MediaPlayerStackView: NSView {
   /// How hard it holds its height: below the window's own size, which AppKit
   /// holds at 500, the list's least height (998) and the favorites' (900), so
@@ -350,18 +356,12 @@ final class MediaPlayerStackView: NSView {
   private let line = CALayer()
   /// The cards that show, the front one first.
   private(set) var cards: [MediaPlayerCardView] = []
-  /// Cards whose tabs lost theirs, while they fade out.
-  private var leaving: [MediaPlayerCardView] = []
-  /// Cards made since the last effect, which fade in.
-  private var arriving: [MediaPlayerCardView] = []
   private var placements: [ObjectIdentifier: Placement] = [:]
   let notes = MusicNotesView()
   private var notesConstraints: [NSLayoutConstraint] = []
   /// Where the pointer fans the stack out: the cards and what's between them.
   let area = HoverArea()
   private var areaTop: NSLayoutConstraint?
-  private var motionEffect: ModelEffect?
-  private var hasShownCards = false
 
   /// Whether its line shows: while the list scrolls above its cards.
   var showsLine: Bool { !line.isHidden }
@@ -458,31 +458,18 @@ final class MediaPlayerStackView: NSView {
     super.updateConstraints()
   }
 
-  /// Makes the cards those of `tabIDs`, in order. In a window on screen, a
-  /// new card starts clear and one that goes stays, for the effect to fade.
+  /// Makes the cards those of `tabIDs`, in order.
   private func sync(with tabIDs: [TabID]) {
     guard tabIDs != cards.map(\.tabID) else { return }
-    let animates = hasShownCards && window?.isVisible == true && !reducesMotion()
-    hasShownCards = true
     let old = Dictionary(uniqueKeysWithValues: cards.map { ($0.tabID, $0) })
     let before = intrinsicContentSize.height
     cards = tabIDs.map { tabID in
       if let card = old[tabID] { return card }
       let card = MediaPlayerCardView(tabID: tabID, model: model, actions: actions)
       add(card)
-      if animates {
-        card.alphaValue = 0
-        arriving.append(card)
-      }
       return card
     }
-    for card in old.values where !tabIDs.contains(card.tabID) {
-      if animates {
-        leaving.append(card)
-      } else {
-        remove(card)
-      }
-    }
+    for card in old.values where !tabIDs.contains(card.tabID) { remove(card) }
     if cards.isEmpty {
       isFanned = false
       fanLimit = nil
@@ -543,28 +530,36 @@ final class MediaPlayerStackView: NSView {
       // Past the first behind the front card, nothing of it shows; nor does
       // a card the fan has no room for.
       let isClear = isFanned ? index >= shown : index > 1
-      if !arriving.contains(where: { $0 === card }) { card.alphaValue = isClear ? 0 : 1 }
+      card.alphaValue = isClear ? 0 : 1
     }
-    // The front card over the others, the notes just under it, and the
-    // cards that leave under those that stay.
-    var order: [NSView] = [area]
-    order.append(contentsOf: leaving)
-    order.append(contentsOf: cards.dropFirst().reversed())
-    order.append(notes)
-    if let front = cards.first { order.append(front) }
-    orderSubviews(order)
     placeNotes()
   }
 
-  /// The notes rise from behind the front card's top edge, above its
-  /// favicon.
+  /// The card the notes rise from, at rest: the front card, or the one whose
+  /// edge shows behind it, whichever plays on a music site.
+  private var notesCard: MediaPlayerCardView? {
+    isFanned ? nil : cards.prefix(2).first { $0.playsMusic }
+  }
+  private weak var placedNotesCard: MediaPlayerCardView?
+
+  /// The notes rise from behind their card's top edge, above its favicon,
+  /// under that card and over the cards behind it.
   private func placeNotes() {
+    let card = notesCard ?? cards.first
+    var order: [NSView] = [area]
+    for other in cards.reversed() {
+      if other === card { order.append(notes) }
+      order.append(other)
+    }
+    orderSubviews(order)
+    guard card !== placedNotesCard || notesConstraints.isEmpty else { return }
+    placedNotesCard = card
     NSLayoutConstraint.deactivate(notesConstraints)
     notesConstraints = []
-    guard let front = cards.first else { return }
+    guard let card else { return }
     notesConstraints = [
-      notes.centerXAnchor.constraint(equalTo: front.tabButton.centerXAnchor),
-      notes.bottomAnchor.constraint(equalTo: front.topAnchor, constant: MusicNotesView.hiddenBelow),
+      notes.centerXAnchor.constraint(equalTo: card.tabButton.centerXAnchor),
+      notes.bottomAnchor.constraint(equalTo: card.topAnchor, constant: MusicNotesView.hiddenBelow),
     ]
     NSLayoutConstraint.activate(notesConstraints)
   }
@@ -582,7 +577,8 @@ final class MediaPlayerStackView: NSView {
       }
     }
     // A music site's card shows the notes while it plays, at rest.
-    let showsNotes = !isFanned && cards.first?.playsMusic == true
+    let showsNotes = notesCard != nil
+    if notesCard !== placedNotesCard, showsNotes { placeNotes() }
     if notes.isHidden == showsNotes { notes.isHidden = !showsNotes }
     notes.isPlaying = showsNotes
     super.layout()
@@ -608,58 +604,10 @@ final class MediaPlayerStackView: NSView {
 
   // MARK: Motion
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    if window == nil {
-      motionEffect = nil
-      endMotion()
-    } else if motionEffect == nil {
-      motionEffect = ModelEffect { [weak self] in self?.followCards() }
-    }
-  }
-
-  /// Fades in the cards that came and out those that went, after the layout
-  /// pass that placed them.
-  private func followCards() {
-    _ = model.mediaPlayers.cards
-    ModelEffect.untracked { [weak self] in
-      guard let self else { return }
-      // The pass that makes and places them, when none came yet.
-      self.layoutSidebar()
-      guard !self.arriving.isEmpty || !self.leaving.isEmpty else { return }
-      let arriving = self.arriving
-      let leaving = self.leaving
-      self.arriving = []
-      for card in leaving { card.isBehind = true }
-      WindowMotion.run({ context in
-        context.duration = Self.arrivalDuration
-        context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-        for card in arriving { card.animator().alphaValue = 1 }
-        for card in leaving { card.animator().alphaValue = 0 }
-      }) { [weak self] in
-        guard let self else { return }
-        for card in leaving {
-          self.leaving.removeAll { $0 === card }
-          self.remove(card)
-        }
-        // A card that left the front meanwhile keeps its place's look.
-        self.arrange()
-      }
-    }
-  }
-
-  /// Ends the fades where they were going.
-  private func endMotion() {
-    for card in arriving { card.alphaValue = 1 }
-    arriving = []
-    for card in leaving { remove(card) }
-    leaving = []
-  }
-
-  /// How fast a card comes and goes, and the fan and the title row open and
-  /// close; tests set them.
-  static var arrivalDuration = Metrics.MediaPlayer.arrivalDuration
+  /// How fast one card's title row opens and closes, and several cards fan
+  /// out; tests set them.
   static var hoverDuration = Metrics.MediaPlayer.hoverDuration
+  static var fanDuration = Metrics.MediaPlayer.fanDuration
 
   /// The pointer came over the cards or left them: the stack fans out, each
   /// card with its title row, or closes back. The list follows its height.
@@ -682,7 +630,7 @@ final class MediaPlayerStackView: NSView {
       return
     }
     WindowMotion.run({ [self] context in
-      context.duration = Self.hoverDuration
+      context.duration = cards.count > 1 ? Self.fanDuration : Self.hoverDuration
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       context.allowsImplicitAnimation = true
       changes()
@@ -740,16 +688,21 @@ final class MusicNotesView: NSView {
   /// What the two glyphs do, in a period: the single note in its first
   /// half, the pair in its second.
   struct Motion: Equatable {
-    /// Both notes' turn, one after the other.
-    var period: CFTimeInterval = 2
+    /// Both notes' turn, one after the other: a note every 0.8 s, the
+    /// average of Arc's, which come 0.6 to 0.9 s apart.
+    var period: CFTimeInterval = 1.6
     /// How far a note rises and drifts sideways, in points, at each of
     /// `keyTimes`, from where it starts.
-    var rise: [CGFloat] = [0, 6, 10]
-    var drift: [CGFloat] = [0, 1.5, 3]
-    /// How much of it shows at each of `keyTimes`.
-    var opacity: [Float] = [0, 1, 0]
+    var rise: [CGFloat] = [0, 1, 9]
+    var drift: [CGFloat] = [0, 0, 1.5]
+    /// How much of it shows at each of `keyTimes`: there almost at once,
+    /// then fading as it rises, and gone a little past half its turn.
+    var opacity: [Float] = [0, 0.85, 0]
     /// The parts of a note's turn, from 0 to 1.
-    var keyTimes: [Double] = [0, 0.4, 1]
+    var keyTimes: [Double] = [0, 0.06, 0.56]
+    /// Where each note starts, from the favicon's middle: the single note
+    /// before it and the pair after it.
+    var starts: [CGFloat] = [-4, 4]
   }
 
   static let motion = Motion()
@@ -831,7 +784,9 @@ final class MusicNotesView: NSView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for glyph in glyphs {
-      glyph.position = CGPoint(x: bounds.midX, y: bounds.maxY - glyph.bounds.height / 2)
+      glyph.position = CGPoint(
+        x: bounds.midX + (Self.motion.starts[safe: glyphs.firstIndex(of: glyph) ?? 0] ?? 0),
+        y: bounds.maxY - glyph.bounds.height / 2)
     }
     CATransaction.commit()
   }
@@ -910,5 +865,12 @@ final class MusicNotesView: NSView {
     group.beginTime = beginTime
     group.isRemovedOnCompletion = false
     return group
+  }
+}
+
+extension Array {
+  /// The element at `index`, or nil past the array's ends.
+  fileprivate subscript(safe index: Int) -> Element? {
+    indices.contains(index) ? self[index] : nil
   }
 }
