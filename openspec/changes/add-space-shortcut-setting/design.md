@@ -6,6 +6,7 @@ See `proposal.md` for the motivation. Three facts about the code shape the appro
 
 - **The Space keys are ClairUI's.** `SpacesMenu` gives each of the first nine Spaces' menu items the key equivalent Ctrl+number, and `SpacesLogic.switcherItems` hard-codes `⌃` for the tooltip.
 - **The tab keys are Chromium's.** `GetShortcutsNotPresentInMainMenu()` in `chrome/browser/global_keyboard_shortcuts_mac.mm` lists Cmd+1 to Cmd+8 as `IDC_SELECT_TAB_0` to `IDC_SELECT_TAB_7` and Cmd+9 as `IDC_SELECT_LAST_TAB`, each for the main digits and the number pad. The table is built once and cached, as hidden `NSMenuItem`s, and `CommandForKeyEvent` walks it before AppKit offers the event to ClairUI's menus. `space-shortcuts.patch` already edits this table for that reason.
+- **The page gets most keys first.** `ClairCommandDispatcherDelegate`'s `prePerformKeyEquivalent` in `clair_native_window.mm` runs a command before the page only when Chromium reserves it, as it does Cmd+T. Everything else, the tabs' numbers and ClairUI's own menu items among them, goes to the page, and comes back to the menus only if the page leaves it. That is why a site that uses Ctrl with a number keeps it from the Spaces menu today. The one exception is Hide Sidebar, which the same method finds in the main menu by `kClairHideSidebarTag` from `ClairHost.h` and runs first.
 - **Preferences already reach open windows.** `BrowserWindowController` observes `UserDefaults.didChangeNotification` for `ToolbarPreference`, and the engine reads `ClairCloseUnpinnedTabsAfterHours` straight from `NSUserDefaults`.
 
 ## Goals / Non-Goals
@@ -22,6 +23,7 @@ See `proposal.md` for the motivation. Three facts about the code shape the appro
 - Customizable shortcuts in general: no recorder, no conflict detection, no shortcut map.
 - Changing Next and Previous Space, Next and Previous Tab, or Ctrl+Tab.
 - Changing what the tab numbers select: 9 stays the last row.
+- Putting the tabs' number shortcut before the page: it stays as in Chromium, where the page may use it first.
 
 ## Decisions
 
@@ -81,9 +83,23 @@ The subtitle ends without a full stop, since the choice it interpolates ends in 
 
 The label is a noun phrase, not "Switch Spaces with", because a label that needs the menu's value after it to finish the sentence only works in languages with English's word order.
 
+### D7. A Space's key runs its menu item before the page, as Hide Sidebar's does
+
+`ClairHost.h` gets a second tag, `kClairSpaceShortcutTag`, which `SpacesMenu` puts on the items of the first nine Spaces. In `prePerformKeyEquivalent`, after the Hide Sidebar check, the delegate looks in the main menu for an enabled item with that tag whose key equivalent fires for the event, sends its action and answers handled. The page then never sees the key.
+
+The existing keyboard-lock check stays ahead of it, so a page that holds the keyboard lock in full screen still gets every key. An event that matches no enabled item carries on as before, which is how a number past the last Space, and any number in a window without Spaces, still reaches the page.
+
+The engine doesn't work out the modifier for this: it reads it off the menu item, which ClairUI keeps current (D4). The tag is one value for all nine items, since the item's action already knows its Space.
+
+Alternatives considered:
+
+- **Mark the Spaces' keys as reserved in Chromium.** `IsReservedCommandOrKey` reserves Chromium commands, and showing a Space isn't one; adding a command for it needs a larger patch for what the overlay can already do.
+- **Catch the key in ClairUI with an event monitor.** That is a second key path beside `CommandDispatcher`, and it would run even under the keyboard lock.
+
 ## Risks / Trade-offs
 
-- **Ctrl+number no longer reaches pages when Cmd is chosen for Spaces.** Chromium's table takes a listed key before the page sees it, as it does for Cmd+number today. → Accepted: the user chose it, and few sites use Ctrl+number on macOS.
+- **A site can no longer use the Spaces' keys.** With D7 a page never gets Ctrl with a number, or Cmd with a number when Cmd is chosen, for as many Spaces as there are. → Intended: the author asked that Clair's shortcut always win. Someone who needs a site's Ctrl+number can choose Cmd for Spaces, and the site's key then reaches it as a tab key the page may use first.
+- **`ClairHost.h` changes.** → The new tag is additive, and the header is already an engine input, so it only changes the engine key, which the patch does anyway.
 - **`GetDefaultMacAcceleratorForCommandId` returns the first row for a command.** With the Ctrl rows added after the Cmd rows it still answers Cmd for a select-tab command, whatever the preference. → Clair shows these accelerators nowhere, so the Ctrl rows go after the Cmd rows and the function is left alone.
 - **Number pad digits for Spaces.** Chromium lists the number pad's key codes separately for tabs, while a Spaces menu item has one key equivalent, as today with Ctrl. → Not specified and not tested; the number pad behaves for Spaces as AppKit matches it.
 - **The patch can conflict on an engine update.** → It touches one function and adds rows beside the ones `space-shortcuts.patch` already sits next to; the cost is accepted.
