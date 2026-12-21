@@ -108,7 +108,7 @@ The offset is the dragged item's width, not a fixed pitch, because a compact str
 
 It reuses `dragOffset`, so no view moves and no constraint changes during the press: taking a view out of its place loses the press, as the code's comment on the dragged item says. A passed item's offset changes over `SpaceSwitcherView.motion`, eased as the switcher's other changes, and at once when `reducesMotion` answers true. The dragged item's own offset still follows the pointer without animation.
 
-**The drop.** The dragged item's offset animates from where it was let go to the gap, and then the order changes. When the new Spaces arrive, the strip lays its items out and every offset goes to zero in the same pass without animation; since each item was already drawn where its new place is, nothing moves on screen.
+**The drop.** The drop asks for the new order at once and leaves every item drawn where the drag left it. When the new Spaces arrive and the strip is laid out, each item that made room is laid out where it was already drawn, so its offset goes without a move, or, if its slide was still under way, it finishes the slide from where it shows. The dropped item's offset is set to where it was let go and animates to zero, into the gap. A move that changes nothing puts every item back after a second.
 
 **Esc.** Every offset animates back to zero.
 

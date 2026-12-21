@@ -205,5 +205,19 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     browser.ui.typeKey("2", modifierFlags: .control)
     let arrived = await waitForKey("ctrl+2", in: page)
     XCTAssertTrue(arrived, "Ctrl+2 in a window without Spaces didn't reach the page")
+
+    // A regression: the key the incognito page left went on to the Spaces
+    // menu, which AppKit then validated for that window and left its items
+    // disabled. Back in a regular window, a Space's key matched no enabled
+    // item and went to the page first.
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let closed = await Harness.wait(for: 30) { browser.nativeWindows.count == 1 }
+    try require(closed, "The incognito window didn't close")
+    browser.card.click()
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let work = await browser.waitForSpace("Work")
+    XCTAssertTrue(work, "Ctrl+2 didn't show the second Space after an incognito window had the key")
+    let got = try await keys(tab)
+    XCTAssertEqual(got, [], "The page got a Space's key after an incognito window had it")
   }
 }

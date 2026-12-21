@@ -50,6 +50,18 @@ struct SidebarFooterTests {
     window.layoutIfNeeded()
   }
 
+  /// Turns for the model, each with a layout pass, until `condition` holds
+  /// or two seconds have passed, with nothing telling the footer what
+  /// changed.
+  private func settle(until condition: () -> Bool) -> Bool {
+    let deadline = Date.now + 2
+    while !condition(), Date.now < deadline {
+      RunLoop.main.run(until: .now + 0.01)
+      window.layoutIfNeeded()
+    }
+    return condition()
+  }
+
   private func view(_ identifier: String) -> NSView? {
     func find(in view: NSView) -> NSView? {
       if view.accessibilityIdentifier() == identifier { return view }
@@ -568,11 +580,9 @@ struct SidebarFooterTests {
   /// (add-space-shortcut-setting D4).
   @Test func theTooltipsKeysFollowTheSpacesShortcut() throws {
     w.host.addSpaces("2")
-    settle()
-    #expect(itemViews[1].tooltip?.shortcut == ["⌃", "2"])
+    #expect(settle { itemViews.count == 2 && itemViews[1].tooltip?.shortcut == ["⌃", "2"] })
     w.model.spaceShortcutModifier = .command
-    settle()
-    #expect(itemViews[1].tooltip?.shortcut == ["⌘", "2"])
+    #expect(settle { itemViews[1].tooltip?.shortcut == ["⌘", "2"] })
   }
 
   // MARK: Making room during a reorder drag (add-space-shortcut-setting D8)
@@ -593,9 +603,8 @@ struct SidebarFooterTests {
   /// Home, Work and Travel, left to right, and how far apart their items are.
   private func threeSpaces() throws -> (views: [SpaceSwitcherItemView], pitch: CGFloat) {
     w.host.addSpaces("Work", "Travel")
-    settle()
+    try #require(settle { itemViews.count == 3 && itemViews.allSatisfy { $0.frame.width > 0 } })
     let views = itemViews
-    try #require(views.count == 3)
     return (views, views[2].frame.midX - views[1].frame.midX)
   }
 
@@ -620,7 +629,6 @@ struct SidebarFooterTests {
     travel.cancelDrag()
     #expect(views.allSatisfy { $0.dragOffset == 0 })
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -pitch))
-    settle()
     #expect(w.host.spaces.map(\.name) == ["Home", "Work", "Travel"])
   }
 
@@ -637,10 +645,10 @@ struct SidebarFooterTests {
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -2 * pitch))
     // Until the new order is laid out, the items stay drawn where they were.
     #expect([drawn(home), drawn(work)] == before)
-    settle()
     #expect(w.host.spaces.map(\.name) == ["Travel", "Home", "Work"])
+    // The new order is laid out, and the offsets go.
+    #expect(settle { views.allSatisfy { $0.dragOffset == 0 } })
     #expect([drawn(home), drawn(work)] == before)
-    #expect(views.allSatisfy { $0.dragOffset == 0 })
     #expect(travel.frame.minX == first)
   }
 
@@ -653,7 +661,7 @@ struct SidebarFooterTests {
     window.orderFront(nil)
     defer { window.orderOut(nil) }
     // On the screen, so its layers are ones Core Animation animates.
-    settle()
+    try #require(settle { work.fill.presentation() != nil })
     try switcherView.reducesMotion = { reducesMotion }
     // So slow that it's still under way when the test looks.
     let motion = SpaceSwitcherView.motion

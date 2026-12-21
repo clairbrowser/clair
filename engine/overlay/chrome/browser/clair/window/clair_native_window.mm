@@ -71,9 +71,10 @@ bool ClairIsRemovedCommand(int command) {
 
 namespace {
 
-// Whether `event` fires `item`'s key equivalent.
-bool FiresKeyEquivalent(NSMenuItem* item, NSEvent* event) {
-  if (!item.keyEquivalent.length || item.hidden || !item.enabled) {
+// Whether `event` is `item`'s key equivalent, whether or not the item is
+// enabled.
+bool MatchesKeyEquivalent(NSMenuItem* item, NSEvent* event) {
+  if (!item.keyEquivalent.length || item.hidden) {
     return false;
   }
   const NSEventModifierFlags relevant =
@@ -89,6 +90,11 @@ bool FiresKeyEquivalent(NSMenuItem* item, NSEvent* event) {
   return (event.modifierFlags & relevant) == wanted &&
          [event.charactersIgnoringModifiers.lowercaseString
              isEqualToString:key];
+}
+
+// Whether `event` fires `item`'s key equivalent.
+bool FiresKeyEquivalent(NSMenuItem* item, NSEvent* event) {
+  return item.enabled && MatchesKeyEquivalent(item, event);
 }
 
 NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
@@ -108,10 +114,12 @@ NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
 // add-space-shortcut-setting D7: the Space's item of `menu`, or of a menu
 // under it, whose key equivalent `event` fires, if the Spaces menu says it's
 // enabled for the main window; else nil. An item's own enabled state is only
-// as fresh as the last time its menu was shown, so its target is asked.
+// as fresh as the last time AppKit validated its menu, which may have been
+// for a window without Spaces, so it's left out of the match and the item's
+// target is asked instead.
 NSMenuItem* SpaceItemFiredBy(NSMenu* menu, NSEvent* event) {
   for (NSMenuItem* item in menu.itemArray) {
-    if (item.tag == kClairSpaceItemTag && FiresKeyEquivalent(item, event)) {
+    if (item.tag == kClairSpaceItemTag && MatchesKeyEquivalent(item, event)) {
       id target = item.target;
       const bool enabled =
           ![target respondsToSelector:@selector(validateMenuItem:)] ||

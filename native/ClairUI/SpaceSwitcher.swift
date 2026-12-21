@@ -477,7 +477,12 @@ final class SpaceSwitcherView: ElementView {
         view.setDragOffset(landing.drawnMinX - view.frame.minX, animated: false)
         view.setDragOffset(0, animated: animates)
       } else {
-        view.setDragOffset(0, animated: false)
+        // An item whose slide was still under way is drawn short of where
+        // it was going: it keeps that place on the screen, and finishes
+        // from there.
+        let behind = view.shownDragOffset - view.dragOffset
+        view.setDragOffset(behind, animated: false)
+        view.setDragOffset(0, animated: animates)
       }
     }
   }
@@ -571,9 +576,24 @@ final class SpaceSwitcherItemView: NSView {
   /// the switcher's motion for an item that makes room or goes back
   /// (add-space-shortcut-setting D8).
   func setDragOffset(_ offset: CGFloat, animated: Bool) {
+    // A move at once ends a slide still under way, which would otherwise
+    // go on from where the drawing no longer is.
+    if !animated {
+      for layer in [fill, content] {
+        layer.removeAnimation(forKey: "position")
+        layer.removeAnimation(forKey: "bounds")
+      }
+    }
     guard offset != dragOffset else { return }
     dragOffset = offset
     placeLayers(animated: animated)
+  }
+
+  /// How far along the strip the drawing shows right now: behind
+  /// `dragOffset` while a slide is under way.
+  var shownDragOffset: CGFloat {
+    guard fill.animation(forKey: "position") != nil, let shown = fill.presentation() else { return dragOffset }
+    return shown.frame.minX - bounds.minX
   }
   /// Where its tooltip shows.
   var tooltips = TooltipCenter.shared
