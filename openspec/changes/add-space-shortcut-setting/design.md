@@ -23,7 +23,6 @@ See `proposal.md` for the motivation. Three facts about the code shape the appro
 - Customizable shortcuts in general: no recorder, no conflict detection, no shortcut map.
 - Changing Next and Previous Space, Next and Previous Tab, or Ctrl+Tab.
 - Changing what the tab numbers select: 9 stays the last row.
-- Putting the tabs' number shortcut before the page: it stays as in Chromium, where the page may use it first.
 
 ## Decisions
 
@@ -83,13 +82,17 @@ The subtitle ends without a full stop, since the choice it interpolates ends in 
 
 The label is a noun phrase, not "Switch Spaces with", because a label that needs the menu's value after it to finish the sentence only works in languages with English's word order.
 
-### D7. A Space's key runs its menu item before the page, as Hide Sidebar's does
+### D7. The number keys run before the page
 
-`ClairHost.h` gets a second tag, `kClairSpaceShortcutTag`, which `SpacesMenu` puts on the items of the first nine Spaces. In `prePerformKeyEquivalent`, after the Hide Sidebar check, the delegate looks in the main menu for an enabled item with that tag whose key equivalent fires for the event, sends its action and answers handled. The page then never sees the key.
+**Spaces.** `ClairHost.h` gets a second tag, `kClairSpaceShortcutTag`, which `SpacesMenu` puts on the items of the first nine Spaces. In `prePerformKeyEquivalent`, after the Hide Sidebar check, the delegate looks in the main menu for an enabled item with that tag whose key equivalent fires for the event, sends its action and answers handled. The page then never sees the key.
 
 The existing keyboard-lock check stays ahead of it, so a page that holds the keyboard lock in full screen still gets every key. An event that matches no enabled item carries on as before, which is how a number past the last Space, and any number in a window without Spaces, still reaches the page.
 
 The engine doesn't work out the modifier for this: it reads it off the menu item, which ClairUI keeps current (D4). The tag is one value for all nine items, since the item's action already knows its Space.
+
+**Tabs.** `ExecuteCommand` in `clair_native_window.mm` lets only Chromium's reserved commands through when it is called before the first responder. It gains one exception: `IDC_SELECT_TAB_0` to `IDC_SELECT_TAB_7` when the shown Space has a row at that index, and `IDC_SELECT_LAST_TAB` when it has any row. `ClairBrowserWindow` answers that from the same list of rows `ExecuteTabCommand` builds, through one small method, so the two can't disagree. A number past the last row isn't let through, so it reaches the page.
+
+The exception is in the overlay and not in Chromium's `IsReservedCommandOrKey`, which would need another patch and would also reserve the keys in Chromium's own windows, which Clair doesn't show.
 
 Alternatives considered:
 
@@ -98,7 +101,7 @@ Alternatives considered:
 
 ## Risks / Trade-offs
 
-- **A site can no longer use the Spaces' keys.** With D7 a page never gets Ctrl with a number, or Cmd with a number when Cmd is chosen, for as many Spaces as there are. → Intended: the author asked that Clair's shortcut always win. Someone who needs a site's Ctrl+number can choose Cmd for Spaces, and the site's key then reaches it as a tab key the page may use first.
+- **A site can no longer use Ctrl or Cmd with a number.** With D7 a page gets neither, for as many Spaces and rows as there are; Chrome and Arc let a page take Cmd with a number. → Intended: the author asked that Clair's shortcuts always win. A page still gets a number that has nothing to act on, and every key under the keyboard lock.
 - **`ClairHost.h` changes.** → The new tag is additive, and the header is already an engine input, so it only changes the engine key, which the patch does anyway.
 - **`GetDefaultMacAcceleratorForCommandId` returns the first row for a command.** With the Ctrl rows added after the Cmd rows it still answers Cmd for a select-tab command, whatever the preference. → Clair shows these accelerators nowhere, so the Ctrl rows go after the Cmd rows and the function is left alone.
 - **Number pad digits for Spaces.** Chromium lists the number pad's key codes separately for tabs, while a Spaces menu item has one key equivalent, as today with Ctrl. → Not specified and not tested; the number pad behaves for Spaces as AppKit matches it.

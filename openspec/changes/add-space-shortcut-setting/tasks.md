@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Add `engine/overlay/chrome/browser/clair/clair_space_shortcut.{h,mm}` with the preferences key and a function that says whether Spaces use Cmd, anything but `"command"` meaning Ctrl (design D1, D2), and list it in the overlay's build file; verify the patch check applies and the file is in the engine's sources
 - [ ] 1.2 Add `engine/patches/clair/space-shortcut-modifier.patch`, listed in `engine/patches/series`, that adds the Ctrl digit rows after the Cmd rows and skips the Spaces' modifier's select-tab items in `CommandForKeyEvent` (design D2); verify it applies to the source in `/Volumes/My Shared Files/clair` with `patch --dry-run`, and that `space-shortcuts.patch` still applies before it
-- [ ] 1.3 Add `kClairSpaceShortcutTag` to `native/ClairHost.h`, and in `ClairCommandDispatcherDelegate`'s `prePerformKeyEquivalent` run the enabled main menu item with that tag whose key equivalent fires for the event, after the keyboard-lock and Hide Sidebar checks (design D7); verify the overlay compiles in the engine build of 1.4
+- [ ] 1.3 Add `kClairSpaceShortcutTag` to `native/ClairHost.h`, and in `ClairCommandDispatcherDelegate`'s `prePerformKeyEquivalent` run the enabled main menu item with that tag whose key equivalent fires for the event, after the keyboard-lock and Hide Sidebar checks; let `ExecuteCommand` run a select-tab command before the first responder when `ClairBrowserWindow` says the shown Space has that row (design D7); verify the overlay compiles in the engine build of 1.4
 - [ ] 1.4 Push the branch and build its engine with `gh workflow run engine.yml -f ref=<branch>`; verify the run publishes `chromium-engine-<key>` for the branch's key
 
 ## 2. The preference and the Space's keys in ClairUI
@@ -23,7 +23,7 @@
 ## 4. The keys at runtime
 
 - [ ] 4.1 Add runtime tests to `tests/runtime/ClairRuntimeTests/SpacesTests.swift` for the `spaces` scenarios: the default, Cmd for Spaces, Ctrl for tabs, the last tab, and a change while a window is open; verify they pass against the branch's engine, in the group `.github/scripts/quality/runtime-test-group.sh` gives the class
-- [ ] 4.2 Add runtime tests for "A Space's number shortcut comes before the page" with a test page that handles the key, prevents its default and records it: Ctrl chosen, Cmd chosen, a number past the last Space, an incognito window, and the tabs' shortcut still reaching the page first; verify they pass against the branch's engine
+- [ ] 4.2 Add runtime tests for "Number shortcuts come before the page" with a test page that handles the key, prevents its default and records it: the Spaces' key, the tabs' key, both with Cmd chosen for Spaces, the last tab, a number past the last Space, a number past the last row, and an incognito window; verify they pass against the branch's engine
 - [ ] 4.3 Add a runtime test that the Settings row shows the default, keeps a choice across a relaunch and shows Ctrl for a stored value that isn't a choice; verify it passes
 
 ## 5. Checks

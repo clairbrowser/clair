@@ -29,28 +29,40 @@ The number keys with one of Ctrl and Cmd SHALL show the first nine Spaces, and w
 - **WHEN** the preference is Cmd and there are ten Spaces
 - **THEN** no number key shows the tenth Space
 
-### Requirement: A Space's number shortcut comes before the page
-A Space's number shortcut SHALL show the Space whatever the page does with the key: the page SHALL NOT receive it, with Ctrl or with Cmd, whichever the preference gives Spaces. A number with no Space to show, and any number in a window without Spaces, SHALL go to the page as any other key. A page that holds the keyboard lock in full screen SHALL still receive the key. The tabs' number shortcut SHALL stay as it is: the page receives it first and Clair acts on it only when the page leaves it.
+### Requirement: Number shortcuts come before the page
+A number shortcut that has a Space to show or a row to select SHALL act whatever the page does with the key, and the page SHALL NOT receive it. This SHALL hold for the Spaces' and the tabs' shortcut alike, whichever modifier the preference gives each. A number with no Space or row to act on SHALL go to the page as any other key, as SHALL the Spaces' numbers in a window without Spaces. A page that holds the keyboard lock in full screen SHALL still receive every key.
 
-#### Scenario: A page that uses Ctrl with a number
+#### Scenario: A page that uses the Spaces' key
 - **WHEN** the preference is Ctrl, a window shows the first of three Spaces, its page handles Ctrl+2 and prevents its default, and the user presses Ctrl+2 with the page focused
 - **THEN** the window shows the second Space, and the page receives no key event for it
 
+#### Scenario: A page that uses the tabs' key
+- **WHEN** the preference is Ctrl, a window shows "Work", whose rows are X, Y and Z, X is active, its page handles Cmd+2 and prevents its default, and the user presses Cmd+2 with the page focused
+- **THEN** Y is active, and X's page receives no key event for it
+
 #### Scenario: Cmd chosen for Spaces
-- **WHEN** the preference is Cmd, a window shows the first of three Spaces, its page handles Cmd+2 and prevents its default, and the user presses Cmd+2 with the page focused
-- **THEN** the window shows the second Space, and the page receives no key event for it
+- **WHEN** the preference is Cmd, a window shows the first of three Spaces, whose rows are X, Y and Z, its page handles Cmd+2 and Ctrl+3 and prevents their defaults, and the user presses Cmd+2, comes back, and presses Ctrl+3, each with the page focused
+- **THEN** the window shows the second Space and then, back in the first, Z is active, and the page receives neither key
+
+#### Scenario: The last tab
+- **WHEN** the preference is Ctrl, a window's rows are X, Y and Z, X is active, its page handles Cmd+9, and the user presses Cmd+9 with the page focused
+- **THEN** Z is active, and the page doesn't receive the key
 
 #### Scenario: A number past the last Space
 - **WHEN** the preference is Ctrl, there are three Spaces, the page handles Ctrl+5, and the user presses Ctrl+5 with the page focused
 - **THEN** the page receives the key, and the window shows the same Space
 
+#### Scenario: A number past the last row
+- **WHEN** the preference is Ctrl, a window's rows are X, Y and Z, the page handles Cmd+5, and the user presses Cmd+5 with the page focused
+- **THEN** the page receives the key, and the active tab stays the same
+
 #### Scenario: A window without Spaces
-- **WHEN** an incognito window's page handles Ctrl+2 and the user presses Ctrl+2 with the page focused
+- **WHEN** the preference is Ctrl, an incognito window's page handles Ctrl+2, and the user presses Ctrl+2 with the page focused
 - **THEN** the page receives the key
 
-#### Scenario: The tabs' shortcut still goes to the page first
-- **WHEN** the preference is Ctrl, a window's page handles Cmd+2 and prevents its default, and the user presses Cmd+2 with the page focused
-- **THEN** the page receives the key, and the active tab stays the same
+#### Scenario: Keyboard lock
+- **WHEN** a page in full screen holds the keyboard lock and the user presses Ctrl+2 and then Cmd+2
+- **THEN** the page receives both keys, and neither the Space nor the active tab changes
 
 ### Requirement: Named number shortcuts mean the chosen keys
 Where a requirement of any capability names Ctrl+1 to Ctrl+9 for Spaces, or Cmd+1 to Cmd+9 for tabs, it SHALL mean the keys the "Shortcut for Spaces" preference gives Spaces or tabs, which are those keys by default. The Spaces menu SHALL show the keys in use beside each of the first nine Spaces, and they SHALL work before the menu is first opened.
