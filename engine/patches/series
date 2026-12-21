@@ -64,3 +64,4 @@ clair/page-close-next-tab.patch
 clair/last-window-reopen.patch
 clair/data-reset.patch
 clair/embedded-permission-prompt.patch
+clair/space-shortcut-modifier.patch

@@ -40,7 +40,7 @@ A new patch, `space-shortcut-modifier.patch`, makes two edits to `global_keyboar
 1. It adds the eighteen digit rows again with Ctrl in place of Cmd.
 2. In `CommandForKeyEvent`'s walk of the hidden items, it skips an item whose command is `IDC_SELECT_TAB_0` to `IDC_SELECT_TAB_7` or `IDC_SELECT_LAST_TAB` when the item's modifier is the one Spaces use.
 
-The answer to "which modifier do Spaces use" comes from a new overlay file, `engine/overlay/chrome/browser/clair/clair_space_shortcut.{h,mm}`, which reads the key from `NSUserDefaults` each time. The read is cached by the system and happens once per key press that carries a modifier, so it costs nothing that matters.
+The answer to "which modifier do Spaces use" is a small function in the patch itself, which reads the key from `NSUserDefaults` each time. It isn't an overlay file: the shortcut table is compiled into `//chrome/browser`'s own sources, which Clair's overlay target depends on, so the table can't include a file of that target. The read is cached by the system and happens once per key press that carries a modifier, so it costs nothing that matters.
 
 A skipped event carries on to AppKit, which finds the Spaces menu item with that key equivalent. That is how Cmd+number reaches a Space.
 
@@ -85,7 +85,7 @@ The label is a noun phrase, not "Switch Spaces with", because a label that needs
 
 ### D7. The number keys run before the page
 
-**Spaces.** `ClairHost.h` gets a second tag, `kClairSpaceShortcutTag`, which `SpacesMenu` puts on the items of the first nine Spaces. In `prePerformKeyEquivalent`, after the Hide Sidebar check, the delegate looks in the main menu for an enabled item with that tag whose key equivalent fires for the event, sends its action and answers handled. The page then never sees the key.
+**Spaces.** `ClairHost.h` gets a second tag, `kClairSpaceItemTag`, which `SpacesMenu` puts on every Space's item; only the first nine have a key equivalent. In `prePerformKeyEquivalent`, after the Hide Sidebar check, the delegate looks in the main menu for an item with that tag whose key equivalent fires for the event, asks the item's target whether it's enabled, since an item's own state is only as fresh as its menu's last showing, sends its action and answers handled. The page then never sees the key.
 
 The existing keyboard-lock check stays ahead of it, so a page that holds the keyboard lock in full screen still gets every key. An event that matches no enabled item carries on as before, which is how a number past the last Space, and any number in a window without Spaces, still reaches the page.
 

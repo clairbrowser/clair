@@ -31,7 +31,7 @@ None.
 
 ## Impact
 
-- **Engine:** one new patch to `chrome/browser/global_keyboard_shortcuts_mac.mm`, a small overlay file that reads the preference, checks in `clair_native_window.mm` that run a Space's menu item or a select-tab command before the page sees the key, and a new menu item tag in `native/ClairHost.h`, which is additive. This changes the engine key, so the branch needs an engine build.
+- **Engine:** one new patch to `chrome/browser/global_keyboard_shortcuts_mac.mm`, checks in `clair_native_window.mm` that run a Space's menu item or a select-tab command before the page sees the key, and a new menu item tag in `native/ClairHost.h`, which is additive. This changes the engine key, so the branch needs an engine build.
 - **ClairUI:** `SettingsWindow.swift`, `SpacesMenu.swift`, `SpacesLogic.swift`, `SpaceSwitcher.swift` for the drag, the window controller's observation of preferences, and four new strings in `Localizable.xcstrings`.
 - **Data:** one new preferences key, `ClairSpaceShortcutModifier`.
 - **Tests:** `ClairUI` unit tests for the preference, the menu and the tooltip, and runtime tests for the keys.

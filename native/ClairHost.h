@@ -1585,6 +1585,12 @@ NS_SWIFT_NAME(ClairBrowser)
 // below 0xFFFF.
 static const NSInteger kClairHideSidebarTag = 0x436C6169;  // 'Clai'
 
+// The tag of each Space's item in the Spaces menu, which ClairUI builds. The
+// first nine have a key equivalent, Ctrl or Cmd with the Space's number as
+// Settings' "Shortcut for Spaces" says, and Chromium finds them by the tag to
+// fire it before the page can take it (add-space-shortcut-setting design D7).
+static const NSInteger kClairSpaceItemTag = 0x436C7370;  // 'Clsp'
+
 // One native browser window, drawn by ClairUI. ClairUI implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairWindow)
