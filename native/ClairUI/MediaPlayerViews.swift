@@ -177,7 +177,9 @@ final class MediaPlayerCardView: ElementView {
       leadingAnchor.anchorWithOffset(to: controls[3].centerXAnchor)
         .constraint(equalTo: widthAnchor, multiplier: 0.75, constant: -M.controlInset / 2),
     ]
-    for constraint in halfway { constraint.priority = .init(999) }
+    // Below what stretches the card across the sidebar (`.sidebarWidth - 10`
+    // in the stack), or the card would rather stay narrow than give them up.
+    for constraint in halfway { constraint.priority = .sidebarWidth - 30 }
     constraints += halfway
     constraints += [
       controls[0].centerXAnchor.constraint(equalTo: leadingAnchor, constant: M.controlInset),

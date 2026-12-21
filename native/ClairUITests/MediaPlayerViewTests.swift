@@ -323,6 +323,15 @@ struct MediaPlayerViewTests {
     #expect(cardFrame.height == 33)
     #expect(frame(pager).maxY == cardFrame.minY - 8)
     #expect(!card.isExpanded)
+    // At the widest sidebar the card still spans it, with previous and next
+    // 58 pt from pause in its middle. (It once stayed 276 pt wide there.)
+    controller.model.sidebar.width = SidebarState.widthRange.upperBound
+    browser.window.setContentSize(NSSize(width: 1400, height: 800))
+    settle()
+    let wide = frame(card)
+    #expect(wide.minX == 8 && wide.maxX == sidebar.bounds.width - 8 && wide.width > 400)
+    #expect(card.playButton.frame.midX - card.previousButton.frame.midX == 58)
+    #expect(card.muteButton.frame.midX == card.bounds.width - 22)
   }
 
   /// "Several players": at rest the newest card, with 5 pt of the next one
