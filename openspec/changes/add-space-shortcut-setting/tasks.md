@@ -1,0 +1,35 @@
+# Tasks
+
+## 1. The engine's tab keys
+
+- [ ] 1.1 Add `engine/overlay/chrome/browser/clair/clair_space_shortcut.{h,mm}` with the preferences key and a function that says whether Spaces use Cmd, anything but `"command"` meaning Ctrl (design D1, D2), and list it in the overlay's build file; verify the patch check applies and the file is in the engine's sources
+- [ ] 1.2 Add `engine/patches/clair/space-shortcut-modifier.patch`, listed in `engine/patches/series`, that adds the Ctrl digit rows after the Cmd rows and skips the Spaces' modifier's select-tab items in `CommandForKeyEvent` (design D2); verify it applies to the source in `/Volumes/My Shared Files/clair` with `patch --dry-run`, and that `space-shortcuts.patch` still applies before it
+- [ ] 1.3 Push the branch and build its engine with `gh workflow run engine.yml -f ref=<branch>`; verify the run publishes `chromium-engine-<key>` for the branch's key
+
+## 2. The preference and the Space's keys in ClairUI
+
+- [ ] 2.1 Add `SpaceShortcutPreference` with the key, the two choices, the label, the choices' titles and the subtitle as catalog lookups with translators' comments (design D1, D6); verify with a unit test that pins the key and the two stored values, that a missing value and an unknown value read as Ctrl, and that each choice's subtitle interpolates the other choice's title
+- [ ] 2.2 Add the function in `SpacesLogic` that answers a Space's keys for an index and a modifier, and use it in `switcherItems` and `SpacesMenu.rebuild()` in place of `⌃` and `.control` (design D3); verify with a `SpacesLogic` test of the first, ninth and tenth Space under each modifier, and a `SpacesMenu` test that the second Space's item has Cmd+2 with Cmd chosen
+- [ ] 2.3 Carry the modifier in the window model, refreshed in `BrowserWindowController`'s `UserDefaults` observer, read it where the footer builds the switcher's items, and rebuild `SpacesMenu` on the same change (design D4); verify with an observation test that changing the model's modifier changes an item's tooltip keys after a layout pass with nothing telling it, and a test that the menu's key equivalents change without the menu opening
+
+## 3. The Settings row
+
+- [ ] 3.1 Add the "Shortcut for Spaces" picker with its subtitle in a `Section` of its own above the auto-close picker's in `GeneralSettingsView`, with the identifier `clair.spaceShortcutPicker` (design D5); verify with `scripts/run-local.sh` that the row shows in a card of its own between the first card and the "Automatically close unpinned tabs" card, that the subtitle changes with the choice, and that VoiceOver reads the label, the value and the subtitle
+- [ ] 3.2 Sync `Localizable.xcstrings` and run `scripts/check-localization.sh`; verify the check passes and the catalog holds the four new strings with their comments
+- [ ] 3.3 Describe the preference in `docs/native-window.md` where it describes the Settings window's preferences or the Space switcher's tooltip; verify the section reads true against the code
+
+## 4. The keys at runtime
+
+- [ ] 4.1 Add runtime tests to `tests/runtime/ClairRuntimeTests/SpacesTests.swift` for the `spaces` scenarios: the default, Cmd for Spaces, Ctrl for tabs, the last tab, and a change while a window is open; verify they pass against the branch's engine, in the group `.github/scripts/quality/runtime-test-group.sh` gives the class
+- [ ] 4.2 Add a runtime test that the Settings row shows the default, keeps a choice across a relaunch and shows Ctrl for a stored value that isn't a choice; verify it passes
+
+## 5. Checks
+
+- [ ] 5.1 Run the `ClairUITests` suites that cover `SpacesLogic`, `SpacesMenu`, the sidebar footer and the Settings window; verify they pass
+- [ ] 5.2 Run `tests/probe/compare.sh --states` with the switcher's tooltip state and `tests/probe/resize-walk.sh --states` with the states that show the switcher; verify the tooltip is unchanged with the default and no layout fault is reported
+- [ ] 5.3 Add the Changie fragment with `changie new` and run `openspec validate --all --strict`; verify `changie` lists the fragment and validation passes
+
+## Workflow follow-up
+
+- Sync the delta specs into `openspec/specs/` and archive the change in the same pull request.
+- Before queueing the pull request, check whether `main` changed an engine input since the branch was cut, and build the rebased branch's engine if it did.
