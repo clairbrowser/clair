@@ -174,6 +174,9 @@ struct GeneralSettingsView: View {
   @AppStorage(ToolbarPreference.key) private var showsToolbar = true
   /// auto-close-unpinned-tabs D6.
   @AppStorage(TabAutoClosePreference.key) private var autoCloseHours = TabAutoClosePreference.defaultHours
+  /// Which modifier shows a Space with its number (add-space-shortcut-setting
+  /// D5).
+  @AppStorage(SpaceShortcutPreference.key) private var spaceShortcut = SpaceShortcutModifier.control.rawValue
 
   /// A thumbnail's width in the row.
   static let thumbnailWidth: CGFloat = 140
@@ -231,6 +234,29 @@ struct GeneralSettingsView: View {
         }
       }
       // A card of its own below the first, as the Advanced page's second.
+      Section {
+        let modifier = SpaceShortcutPreference.modifier(for: spaceShortcut)
+        Picker(
+          selection: Binding(
+            get: { modifier },
+            set: { spaceShortcut = $0.rawValue })
+        ) {
+          ForEach(SpaceShortcutModifier.allCases, id: \.self) { choice in
+            Text(choice.title).tag(choice)
+          }
+        } label: {
+          // A title and subtitle as the default browser row's.
+          VStack(alignment: .leading, spacing: 2) {
+            Text(SpaceShortcutPreference.label)
+            Text(SpaceShortcutPreference.subtitle(for: modifier))
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+          }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("clair.spaceShortcutPicker")
+      }
+      // The page's last card.
       Section {
         Picker(
           TabAutoClosePreference.label,

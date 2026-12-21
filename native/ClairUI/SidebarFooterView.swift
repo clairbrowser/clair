@@ -137,7 +137,8 @@ final class SidebarFooterView: NSView {
     let items =
       model.showsSpaces
       ? SpacesLogic.switcherItems(
-        model.spaces.spaces, profiles: model.spaces.profiles, shown: model.shownSpaceID, includingOne: creating)
+        model.spaces.spaces, profiles: model.spaces.profiles, shown: model.shownSpaceID, includingOne: creating,
+        modifier: model.spaceShortcutModifier)
       : []
     switcher.show(creating ? items.map(\.notCurrent) : items, newSpaceDot: creating)
     switcher.isHidden = items.isEmpty && !(creating && model.showsSpaces)

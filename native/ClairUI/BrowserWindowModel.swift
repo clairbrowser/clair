@@ -212,6 +212,9 @@ final class BrowserWindowModel {
   // --- where the browser controls show (add-page-toolbar D1) ---
   /// The toolbar preference, as the window last read it.
   var showsToolbar = true
+  /// The modifier of the Spaces' number shortcut, as the window last read
+  /// it, for the Space switcher's tooltip (add-space-shortcut-setting D4).
+  var spaceShortcutModifier = SpaceShortcutModifier.control
   /// The panes the card shows: two while the active tab, or the active
   /// Peek's parent, is in a split (add-split-view D3).
   var paneCount: Int { shownSplit == nil ? 1 : 2 }

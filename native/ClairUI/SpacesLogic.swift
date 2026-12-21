@@ -2,8 +2,8 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import ClairHost
-import Foundation
 
 /// The Spaces' logic that the sidebar, the menu bar and Manage Spaces share
 /// (add-spaces design D10), kept apart from the views so it can be tested.
@@ -19,7 +19,7 @@ enum SpacesLogic {
     return spaces[((index + step) % count + count) % count].spaceID
   }
 
-  /// The Space Ctrl+`number` shows: the first nine, counting from 1.
+  /// The Space its number shortcut shows: the first nine, counting from 1.
   static func space(number: Int, in spaces: [any ClairSpace]) -> SpaceID? {
     guard (1...9).contains(number), number <= spaces.count else { return nil }
     return spaces[number - 1].spaceID
@@ -47,8 +47,8 @@ enum SpacesLogic {
     /// The name of the Space's profile, for its tooltip's chip: nil with one
     /// profile, where it says nothing (match-arc-space-indicators D2).
     var profileName: String?
-    /// The keys that show the Space, ⌃1 to ⌃9, for its tooltip: none from the
-    /// tenth Space on.
+    /// The keys that show the Space, such as ⌃ and 1, for its tooltip: none
+    /// from the tenth Space on.
     var shortcut: [String] = []
 
     var id: SpaceID { spaceID }
@@ -61,14 +61,33 @@ enum SpacesLogic {
     }
   }
 
-  /// How many Spaces have a shortcut: ⌃1 to ⌃9.
+  /// How many Spaces have a shortcut: the numbers 1 to 9.
   static let shortcutCount = 9
+
+  /// The keys that show a Space.
+  struct Shortcut: Equatable {
+    /// The number's key, "1" to "9": a menu item's key equivalent.
+    let key: String
+    let modifier: SpaceShortcutModifier
+
+    /// The key caps, for the switcher's tooltip.
+    var keys: [String] { [modifier.symbol, key] }
+  }
+
+  /// The shortcut of the Space at `index` while Spaces take `modifier`, or
+  /// nil from the tenth Space on. The one place that says what a Space's
+  /// keys are (add-space-shortcut-setting design D3).
+  static func shortcut(forSpaceAt index: Int, modifier: SpaceShortcutModifier) -> Shortcut? {
+    (0..<shortcutCount).contains(index) ? Shortcut(key: "\(index + 1)", modifier: modifier) : nil
+  }
 
   /// One item per Space, in order, or none with one Space unless
   /// `includingOne`, as while the New Space form shows. Each has its
-  /// profile's name while there is more than one of `profiles`.
+  /// profile's name while there is more than one of `profiles`, and its
+  /// shortcut's keys with `modifier`.
   static func switcherItems(
-    _ spaces: [any ClairSpace], profiles: [any ClairProfile] = [], shown: SpaceID, includingOne: Bool = false
+    _ spaces: [any ClairSpace], profiles: [any ClairProfile] = [], shown: SpaceID, includingOne: Bool = false,
+    modifier: SpaceShortcutModifier = .control
   ) -> [SwitcherItem] {
     guard spaces.count > 1 || (includingOne && !spaces.isEmpty) else { return [] }
     return spaces.enumerated().map { index, space in
@@ -76,7 +95,7 @@ enum SpacesLogic {
         spaceID: space.spaceID, name: space.name, icon: space.icon, isCurrent: space.spaceID == shown,
         identifier: "clair.space.\(index + 1)",
         profileName: profiles.count > 1 ? profiles.first { $0.profileID == space.profileID }?.name : nil,
-        shortcut: index < shortcutCount ? ["⌃", "\(index + 1)"] : [])
+        shortcut: shortcut(forSpaceAt: index, modifier: modifier)?.keys ?? [])
     }
   }
 
@@ -108,6 +127,26 @@ enum SpacesLogic {
       }
     }
     return best
+  }
+
+  /// How far each item's drawing moves along the strip while the item at
+  /// `index` is dragged and would land at `target`: every item it has passed
+  /// moves by the dragged item's width toward the place it left, which opens
+  /// a gap as wide as the dragged item where it would land; the others, and
+  /// the dragged item itself, don't move (add-space-shortcut-setting design
+  /// D8). The width is the dragged item's, since a compact strip's wide item
+  /// is wider than the rest, and the side comes from the centres, so a
+  /// strip laid out right to left moves them the right way.
+  static func dragOffsets(from index: Int, to target: Int, widths: [CGFloat], centers: [CGFloat]) -> [CGFloat] {
+    let none = [CGFloat](repeating: 0, count: widths.count)
+    guard widths.count == centers.count, widths.indices.contains(index), widths.indices.contains(target),
+      index != target
+    else { return none }
+    let passed = target < index ? target..<index : (index + 1)..<(target + 1)
+    return widths.indices.map { slot in
+      guard passed.contains(slot) else { return 0 }
+      return centers[index] > centers[slot] ? widths[index] : -widths[index]
+    }
   }
 
   // MARK: Menus

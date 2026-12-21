@@ -20,6 +20,10 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
   let spaces: SpacesModel
   /// The window the items act on.
   var currentController: () -> BrowserWindowController? = { BrowserWindowController.main }
+  /// The modifier of the Spaces' number shortcut, as the items last showed
+  /// it (add-space-shortcut-setting D4).
+  private let shortcutPreference: SpaceShortcutPreference
+  private var shortcutModifier: SpaceShortcutModifier
 
   enum Command: Int {
     case newSpace = 1
@@ -27,18 +31,40 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
     case manage
     case next
     case previous
-    case space
     case changeProfile
     case profile
     case newProfile
+    /// A Space's item. The engine finds these by the tag to fire a Space's
+    /// number before the page can take it (add-space-shortcut-setting D7).
+    case space = 0x436C_7370
   }
 
-  init(spaces: SpacesModel) {
+  init(spaces: SpacesModel, shortcutPreference: SpaceShortcutPreference = SpaceShortcutPreference()) {
     self.spaces = spaces
+    self.shortcutPreference = shortcutPreference
+    shortcutModifier = shortcutPreference.modifier
     super.init()
     menu.delegate = self
     spaces.addListener(self)
     rebuild()
+    // A key equivalent has to be right before the menu is ever opened, so
+    // the items follow the preference as it changes. Posted on the thread
+    // that changed the defaults: the main thread for Clair's own changes.
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(defaultsDidChange), name: UserDefaults.didChangeNotification, object: nil)
+  }
+
+  @objc nonisolated private func defaultsDidChange() {
+    if Thread.isMainThread {
+      MainActor.assumeIsolated { refreshShortcutPreference() }
+    } else {
+      DispatchQueue.main.async { self.refreshShortcutPreference() }
+    }
+  }
+
+  /// Reads the Spaces' shortcut preference again; only a change rebuilds.
+  func refreshShortcutPreference() {
+    if shortcutPreference.modifier != shortcutModifier { rebuild() }
   }
 
   /// Adds the menu after View, once. View is found by Chromium's command tag,
@@ -60,6 +86,7 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
   /// Rebuilds the items from the Spaces, with the main window's checked.
   func rebuild() {
     menu.removeAllItems()
+    shortcutModifier = shortcutPreference.modifier
     let shown = currentController()?.model.shownSpaceID
     add(
       String(localized: "New Space…", bundle: #bundle, comment: "Spaces menu item. Starts making a Space."), .newSpace)
@@ -88,9 +115,9 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
       menu.addItem(.separator())
     }
     for (index, space) in spaces.spaces.enumerated() {
+      let shortcut = SpacesLogic.shortcut(forSpaceAt: index, modifier: shortcutModifier)
       let item = add(
-        SpacesLogic.label(of: space), .space, key: index < 9 ? String(index + 1) : "",
-        modifiers: index < 9 ? [.control] : [])
+        SpacesLogic.label(of: space), .space, key: shortcut?.key ?? "", modifiers: shortcut?.modifier.flags ?? [])
       item.representedObject = space.spaceID
       item.state = space.spaceID == shown ? .on : .off
     }

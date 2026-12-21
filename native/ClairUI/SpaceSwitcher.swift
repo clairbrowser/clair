@@ -8,8 +8,9 @@ import ClairHost
 /// The footer's Space switcher (migrate-sidebar-to-appkit D21,
 /// match-arc-space-indicators): one item per Space, in order, the Space's
 /// icon or a dot, the current one darker. Absent with one Space. Clicking an
-/// item shows its Space; dragging one along the strip moves it there, and Esc
-/// during the drag puts it back (spaces spec, "Reordering Spaces"). Resting
+/// item shows its Space; dragging one along the strip moves it there, the
+/// items it passes making room for it (add-space-shortcut-setting D8), and Esc
+/// during the drag puts every item back (spaces spec, "Reordering Spaces"). Resting
 /// the pointer on one shows its tooltip above it: the Space's name, its
 /// profile and its shortcut.
 ///
@@ -76,6 +77,12 @@ final class SpaceSwitcherView: ElementView {
   private let newSpaceDot = SpaceSwitcherItemView(item: nil)
   /// The item being dragged.
   private var dragged: SpaceID?
+  /// The item a drop has just moved, and where its drawing was let go, in
+  /// the strip: until the Spaces' new order is laid out, the items stay
+  /// drawn where the drag left them (add-space-shortcut-setting D8).
+  private var landing: (spaceID: SpaceID, drawnMinX: CGFloat)?
+  /// The new order has arrived, and the strip's next layout places it.
+  private var landingIsDue = false
   /// The item under the pointer.
   private var hoveredID: SpaceID?
   /// The item that is the wide one in a compact strip: the hovered one, or
@@ -167,7 +174,9 @@ final class SpaceSwitcherView: ElementView {
     let oldCurrent = currentID
     let hadItems = !views.isEmpty
     // The strip's layout says whether it's compact, and which item is wide.
-    if items.map(\.spaceID) != self.items.map(\.spaceID) || shows == newSpaceDot.isHidden { needsLayout = true }
+    let reordered = items.map(\.spaceID) != self.items.map(\.spaceID)
+    if reordered || shows == newSpaceDot.isHidden { needsLayout = true }
+    if reordered, landing != nil { landingIsDue = true }
     self.items = items
     // Each Space keeps its view, so a press on it survives an update.
     var reused: [SpaceID: SpaceSwitcherItemView] = [:]
@@ -360,6 +369,7 @@ final class SpaceSwitcherView: ElementView {
   /// a resize or a change of the Spaces, the current Space's item stays in
   /// view.
   private func stripWasLaidOut() {
+    if landingIsDue { land() }
     guard !isSliding, !(settleScheduled && settleReveals) else { return }
     reveal(animated: false)
   }
@@ -391,43 +401,104 @@ final class SpaceSwitcherView: ElementView {
 
   // MARK: The reorder drag
 
-  /// The item follows the pointer along the strip, above the others.
+  /// The item follows the pointer along the strip, above the others, and
+  /// the items it has passed slide toward the place it left, so the gap
+  /// shows where it would land (add-space-shortcut-setting D8).
   private func drag(_ spaceID: SpaceID, by translation: CGFloat) {
+    landing = nil
+    landingIsDue = false
+    let offsets = roomOffsets(for: spaceID, at: translation)
     // Above the others while it moves. Its layer goes up and its drawing
     // moves, not the view: a view taken out of its window, even for a
-    // moment, loses the press, and the strip places its views.
-    for view in views {
+    // moment, loses the press, and the strip places its views. The others'
+    // drawings move the same way, for the same reason.
+    for (index, view) in views.enumerated() {
       let isDragged = view.item?.spaceID == spaceID
       view.layer?.zPosition = isDragged ? 1 : 0
-      view.dragOffset = isDragged ? translation : 0
+      if isDragged {
+        view.setDragOffset(translation, animated: false)
+      } else {
+        view.setDragOffset(offsets.indices.contains(index) ? offsets[index] : 0, animated: animates)
+      }
     }
     dragged = spaceID
   }
 
+  /// Where the Space would land if dropped `translation` along the strip,
+  /// from the items' centres as laid out, and where it is now.
+  private func slots(for spaceID: SpaceID, at translation: CGFloat) -> (from: Int, to: Int)? {
+    guard let from = views.firstIndex(where: { $0.item?.spaceID == spaceID }) else { return nil }
+    return (from, SpacesLogic.dragTarget(from: from, translation: translation, centers: centers))
+  }
+
+  /// How far each item's drawing moves to make room for the dragged one.
+  private func roomOffsets(for spaceID: SpaceID, at translation: CGFloat) -> [CGFloat] {
+    guard let (from, to) = slots(for: spaceID, at: translation) else { return [] }
+    return SpacesLogic.dragOffsets(from: from, to: to, widths: views.map(\.frame.width), centers: centers)
+  }
+
   /// Moves the Space to the slot it's dropped on (`SpacesLogic.dragTarget`),
-  /// from the items' centres.
+  /// from the items' centres. The items stay drawn where the drag left them
+  /// until the new order is laid out, when the dropped item settles into the
+  /// gap and nothing else moves.
   private func drop(_ spaceID: SpaceID, at translation: CGFloat) {
     // The order and the pitch from the same layout: an update may have
     // changed the Spaces since the last one.
     layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
-    let centers = centers
-    endDrag()
-    guard let from = order.firstIndex(of: spaceID), centers.count == order.count else { return }
-    let to = SpacesLogic.dragTarget(from: from, translation: translation, centers: centers)
-    if to != from { actions?.moveSpace(spaceID, to: to) }
+    guard let (from, to) = slots(for: spaceID, at: translation), order.count == views.count, to != from else {
+      endDrag()
+      return
+    }
+    // As the last drag step left them, should the release come from
+    // somewhere else.
+    drag(spaceID, by: translation)
+    dragged = nil
+    landing = (spaceID, views[from].frame.minX + translation)
+    SidebarDragItem.endDrag()
+    actions?.moveSpace(spaceID, to: to)
+    // A move that changes nothing lays nothing out: the items go back.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+      guard let self, self.landing?.spaceID == spaceID, !self.landingIsDue else { return }
+      self.putBack()
+    }
   }
 
+  /// The strip has the new order's frames: each item that made room is now
+  /// laid out where it was drawn, so its offset goes without a move, and the
+  /// dropped item slides from where it was let go into its place.
+  private func land() {
+    landingIsDue = false
+    guard let landing else { return }
+    self.landing = nil
+    for view in views {
+      view.layer?.zPosition = 0
+      if view.item?.spaceID == landing.spaceID {
+        view.setDragOffset(landing.drawnMinX - view.frame.minX, animated: false)
+        view.setDragOffset(0, animated: animates)
+      } else {
+        view.setDragOffset(0, animated: false)
+      }
+    }
+  }
+
+  /// Esc, or a drop where the drag began: every item slides back.
   private func endDrag() {
     guard dragged != nil else { return }
     dragged = nil
-    for view in views {
-      view.layer?.zPosition = 0
-      view.dragOffset = 0
-    }
+    putBack()
     // Every sidebar drag says when it ends, which closes the favorites' drop
     // zone if one opened.
     SidebarDragItem.endDrag()
+  }
+
+  private func putBack() {
+    landing = nil
+    landingIsDue = false
+    for view in views {
+      view.layer?.zPosition = 0
+      view.setDragOffset(0, animated: animates)
+    }
   }
 }
 
@@ -494,8 +565,15 @@ final class SpaceSwitcherItemView: NSView {
     nearGuide: NSLayoutConstraint, atLeastWide: NSLayoutConstraint)?
   /// How far along the strip a drag has moved it: its drawing follows the
   /// pointer, while the view keeps its place in the strip.
-  var dragOffset: CGFloat = 0 {
-    didSet { if dragOffset != oldValue { placeLayers(animated: false) } }
+  private(set) var dragOffset: CGFloat = 0
+
+  /// Moves the drawing along the strip: at once under the pointer, or over
+  /// the switcher's motion for an item that makes room or goes back
+  /// (add-space-shortcut-setting D8).
+  func setDragOffset(_ offset: CGFloat, animated: Bool) {
+    guard offset != dragOffset else { return }
+    dragOffset = offset
+    placeLayers(animated: animated)
   }
   /// Where its tooltip shows.
   var tooltips = TooltipCenter.shared

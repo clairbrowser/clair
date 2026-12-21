@@ -13,7 +13,8 @@ import Testing
 /// A window on a fake host with Spaces, as ClairUI sees one (add-spaces D10).
 @MainActor
 func spacesWindow(
-  _ names: [String] = [], tabs: Int = 1, suite: String = #function
+  _ names: [String] = [], tabs: Int = 1, suite: String = #function,
+  spaceShortcutPreference: SpaceShortcutPreference = SpaceShortcutPreference()
 ) -> (FakeHost, FakeBrowser, BrowserWindowController) {
   let host = FakeHost()
   host.addSpaces(names)
@@ -22,7 +23,8 @@ func spacesWindow(
     browser.addTab(title: "Tab \(index)", url: "https://\(index).example/", at: index, activate: index == 0)
   }
   let controller = BrowserWindowController(
-    browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: UserDefaults(suiteName: suite)!))
+    browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: UserDefaults(suiteName: suite)!),
+    spaceShortcutPreference: spaceShortcutPreference)
   browser.clairWindow = controller
   return (host, browser, controller)
 }
@@ -102,6 +104,41 @@ struct SpacesLogicTests {
     let one = SpacesLogic.switcherItems(ten, profiles: [profiles[0]], shown: "1")
     #expect(one.allSatisfy { $0.profileName == nil })
     #expect(one[0].shortcut == ["⌃", "1"])
+  }
+
+  /// With Cmd chosen for the Spaces, the first nine have ⌘ and their number,
+  /// and the tenth still none (add-space-shortcut-setting D3).
+  @Test func aSpacesKeysFollowTheModifier() {
+    let ten: [any ClairSpace] = (1...10).map { FakeSpace(id: "\($0)", name: "\($0)", profile: "p") }
+    let items = SpacesLogic.switcherItems(ten, shown: "1", modifier: .command)
+    #expect(items[0].shortcut == ["⌘", "1"])
+    #expect(items[8].shortcut == ["⌘", "9"])
+    #expect(items[9].shortcut.isEmpty)
+  }
+
+  /// The items a dragged one has passed move by its width toward the place
+  /// it left, and no other does (add-space-shortcut-setting D8): none
+  /// passed, one and two in each direction, a wide dragged item among narrow
+  /// ones, and a strip laid out right to left.
+  @Test func theItemsADragPassesMakeRoom() {
+    let widths: [CGFloat] = [34, 34, 34, 34]
+    let centers: [CGFloat] = [17, 51, 85, 119]
+    func offsets(_ from: Int, _ to: Int) -> [CGFloat] {
+      SpacesLogic.dragOffsets(from: from, to: to, widths: widths, centers: centers)
+    }
+    #expect(offsets(2, 2) == [0, 0, 0, 0])
+    #expect(offsets(2, 1) == [0, 34, 0, 0])
+    #expect(offsets(3, 1) == [0, 34, 34, 0])
+    #expect(offsets(1, 2) == [0, 0, -34, 0])
+    #expect(offsets(0, 2) == [0, -34, -34, 0])
+    // A compact strip's wide item, dragged past two small ones.
+    #expect(
+      SpacesLogic.dragOffsets(from: 0, to: 2, widths: [22.5, 7, 7], centers: [11.25, 26, 33]) == [0, -22.5, -22.5])
+    // Right to left, the first item is the rightmost.
+    #expect(
+      SpacesLogic.dragOffsets(from: 2, to: 0, widths: [34, 34, 34], centers: [85, 51, 17]) == [-34, -34, 0])
+    // A slot the strip doesn't have moves nothing.
+    #expect(offsets(2, 9) == [0, 0, 0, 0])
   }
 
   @Test func aDraggedSpaceLandsInTheNearestSlot() {
