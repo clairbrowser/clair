@@ -235,12 +235,14 @@ final class MediaPlayerCardView: ElementView {
     let isWindowKey = model.isWindowKey
     for button in controls + [closeButton] { button.isWindowKey = isWindowKey }
     super.layout()
+    // Inside the animation that opens or closes the card, the background
+    // grows with it; resized at once, it would hang below the card's bottom
+    // edge and slide up as a block.
     CATransaction.begin()
-    CATransaction.setDisableActions(true)
+    CATransaction.setDisableActions(!NSAnimationContext.current.allowsImplicitAnimation)
+    // No shadow path: the shadow is the background's own shape, so it
+    // follows it frame by frame; a path of its own animated apart from it.
     background.frame = bounds
-    background.shadowPath = CGPath(
-      roundedRect: bounds, cornerWidth: Metrics.MediaPlayer.cornerRadius,
-      cornerHeight: Metrics.MediaPlayer.cornerRadius, transform: nil)
     CATransaction.commit()
   }
 
