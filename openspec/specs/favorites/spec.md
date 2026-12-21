@@ -68,7 +68,7 @@ Favorites SHALL show as tiles of equal size between the URL field and the Space 
 - **THEN** they show in five rows of two, the last row holding one tile at its leading edge
 
 ### Requirement: Favorite tile states
-A tile SHALL be tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
+A tile SHALL have the same background as the URL field and the pinned extensions' tiles, hovered or not: tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
 
 #### Scenario: Selecting a favorite
 - **WHEN** the user clicks the tile of a favorite whose page isn't open
