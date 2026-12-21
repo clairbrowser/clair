@@ -7,6 +7,7 @@ See `proposal.md` for the motivation. Three facts about the code shape the appro
 - **The Space keys are ClairUI's.** `SpacesMenu` gives each of the first nine Spaces' menu items the key equivalent Ctrl+number, and `SpacesLogic.switcherItems` hard-codes `⌃` for the tooltip.
 - **The tab keys are Chromium's.** `GetShortcutsNotPresentInMainMenu()` in `chrome/browser/global_keyboard_shortcuts_mac.mm` lists Cmd+1 to Cmd+8 as `IDC_SELECT_TAB_0` to `IDC_SELECT_TAB_7` and Cmd+9 as `IDC_SELECT_LAST_TAB`, each for the main digits and the number pad. The table is built once and cached, as hidden `NSMenuItem`s, and `CommandForKeyEvent` walks it before AppKit offers the event to ClairUI's menus. `space-shortcuts.patch` already edits this table for that reason.
 - **The page gets most keys first.** `ClairCommandDispatcherDelegate`'s `prePerformKeyEquivalent` in `clair_native_window.mm` runs a command before the page only when Chromium reserves it, as it does Cmd+T. Everything else, the tabs' numbers and ClairUI's own menu items among them, goes to the page, and comes back to the menus only if the page leaves it. That is why a site that uses Ctrl with a number keeps it from the Spaces menu today. The one exception is Hide Sidebar, which the same method finds in the main menu by `kClairHideSidebarTag` from `ClairHost.h` and runs first.
+- **The reorder drag moves one item's drawing.** `SpaceSwitcherView.drag` sets the dragged item's `dragOffset`, which moves its layers and not its view, and the drop asks `SpacesLogic.dragTarget(from:translation:centers:)` for the slot. Nothing moves the other items until the Spaces change.
 - **Preferences already reach open windows.** `BrowserWindowController` observes `UserDefaults.didChangeNotification` for `ToolbarPreference`, and the engine reads `ClairCloseUnpinnedTabsAfterHours` straight from `NSUserDefaults`.
 
 ## Goals / Non-Goals
@@ -99,9 +100,29 @@ Alternatives considered:
 - **Mark the Spaces' keys as reserved in Chromium.** `IsReservedCommandOrKey` reserves Chromium commands, and showing a Space isn't one; adding a command for it needs a larger patch for what the overlay can already do.
 - **Catch the key in ClairUI with an event monitor.** That is a second key path beside `CommandDispatcher`, and it would run even under the keyboard lock.
 
+### D8. The items a drag has passed take a drawing offset too
+
+On each drag step, `SpaceSwitcherView.drag` asks `SpacesLogic.dragTarget` for the slot the item would land in, from the items' resting centres, which is what the drop already asks. Every item between the dragged item's own slot and that slot gets a `dragOffset` of the dragged item's width, toward the slot it left; every other item gets none. A new function in `SpacesLogic` answers these offsets from the widths, the dragged index and the target, so the rule is tested without a view.
+
+The offset is the dragged item's width, not a fixed pitch, because a compact strip has one wide item among narrow ones.
+
+It reuses `dragOffset`, so no view moves and no constraint changes during the press: taking a view out of its place loses the press, as the code's comment on the dragged item says. A passed item's offset changes over `SpaceSwitcherView.motion`, eased as the switcher's other changes, and at once when `reducesMotion` answers true. The dragged item's own offset still follows the pointer without animation.
+
+**The drop.** The dragged item's offset animates from where it was let go to the gap, and then the order changes. When the new Spaces arrive, the strip lays its items out and every offset goes to zero in the same pass without animation; since each item was already drawn where its new place is, nothing moves on screen.
+
+**Esc.** Every offset animates back to zero.
+
+Alternatives considered:
+
+- **Reorder the stack view's arranged subviews during the drag.** It makes room without offsets, but it moves the dragged view under the press, and the model's order would disagree with the strip's until the drop.
+- **Move the Space in the model on each step.** Every window's switcher and the Spaces menu would follow a drag that Esc may still cancel, and each step would be written to disk.
+
+No measurements of Arc's drag are in an `arc-reference/` yet. A task records it with the probe; if its timing or its threshold differs from the switcher's motion and the item's middle, the spec's numbers follow Arc and this decision is corrected.
+
 ## Risks / Trade-offs
 
 - **A site can no longer use Ctrl or Cmd with a number.** With D7 a page gets neither, for as many Spaces and rows as there are; Chrome and Arc let a page take Cmd with a number. → Intended: the author asked that Clair's shortcuts always win. A page still gets a number that has nothing to act on, and every key under the keyboard lock.
+- **A strip that scrolls.** With more Spaces than fit, the drag still works only among the items in sight and doesn't scroll the strip, as `match-arc-space-indicators` left it. → Unchanged; the offsets apply to the items in sight.
 - **`ClairHost.h` changes.** → The new tag is additive, and the header is already an engine input, so it only changes the engine key, which the patch does anyway.
 - **`GetDefaultMacAcceleratorForCommandId` returns the first row for a command.** With the Ctrl rows added after the Cmd rows it still answers Cmd for a select-tab command, whatever the preference. → Clair shows these accelerators nowhere, so the Ctrl rows go after the Cmd rows and the function is left alone.
 - **Number pad digits for Spaces.** Chromium lists the number pad's key codes separately for tabs, while a Spaces menu item has one key equivalent, as today with Ctrl. → Not specified and not tested; the number pad behaves for Spaces as AppKit matches it.

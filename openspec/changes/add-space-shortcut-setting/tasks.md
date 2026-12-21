@@ -26,11 +26,19 @@
 - [ ] 4.2 Add runtime tests for "Number shortcuts come before the page" with a test page that handles the key, prevents its default and records it: the Spaces' key, the tabs' key, both with Cmd chosen for Spaces, the last tab, a number past the last Space, a number past the last row, and an incognito window; verify they pass against the branch's engine
 - [ ] 4.3 Add a runtime test that the Settings row shows the default, keeps a choice across a relaunch and shows Ctrl for a stored value that isn't a choice; verify it passes
 
-## 5. Checks
+## 5. Making room during a reorder drag
 
-- [ ] 5.1 Run the `ClairUITests` suites that cover `SpacesLogic`, `SpacesMenu`, the sidebar footer and the Settings window; verify they pass
-- [ ] 5.2 Run `tests/probe/compare.sh --states` with the switcher's tooltip state and `tests/probe/resize-walk.sh --states` with the states that show the switcher; verify the tooltip is unchanged with the default and no layout fault is reported
-- [ ] 5.3 Add the Changie fragment with `changie new` and run `openspec validate --all --strict`; verify `changie` lists the fragment and validation passes
+- [ ] 5.1 Record Arc's reorder drag in its switcher with `tests/probe/record.sh`, in a whole and in a compact strip, and note in this change's `arc-reference/README.md` when a passed item starts to move, how far and for how long; verify the notes name the frames they were read from, and correct design D8 and the `sidebar` delta where Arc differs
+- [ ] 5.2 Add the function in `SpacesLogic` that answers each item's offset for a dragged index, a target and the items' widths (design D8); verify with a test of none passed, one passed, two passed in each direction, and a wide dragged item among narrow ones
+- [ ] 5.3 Set the passed items' `dragOffset` in `SpaceSwitcherView.drag`, animated over `motion` and at once with Reduce Motion, settle the dragged item into the gap on the drop, and slide every item back on Esc (design D8); verify with `SidebarFooterTests` that dragging the third of three items past the second moves the second's layers by the third's width and leaves the first's, that dragging back clears it, that Esc clears every offset and leaves the order, that the items' frames on screen are the same just before and just after the drop's update, and that `reducesMotion` answering true adds no animation
+- [ ] 5.4 Describe the drag's offsets in `docs/native-window.md` where it describes the switcher, and correct `SpaceSwitcherView`'s header comment; verify they read true against the code
+- [ ] 5.5 Record a reorder drag in Clair with `tests/probe/record.sh`, in a whole and in a compact strip; verify frame by frame against `arc-reference/README.md` that the passed items make room and that nothing jumps on the drop
+
+## 6. Checks
+
+- [ ] 6.1 Run the `ClairUITests` suites that cover `SpacesLogic`, `SpacesMenu`, the sidebar footer and the Settings window; verify they pass
+- [ ] 6.2 Run `tests/probe/compare.sh --states` with the switcher's tooltip state and `tests/probe/resize-walk.sh --states` with the states that show the switcher; verify the tooltip is unchanged with the default and no layout fault is reported
+- [ ] 6.3 Add the Changie fragments with `changie new` and run `openspec validate --all --strict`; verify `changie` lists the fragment and validation passes
 
 ## Workflow follow-up
 
