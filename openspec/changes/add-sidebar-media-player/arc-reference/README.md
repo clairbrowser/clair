@@ -37,6 +37,8 @@ Keep these screenshots. They move with the change when it's archived.
 
 **With the update pill (from the owner's recording).** The card sits directly above the pill. When the pointer opens the pill, the card is in its higher place within one frame, without a slide, and the tab list ends above it at once; the update card then grows upward into the room over about 170 ms. Closing runs the other way with a short cross-fade.
 
+**The line above the card (from the owner's recording, 201 pt sidebar).** When the tab list reaches down to the card, a 1 pt line across the sidebar's width marks where the list ends, and the card's top edge is 8 pt below the line, with the sidebar's background between them. It is the same with the update card open: the line is 8 pt above the raised player card, and the row above is cut at the line. The player card's bottom and the pill's top are about 9 pt apart, with no line between them.
+
 ## Not measured yet
 
 The card's corner radius and shadow, its colours in Dark Mode, how a card appears and leaves, how the title row and the fan open, the notes' exact path and timing, the × button's tooltip on screen, and whether a dismissed card comes back when its tab plays again. Tasks 1.3 and 1.4 cover them.

@@ -13,6 +13,7 @@ A tab that plays music or a video in the background can only be paused or skippe
 - Audio and video get the same card. Arc moves a background video into picture-in-picture instead, which Clair doesn't have.
 - While a tab on a music site plays, animated notes rise from its card, and from its tile when it is a favorite, selected or not. The music sites are `bandcamp.com`, `music.apple.com`, `nts.live`, `pandora.com`, `soundcloud.com`, `spotify.com`, `tidal.com` (the seven in Arc 1.174.1's binary) and `music.youtube.com`.
 - When the update banner below opens into its card, the players move up at once to make room, as in Arc.
+- The tab list ends 8 points above the topmost player card, or above the update banner when no card shows, so a list that scrolls leaves that much between its line and the card, as in Arc. Today the line touches the update banner's top edge.
 - `native/ClairHost.h` gains each tab's media playback state, the track actions its page offers, and calls to play, pause and change track.
 
 Not in this change: picture-in-picture, Arc's "Adjust Tab Volume" (the mute toggle stands in for it), controls for calls (microphone and camera toggles), a player for a tab's Peek, artwork, the artist or a scrolling title, and notes on tab rows.
@@ -27,12 +28,13 @@ Not in this change: picture-in-picture, Arc's "Adjust Tab Volume" (the mute togg
 
 - `favorites`: a favorite's tile shows the music notes while its page plays on a music site.
 - `native-layer`: the contract covers each tab's media playback and its controls.
+- `software-updates`: the tab list ends 8 points above the update banner, with its line there while it scrolls.
 
 ## Impact
 
 - `native/ClairHost.h`: new tab properties and host calls, so the engine key changes and a new engine is built.
 - `engine/overlay/chrome/browser/clair/`: a per-tab observer of Chromium's media session, and the bridge that reports it and carries the calls.
-- `native/ClairUI`: new player views and their model, `SidebarViewController` (a slot above the banner's), `FavoriteTileView` (the notes), `Metrics`, and `Localizable.xcstrings` (six new strings).
+- `native/ClairUI`: new player views and their model, `SidebarViewController` (a slot above the banner's), `UpdateBannerView` (the room above it), `FavoriteTileView` (the notes), `Metrics`, and `Localizable.xcstrings` (six new strings).
 - `native/ClairUITests`: the fake host and browser, and new logic, layout and observation tests.
 - `tests/probe`: a media page, music-site host names for the test copy, and `compare.sh` and `resize-walk.sh` states. `tests/runtime`: one class for the player.
 - `docs/native-window.md`, and a Changie fragment, since the change is user-facing.

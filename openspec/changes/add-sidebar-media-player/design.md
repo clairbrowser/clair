@@ -60,6 +60,8 @@ The buttons use SF Symbols (`backward.end.fill`, `play.fill`, `pause.fill`, `for
 
 The fanned stack is capped to the cards that fit between the sidebar's top views and the footer, computed from the stack's available height, so no required constraint fails at 500 × 300.
 
+The stack's height includes 8 pt above its topmost card (`arc-reference/README.md`, "The line above the card"), so the list ends that far above it, and the stack draws the overflow line at its own top edge while `tabListOverflows`. `UpdateBannerView.room` gains the same 8 pt above its pill or card, and draws its line at the top of that room, only while no player card shows; the footer keeps drawing the line only while neither a card nor a banner shows. One view owns the line at a time: the topmost of the stack, the banner and the footer.
+
 ### D6. The cards jump, the update card animates
 
 The banner's slot animates its own height today. The player stack takes its place from layout alone, with no animation of its own on position, so when the banner's slot is given its open height at the start of its animation the stack is already in its higher place. If the slot currently animates its height constraint rather than its content, the banner changes to reserve the open height at once and grow its card inside it, which is what the owner's recording of Arc shows. Task 4.3 reads the banner's code and settles which.

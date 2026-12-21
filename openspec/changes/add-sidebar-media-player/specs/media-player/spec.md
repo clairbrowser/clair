@@ -67,6 +67,25 @@ The cards SHALL sit at the bottom of the sidebar, across its width with the inse
 - **WHEN** the tab list has more rows than fit and a card shows
 - **THEN** the list scrolls above the card, and no row shows behind it
 
+### Requirement: Room between the tab list and the cards
+The tab list SHALL end 8 points above the topmost card, as in Arc. While the list scrolls, the line that marks its end (`sidebar`, `Sidebar footer`) SHALL show there, across the sidebar's width, 8 points clear of the card, and no line SHALL show between the cards and the update banner or the footer below them.
+
+#### Scenario: A list that scrolls behind the card's place
+- **WHEN** the window has more tabs than fit above a card
+- **THEN** the list's rows end at a line 8 points above the card, with nothing but the sidebar's background between the line and the card
+
+#### Scenario: A list that fits
+- **WHEN** the tabs fit above the card
+- **THEN** no line shows
+
+#### Scenario: Fanned out or grown
+- **WHEN** the list scrolls and the card grows under the pointer or the stack fans out
+- **THEN** the line stays 8 points above the topmost card's top edge
+
+#### Scenario: Above the update banner
+- **WHEN** the list scrolls while a card and the update pill both show
+- **THEN** one line shows, 8 points above the card, and none between the card and the pill
+
 ### Requirement: The card's controls
 A card at rest SHALL be one row of five controls spread evenly: the tab's favicon, previous track, play or pause, next track, and a mute toggle. A tab without a favicon SHALL show the placeholder its row shows. The controls SHALL keep their places and sizes whatever the page offers.
 
