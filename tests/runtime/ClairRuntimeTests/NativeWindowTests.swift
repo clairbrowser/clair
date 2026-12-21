@@ -800,12 +800,16 @@ final class PermissionPromptTests: NativeWindowTestCase {
     let card = browser.card.frame
     browser.card.coordinate(withNormalizedOffset: .zero)
       .withOffset(CGVector(dx: middle[0], dy: card.height - middle[1])).click()
-    let allow = browser.ui.buttons["Allow this time"]
-    try require(allow.waitForExistence(timeout: 20), "Pressing the site's button shows no prompt")
-    XCTAssertTrue(card.contains(allow.frame), "The prompt isn't over the page: \(allow.frame) in \(card)")
+    // Where macOS has location turned off, as on a hosted runner, the prompt
+    // offers its settings instead.
+    let choice = browser.ui.buttons.matching(
+      NSPredicate(format: "label IN %@", ["Allow this time", "MacOS settings"])
+    ).firstMatch
+    try require(choice.waitForExistence(timeout: 20), "Pressing the site's button shows no prompt")
+    XCTAssertTrue(card.contains(choice.frame), "The prompt isn't over the page: \(choice.frame) in \(card)")
 
     try await tab.navigate(to: url("counter.html?after"))
-    let gone = await Harness.wait(for: 10) { !allow.exists }
+    let gone = await Harness.wait(for: 10) { !choice.exists }
     XCTAssertTrue(gone, "The prompt stays after its page went")
     XCTAssertNotNil(try browser.runningProcessID(), "Clair crashed as the page navigated")
   }
