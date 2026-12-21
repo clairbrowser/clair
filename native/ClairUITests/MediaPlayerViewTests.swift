@@ -128,12 +128,13 @@ struct MediaPlayerViewTests {
     // The title starts at the favicon's edge and the × sits over the speaker.
     #expect(card.titleLabel.alignmentRect(forFrame: card.titleLabel.frame).minX == 14)
     #expect(card.closeButton.frame.midX == card.muteButton.frame.midX)
-    #expect(card.closeButton.frame.midY == 16.5)
+    // Within half a point: a hosted Mac's 1x screen rounds the half away.
+    #expect(abs(card.closeButton.frame.midY - 16.5) <= 0.5)
     // The title row rides the card's top edge, as in Arc: at rest it lies
     // over the controls, clear, and takes no clicks.
     card.isExpanded = false
     content.layoutSubtreeIfNeeded()
-    #expect(card.closeButton.frame.midY == 16.5 && !card.showsTitleRow)
+    #expect(abs(card.closeButton.frame.midY - 16.5) <= 0.5 && !card.showsTitleRow)
     let overMute = card.convert(NSPoint(x: card.muteButton.frame.midX, y: 16.5), to: content)
     #expect(card.hitTest(overMute) === card.muteButton)
     // In a wide card, as in Arc, previous and next stay 58 pt from play or

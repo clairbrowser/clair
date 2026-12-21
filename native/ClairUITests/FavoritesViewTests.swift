@@ -537,8 +537,8 @@ struct FavoritesViewTests {
     #expect(plain.tile.notes.isHidden && !music.tile.notes.isHidden)
     #expect(music.icon == plain.icon)
     let notes = music.tile.notes.frame
-    // They start at the icon's top.
-    #expect(notes.maxY == size.height / 2 - Metrics.FavoriteTile.iconSize / 2 + 2)
+    // They start at the icon's top, within the half point a 1x screen rounds.
+    #expect(abs(notes.maxY - (size.height / 2 - Metrics.FavoriteTile.iconSize / 2 + 2)) <= 0.5)
     #expect((music.tile.accessibilityChildren() ?? []).isEmpty)
     let middle = music.tile.convert(NSPoint(x: notes.midX, y: notes.midY), to: music.tile.superview)
     #expect(music.tile.superview?.hitTest(middle) === music.tile)
