@@ -43,8 +43,9 @@ out="$work/compare"
 # pointer in a compact strip, with its tooltip or scrolling
 # (match-arc-space-indicators); before 7, none of rows selected together
 # (add-sidebar-multi-select); before 8, `menu-new`, the system's menu, in
-# place of `panel-menu-new`, the plus menu's popover (match-arc-plus-menu).
-capture_format=8
+# place of `panel-menu-new`, the plus menu's popover (match-arc-plus-menu);
+# before 9, none of the media player's states (add-sidebar-media-player).
+capture_format=9
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -355,6 +356,24 @@ recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite_spli
 panel-switcher-recording LD relaunched --camera,--favorites,3 recent_five in_background_tab camera.html switcher
 panel-switcher-recording-shown LD relaunched --camera,--favorites,3 recent_five in_new_tab camera.html switcher
 panel-switcher-recording-split LD relaunched --camera,--favorites,3 recent_five with_split recording camera.html switcher
+[media]
+media-rest        LDN in_background_tab media.html?name=one with_card rest
+media-hover       LDN in_background_tab media.html?name=one with_card hover clair.mediaPlayer
+media-press       LD  in_background_tab media.html?name=one with_card press clair.mediaPlayer.playPause
+media-paused      LD  in_background_tab media.html?name=one with_card clicked clair.mediaPlayer.playPause rest
+media-muted       LD  in_background_tab media.html?name=one with_card clicked clair.mediaPlayer.mute rest
+media-tracks      LD  in_background_tab media.html?tracks=prev,next with_card hover clair.mediaPlayer.next
+media-two         LDN in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card rest
+media-two-fanned  LDN in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card hover clair.mediaPlayer
+media-overflow    LDN relaunched --many-tabs in_background_tab media.html?name=one with_card rest
+media-two-overflow LDN relaunched --many-tabs in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card rest
+media-two-fanned-overflow LDN relaunched --many-tabs in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card hover clair.mediaPlayer
+media-pill        LDN relaunched --update,waiting in_background_tab media.html?name=one with_card rest
+media-pill-open   LDN relaunched --update,waiting in_background_tab media.html?name=one with_card hover clair.updateBanner
+media-pill-overflow LDN relaunched --update,waiting,--many-tabs in_background_tab media.html?name=one with_card rest
+media-pill-open-overflow LDN relaunched --update,waiting,--many-tabs in_background_tab media.html?name=one with_card hover clair.updateBanner
+media-notes       LDN relaunched --music-host in_background_tab http://music.apple.com:8765/media.html with_card rest
+media-favorite-notes LDN relaunched --music-host,--favorites,3 with_favorite 1 on_page http://music.apple.com:8765/media.html rest
 [popovers]
 popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
@@ -1172,11 +1191,14 @@ recording() {
   away
   tree
 }
-# Opens pages/`$1` in a new tab, at the top of Today, and shows the last
-# Today tab again, the fifth row now, so the new tab is in the background;
-# runs the rest of the line, then closes the new tab.
+# Opens pages/`$1`, or a full URL, in a new tab, at the top of Today, and
+# shows the fifth row, the last Today tab unless another call opened a tab
+# before, so the new tab is in the background; runs the rest of the line,
+# then closes the new tab.
 in_background_tab() {
-  probe "key t cmd" "sleep 1" "type localhost:8765/$1" "key return" "sleep 3" >/dev/null
+  local url="$1"
+  [[ "$url" == http* ]] || url="localhost:8765/$url"
+  probe "key t cmd" "sleep 1" "type $url" "key return" "sleep 3" >/dev/null
   tree
   find_spot clair.tabRow 5
   probe "click $x $y" "sleep 1" >/dev/null
@@ -1188,6 +1210,38 @@ in_background_tab() {
   away
   tree
   show_last_tab
+}
+# Runs the rest of the line while the sidebar shows a media player's card
+# (add-sidebar-media-player). A build from before the player has none: its
+# state is reported as new.
+with_card() {
+  tree
+  if [[ -z "$(spot clair.mediaPlayer)" ]]; then
+    [[ "$side" == base ]] || die "$mode, $state: the sidebar shows no media player's card"
+    touch "$dir/$state.absent"
+    return 0
+  fi
+  "$@"
+}
+# Clicks the element `$1`, as a card's pause or mute, and runs the rest of
+# the line.
+clicked() {
+  find_spot "$1"
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+  "${@:2}"
+}
+# Loads the full URL `$1` in the tab that shows, runs the rest of the line,
+# and goes back to the page before.
+on_page() {
+  probe "key l cmd" "sleep 0.8" "type $1" "key return" "sleep 3" >/dev/null
+  away
+  tree
+  "${@:2}"
+  probe "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
 }
 # Opens the command bar with Cmd+T, types `$1` (- for nothing), and captures
 # it with the pointer below it, then closes it. After the text, `down` selects

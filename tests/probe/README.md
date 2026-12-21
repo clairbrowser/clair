@@ -255,6 +255,7 @@ tests/probe/resize-walk.sh                          # every state
 tests/probe/resize-walk.sh --states split,peek --steps 3
 tests/probe/resize-walk.sh --appearance dark --incognito
 tests/probe/resize-walk.sh --states shown,narrowest --selection
+tests/probe/resize-walk.sh --media --states shown,narrowest,widest,revealed
 tests/probe/resize-walk.sh --list
 ```
 
@@ -277,6 +278,11 @@ state whose tree doesn't show them selected. It goes only with the states
 `shown`, `hidden`, `revealed`, `widest` and `narrowest`, whose setup keeps a
 selection, and not with `--incognito`. The state `narrowest` has the
 sidebar at 164 points, its least.
+`--media` plays `pages/media.html` in a Today tab in the background, so the
+walk runs with a media player's card in the sidebar
+(add-sidebar-media-player), and fails a state whose tree has no
+`clair.mediaPlayer` while the sidebar shows. It doesn't go with `--incognito`
+or `--recording`.
 `--appearance light` or `dark` switches the Mac to that mode for the walk and
 back after it, and `--incognito` walks an incognito window, which it opens
 after each launch; it has no Spaces, so the `split` state is skipped there.
@@ -343,7 +349,15 @@ format when a change to the captures would make older ones compare falsely.
   and the tab switcher's panel with the larger dot on a card
   (add-switcher-recording-dot): the selected one, the shown tab's, which
   isn't selected, and a split's, each of them on `pages/camera.html` (its two
-  captures 0.6 s apart catch the dot's pulse at two points); `foundations` has one state of each kind of
+  captures 0.6 s apart catch the dot's pulse at two points); `media` the sidebar's media player (add-sidebar-media-player): one
+  card at rest, under the pointer with its title row, with pause pressed,
+  paused, muted and with its track buttons enabled; two cards at rest and
+  fanned out; a card above the update pill and above the open update card;
+  each of those and one card alone with twelve more tabs, where the list's
+  line shows 8 points above the topmost card; and, on a music site
+  (`--music-host`), a card and a favorite's tile with the notes, whose two
+  captures 0.6 s apart catch them at two points. On `main`, which has no
+  player, they are reported as new; `foundations` has one state of each kind of
   capture below; `overlays` what shows over the page and in the tooltip: a
   toast, the link status, each notice in the page's corner (Copied Current
   URL, the zoom level, a tab moved to another Space, the hidden pointer's
