@@ -129,6 +129,13 @@ struct MediaPlayerViewTests {
     #expect(card.titleLabel.alignmentRect(forFrame: card.titleLabel.frame).minX == 14)
     #expect(card.closeButton.frame.midX == card.muteButton.frame.midX)
     #expect(card.closeButton.frame.midY == 16.5)
+    // The title row rides the card's top edge, as in Arc: at rest it lies
+    // over the controls, clear, and takes no clicks.
+    card.isExpanded = false
+    content.layoutSubtreeIfNeeded()
+    #expect(card.closeButton.frame.midY == 16.5 && !card.showsTitleRow)
+    let overMute = card.convert(NSPoint(x: card.muteButton.frame.midX, y: 16.5), to: content)
+    #expect(card.hitTest(overMute) === card.muteButton)
     // In a wide card, as in Arc, previous and next stay 58 pt from play or
     // pause, and the favicon and the speaker 22 pt from the card's edges.
     for (width, centres) in [(276.0, [22.0, 80, 138, 196, 254]), (376, [22, 130, 188, 246, 354])] {
@@ -578,7 +585,16 @@ struct MediaPlayerViewTests {
     }
     // Its frame is the final one either way; only what's drawn moves.
     #expect(behind.frame.height == 66)
-    // Arc's: 0.2 s for one card's title row, 0.25 s for a fan.
-    #expect(Metrics.MediaPlayer.hoverDuration == 0.2 && Metrics.MediaPlayer.fanDuration == 0.25)
+    // The title row's own fade, the square of the card's progress.
+    let fade = behind.subviews.compactMap { $0.layer?.animation(forKey: "opacity") as? CAKeyframeAnimation }.first
+    if reduced {
+      #expect(fade == nil)
+    } else {
+      let values = try #require(fade?.values as? [Float])
+      #expect(values.count == 13 && values[0] < 0.001 && values[12] > 0.999 && fade?.duration == 5)
+      let timing = CAMediaTimingFunction(controlPoints: 0.25, 0.1, 0.25, 1)
+      #expect(abs(values[6] - pow(timing.value(at: 0.5), 2)) < 0.001)
+    }
+    #expect(Metrics.MediaPlayer.hoverDuration == 0.225 && Metrics.MediaPlayer.fanDuration == 0.25)
   }
 }

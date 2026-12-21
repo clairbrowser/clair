@@ -164,7 +164,9 @@ final class MediaPlayerCardView: ElementView {
     for view in controls { controlsRow.addSubview(constrained: view) }
     for view in [titleLabel, closeButton] as [NSView] { titleRow.addSubview(constrained: view) }
     let rowCentre = -M.rowHeight / 2
-    let titleCentre = -M.rowHeight - M.titleRowHeight / 2
+    // The title row rides the card's top edge as the card grows, as in Arc:
+    // at rest it lies over the controls, clear.
+    let titleCentre = M.titleRowHeight / 2
     var constraints = controls.map { $0.centerYAnchor.constraint(equalTo: bottomAnchor, constant: rowCentre) }
     // The first and the last a fixed way in, the middle one in the middle,
     // and the two others halfway between: a quarter and three quarters of
@@ -196,9 +198,9 @@ final class MediaPlayerCardView: ElementView {
     titleEnd.priority = .sidebarWidth - 20
     constraints += [
       titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.controlInset - M.faviconSize / 2),
-      titleLabel.centerYAnchor.constraint(equalTo: bottomAnchor, constant: titleCentre), titleEnd,
+      titleLabel.centerYAnchor.constraint(equalTo: topAnchor, constant: titleCentre), titleEnd,
       closeButton.centerXAnchor.constraint(equalTo: muteButton.centerXAnchor),
-      closeButton.centerYAnchor.constraint(equalTo: bottomAnchor, constant: titleCentre),
+      closeButton.centerYAnchor.constraint(equalTo: topAnchor, constant: titleCentre),
     ]
     NSLayoutConstraint.activate(constraints)
     setContentHuggingPriority(.required, for: .vertical)
@@ -281,6 +283,26 @@ final class MediaPlayerCardView: ElementView {
     controlsRow.alphaValue = isBehind ? 0 : 1
     titleRow.alphaValue = isExpanded && !isBehind ? 1 : 0
     background.opacity = Float(isBehind ? Metrics.MediaPlayer.behindOpacity : 1)
+  }
+
+  /// Fades the title row over `duration` as Arc's does while the card opens
+  /// or closes: as the square of how far the card has got, so it comes late
+  /// and goes early. Called inside the animation that resizes the card,
+  /// after `isExpanded` changed; it replaces that animation's own fade.
+  func fadeTitleRow(over duration: TimeInterval) {
+    guard let layer = titleRow.layer else { return }
+    let shows = isExpanded && !isBehind
+    let curve = Metrics.MediaPlayer.hoverCurve
+    let timing = CAMediaTimingFunction(controlPoints: curve.0, curve.1, curve.2, curve.3)
+    let steps = 12
+    let fade = CAKeyframeAnimation(keyPath: "opacity")
+    fade.values = (0...steps).map { step -> Float in
+      let progress = timing.value(at: Float(step) / Float(steps))
+      let open = shows ? progress : 1 - progress
+      return open * open
+    }
+    fade.duration = duration
+    layer.add(fade, forKey: "opacity")
   }
 
   /// Whether the title and the close button show.
@@ -639,12 +661,16 @@ final class MediaPlayerStackView: NSView {
       changes()
       return
     }
+    let duration = cards.count > 1 ? Self.fanDuration : Self.hoverDuration
+    let curve = Metrics.MediaPlayer.hoverCurve
     WindowMotion.run({ [self] context in
-      context.duration = cards.count > 1 ? Self.fanDuration : Self.hoverDuration
-      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.duration = duration
+      context.timingFunction = CAMediaTimingFunction(controlPoints: curve.0, curve.1, curve.2, curve.3)
       context.allowsImplicitAnimation = true
+      let wasExpanded = cards.map(\.isExpanded)
       changes()
       layoutSidebar()
+      for (card, was) in zip(cards, wasExpanded) where card.isExpanded != was { card.fadeTitleRow(over: duration) }
     }) {}
   }
 
@@ -882,5 +908,26 @@ extension Array {
   /// The element at `index`, or nil past the array's ends.
   fileprivate subscript(safe index: Int) -> Element? {
     indices.contains(index) ? self[index] : nil
+  }
+}
+
+extension CAMediaTimingFunction {
+  /// The curve's value at `time`, from 0 to 1: how far an animation with
+  /// this timing has got by then.
+  func value(at time: Float) -> Float {
+    var points = [[Float]](repeating: [0, 0], count: 4)
+    for index in 0..<4 { getControlPoint(at: index, values: &points[index]) }
+    func bezier(_ s: Float, _ axis: Int) -> Float {
+      let a = points[1][axis], b = points[2][axis]
+      let inverse = 1 - s
+      return 3 * inverse * inverse * s * a + 3 * inverse * s * s * b + s * s * s
+    }
+    // The curve's parameter where its x is `time`, by bisection.
+    var low: Float = 0, high: Float = 1
+    for _ in 0..<24 {
+      let middle = (low + high) / 2
+      if bezier(middle, 0) < time { low = middle } else { high = middle }
+    }
+    return bezier((low + high) / 2, 1)
   }
 }

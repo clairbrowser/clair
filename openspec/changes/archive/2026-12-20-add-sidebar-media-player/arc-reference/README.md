@@ -51,6 +51,8 @@ Probed on 2026-12-20 in the same window, with real pointer moves (`build/probe/b
 
 **Under the pointer.** One card's title row opens in about 200 ms, fast at first and slowing (9, 11, 10, 9, 7, 6, 3, 3, 2 px a frame), and closes in about 180 ms. A stack of two fans out in about 250 ms on the same curve and closes in about 230 ms.
 
+**The hover's curve (from the owner's recording of one card).** The height follows a spring with a response of 0.25 s and a damping fraction of 0.9, the same both ways, with no overshoot that shows; it is within half a point of its end after about 240 ms. Opening, it reads 35, 40.5, 45, 50, 54.5, 58, 60.5, 62, 63.5, 64.5, 65, 65.5 pt a frame. The curve (0.25, 0.1, 0.25, 1) over 0.225 s fits nearly as well, and is what Clair uses. The title and the × ride the card's top edge, 16.5 pt below it, unclipped, so they start over the controls; their opacity is about the square of how far the height has got, so they come late and go early. The controls, the card's sides and its shadow don't move.
+
 **Arriving and leaving.** The card is there, or gone, from one frame to the next: no fade and no slide, both when its tab is left and when it shows.
 
 **The close button.** Its tooltip reads "Close Mini Player". It takes the card away and the media keeps playing. The card came back after its tab was shown and left again while it played, as `media-player`'s "Dismissing a card" says. A return after a pause in the background wasn't probed: nothing in Arc pauses a dismissed tab without showing it.

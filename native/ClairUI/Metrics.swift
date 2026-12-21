@@ -381,10 +381,15 @@ enum Metrics {
     static let fanGap: CGFloat = 5
     /// How much of the card behind shows through it.
     static let behindOpacity: CGFloat = 0.72
-    /// How fast one card's title row opens and closes, easing out, and a
-    /// stack of several fans out and back. A card comes and goes at once.
-    static let hoverDuration: TimeInterval = 0.2
+    /// How fast one card's title row opens and closes, and a stack of
+    /// several fans out and back, on `hoverCurve`. A card comes and goes at
+    /// once.
+    static let hoverDuration: TimeInterval = 0.225
     static let fanDuration: TimeInterval = 0.25
+    /// The curve of both, which fits Arc's (a spring with a response of
+    /// 0.25 s and a damping fraction of 0.9, which never visibly overshoots)
+    /// within about a quarter of a point: fast at first, with a long tail.
+    static let hoverCurve: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 1)
 
     /// A card's height: its controls, with its title row while expanded.
     static func cardHeight(expanded: Bool) -> CGFloat {
