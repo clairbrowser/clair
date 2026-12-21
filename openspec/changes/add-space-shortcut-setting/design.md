@@ -117,7 +117,7 @@ Alternatives considered:
 - **Reorder the stack view's arranged subviews during the drag.** It makes room without offsets, but it moves the dragged view under the press, and the model's order would disagree with the strip's until the drop.
 - **Move the Space in the model on each step.** Every window's switcher and the Spaces menu would follow a drag that Esc may still cancel, and each step would be written to disk.
 
-No measurements of Arc's drag are in an `arc-reference/` yet. A task records it with the probe; if its timing or its threshold differs from the switcher's motion and the item's middle, the spec's numbers follow Arc and this decision is corrected.
+Arc's drag wasn't measured for this change: the slides take the switcher's own motion, and an item is passed once the dragged one is nearer its slot than any other, which is the rule the drop already used.
 
 ## Risks / Trade-offs
 
