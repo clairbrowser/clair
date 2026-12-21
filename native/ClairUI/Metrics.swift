@@ -356,6 +356,9 @@ enum Metrics {
     /// The first and last controls' centres, from the card's sides; the
     /// others are spread evenly between them.
     static let controlInset: CGFloat = 22
+    /// The most that previous and next stand from play or pause, which a card
+    /// wider than 276 pt, in a sidebar wider than 292 pt, reaches.
+    static let widestGap: CGFloat = 58
     /// A control's size, which its hover fill takes: five fit the card of a
     /// 164 pt sidebar exactly.
     static let buttonSize: CGFloat = 26

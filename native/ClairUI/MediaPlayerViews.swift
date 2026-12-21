@@ -168,14 +168,22 @@ final class MediaPlayerCardView: ElementView {
     var constraints = controls.map { $0.centerYAnchor.constraint(equalTo: bottomAnchor, constant: rowCentre) }
     // The first and the last a fixed way in, the middle one in the middle,
     // and the two others halfway between: a quarter and three quarters of
-    // the width, less what the insets take there.
-    constraints += [
-      controls[0].centerXAnchor.constraint(equalTo: leadingAnchor, constant: M.controlInset),
+    // the width, less what the insets take there. In a wide card they stop
+    // `widestGap` from the middle one, as in Arc, so the three stay
+    // together: the halfway places give way to that.
+    let halfway = [
       leadingAnchor.anchorWithOffset(to: controls[1].centerXAnchor)
         .constraint(equalTo: widthAnchor, multiplier: 0.25, constant: M.controlInset / 2),
-      controls[2].centerXAnchor.constraint(equalTo: centerXAnchor),
       leadingAnchor.anchorWithOffset(to: controls[3].centerXAnchor)
         .constraint(equalTo: widthAnchor, multiplier: 0.75, constant: -M.controlInset / 2),
+    ]
+    for constraint in halfway { constraint.priority = .init(999) }
+    constraints += halfway
+    constraints += [
+      controls[0].centerXAnchor.constraint(equalTo: leadingAnchor, constant: M.controlInset),
+      controls[1].centerXAnchor.constraint(greaterThanOrEqualTo: centerXAnchor, constant: -M.widestGap),
+      controls[2].centerXAnchor.constraint(equalTo: centerXAnchor),
+      controls[3].centerXAnchor.constraint(lessThanOrEqualTo: centerXAnchor, constant: M.widestGap),
       controls[4].centerXAnchor.constraint(equalTo: trailingAnchor, constant: -M.controlInset),
     ]
     // The title starts at the favicon's leading edge and is cut short

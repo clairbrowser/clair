@@ -129,6 +129,20 @@ struct MediaPlayerViewTests {
     #expect(card.titleLabel.alignmentRect(forFrame: card.titleLabel.frame).minX == 14)
     #expect(card.closeButton.frame.midX == card.muteButton.frame.midX)
     #expect(card.closeButton.frame.midY == 16.5)
+    // In a wide card, as in Arc, previous and next stay 58 pt from play or
+    // pause, and the favicon and the speaker 22 pt from the card's edges.
+    for (width, centres) in [(276.0, [22.0, 80, 138, 196, 254]), (376, [22, 130, 188, 246, 354])] {
+      let wide = self.card(for: playing)
+      let holder = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 33))
+      holder.addSubview(constrained: wide)
+      NSLayoutConstraint.activate([
+        wide.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
+        wide.widthAnchor.constraint(equalToConstant: width), wide.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+      ])
+      holder.layoutSubtreeIfNeeded()
+      let found = wide.controls.map { $0.frame.midX }
+      #expect(zip(found, centres).allSatisfy { abs($0 - $1) < 0.01 }, "at \(width): \(found)")
+    }
     window.contentView = nil
   }
 

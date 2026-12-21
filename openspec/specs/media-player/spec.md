@@ -1,10 +1,10 @@
-# Spec Delta
+# media-player Specification
 
 ## Purpose
 
 Lets a user pause, resume, skip and mute what a background tab plays from the sidebar, without going back to the tab, and shows at a glance that a music site is playing.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A player for a tab that plays in the background
 A tab whose page plays or has paused media that the page lets the browser control SHALL have a player card in its window's sidebar while it isn't the tab that window shows or a pane of the split it shows, whatever Space the window shows. Audio and video SHALL get the same card. A short sound, such as a notification's, and a page that only uses the microphone or camera SHALL get none.
@@ -87,7 +87,7 @@ The tab list SHALL end 8 points above the topmost card, as in Arc. While the lis
 - **THEN** one line shows, 8 points above the card, and none between the card and the pill
 
 ### Requirement: The card's controls
-A card at rest SHALL be one row of five controls spread evenly: the tab's favicon, previous track, play or pause, next track, and a mute toggle. A tab without a favicon SHALL show the placeholder its row shows. The controls SHALL keep their places and sizes whatever the page offers.
+A card at rest SHALL be one row of five controls spread evenly: the tab's favicon, previous track, play or pause, next track, and a mute toggle. In a card wider than 276 points, previous and next SHALL stay 58 points from play or pause, in the card's middle, and the favicon and the mute toggle 22 points from its edges, as in Arc. A tab without a favicon SHALL show the placeholder its row shows. The controls SHALL keep their places and sizes whatever the page offers.
 
 #### Scenario: At rest
 - **WHEN** a card shows for a tab that plays, without the pointer over it
@@ -96,6 +96,10 @@ A card at rest SHALL be one row of five controls spread evenly: the tab's favico
 #### Scenario: The narrowest sidebar
 - **WHEN** the sidebar is 164 points wide
 - **THEN** the card shows all five controls, none cut off or overlapping
+
+#### Scenario: A wide sidebar
+- **WHEN** the sidebar is 392 points wide
+- **THEN** previous, play or pause and next stay together in the card's middle, 58 points apart, with the favicon and the mute toggle 22 points from its edges
 
 ### Requirement: Play and pause
 The middle control SHALL show the pause glyph while the tab's media plays and the play glyph while it's paused, and clicking it SHALL pause or resume the media without selecting the tab. Its tooltip SHALL read "Pause" or "Play".
