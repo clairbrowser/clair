@@ -343,6 +343,50 @@ enum Metrics {
     static let glyphWeight = NSFont.Weight.medium
   }
 
+  /// The sidebar's media player (add-sidebar-media-player D5), as measured
+  /// in Arc (the change's `arc-reference/README.md`).
+  enum MediaPlayer {
+    /// A card's room from the sidebar's sides, as the update banner's.
+    static let inset: CGFloat = 8
+    /// The row of controls, which is the card at rest, and the title row
+    /// that shows above it under the pointer.
+    static let rowHeight: CGFloat = 33
+    static let titleRowHeight: CGFloat = 33
+    static let cornerRadius: CGFloat = 9
+    /// The first and last controls' centres, from the card's sides; the
+    /// others are spread evenly between them.
+    static let controlInset: CGFloat = 22
+    /// A control's size, which its hover fill takes: five fit the card of a
+    /// 164 pt sidebar exactly.
+    static let buttonSize: CGFloat = 26
+    static let buttonCornerRadius: CGFloat = 6
+    static let glyphSize: CGFloat = 13
+    static let glyphWeight = NSFont.Weight.semibold
+    static let closeGlyphSize: CGFloat = 12
+    static let faviconSize: CGFloat = 16
+    static let titleFontSize: CGFloat = 13
+    /// Between the title and the close button.
+    static let titleGap: CGFloat = 4
+    /// Between the tab list's end, where its line shows, and the topmost
+    /// card.
+    static let topRoom: CGFloat = 8
+    /// How much of the card behind shows above the front card at rest, and
+    /// how much narrower it is on each side.
+    static let behindEdge: CGFloat = 5
+    static let behindInset: CGFloat = 4
+    /// Between the cards of a fanned stack.
+    static let fanGap: CGFloat = 5
+    /// How fast the title row and the fan open and close, and a card comes
+    /// and goes.
+    static let hoverDuration: TimeInterval = 0.15
+    static let arrivalDuration: TimeInterval = 0.12
+
+    /// A card's height: its controls, with its title row while expanded.
+    static func cardHeight(expanded: Bool) -> CGFloat {
+      expanded ? rowHeight + titleRowHeight : rowHeight
+    }
+  }
+
   /// Icon buttons.
   enum IconButton {
     /// The top row's buttons and the downloads button.

@@ -55,6 +55,16 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func openDownloadsPage()
   /// Shows or hides the toolbar in every window (add-page-toolbar D8).
   func setToolbarShown(_ shown: Bool)
+  // The media player's cards (add-sidebar-media-player D5).
+  /// Resumes or pauses the media of a card's tab.
+  func setMediaPlaying(_ playing: Bool, tab: TabID)
+  /// Asks the page of a card's tab for its next or previous track.
+  func changeMediaTrack(toNext next: Bool, tab: TabID)
+  func setMediaMuted(_ muted: Bool, tab: TabID)
+  /// Selects a card's tab, showing its Space.
+  func showMediaTab(_ tab: TabID)
+  /// A card's close button.
+  func dismissMediaPlayer(of tab: TabID)
   // The update banner (add-update-banners).
   /// The banner's Restart and Update, with no version alert (D2).
   func restartToUpdate()

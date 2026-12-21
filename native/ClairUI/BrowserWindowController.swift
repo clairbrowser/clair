@@ -235,6 +235,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     setUpWindowDrag()
     spaces.addListener(self)
     model.reloadTabs()
+    // add-sidebar-media-player D3: the tabs that play already.
+    model.mediaPlayers.tabsChanged(Array(switcherTabs.values))
     refreshPinPreferences()
     observers.append(
       NotificationCenter.default.addObserver(
@@ -571,6 +573,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // the user sees it.
     if let outgoing {
       recents = outgoing.recents
+      // add-sidebar-media-player D3: and so do the player cards.
+      model.mediaPlayers.take(from: outgoing.model.mediaPlayers)
       recentTabsChanged()
     }
     tabsChanged()
@@ -631,6 +635,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   func spaceTabDidChange(_ tab: any ClairTab) {
+    // add-sidebar-media-player D3: a tab of the window's in any Space.
+    model.mediaPlayers.tabChanged(tab)
     guard model.lists(tab) else { return }
     tabChanged(tab)
   }
@@ -1195,6 +1201,32 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func setMuted(_ muted: Bool, tab: TabID) {
     browser?.setMuted(muted, tab: tab)
+  }
+
+  // MARK: The media player (add-sidebar-media-player D5)
+
+  func setMediaPlaying(_ playing: Bool, tab: TabID) {
+    if playing { model.spaces.playMedia(tab: tab) } else { model.spaces.pauseMedia(tab: tab) }
+  }
+
+  func changeMediaTrack(toNext next: Bool, tab: TabID) {
+    if next { model.spaces.nextMediaTrack(tab: tab) } else { model.spaces.previousMediaTrack(tab: tab) }
+  }
+
+  /// A card's tab may be in a Space of another profile, which another
+  /// browser of the window holds (add-profiles D3): that one mutes it.
+  func setMediaMuted(_ muted: Bool, tab: TabID) {
+    let holder = model.mediaPlayers.tab(tab).flatMap { Self.controller(of: $0.browserID, spaces: model.spaces) }
+    (holder ?? self).browser?.setMuted(muted, tab: tab)
+  }
+
+  /// Back to a card's tab, in whichever of the window's Spaces it is.
+  func showMediaTab(_ tab: TabID) {
+    browser?.show(tab: tab)
+  }
+
+  func dismissMediaPlayer(of tab: TabID) {
+    model.mediaPlayers.dismiss(tab)
   }
 
   func copyLink(of tab: TabID) {

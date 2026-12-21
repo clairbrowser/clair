@@ -11,10 +11,11 @@ import AppKit
 ///
 /// What it shows stands 8 pt above its bottom, inset 8 pt from each side as in
 /// Arc, and grows upward from there. The sidebar's slot for it is as tall as
-/// that (`room`), so the tab list ends above the pill or the card, never
-/// behind it (keep-update-cards-off-tabs D1). The view itself is taller, for
-/// the card's shadow; only the cards take clicks. The line above the slot
-/// shows while the list scrolls.
+/// that and 8 pt more above it (`room`), so the tab list ends 8 pt above the
+/// pill or the card, never behind it (keep-update-cards-off-tabs D1,
+/// add-sidebar-media-player D5). The view itself is taller, for the card's
+/// shadow; only the cards take clicks. The line at the slot's top shows
+/// while the list scrolls, unless a media player's card above shows it.
 ///
 /// The cards are placed by constraints from the slot's bottom
 /// (adopt-idiomatic-appkit-window D6); the waiting card's own animation
@@ -23,8 +24,10 @@ import AppKit
 final class UpdateBannerView: NSView {
   static let pillHeight: CGFloat = 24
   static let inset: CGFloat = 8
+  /// Between the tab list's end, where its line shows, and the pill or card.
+  static let topRoom: CGFloat = 8
   /// The slot's height in the sidebar's stack while it shows the pill.
-  static let slotHeight = pillHeight + inset
+  static let slotHeight = pillHeight + inset + topRoom
   /// The view's height: the tallest card's slot, and room for the card's
   /// shadow and the spring's overshoot.
   static let height: CGFloat = slotHeight + WaitingCardView.openHeight - pillHeight + 16
@@ -40,8 +43,22 @@ final class UpdateBannerView: NSView {
   private var card: (any UpdateBannerCard)?
   private(set) var banner: UpdateBanner = .none
   /// The room what it shows takes above the footer: the pill's or the card's
-  /// height as it's drawn, and the inset below it.
-  var room: CGFloat { (card?.shownHeight ?? 0) + Self.inset }
+  /// height as it's drawn, the inset below it and the room above it. While
+  /// it `reservesOpenRoom`, an opening or closing card's is the open card's.
+  var room: CGFloat {
+    ((reservesOpenRoom ? card?.reservedHeight : card?.shownHeight) ?? 0) + Self.inset + Self.topRoom
+  }
+  /// Whether the slot is as tall as the open card from the moment the card
+  /// starts to open until it has closed, rather than growing with it: while
+  /// a media player's card sits above, which then takes its higher place at
+  /// once, as in Arc (add-sidebar-media-player D6).
+  var reservesOpenRoom = false {
+    didSet {
+      guard reservesOpenRoom != oldValue else { return }
+      needsLayout = true
+      onRoomChange()
+    }
+  }
   /// Called as the waiting card opens or closes, a frame at a time, with
   /// `room` changed.
   var onRoomChange: () -> Void = {}
@@ -173,6 +190,13 @@ final class UpdateBannerView: NSView {
 protocol UpdateBannerCard: NSView {
   /// How tall it's drawn now, from its bottom.
   var shownHeight: CGFloat { get }
+  /// How tall it is, or will be once it has opened, while any of its open
+  /// state shows.
+  var reservedHeight: CGFloat { get }
+}
+
+extension UpdateBannerCard {
+  var reservedHeight: CGFloat { shownHeight }
 }
 
 // MARK: - The cards' parts
@@ -465,6 +489,11 @@ final class WaitingCardView: ElementView, UpdateBannerCard {
     let pill = UpdateBannerView.pillHeight
     if reducesMotion { return isOpen || progress.value > 0 ? Self.openHeight : pill }
     return pill + (Self.openHeight - pill) * progress.value
+  }
+  /// The open card's height from the moment it starts to open until it has
+  /// closed.
+  var reservedHeight: CGFloat {
+    isOpen || progress.value > 0 ? Self.openHeight : UpdateBannerView.pillHeight
   }
   /// Called as it opens and closes, a frame at a time.
   var onHeightChange: () -> Void = {}

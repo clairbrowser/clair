@@ -48,23 +48,29 @@ A pure function takes the window's tabs (playback, shown or not, dismissed or no
 
 The tab's own window decides, not the Space: a card for a tab in another Space still shows, and a second window that lists the same Space shows no card for a tab it doesn't own. That keeps one card per tab on screen and needs no rule for which window's card is the real one.
 
+The window is the one the user sees, which the engine keeps as one browser per profile (`add-profiles` D3). The contract names no group, so `ClairUI` learns it as the tab switcher's recents do: the browser swapped in for another takes that one's cards, dismissals included, and counts its tabs as its own from then on. A card's mute goes to the browser that holds its tab, since `-[ClairBrowser setMuted:forTab:]` only reaches its own profile's tabs.
+
+The order is kept as a count that grows with each start rather than a clock's time, which says the same and needs no clock in tests. A Peek has no card (the proposal leaves it out), and the page under a shown Peek counts as shown.
+
 ### D4. Music sites are a list in `ClairUI`
 
 A static list of the eight domains and a function from a host to whether it matches: equal to an entry or ending in `.` plus an entry, compared on the tab's current URL's host. No preference and no engine involvement, since only the notes read it.
 
 ### D5. Views: a stack in its own slot above the banner's
 
-A `MediaPlayerStackView` sits in the sidebar's vertical stack between the tab list and the banner's slot. Its `intrinsicContentSize` is its height at rest or fanned, so the list ends above it with no constraint of its own. Each card is a `MediaPlayerCardView`: an `NSStackView` of five `IconButton`s with equal spacing, and a title row (`NSTextField.label` that truncates, and the close `IconButton`) that the card shows or hides. Cards read the model in `layout()` and `updateLayer()`; hover comes from `HoverTracker`; the fan and the title row are driven by one hovered flag on the stack, so a card under the pointer and a fanned stack are the same state. The cards behind the front one at rest are drawn as edges only and take no clicks.
+A `MediaPlayerStackView` sits in the sidebar's vertical stack between the tab list and the banner's slot. Its `intrinsicContentSize` is its height at rest or fanned, so the list ends above it with no constraint of its own. Each card is a `MediaPlayerCardView`: five `IconButton`s whose centres are a ratio of the card's width, by anchors (an `NSStackView` that spreads its views evenly refuses a width less than theirs, and a hidden sidebar has none), and a title row (`NSTextField.label` that truncates, and the close `IconButton`) that the card shows or hides. Cards read the model in `layout()` and `updateLayer()`; hover comes from `HoverTracker`; the fan and the title row are driven by one hovered flag on the stack, so a card under the pointer and a fanned stack are the same state. The cards behind the front one at rest are drawn as edges only and take no clicks.
 
 The buttons use SF Symbols (`backward.end.fill`, `play.fill`, `pause.fill`, `forward.end.fill`, `speaker.wave.2.fill`, `speaker.slash.fill`, `xmark`), as Arc's binary names them.
 
-The fanned stack is capped to the cards that fit between the sidebar's top views and the footer, computed from the stack's available height, so no required constraint fails at 500 × 300.
+The fanned stack is capped to the cards that fit between the sidebar's top views and the footer, so no required constraint fails at 500 × 300: the stack holds its height at priority 450, below the window's size (500), the list's least height (998) and the favorites' (900). When layout gives it less than it asked for, it shows the newest cards that fit and asks for exactly their height, so the list still ends 8 pt above the topmost.
+
+The cards are read from the model in `updateConstraints()`. A card that comes or goes fades, started by a `ModelEffect` after the layout pass that placed it; the stack's height doesn't animate then.
 
 The stack's height includes 8 pt above its topmost card (`arc-reference/README.md`, "The line above the card"), so the list ends that far above it, and the stack draws the overflow line at its own top edge while `tabListOverflows`. `UpdateBannerView.room` gains the same 8 pt above its pill or card, and draws its line at the top of that room, only while no player card shows; the footer keeps drawing the line only while neither a card nor a banner shows. One view owns the line at a time: the topmost of the stack, the banner and the footer.
 
 ### D6. The cards jump, the update card animates
 
-The banner's slot animates its own height today. The player stack takes its place from layout alone, with no animation of its own on position, so when the banner's slot is given its open height at the start of its animation the stack is already in its higher place. If the slot currently animates its height constraint rather than its content, the banner changes to reserve the open height at once and grow its card inside it, which is what the owner's recording of Arc shows. Task 4.3 reads the banner's code and settles which.
+The banner's slot animates its own height today. The player stack takes its place from layout alone, with no animation of its own on position, so when the banner's slot is given its open height at the start of its animation the stack is already in its higher place. The waiting card draws its opening a frame at a time and gave the slot each frame's height, so the list followed the card's top edge. That stays while no player card shows, which keeps the line 8 pt above the card as it grows (`software-updates`, "Room between the tab list and the update banner"). While a player card shows, the banner reserves the open card's height from the moment it starts to open until it has closed (`UpdateBannerView.reservesOpenRoom`), and the card grows inside that room, which is what the owner's recording of Arc shows.
 
 ### D7. The notes are one layer-backed view, shared by cards and tiles
 

@@ -20,6 +20,9 @@ final class BrowserWindowModel {
   let spaces: SpacesModel
   /// The sidebar's update banner, app-wide (add-update-banners D1).
   let updateBanner: UpdateBannerState
+  /// The sidebar's player cards, for the window's tabs that play in the
+  /// background (add-sidebar-media-player D3).
+  let mediaPlayers: MediaPlayerState
 
   /// The Space the window shows (add-spaces design D3).
   private(set) var shownSpaceID: SpaceID
@@ -219,8 +222,19 @@ final class BrowserWindowModel {
   private(set) var shownSplit: ShownSplit?
 
   private func refreshShownSplit() {
-    let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: allTabs)
+    let all = allTabs
+    let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: all)
     if split != shownSplit { shownSplit = split }
+    // add-sidebar-media-player D3: the tabs the window shows have no card:
+    // the active tab, the panes of its split, and the page under its Peek.
+    var shown = Set(split?.paneIDs ?? [])
+    if !isShowingStill, activeTabID != ClairTabIDNone {
+      shown.insert(activeTabID)
+      if let parent = all.first(where: { $0.tabID == activeTabID })?.peekParentID, parent != ClairTabIDNone {
+        shown.insert(parent)
+      }
+    }
+    mediaPlayers.setShown(shown)
   }
   /// The pane whose header the pointer is near (`PaneHoverBand`), which
   /// shows all its controls (add-split-view spec, "Controls of the other
@@ -439,6 +453,7 @@ final class BrowserWindowModel {
     self.showsToolbar = showsToolbar
     self.sidebar = sidebar
     self.browserID = browserID
+    mediaPlayers = MediaPlayerState(browserID: browserID)
     self.shownSpaceID = shownSpaceID
     self.spaces = spaces
     self.updateBanner = updateBanner

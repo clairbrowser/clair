@@ -107,6 +107,12 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     return items
   }
 
+  // The media of a tab in any window (add-sidebar-media-player D1).
+  func playMedia(tab tabID: TabID) { host?.playMedia(tab: tabID) }
+  func pauseMedia(tab tabID: TabID) { host?.pauseMedia(tab: tabID) }
+  func previousMediaTrack(tab tabID: TabID) { host?.previousMediaTrack(tab: tabID) }
+  func nextMediaTrack(tab tabID: TabID) { host?.nextMediaTrack(tab: tabID) }
+
   /// Separate Tabs on a pinned or favorited split whose pages are closed
   /// (add-split-view D10).
   func separatePinnedSplit(_ splitID: PinnedSplitID) {

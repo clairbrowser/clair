@@ -153,9 +153,10 @@ final class SidebarFooterView: NSView {
     // takes the press, and the button must not then open it again.
     downloads.ignoresClicks = model.isDownloadsListOpen
     switcher.isWindowKey = isWindowKey
-    // The line shows while the list scrolls, here unless the banner shows
-    // it above itself.
-    let showsLine = model.tabListOverflows && model.updateBanner.banner == .none
+    // The line shows while the list scrolls, here unless the banner or a
+    // media player's card shows it above itself.
+    let showsLine =
+      model.tabListOverflows && model.updateBanner.banner == .none && model.mediaPlayers.cards.isEmpty
     if showsLine != !line.isHidden {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
