@@ -53,7 +53,9 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/version_info/version_info.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/web_contents.h"
+#include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
@@ -290,6 +292,67 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   }
   tabs::TabInterface* tab = tabs::TabHandle(static_cast<int32_t>(tabID)).Get();
   clair::MoveTabToSpace(tab, base::SysNSStringToUTF8(spaceID));
+}
+
+// --- Media playback (add-sidebar-media-player design D1, D2) ---
+
+// The tab's media session while it is one the user can control, as
+// -[ClairTab mediaPlayback] reports it.
+- (content::MediaSession*)controllableMediaSessionOfTab:(ClairTabID)tabID {
+  CHECK([NSThread isMainThread]);
+  tabs::TabInterface* tab = TabOf(tabID);
+  content::MediaSession* session =
+      tab ? content::MediaSession::GetIfExists(tab->GetContents()) : nullptr;
+  if (!session) {
+    return nullptr;
+  }
+  const media_session::mojom::MediaSessionInfoPtr info =
+      session->GetMediaSessionInfoSync();
+  using State = media_session::mojom::MediaSessionInfo::SessionState;
+  return info && info->is_controllable && info->state != State::kInactive
+             ? session
+             : nullptr;
+}
+
+- (BOOL)mediaSession:(content::MediaSession*)session
+              offers:(media_session::mojom::MediaSessionAction)action {
+  if (!session) {
+    return NO;
+  }
+  const std::vector<media_session::mojom::MediaSessionAction> actions =
+      session->GetMediaSessionActionsSync();
+  return std::ranges::find(actions, action) != actions.end();
+}
+
+- (void)playMediaInTab:(ClairTabID)tabID {
+  if (content::MediaSession* session =
+          [self controllableMediaSessionOfTab:tabID]) {
+    session->Resume(content::MediaSession::SuspendType::kUI);
+  }
+}
+
+- (void)pauseMediaInTab:(ClairTabID)tabID {
+  if (content::MediaSession* session =
+          [self controllableMediaSessionOfTab:tabID]) {
+    session->Suspend(content::MediaSession::SuspendType::kUI);
+  }
+}
+
+- (void)previousMediaTrackInTab:(ClairTabID)tabID {
+  content::MediaSession* session = [self controllableMediaSessionOfTab:tabID];
+  if ([self mediaSession:session
+                  offers:media_session::mojom::MediaSessionAction::
+                             kPreviousTrack]) {
+    session->PreviousTrack();
+  }
+}
+
+- (void)nextMediaTrackInTab:(ClairTabID)tabID {
+  content::MediaSession* session = [self controllableMediaSessionOfTab:tabID];
+  if ([self mediaSession:session
+                  offers:media_session::mojom::MediaSessionAction::kNextTrack]) {
+    session->NextTrack();
+  }
 }
 
 // --- Pins (add-pinned-tabs-and-favorites design D1 to D6, D10) ---

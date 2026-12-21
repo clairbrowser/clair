@@ -232,6 +232,18 @@ These come from the add-peek change (its design.md has the numbers):
   measured in Arc", so there's no need to measure Arc again. Sometimes macOS
   refuses the screen capture as the tool starts, and it stops with "declined
   TCCs": run it again.
+- **Media.** `media.html` plays media the browser can control, for the
+  sidebar's media player: a ten-second tone that loops, or with `?kind=video`
+  `media.webm`, a test card with a tone. It plays at once in the test copy
+  (`sidebar-state.sh` passes `--autoplay-policy=no-user-gesture-required`) and
+  on a click elsewhere, and a click while it plays pauses it. With
+  `?tracks=prev,next` it registers those media session handlers, either or
+  both; with `?short` it plays a one-second tone once, which is too short for
+  a browser to offer controls for; `?name=<text>` names it. Its title says
+  what happens (`Probe media <name> playing prev=0 next=1`, the counts being
+  the calls to each handler), so a probe reads from the window whether a
+  control reached the page. A tab that never showed plays nothing: show it
+  once.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
@@ -410,6 +422,12 @@ format when a change to the captures would make older ones compare falsely.
   makes `http://insecure.test:8765/` the page server, a page Clair marks not
   secure (localhost counts as secure); Chromium then shows a bar about the
   switch above every page, which is why only the states that need it use it.
+  `--music-host` makes `http://music.apple.com:8765/` and
+  `http://open.spotify.com:8765/` the page server as well, with the same bar,
+  so `pages/media.html` plays on a music site and shows the notes
+  (add-sidebar-media-player). `music.youtube.com` and `soundcloud.com` can't
+  be mapped: Chromium loads them over HTTPS only, which the page server
+  doesn't speak.
   `--spaces <n>` gives the profile 1 to 20 Spaces in place of two; from the
   third on they have no icon, so their switcher items are dots, and twenty
   are more than the switcher has room for, so it scrolls.

@@ -7,7 +7,7 @@
 #                    [--extensions] [--more-extensions <n>] [--insecure-host]
 #                    [--spaces <n>] [--many-tabs] [--download running|done|failed]
 #                    [--update waiting|complete] [--guest] [--automation] [--camera]
-#                    [--microphone] [--nested-folders]
+#                    [--microphone] [--nested-folders] [--music-host]
 #
 # The state: a favorite with an icon and one without; pinned, "Mail", the open
 # folder "Docs" with two tabs, one renamed, the closed folder "Archive" with
@@ -25,7 +25,11 @@
 # unpinned and without an icon, named "Probe extension 01" and on.
 # --insecure-host makes http://insecure.test:8765/ the page
 # server too, for a page Clair marks not secure (localhost counts as secure);
-# Chromium then warns about the switch above every page.
+# Chromium then warns about the switch above every page. --music-host does
+# the same for http://music.apple.com:8765/ and http://open.spotify.com:8765/,
+# so pages/media.html plays on a music site (add-sidebar-media-player), with
+# the same warning. music.youtube.com can't be mapped: Chromium only loads it
+# over HTTPS, which the page server doesn't speak.
 #
 # --spaces gives the profile 1 to 20 Spaces in place of two: the third has no
 # icon, so its switcher item is a dot, and twenty are more than the switcher
@@ -66,6 +70,7 @@ hold_preferences "$@"
 # The sound plays to no device: a real one makes macOS ask whether Clair may
 # use the microphone, once per build.
 launch=(--keep-profile --flag --autoplay-policy=no-user-gesture-required --flag --disable-audio-output)
+resolver_rules=""
 width=228 favorites=2 hint=1 extensions="" more_extensions=0 camera="" microphone="" spaces=2 many_tabs="" download="" update="" app="" guest="" nested_folders=""
 while (($# > 0)); do
   case "$1" in
@@ -75,7 +80,10 @@ while (($# > 0)); do
     --no-hint) hint=""; shift ;;
     --extensions) extensions=1; shift ;;
     --more-extensions) more_extensions="${2-}"; shift 2 || die "--more-extensions needs a number" ;;
-    --insecure-host) launch+=(--flag "--host-resolver-rules=MAP insecure.test 127.0.0.1"); shift ;;
+    --insecure-host) resolver_rules="$resolver_rules${resolver_rules:+, }MAP insecure.test 127.0.0.1"; shift ;;
+    --music-host)
+      resolver_rules="$resolver_rules${resolver_rules:+, }MAP music.apple.com 127.0.0.1, MAP open.spotify.com 127.0.0.1"
+      shift ;;
     --spaces) spaces="${2-}"; shift 2 || die "--spaces needs a number" ;;
     --many-tabs) many_tabs=1; shift ;;
     --download) download="${2-}"; shift 2 || die "--download needs running, done or failed" ;;
@@ -95,6 +103,10 @@ done
 [[ -z "$download" || "$download" =~ ^(running|done|failed)$ ]] || die "--download needs running, done or failed"
 [[ -z "$update" || "$update" == waiting || "$update" == complete ]] || die "--update needs waiting or complete"
 [[ "$update" != waiting || -n "$app" ]] || die "--update waiting needs --app"
+
+# One switch for every host mapped to the page server: Chromium reads only the
+# last of several.
+[[ -z "$resolver_rules" ]] || launch+=(--flag "--host-resolver-rules=$resolver_rules")
 
 # A fake camera and microphone, which macOS doesn't ask about.
 [[ -z "$camera$microphone" ]] || launch+=(--flag --use-fake-device-for-media-stream)

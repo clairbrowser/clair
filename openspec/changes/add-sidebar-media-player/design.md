@@ -32,9 +32,9 @@ The card needs no more: its title and favicon are the tab's, mute is `setMuted`,
 
 ### D2. The engine reads Chromium's media session per tab, in the overlay
 
-A `WebContentsUserData` in `engine/overlay/chrome/browser/clair/` observes its tab's `content::MediaSession` (`MediaSessionObserver`: info and actions changed) and tells the bridge the tab changed. Playback is `none` unless the session is controllable and active or suspended, which leaves out short sounds and pages with no media, as Chromium's own controls do. The calls use `Resume`, `Suspend`, `PreviousTrack` and `NextTrack` with `SuspendType::kUI`.
+The per-tab observer `ClairSpaceTabs` already keeps for each tab (`ProgressObserver` in `engine/overlay/chrome/browser/clair/clair_space_tabs.mm`) also observes the tab's `content::MediaSession` (`MediaSessionObserver`: info and actions changed) and marks the tab changed; the tab's snapshot reads the session's state and actions when it is made. Playback is `none` unless the session is controllable and active or suspended, which leaves out short sounds and pages with no media, as Chromium's own controls do. The calls use `Resume`, `Suspend`, `PreviousTrack` and `NextTrack` with `SuspendType::kUI`.
 
-This is new overlay code attached where the bridge attaches its other tab helpers; a patch is needed only if the overlay's build target lacks the `services/media_session` dependency.
+This is overlay code in files the build already lists, so it needs no patch: a new file would have to be added to the source list in `native-window-hook.patch`, and `chrome/browser` reaches the media session's types through `content/public/browser/media_session.h`.
 
 *Alternative:* the audio-focus manager's list of sessions, as Chromium's global media controls use. Rejected: it adds a request-identifier-to-tab mapping for nothing the per-tab session lacks.
 
