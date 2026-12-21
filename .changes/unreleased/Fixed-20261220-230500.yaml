@@ -1,3 +1,0 @@
-kind: Fixed
-body: A site's own button for the camera, the microphone or your location, such as Google Meet's, shows its prompt. It did nothing before, and Clair crashed as the page then navigated.
-time: 2026-12-20T23:05:00.000000-05:00

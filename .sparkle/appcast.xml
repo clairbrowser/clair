@@ -8,6 +8,62 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>476</sparkle:version>
+      <sparkle:shortVersionString>0.10.0 (476)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.10.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Mon, 21 Dec 2026 07:20:54 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.10.0/Clair-0.10.0-arm64.dmg"
+        sparkle:edSignature="rxXU4YPiOExgvbvyYKfMnOXgsdSR41s/lC9xeYjtHJhBoEIOgLxBI+/mCJNLHtXVSIcAcqj/F3yUxtfEAxHdCg=="
+        length="179922248"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.10.0/Clair-458-476.delta"
+          sparkle:deltaFrom="458"
+          sparkle:edSignature="4MePIKtv4mPkG0NA8/cPu7NhgaXONQWKkHPcZ8o0Mp8DMD8tvUiWMfXJ84xSYPpFtseG7QCSz5jACBz0DM28DQ=="
+          length="9527830"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.10.0/Clair-450-476.delta"
+          sparkle:deltaFrom="450"
+          sparkle:edSignature="5QNxlBaYEBzhja9BAE7e4ZFEYA5LTolv3k69KXuzqVaCjXmBMXgxlPOP0YywCATFKRYp8Qg/N7m/KNHfnjGgBA=="
+          length="19394338"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.10.0/Clair-448-476.delta"
+          sparkle:deltaFrom="448"
+          sparkle:edSignature="fSr76Vb1VuRyu7rhOuZmxUczYFH5mQ4jl3GBtU9TQ85q//p+f7cyXM9PXRD2FaS7jZbbk+ohCoRxloLgR8b0Aw=="
+          length="19397398"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: Resting the pointer on a closed folder shows its tabs in a popover that grows from the folder beside the sidebar, as in Arc, the folder staying highlighted while it shows, with a field to search them: type to filter by name, title or address, use Up, Down and Return or click to show a tab, and × or − on a tab's row as in the sidebar.</li>
+      <li>New: Cmd+click and Shift+click select several tabs in the sidebar, to drag, close or group them together: drop them between tabs, into a folder, on the pinned section or the favorites, right-click for Copy Links, Pin Tabs, Move to Space, New Folder with N Items and Close Tabs, or press Cmd+W to close them all.</li>
+      <li>New: Double-click a favorite to take it back to its pinned URL, as in Arc.</li>
+      <li>New: Pause, resume, skip and mute what a background tab plays from a player at the bottom of the sidebar, with music notes on music sites, as in Arc.</li>
+      <li>Changed: In Dark Mode, favorites' tiles have the same background as the URL field and the pinned extensions, hovered or not.</li>
+      <li>Changed: Splitting a pinned tab or favorite, by Option+click, a drop or Split with Tab, now splits a copy of its page and leaves the pinned tab or favorite as it was. A split's row closes with one × when it isn't selected, or with a middle-click, and has one menu for the whole split, with Duplicate, a submenu for each page and Close Split View. Cmd+W in a pinned or favorited split closes both its pages and keeps it, as in Arc.</li>
+      <li>Changed: A folder's tabs slide out from under it as it opens and back as it closes, and its icon, now filled and tinted with the accent colour, opens and closes with them.</li>
+      <li>Changed: The Space switcher at the bottom of the sidebar works as Arc's: resting the pointer on a Space shows its name, its profile when there is more than one, and the shortcut the first nine have, a crowded strip widens the Space under the pointer to show its icon, changes are animated, and with more Spaces than fit the strip scrolls sideways instead of pushing the plus button out. A Space's emoji is Arc's size in the switcher and above the tab list.</li>
+      <li>Changed: The sidebar's + button opens a menu styled as Arc's, which opens as the button is pressed, and the + turns into a × while it's open.</li>
+      <li>Changed: In a split, the other pane's header shows all its buttons only while the pointer is near it, as in Arc, not anywhere over its page.</li>
+      <li>Changed: The one-time notice about the bookmarks bar is reworded: its title now says that Clair doesn't have a bookmarks bar, and its message that items saved there or imported from another browser appear directly under the Bookmarks menu.</li>
+      <li>Changed: In the toolbar, the red lock of a page that isn't secure now sits beside its address, after the copy link button.</li>
+      <li>Fixed: The File menu no longer shows New Isolated Window, and View › Hide Toolbar is disabled while onboarding shows.</li>
+      <li>Fixed: A folder's name sits as far from its icon as in Arc.</li>
+      <li>Fixed: Sharing a tab in a video call, such as Google Meet, works. The shared tab shows the recording dot, and its page a pulsing yellow border, as in Arc.</li>
+      <li>Fixed: A site's own button for the camera, the microphone or your location, such as Google Meet's, shows its prompt. It did nothing before, and Clair crashed as the page then navigated.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>458</sparkle:version>
       <sparkle:shortVersionString>0.9.0 (458)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

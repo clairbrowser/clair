@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The Space switcher at the bottom of the sidebar works as Arc''s: resting the pointer on a Space shows its name, its profile when there is more than one, and the shortcut the first nine have, a crowded strip widens the Space under the pointer to show its icon, changes are animated, and with more Spaces than fit the strip scrolls sideways instead of pushing the plus button out. A Space''s emoji is Arc''s size in the switcher and above the tab list.'
-time: 2026-12-19T23:15:00.000000-05:00
