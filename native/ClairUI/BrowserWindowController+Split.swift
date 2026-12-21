@@ -14,8 +14,8 @@ extension BrowserWindowController: SplitActions {
     panes.onRatioChosen = { [weak self] ratio, split in
       self?.browser?.setSplitRatio(ratio, of: split.leadingID)
     }
-    for (index, card) in [pageArea.card, pageArea.secondCard].enumerated() {
-      card.onHover = { [weak model] inside in
+    for (index, band) in pageArea.paneHoverBands.enumerated() {
+      band.onHover = { [weak model] inside in
         guard let model else { return }
         if inside {
           model.hoveredPane = index

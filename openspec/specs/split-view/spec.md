@@ -66,11 +66,15 @@ While the page is split, each pane SHALL have a header, whatever the toolbar pre
 - **THEN** its popup or the Site Control Center opens beside the sidebar's control, as without a split; clicking one in the focused pane's header opens it there instead
 
 ### Requirement: Controls of the other pane
-While the pointer is over the pane that isn't focused, its header SHALL show its reload, split button, site-controls button, pinned extensions and indicators too, fading in and out, as Arc does near its toolbar. Clicking one of them SHALL focus that pane and act on its tab.
+While the pointer is near the header of the pane that isn't focused, in that pane's width from the window's top to about 28 points below the header, its header SHALL show its reload, split button, site-controls button, pinned extensions and indicators too, fading in and out, as Arc does. The pointer elsewhere over that pane's page SHALL NOT show them. Clicking one of them SHALL focus that pane and act on its tab.
 
-#### Scenario: Hovering the other pane
-- **WHEN** the leading pane is focused and the pointer moves over the trailing pane's page
-- **THEN** the trailing pane's header shows its reload, split button, site-controls button, pinned extensions and indicators, and hides them once the pointer leaves the pane
+#### Scenario: Hovering the other pane's header
+- **WHEN** the leading pane is focused and the pointer moves over the trailing pane's header, or just below it
+- **THEN** the trailing pane's header shows its reload, split button, site-controls button, pinned extensions and indicators, and hides them once the pointer moves further down or out of the pane
+
+#### Scenario: Hovering the other pane's page
+- **WHEN** the leading pane is focused and the pointer moves over the middle of the trailing pane's page
+- **THEN** the trailing pane's header keeps showing only its navigation, URL and close controls
 
 #### Scenario: Clicking site controls there
 - **WHEN** the user clicks the site-controls button in the header of the pane that isn't focused

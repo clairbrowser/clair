@@ -105,11 +105,6 @@ final class PageCardView: NSView {
       if showsFocusRing != oldValue { updateFocusRing() }
     }
   }
-  /// Called as the pointer enters (true) or leaves the card, for the other
-  /// pane's header.
-  var onHover: ((Bool) -> Void)?
-  private var hoverArea: NSTrackingArea?
-
   /// The surface that holds the active page, its DevTools and infobars, and
   /// where Chromium's tab-modal dialogs centre: the Peek's while a Peek
   /// shows.
@@ -308,23 +303,6 @@ final class PageCardView: NSView {
       container.layer?.borderColor = NSColor.controlAccentColor.cgColor
     }
     container.layer?.borderWidth = showsFocusRing && !isBare ? 2 : 0
-  }
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    if let hoverArea { removeTrackingArea(hoverArea) }
-    let area = NSTrackingArea(
-      rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
-    addTrackingArea(area)
-    hoverArea = area
-  }
-
-  override func mouseEntered(with event: NSEvent) {
-    onHover?(true)
-  }
-
-  override func mouseExited(with event: NSEvent) {
-    onHover?(false)
   }
 
   /// The card is the page's background colour under the page, so before a

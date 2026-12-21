@@ -164,6 +164,9 @@ final class PageAreaView: NSView {
   let dragStrip = PageTopDragStrip()
   /// Arc's loading capsule in the inset above the card (arc-navigation-feedback D4).
   let loadingIndicator = LoadingIndicatorView()
+  /// Where the pointer shows each pane's header's controls while the pane
+  /// isn't focused: the leading card's and the trailing card's.
+  let paneHoverBands = [PaneHoverBand(), PaneHoverBand()]
   /// Called after each layout of the page area, which places the panes.
   var onLayout: (() -> Void)?
 
@@ -204,7 +207,7 @@ final class PageAreaView: NSView {
     // In the order they're drawn: the drop zone behind the panes until it's
     // a pane's, the strip over the leading pane's page, the Peeks over both
     // panes, and the indicator in the inset.
-    for view in [topInset, dropZone, panesRoot, dragStrip, pageDrop, card.peek, secondCard.peek, loadingIndicator] {
+    for view in paneHoverBands + [topInset, dropZone, panesRoot, dragStrip, pageDrop, card.peek, secondCard.peek, loadingIndicator] {
       addSubview(constrained: view)
     }
     let inset = Metrics.Window.shownInset
@@ -286,6 +289,15 @@ final class PageAreaView: NSView {
     zonePlaces[.pane(1)] = PageCardView.pin(dropZone, to: secondCard)
     indicatorCentres += [card.centerXAnchor, secondCard.centerXAnchor].map {
       loadingIndicator.centerXAnchor.constraint(equalTo: $0)
+    }
+    let reach = Metrics.PageHeader.height + Metrics.PageHeader.otherPaneReach
+    for (band, pane) in zip(paneHoverBands, [card, secondCard]) {
+      NSLayoutConstraint.activate([
+        band.topAnchor.constraint(equalTo: topAnchor),
+        band.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+        band.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+        band.bottomAnchor.constraint(equalTo: pane.topAnchor, constant: reach),
+      ])
     }
     let page = card.surface.pageGuide
     let height = dragStrip.heightAnchor.constraint(equalToConstant: PageTopWindowDrag.stripHeight)
@@ -411,5 +423,36 @@ final class PageAreaView: NSView {
     guard let index = order.firstIndex(where: { $0 === other }) else { return }
     order.insert(view, at: inFront ? index + 1 : index)
     orderSubviews(order)
+  }
+}
+
+/// The top of a pane, from the window's top to a little below its header,
+/// where the pointer shows the header's controls while the pane isn't
+/// focused, as in Arc (add-split-view spec, "Controls of the other pane").
+/// It takes no clicks: the header and the page under it do.
+final class PaneHoverBand: NSView {
+  /// Called as the pointer enters (true) or leaves the band.
+  var onHover: ((Bool) -> Void)?
+  private var hoverArea: NSTrackingArea?
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func isAccessibilityElement() -> Bool { false }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    if let hoverArea { removeTrackingArea(hoverArea) }
+    let area = NSTrackingArea(
+      rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+    addTrackingArea(area)
+    hoverArea = area
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    onHover?(true)
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    onHover?(false)
   }
 }

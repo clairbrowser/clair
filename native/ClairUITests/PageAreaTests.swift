@@ -209,6 +209,23 @@ struct PageAreaTests {
     #expect(frame(of: area.card) == area.paneArea)
   }
 
+  /// Only the top of the other pane, down to 28 points below its header,
+  /// shows its header's controls, as in Arc, not its whole page
+  /// (`split-view`, "Controls of the other pane"); and the band takes no
+  /// clicks from the header or the page.
+  @Test func eachPanesHoverBandReachesJustBelowItsHeader() {
+    makeSplit(ratio: 0.3)
+    for (band, card) in zip(area.paneHoverBands, [area.card, area.secondCard]) {
+      let band = frame(of: band)
+      let card = frame(of: card)
+      #expect(band.minY == 0)
+      #expect(band.maxY == card.minY + Metrics.PageHeader.height + 28)
+      #expect(band.minX == card.minX && band.maxX == card.maxX)
+    }
+    let point = area.convert(NSPoint(x: 40, y: 10), from: area.secondCard)
+    #expect(area.hitTest(area.superview!.convert(point, from: area)).map { $0 is PaneHoverBand } == false)
+  }
+
   /// A drag stops where either page would be narrower than 210 points
   /// (`split-view`, "Resizing the panes").
   @Test func aDragStopsAt210Points() {
