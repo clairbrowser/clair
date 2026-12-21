@@ -493,6 +493,87 @@ struct FavoritesViewTests {
     #expect(tile.recordingDot.isHidden)
   }
 
+  // MARK: The music notes (add-sidebar-media-player D7)
+
+  /// A favorite's tile whose page plays on a music site, or not.
+  private func musicTile(_ playsMusic: Bool) -> FavoriteTileView {
+    let tile = FavoriteTileView()
+    tile.show(
+      FavoriteTileView.Content(
+        id: "music", pages: [FavoriteTileView.Page(title: "Music", icon: nil, menu: { [] })], isSelected: false,
+        isLoading: false, peek: nil, playsMusic: playsMusic, dragItem: .pin("music"), open: {}))
+    return tile
+  }
+
+  @Test func aTileWithNotesIsSound() {
+    expectSoundLayout(of: musicTile(true), sizes: Self.tileSizes)
+  }
+
+  /// The notes sit over the tile, above its icon, and the icon keeps its
+  /// place; VoiceOver doesn't find them and a press there is the tile's.
+  @Test func theNotesLeaveTheIconInItsPlace() throws {
+    let size = NSSize(width: 47, height: 47)
+    func laidOut(_ playsMusic: Bool) throws -> (tile: FavoriteTileView, icon: CGRect, window: NSWindow) {
+      let tile = musicTile(playsMusic)
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true)
+      window.isReleasedWhenClosed = false
+      let content = FlippedTestView(frame: NSRect(origin: .zero, size: size))
+      window.contentView = content
+      content.addSubview(constrained: tile)
+      NSLayoutConstraint.activate([
+        tile.leadingAnchor.constraint(equalTo: content.leadingAnchor), tile.topAnchor.constraint(equalTo: content.topAnchor),
+        tile.widthAnchor.constraint(equalToConstant: size.width),
+      ])
+      content.layoutSubtreeIfNeeded()
+      let icon = try #require(tile.subviews.first { $0 is PageIconView })
+      return (tile, icon.frame, window)
+    }
+    let plain = try laidOut(false), music = try laidOut(true)
+    defer {
+      plain.window.contentView = nil
+      music.window.contentView = nil
+    }
+    #expect(plain.tile.notes.isHidden && !music.tile.notes.isHidden)
+    #expect(music.icon == plain.icon)
+    let notes = music.tile.notes.frame
+    // They start at the icon's top.
+    #expect(notes.maxY == size.height / 2 - Metrics.FavoriteTile.iconSize / 2 + 2)
+    #expect((music.tile.accessibilityChildren() ?? []).isEmpty)
+    let middle = music.tile.convert(NSPoint(x: notes.midX, y: notes.midY), to: music.tile.superview)
+    #expect(music.tile.superview?.hitTest(middle) === music.tile)
+  }
+
+  /// favorites, "Music notes on a favorite's tile": the tile follows its
+  /// page's playback, laid out again with nothing telling it, selected or
+  /// not, and shows none once its page has left the music site.
+  @Test func aTileFollowsItsPagesMusic() throws {
+    view.reducesMotion = { false }
+    let pinID = w.host.addPin(url: "https://music.youtube.com/", title: "Music", inSpace: nil)
+    let other = w.browser.addTab(title: "Other", url: "https://other.example/")
+    settle()
+    w.controller.openPin(pinID)
+    settle()
+    let tab = try #require(w.host.boundTab(of: pinID))
+    let tile = try #require(view.tiles.first)
+    #expect(tile.notes.isHidden)
+    w.browser.change(tab.with(mediaPlayback: .playing))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.isAccessibilitySelected() && !tile.notes.isHidden && tile.notes.isPlaying)
+    // No longer selected, it still shows them.
+    w.browser.setActive(other.tabID)
+    settle()
+    #expect(tile.isAccessibilitySelected() == false && !tile.notes.isHidden)
+    w.browser.change(try #require(w.host.boundTab(of: pinID)).with(mediaPlayback: .paused))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.notes.isHidden && !tile.notes.isPlaying)
+    // Playing again, on a site that isn't a music site.
+    w.browser.change(
+      try #require(w.host.boundTab(of: pinID)).with(url: "https://www.youtube.com/", mediaPlayback: .playing))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.notes.isHidden)
+  }
+
   /// split-view, "Recording dot on a split": a favorited split's tile shows
   /// no dot while either of its pages records.
   @Test func aFavoritedSplitsTileShowsNoDot() throws {

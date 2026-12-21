@@ -474,6 +474,47 @@ struct MediaPlayerViewTests {
     #expect(lines() == expected)
   }
 
+  // MARK: The notes on a card (task 5.2)
+
+  /// "Music notes on a music site's card": while its tab plays, at rest;
+  /// none while it's paused, under the pointer, or for another site. The
+  /// stack follows the tab with nothing telling it.
+  @Test func aMusicSitesCardShowsTheNotesWhileItPlaysAtRest() {
+    sidebar.reducesMotion = { false }
+    // The front card is a site that isn't a music site.
+    #expect(players.notes.isHidden && !players.notes.isAnimating)
+    let music = browser.addTab(title: "Music", url: "https://music.youtube.com/watch", activate: false)
+    browser.change(music.with(mediaPlayback: .playing))
+    layOut()
+    layOut()
+    #expect(players.cards.first?.tabID == music.tabID)
+    #expect(!players.notes.isHidden && players.notes.isAnimating)
+    // Behind the front card and over the one behind it, above the favicon.
+    let front = players.cards[0]
+    #expect(players.notes.frame.midX == front.frame.minX + Metrics.MediaPlayer.controlInset)
+    #expect(players.notes.frame.maxY == front.frame.minY + MusicNotesView.hiddenBelow)
+    let order = players.subviews
+    #expect(order.firstIndex(of: players.notes)! < order.firstIndex(of: front)!)
+    #expect(order.firstIndex(of: players.notes)! > order.firstIndex(of: players.cards[1])!)
+
+    players.setFanned(true, animated: false)
+    layOut()
+    #expect(players.notes.isHidden && !players.notes.isAnimating)
+    players.setFanned(false, animated: false)
+    layOut()
+    #expect(!players.notes.isHidden && players.notes.isAnimating)
+
+    browser.change(music.with(mediaPlayback: .paused))
+    layOut()
+    layOut()
+    #expect(players.notes.isHidden && !players.notes.isAnimating)
+    // Playing again, after its page left for a site that isn't a music site.
+    browser.change(music.with(url: "https://www.youtube.com/watch", mediaPlayback: .playing))
+    layOut()
+    layOut()
+    #expect(players.notes.isHidden && !players.notes.isAnimating)
+  }
+
   // MARK: Motion (task 4.5)
 
   /// In a window on screen, the fan and the title row open over the hover's

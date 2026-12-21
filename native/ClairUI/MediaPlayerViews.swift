@@ -776,7 +776,12 @@ final class MusicNotesView: NSView {
     didSet { if isPlaying != oldValue { update() } }
   }
 
-  init() {
+  /// Whether the notes drift towards the leading side as they rise, as on a
+  /// favorite's tile, rather than the trailing one, as on a card.
+  let driftsToLeading: Bool
+
+  init(driftsToLeading: Bool = false) {
+    self.driftsToLeading = driftsToLeading
     glyphs = Self.symbols.map { _ in CALayer() }
     super.init(frame: .zero)
     wantsLayer = true
@@ -864,7 +869,9 @@ final class MusicNotesView: NSView {
     let start = Self.phaseStart(at: now())
     for (index, glyph) in glyphs.enumerated() {
       glyph.add(
-        Self.animation(forNote: index, beginningAt: glyph.convertTime(start, from: nil)), forKey: Self.animationKey)
+        Self.animation(
+          forNote: index, driftsToLeading: driftsToLeading, beginningAt: glyph.convertTime(start, from: nil)),
+        forKey: Self.animationKey)
     }
   }
 
@@ -877,7 +884,9 @@ final class MusicNotesView: NSView {
   /// One glyph's animation: its turn takes its half of the period, in which
   /// it rises, drifts and fades, and it's clear for the other half. `y` runs
   /// downward, so a rise is negative.
-  static func animation(forNote index: Int, beginningAt beginTime: CFTimeInterval) -> CAAnimationGroup {
+  static func animation(
+    forNote index: Int, driftsToLeading: Bool = false, beginningAt beginTime: CFTimeInterval
+  ) -> CAAnimationGroup {
     let motion = Self.motion
     let count = Double(symbols.count)
     // The turn's key times, within the whole period.
@@ -893,7 +902,7 @@ final class MusicNotesView: NSView {
     let group = CAAnimationGroup()
     group.animations = [
       keyframes("position.y", motion.rise.map { -$0 }, rest: CGFloat(0)),
-      keyframes("position.x", motion.drift, rest: CGFloat(0)),
+      keyframes("position.x", motion.drift.map { driftsToLeading ? -$0 : $0 }, rest: CGFloat(0)),
       keyframes("opacity", motion.opacity, rest: Float(0)),
     ]
     group.duration = motion.period

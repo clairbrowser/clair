@@ -32,8 +32,8 @@
 ## 5. The notes
 
 - [ ] 5.1 Add `MusicNotesView` (design D7) with the path and timing from task 1.4, hidden from accessibility, taking no clicks, and showing nothing under Reduce Motion; verify with unit tests of the animation's values, both Reduce Motion states and that it takes no clicks
-- [ ] 5.2 Show the notes on a card for a music site while it plays and isn't under the pointer or fanned; verify with an observation test over playing, paused, hovered and a site off the list
-- [ ] 5.3 Show the notes on `FavoriteTileView` while its page plays on a music site, selected or not; verify with `expectSoundLayout(of:sizes:)` at the smallest and largest tile, an observation test, a test that the icon's frame is the same with and without the notes, and a test that a favorite that left for another site shows none
+- [x] 5.2 Show the notes on a card for a music site while it plays and isn't under the pointer or fanned; verify with an observation test over playing, paused, hovered and a site off the list
+- [x] 5.3 Show the notes on `FavoriteTileView` while its page plays on a music site, selected or not; verify with `expectSoundLayout(of:sizes:)` at the smallest and largest tile, an observation test, a test that the icon's frame is the same with and without the notes, and a test that a favorite that left for another site shows none
 
 ## 6. Docs and release notes
 
