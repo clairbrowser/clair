@@ -42,12 +42,19 @@ struct MediaPlayerViewTests {
     settle()
   }
 
-  /// Turns for the model's effects, each followed by a layout pass.
-  private func settle() {
-    for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.05)
+  /// Runs the run loop, with a layout pass after each turn, until the stack
+  /// shows the model's cards and `done` holds, for at most two seconds.
+  private func settle(until done: () -> Bool = { true }) {
+    let deadline = Date.now + 2
+    var turns = 0
+    repeat {
+      RunLoop.main.run(mode: .default, before: .now + 0.02)
       controller.rootViewController.view.layoutSubtreeIfNeeded()
-    }
+      turns += 1
+      let caughtUp = sidebar.players?.cards.map(\.tabID) == controller.model.mediaPlayers.cards
+      // Two turns at least: a model effect runs a turn after its change.
+      if turns >= 2, caughtUp, done() { return }
+    } while Date.now < deadline
   }
 
   /// A layout pass alone, with no turn of the run loop.

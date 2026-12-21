@@ -253,4 +253,18 @@ struct MediaPlayerStateTests {
     incoming.shownSpaceDidChange(work, from: FakeHost.homeID, swappedInFor: browser.browserID)
     #expect(incoming.model.mediaPlayers.cards == [third.tabID, music.tabID])
   }
+
+  /// A card dismissed in the window swapped out comes back once the window
+  /// swapped in has shown its tab and left it. (The dismissal once outlived
+  /// the visit, since the tab was already shown when the cards were taken.)
+  @Test func aDismissalTakenOverASwapEndsWithTheTabsVisit() {
+    browser.change(other.with(mediaPlayback: .playing))
+    controller.dismissMediaPlayer(of: other.tabID)
+    let incoming = MediaPlayerState(browserID: FakeBrowser(host: host).browserID)
+    incoming.setShown([other.tabID])
+    incoming.take(from: controller.model.mediaPlayers)
+    #expect(incoming.cards.isEmpty)
+    incoming.setShown([])
+    #expect(incoming.cards == [other.tabID])
+  }
 }

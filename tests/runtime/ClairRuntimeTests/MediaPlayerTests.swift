@@ -50,8 +50,14 @@ final class MediaPlayerTests: NativeWindowTestCase {
       third.close()
     }
     _ = try await short.evaluate("media.play().then(() => 1)")
-    let ended = await Harness.wait(for: 15) { try await short.evaluate("media.ended") as? Bool == true }
+    // No card at any moment while it plays, nor once it has ended.
+    var showedCard = false
+    let ended = await Harness.wait(for: 15) {
+      showedCard = showedCard || button.exists
+      return try await short.evaluate("media.ended") as? Bool == true
+    }
     try require(ended, "The one-second sound didn't play to its end")
+    XCTAssertFalse(showedCard, "A one-second sound got a card while it played")
     XCTAssertFalse(button.exists, "A one-second sound got a card")
   }
 }

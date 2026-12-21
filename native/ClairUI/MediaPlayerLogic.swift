@@ -187,6 +187,8 @@ final class MediaPlayerState {
     other.browserIDs = browserIDs
     players = other.players
     latest = other.latest
+    // A tab this window shows has been visited, whatever was dismissed there.
+    players.show(shown)
     refresh()
   }
 

@@ -52,6 +52,16 @@ struct FavoritesViewTests {
     view.superview?.layoutSubtreeIfNeeded()
   }
 
+  /// Runs the run loop, laying out after each turn, until `done` holds, for
+  /// at most two seconds.
+  private func settle(until done: () -> Bool) {
+    let deadline = Date.now + 2
+    repeat {
+      RunLoop.main.run(mode: .default, before: .now + 0.02)
+      view.superview?.layoutSubtreeIfNeeded()
+    } while !done() && Date.now < deadline
+  }
+
   private func addFavorites(_ count: Int) {
     for index in 0..<count { w.host.addPin(url: "https://\(index).example/", title: "\(index)", inSpace: nil) }
     settle()
@@ -551,9 +561,9 @@ struct FavoritesViewTests {
     view.reducesMotion = { false }
     let pinID = w.host.addPin(url: "https://music.youtube.com/", title: "Music", inSpace: nil)
     let other = w.browser.addTab(title: "Other", url: "https://other.example/")
-    settle()
+    settle { view.tiles.count == 1 }
     w.controller.openPin(pinID)
-    settle()
+    settle { view.tiles.first?.isAccessibilitySelected() == true }
     let tab = try #require(w.host.boundTab(of: pinID))
     let tile = try #require(view.tiles.first)
     #expect(tile.notes.isHidden)
@@ -562,7 +572,7 @@ struct FavoritesViewTests {
     #expect(tile.isAccessibilitySelected() && !tile.notes.isHidden && tile.notes.isPlaying)
     // No longer selected, it still shows them.
     w.browser.setActive(other.tabID)
-    settle()
+    settle { view.tiles.first?.isAccessibilitySelected() == false }
     #expect(tile.isAccessibilitySelected() == false && !tile.notes.isHidden)
     w.browser.change(try #require(w.host.boundTab(of: pinID)).with(mediaPlayback: .paused))
     view.superview?.layoutSubtreeIfNeeded()

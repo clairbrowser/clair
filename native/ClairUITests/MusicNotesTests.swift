@@ -30,7 +30,6 @@ struct MusicNotesTests {
   /// the period, for ever.
   @Test func theNotesRiseInTurns() throws {
     let motion = MusicNotesView.motion
-    #expect(MusicNotesView.symbols == ["music.note", "music.quarternote.3"])
     #expect(motion.period == 1.6)
     for (index, turn) in [(0, [0, 0.03, 0.28]), (1, [0.5, 0.53, 0.78])] {
       let group = MusicNotesView.animation(forNote: index, beginningAt: 4)

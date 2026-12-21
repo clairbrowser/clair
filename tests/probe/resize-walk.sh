@@ -358,6 +358,7 @@ walk() {
   before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
   while read -r width height; do
     resize "$pid" "$width" "$height"
+    check_media
     sleep 0.8
     check_tree "$width × $height"
   done < <(sizes)
