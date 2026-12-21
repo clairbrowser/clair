@@ -1618,6 +1618,23 @@ final class FakeHost: NSObject, ClairHost {
     spacesChanged()
   }
 
+  // MARK: Media playback (add-sidebar-media-player design D1)
+
+  /// Plays and pauses as the engine does: only a tab with controllable media
+  /// changes, and its new state is posted.
+  func playMedia(tab tabID: TabID) {
+    commands.append("playMedia \(tabID)")
+    if let tab = tab(tabID), tab.mediaPlayback == .paused { replace(tab.with(mediaPlayback: .playing)) }
+  }
+
+  func pauseMedia(tab tabID: TabID) {
+    commands.append("pauseMedia \(tabID)")
+    if let tab = tab(tabID), tab.mediaPlayback == .playing { replace(tab.with(mediaPlayback: .paused)) }
+  }
+
+  func previousMediaTrack(tab tabID: TabID) { commands.append("previousMediaTrack \(tabID)") }
+  func nextMediaTrack(tab tabID: TabID) { commands.append("nextMediaTrack \(tabID)") }
+
   func move(tab tabID: TabID, toSpace spaceID: SpaceID) {
     commands.append("moveToSpace \(tabID) \(spaceID)")
     if let tab = tab(tabID), let pinID = tab.pinID, bound[pinID]?.tabID == tabID {

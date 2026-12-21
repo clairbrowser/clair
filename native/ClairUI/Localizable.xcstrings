@@ -5305,6 +5305,9 @@
         }
       }
     },
+    "Back to Tab" : {
+      "comment" : "Tooltip of the site's icon on a media player card at the bottom of the sidebar, shown for a tab that plays music or a video in the background. Clicking it goes back to that tab."
+    },
     "Bookmark" : {
       "comment" : "VoiceOver, after a command bar suggestion's title and domain: the suggestion is a bookmark.",
       "localizations" : {
@@ -8852,6 +8855,9 @@
           }
         }
       }
+    },
+    "Close Mini Player" : {
+      "comment" : "Tooltip of the close button on a media player card at the bottom of the sidebar. It takes the card away without pausing what plays."
     },
     "Close tab" : {
       "comment" : "Tooltip of a tab's × button, in the sidebar or a split view. Closes that tab.\nTooltip of the × on a tab's row in the sidebar.",
@@ -18753,7 +18759,7 @@
       }
     },
     "Mute this tab" : {
-      "comment" : "Tooltip of the speaker on the row of a tab playing sound, in the sidebar.",
+      "comment" : "Tooltip of the speaker on the row of a tab playing sound, in the sidebar, and on the tab's media player card at the bottom of the sidebar.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30311,7 +30317,7 @@
       }
     },
     "Unmute this tab" : {
-      "comment" : "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar.",
+      "comment" : "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar, and on the tab's media player card at the bottom of the sidebar.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32394,6 +32400,18 @@
           }
         }
       }
+    },
+    "Next Track" : {
+      "comment" : "Tooltip of the next-track button on a media player card at the bottom of the sidebar."
+    },
+    "Pause" : {
+      "comment" : "Tooltip of the pause button on a media player card at the bottom of the sidebar, while the tab's music or video plays. A verb."
+    },
+    "Play" : {
+      "comment" : "Tooltip of the play button on a media player card at the bottom of the sidebar, while the tab's music or video is paused. A verb."
+    },
+    "Previous Track" : {
+      "comment" : "Tooltip of the previous-track button on a media player card at the bottom of the sidebar."
     },
     "“%@” contains malware, so Clair turned it off for your safety." : {
       "comment" : "Alert shown when one extension was turned off as malware. The placeholder is the extension's name.",

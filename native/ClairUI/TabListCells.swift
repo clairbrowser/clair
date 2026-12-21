@@ -696,18 +696,28 @@ final class SpeakerButtonView: FadingIconButton {
     setAccessibilityIdentifier("clair.tabSpeaker")
   }
 
+  /// The speaker's tooltip, on a row and on a media player's card.
+  static func help(muted: Bool) -> String {
+    muted
+      ? String(
+        localized: "Unmute this tab", bundle: #bundle,
+        comment: """
+          Tooltip of the crossed-out speaker on a muted tab's row in the sidebar, and on the tab's media player \
+          card at the bottom of the sidebar.
+          """)
+      : String(
+        localized: "Mute this tab", bundle: #bundle,
+        comment: """
+          Tooltip of the speaker on the row of a tab playing sound, in the sidebar, and on the tab's media player \
+          card at the bottom of the sidebar.
+          """)
+  }
+
   func setMuted(_ muted: Bool, animated: Bool) {
     guard muted != isMuted else { return }
     let isFirst = isMuted == nil
     isMuted = muted
-    help =
-      muted
-      ? String(
-        localized: "Unmute this tab", bundle: #bundle,
-        comment: "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar.")
-      : String(
-        localized: "Mute this tab", bundle: #bundle,
-        comment: "Tooltip of the speaker on the row of a tab playing sound, in the sidebar.")
+    help = Self.help(muted: muted)
     let symbol = NSImage(systemSymbolName: muted ? "speaker.slash" : "speaker.wave.3", accessibilityDescription: nil)?
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13.5, weight: .medium))
     guard let symbol else { return }

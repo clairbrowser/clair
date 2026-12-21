@@ -343,6 +343,60 @@ enum Metrics {
     static let glyphWeight = NSFont.Weight.medium
   }
 
+  /// The sidebar's media player (add-sidebar-media-player D5), as measured
+  /// in Arc (the change's `arc-reference/README.md`).
+  enum MediaPlayer {
+    /// A card's room from the sidebar's sides, as the update banner's.
+    static let inset: CGFloat = 8
+    /// The row of controls, which is the card at rest, and the title row
+    /// that shows above it under the pointer.
+    static let rowHeight: CGFloat = 33
+    static let titleRowHeight: CGFloat = 33
+    static let cornerRadius: CGFloat = 7
+    /// The first and last controls' centres, from the card's sides; the
+    /// others are spread evenly between them.
+    static let controlInset: CGFloat = 22
+    /// The most that previous and next stand from play or pause, which a card
+    /// wider than 276 pt, in a sidebar wider than 292 pt, reaches.
+    static let widestGap: CGFloat = 58
+    /// A control's size, which its hover fill takes: five fit the card of a
+    /// 164 pt sidebar exactly.
+    static let buttonSize: CGFloat = 26
+    static let buttonCornerRadius: CGFloat = 6
+    static let glyphSize: CGFloat = 15
+    static let glyphWeight = NSFont.Weight.semibold
+    static let closeGlyphSize: CGFloat = 12
+    static let faviconSize: CGFloat = 16
+    static let titleFontSize: CGFloat = 13
+    /// Between the title and the close button.
+    static let titleGap: CGFloat = 4
+    /// Between the tab list's end, where its line shows, and the topmost
+    /// card.
+    static let topRoom: CGFloat = 8
+    /// How much of the card behind shows above the front card at rest, and
+    /// how much narrower it is on each side.
+    static let behindEdge: CGFloat = 5
+    static let behindInset: CGFloat = 4
+    /// Between the cards of a fanned stack.
+    static let fanGap: CGFloat = 5
+    /// How much of the card behind shows through it.
+    static let behindOpacity: CGFloat = 0.72
+    /// How fast one card's title row opens and closes, and a stack of
+    /// several fans out and back, on `hoverCurve`. A card comes and goes at
+    /// once.
+    static let hoverDuration: TimeInterval = 0.225
+    static let fanDuration: TimeInterval = 0.25
+    /// The curve of both, which fits Arc's (a spring with a response of
+    /// 0.25 s and a damping fraction of 0.9, which never visibly overshoots)
+    /// within about a quarter of a point: fast at first, with a long tail.
+    static let hoverCurve: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 1)
+
+    /// A card's height: its controls, with its title row while expanded.
+    static func cardHeight(expanded: Bool) -> CGFloat {
+      expanded ? rowHeight + titleRowHeight : rowHeight
+    }
+  }
+
   /// Icon buttons.
   enum IconButton {
     /// The top row's buttons and the downloads button.

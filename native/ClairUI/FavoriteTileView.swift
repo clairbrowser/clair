@@ -39,6 +39,10 @@ final class FavoriteTileView: ElementView {
     /// Whether its page uses the camera or the microphone, which shows the
     /// recording dot; a favorited split's tile shows none, as in Arc.
     var isRecording = false
+    /// Whether its page plays on a music site, which shows the notes above
+    /// its icon (add-sidebar-media-player D7); a favorited split's tile shows
+    /// none.
+    var playsMusic = false
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
     let open: () -> Void
@@ -66,6 +70,9 @@ final class FavoriteTileView: ElementView {
   /// The recording dot's centre, this far in from the tile's trailing and
   /// bottom edges, as in Arc (add-tab-recording-indicator D5).
   static let recordingDotInset: CGFloat = 10
+  /// Where the notes start, from the tile's centre: at the icon's top, and
+  /// they drift towards the tile's leading corner, as in Arc.
+  static let notesOffset = CGPoint(x: -Metrics.FavoriteTile.iconSize / 2, y: -Metrics.FavoriteTile.iconSize / 2 + 2)
 
   private(set) var content: Content?
   /// Starts a drag of the tile from a press that moved.
@@ -83,6 +90,9 @@ final class FavoriteTileView: ElementView {
   private let badge = PeekBadgeView()
   /// Over the tile's content, clear of its icon, while its page records.
   let recordingDot = RecordingDotView()
+  /// Over the tile, above its icon, placed by anchors so the icon keeps its
+  /// place, while its page plays on a music site.
+  let notes = MusicNotesView(driftsToLeading: true)
   private lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateFill(animated: true) }
   /// Where the press that may click or drag began, in the window.
   private var pressStart: NSPoint? {
@@ -108,6 +118,8 @@ final class FavoriteTileView: ElementView {
     addSubview(constrained: badge)
     recordingDot.isHidden = true
     addSubview(constrained: recordingDot)
+    notes.isHidden = true
+    addSubview(constrained: notes)
     // A row's badge, drawn smaller about its middle, its middle 6 pt in from
     // the tile's top-trailing corner.
     let size = Metrics.PeekBadge.size
@@ -119,6 +131,8 @@ final class FavoriteTileView: ElementView {
       badge.widthAnchor.constraint(equalToConstant: size), badge.heightAnchor.constraint(equalToConstant: size),
       recordingDot.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -Self.recordingDotInset),
       recordingDot.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Self.recordingDotInset),
+      notes.centerXAnchor.constraint(equalTo: centerXAnchor, constant: Self.notesOffset.x),
+      notes.bottomAnchor.constraint(equalTo: centerYAnchor, constant: Self.notesOffset.y),
       // A favorite tile's height, whatever room its grid has; its width is
       // its column's.
       heightAnchor.constraint(equalToConstant: FavoritesLayout.tileHeight),
@@ -140,6 +154,9 @@ final class FavoriteTileView: ElementView {
     if let peek = content.peek { badge.show(peek) }
     let showsDot = content.isRecording && !content.isSplit
     if recordingDot.isHidden == showsDot { recordingDot.isHidden = !showsDot }
+    let showsNotes = content.playsMusic && !content.isSplit
+    if notes.isHidden == showsNotes { notes.isHidden = !showsNotes }
+    notes.isPlaying = showsNotes
     updateFill(animated: false)
   }
 

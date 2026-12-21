@@ -232,6 +232,18 @@ These come from the add-peek change (its design.md has the numbers):
   measured in Arc", so there's no need to measure Arc again. Sometimes macOS
   refuses the screen capture as the tool starts, and it stops with "declined
   TCCs": run it again.
+- **Media.** `media.html` plays media the browser can control, for the
+  sidebar's media player: a ten-second tone that loops, or with `?kind=video`
+  `media.webm`, a test card with a tone. It plays at once in the test copy
+  (`sidebar-state.sh` passes `--autoplay-policy=no-user-gesture-required`) and
+  on a click elsewhere, and a click while it plays pauses it. With
+  `?tracks=prev,next` it registers those media session handlers, either or
+  both; with `?short` it plays a one-second tone once, which is too short for
+  a browser to offer controls for; `?name=<text>` names it. Its title says
+  what happens (`Probe media <name> playing prev=0 next=1`, the counts being
+  the calls to each handler), so a probe reads from the window whether a
+  control reached the page. A tab that never showed plays nothing: show it
+  once.
 - **Esc cases.** `esc-links.html` opens `esc.html?<case>` (a field, a
   dialog, a cross-origin frame…) from `127.0.0.1`, so its `localhost` frames
   are cross-origin.
@@ -243,6 +255,7 @@ tests/probe/resize-walk.sh                          # every state
 tests/probe/resize-walk.sh --states split,peek --steps 3
 tests/probe/resize-walk.sh --appearance dark --incognito
 tests/probe/resize-walk.sh --states shown,narrowest --selection
+tests/probe/resize-walk.sh --media --states shown,narrowest,widest,revealed
 tests/probe/resize-walk.sh --list
 ```
 
@@ -265,6 +278,11 @@ state whose tree doesn't show them selected. It goes only with the states
 `shown`, `hidden`, `revealed`, `widest` and `narrowest`, whose setup keeps a
 selection, and not with `--incognito`. The state `narrowest` has the
 sidebar at 164 points, its least.
+`--media` plays `pages/media.html` in a Today tab in the background, so the
+walk runs with a media player's card in the sidebar
+(add-sidebar-media-player), and fails a state whose tree has no
+`clair.mediaPlayer` while the sidebar shows. It doesn't go with `--incognito`
+or `--recording`.
 `--appearance light` or `dark` switches the Mac to that mode for the walk and
 back after it, and `--incognito` walks an incognito window, which it opens
 after each launch; it has no Spaces, so the `split` state is skipped there.
@@ -295,8 +313,7 @@ Mode, Dark Mode and with a narrow sidebar, and compares the captures with
 prints each capture whose pixels differ, and each window or capture that
 moved, as a report, and fails on neither. It exits 1 only when the
 accessibility elements differ: an identifier, a label, a title, a value or a
-role, or their order. A pull request that changes the window puts the report
-for its states in its description. The whole list takes about an hour and
+role, or their order. The whole list takes about an hour and
 three quarters, `--keep-base` about half that. `--keep-base` reuses a mode's
 base captures only when a run finished that mode in the script's current
 capture format (`capture_format`), and captures it again otherwise; bump the
@@ -331,7 +348,15 @@ format when a change to the captures would make older ones compare falsely.
   and the tab switcher's panel with the larger dot on a card
   (add-switcher-recording-dot): the selected one, the shown tab's, which
   isn't selected, and a split's, each of them on `pages/camera.html` (its two
-  captures 0.6 s apart catch the dot's pulse at two points); `foundations` has one state of each kind of
+  captures 0.6 s apart catch the dot's pulse at two points); `media` the sidebar's media player (add-sidebar-media-player): one
+  card at rest, under the pointer with its title row, with pause pressed,
+  paused, muted and with its track buttons enabled; two cards at rest and
+  fanned out; a card above the update pill and above the open update card;
+  each of those and one card alone with twelve more tabs, where the list's
+  line shows 8 points above the topmost card; and, on a music site
+  (`--music-host`), a card and a favorite's tile with the notes, whose two
+  captures 0.6 s apart catch them at two points. On `main`, which has no
+  player, they are reported as new; `foundations` has one state of each kind of
   capture below; `overlays` what shows over the page and in the tooltip: a
   toast, the link status, each notice in the page's corner (Copied Current
   URL, the zoom level, a tab moved to another Space, the hidden pointer's
@@ -410,6 +435,12 @@ format when a change to the captures would make older ones compare falsely.
   makes `http://insecure.test:8765/` the page server, a page Clair marks not
   secure (localhost counts as secure); Chromium then shows a bar about the
   switch above every page, which is why only the states that need it use it.
+  `--music-host` makes `http://music.apple.com:8765/` and
+  `http://open.spotify.com:8765/` the page server as well, with the same bar,
+  so `pages/media.html` plays on a music site and shows the notes
+  (add-sidebar-media-player). `music.youtube.com` and `soundcloud.com` can't
+  be mapped: Chromium loads them over HTTPS only, which the page server
+  doesn't speak.
   `--spaces <n>` gives the profile 1 to 20 Spaces in place of two; from the
   third on they have no icon, so their switcher items are dots, and twenty
   are more than the switcher has room for, so it scrolls.

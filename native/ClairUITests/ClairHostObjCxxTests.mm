@@ -53,6 +53,14 @@
 }
 - (void)moveTab:(ClairTabID)tabID toSpace:(ClairSpaceID)spaceID {
 }
+- (void)playMediaInTab:(ClairTabID)tabID {
+}
+- (void)pauseMediaInTab:(ClairTabID)tabID {
+}
+- (void)previousMediaTrackInTab:(ClairTabID)tabID {
+}
+- (void)nextMediaTrackInTab:(ClairTabID)tabID {
+}
 - (NSArray<id<ClairProfile>>*)profiles {
   return @[];
 }

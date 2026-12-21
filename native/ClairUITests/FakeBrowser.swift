@@ -24,6 +24,8 @@ final class FakeTab: NSObject, ClairTab {
   let canGoForward: Bool
   let isAudible: Bool
   let isMuted: Bool
+  let mediaPlayback: MediaPlayback
+  let mediaActions: MediaActions
   let isCrashed: Bool
   let indicators: TabIndicators
   let infobars: [any ClairInfobar]
@@ -44,9 +46,13 @@ final class FakeTab: NSObject, ClairTab {
     indicators: TabIndicators = [], infobars: [any ClairInfobar] = [], isNotSecure: Bool = false,
     peekParentID: TabID = ClairTabIDNone, peekID: TabID = ClairTabIDNone, spaceID: SpaceID = FakeHost.homeID,
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
-    isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil
+    isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil,
+    mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = []
   ) {
     tabID = id
+    self.mediaPlayback = mediaPlayback
+    // The engine reports no actions for a page without controllable media.
+    self.mediaActions = mediaPlayback == .none ? [] : mediaActions
     self.splitName = splitPartnerID != ClairTabIDNone ? splitName : nil
     self.favicon = favicon
     self.splitPartnerID = splitPartnerID
@@ -83,7 +89,7 @@ final class FakeTab: NSObject, ClairTab {
     peekParentID: TabID? = nil, peekID: TabID? = nil, spaceID: SpaceID? = nil, browserID: BrowserID? = nil,
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
     splitRatio: Double? = nil, splitName: String?? = nil, infobars: [any ClairInfobar]? = nil,
-    favicon: NSImage?? = nil
+    favicon: NSImage?? = nil, mediaPlayback: MediaPlayback? = nil, mediaActions: MediaActions? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -97,7 +103,8 @@ final class FakeTab: NSObject, ClairTab {
       spaceID: spaceID ?? self.spaceID, browserID: browserID ?? self.browserID, pinID: pinID ?? self.pinID,
       name: name ?? self.name, splitPartnerID: splitPartnerID ?? self.splitPartnerID,
       isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
-      splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon)
+      splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon,
+      mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions)
   }
 
   /// A copy outside any split.

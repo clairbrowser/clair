@@ -215,6 +215,20 @@ NS_SWIFT_NAME(ClairHost)
 // it had closed there.
 - (void)moveTab:(ClairTabID)tabID toSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(move(tab:toSpace:));
 
+// --- Media playback (add-sidebar-media-player design D1) ---
+// Each acts on the media session of the tab's page, as Chromium's own media
+// controls do, in whichever window holds the tab, and does nothing for a tab
+// whose -[ClairTab mediaPlayback] is none. The tab's new state arrives through
+// -[ClairSpacesObserver tabDidChange:].
+// Resumes the page's paused media.
+- (void)playMediaInTab:(ClairTabID)tabID NS_SWIFT_NAME(playMedia(tab:));
+// Pauses the page's media.
+- (void)pauseMediaInTab:(ClairTabID)tabID NS_SWIFT_NAME(pauseMedia(tab:));
+// Ask the page for its previous or next track. They do nothing unless
+// -[ClairTab mediaActions] holds the action.
+- (void)previousMediaTrackInTab:(ClairTabID)tabID NS_SWIFT_NAME(previousMediaTrack(tab:));
+- (void)nextMediaTrackInTab:(ClairTabID)tabID NS_SWIFT_NAME(nextMediaTrack(tab:));
+
 // --- Pinned tabs, folders and favorites (add-pinned-tabs-and-favorites
 // design D1 to D6, D10; add-tab-folders design D1 to D3, D7, D8, D11;
 // add-split-view design D10; nest-tab-folders design D2, D3, D10) ---
@@ -528,6 +542,25 @@ typedef NS_OPTIONS(NSUInteger, ClairTabIndicators) {
   ClairTabIndicatorsBlockedPermission = 1 << 4,
 } NS_SWIFT_NAME(TabIndicators);
 
+// Whether a tab's page has media the browser can control: what Chromium's own
+// media controls would list (add-sidebar-media-player design D1, D2). A sound
+// of a few seconds at most, such as a notification's, and a page that only
+// captures the microphone or camera have none.
+typedef NS_ENUM(NSInteger, ClairMediaPlayback) {
+  ClairMediaPlaybackNone = 0,
+  ClairMediaPlaybackPlaying = 1,
+  // Paused by the user, the page or the system, and able to resume.
+  ClairMediaPlaybackPaused = 2,
+} NS_SWIFT_NAME(MediaPlayback);
+
+// The track actions a tab's page offers, through the Media Session API's
+// handlers.
+typedef NS_OPTIONS(NSUInteger, ClairMediaActions) {
+  ClairMediaActionsNone = 0,
+  ClairMediaActionsPreviousTrack = 1 << 0,
+  ClairMediaActionsNextTrack = 1 << 1,
+} NS_SWIFT_NAME(MediaActions);
+
 // The side of a split a tab goes to.
 typedef NS_ENUM(NSInteger, ClairSplitSide) {
   ClairSplitSideLeading = 0,
@@ -724,6 +757,11 @@ NS_SWIFT_NAME(ClairTab)
 @property(nonatomic, readonly) BOOL isAudible;
 // Whether the user muted the tab.
 @property(nonatomic, readonly) BOOL isMuted;
+// Whether the page plays or has paused media the browser can control, audio
+// or video alike (add-sidebar-media-player design D1).
+@property(nonatomic, readonly) ClairMediaPlayback mediaPlayback;
+// The track actions the page offers. None while `mediaPlayback` is none.
+@property(nonatomic, readonly) ClairMediaActions mediaActions;
 // Whether the page's renderer crashed or was killed; the card shows the
 // crashed-page view instead of the page.
 @property(nonatomic, readonly) BOOL isCrashed;

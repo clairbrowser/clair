@@ -62,11 +62,14 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/apple/url_conversions.h"
+#include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -201,6 +204,46 @@ bool IsAudible(content::WebContents* contents) {
          (audible && audible->WasRecentlyAudible());
 }
 
+// add-sidebar-media-player D2: whether the page's media session is one
+// Chromium's own media controls would list, and whether it plays. A sound too
+// short to control and a page without media have a session that isn't
+// controllable or is inactive.
+ClairMediaPlayback MediaPlaybackOf(content::WebContents* contents) {
+  content::MediaSession* session = content::MediaSession::GetIfExists(contents);
+  if (!session) {
+    return ClairMediaPlaybackNone;
+  }
+  using Info = media_session::mojom::MediaSessionInfo;
+  const media_session::mojom::MediaSessionInfoPtr info =
+      session->GetMediaSessionInfoSync();
+  if (!info || !info->is_controllable ||
+      info->state == Info::SessionState::kInactive) {
+    return ClairMediaPlaybackNone;
+  }
+  return info->playback_state ==
+                 media_session::mojom::MediaPlaybackState::kPlaying
+             ? ClairMediaPlaybackPlaying
+             : ClairMediaPlaybackPaused;
+}
+
+// The track actions the page registered handlers for.
+ClairMediaActions MediaActionsOf(content::WebContents* contents) {
+  ClairMediaActions actions = ClairMediaActionsNone;
+  content::MediaSession* session = content::MediaSession::GetIfExists(contents);
+  if (!session || MediaPlaybackOf(contents) == ClairMediaPlaybackNone) {
+    return actions;
+  }
+  using Action = media_session::mojom::MediaSessionAction;
+  for (Action action : session->GetMediaSessionActionsSync()) {
+    if (action == Action::kPreviousTrack) {
+      actions |= ClairMediaActionsPreviousTrack;
+    } else if (action == Action::kNextTrack) {
+      actions |= ClairMediaActionsNextTrack;
+    }
+  }
+  return actions;
+}
+
 // nest-tab-folders D10: whether `contents` plays sound or uses the camera or
 // the microphone, so a closed folder keeps its row in view.
 bool PlaysOrRecords(content::WebContents* contents) {
@@ -311,6 +354,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize canGoForward = _canGoForward;
 @synthesize isAudible = _isAudible;
 @synthesize isMuted = _isMuted;
+@synthesize mediaPlayback = _mediaPlayback;
+@synthesize mediaActions = _mediaActions;
 @synthesize isCrashed = _isCrashed;
 @synthesize indicators = _indicators;
 @synthesize infobars = _infobars;
@@ -379,6 +424,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _canGoForward = contents->GetController().CanGoForward();
     _isAudible = IsAudible(contents);
     _isMuted = contents->IsAudioMuted();
+    _mediaPlayback = MediaPlaybackOf(contents);
+    _mediaActions = MediaActionsOf(contents);
     _isCrashed = contents->IsCrashed();
     _indicators = IndicatorsOf(contents);
     NSMutableArray<id<ClairInfobar>>* infobars = [NSMutableArray array];
@@ -567,11 +614,14 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 // --- Observation ---------------------------------------------------------------
 
 // Tells the lists when a tab's load progress or security state changes, so it
-// rides the tab's coalesced push (replace-browser-window D4), and when a bound
-// tab's title, icon or URL changes (add-pinned-tabs-and-favorites D2).
+// rides the tab's coalesced push (replace-browser-window D4), when a bound
+// tab's title, icon or URL changes (add-pinned-tabs-and-favorites D2), and
+// when its media session's state or actions change
+// (add-sidebar-media-player D2).
 class ClairSpaceTabs::ProgressObserver
     : public content::WebContentsObserver,
-      public favicon::FaviconDriverObserver {
+      public favicon::FaviconDriverObserver,
+      public media_session::mojom::MediaSessionObserver {
  public:
   ProgressObserver(ClairSpaceTabs* owner, content::WebContents* contents)
       : content::WebContentsObserver(contents), owner_(owner) {
@@ -579,7 +629,30 @@ class ClairSpaceTabs::ProgressObserver
             favicon::ContentFaviconDriver::FromWebContents(contents)) {
       favicon_observation_.Observe(favicons);
     }
+    // Every tab has a session, which stays inactive until its page plays.
+    content::MediaSession::Get(contents)->AddObserver(
+        media_session_receiver_.BindNewPipeAndPassRemote());
   }
+
+  // media_session::mojom::MediaSessionObserver: the snapshot reads the
+  // session itself, so these only say that it changed.
+  void MediaSessionInfoChanged(
+      media_session::mojom::MediaSessionInfoPtr info) override {
+    owner_->TabChanged(web_contents());
+  }
+  void MediaSessionActionsChanged(
+      const std::vector<media_session::mojom::MediaSessionAction>& actions)
+      override {
+    owner_->TabChanged(web_contents());
+  }
+  void MediaSessionMetadataChanged(
+      const std::optional<media_session::MediaMetadata>& metadata) override {}
+  void MediaSessionImagesChanged(
+      const base::flat_map<media_session::mojom::MediaSessionImageType,
+                           std::vector<media_session::MediaImage>>& images)
+      override {}
+  void MediaSessionPositionChanged(
+      const std::optional<media_session::MediaPosition>& position) override {}
 
   // content::WebContentsObserver:
   void LoadProgressChanged(double progress) override {
@@ -593,7 +666,10 @@ class ClairSpaceTabs::ProgressObserver
       owner_->BoundTabUpdated(web_contents());
     }
   }
-  void WebContentsDestroyed() override { favicon_observation_.Reset(); }
+  void WebContentsDestroyed() override {
+    favicon_observation_.Reset();
+    media_session_receiver_.reset();
+  }
   // auto-close-unpinned-tabs D3: a page stops being shown or playing sound.
   void OnVisibilityChanged(content::Visibility visibility) override {
     if (visibility == content::Visibility::HIDDEN) {
@@ -633,6 +709,8 @@ class ClairSpaceTabs::ProgressObserver
   base::ScopedObservation<favicon::FaviconDriver,
                           favicon::FaviconDriverObserver>
       favicon_observation_{this};
+  mojo::Receiver<media_session::mojom::MediaSessionObserver>
+      media_session_receiver_{this};
 };
 
 // --- ClairSpaceTabs ------------------------------------------------------------

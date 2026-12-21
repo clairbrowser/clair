@@ -101,6 +101,11 @@ class IconButton: NSButton {
   }
   /// Whether VoiceOver reads it as a pull-down.
   private var isPullDown: Bool { makeMenu != nil || isMenuButton }
+  /// How much of the button shows while it's disabled, with its fainter
+  /// glyph.
+  var opacityWhenDisabled = IconButton.disabledOpacity {
+    didSet { if opacityWhenDisabled != oldValue { updateLook() } }
+  }
   /// Whether clicks pass through the button to what's behind it, while it
   /// looks as it does.
   var ignoresClicks = false
@@ -242,7 +247,7 @@ class IconButton: NSButton {
   }
 
   private func updateLook() {
-    alphaValue = (isEnabled ? 1 : Self.disabledOpacity) * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
+    alphaValue = (isEnabled ? 1 : opacityWhenDisabled) * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
     contentTintColor = glyphColor
     if case .view(let view as TintedGlyph) = glyph { view.tint = glyphColor }
     updateFill(animated: false)

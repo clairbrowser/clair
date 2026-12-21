@@ -5,7 +5,7 @@
 #
 #   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>]
 #                  [--appearance light|dark] [--incognito] [--recording] [--selection]
-#                  [--list]
+#                  [--media] [--list]
 #
 # It launches the checkout's Clair, or the one --app names, in
 # sidebar-state.sh's state with its layout check on, and in each state
@@ -39,6 +39,12 @@
 # whose tree lacks clair.recordingDot while the sidebar shows fails. It
 # doesn't go with --incognito.
 #
+# --media turns the Today tab "Renamed tab" into pages/media.html, which
+# plays in the background, so the sidebar shows a media player's card
+# (add-sidebar-media-player); a state whose tree lacks clair.mediaPlayer
+# while the sidebar shows fails. It doesn't go with --incognito or
+# --recording, which uses the same tab.
+#
 # --selection Cmd+clicks the first two Today tabs after each launch, so they
 # are selected with the active one (add-sidebar-multi-select); a state whose
 # tree has fewer than three selected tab rows while the sidebar shows fails.
@@ -59,7 +65,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest narrowest"
 arguments=("$@")
-app="" states="$all_states" steps=6 appearance="" incognito="" recording="" selection=""
+app="" states="$all_states" steps=6 appearance="" incognito="" recording="" selection="" media=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; shift 2 || die "--app needs a path" ;;
@@ -75,12 +81,14 @@ while (($# > 0)); do
     --incognito) incognito=1; shift ;;
     --recording) recording=1; shift ;;
     --selection) selection=1; shift ;;
+    --media) media=1; shift ;;
     --list) tr ' ' '\n' <<<"$all_states"; exit 0 ;;
     *) sed -n '/^#   resize-walk.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
 [[ "$steps" =~ ^[1-9][0-9]?$ ]] || die "--steps needs a number from 1 to 99"
 [[ -z "$recording" || -z "$incognito" ]] || die "--recording doesn't go with --incognito"
+[[ -z "$media" || -z "$incognito$recording" ]] || die "--media doesn't go with --incognito or --recording"
 for state in $states; do
   [[ " $all_states " == *" $state "* ]] || die "no state named $state; see --list"
 done
@@ -153,6 +161,14 @@ launch() {
     # camera in the background, and the last Today tab shows again.
     click "Renamed tab"
     probe "sleep 1" "key l cmd" "sleep 1" "type localhost:8765/camera.html" "key return" "sleep 3" >/dev/null
+    click clair.tabRow left 4
+    probe "sleep 1" >/dev/null
+  fi
+  if [[ -n "$media" ]]; then
+    # "Renamed tab", the first Today tab, which no state uses, plays in the
+    # background, and the last Today tab shows again.
+    click "Renamed tab"
+    probe "sleep 1" "key l cmd" "sleep 1" "type localhost:8765/media.html" "key return" "sleep 3" >/dev/null
     click clair.tabRow left 4
     probe "sleep 1" >/dev/null
   fi
@@ -313,6 +329,14 @@ check_recording() {
     fault "the tree has no clair.recordingDot, though a tab keeps the camera"
 }
 
+# With --media, a fault unless the tree has a media player's card, while the
+# sidebar shows.
+check_media() {
+  [[ -n "$media" && "$state" != hidden ]] || return 0
+  grep -q "identifier: 'clair.mediaPlayer'" <<<"$(probe tree)" ||
+    fault "the tree has no clair.mediaPlayer, though a tab plays in the background"
+}
+
 # With --selection, a fault unless three tab rows are selected, while the
 # sidebar shows.
 check_selection() {
@@ -329,10 +353,12 @@ walk() {
   pid="$(clair_pid)"
   [[ -n "$pid" ]] || die "$state: the test copy doesn't run"
   check_recording
+  check_media
   check_selection
   before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
   while read -r width height; do
     resize "$pid" "$width" "$height"
+    check_media
     sleep 0.8
     check_tree "$width × $height"
   done < <(sizes)
