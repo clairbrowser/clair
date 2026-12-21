@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair runtime media page</title>
+<p>Media the browser can control, for the sidebar's media player.</p>
+<script>
+  // A ten-second tone that loops, or with ?short a one-second tone played
+  // once, which is too short for the browser to offer controls for. Too
+  // quiet to hear. Started over DevTools with media.play().
+  const seconds = new URLSearchParams(location.search).has("short") ? 1 : 10;
+  const rate = 8000, samples = rate * seconds;
+  const view = new DataView(new ArrayBuffer(44 + samples * 2));
+  const text = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, "data"); view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++)
+    view.setInt16(44 + i * 2, 330 * Math.sin(2 * Math.PI * 440 * i / rate), true);
+  const media = new Audio(URL.createObjectURL(new Blob([view], { type: "audio/wav" })));
+  media.loop = seconds > 1;
+  window.media = media;
+</script>

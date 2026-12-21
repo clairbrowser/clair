@@ -37,8 +37,8 @@
 
 ## 6. Docs and release notes
 
-- [ ] 6.1 Describe the player's slot, the stack and the notes in `docs/native-window.md` where it describes the sidebar's bottom views, and the media calls where it describes the contract; verify the docs name the same views and identifiers as the code
-- [ ] 6.2 Add the Changie fragment (`changie new`); verify the merge gate's Changie check passes
+- [x] 6.1 Describe the player's slot, the stack and the notes in `docs/native-window.md` where it describes the sidebar's bottom views, and the media calls where it describes the contract; verify the docs name the same views and identifiers as the code
+- [x] 6.2 Add the Changie fragment (`changie new`); verify the merge gate's Changie check passes
 
 ## 7. Checks against the window and Arc
 
