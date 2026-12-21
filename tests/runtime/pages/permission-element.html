@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair permission element page</title>
+<!-- A site's own permission button, which Chromium draws, as Google Meet has
+     for the camera: a press on it opens a prompt over the page. -->
+<style>body { padding: 60px; } geolocation { font-size: 20px; }</style>
+<geolocation id="place"></geolocation>
+<script>
+  // The button's middle, in points from the page's bottom-left corner.
+  function middle() {
+    const box = document.getElementById("place").getBoundingClientRect();
+    return [box.x + box.width / 2, innerHeight - box.y - box.height / 2];
+  }
+</script>

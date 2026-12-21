@@ -175,7 +175,7 @@ NSString* NSStringOrNil(const std::u16string& text) {
   return text.empty() ? nil : base::SysUTF16ToNSString(text);
 }
 
-// The camera, microphone and screen capture indicators of `contents`.
+// The camera, microphone, screen capture and shared indicators of `contents`.
 ClairTabIndicators CaptureIndicatorsOf(content::WebContents* contents) {
   ClairTabIndicators indicators = ClairTabIndicatorsNone;
   scoped_refptr<MediaStreamCaptureIndicator> capture =
@@ -188,7 +188,10 @@ ClairTabIndicators CaptureIndicatorsOf(content::WebContents* contents) {
     if (capture->IsCapturingAudio(contents)) {
       indicators |= ClairTabIndicatorsMicrophone;
     }
-    if (capture->IsBeingMirrored(contents) || capture->IsCapturingTab(contents) ||
+    if (capture->IsBeingMirrored(contents)) {
+      indicators |= ClairTabIndicatorsShared;
+    }
+    if (capture->IsCapturingTab(contents) ||
         capture->IsCapturingWindow(contents) ||
         capture->IsCapturingDisplay(contents)) {
       indicators |= ClairTabIndicatorsScreenCapture;
@@ -244,12 +247,13 @@ ClairMediaActions MediaActionsOf(content::WebContents* contents) {
   return actions;
 }
 
-// nest-tab-folders D10: whether `contents` plays sound or uses the camera or
-// the microphone, so a closed folder keeps its row in view.
+// nest-tab-folders D10: whether `contents` plays sound, uses the camera or
+// the microphone, or is shared, so a closed folder keeps its row in view.
 bool PlaysOrRecords(content::WebContents* contents) {
   return IsAudible(contents) ||
          (CaptureIndicatorsOf(contents) &
-          (ClairTabIndicatorsCamera | ClairTabIndicatorsMicrophone)) != 0;
+          (ClairTabIndicatorsCamera | ClairTabIndicatorsMicrophone |
+           ClairTabIndicatorsShared)) != 0;
 }
 
 // nest-tab-folders D10: whether a window shows `tab`: as its active row, or as
@@ -2619,6 +2623,13 @@ void ClairSpaceTabs::InfobarChanged(infobars::InfoBar* infobar) {
 }
 
 void ClairSpaceTabs::OnInfoBarAdded(infobars::InfoBar* infobar) {
+  if (infobar->delegate()->GetIdentifier() ==
+      infobars::InfoBarDelegate::TAB_SHARING_INFOBAR_DELEGATE) {
+    // show-shared-tab-as-arc D1: Chromium puts one on every tab while a tab is
+    // shared, and stops sharing when the shared tab's goes. It stays, unseen:
+    // the shared tab shows a recording dot and a border instead.
+    return;
+  }
   if (!infobar->delegate()->AsConfirmInfoBarDelegate()) {
     // replace-browser-window D8: only confirm infobars have a native bar.
     // Others are logged and dismissed once the manager has finished adding

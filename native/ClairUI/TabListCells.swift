@@ -141,9 +141,11 @@ class TabListTitleCell: TabListCell {
   /// view and all after it 14 points further in, at once, without sliding,
   /// as in Arc (add-tab-recording-indicator D4); or hides it. Called from the
   /// row's layout, which reads whether its tab records.
-  final func showRecording(_ shows: Bool) {
+  final func showRecording(_ indicators: TabIndicators) {
+    let shows = indicators.isRecording
     guard shows || recordingDot != nil else { return }
     let dot = recordingDot ?? makeRecordingDot()
+    dot.isShared = indicators.contains(.shared)
     if dot.isHidden == shows { dot.isHidden = !shows }
     let start = Metrics.Row.iconStart(isRecording: shows)
     if leadingStart.constant != start { leadingStart.constant = start }
@@ -608,7 +610,7 @@ final class TabCell: TabListTitleCell {
       } else {
         .globe(size: PageIconView.symbolSize)
       }
-    showRecording(tab.indicators.isRecording)
+    showRecording(tab.indicators)
     let title = Content.shownTitle(of: tab)
     showTitle(title)
     // The name, or the full title and the hint (design D18, tab-names spec),
@@ -943,9 +945,9 @@ final class PinCell: TabListTitleCell {
     let pin = content.pin, tab = content.currentTab
     let title = PinsLogic.title(of: pin, tab: tab)
     icon.icon = .pin(PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
-    let isRecording = tab?.indicators.isRecording == true
-    showRecording(isRecording)
-    let back = Metrics.PinnedRow.backButton(isRecording: isRecording)
+    let indicators = tab?.indicators ?? []
+    showRecording(indicators)
+    let back = Metrics.PinnedRow.backButton(isRecording: indicators.isRecording)
     if backLeading.constant != -back.leading { backLeading.constant = -back.leading }
     for constraint in backSize where constraint.constant != back.size { constraint.constant = back.size }
     shapeBackFill()

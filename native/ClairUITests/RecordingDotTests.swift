@@ -13,14 +13,14 @@ import Testing
 /// cards (add-switcher-recording-dot D1, D2).
 @MainActor
 struct RecordingDotTests {
-  /// The camera or the microphone shows it, alone or with any other bit;
-  /// screen capture, location and a blocked permission don't.
+  /// The camera, the microphone or being shared shows it, alone or with any
+  /// other bit; screen capture, location and a blocked permission don't.
   @Test func theCameraOrTheMicrophoneRecords() {
-    let bits: [TabIndicators] = [.camera, .microphone, .location, .screenCapture, .blockedPermission]
+    let bits: [TabIndicators] = [.camera, .microphone, .location, .screenCapture, .blockedPermission, .shared]
     for combination in 0..<(1 << bits.count) {
       var indicators: TabIndicators = []
       for (index, bit) in bits.enumerated() where combination & (1 << index) != 0 { indicators.insert(bit) }
-      let expected = indicators.contains(.camera) || indicators.contains(.microphone)
+      let expected = indicators.contains(.camera) || indicators.contains(.microphone) || indicators.contains(.shared)
       #expect(indicators.isRecording == expected, "\(indicators.rawValue)")
     }
   }

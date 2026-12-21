@@ -43,7 +43,7 @@ final class URLFieldView: NSView {
 
   /// The permission indicators, in the order they show, with their symbols
   /// and tooltips: screen sharing alone, since a tab that uses the camera or
-  /// the microphone shows the recording dot on its row instead, and location
+  /// the microphone, or is itself shared, shows the recording dot on its row instead, and location
   /// shows nowhere but in page info (add-tab-recording-indicator D6). The
   /// page toolbar and a split's pane headers show them too.
   static let indicatorSymbols: [(TabIndicators, String, String)] = [

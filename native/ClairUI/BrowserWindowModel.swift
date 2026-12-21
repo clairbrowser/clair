@@ -30,8 +30,8 @@ final class BrowserWindowModel {
   /// The tabs of the Space the window shows, in the Space's order, which is
   /// the sidebar's, Peeks included: every window's in a regular window
   /// (share-tabs-across-windows D1), its own in an incognito or guest one.
-  private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownSplit() } }
-  private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownSplit() } }
+  private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownTabs() } }
+  private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownTabs() } }
 
   /// The pinned items of the Space the window shows, pinned tabs and
   /// folders, and the favorites of its profile, in their order
@@ -39,14 +39,14 @@ final class BrowserWindowModel {
   /// incognito or guest window.
   private(set) var pinnedItems: [any ClairPinnedItem] = []
   /// Every pinned tab of the shown Space, its folders' included, in order.
-  private(set) var pins: [any ClairPin] = [] { didSet { refreshShownSplit() } }
+  private(set) var pins: [any ClairPin] = [] { didSet { refreshShownTabs() } }
   /// The profile's favorites and favorited splits, as the grid's tiles
   /// (add-split-view D10).
   private(set) var favoriteItems: [any ClairPinnedItem] = []
   /// Every favorite, a favorited split's two included.
-  private(set) var favorites: [any ClairPin] = [] { didSet { refreshShownSplit() } }
+  private(set) var favorites: [any ClairPin] = [] { didSet { refreshShownTabs() } }
   /// The latest snapshot of each open pin's tab and its Peek, by tab ID.
-  private(set) var pinTabs: [TabID: any ClairTab] = [:] { didSet { refreshShownSplit() } }
+  private(set) var pinTabs: [TabID: any ClairTab] = [:] { didSet { refreshShownTabs() } }
 
   /// The tabs of the window's pins and favorites, each followed by its Peek,
   /// then its Today tabs: every tab its rows and tiles stand for.
@@ -152,7 +152,7 @@ final class BrowserWindowModel {
 
   /// The tab another window took, whose dimmed still the card shows, or none
   /// (share-tabs-across-windows D2). Its row stays highlighted.
-  private(set) var stillTabID: TabID = ClairTabIDNone { didSet { refreshShownSplit() } }
+  private(set) var stillTabID: TabID = ClairTabIDNone { didSet { refreshShownTabs() } }
   /// The page as it was when it left, or nil when the copy failed: the card
   /// then dims its background alone.
   private(set) var stillImage: NSImage?
@@ -221,20 +221,35 @@ final class BrowserWindowModel {
   /// not every change of a tab (adopt-idiomatic-appkit-window D9).
   private(set) var shownSplit: ShownSplit?
 
-  private func refreshShownSplit() {
-    let all = allTabs
-    let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: all)
+  /// The tabs another page shares, whose cards have the yellow border
+  /// (show-shared-tab-as-arc D4). Stored for the same reason.
+  private(set) var sharedTabIDs: Set<TabID> = []
+
+  private func refreshShownTabs() {
+    let tabs = allTabs
+    let split = isShowingStill ? nil : SplitLogic.shownSplit(activeTabID: activeTabID, in: tabs)
     if split != shownSplit { shownSplit = split }
+    let shared = Set(tabs.lazy.filter { $0.indicators.contains(.shared) }.map(\.tabID))
+    if shared != sharedTabIDs { sharedTabIDs = shared }
     // add-sidebar-media-player D3: the tabs the window shows have no card:
     // the active tab, the panes of its split, and the page under its Peek.
     var shown = Set(split?.paneIDs ?? [])
     if !isShowingStill, activeTabID != ClairTabIDNone {
       shown.insert(activeTabID)
-      if let parent = all.first(where: { $0.tabID == activeTabID })?.peekParentID, parent != ClairTabIDNone {
+      if let parent = tabs.first(where: { $0.tabID == activeTabID })?.peekParentID, parent != ClairTabIDNone {
         shown.insert(parent)
       }
     }
     mediaPlayers.setShown(shown)
+  }
+
+  /// The tab whose page pane `index` shows, behind the Peek while one covers
+  /// it: none in the trailing pane without a split, or while the card shows
+  /// a still.
+  func tabID(inPane index: Int) -> TabID? {
+    if let shownSplit { return shownSplit.paneIDs[index] }
+    guard index == 0, !isShowingStill else { return nil }
+    return shownPeek?.parentID ?? activeTabID
   }
   /// The pane whose header the pointer is near (`PaneHoverBand`), which
   /// shows all its controls (add-split-view spec, "Controls of the other

@@ -785,6 +785,86 @@ final class PermissionPromptTests: NativeWindowTestCase {
     try require(hidden, "Cmd+S didn't hide the sidebar")
     try await ask(browser, other, choose: "Block", expect: "denied")
   }
+
+  /// A site's own permission button, as Google Meet has for the camera, opens
+  /// its prompt over the page. It never showed in the native window, and Clair
+  /// crashed as the page navigated with it open.
+  func testPromptOfAPermissionButtonAndNavigatingWithItOpen() async throws {
+    let (browser, tab) = try await startWithPage("permission-element.html")
+    defer { tab.close() }
+    guard let middle = try await tab.evaluate("middle()") as? [Double], middle.count == 2, middle[0] > 60 else {
+      throw HarnessError("The page has no permission button")
+    }
+    // Chromium takes a press on the button only once it has been still a while.
+    try await Task.sleep(for: .seconds(1))
+    let card = browser.card.frame
+    browser.card.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: middle[0], dy: card.height - middle[1])).click()
+    // Where macOS has location turned off, as on a hosted runner, the prompt
+    // offers its settings instead.
+    let choice = browser.ui.buttons.matching(
+      NSPredicate(format: "label IN %@", ["Allow this time", "MacOS settings"])
+    ).firstMatch
+    try require(choice.waitForExistence(timeout: 20), "Pressing the site's button shows no prompt")
+    XCTAssertTrue(card.contains(choice.frame), "The prompt isn't over the page: \(choice.frame) in \(card)")
+
+    try await tab.navigate(to: url("counter.html?after"))
+    let gone = await Harness.wait(for: 10) { !choice.exists }
+    XCTAssertTrue(gone, "The prompt stays after its page went")
+    XCTAssertNotNil(try browser.runningProcessID(), "Clair crashed as the page navigated")
+  }
+}
+
+/// Sharing a tab with a page, as in a video call (show-shared-tab-as-arc).
+/// The picker is skipped: it's Chromium's.
+@MainActor
+final class TabSharingTests: NativeWindowTestCase {
+  /// Chromium stops sharing a tab whose sharing infobar goes, and Clair
+  /// dismissed it, so sharing ended as it started. The page now gets the
+  /// tab's picture, the tab in front and then behind, no bar shows, and the
+  /// tab's row has the recording dot until the page stops.
+  func testSharingATabUntilThePageStops() async throws {
+    let (browser, shared) = try await startWithPage(
+      "counter.html?shared", arguments: ["--auto-select-tab-capture-source-by-title=Counter shared"])
+    let call = try await browser.open(url("share.html"))
+    defer {
+      shared.close()
+      call.close()
+    }
+    let visible = await Harness.wait(for: 15) { try await browser.visibility(of: call) == "visible" }
+    try require(visible, "The sharing page isn't the active tab")
+    let dot = browser.element("clair.recordingDot")
+    XCTAssertFalse(dot.exists, "A row shows the recording dot before sharing")
+    _ = try await call.evaluate("share(); 1")
+
+    // Chromium shows the shared tab.
+    let shown = await Harness.wait(for: 20) {
+      let state = try await call.evaluate("window.state") as? String
+      let visibility = try await browser.visibility(of: shared)
+      return state == "live" && visibility == "visible"
+    }
+    let state = try await call.evaluate("window.state") as? String
+    try require(shown, "The tab isn't shared and shown: \(state ?? "no answer")")
+    XCTAssertTrue(dot.waitForExistence(timeout: 10), "The shared tab's row shows no dot")
+    XCTAssertEqual(dot.label, "This tab is being shared")
+    XCTAssertFalse(browser.element("clair.infobar").exists, "A bar shows over the shared tab")
+
+    // Behind the call's tab, the shared tab's changes still arrive.
+    guard let row = browser.tabRows.first(where: { $0.label == "Clair sharing page" }) else {
+      throw HarnessError("No row for the sharing page: \(browser.tabTitles)")
+    }
+    row.click()
+    let behind = await Harness.wait(for: 15) { try await browser.visibility(of: call) == "visible" }
+    try require(behind, "Clicking its row didn't show the sharing page")
+    let before = try await call.evaluate("window.frameCount") as? Double ?? 0
+    _ = try await shared.evaluate("setInterval(() => { document.body.append('.'); }, 100); 1")
+    let plays = await Harness.wait(for: 15) { (try await call.evaluate("window.frameCount") as? Double ?? 0) > before + 5 }
+    XCTAssertTrue(plays, "The page doesn't get the shared tab's picture while the tab is behind")
+
+    _ = try await call.evaluate("stop(); 1")
+    let gone = await Harness.wait(for: 10) { !dot.exists }
+    XCTAssertTrue(gone, "The dot stays after the sharing stopped")
+  }
 }
 
 /// An extension action's popup (task 5.3).

@@ -367,7 +367,7 @@ final class FavoritesView: NSView, NSDraggingSource {
           })
       ],
       isSelected: isSelected, isLoading: tab?.isLoading == true, peek: peek,
-      isRecording: tab?.indicators.isRecording == true,
+      indicators: tab?.indicators ?? [],
       // Where its page is now, not where it's pinned.
       playsMusic: tab.map { $0.mediaPlayback == .playing && MusicSites.contains($0.url) } ?? false,
       dragItem: .pin(pinID),

@@ -221,7 +221,7 @@ While the drop zone is open, a drag up to 10 pt above the zone SHALL count as ov
 - **THEN** the zone shows its dashed border, and the drag its own image
 
 ### Requirement: Recording dot on a favorite's tile
-While a favorite's page uses the camera, the microphone or both, its tile SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) at its bottom-trailing corner, the dot's centre 10 points from the tile's trailing and bottom edges, as in Arc, over the tile and clear of its icon, which keeps its place. The dot SHALL pulse and explain itself as a row's does.
+While a favorite's page uses the camera, the microphone or both, or is shared, its tile SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) at its bottom-trailing corner, the dot's centre 10 points from the tile's trailing and bottom edges, as in Arc, over the tile and clear of its icon, which keeps its place. The dot SHALL pulse and explain itself as a row's does.
 
 #### Scenario: A favorite in a call
 - **WHEN** a favorite's page starts using the camera

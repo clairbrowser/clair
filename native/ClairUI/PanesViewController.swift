@@ -540,5 +540,10 @@ final class PaneViewController: NSViewController {
     card.showsToolbar = model.showsPageHeader
     card.showsFocusRing = inSplit && split?.focusedIndex == index
     card.paneIndex = inSplit ? index : nil
+    let tabID = model.tabID(inPane: index)
+    card.isShared = tabID.map(model.sharedTabIDs.contains) ?? false
+    let peek = model.shownPeek
+    card.peek.isShared =
+      peek.map { !fullScreen && $0.parentID == tabID && model.sharedTabIDs.contains($0.peekID) } ?? false
   }
 }

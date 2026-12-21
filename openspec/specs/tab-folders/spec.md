@@ -442,7 +442,7 @@ A closed folder SHALL list under it, as in Arc, the open tabs in it, at any dept
 - **THEN** "Docs" no longer lists "Spec"
 
 ### Requirement: A closed folder keeps a playing or recording tab listed
-A closed folder SHALL also list a tab in it, at any depth, while its page or its Peek's plays sound, muted or not, or uses the camera or the microphone, so the row's speaker button and recording dot stay in view. Once that ends, the folder SHALL list the tab only if "What a closed folder lists" has it.
+A closed folder SHALL also list a tab in it, at any depth, while its page or its Peek's plays sound, muted or not, uses the camera or the microphone, or is shared, so the row's speaker button and recording dot stay in view. Once that ends, the folder SHALL list the tab only if "What a closed folder lists" has it.
 
 #### Scenario: Playing as the folder closes
 - **WHEN** "Song" in the open folder "Music" plays sound, the window shows a Today tab, and the user closes "Music"

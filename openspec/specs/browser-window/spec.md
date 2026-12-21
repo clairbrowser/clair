@@ -237,7 +237,7 @@ Hovering a link SHALL show its URL in a small capsule at the bottom-leading corn
 - **THEN** the link's URL fades in at the Peek's bottom-leading corner
 
 ### Requirement: Infobars
-Infobars that Chromium attaches to a tab, such as the warning that the browser is being controlled by automated software or that an extension is debugging the browser, SHALL show as a bar at the top of that tab's card with their message, link and buttons, and SHALL act as Chromium's do.
+Infobars that Chromium attaches to a tab, such as the warning that the browser is being controlled by automated software or that an extension is debugging the browser, SHALL show as a bar at the top of that tab's card with their message, link and buttons, and SHALL act as Chromium's do. The infobars Chromium puts on every tab while a tab is shared SHALL NOT show (`Border around a shared tab`).
 
 #### Scenario: Extension debugging the browser
 - **WHEN** an extension attaches the debugger to a tab
@@ -279,6 +279,10 @@ Chromium bubbles that remain, including permission prompts and page info, SHALL 
 #### Scenario: Toolbar in window full screen
 - **WHEN** the toolbar is shown, the window is in macOS full screen, and a page asks for the user's location
 - **THEN** the prompt opens below the toolbar's site-controls button
+
+#### Scenario: A site's own permission button
+- **WHEN** the user presses a permission button that Chromium draws in the page, such as a video call's for the camera and the microphone
+- **THEN** the page dims and Chromium's prompt opens over it, and if the page navigates or its tab closes meanwhile, the prompt goes with it
 
 ### Requirement: Dialogs and windows Chromium keeps
 Tab-modal dialogs SHALL show over the card of the tab they belong to, including JavaScript alerts and confirms, HTTP authentication and print preview. While one has focus, the window's menu commands and their shortcuts, such as Close Tab, SHALL still reach the window, so a page that shows dialogs in a loop can't keep its tab open. File pickers SHALL open as sheets or panels of the native window. The task manager and profile picker SHALL open in Chromium's own windows.
@@ -712,3 +716,33 @@ While a Peek shows its own toolbar (`page-toolbar`), Chromium's bubbles SHALL at
 #### Scenario: Permission prompt from a Peek
 - **WHEN** a Peek shows its toolbar and its page asks for the user's location
 - **THEN** Chromium's permission prompt opens below the site-controls button in the Peek's toolbar, and choosing Allow grants the permission to the Peek's page
+
+### Requirement: Sharing a tab
+A page that asks to share the screen, such as a video call, SHALL be able to share a tab the user picks, and SHALL receive the tab's picture, and its sound if the user shares it, whether the tab is shown or in the background, until the page stops sharing or one of the two tabs closes.
+
+#### Scenario: Sharing a tab in a call
+- **WHEN** "Meeting" asks to share the screen and the user picks the tab "Slides"
+- **THEN** the window shows "Slides" and "Meeting" receives its picture
+
+#### Scenario: The shared tab in the background
+- **WHEN** "Meeting" shares "Slides" and the user selects "Meeting"
+- **THEN** "Meeting" still receives the picture of "Slides" as it changes
+
+### Requirement: Border around a shared tab
+While another page or an extension shares a tab, the card that shows the tab SHALL have a yellow border, as in Arc: a line centred on the card's edge, following its rounded corners, whose width goes from 2 points to 5 and back every 2 seconds at a steady speed. The card SHALL be the window's, a split's pane or a Peek's, whichever shows the shared tab. The border SHALL take no clicks. With Reduce Motion on, it SHALL stay 2 points wide. In page full screen, it SHALL NOT show.
+
+#### Scenario: The shared tab is shown
+- **WHEN** a page shares "Slides" and the window shows "Slides"
+- **THEN** the card has the pulsing yellow border, and no bar shows over the page
+
+#### Scenario: Another tab is shown
+- **WHEN** a page shares "Slides" and the user selects "Mail"
+- **THEN** the card has no border
+
+#### Scenario: In a split
+- **WHEN** a page shares "Slides", the trailing page of a split the window shows
+- **THEN** the trailing pane has the border and the leading one doesn't
+
+#### Scenario: Sharing stops
+- **WHEN** the page stops sharing "Slides"
+- **THEN** the border goes

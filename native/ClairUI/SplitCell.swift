@@ -30,10 +30,10 @@ struct SplitChipPage {
     return (title, icon, tab?.isLoading == true)
   }
 
-  /// Whether the page uses the camera or the microphone now, which shows the
-  /// recording dot in its chip (add-tab-recording-indicator).
+  /// What the page does now, which shows the recording dot in its chip
+  /// (add-tab-recording-indicator).
   @MainActor
-  var isRecording: Bool { (state?.tab ?? tab)?.indicators.isRecording == true }
+  var indicators: TabIndicators { (state?.tab ?? tab)?.indicators ?? [] }
 }
 
 /// A split as one row in the sidebar, as in Arc (add-split-view design D13):
@@ -364,7 +364,9 @@ final class SplitChipView: ElementView {
   /// records, reading its tab as it is now (D9): in the constraints pass,
   /// where a stack view's insets change.
   override func updateConstraints() {
-    let isRecording = page?.isRecording == true
+    let indicators = page?.indicators ?? []
+    let isRecording = indicators.isRecording
+    recordingDot.isShared = indicators.contains(.shared)
     if recordingDot.isHidden == isRecording { recordingDot.isHidden = !isRecording }
     let leading = isRecording ? Metrics.Split.recordingDotInset + RecordingDotView.size + Self.inset : Self.inset
     if row.edgeInsets.left != leading { row.edgeInsets.left = leading }

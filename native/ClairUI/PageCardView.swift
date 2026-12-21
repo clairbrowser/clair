@@ -105,6 +105,20 @@ final class PageCardView: NSView {
       if showsFocusRing != oldValue { updateFocusRing() }
     }
   }
+  /// Whether another page shares the card's tab, which draws the yellow
+  /// border around it (show-shared-tab-as-arc D3), but in page full screen.
+  var isShared = false {
+    didSet { if isShared != oldValue { updateSharedBorder() } }
+  }
+  /// The border, made when a tab is first shared here. It shrinks with the
+  /// card behind a Peek.
+  private(set) var sharedBorder: SharedTabBorderView?
+
+  private func updateSharedBorder() {
+    SharedTabBorderView.show(
+      isShared && !isBare, &sharedBorder, over: container, in: cardScaler, cornerRadius: Self.cornerRadius)
+  }
+
   /// The surface that holds the active page, its DevTools and infobars, and
   /// where Chromium's tab-modal dialogs centre: the Peek's while a Peek
   /// shows.
@@ -157,6 +171,7 @@ final class PageCardView: NSView {
       guard isBare != oldValue else { return }
       updateAppearance()
       updateHeader()
+      updateSharedBorder()
     }
   }
 

@@ -544,6 +544,7 @@ struct PageAreaTests {
 
   @Test func thePageAreaLaysOutSoundlyInEachState() {
     let sizes = [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)]
+    browser.change(docs.with(indicators: .shared))
     expectSoundLayout(of: root, sizes: sizes)
     makeSplit(ratio: 0.2)
     expectSoundLayout(of: root, sizes: sizes)
@@ -579,6 +580,50 @@ struct PageAreaTests {
     settle()
     #expect(!area.card.showsFocusRing)
     #expect(area.card.container.accessibilityIdentifier() == "clair.card")
+  }
+
+  /// browser-window, "Border around a shared tab": the card showing the
+  /// shared tab has the border, a split's pane or a Peek's card included,
+  /// with nothing telling it, and page full screen has none.
+  @Test func theSharedTabsCardHasTheBorder() throws {
+    func current(_ tab: FakeTab) throws -> FakeTab {
+      try #require(browser.tabs.first { $0.tabID == tab.tabID } as? FakeTab)
+    }
+    func shows(_ border: SharedTabBorderView?) -> Bool { border.map { !$0.isHidden } ?? false }
+    browser.setActive(mail.tabID)
+    browser.change(try current(docs).with(indicators: .shared))
+    settle()
+    #expect(!shows(area.card.sharedBorder), "The shared tab isn't the one shown")
+    browser.setActive(docs.tabID)
+    settle()
+    let border = try #require(area.card.sharedBorder)
+    #expect(shows(border) && frame(of: border) == frame(of: area.card))
+    #expect(border.hitTest(NSPoint(x: border.bounds.midX, y: 1)) == nil)
+    controller.model.isPageFullscreen = true
+    settle()
+    #expect(!shows(border))
+    controller.model.isPageFullscreen = false
+    makeSplit()
+    #expect(!shows(area.card.sharedBorder) && shows(area.secondCard.sharedBorder))
+    browser.separateSplit(of: docs.tabID)
+    browser.change(try current(docs).with(indicators: []))
+    settle()
+    #expect(!shows(area.card.sharedBorder) && !shows(area.secondCard.sharedBorder))
+  }
+
+  @Test func aSharedPeeksCardHasTheBorder() throws {
+    browser.setActive(mail.tabID)
+    browser.openPeek(of: mail.tabID, title: "Peek", url: "https://peek.example/")
+    settle()
+    let peek = try #require(browser.tabs.first { $0.title == "Peek" } as? FakeTab)
+    browser.change(peek.with(indicators: .shared))
+    settle()
+    let border = try #require(area.card.peek.sharedBorder)
+    #expect(!border.isHidden && frame(of: border) == frame(of: area.card.peek.card))
+    #expect(area.card.sharedBorder == nil)
+    controller.model.isPageFullscreen = true
+    settle()
+    #expect(border.isHidden)
   }
 
   @Test func thePeeksButtonsFollowTheSplit() {

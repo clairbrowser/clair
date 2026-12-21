@@ -427,7 +427,7 @@ struct FavoritesViewTests {
     tile.show(
       FavoriteTileView.Content(
         id: "mail", pages: [FavoriteTileView.Page(title: "Mail", icon: nil, menu: { [] })], isSelected: true,
-        isLoading: false, peek: nil, isRecording: isRecording, dragItem: .pin("mail"), open: {}))
+        isLoading: false, peek: nil, indicators: isRecording ? .camera : [], dragItem: .pin("mail"), open: {}))
     return tile
   }
 

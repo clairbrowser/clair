@@ -160,6 +160,18 @@ final class PeekView: NSView {
     }
   }
 
+  /// Whether another page shares the Peek's tab, which draws the yellow
+  /// border around its card (show-shared-tab-as-arc D3); false in page full
+  /// screen, which has none.
+  var isShared = false {
+    didSet {
+      guard isShared != oldValue else { return }
+      SharedTabBorderView.show(
+        isShared, &sharedBorder, over: container, in: card, cornerRadius: PeekLayout.cornerRadius)
+    }
+  }
+  private(set) var sharedBorder: SharedTabBorderView?
+
   /// The Peek's toolbar, across the top of its card (add-page-toolbar D3),
   /// as tall as its controls make it (adopt-idiomatic-appkit-window D5).
   var toolbar: NSView? {
