@@ -206,6 +206,14 @@ These come from the add-peek change (its design.md has the numbers):
   presses, for the clicks around Peek's buttons. With
   `?tick` its title also changes every 50 ms, which makes the window update
   what it shows over the page, for a press held through those updates.
+- **Sharing a tab.** `share.html`'s button shares a tab, a window or the screen, as a
+  video call does, and plays it; its state line gives the captured size and
+  the frames shown, or the error. `launch-clair.sh --flag
+  "--auto-select-tab-capture-source-by-title=<part of a title>"` shares that
+  tab without Chromium's picker.
+- **A site's permission buttons.** `permission-element.html` has the buttons
+  that Chromium draws for a site, as Google Meet uses for the camera and the
+  microphone; a press on one opens a prompt over the dimmed page.
 - **Find.** `find.html` has "needle" three times, twice far down the page,
   and titles itself with how far it's scrolled (`find y=<points>`), so a
   probe can tell whether a search moved to a match.

@@ -36,9 +36,9 @@ final class FavoriteTileView: ElementView {
     /// Whether its page loads without an icon yet, which shows a spinner.
     let isLoading: Bool
     let peek: (any ClairTab)?
-    /// Whether its page uses the camera or the microphone, which shows the
-    /// recording dot; a favorited split's tile shows none, as in Arc.
-    var isRecording = false
+    /// What its page does, which shows the recording dot; a favorited split's
+    /// tile shows none, as in Arc.
+    var indicators: TabIndicators = []
     /// Whether its page plays on a music site, which shows the notes above
     /// its icon (add-sidebar-media-player D7); a favorited split's tile shows
     /// none.
@@ -152,7 +152,8 @@ final class FavoriteTileView: ElementView {
     ring.isHidden = !content.isSelected
     badge.isHidden = content.peek == nil
     if let peek = content.peek { badge.show(peek) }
-    let showsDot = content.isRecording && !content.isSplit
+    let showsDot = content.indicators.isRecording && !content.isSplit
+    recordingDot.isShared = content.indicators.contains(.shared)
     if recordingDot.isHidden == showsDot { recordingDot.isHidden = !showsDot }
     let showsNotes = content.playsMusic && !content.isSplit
     if notes.isHidden == showsNotes { notes.isHidden = !showsNotes }

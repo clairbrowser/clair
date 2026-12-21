@@ -811,6 +811,12 @@ struct TabListObservationTests {
     w.browser.change(mail.with(indicators: [.camera, .screenCapture]))
     settle()
     #expect(!dot.isHidden && icon.frame.minX == start + 14)
+    #expect(dot.tooltip.text == "This tab is using your camera or microphone")
+    // Shared by another page, it says that instead.
+    w.browser.change(mail.with(indicators: [.camera, .shared]))
+    settle()
+    #expect(!dot.isHidden && dot.tooltip.text == "This tab is being shared")
+    #expect(dot.accessibilityLabel() == "This tab is being shared")
     w.browser.change(mail.with(indicators: []))
     settle()
     #expect(dot.isHidden && icon.frame.minX == start)

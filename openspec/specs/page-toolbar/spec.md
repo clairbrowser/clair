@@ -89,11 +89,15 @@ While the toolbar preference is on, a Peek SHALL have its own toolbar across the
 - **THEN** the Peek has no toolbar, and the sidebar's controls act on the Peek's page
 
 ### Requirement: Host in the toolbar
-The toolbar SHALL show the active tab's host as the URL field shows it, centred on the card, with a link icon before it that copies the URL and shows "Copied Current URL" as Copy URL does. While the page is not secure, the red not-secure icon SHALL show before the link icon. Clicking the host SHALL open the command bar, centred in the window as usual.
+The toolbar SHALL show the active tab's host as the URL field shows it, centred on the card, with a link icon before it that copies the URL and shows "Copied Current URL" as Copy URL does. While the page is not secure, as without HTTPS or with a certificate error, the red not-secure icon SHALL show between the link icon and the host. Clicking the host SHALL open the command bar, centred in the window as usual.
 
 #### Scenario: Centred host
 - **WHEN** the toolbar is shown on `https://example.com/`
 - **THEN** the text `example.com` is centred on the card, with the link icon before it
+
+#### Scenario: Page that isn't secure
+- **WHEN** the toolbar is shown on `http://example.com/`
+- **THEN** the toolbar shows the link icon, the red not-secure icon and `example.com`, in that order, with the text centred on the card
 
 #### Scenario: Hovering the host
 - **WHEN** the pointer rests on the host

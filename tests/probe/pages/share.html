@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Probe screen share</title>
+<style>
+  body { margin: 0; font: 24px -apple-system, sans-serif; background: #2b6fd6; color: #fff; }
+  main { padding: 40px; }
+  button { font: inherit; padding: 12px 24px; }
+  video { display: block; width: 640px; margin-top: 20px; background: #000; }
+</style>
+<!--
+  Shares a tab, a window or the screen, as a video call does, and plays what
+  it captures. The state line gives the captured size and the frames shown so
+  far, or the error.
+-->
+<main>
+  <button id="share">Share</button>
+  <p id="state">Not sharing</p>
+  <video id="video" autoplay muted playsinline></video>
+</main>
+<script>
+  const state = document.getElementById("state");
+  const video = document.getElementById("video");
+  document.getElementById("share").addEventListener("click", async () => {
+    state.textContent = "Asking…";
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const track = stream.getVideoTracks()[0];
+      let frames = 0;
+      const show = () => {
+        state.textContent = `${track.readyState} ${track.muted ? "muted" : "unmuted"} ` +
+          `${track.getSettings().displaySurface} ${video.videoWidth}x${video.videoHeight} frames ${frames}`;
+      };
+      const count = () => { frames += 1; show(); video.requestVideoFrameCallback(count); };
+      video.requestVideoFrameCallback(count);
+      for (const event of ["ended", "mute", "unmute"]) track.addEventListener(event, show);
+      video.srcObject = stream;
+      show();
+    } catch (error) {
+      state.textContent = `${error.name}: ${error.message}`;
+    }
+  });
+</script>

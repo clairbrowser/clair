@@ -347,8 +347,8 @@ struct TabList {
 
   // MARK: Rows
 
-  /// Whether the row's tab, or its pinned tab's, uses the camera or the
-  /// microphone (add-tab-recording-indicator).
+  /// Whether the row's tab, or its pinned tab's, shows the recording dot
+  /// (add-tab-recording-indicator).
   private func isRecording(_ item: Item) -> Bool {
     switch item {
     case .pinned(.pin(let pin, _)): model.tab(ofPin: pin)?.indicators.isRecording == true

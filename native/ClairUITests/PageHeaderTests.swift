@@ -215,15 +215,16 @@ struct PageHeaderTests {
     #expect(962 - order[0].maxX == frames["toggle"]!.minX)
   }
 
-  /// A page that isn't secure: the lock before the link icon, and the host
+  /// A page that isn't secure: the link icon, the lock and then the host,
   /// still centred.
-  @Test func theLockGoesBeforeTheLinkIcon() {
+  @Test func theLockGoesBetweenTheLinkIconAndTheHost() {
     let tab = browser.addTab(title: "Example", url: "http://example.com/")
     browser.change(tab.with(isNotSecure: true))
     let test = header(width: 962)
     let frames = test.frames
     let lock = frames["notSecure"]!
-    #expect(abs(lock.maxX + Metrics.PageHeader.notSecureGap - frames["link"]!.minX) <= 1)
+    #expect(abs(frames["link"]!.maxX + Metrics.PageHeader.notSecureGap - lock.minX) <= 1)
+    #expect(abs(lock.maxX - frames["host"]!.minX) <= 1)
     #expect(abs(lock.midY - Self.height / 2) <= 1)
     #expect(abs(frames["host"]!.midX - 481) <= 1)
   }

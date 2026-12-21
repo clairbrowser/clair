@@ -475,7 +475,7 @@ final class TabSwitcherCardView: ElementView {
   /// whose preview hasn't come.
   func show(_ card: SwitcherCard, previews: [NSImage?], isSelected: Bool) {
     setAccessibilityLabel(card.label)
-    setAccessibilityValue(card.isRecording ? RecordingDotView.label : nil)
+    setAccessibilityValue(card.isRecording ? RecordingDotView.label(isShared: card.indicators.contains(.shared)) : nil)
     setAccessibilitySelected(isSelected)
     if recordingDot.isHidden == card.isRecording { recordingDot.isHidden = !card.isRecording }
     if isSelected != self.isSelected {

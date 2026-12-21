@@ -540,6 +540,8 @@ typedef NS_OPTIONS(NSUInteger, ClairTabIndicators) {
   ClairTabIndicatorsScreenCapture = 1 << 3,
   // A permission request from the page was blocked.
   ClairTabIndicatorsBlockedPermission = 1 << 4,
+  // Another page, or an extension, is capturing this tab.
+  ClairTabIndicatorsShared = 1 << 5,
 } NS_SWIFT_NAME(TabIndicators);
 
 // Whether a tab's page has media the browser can control: what Chromium's own

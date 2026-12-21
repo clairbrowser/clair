@@ -197,11 +197,11 @@ struct SwitcherCard: Identifiable {
   /// What VoiceOver and the runtime suite read: the title, or a split's
   /// two.
   let label: String
-  /// Whether its page, or either of a split's, uses the camera or the
-  /// microphone, as the switcher opens (add-switcher-recording-dot D3, D5):
-  /// the card shows the recording dot. A Peek's use isn't counted, as on the
-  /// tab's row.
-  let isRecording: Bool
+  /// What its page, or either of a split's, does as the switcher opens
+  /// (add-switcher-recording-dot D3, D5): the card shows the recording dot
+  /// for some. A Peek's use isn't counted, as on the tab's row.
+  let indicators: TabIndicators
+  var isRecording: Bool { indicators.isRecording }
 
   /// The card of row `rowID`, from the tabs the window can show.
   static func make(_ rowID: TabID, in tabs: [TabID: any ClairTab]) -> SwitcherCard? {
@@ -215,10 +215,10 @@ struct SwitcherCard: Identifiable {
       return SwitcherCard(
         id: rowID, paneIDs: panes.map(\.tabID), title: "", favicons: panes.map(\.favicon),
         label: panes.map(name).joined(separator: ", "),
-        isRecording: panes.contains { $0.indicators.isRecording })
+        indicators: tab.indicators.union(partner.indicators))
     }
     return SwitcherCard(
       id: rowID, paneIDs: [rowID], title: name(tab), favicons: [tab.favicon], label: name(tab),
-      isRecording: tab.indicators.isRecording)
+      indicators: tab.indicators)
   }
 }

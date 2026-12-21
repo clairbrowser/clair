@@ -233,7 +233,7 @@ final class StubSwitcherHost: TabSwitcherHost {
     entries.map {
       SwitcherCard(
         id: $0, paneIDs: [$0], title: "Tab \($0)", favicons: [nil], label: "Tab \($0)",
-        isRecording: recording.contains($0))
+        indicators: recording.contains($0) ? .camera : [])
     }
   }
 
@@ -470,11 +470,11 @@ struct SwitcherCardTests {
   }
 
   /// tab-switcher, "Recording dot on a card": the camera, the microphone or
-  /// both; not screen capture or location alone.
+  /// both, or a tab that's shared; not screen capture or location alone.
   @Test func theCameraOrTheMicrophoneRecords() {
     let cases: [(TabIndicators, Bool)] = [
       ([], false), (.camera, true), (.microphone, true), ([.camera, .microphone], true), (.screenCapture, false),
-      (.location, false), ([.screenCapture, .microphone], true),
+      (.location, false), ([.screenCapture, .microphone], true), (.shared, true),
     ]
     for (indicators, expected) in cases {
       let tab = FakeTab(id: 1, title: "Meeting", indicators: indicators)
@@ -521,7 +521,8 @@ struct TabSwitcherContentTests {
   ) -> SwitcherCard {
     let panes = panes ?? [id]
     return SwitcherCard(
-      id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title, isRecording: isRecording)
+      id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title,
+      indicators: isRecording ? .camera : [])
   }
 
   /// Shows `cards` with `selection`, as the switcher does, with the panel

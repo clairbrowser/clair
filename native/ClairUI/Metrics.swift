@@ -441,7 +441,7 @@ enum Metrics {
     /// 28 pt below the header (measured 2026-12-20).
     static let otherPaneReach: CGFloat = 28
     /// The link icon's button, which ends where the host's background
-    /// starts, and the gap between it and the not-secure lock.
+    /// starts, or before the not-secure lock, and the gap between the two.
     static let linkWidth: CGFloat = 22
     static let notSecureGap: CGFloat = 2
     /// The host's text, and the rounded background it shows under the

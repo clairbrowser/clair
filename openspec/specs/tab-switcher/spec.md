@@ -145,7 +145,7 @@ A card's preview SHALL show the page as it was when the window last showed it, a
 - **THEN** the card shows a blank preview with the tab's favicon
 
 ### Requirement: Recording dot on a card
-While the panel shows, the card of a tab whose page used the camera, the microphone or both when the switcher opened SHALL show a recording dot, selected or not, as in Arc: a 20-point white disc with a soft shadow, holding a 14-point red core, the same in Light and Dark Mode. Its centre SHALL be 4 points in from the leading and top edges of the card's preview, over the preview. The preview, favicons and title SHALL keep their places. Screen capture and location SHALL show no dot.
+While the panel shows, the card of a tab whose page used the camera, the microphone or both, or was shared, when the switcher opened SHALL show a recording dot, selected or not, as in Arc: a 20-point white disc with a soft shadow, holding a 14-point red core, the same in Light and Dark Mode. Its centre SHALL be 4 points in from the leading and top edges of the card's preview, over the preview. The preview, favicons and title SHALL keep their places. Screen capture and location SHALL show no dot.
 
 #### Scenario: A tab in a call
 - **WHEN** "Meeting" uses the camera and the microphone, the window shows "Docs", and the user holds Ctrl+Tab
@@ -172,7 +172,7 @@ While the panel shows, the card of a tab whose page used the camera, the microph
 - **THEN** the switcher closes and the window shows that card's tab
 
 ### Requirement: Recording dot on a split's card
-A split's card SHALL show one recording dot, at the top-left corner of the card's preview, when either of its pages or both use the camera or the microphone, whichever pane records.
+A split's card SHALL show one recording dot, at the top-left corner of the card's preview, when either of its pages or both use the camera or the microphone or are shared, whichever pane records.
 
 #### Scenario: The trailing page records
 - **WHEN** the recent tabs include a split of "News" and "Meeting", and "Meeting", on the right, uses the camera
@@ -194,7 +194,7 @@ A card's recording dot SHALL pulse as `sidebar`'s "The recording dot pulses" say
 - **THEN** its core stays at full red
 
 ### Requirement: VoiceOver reads a card's recording dot
-VoiceOver SHALL read "This tab is using your camera or microphone", in Clair's language, after the title of a card that shows the recording dot, as part of the card's one element. The card's dot SHALL have no tooltip.
+VoiceOver SHALL read "This tab is using your camera or microphone", or "This tab is being shared" for one that's shared, in Clair's language, after the title of a card that shows the recording dot, as part of the card's one element. The card's dot SHALL have no tooltip.
 
 #### Scenario: A recording card
 - **WHEN** VoiceOver reads the card of "Meeting", which shows the recording dot

@@ -115,7 +115,7 @@ final class PageHeaderView: TitleBarAreaView {
     glyph: .symbol("arrow.right", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
     size: PageHeaderView.buttonSize)
   let reload = ReloadButtonView(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
-  /// The lock before the link icon, while the page isn't secure.
+  /// The lock between the link icon and the host, while the page isn't secure.
   let notSecure = NotSecureMark(text: PageHeaderView.notSecureText, placement: .centred)
   /// The same lock beside the host, while reload and the link icon are
   /// left out: the lock stays (`page-toolbar`, "Host in the toolbar").
@@ -163,7 +163,7 @@ final class PageHeaderView: TitleBarAreaView {
   /// The leading group: the sidebar toggle, back, forward, and reload with
   /// the link icon, which stretches to the host; or the lock beside the host.
   private let leadingGroup = HeaderStackView()
-  /// Reload at its leading end, the lock and the link icon at its trailing
+  /// Reload at its leading end, the link icon and the lock at its trailing
   /// end, beside the host: one arranged view, so the two leave together.
   private let reloadAndLink = HeaderStackView()
   /// The trailing group: the indicators, the pinned extensions, the site
@@ -433,7 +433,7 @@ final class PageHeaderView: TitleBarAreaView {
     reloadAndLink.setHuggingPriority(Priority.reloadAndLinkHugging, for: .horizontal)
     reloadAndLink.onLayout = { [weak self] in self?.controlsDidLayout() }
     reloadAndLink.setViews([reload], in: .leading)
-    reloadAndLink.setViews([notSecure, link], in: .trailing)
+    reloadAndLink.setViews([link, notSecure], in: .trailing)
     reloadAndLink.setCustomSpacing(Metrics.PageHeader.spacing, after: reload)
     siteControlsSlot.addSubview(constrained: siteControls)
     siteControlsSlot.addSubview(constrained: siteControlsAnchor)
