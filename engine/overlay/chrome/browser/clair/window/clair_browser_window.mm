@@ -2686,6 +2686,34 @@ void ClairBrowserWindow::ShowTabOfSpace(tabs::TabInterface* target) {
   }
 }
 
+std::vector<ClairBrowserWindow::TabCommandRow>
+ClairBrowserWindow::TabCommandRows() const {
+  std::vector<TabCommandRow> rows;
+  std::set<std::string> splits;
+  for (const clair::Pin* pin : RowPins(shown_space_)) {
+    // add-split-view: a pinned split is one row.
+    if (!pin->split.empty() && !splits.insert(pin->split).second) {
+      continue;
+    }
+    rows.push_back({space_tabs_->BoundTab(pin->id), pin->id});
+  }
+  for (tabs::TabInterface* row : TodayRows()) {
+    rows.push_back({row, std::string()});
+  }
+  return rows;
+}
+
+bool ClairBrowserWindow::HasRowForTabCommand(int command) const {
+  if (command == IDC_SELECT_LAST_TAB) {
+    return !TabCommandRows().empty();
+  }
+  if (command < IDC_SELECT_TAB_0 || command > IDC_SELECT_TAB_7) {
+    return false;
+  }
+  return static_cast<size_t>(command - IDC_SELECT_TAB_0) <
+         TabCommandRows().size();
+}
+
 bool ClairBrowserWindow::ExecuteTabCommand(int command) {
   const bool select_index =
       command >= IDC_SELECT_TAB_0 && command <= IDC_SELECT_TAB_7;
@@ -2704,22 +2732,8 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
     // row, open or not, and landing on one that isn't opens it; favorites
     // are none (add-pinned-tabs-and-favorites D4). A closed folder's pinned
     // tabs are none either, except those it lists (nest-tab-folders D10).
-    struct Slot {
-      raw_ptr<tabs::TabInterface> tab;
-      std::string pin;
-    };
-    std::vector<Slot> slots;
-    std::set<std::string> split_slots;
-    for (const clair::Pin* pin : RowPins(shown_space_)) {
-      // add-split-view: a pinned split is one row.
-      if (!pin->split.empty() && !split_slots.insert(pin->split).second) {
-        continue;
-      }
-      slots.push_back({space_tabs_->BoundTab(pin->id), pin->id});
-    }
-    for (tabs::TabInterface* row : TodayRows()) {
-      slots.push_back({row, std::string()});
-    }
+    using Slot = TabCommandRow;
+    const std::vector<Slot> slots = TabCommandRows();
     if (slots.empty()) {
       return true;
     }

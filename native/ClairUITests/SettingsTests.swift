@@ -91,6 +91,30 @@ struct SettingsWindowTests {
     #expect(TabAutoClosePreference.hours(in: defaults) == 0)
   }
 
+  /// The key and its two values are a stored format, which the engine reads
+  /// too: anything but "command" means Ctrl (add-space-shortcut-setting D1).
+  @Test func theSpacesShortcutIsCtrlUnlessCmdIsStored() {
+    #expect(SpaceShortcutPreference.key == "ClairSpaceShortcutModifier")
+    let preference = SpaceShortcutPreference(defaults: defaults)
+    #expect(preference.modifier == .control)
+    defaults.set("command", forKey: SpaceShortcutPreference.key)
+    #expect(preference.modifier == .command)
+    defaults.set("option", forKey: SpaceShortcutPreference.key)
+    #expect(preference.modifier == .control)
+    defaults.set(true, forKey: SpaceShortcutPreference.key)
+    #expect(preference.modifier == .control)
+    preference.modifier = .command
+    #expect(defaults.string(forKey: SpaceShortcutPreference.key) == "command")
+    preference.modifier = .control
+    #expect(defaults.string(forKey: SpaceShortcutPreference.key) == "control")
+  }
+
+  /// The subtitle names the keys the tabs use, which are the other choice's.
+  @Test func theSpacesShortcutsSubtitleNamesTheTabsKeys() {
+    #expect(SpaceShortcutPreference.subtitle(for: .control) == "Tabs use ⌘1, ⌘2, ⌘3…")
+    #expect(SpaceShortcutPreference.subtitle(for: .command) == "Tabs use ⌃1, ⌃2, ⌃3…")
+  }
+
   @Test func anUnknownAutoCloseValueShowsAsThreeDays() {
     defaults.set(5, forKey: TabAutoClosePreference.key)
     #expect(TabAutoClosePreference.hours(in: defaults) == 72)

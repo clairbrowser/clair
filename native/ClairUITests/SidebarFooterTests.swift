@@ -50,6 +50,18 @@ struct SidebarFooterTests {
     window.layoutIfNeeded()
   }
 
+  /// Turns for the model, each with a layout pass, until `condition` holds
+  /// or two seconds have passed, with nothing telling the footer what
+  /// changed.
+  private func settle(until condition: () -> Bool) -> Bool {
+    let deadline = Date.now + 2
+    while !condition(), Date.now < deadline {
+      RunLoop.main.run(until: .now + 0.01)
+      window.layoutIfNeeded()
+    }
+    return condition()
+  }
+
   private func view(_ identifier: String) -> NSView? {
     func find(in view: NSView) -> NSView? {
       if view.accessibilityIdentifier() == identifier { return view }
@@ -561,6 +573,108 @@ struct SidebarFooterTests {
     w.host.renameProfile(FakeHost.defaultProfileID, to: "Personal")
     settle()
     #expect(itemViews[0].tooltip?.chip == "Personal")
+  }
+
+  /// The tooltip's keys follow the modifier the window read from Settings,
+  /// after a layout pass, with nothing telling the footer
+  /// (add-space-shortcut-setting D4).
+  @Test func theTooltipsKeysFollowTheSpacesShortcut() throws {
+    w.host.addSpaces("2")
+    #expect(settle { itemViews.count == 2 && itemViews[1].tooltip?.shortcut == ["⌃", "2"] })
+    w.model.spaceShortcutModifier = .command
+    #expect(settle { itemViews[1].tooltip?.shortcut == ["⌘", "2"] })
+  }
+
+  // MARK: Making room during a reorder drag (add-space-shortcut-setting D8)
+
+  /// A mouse event at `dx` points from the middle of `item`.
+  private func mouse(_ type: NSEvent.EventType, _ item: NSView, dx: CGFloat = 0) throws -> NSEvent {
+    let point = item.convert(NSPoint(x: item.bounds.midX + dx, y: item.bounds.midY), to: nil)
+    return try #require(
+      NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 7, clickCount: 1, pressure: 1))
+  }
+
+  /// Where the item is drawn in the strip: its drawing moves in a drag,
+  /// while its view keeps its place.
+  private func drawn(_ view: SpaceSwitcherItemView) -> NSRect { view.frame.offsetBy(dx: view.dragOffset, dy: 0) }
+
+  /// Home, Work and Travel, left to right, and how far apart their items are.
+  private func threeSpaces() throws -> (views: [SpaceSwitcherItemView], pitch: CGFloat) {
+    w.host.addSpaces("Work", "Travel")
+    try #require(settle { itemViews.count == 3 && itemViews.allSatisfy { $0.frame.width > 0 } })
+    let views = itemViews
+    return (views, views[2].frame.midX - views[1].frame.midX)
+  }
+
+  /// "Dragging past one item", "Dragging past two items", "Dragging back"
+  /// and "Esc during the drag": each item the dragged one has passed is
+  /// drawn the dragged item's width toward the place it left, the others
+  /// stay, and Esc puts every item back with the order unchanged.
+  @Test func theItemsADragPassesMakeRoom() throws {
+    let (views, pitch) = try threeSpaces()
+    let (home, work, travel) = (views[0], views[1], views[2])
+    let width = travel.frame.width
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -pitch))
+    #expect(work.dragOffset == width)
+    #expect(home.dragOffset == 0)
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -2 * pitch))
+    #expect(home.dragOffset == width && work.dragOffset == width)
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel))
+    #expect(home.dragOffset == 0 && work.dragOffset == 0)
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -pitch))
+    #expect(work.dragOffset == width)
+    travel.cancelDrag()
+    #expect(views.allSatisfy { $0.dragOffset == 0 })
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -pitch))
+    #expect(w.host.spaces.map(\.name) == ["Home", "Work", "Travel"])
+  }
+
+  /// "Dropping": the dropped item's view takes the gap, and the items that
+  /// made room are drawn just where they were before the new order was laid
+  /// out, with no offset left.
+  @Test func aDropMovesNothingButTheDroppedItem() throws {
+    let (views, pitch) = try threeSpaces()
+    let (home, work, travel) = (views[0], views[1], views[2])
+    let first = home.frame.minX
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -2 * pitch))
+    let before = [drawn(home), drawn(work)]
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -2 * pitch))
+    // Until the new order is laid out, the items stay drawn where they were.
+    #expect([drawn(home), drawn(work)] == before)
+    #expect(w.host.spaces.map(\.name) == ["Travel", "Home", "Work"])
+    // The new order is laid out, and the offsets go.
+    #expect(settle { views.allSatisfy { $0.dragOffset == 0 } })
+    #expect([drawn(home), drawn(work)] == before)
+    #expect(travel.frame.minX == first)
+  }
+
+  /// A passed item slides over the switcher's motion; "Reduce Motion": it is
+  /// in its new place at once.
+  @Test(arguments: [false, true])
+  func aPassedItemSlidesAside(reducesMotion: Bool) throws {
+    let (views, pitch) = try threeSpaces()
+    let (work, travel) = (views[1], views[2])
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    // On the screen, so its layers are ones Core Animation animates.
+    try #require(settle { work.fill.presentation() != nil })
+    try switcherView.reducesMotion = { reducesMotion }
+    // So slow that it's still under way when the test looks.
+    let motion = SpaceSwitcherView.motion
+    SpaceSwitcherView.motion = 5
+    defer { SpaceSwitcherView.motion = motion }
+    travel.mouseDown(with: try mouse(.leftMouseDown, travel))
+    travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -pitch))
+    #expect(work.dragOffset == travel.frame.width)
+    #expect(!(work.fill.animationKeys() ?? []).isEmpty == !reducesMotion)
+    // The dragged item itself follows the pointer without a slide.
+    #expect((travel.fill.animationKeys() ?? []).isEmpty)
+    travel.cancelDrag()
+    travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -pitch))
   }
 
   // MARK: The plus menu (match-arc-plus-menu D5)

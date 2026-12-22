@@ -71,9 +71,10 @@ bool ClairIsRemovedCommand(int command) {
 
 namespace {
 
-// Whether `event` fires `item`'s key equivalent.
-bool FiresKeyEquivalent(NSMenuItem* item, NSEvent* event) {
-  if (!item.keyEquivalent.length || item.hidden || !item.enabled) {
+// Whether `event` is `item`'s key equivalent, whether or not the item is
+// enabled.
+bool MatchesKeyEquivalent(NSMenuItem* item, NSEvent* event) {
+  if (!item.keyEquivalent.length || item.hidden) {
     return false;
   }
   const NSEventModifierFlags relevant =
@@ -91,6 +92,11 @@ bool FiresKeyEquivalent(NSMenuItem* item, NSEvent* event) {
              isEqualToString:key];
 }
 
+// Whether `event` fires `item`'s key equivalent.
+bool FiresKeyEquivalent(NSMenuItem* item, NSEvent* event) {
+  return item.enabled && MatchesKeyEquivalent(item, event);
+}
+
 NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
   for (NSMenuItem* item in menu.itemArray) {
     if (item.tag == tag) {
@@ -98,6 +104,30 @@ NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
     }
     if (item.submenu) {
       if (NSMenuItem* found = FindMenuItem(item.submenu, tag)) {
+        return found;
+      }
+    }
+  }
+  return nil;
+}
+
+// add-space-shortcut-setting D7: the Space's item of `menu`, or of a menu
+// under it, whose key equivalent `event` fires, if the Spaces menu says it's
+// enabled for the main window; else nil. An item's own enabled state is only
+// as fresh as the last time AppKit validated its menu, which may have been
+// for a window without Spaces, so it's left out of the match and the item's
+// target is asked instead.
+NSMenuItem* SpaceItemFiredBy(NSMenu* menu, NSEvent* event) {
+  for (NSMenuItem* item in menu.itemArray) {
+    if (item.tag == kClairSpaceItemTag && MatchesKeyEquivalent(item, event)) {
+      id target = item.target;
+      const bool enabled =
+          ![target respondsToSelector:@selector(validateMenuItem:)] ||
+          [target validateMenuItem:item];
+      return enabled ? item : nil;
+    }
+    if (item.submenu) {
+      if (NSMenuItem* found = SpaceItemFiredBy(item.submenu, event)) {
         return found;
       }
     }
@@ -121,11 +151,13 @@ bool ExecuteCommand(ClairBrowserWindow* window,
   }
   Browser* browser = window->browser();
   if (is_before_first_responder) {
-    // Only reserved commands bypass the page, as in Chromium.
+    // Only reserved commands bypass the page, as in Chromium, and a tab's
+    // number that has a row to select (add-space-shortcut-setting D7).
     input::NativeWebKeyboardEvent dummy_event(
         blink::WebInputEvent::Type::kKeyDown, 0, base::TimeTicks());
     if (!chrome::BrowserCommandController::From(browser)
-             ->IsReservedCommandOrKey(command, dummy_event)) {
+             ->IsReservedCommandOrKey(command, dummy_event) &&
+        !window->HasRowForTabCommand(command)) {
       return false;
     }
   }
@@ -287,6 +319,14 @@ bool ExecuteCommand(ClairBrowserWindow* window,
   NSMenuItem* hide_sidebar = FindMenuItem(NSApp.mainMenu, kClairHideSidebarTag);
   if (hide_sidebar && FiresKeyEquivalent(hide_sidebar, event)) {
     [NSApp sendAction:hide_sidebar.action to:hide_sidebar.target from:hide_sidebar];
+    return ui::PerformKeyEquivalentResult::kHandled;
+  }
+
+  // add-space-shortcut-setting D7: a Space's number shows the Space before
+  // the page can take the key. A number without a Space, and any number in a
+  // window without Spaces, fires no enabled item and goes on to the page.
+  if (NSMenuItem* space = SpaceItemFiredBy(NSApp.mainMenu, event)) {
+    [NSApp sendAction:space.action to:space.target from:space];
     return ui::PerformKeyEquivalentResult::kHandled;
   }
 

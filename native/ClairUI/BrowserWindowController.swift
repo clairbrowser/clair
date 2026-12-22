@@ -74,6 +74,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private let peekPreference: PeekPreference
   /// Whether the browser controls show in the toolbar (add-page-toolbar D8).
   let toolbarPreference: ToolbarPreference
+  let spaceShortcutPreference: SpaceShortcutPreference
   /// The collapse of pinned sections and the favorites box
   /// (add-pinned-tabs-and-favorites D11).
   let pinsPreferences: PinsPreferences
@@ -147,7 +148,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     preferences: SidebarPreferences = SidebarPreferences(),
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
-    toolbarPreference: ToolbarPreference = ToolbarPreference()
+    toolbarPreference: ToolbarPreference = ToolbarPreference(),
+    spaceShortcutPreference: SpaceShortcutPreference = SpaceShortcutPreference()
   ) {
     self.browser = browser
     self.browserWindow = browser.window
@@ -156,12 +158,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     self.peekPreference = peekPreference
     self.pinsPreferences = pinsPreferences
     self.toolbarPreference = toolbarPreference
+    self.spaceShortcutPreference = spaceShortcutPreference
     let spaces = spaces ?? NativeLayer.current?.spaces ?? .detached
     let updateBanner = updateBanner ?? NativeLayer.current?.updates?.bannerState ?? .detached
     let model = BrowserWindowModel(
       profileKind: browser.profileKind, sidebar: preferences.initialState, browserID: browser.browserID,
       shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
       showsToolbar: toolbarPreference.isOn)
+    model.spaceShortcutModifier = spaceShortcutPreference.modifier
     self.model = model
     folderPopover = FolderPopoverController(model: model)
     sidebar = SidebarViewController(model: model)
@@ -254,9 +258,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         forName: UserDefaults.didChangeNotification, object: nil, queue: nil
       ) { [weak self] _ in
         if Thread.isMainThread {
-          MainActor.assumeIsolated { self?.refreshToolbarPreference() }
+          MainActor.assumeIsolated {
+            self?.refreshToolbarPreference()
+            self?.refreshSpaceShortcutPreference()
+          }
         } else {
-          DispatchQueue.main.async { self?.refreshToolbarPreference() }
+          DispatchQueue.main.async {
+            self?.refreshToolbarPreference()
+            self?.refreshSpaceShortcutPreference()
+          }
         }
       })
     model.setExtensionActions(browser.extensionActions)
@@ -274,6 +284,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     let isOn = toolbarPreference.isOn
     if model.showsToolbar != isOn {
       model.showsToolbar = isOn
+    }
+  }
+
+  /// Reads the Spaces' shortcut preference again; only a change touches the
+  /// model (add-space-shortcut-setting D4).
+  func refreshSpaceShortcutPreference() {
+    let modifier = spaceShortcutPreference.modifier
+    if model.spaceShortcutModifier != modifier {
+      model.spaceShortcutModifier = modifier
     }
   }
 

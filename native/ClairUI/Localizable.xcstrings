@@ -27082,6 +27082,9 @@
         }
       }
     },
+    "Shortcut for Spaces" : {
+      "comment" : "Settings › General: the label of the menu that picks the keys that show a Space. A noun phrase that reads whole by itself, not the start of a sentence the menu's value finishes."
+    },
     "Show All Downloads" : {
       "comment" : "Button at the bottom of the sidebar's downloads popover. Opens the downloads page.",
       "localizations" : {
@@ -29160,6 +29163,9 @@
           }
         }
       }
+    },
+    "Tabs use %@" : {
+      "comment" : "Settings › General: under Shortcut for Spaces, the keys that select a tab by its number. The value is the keys, such as \"⌘1, ⌘2, ⌘3…\", which ends in an ellipsis, so the sentence takes no full stop."
     },
     "The updater isn't running." : {
       "comment" : "Message of the alert Check for Updates… shows when the updater couldn't start, below its title.",
@@ -32569,6 +32575,12 @@
           }
         }
       }
+    },
+    "⌃1, ⌃2, ⌃3…" : {
+      "comment" : "Settings › General: the choice of Shortcut for Spaces that shows a Space with Control and its number. ⌃ is the Control key's symbol and must stay; only the separators and the ellipsis follow the language."
+    },
+    "⌘1, ⌘2, ⌘3…" : {
+      "comment" : "Settings › General: the choice of Shortcut for Spaces that shows a Space with Command and its number. ⌘ is the Command key's symbol and must stay; only the separators and the ellipsis follow the language."
     }
   },
   "version" : "1.1"

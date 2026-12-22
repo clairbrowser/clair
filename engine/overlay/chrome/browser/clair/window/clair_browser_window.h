@@ -385,6 +385,16 @@ class ClairBrowserWindow : public BrowserWindow {
                   bool closed,
                   std::vector<const clair::Pin*>& pins) const;
   std::vector<tabs::TabInterface*> TodayRows() const;
+  // A row the tab commands step through: an open tab, or a pinned tab that
+  // isn't open, which landing on opens.
+  struct TabCommandRow {
+    raw_ptr<tabs::TabInterface> tab;
+    std::string pin;
+  };
+  // The rows of the shown Space the tab commands act on, in the sidebar's
+  // order (add-spaces D5): every pinned tab that is a row, open or not, a
+  // pinned split once, and then the Today rows. Favorites are none.
+  std::vector<TabCommandRow> TabCommandRows() const;
   // Whether `tab` is the row the window shows: the active tab, or the parent
   // of the active Peek. Never while the window shows a still.
   bool IsActiveRow(const tabs::TabInterface* tab) const;
@@ -588,6 +598,10 @@ class ClairBrowserWindow : public BrowserWindow {
   // D5: runs a tab command over the rows of the shown Space. Returns whether
   // it ran; otherwise Chromium runs it.
   bool ExecuteTabCommand(int command);
+  // add-space-shortcut-setting D7: whether `command` selects a tab by number
+  // and the shown Space has that row, or any row for the last one. Such a key
+  // runs before the page can take it.
+  bool HasRowForTabCommand(int command) const;
 
   // --- Tabs shared across windows (share-tabs-across-windows D1, D2) ---
   // The window holding `tab`, or null.
