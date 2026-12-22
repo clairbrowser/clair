@@ -405,10 +405,10 @@ A merge group whose commit's engine key differs from `main`'s SHALL NOT merge un
 - **THEN** that merge group's engine check fails, naming the key and how to build it, and it doesn't merge
 
 ### Requirement: Merge gate reuses a passed macOS job
-A merge group SHALL skip a macOS job of the merge gate (the script tests, or the native layer's build and tests) only when a run already passed that job on a commit with the merge group's file tree. Each of the two jobs SHALL be decided by itself. When no such run is found, or the lookup fails, the job SHALL run. A pull request's own merge gate SHALL always run both jobs, unless the change is documentation-only.
+A merge group SHALL skip a macOS job of the merge gate (the script tests, or the native layer's build and tests) only when a run already passed that job on a commit with the merge group's file tree and left a record of it that counts. Each of the two jobs SHALL be decided by itself. When no such run is found, or the lookup fails, the job SHALL run. A pull request's own merge gate SHALL always run both jobs, unless the change is documentation-only.
 
 #### Scenario: Queued pull request whose merge already passed
-- **WHEN** a pull request's merge gate passed while `main` was where it is when the pull request is queued, so its merge group has the file tree those jobs tested
+- **WHEN** the merge gate of a pull request from this repository passed while `main` was where it is when the pull request is queued, so its merge group has the file tree those jobs tested, and both jobs left their records
 - **THEN** the merge group runs neither macOS job of the merge gate, and its quality checks start without waiting for them
 
 #### Scenario: Main moved after the pull request's run
@@ -416,7 +416,7 @@ A merge group SHALL skip a macOS job of the merge gate (the script tests, or the
 - **THEN** the merge group runs both macOS jobs
 
 #### Scenario: Only one job passed before
-- **WHEN** the pull request's run passed the script tests, and its native layer tests failed or were cancelled
+- **WHEN** the pull request's run passed the script tests and left their record, and its native layer tests failed or were cancelled
 - **THEN** the merge group skips the script tests and runs the native layer's build and tests
 
 #### Scenario: Lookup fails
@@ -424,11 +424,15 @@ A merge group SHALL skip a macOS job of the merge gate (the script tests, or the
 - **THEN** the job runs, with a warning in the log
 
 #### Scenario: Merge group queued again
-- **WHEN** a merge group passed its macOS jobs and failed its quality checks, and the pull request is queued again with `main` unchanged
+- **WHEN** a merge group passed its macOS jobs, which left their records, and failed its quality checks, and the pull request is queued again with `main` unchanged
 - **THEN** the new merge group skips both macOS jobs
 
 ### Requirement: Passed macOS jobs are recorded by the tree they tested
 A macOS job of the merge gate that passes SHALL be recorded under the file tree of the commit it checked out, which for a pull request is the merge of its branch into its base, not the branch's head. A record SHALL count only when its run is the merge gate's, for a pull request or a merge group of this repository, not of a fork, and the job concluded successfully in that run's latest attempt, whatever the run's other jobs did.
+
+#### Scenario: Record can't be saved
+- **WHEN** a macOS job passes and its record can't be saved
+- **THEN** the job still passes, and a merge group with that file tree runs the job
 
 #### Scenario: Branch head with the merge group's tree, tested on another merge
 - **WHEN** the pull request's run tested the merge of its branch into a base that held changes the merge group doesn't have, though the branch's head has the merge group's file tree

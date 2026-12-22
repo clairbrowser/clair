@@ -269,6 +269,29 @@ jobs:
             scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
             engine/steps/*.test.sh tests/probe/*.test.sh
 
+      # These two builds are here, not in the native job, to keep that job
+      # short: they need nothing it builds. They come after the script tests,
+      # as the actool tests do, because Xcode's tools can unmount dmgbuild's
+      # disk images.
+      # Only quality.yml runs the suite. This keeps it compiling.
+      - name: Build the runtime suite
+        run: |
+          xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
+            -quiet build-for-testing
+
+      # The probe tooling runs by hand (tests/probe/README.md). This keeps it compiling.
+      - name: Build the probe tooling
+        env:
+          CLAIR_PROBE_WORK: ${{ runner.temp }}/probe
+        run: |
+          xcodebuild -project tests/probe/ClairProbe.xcodeproj -scheme ClairProbe \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/ProbeDerivedData" \
+            -quiet build-for-testing
+          tests/probe/tools/build.sh
+
       # The last step, so the record exists only if every step above passed. A
       # merge group with the same file tree then skips this job
       # (.github/scripts/merge-gate/find-gate-pass.sh). If the upload fails, the job still
@@ -365,25 +388,6 @@ jobs:
       # with a comment (add-localization-support D12).
       - name: Check the native layer's text is translatable
         run: scripts/check-localization.sh --derived-data "$RUNNER_TEMP/DerivedData"
-
-      # Only quality.yml runs the suite. This keeps it compiling.
-      - name: Build the runtime suite
-        run: |
-          xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
-            -quiet build-for-testing
-
-      # The probe tooling runs by hand (tests/probe/README.md). This keeps it compiling.
-      - name: Build the probe tooling
-        env:
-          CLAIR_PROBE_WORK: ${{ runner.temp }}/probe
-        run: |
-          xcodebuild -project tests/probe/ClairProbe.xcodeproj -scheme ClairProbe \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/ProbeDerivedData" \
-            -quiet build-for-testing
-          tests/probe/tools/build.sh
 
       # The last step, so the record exists only if every step above passed. A
       # merge group with the same file tree then skips this job

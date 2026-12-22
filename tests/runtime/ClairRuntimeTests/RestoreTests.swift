@@ -534,6 +534,9 @@ final class RestoreTests: NativeWindowTestCase {
     if browser.tabTitles.count > 1 {
       browser.ui.typeKey("w", modifierFlags: .command)
     }
+    // The key may reach Clair after the next command, and would close its tab.
+    let alone = await browser.waitForTabs { $0 == ["Counter w"] }
+    try require(alone, "Work doesn't list Counter w alone: \(browser.tabTitles)")
     let other = try await browser.open(counter("v"))
     let workRows = await browser.waitForTabs { $0 == ["Counter v", "Counter w"] }
     try require(workRows, "Work doesn't list Counter v above Counter w alone: \(browser.tabTitles)")
