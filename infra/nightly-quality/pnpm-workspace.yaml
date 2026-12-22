@@ -9,8 +9,3 @@ overrides:
 # The build script the dependencies need: Cloudflare's runtime, for the build.
 allowBuilds:
   workerd: true
-
-# pnpm added this on the first install: the version was newer than this
-# machine's minimum release age.
-minimumReleaseAgeExclude:
-  - cf@1.3.0
