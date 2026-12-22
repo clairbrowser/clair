@@ -28,8 +28,17 @@ In `clairbrowser`'s settings:
 - **Base permissions** are "Read".
 - **Member privileges → Deploy keys** is enabled. A new organization starts with them disabled, and while they are, the release's deploy key authenticates but its pushes are refused ([Releasing](releasing.md#secrets)).
 
+- **Actions → General:** enabled for all repositories, all actions allowed, and actions must be pinned to a full-length commit SHA. Workflow permissions are read-only, and Actions can't create or approve pull requests. "Approval for running fork pull request workflows" is "first-time contributors" here; each repository sets the stricter "all external contributors" itself ([2](#2-the-repository), [5](#5-the-engines-repository)), and a new repository must too.
+- **Actions → Runner groups:** one group, the default, named "GetMac Runners": repository access "Selected repositories" with only `clair`, and "Allow public repositories" on ([8](#8-getmac)). No runner is registered for the organization.
+
+The Actions settings need a token with the `admin:org` scope (`gh auth refresh -h github.com -s admin:org`):
+
 ```sh
 gh api orgs/clairbrowser --jq '{two_factor_requirement_enabled, default_repository_permission, deploy_keys_enabled_for_repositories}'
+gh api orgs/clairbrowser/actions/permissions
+gh api orgs/clairbrowser/actions/permissions/workflow
+gh api orgs/clairbrowser/actions/runner-groups --jq '.runner_groups[] | {id, name, visibility, allows_public_repositories}'
+gh api orgs/clairbrowser/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'
 ```
 
 ## 2. The repository
@@ -149,7 +158,7 @@ gh api orgs/clairbrowser/installations --jq '.installations[] | "\(.app_slug) \(
 
 ## 8. GetMac
 
-The merge group's two macOS jobs run on [GetMac](https://getmac.io)'s runners, with the label `getmac-golden-gate-rc` (`ci.yml`, and `.github/actionlint.yaml` for the lint). Install its GitHub App for `clair` only, then follow [Setting up a provider](runner.md#setting-up-a-provider): the runner group its runners join must be limited to `clair`, or a fork's pull request could run on Macs that are paid for by the minute.
+The merge group's two macOS jobs run on [GetMac](https://getmac.io)'s runners, with the label `getmac-golden-gate-rc` (`ci.yml`, and `.github/actionlint.yaml` for the lint). Install its GitHub App for `clair` only, then follow [Setting up a provider](runner.md#setting-up-a-provider): the runner group its runners join, the organization's default group "GetMac Runners" ([1](#1-the-organization)), must be limited to `clair`, or a fork's pull request could run on Macs that are paid for by the minute.
 
 ## 9. The self-hosted Mac
 
