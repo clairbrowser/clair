@@ -44,11 +44,11 @@ A job of the merge gate that belongs to an area SHALL run only when the run's ev
 
 #### Scenario: Native layer change
 - **WHEN** a merge group changes only Swift sources under `native/`
-- **THEN** it runs the native layer's build and tests, and neither the macOS script tests nor the build of the runtime suite
+- **THEN** it runs the native layer's build and tests, and neither the macOS script tests nor the compiling of the runtime tests
 
 #### Scenario: Runtime test change
 - **WHEN** a merge group changes only files under `tests/runtime/ClairRuntimeTests`
-- **THEN** it builds the runtime suite and checks that every test class the suite's groups name exists, and runs no other macOS job
+- **THEN** the script tests' job compiles the runtime tests and checks that every test class the suite's groups name exists, without running the script tests, and the native layer's build and tests don't run
 
 #### Scenario: Probe change
 - **WHEN** a merge group changes only files under `tests/probe/`
@@ -73,7 +73,7 @@ A job of the merge gate that belongs to an area SHALL run only when the run's ev
 ## MODIFIED Requirements
 
 ### Requirement: Fast merge gate
-Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source and runs no runtime test. A pull request's gate SHALL run on Linux only, but for the patch check. A merge group's gate SHALL run the same jobs and, on macOS, each job whose area changed. For a pull request that runs no patch check, the gate SHALL finish within 5 minutes.
+Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source and runs no runtime test. A pull request's gate SHALL run on Linux only, but for the patch check. A merge group's gate SHALL run the same jobs and, on at most two macOS runners, each job whose area changed. For a pull request that runs no patch check, the gate SHALL finish within 5 minutes.
 
 #### Scenario: Native-only pull request
 - **WHEN** a pull request changes only the native layer's Swift sources
@@ -89,7 +89,11 @@ Every pull request, and every merge group in `main`'s merge queue, SHALL run a m
 
 #### Scenario: What the gate covers
 - **WHEN** the merge gate has run for a pull request and for its merge group, and the change touches every area
-- **THEN** it has covered shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the native project's format, the engine check and the Linux script tests in both runs, and, in the merge group, the native layer's build and unit tests against the contract header, the macOS script tests, and the build of the runtime suite
+- **THEN** it has covered shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the native project's format, the engine check and the Linux script tests in both runs, and, in the merge group, the native layer's build and unit tests against the contract header, the macOS script tests, and the compiling of the runtime tests
+
+#### Scenario: Merge group that changes every area
+- **WHEN** a merge group changes Swift sources, scripts and runtime tests
+- **THEN** it holds two macOS runners: one builds and tests the native layer, and the other runs the script tests and then compiles the runtime tests
 
 #### Scenario: Pull request that changes every area
 - **WHEN** a commit is pushed to a pull request that changes Swift sources, scripts and runtime tests
@@ -143,6 +147,10 @@ One job of the merge gate SHALL pass only when each other job of the gate did wh
 
 #### Scenario: macOS job skipped though its area changed
 - **WHEN** a merge group changes Swift sources and its native layer build and tests are skipped
+- **THEN** the merge gate fails
+
+#### Scenario: Job with two areas skipped
+- **WHEN** a merge group changes only runtime tests, and the script tests' job, which compiles them, is skipped
 - **THEN** the merge gate fails
 
 #### Scenario: Job that ran where it shouldn't

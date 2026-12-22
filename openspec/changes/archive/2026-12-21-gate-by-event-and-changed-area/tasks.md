@@ -13,8 +13,8 @@
 
 ## 3. The workflow
 
-- [x] 3.1 In `ci.yml`: the table in the header, `Changes` with the six outputs, no `ready_for_review` and no draft condition, each macOS job for `merge_group` and its area, `Linux script tests` by area, and the patch check for `pull_request` with `patch` (design D1, D4, D5).
-- [x] 3.2 Add `Runtime compile`, and take the runtime suite's build out of the other jobs; remove the probe's build and `launch-clair.test.sh`; move the project format check to `Lint` (design D6).
+- [x] 3.1 In `ci.yml`: the table in the header, `Changes` with the five outputs, no `ready_for_review` and no draft condition, each macOS job for `merge_group` and its area, `Linux script tests` by area, and the patch check for `pull_request` with `patch` (design D1, D4, D5).
+- [x] 3.2 Rename the native job `ClairUI tests`; move the compiling of the runtime tests into `Script tests` as a step for `runtime_build`; remove the probe's build and `launch-clair.test.sh`; move the project format check to `Lint` (design D6).
 - [x] 3.3 Pass the areas and the eight results to `merge-gate.sh` from `Merge gate`. Verify that `actionlint` passes, and that `Merge gate` keeps its name and `always()` condition.
 - [x] 3.4 In `engine-update-status.sh`, return the pull request to draft when `Changes` didn't pass (design D4), with a test.
 
@@ -26,5 +26,5 @@
 ## 5. After the merge
 
 - [ ] 5.1 Waits for this pull request's own run and merge group: verify that the pull request's run starts no macOS job, that its merge group runs every macOS job (it changes a workflow), and that `Merge gate` passes in both.
-- [ ] 5.2 Waits for the first merge group that changes only Swift: verify that it runs `Native layer build and tests` and no other macOS job.
+- [ ] 5.2 Waits for the first merge group that changes only Swift: verify that it runs `ClairUI tests` and no other macOS job.
 - [ ] 5.3 Waits for the next engine update pull request: verify that the bot marking it ready starts no `ci.yml` run, and that its `Merge gate` still fails until the engine is published and `engine.yml` re-runs the engine check.

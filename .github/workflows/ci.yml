@@ -8,9 +8,8 @@
 #   Engine key                     Linux    always                 always
 #   Patch check                    macOS    patch, engine unbuilt  never
 #   Engine check                   Linux    always                 always
-#   Native layer build and tests   macOS    never                  native
-#   Script tests                   macOS    never                  mac_scripts
-#   Runtime compile                macOS    never                  runtime_build
+#   ClairUI tests                  macOS    never                  native
+#   Script tests                   macOS    never                  mac_scripts or runtime_build
 #   Merge gate                     Linux    always                 always
 #
 # A lower-case name is an area of the repository: the job runs only when the
@@ -18,7 +17,9 @@
 # the path map, and the Changes job runs it. A change to a workflow counts as
 # every area. Documentation, OpenSpec files, Changie fragments, the appcast,
 # crowdin.yml and version.txt are in no area, so they run only the jobs marked
-# always.
+# always. Script tests has two parts: the script tests, for mac_scripts, and
+# the compiling of the runtime tests, for runtime_build. The merge gate holds
+# two Macs at most.
 #
 # A pull request gets fast feedback from Linux, and uses a Mac only for the
 # patch check. The merge group is the last check before main: it runs each
@@ -193,11 +194,19 @@ jobs:
           fi
 
   scripts:
+    # Two parts, each for its own area: the script tests (mac_scripts), then
+    # the compiling of the runtime tests (runtime_build). They share a job so
+    # that the merge gate holds two Macs at most.
     name: Script tests
     needs: changes
-    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.mac_scripts == 'true' }}
+    if: >-
+      ${{ github.event_name == 'merge_group' &&
+          (needs.changes.outputs.mac_scripts == 'true' || needs.changes.outputs.runtime_build == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 15
+    env:
+      SCRIPTS_CHANGED: ${{ needs.changes.outputs.mac_scripts }}
+      RUNTIME_TESTS_CHANGED: ${{ needs.changes.outputs.runtime_build }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,22 +217,26 @@ jobs:
         run: ./.github/scripts/runner/select-xcode.sh
 
       - name: Install tools
+        if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         run: brew install cmark-gfm librsvg
 
       # scripts/package/package.test.sh builds real DMGs with dmgbuild, which needs Python 3.11
       # or later (scripts/package/fetch-dmgbuild.sh).
       - name: Set up Python
+        if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 
       # scripts/release/release-preflight.test.sh batches real fragments.
       - name: Install Changie
+        if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3.0.1
         with:
           version: v1.27.0
 
       - name: Install the DMG artwork tools
+        if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         run: python3 -m pip install --disable-pip-version-check -r resources/dmg/artwork-requirements.txt
 
       # Three at a time, the slowest first, each printed whole when it
@@ -235,6 +248,7 @@ jobs:
       # and translation sync scripts' tests run in the Linux script tests job,
       # where those scripts run.
       - name: Run script tests
+        if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         env:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
@@ -245,6 +259,24 @@ jobs:
             scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
             scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
             engine/steps/*.test.sh
+
+      # Only quality.yml runs the runtime tests. These two steps keep them
+      # compiling, and every test class in one of the groups quality.yml runs:
+      # a group that names a class the sources no longer have would run
+      # nothing for it. The script tests above run that test too, but only
+      # when a script changed. They come after the script tests, as the actool
+      # tests do, because Xcode's tools can unmount dmgbuild's disk images.
+      - name: Check the runtime test groups against the test classes
+        if: ${{ env.RUNTIME_TESTS_CHANGED == 'true' }}
+        run: ./.github/scripts/quality/runtime-test-group.test.sh
+
+      - name: Compile the runtime tests
+        if: ${{ env.RUNTIME_TESTS_CHANGED == 'true' }}
+        run: |
+          xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
+            -quiet build-for-testing
 
   # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
@@ -275,8 +307,8 @@ jobs:
           done
           exit "$failures"
 
-  native:
-    name: Native layer build and tests
+  clairui:
+    name: ClairUI tests
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native == 'true' }}
     runs-on: xcode-27
@@ -309,36 +341,6 @@ jobs:
       # with a comment (add-localization-support D12).
       - name: Check the native layer's text is translatable
         run: scripts/check-localization.sh --derived-data "$RUNNER_TEMP/DerivedData"
-
-  runtime-compile:
-    # Only quality.yml runs the suite. This keeps it compiling, and every test
-    # class in one of the groups quality.yml runs.
-    name: Runtime compile
-    needs: changes
-    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.runtime_build == 'true' }}
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Select Xcode
-        run: ./.github/scripts/runner/select-xcode.sh
-
-      # A group that names a class the sources no longer have would run
-      # nothing for it. The Script tests job runs this test too, but only
-      # when a script changed.
-      - name: Check the groups against the test classes
-        run: ./.github/scripts/quality/runtime-test-group.test.sh
-
-      - name: Build the runtime suite
-        run: |
-          xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
-            -quiet build-for-testing
 
   engine-key:
     name: Engine key
@@ -521,7 +523,7 @@ jobs:
     # GitHub counts a skipped required check as passed, so no job may pass
     # the gate by being skipped after a failure.
     name: Merge gate
-    needs: [changes, lint, linux-scripts, engine-check, native, scripts, runtime-compile]
+    needs: [changes, lint, linux-scripts, engine-check, clairui, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -544,13 +546,12 @@ jobs:
           LINT: ${{ needs.lint.result }}
           LINUX_SCRIPTS: ${{ needs.linux-scripts.result }}
           ENGINE_CHECK: ${{ needs.engine-check.result }}
-          NATIVE: ${{ needs.native.result }}
+          CLAIRUI: ${{ needs.clairui.result }}
           SCRIPTS: ${{ needs.scripts.result }}
-          RUNTIME_COMPILE: ${{ needs.runtime-compile.result }}
         run: |
           ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" \
             --area native="$NATIVE_CHANGED" --area mac_scripts="$MAC_SCRIPTS_CHANGED" \
             --area linux_scripts="$LINUX_SCRIPTS_CHANGED" \
             --area runtime_build="$RUNTIME_BUILD_CHANGED" \
             changes="$CHANGES" lint="$LINT" linux-scripts="$LINUX_SCRIPTS" engine-check="$ENGINE_CHECK" \
-            native="$NATIVE" scripts="$SCRIPTS" runtime-compile="$RUNTIME_COMPILE"
+            clairui="$CLAIRUI" scripts="$SCRIPTS"

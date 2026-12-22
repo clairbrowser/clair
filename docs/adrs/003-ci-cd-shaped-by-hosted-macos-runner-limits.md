@@ -23,7 +23,7 @@ How do we arrange checks, merges and releases so that a pull request gets its an
 * A merge takes minutes, so many changes can land in a day.
 * No release ships a commit the suite hasn't passed on.
 * Nobody starts a run by hand and waits for it, except to release sooner.
-* One run never takes all five macOS runners.
+* One run never takes all five macOS runners, and the merge gate never more than two.
 * What runs can be read at a glance: one condition a job, not skips added one on another to save time.
 * Anything that can run on Linux does.
 * No pull request can start a job on the self-hosted Mac.
@@ -46,7 +46,7 @@ Chosen option: "Quality checks nightly, gating releases, behind a fast merge gat
 Each stage has one job:
 
 * **A pull request** gets fast feedback from Linux: lint, the engine check, and the tests of the scripts that run on Linux. It builds nothing on a Mac. The one macOS job it can start is the patch check, when it changes what that check applies and its engine isn't published yet.
-* **Its merge group** is the last check before `main`. It runs the Linux jobs again on the commit that will land, and each macOS job whose area of the repository changed: the native build and tests, the script tests, and the build of the runtime suite. It runs no patch check, because it can't land without a published engine, which the same patches built.
+* **Its merge group** is the last check before `main`. It runs the Linux jobs again on the commit that will land, and each of its two macOS jobs whose area of the repository changed: `ClairUI tests` (the native build and unit tests) and `Script tests` (the script tests, and the compiling of the runtime tests). It runs no patch check, because it can't land without a published engine, which the same patches built.
 * **The night** runs the runtime suite on `main`'s latest commit, whatever merged that day. A failed night re-runs its failed jobs once, and then opens the `quality-failure` issue with the commits merged since the last pass.
 * **A release** ships only a commit the suite passed on. It counts a quality run that passed on exactly that commit, normally the night's, and runs the suite itself when there is none. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
@@ -61,8 +61,7 @@ Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and 
 | Merge gate: Linux script tests | Linux | The same, when a script changed |
 | Patch check | GitHub-hosted Mac | A pull request that changes what the check applies, until its engine is published |
 | Merge gate: native build and tests | GitHub-hosted Mac | A merge group that changes the native layer |
-| Merge gate: script tests | GitHub-hosted Mac | A merge group that changes a script or a file its tests read |
-| Merge gate: runtime suite build | GitHub-hosted Mac | A merge group that changes the runtime suite's sources |
+| Merge gate: script tests, and compiling the runtime tests | GitHub-hosted Mac | A merge group that changes a script or a file its tests read, or a runtime test |
 | Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published. It needs an unlocked login session, which the self-hosted Mac's runner doesn't have |
 | Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | The nightly schedule; a release whose commit no run passed on; the author, by hand |
 | Retry of a failed night | Linux | The end of a nightly run whose first attempt failed |
@@ -76,7 +75,6 @@ Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and 
 * Good, because what runs can be read from the workflow's table: an event and the changed paths.
 * Good, because a release is as safe as before: it ships only a commit the suite passed on.
 * Bad, because a pull request learns that its Swift doesn't build, or that a unit test fails, only in the merge queue, where the failure removes it from the queue. The local checks before queueing are what catch it earlier.
-* Bad, because a change that touches several areas holds up to three macOS runners in its merge group.
 * Bad, because `main` can hold a commit that fails the suite, from its merge until a fix lands. The release gate is what keeps this honest: nothing ships from a red `main`.
 * Bad, because a failure points at up to a day of merges, not at one pull request. The issue links the range, and whoever fixes it has to find the change in it.
 * Bad, because a change that breaks the suite also blocks the release of every change merged with it.

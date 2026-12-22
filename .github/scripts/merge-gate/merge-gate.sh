@@ -22,7 +22,8 @@ set -euo pipefail
 #   never    on no run of that event: it must be skipped.
 #   <area>   only when the Changes job said the area changed: it must pass
 #            then, and be skipped when the area didn't change. When the
-#            Changes job said nothing, it must pass, so a skip fails.
+#            Changes job said nothing, it must pass, so a skip fails. With
+#            <area>|<area>, the job runs when either changed.
 # The macOS jobs run in the merge queue only. The patch check isn't here: the
 # engine check needs it, and fails unless it passed or was skipped.
 #
@@ -32,9 +33,8 @@ changes            always          always
 lint               always          always
 linux-scripts      linux_scripts   linux_scripts
 engine-check       always          always
-native             never           native
-scripts            never           mac_scripts
-runtime-compile    never           runtime_build
+clairui            never           native
+scripts            never           mac_scripts|runtime_build
 "
 
 die() {
@@ -47,7 +47,10 @@ while read -r job on_pull_request on_merge_group; do
   [[ -n "$job" ]] || continue
   jobs+="$job "
   for rule in "$on_pull_request" "$on_merge_group"; do
-    [[ "$rule" == always || "$rule" == never || "$needed_areas" == *" $rule "* ]] || needed_areas+="$rule "
+    [[ "$rule" != always && "$rule" != never ]] || continue
+    for area in ${rule//|/ }; do
+      [[ "$needed_areas" == *" $area "* ]] || needed_areas+="$area "
+    done
   done
 done <<<"$rules"
 
@@ -99,10 +102,21 @@ while read -r job on_pull_request on_merge_group; do
     always) expected=success why="" ;;
     never) expected=skipped why=" (it doesn't run for a $event)" ;;
     *)
-      case "$(value_of "$areas" "$rule")" in
-        true) expected=success why=" ($rule changed)" ;;
-        false) expected=skipped why=" ($rule didn't change)" ;;
-        *) expected=success why=" (the Changes job didn't say whether $rule changed)" ;;
+      # Changed when any of the rule's areas did, unchanged when none did,
+      # and unknown when none did but the Changes job left one out.
+      changed=false
+      for area in ${rule//|/ }; do
+        case "$(value_of "$areas" "$area")" in
+          true) changed=true; break ;;
+          false) ;;
+          *) changed=unknown ;;
+        esac
+      done
+      names="${rule//|/ or }"
+      case "$changed" in
+        true) expected=success why=" ($names changed)" ;;
+        false) expected=skipped why=" ($names didn't change)" ;;
+        *) expected=success why=" (the Changes job didn't say whether $names changed)" ;;
       esac ;;
   esac
   result="$(value_of "$results" "$job")"

@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 
 areas="linux_scripts native mac_scripts runtime_build"
-macos_jobs="native scripts runtime-compile"
+macos_jobs="clairui scripts"
 
 # gate <event> <changed areas> [<job>=<result>...]: runs the gate with every
 # area in the list as true and the others as false. A job passes unless its
@@ -31,15 +31,17 @@ gate() {
   for job in changes lint linux-scripts engine-check $macos_jobs; do
     [[ " $* " != *" $job="* ]] || continue
     case "$job" in
-      linux-scripts) rule=linux_scripts ;;
-      native) rule=native ;;
-      scripts) rule=mac_scripts ;;
-      runtime-compile) rule=runtime_build ;;
+      linux-scripts) rule="linux_scripts" ;;
+      clairui) rule="native" ;;
+      scripts) rule="mac_scripts runtime_build" ;;
       *) rule=always ;;
     esac
     result=success
     if [[ "$rule" != always ]]; then
-      [[ " $changed " == *" $rule "* ]] || result=skipped
+      result=skipped
+      for area in $rule; do
+        [[ " $changed " != *" $area "* ]] || result=success
+      done
       [[ "$event" != pull_request || "$job" == linux-scripts ]] || result=skipped
     fi
     args+=("$job=$result")
@@ -65,7 +67,7 @@ grep -q "The merge gate passed" "$work/out"
 check "it says so" 0 $?
 gate pull_request "$areas"
 check "a pull request that changes every area passes with its macOS jobs skipped" 0 $?
-grep -q "ok       native: skipped (it doesn't run for a pull_request)" "$work/out"
+grep -q "ok       clairui: skipped (it doesn't run for a pull_request)" "$work/out"
 check "it says why a macOS job was skipped" 0 $?
 for job in $macos_jobs; do
   gate pull_request "$areas" "$job=success"
@@ -73,7 +75,7 @@ for job in $macos_jobs; do
   gate pull_request "$areas" "$job=failure"
   check "a pull request whose $job job ran and failed fails" 1 $?
 done
-grep -q "FAIL     runtime-compile: failure, expected skipped (it doesn't run for a pull_request)" "$work/out"
+grep -q "FAIL     scripts: failure, expected skipped (it doesn't run for a pull_request)" "$work/out"
 check "it names the job, its result and the expected one" 0 $?
 
 # A merge group runs each macOS job whose area changed, and no other.
@@ -93,14 +95,19 @@ while read -r job area; do
   gate merge_group none "$job=success"
   check "a merge group that doesn't change $area fails when $job ran" 1 $?
 done <<'EOF'
-native native
+clairui native
 scripts mac_scripts
-runtime-compile runtime_build
+scripts runtime_build
 EOF
 gate merge_group native scripts=success
-grep -q "FAIL     scripts: success, expected skipped (mac_scripts didn't change)" "$work/out"
-check "it says which area a job that ran belongs to" 0 $?
-gate merge_group "native mac_scripts" native=success scripts=failure
+grep -q "FAIL     scripts: success, expected skipped (mac_scripts or runtime_build didn't change)" "$work/out"
+check "it says which areas a job that ran belongs to" 0 $?
+gate merge_group runtime_build
+grep -q "ok       scripts: success (mac_scripts or runtime_build changed)" "$work/out"
+check "the script tests job runs for the runtime tests alone" 0 $?
+gate merge_group "mac_scripts runtime_build"
+check "a merge group that changes both of a job's areas passes when it ran" 0 $?
+gate merge_group "native mac_scripts" clairui=success scripts=failure
 check "a merge group fails when one of two macOS jobs failed" 1 $?
 
 # The Linux script tests run by area on both events.
@@ -114,16 +121,22 @@ for event in pull_request merge_group; do
 done
 
 # The Changes job said nothing: no job may pass by being skipped.
-gate merge_group unknown changes=failure native=skipped scripts=skipped \
-  runtime-compile=skipped linux-scripts=skipped
+gate merge_group unknown changes=failure clairui=skipped scripts=skipped linux-scripts=skipped
 check "a merge group whose Changes job failed fails" 1 $?
 for job in linux-scripts $macos_jobs; do
   grep -q "FAIL     $job: skipped, expected success (the Changes job didn't say" "$work/out"
   check "it fails the skipped $job job when no area is known" 0 $?
 done
-gate merge_group unknown native=skipped scripts=skipped \
-  runtime-compile=skipped linux-scripts=skipped
+gate merge_group unknown clairui=skipped scripts=skipped linux-scripts=skipped
 check "skipped jobs fail when the areas are empty, even if the Changes job passed" 1 $?
+"$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=false \
+  --area runtime_build= changes=success lint=success linux-scripts=skipped engine-check=success \
+  clairui=skipped scripts=skipped >"$work/out" 2>&1
+check "a job skipped with one of its two areas unknown fails" 1 $?
+"$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=true \
+  --area runtime_build= changes=success lint=success linux-scripts=skipped engine-check=success \
+  clairui=skipped scripts=success >"$work/out" 2>&1
+check "a job that ran because one of its two areas changed passes, the other unknown" 0 $?
 gate pull_request unknown changes=cancelled linux-scripts=skipped
 check "a pull request whose Changes job was cancelled fails" 1 $?
 gate merge_group "$areas" changes=failure
@@ -147,18 +160,20 @@ grep -q "no result given for 'lint'" "$work/out"
 check "it names the missing job" 0 $?
 "$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=false \
   changes=success lint=success linux-scripts=skipped engine-check=success \
-  native=skipped scripts=skipped runtime-compile=skipped >"$work/out" 2>&1
+  clairui=skipped scripts=skipped >"$work/out" 2>&1
 check "a missing area is refused" 2 $?
 grep -q "no --area given for 'runtime_build'" "$work/out"
 check "it names the missing area" 0 $?
 "$script" --area linux_scripts=false --area native=false --area mac_scripts=false \
   --area runtime_build=false changes=success lint=success linux-scripts=skipped \
-  engine-check=success native=skipped scripts=skipped runtime-compile=skipped >"$work/out" 2>&1
+  engine-check=success clairui=skipped scripts=skipped >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
 gate pull_request none changes=success changes=success
 check "a job given twice is refused" 2 $?
 gate pull_request none other=success
 check "an unknown job is refused" 2 $?
+gate pull_request none runtime-compile=skipped
+check "a job the gate no longer has is refused" 2 $?
 gate pull_request none lint=passed
 check "an unknown result is refused" 2 $?
 gate workflow_dispatch none

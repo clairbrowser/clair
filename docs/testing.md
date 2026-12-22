@@ -21,7 +21,7 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 - **GitHub's hosted Macs are scarce.** The organization gets at most five at once, on a preview image (`xcode-27`). By day a job can wait a long time, and GitHub cancels one that no runner took after about half an hour ("The job was not acquired by Runner of type hosted"). So Mac work is kept small, and placed where a missing runner hurts least.
 - **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. The one exception is the patch check, which is to move to Linux.
 - **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
-- **The gate's Mac jobs are to move to a second provider's runners,** with a monthly budget of minutes and two machines at once. Until then they stay on `xcode-27`. The night keeps GitHub's Macs either way.
+- **The gate's Mac jobs are to move to a second provider's runners,** with a monthly budget of minutes and two machines at once, which is why the gate has two Mac jobs and no more. Until then they stay on `xcode-27`. The night keeps GitHub's Macs either way.
 - **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
 - **One retry, then an issue.** A failed night re-runs its failed jobs once, then opens the `quality-failure` issue with the failing tests and the commits since the last pass.
 - **A release counts only a run on exactly its commit.** Releasing the commit the night tested needs no Mac by day. Any other commit runs the suite in the release.
@@ -31,7 +31,7 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 
 ## What runs
 
-Every check, and the time it should stay under. The whole merge gate should take 5 minutes or less.
+Every check, and the time it should stay under. The whole merge gate should take 5 minutes or less, and it holds two Macs at most: `ClairUI tests` and `Script tests`.
 
 | Check | What it does | Runs for | Runner | Goal |
 | --- | --- | --- | --- | --- |
@@ -39,9 +39,8 @@ Every check, and the time it should stay under. The whole merge gate should take
 | `Linux script tests` | The tests of the scripts that run on Linux: the engine update, the translation sync, the gate's own | The same, when `linux_scripts` changed | Linux | 1 min |
 | `Engine key`, `Engine check` | Works out the engine key; passes when it is unchanged or its engine is published | Every pull request push and merge group | Linux | 1 min |
 | `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos. Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Mac, to move to Linux | 20 min |
-| `Native layer build and tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
-| `Script tests` | Every other `*.test.sh`, three at a time | A merge group, when `mac_scripts` changed | Mac | 3 min |
-| `Runtime compile` | Builds the runtime suite, and checks its groups name real classes | A merge group, when `runtime_build` changed | Mac | 2 min |
+| `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
+| `Script tests` | Two parts. The script tests: every other `*.test.sh`, three at a time, when `mac_scripts` changed. Then "Compile the runtime tests": builds the runtime tests without running them and checks their groups name real classes, when `runtime_build` changed | A merge group, when either area changed | Mac | 4 min |
 | `Merge gate` | The verdict: every job above did what this table says. The one required check | Every pull request push and merge group | Linux | seconds |
 | `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 25 min each, within 5 min of each other |
 | `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | Mac | 1 min |
@@ -67,10 +66,10 @@ A behavior is tested once, at the cheapest kind that can show it's broken.
 
 | Kind | Where | Cost of one more | Checked by |
 | --- | --- | --- | --- |
-| Logic unit test | `native/ClairUITests`, a suite that opens no window | 0.1 s | `Native layer build and tests` |
+| Logic unit test | `native/ClairUITests`, a suite that opens no window | 0.1 s | `ClairUI tests` |
 | Window unit test | `native/ClairUITests`, a suite that opens a window or runs the run loop | 2.5 s | The same |
 | Script test | `*.test.sh` beside its script | seconds | `Script tests`, `Linux script tests` |
-| Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 26 s on average, 6 s before its first step | `Runtime Tests` |
+| Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 26 s on average, 6 s before its first step | `Runtime Tests`, at night; `Script tests` only compiles them |
 | Probe | `tests/probe/` | a manual run | Nobody: it is a tool |
 
 Which kind a behavior belongs to:

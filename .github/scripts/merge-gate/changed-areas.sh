@@ -33,7 +33,7 @@ areas_of() {
   esac
 
   # native: ClairUI's build, its unit tests and the localization check
-  # (Native layer build and tests).
+  # (ClairUI tests).
   case "$1" in
     native/* | \
     resources/icon/logo-mono-large.svg | resources/icon/logo-mono-tile.svg | \
@@ -50,7 +50,7 @@ areas_of() {
   esac
 
   # mac_scripts: the scripts whose tests need a Mac, and the files those tests
-  # read (Script tests).
+  # read (the script tests of Script tests).
   case "$1" in
     scripts/* | .github/scripts/* | engine/steps/* | engine/overlay/* | \
     resources/* | package.sh | .changie.yaml | native/ClairHost.h)
@@ -63,7 +63,8 @@ areas_of() {
       echo linux_scripts ;;
   esac
 
-  # runtime_build: the runtime suite's sources and project (Runtime compile).
+  # runtime_build: the runtime tests' sources and project (the compile step
+  # of Script tests).
   case "$1" in
     tests/runtime/ClairRuntimeTests*)
       echo runtime_build ;;
