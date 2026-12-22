@@ -193,8 +193,9 @@ A patch-level update usually needs nothing more. For a new major, or when the pa
 2. **Keep the download hashes.** Every download in `engine/downloads*.ini` must declare a hash: `engine/retrieve_and_unpack_resource.py` refuses a file with a download that has none. Upstream pins no hash for `[rust]` and `[rustc-dev]`, so keep Clair's `sha256` lines when syncing and update them with the version: each is the one rust-lang publishes beside the archive, at its URL with `.sha256` appended.
 3. **Check the SDK.** The Xcode that ungoogled-chromium-macos's CI builds that tag with (`BASE_XCODE_PATH` in its `.github/scripts/github_prepare_xcode.sh`) has the newest SDK known to work with that Chromium. When its major version differs from `engine/macos-sdk-major`, set the file to it, or note in the pull request why Clair stays. Confirm the SDK version that Xcode ships, not assuming it matches Xcode's, and that the runner has it.
 4. **Grep the new Chromium for `IDC_TAB_MENU`** (`chrome/browser/app_controller_mac.mm`, `chrome/browser/ui/cocoa/`). Clair deletes Chromium's Tab menu at start-up, and Chromium's code that looks it up today handles its absence. A new user that doesn't check for nil would crash when a window becomes main, which the patch check can't see.
+5. **Check whether Chromium turned `kVerifyMTCs` on by default.** Chromium registers the certificate data's fast-push component (`oaanfgijljhkdknnacjidbpmmgnghhjj`) only when it is, and the update-check filter in `engine/patches/clair/restore-web-store.patch` lets through only CRLSet and the PKI metadata component, so the fast-push one would silently stay unfetched until the filter adds it.
 
-To move the pin by hand, for a tag the bot doesn't follow (ungoogled-chromium-macos doesn't tag every version):
+To move the pin by hand, for a tag the bot doesn't follow: ungoogled-chromium-macos doesn't tag every version, and the bot follows only the newest tag, so a security tag for the old Chromium major is never offered once a newer major is tagged:
 
 ```sh
 git -C ungoogled-chromium fetch --tags
