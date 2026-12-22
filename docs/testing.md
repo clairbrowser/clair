@@ -1,6 +1,6 @@
 # Testing
 
-How Clair's tests are arranged: what exists, where each runs, how long it may take, and why it is set up this way. The rules for writing a test are in `CLAUDE.md` ("Testing policy", "Unit tests in ClairUI", "Runtime tests", "Maintaining tests"). [Building](building.md#quality-checks) has the detail of running and debugging the runtime suite, and [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) the options that were weighed.
+How Clair's tests are arranged: what exists, where each runs, how long it may take, and why it is set up this way. It also says when a test is worth adding and how the suites are kept from growing; `CLAUDE.md` has those rules in short ("Testing policy", "Unit tests in ClairUI", "Runtime tests", "Maintaining tests"). [Building](building.md#quality-checks) has the detail of running and debugging the runtime suite, and [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) the options that were weighed.
 
 ## The shape
 
@@ -100,13 +100,53 @@ A pull request's own run builds nothing on a Mac, so a Swift error or a failing 
 - **A script:** its `*.test.sh`, and `shellcheck -S warning`.
 - **A runtime test:** build the suite, and leave running it to the night: `xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests -destination "platform=macOS,arch=arm64" build-for-testing`.
 
-## Keeping the suites small
+## When to add a test
 
-- **Extend a launch before adding a runtime test.** A test with the same arguments, preferences, profiles and pages takes the new steps. A relaunch costs 8 to 12 s: check everything it can show after one.
-- **Wait on a condition, never for a time.** No sleep is needed before a quit: quitting saves the session and the preferences. To show that nothing happens, check once after a later step.
+The suites grew from 444 unit tests to about 1,480, and from 103 runtime tests to 168, in five weeks, mostly from tests that repeated each other. A new test has to earn its time.
+
+Add one for:
+
+- a spec scenario about behavior that no test covers, at either layer;
+- a regression, with the bug named in its comment;
+- a real edge case: none, one or many, the 500 × 300 window, the 164 pt sidebar, Reduce Motion, incognito, a cancel that must change nothing, bad input;
+- the one layout test and the one observation test each view needs;
+- a stored format, a preferences key or an identifier, which stays pinned although it reads like a constant.
+
+Don't add one for:
+
+- how something looks (a colour, a spacing, an icon, copy): the probe compares it when it changes;
+- a constant, a default, a plain pass-through, or what AppKit, SwiftUI or Foundation do by themselves;
+- a variant that takes the same branch as an existing test, or the plain path an edge-case test already walks;
+- through a window, a decision that a test of its logic pins;
+- at runtime, what a unit test pins (a title, a menu's items, a list's order, a dialog's wording), or each branch of a decision;
+- something that can't run on a hosted runner: a test that always skips is deleted;
+- documentation, OpenSpec, Changie or Sparkle files.
+
+A runtime test says in its comment which row of the table above makes it one; without one, it's a unit test. What the build-pipeline spec lists under "Runtime suite contents" and "Native window coverage" stays, whatever else is merged or removed.
+
+## Keeping a test cheap
+
+- **Extend a launch before adding a runtime test.** A test with the same arguments, preferences, profiles and pages takes the new steps. A relaunch costs 8 to 12 s: check everything it can show after one. Keep a scenario under about 60 s, with a message on each assertion that names its step.
+- **Wait on a condition, never for a time.** No sleep is needed before a quit: quitting saves the session and the preferences. To show that nothing happens, check once after a later step, or make the wait a closure the test replaces.
+- **Test the decision, not the view.** Put it in a function that needs no view. The window suites are a seventh of the unit tests and three quarters of their time.
 - **No real network.** Pages come from `tests/runtime/pages`. A request for another host is sent to the suite's server in that host's name, with `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`, as `SearchTests` does.
-- **Each change that adds a test** merges or removes what it supersedes, and says in its pull request what it cost: launches added and removed, or window tests added and removed.
-- **When a runtime job grows,** shorten it by merging, moving to a unit test or removing. Moving classes between the three groups (`.github/scripts/quality/runtime-test-group.sh`) evens them out without shortening any, so do it last.
+- **Safe to run beside other tests.** No `UserDefaults.standard`, no fixed path under `/tmp`, and every popover and window closed: the unit tests are to be split across processes.
+
+## Maintaining tests
+
+Each time a change adds or changes a test:
+
+1. **Read the suite or the class it lands in**, all of it, before writing the test.
+2. **Merge or remove what the new test supersedes**, in the same pull request: a test whose path the new one walks, a variant that now takes the same branch, a runtime test whose decision moved into `ClairUI`. Delete a removed test with the helpers only it used; never disable it.
+3. **Say what it cost** in the pull request. For a runtime class: its time in the latest nightly run, the launches and relaunches added and removed (6 s a launch, 8 to 12 s a relaunch), and what was merged or removed to make room, or why nothing could go. For unit tests: how many were added and removed in suites that open a window. Never start a quality run to time a test. Read the class in the first nightly run after the merge, and follow up if it grew by more than predicted:
+
+   ```sh
+   gh run view --job <id> --log | grep -E "Test Case .* (passed|failed) \(|Executed [0-9]+ tests"
+   ```
+
+4. **Fix or delete a test that passed on its retry**, whoever's change it was.
+
+When a runtime job grows, shorten it by these rules first. Moving classes between the three groups (`.github/scripts/quality/runtime-test-group.sh`) evens them out without shortening any, so do it last.
 
 ### A retried pass is a failure
 
