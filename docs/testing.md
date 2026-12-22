@@ -1,6 +1,6 @@
 # Testing
 
-How Clair's tests are arranged: what exists, where each runs, how long it may take, and why it is set up this way. It also says when a test is worth adding and how the suites are kept from growing; `native/CLAUDE.md` and `tests/CLAUDE.md` have those rules in short. [Building](building.md#quality-checks) has the detail of running and debugging the runtime suite, and [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) the options that were weighed.
+Every check Clair has: where each runs, how long it may take, and why it is set up this way. Also when a test is worth adding and how the suites are kept from growing; `native/CLAUDE.md` and `tests/CLAUDE.md` have those rules in short. [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) records the options that were weighed.
 
 ## The shape
 
@@ -13,26 +13,22 @@ A change is checked in four places, each with one job:
 | Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
 | Night | Once a night, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
 
-A release ships only a commit the night's run passed on, and runs the suite itself when that commit has no passed run. The author can start a release with the checks skipped (`skip-quality`).
+A release ships only a commit the suite passed on ([Quality checks](#quality-checks)), unless the author starts it with the checks skipped (`skip-quality`).
 
 ## Why it is arranged this way
 
-- **Development speed comes first.** A pull request hears back in about a minute and merges in about five, so many changes can land in a day. Every choice below is made to keep that true without letting a broken build reach users.
+- **Development speed comes first.** A pull request hears back in about a minute and merges in about five. Every choice below keeps that true without letting a broken build reach users.
 - **GitHub's hosted Macs are scarce.** The organization gets at most five at once, on a preview image (`xcode-27`). By day a job can wait a long time, and GitHub cancels one that no runner took after about half an hour ("The job was not acquired by Runner of type hosted"). So Mac work is kept small, and placed where a missing runner hurts least.
-- **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. Its patch check runs on Linux too, and leaves the two steps that need a Mac to the engine build ([What the patch check leaves out](#what-the-patch-check-leaves-out)).
-- **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
-- **The gate's Mac jobs run on a second provider's runners,** so a merge doesn't wait on GitHub's scarce pool. The provider gives two machines at once and a budget of minutes, which is why the gate has two Mac jobs and no more, and why they run for merges, not pushes. Every other Mac job keeps GitHub's runner ([ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md)).
-- **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are most likely to be free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
-- **A Cloudflare Worker starts the night's run at 07:00 UTC,** 2am in New York in winter and 3am in summer ([`infra/nightly-quality`](../infra/nightly-quality/README.md)). GitHub's own schedule started this repository's runs 5.5 to 11 hours late, in the working day, when a hosted Mac is hardest to get. This is the only place the time is written; the Worker's `cloudflare.config.ts` sets it.
-- **One retry, then an issue.** A failed night re-runs its failed jobs once, then opens the `quality-failure` issue with the failing tests and the commits since the last pass.
-- **A release counts only a run on exactly its commit.** Releasing the commit the night tested needs no Mac by day. Any other commit runs the suite in the release.
-- **One condition a job.** Each job runs by its event and its area, and the table below is the whole of it. Don't add a skip on top of another to save minutes: what runs must be readable from a pull request.
-- **Agents never start the runtime suite.** A run holds three hosted Macs for half an hour. `quality.yml` starts each night, in a release, or when the author starts it.
-- **No test compiles Chromium, and none runs on the self-hosted Mac.** That Mac builds engines and signs releases, has no login session, and never runs a pull request's code ([ADR 001](adrs/001-where-to-build-the-chromium-engine.md)). A change to the engine merges only once its engine is published.
+- **Mac time follows merges, not pushes.** A pull request is pushed to many times and merged once, so its pushes use no Mac, and the gate's Mac jobs run in the merge queue, each only when the change touches its area. Only someone with write access can queue, so a fork's code reaches these runners only after that.
+- **The gate's Mac jobs run on a second provider's runners,** so a merge doesn't wait on GitHub's pool. The provider gives two machines at once and a budget of minutes, which is why the gate has two Mac jobs and no more. Every other Mac job keeps GitHub's runner.
+- **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are most likely to be free. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
+- **A Cloudflare Worker starts the night's run at 07:00 UTC,** 2am in New York in winter and 3am in summer ([`infra/nightly-quality`](../infra/nightly-quality/README.md)). GitHub's own schedule started this repository's runs 5.5 to 11 hours late, in the working day. This is the only place the time is written; the Worker's `cloudflare.config.ts` sets it.
+- **One condition a job.** Each job runs by its event and its area, and the table below is the whole of it. Don't add a skip on top of another to save minutes, or a new macOS job or matrix entry: what runs must be readable from a pull request.
+- **No test compiles Chromium, and none runs on the self-hosted Mac.** That Mac builds engines and signs releases, has no login session, and never runs a pull request's code ([ADR 001](adrs/001-where-to-build-the-chromium-engine.md)).
 
 ## What runs
 
-Every check, and the time it should stay under. The whole merge gate should take 5 minutes or less, and it holds two Macs at most: `ClairUI tests` and `Script tests (macOS)`.
+Every check, and the time it should stay under. The whole merge gate (`.github/workflows/ci.yml`) should take 5 minutes or less, and it holds two Macs at most: `ClairUI tests` and `Script tests (macOS)`.
 
 | Check | What it does | Runs for | Runner | Goal |
 | --- | --- | --- | --- | --- |
@@ -43,7 +39,7 @@ Every check, and the time it should stay under. The whole merge gate should take
 | `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
 | `Script tests (macOS)` | Two parts. The script tests: every other `*.test.sh`, three at a time, when `mac_scripts` changed. Then "Compile the runtime tests": builds the runtime tests without running them and checks their groups name real classes, when `runtime_build` changed | A merge group, when either area changed | Mac | 4 min |
 | `Merge gate` | The verdict: every job above did what this table says. The one required check | Every pull request push and merge group | Linux | seconds |
-| `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 25 min each, within 5 min of each other |
+| `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite ([Quality checks](#quality-checks)) | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 25 min each, within 5 min of each other |
 | `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | Mac | 1 min |
 | The probe (`tests/probe/`) | Compares a window with Dia's or another build's, and walks the window through its sizes. A development tool: `Lint` shellchecks its scripts, and no check builds, tests or runs it | By hand, when a view changes | The development Mac | |
 
@@ -59,7 +55,9 @@ The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A 
 
 A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
 
-`Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
+- **The verdict.** `Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
+- **Drafts.** A draft pull request runs the same jobs as any other, and marking one ready for review starts no run.
+- **A push to `main` runs no gate,** so a commit pushed past `main`'s ruleset never passed it: the release commit, or an admin's merge that bypasses the queue.
 
 ### A pull request, from push to `main`
 
@@ -135,9 +133,19 @@ flowchart TD
   mgate -->|"failed"| removed
 ```
 
+### The engine check and the patch check
+
+A pull request that changes the engine key ([Building](building.md#building-in-github-actions-the-usual-way)) can't merge until its engine is published:
+
+- **`Engine key`** compares the pull request's key with its base's. When they differ, its log lists the engine inputs the pull request changed.
+- **`Patch check`** takes about 10 minutes. Its log names whatever no longer applies: each patch on a `clair-patch-failed: <path>` line ([Editing patches](building.md#editing-patches)), an overlay file that clashes with a Chromium file, or a logo path that no longer exists in Chromium (`resources/icon/README.md`). Once the engine is published the job is skipped, because `engine.yml` applied the same inputs to build it.
+- **`Engine check`** passes at once when the key is unchanged. Otherwise it fails until `chromium-engine-<key>` is published, and its error gives the `gh workflow run engine.yml` command that builds it. Once `engine.yml` publishes an engine, it re-runs the engine check of every open pull request waiting for that key, so the pull request turns green by itself.
+
+In the merge queue, the engine check uses the key of the merge group's own commit, which is what lands, and the patch check doesn't run. Two pull requests that each change the engine can therefore need an engine neither built: merge `main` into the second one's branch, build its engine and queue it again.
+
 ### What the patch check leaves out
 
-`Patch check` runs `build.sh`'s patch-only mode on Linux, and the engine build runs the whole `prepare` stage on the self-hosted Mac. The check can't show what only a Mac can. A pull request that changes the engine can't merge until its engine is published, so each of these is still found before `main`, but later:
+`Patch check` runs `build.sh`'s patch-only mode on Linux, so it can't show what only a Mac can. The engine build runs the whole `prepare` stage, and a pull request can't merge without its engine, so each of these is still found before `main`, but later:
 
 | Not checked on Linux | Still checked by |
 | --- | --- |
@@ -145,6 +153,47 @@ flowchart TD
 | The macOS toolchains download, match their hashes and unpack (`engine/downloads-arm64.ini`) | The engine build, about 10 minutes in |
 | The Mac's own `patch` applies the series as GNU patch does | The engine build |
 | No overlay file or patch clashes with a Chromium file by letter case alone: Linux's disk tells `Foo.h` from `foo.h`, the Mac's doesn't | The engine build |
+
+## Quality checks
+
+`.github/workflows/quality.yml` packages the app from the commit's engine and runs the runtime suite in `tests/runtime/` against it. The quality checks gate releases, not merges: a pull request merges on the merge gate alone, and a release ships only a commit they passed on ([Releasing](releasing.md)).
+
+### When they run
+
+- **Every night,** on `main`'s latest commit, whatever merged that day, started by the Worker with `report_issue` set.
+- **By hand,** on any branch, when the author starts them: `gh workflow run quality.yml`, with `--ref <branch>` for a branch other than `main`. Add `-f report_issue=true` to have the run report to the `quality-failure` issue as the nightly run does. A newer run started by hand on a branch cancels the older one. An agent never starts them: a run holds three hosted Macs for half an hour.
+- **In a release,** when no run has passed on exactly the commit being released (`.github/scripts/quality/find-quality-pass.sh`). A release of the commit the night tested runs none, and so needs no Mac by day.
+
+Every run runs the whole suite. If there's no engine for the commit's key, the run fails with "no engine for <key>" and the command to build it.
+
+### When a night fails
+
+A failed nightly run covers every commit merged since the last run that passed, up to a day of them, and `main` stays red until a fix merges and a run passes. A release started meanwhile runs the suite on its own commit and stops when it fails.
+
+- **One retry, then an issue.** When the first attempt of a run on `main` fails, `.github/workflows/retry-quality.yml` re-runs its failed jobs once. If the second attempt fails too, the run opens the `quality-failure` issue, or comments on the open one, with the failing tests and a link to the commits since the last run that passed. A later pass closes the issue. A run on another branch isn't retried.
+- **Fixing it.** Read the failing tests in the issue and find the pull request among the linked commits. The author can check the fix on its branch before merging (`gh workflow run quality.yml --ref <branch>`) and, after it merges, close the issue without waiting for the night (`gh workflow run quality.yml -f report_issue=true`); otherwise the next night's pass closes it.
+- **A test that passed on the retry** hid a bug all the same: fix it or delete it ([A retried pass is a failure](#a-retried-pass-is-a-failure)).
+
+### The three jobs
+
+The suite runs as three parallel jobs on hosted Macs, `Runtime Tests (1)`, `(2)` and `(3)`, split by test class so each runs about the same time. `.github/scripts/quality/runtime-test-group.sh` is the list: groups 1 and 2 name their classes, and group 3 runs every class they don't, so a new class always runs. When the suite doesn't run, GitHub shows the skipped job as `Runtime Tests`.
+
+When a job grows, first shorten it ([Maintaining tests](#maintaining-tests) says when to tell the author). Only then move classes between groups, from a full run's job durations and per-class times (`Executed N tests … in S seconds` in each job's log). Besides its tests, group 1 packages the update and group 3 verifies the app.
+
+### The suite
+
+`tests/runtime/ClairRuntimeTests/` is an XCUITest bundle that drives the native UI through the accessibility APIs and reads page state over the Chrome DevTools Protocol. `tests/runtime/run.sh` packages the commit and runs the tests against it; its header says how.
+
+- **Debugging a failure.** Read the failing test's message in the job log. A failed job's `runtime-results-<group>` artifact, such as `runtime-results-1`, has the result bundle, each launch's Clair log, the web server's log and Sparkle's log.
+- **Running it on your Mac.** The tests delete Clair's data directory, preferences and keychain item for the current user, so `run.sh` refuses to run outside a hosted runner unless `CLAIR_RUNTIME_DELETE_MY_DATA=1` says you're ready to lose your own Clair data.
+- **Running part of it.** Pass xcodebuild's options to both `run.sh prepare` and `run.sh test`, for example `-only-testing:ClairRuntimeTests/FullscreenTests`. Only a selection with an update test (`AppTests`, `UpdateMenuTests`, `IdleInstallTests`) packages a newer Clair to update to, as a DMG, which needs dmgbuild, and makes the test appcasts, signed with the test-only key ([Updates](updates.md#the-test-only-key)).
+
+A few things in the suite look odd, for reasons that aren't obvious:
+
+- **Launching:** XCUITest sees Clair only when it launches it with `XCUIApplication(url:)`. That handle doesn't follow a relaunch, so tests read the state after a relaunch over DevTools.
+- **Failed steps:** tests never set `continueAfterFailure = false`. In an async test, that hangs until the test's time allowance runs out: 2 minutes, unless the test sets a longer one. Steps that later ones depend on call `require()`, which throws.
+- **The test runner's sandbox:** Xcode sandboxes UI test runners by default, and `ClairRuntimeTests.entitlements` turns that off, so the tests can reset Clair's state.
+- **Downloads:** ungoogled-chromium asks where to save every download, so the download test sets a folder over DevTools.
 
 ## The kinds of test
 
@@ -230,7 +279,7 @@ Each time a change adds or changes a test:
 
 4. **Fix or delete a test that passed on its retry**, whoever's change it was.
 
-Whenever you read a quality run's results, read the three jobs' durations, their slowest tests and any test that passed on its retry. If the longest job and the shortest differ by more than 5 minutes, tell the author which tests in the longest job's classes these rules say to merge, move to a unit test or remove. Moving classes between the three groups (`.github/scripts/quality/runtime-test-group.sh`) evens them out without shortening any, so suggest it only when there are none.
+Whenever you read a quality run's results, read the three jobs' durations, their slowest tests and any test that passed on its retry. If the longest job and the shortest differ by more than 5 minutes, tell the author which tests in the longest job's classes these rules say to merge, move to a unit test or remove. Moving classes between the three groups evens them out without shortening any, so suggest it only when there are none.
 
 ### A retried pass is a failure
 
