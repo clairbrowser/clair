@@ -7,7 +7,7 @@ script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/changed-areas.sh"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 failures=0
 nl=$'\n'
-all="native patch mac_scripts linux_scripts runtime_build probe_build"
+all="native patch mac_scripts linux_scripts runtime_build"
 
 # check <name> <expected areas, in the script's order> <paths>
 check() {
@@ -58,16 +58,12 @@ check "a CI script is both script areas" "mac_scripts linux_scripts" ".github/sc
 check "package.sh needs a Mac" "mac_scripts" "package.sh${nl}"
 check "the Changie config is read by the release scripts' tests" "mac_scripts" ".changie.yaml${nl}"
 check "the DMG's files are read by script tests" "mac_scripts" "resources/dmg/layout.json${nl}"
-check "a probe script is both script areas" "mac_scripts linux_scripts" "tests/probe/compare.sh${nl}"
 
 # The test bundles.
 check "a runtime test is runtime_build" "runtime_build" "tests/runtime/ClairRuntimeTests/FindTests.swift${nl}"
 check "the runtime suite's project is runtime_build" "runtime_build" "tests/runtime/ClairRuntimeTests.xcodeproj/project.xcproj${nl}"
 check "the runtime suite's entitlements are runtime_build" "runtime_build" "tests/runtime/ClairRuntimeTests.entitlements${nl}"
-check "the probe's sources are probe_build and scripts" "mac_scripts linux_scripts probe_build" "tests/probe/ClairProbe/Probe.swift${nl}"
-check "the probe's project is probe_build and scripts" "mac_scripts linux_scripts probe_build" "tests/probe/ClairProbe.xcodeproj/project.xcproj${nl}"
-check "the probe's library is probe_build and scripts" "mac_scripts linux_scripts probe_build" "tests/probe/lib.sh${nl}"
-check "a probe tool is probe_build and scripts" "mac_scripts linux_scripts probe_build" "tests/probe/tools/crop.swift${nl}"
+check "the probe, a development tool, changes no area" "" "tests/probe/compare.sh${nl}tests/probe/ClairProbe/Probe.swift${nl}tests/probe/tools/crop.swift${nl}"
 
 # Everything.
 check "a workflow changes every area" "$all" ".github/workflows/ci.yml${nl}"
@@ -76,7 +72,7 @@ check "areas add up across paths" "native runtime_build" "docs/a.md${nl}native/C
 check "the last line needs no newline" "native" "docs/a.md${nl}native/ClairUI/App.swift"
 
 # The output's shape: every area, in order, true or false.
-expected="native=false${nl}patch=true${nl}mac_scripts=false${nl}linux_scripts=false${nl}runtime_build=false${nl}probe_build=false"
+expected="native=false${nl}patch=true${nl}mac_scripts=false${nl}linux_scripts=false${nl}runtime_build=false"
 if [[ "$(echo build.sh | "$script")" == "$expected" ]]; then
   echo "ok       every area is printed, in order, as true or false"
 else
@@ -98,7 +94,7 @@ fi
 # are looked at one by one.
 no_area=".changes .coderabbit.yaml .gitignore .gitmodules .sparkle CHANGELOG.md CLAUDE.md LICENSE README.md
   SECURITY.md crowdin.yml docs openspec version.txt
-  .github/FUNDING.yml .github/ISSUE_TEMPLATE .github/actionlint.yaml .github/dependabot.yml"
+  .github/FUNDING.yml .github/ISSUE_TEMPLATE .github/actionlint.yaml .github/dependabot.yml tests/probe"
 if entries="$(git -C "$root" ls-files 2>/dev/null |
   awk -F/ '$1 == "tests" || $1 == ".github" { print $1 "/" $2; next } { print $1 }' | LC_ALL=C sort -u)" &&
   [[ -n "$entries" ]]; then

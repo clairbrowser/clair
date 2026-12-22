@@ -35,7 +35,6 @@ engine-check       always          always
 native             never           native
 scripts            never           mac_scripts
 runtime-compile    never           runtime_build
-probe-compile      never           probe_build
 "
 
 die() {

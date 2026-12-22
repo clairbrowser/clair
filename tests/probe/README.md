@@ -75,7 +75,6 @@ tests/probe/serve.sh stop
   "Onboarding"). Relaunch with `--keep-profile` alone to see it again until
   Get Started. With `--first-run` as well, the launch is a first run again,
   which marks onboarding unfinished even after Get Started.
-  `launch-clair.test.sh` checks the arguments each option gives Clair.
   `--app <path>` launches an already packaged Clair, and several URLs open as
   that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches

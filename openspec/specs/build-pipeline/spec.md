@@ -133,7 +133,7 @@ Every pull request, and every merge group in `main`'s merge queue, SHALL run a m
 
 #### Scenario: What the gate covers
 - **WHEN** the merge gate has run for a pull request and for its merge group, and the change touches every area
-- **THEN** it has covered shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the native project's format, the engine check and the Linux script tests in both runs, and, in the merge group, the native layer's build and unit tests against the contract header, the macOS script tests, and the builds of the runtime suite and of the probe
+- **THEN** it has covered shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the native project's format, the engine check and the Linux script tests in both runs, and, in the merge group, the native layer's build and unit tests against the contract header, the macOS script tests, and the build of the runtime suite
 
 #### Scenario: Pull request that changes every area
 - **WHEN** a commit is pushed to a pull request that changes Swift sources, scripts and runtime tests
@@ -450,11 +450,15 @@ A job of the merge gate that belongs to an area SHALL run only when the run's ev
 
 #### Scenario: Native layer change
 - **WHEN** a merge group changes only Swift sources under `native/`
-- **THEN** it runs the native layer's build and tests, and neither the macOS script tests nor the builds of the runtime suite and the probe
+- **THEN** it runs the native layer's build and tests, and neither the macOS script tests nor the build of the runtime suite
 
 #### Scenario: Runtime test change
 - **WHEN** a merge group changes only files under `tests/runtime/ClairRuntimeTests`
 - **THEN** it builds the runtime suite and checks that every test class the suite's groups name exists, and runs no other macOS job
+
+#### Scenario: Probe change
+- **WHEN** a merge group changes only files under `tests/probe/`
+- **THEN** no job of the merge gate runs on macOS: the probe is a development tool that nothing builds or tests
 
 #### Scenario: Script change
 - **WHEN** a pull request changes a script under `scripts/`

@@ -8,8 +8,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-areas="linux_scripts native mac_scripts runtime_build probe_build"
-macos_jobs="native scripts runtime-compile probe-compile"
+areas="linux_scripts native mac_scripts runtime_build"
+macos_jobs="native scripts runtime-compile"
 
 # gate <event> <changed areas> [<job>=<result>...]: runs the gate with every
 # area in the list as true and the others as false. A job passes unless its
@@ -35,7 +35,6 @@ gate() {
       native) rule=native ;;
       scripts) rule=mac_scripts ;;
       runtime-compile) rule=runtime_build ;;
-      probe-compile) rule=probe_build ;;
       *) rule=always ;;
     esac
     result=success
@@ -74,7 +73,7 @@ for job in $macos_jobs; do
   gate pull_request "$areas" "$job=failure"
   check "a pull request whose $job job ran and failed fails" 1 $?
 done
-grep -q "FAIL     probe-compile: failure, expected skipped (it doesn't run for a pull_request)" "$work/out"
+grep -q "FAIL     runtime-compile: failure, expected skipped (it doesn't run for a pull_request)" "$work/out"
 check "it names the job, its result and the expected one" 0 $?
 
 # A merge group runs each macOS job whose area changed, and no other.
@@ -97,7 +96,6 @@ done <<'EOF'
 native native
 scripts mac_scripts
 runtime-compile runtime_build
-probe-compile probe_build
 EOF
 gate merge_group native scripts=success
 grep -q "FAIL     scripts: success, expected skipped (mac_scripts didn't change)" "$work/out"
@@ -117,14 +115,14 @@ done
 
 # The Changes job said nothing: no job may pass by being skipped.
 gate merge_group unknown changes=failure native=skipped scripts=skipped \
-  runtime-compile=skipped probe-compile=skipped linux-scripts=skipped
+  runtime-compile=skipped linux-scripts=skipped
 check "a merge group whose Changes job failed fails" 1 $?
 for job in linux-scripts $macos_jobs; do
   grep -q "FAIL     $job: skipped, expected success (the Changes job didn't say" "$work/out"
   check "it fails the skipped $job job when no area is known" 0 $?
 done
 gate merge_group unknown native=skipped scripts=skipped \
-  runtime-compile=skipped probe-compile=skipped linux-scripts=skipped
+  runtime-compile=skipped linux-scripts=skipped
 check "skipped jobs fail when the areas are empty, even if the Changes job passed" 1 $?
 gate pull_request unknown changes=cancelled linux-scripts=skipped
 check "a pull request whose Changes job was cancelled fails" 1 $?
@@ -143,19 +141,19 @@ done
 
 # Bad input is refused.
 "$script" --event pull_request --area linux_scripts=false --area native=false --area mac_scripts=false \
-  --area runtime_build=false --area probe_build=false changes=success >"$work/out" 2>&1
+  --area runtime_build=false changes=success >"$work/out" 2>&1
 check "a missing job is refused" 2 $?
 grep -q "no result given for 'lint'" "$work/out"
 check "it names the missing job" 0 $?
 "$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=false \
-  --area runtime_build=false changes=success lint=success linux-scripts=skipped engine-check=success \
-  native=skipped scripts=skipped runtime-compile=skipped probe-compile=skipped >"$work/out" 2>&1
+  changes=success lint=success linux-scripts=skipped engine-check=success \
+  native=skipped scripts=skipped runtime-compile=skipped >"$work/out" 2>&1
 check "a missing area is refused" 2 $?
-grep -q "no --area given for 'probe_build'" "$work/out"
+grep -q "no --area given for 'runtime_build'" "$work/out"
 check "it names the missing area" 0 $?
 "$script" --area linux_scripts=false --area native=false --area mac_scripts=false \
-  --area runtime_build=false --area probe_build=false changes=success lint=success linux-scripts=skipped \
-  engine-check=success native=skipped scripts=skipped runtime-compile=skipped probe-compile=skipped >"$work/out" 2>&1
+  --area runtime_build=false changes=success lint=success linux-scripts=skipped \
+  engine-check=success native=skipped scripts=skipped runtime-compile=skipped >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
 gate pull_request none changes=success changes=success
 check "a job given twice is refused" 2 $?

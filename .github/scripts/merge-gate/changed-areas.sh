@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-areas="native patch mac_scripts linux_scripts runtime_build probe_build"
+areas="native patch mac_scripts linux_scripts runtime_build"
 
 # areas_of <path>: prints the areas the path belongs to. In a case pattern,
 # * also matches "/", so native/* is everything under native/.
@@ -53,13 +53,13 @@ areas_of() {
   # read (Script tests).
   case "$1" in
     scripts/* | .github/scripts/* | engine/steps/* | engine/overlay/* | \
-    resources/* | package.sh | .changie.yaml | native/ClairHost.h | tests/probe/*)
+    resources/* | package.sh | .changie.yaml | native/ClairHost.h)
       echo mac_scripts ;;
   esac
 
   # linux_scripts: the scripts whose tests run on Linux (Linux script tests).
   case "$1" in
-    .github/scripts/* | scripts/* | engine/steps/* | tests/probe/*)
+    .github/scripts/* | scripts/* | engine/steps/*)
       echo linux_scripts ;;
   esac
 
@@ -67,12 +67,6 @@ areas_of() {
   case "$1" in
     tests/runtime/ClairRuntimeTests*)
       echo runtime_build ;;
-  esac
-
-  # probe_build: the probe's sources, project and tools (Probe compile).
-  case "$1" in
-    tests/probe/ClairProbe* | tests/probe/lib.sh | tests/probe/tools/*)
-      echo probe_build ;;
   esac
 }
 

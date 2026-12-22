@@ -40,7 +40,6 @@
 | `Native layer build and tests` | macOS | never | `native` |
 | `Script tests` | macOS | never | `mac_scripts` |
 | `Runtime compile` | macOS | never | `runtime_build` |
-| `Probe compile` | macOS | never | `probe_build` |
 | `Merge gate` | Linux | always | always |
 
 Each path-filtered job needs `Changes` and has one condition, such as `github.event_name == 'merge_group' && needs.changes.outputs.native == 'true'`. A job that needs a failed job is skipped, so when `Changes` fails none of them runs, and the gate fails on `Changes` (D3). Before, a failed `Changes` ran the macOS jobs; that spent Macs on a run that couldn't pass.
@@ -57,12 +56,11 @@ Alternative: **keep the macOS jobs on pull requests and skip them in the merge q
 |---|---|---|
 | `native` | `native/**`, `resources/icon/logo-mono-large.svg`, `resources/icon/logo-mono-tile.svg`, `scripts/package/fetch-sparkle.sh`, `scripts/check-localization.sh` | `Native layer build and tests` |
 | `patch` | `engine/**` but for `*.test.sh`, `resources/icon/**`, `ungoogled-chromium`, `build.sh`, `native/ClairHost.h` | `Patch check` |
-| `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h`, `tests/probe/**` | `Script tests` |
-| `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**`, `tests/probe/**` | `Linux script tests` |
+| `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h` | `Script tests` |
+| `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**` | `Linux script tests` |
 | `runtime_build` | `tests/runtime/ClairRuntimeTests*` | `Runtime compile` |
-| `probe_build` | `tests/probe/ClairProbe*`, `tests/probe/lib.sh`, `tests/probe/tools/**` | `Probe compile` |
 
-- **What the areas were checked against.** `patch`: what `./build.sh fetch prepare` reads, which includes `resources/icon/`, for the logos it puts in place of Chromium's; that folder was added to the author's list. `native`: the ClairUI project bundles the two logos, and its scheme's pre-action runs `fetch-sparkle.sh`. `mac_scripts`: the paths the script tests read outside their own folders, which are `resources/` (icons, the DMG's files), `engine/overlay/` (`order-key.test.sh` compiles it), `native/ClairHost.h`, `package.sh`, and `.changie.yaml`, which the release scripts' tests copy; the last was added to the author's list for that reason. `probe_build`: `tools/build.sh` sources `lib.sh`.
+- **What the areas were checked against.** `patch`: what `./build.sh fetch prepare` reads, which includes `resources/icon/`, for the logos it puts in place of Chromium's; that folder was added to the author's list. `native`: the ClairUI project bundles the two logos, and its scheme's pre-action runs `fetch-sparkle.sh`. `mac_scripts`: the paths the script tests read outside their own folders, which are `resources/` (icons, the DMG's files), `engine/overlay/` (`order-key.test.sh` compiles it), `native/ClairHost.h`, `package.sh`, and `.changie.yaml`, which the release scripts' tests copy; the last was added to the author's list for that reason.
 - **A workflow counts as every area.** A change under `.github/workflows/` can change what any job does.
 - **Areas overlap** where a file matters to several jobs: `native/ClairHost.h` is in `native`, `patch` and `mac_scripts`.
 - **A path git quoted** (a name with a tab or a newline) can't be matched, so it counts as every area.
@@ -106,13 +104,13 @@ What it costs: a draft that changes `patch` runs the patch check on each push, a
 
 ### D6. Two compile jobs, and Lint's project check
 
-`Runtime compile` and `Probe compile` are jobs of their own: each has one area, shows by name in the pull request's checks, and is judged by the verdict. As steps of another job they would have run whenever that job's area changed, or needed step conditions the verdict can't see.
+`Runtime compile` is a job of its own: it has one area, shows by name in the pull request's checks, and is judged by the verdict. As a step of another job it would have run whenever that job's area changed, or needed a step condition the verdict can't see.
 
 - `Runtime compile` builds `ClairRuntimeTests` for testing, and first runs `runtime-test-group.test.sh`, which checks that every class the suite's groups name exists in the sources. `Script tests` runs that test too, but only when a script changes, and a renamed test class changes none.
-- `Probe compile` builds `ClairProbe` for testing and runs `tests/probe/tools/build.sh`.
+- The probe's build, which also ran at the end of the native job, is gone, with `launch-clair.test.sh`, the one test of the probe's scripts: the probe is a development tool that nothing ships, and whoever changes it builds it to use it. `tests/probe/` is in no area; `Lint` still shellchecks its scripts.
 - The check that `native/ClairUI.xcodeproj` holds `project.xcproj` and no `project.pbxproj` needs no Mac, and moves to `Lint`.
 
-These are two more macOS jobs, which `CLAUDE.md` forbade; the author asked for them, and its rule now names the gate's macOS jobs, one per area, and asks for a new area and the author's agreement before another is added. A merge group holds at most four Macs, when it changes all four areas, and they run in parallel, so the queue's time is the longest job's.
+This is one more macOS job, which `CLAUDE.md` forbade; the author asked for it, and its rule now names the gate's macOS jobs, one per area, and asks for a new area and the author's agreement before another is added. A merge group holds at most three Macs, when it changes all three areas, and they run in parallel, so the queue's time is the longest job's.
 
 ## Risks / Trade-offs
 
@@ -120,5 +118,5 @@ These are two more macOS jobs, which `CLAUDE.md` forbade; the author asked for t
 - **A passed gate on a pull request says less than it did.** It means the Linux checks passed.
 - **The path map can miss a dependency.** A job that reads a file outside its area won't run when only that file changes. D2 lists what was checked and the gaps left open; a new dependency has to be added to the map with it.
 - **`Native layer build and tests` has 25 minutes,** up from 20: it takes 13 to 16 on a hosted Mac, and it is now the merge group's only run of the unit tests.
-- **A merge group can hold four Macs,** against five in the organization, while the nightly run holds three. The night is at 07:00 UTC; a merge then waits for a Mac.
+- **A merge group can hold three Macs,** against five in the organization, while the nightly run holds three. The night is at 07:00 UTC; a merge then waits for a Mac.
 - **Drafts cost Linux minutes,** and a Mac for the patch check when they change `patch`.

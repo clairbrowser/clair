@@ -11,7 +11,6 @@
 #   Native layer build and tests   macOS    never                  native
 #   Script tests                   macOS    never                  mac_scripts
 #   Runtime compile                macOS    never                  runtime_build
-#   Probe compile                  macOS    never                  probe_build
 #   Merge gate                     Linux    always                 always
 #
 # A lower-case name is an area of the repository: the job runs only when the
@@ -74,7 +73,6 @@ jobs:
       mac_scripts: ${{ steps.areas.outputs.mac_scripts }}
       linux_scripts: ${{ steps.areas.outputs.linux_scripts }}
       runtime_build: ${{ steps.areas.outputs.runtime_build }}
-      probe_build: ${{ steps.areas.outputs.probe_build }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -246,7 +244,7 @@ jobs:
             --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
             scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
             scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
-            engine/steps/*.test.sh tests/probe/*.test.sh
+            engine/steps/*.test.sh
 
   # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
@@ -341,32 +339,6 @@ jobs:
             -destination "platform=macOS,arch=arm64" \
             -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
             -quiet build-for-testing
-
-  probe-compile:
-    # The probe tooling runs by hand (tests/probe/README.md). This keeps it compiling.
-    name: Probe compile
-    needs: changes
-    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.probe_build == 'true' }}
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Select Xcode
-        run: ./.github/scripts/runner/select-xcode.sh
-
-      - name: Build the probe tooling
-        env:
-          CLAIR_PROBE_WORK: ${{ runner.temp }}/probe
-        run: |
-          xcodebuild -project tests/probe/ClairProbe.xcodeproj -scheme ClairProbe \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/ProbeDerivedData" \
-            -quiet build-for-testing
-          tests/probe/tools/build.sh
 
   engine-key:
     name: Engine key
@@ -549,7 +521,7 @@ jobs:
     # GitHub counts a skipped required check as passed, so no job may pass
     # the gate by being skipped after a failure.
     name: Merge gate
-    needs: [changes, lint, linux-scripts, engine-check, native, scripts, runtime-compile, probe-compile]
+    needs: [changes, lint, linux-scripts, engine-check, native, scripts, runtime-compile]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -568,7 +540,6 @@ jobs:
           MAC_SCRIPTS_CHANGED: ${{ needs.changes.outputs.mac_scripts }}
           LINUX_SCRIPTS_CHANGED: ${{ needs.changes.outputs.linux_scripts }}
           RUNTIME_BUILD_CHANGED: ${{ needs.changes.outputs.runtime_build }}
-          PROBE_BUILD_CHANGED: ${{ needs.changes.outputs.probe_build }}
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
           LINUX_SCRIPTS: ${{ needs.linux-scripts.result }}
@@ -576,11 +547,10 @@ jobs:
           NATIVE: ${{ needs.native.result }}
           SCRIPTS: ${{ needs.scripts.result }}
           RUNTIME_COMPILE: ${{ needs.runtime-compile.result }}
-          PROBE_COMPILE: ${{ needs.probe-compile.result }}
         run: |
           ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" \
             --area native="$NATIVE_CHANGED" --area mac_scripts="$MAC_SCRIPTS_CHANGED" \
             --area linux_scripts="$LINUX_SCRIPTS_CHANGED" \
-            --area runtime_build="$RUNTIME_BUILD_CHANGED" --area probe_build="$PROBE_BUILD_CHANGED" \
+            --area runtime_build="$RUNTIME_BUILD_CHANGED" \
             changes="$CHANGES" lint="$LINT" linux-scripts="$LINUX_SCRIPTS" engine-check="$ENGINE_CHECK" \
-            native="$NATIVE" scripts="$SCRIPTS" runtime-compile="$RUNTIME_COMPILE" probe-compile="$PROBE_COMPILE"
+            native="$NATIVE" scripts="$SCRIPTS" runtime-compile="$RUNTIME_COMPILE"

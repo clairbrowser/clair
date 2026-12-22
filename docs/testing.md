@@ -42,11 +42,10 @@ Every check, and the time it should stay under. The whole merge gate should take
 | `Native layer build and tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
 | `Script tests` | Every other `*.test.sh`, three at a time | A merge group, when `mac_scripts` changed | Mac | 3 min |
 | `Runtime compile` | Builds the runtime suite, and checks its groups name real classes | A merge group, when `runtime_build` changed | Mac | 2 min |
-| `Probe compile` | Builds the probe and its tools | A merge group, when `probe_build` changed | Mac | 2 min |
 | `Merge gate` | The verdict: every job above did what this table says. The one required check | Every pull request push and merge group | Linux | seconds |
 | `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 25 min each, within 5 min of each other |
 | `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | Mac | 1 min |
-| The probe (`tests/probe/`) | Compares a window with Dia's or another build's, and walks the window through its sizes | By hand, when a view changes | The development Mac | |
+| The probe (`tests/probe/`) | Compares a window with Dia's or another build's, and walks the window through its sizes. A development tool: `Lint` shellchecks its scripts, and no check builds, tests or runs it | By hand, when a view changes | The development Mac | |
 
 The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A change under `.github/workflows/` counts as every area.
 
@@ -54,12 +53,11 @@ The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A 
 | --- | --- |
 | `native` | `native/**`, `resources/icon/logo-mono-large.svg`, `resources/icon/logo-mono-tile.svg`, `scripts/package/fetch-sparkle.sh`, `scripts/check-localization.sh` |
 | `patch` | `engine/**` but for `*.test.sh`, `resources/icon/**`, `ungoogled-chromium`, `build.sh`, `native/ClairHost.h` |
-| `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h`, `tests/probe/**` |
-| `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**`, `tests/probe/**` |
+| `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h` |
+| `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**` |
 | `runtime_build` | `tests/runtime/ClairRuntimeTests*` |
-| `probe_build` | `tests/probe/ClairProbe*`, `tests/probe/lib.sh`, `tests/probe/tools/**` |
 
-A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
+A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
 
 `Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
 
