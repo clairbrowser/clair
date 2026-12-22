@@ -2,7 +2,7 @@
 
 The Cloudflare Worker `clair-nightly-quality`, with a Cron Trigger and no URL. It is deployed by hand from the development Mac: merging a change here deploys nothing.
 
-At 07:00 UTC it asks GitHub to start `quality.yml` on `main` with `report_issue` set, as `gh workflow run quality.yml -f report_issue=true` would. GitHub's own schedule started this repository's runs 5.5 to 11 hours late, so the clock is here instead ([Testing](../../docs/testing.md#why-it-is-arranged-this-way)).
+At 07:00 UTC it asks GitHub to start `quality.yml` on `main` with `report_issue` set, as `gh workflow run quality.yml -f report_issue=true` would.
 
 | File | Holds |
 | --- | --- |
@@ -11,6 +11,10 @@ At 07:00 UTC it asks GitHub to start `quality.yml` on `main` with `report_issue`
 | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `vite.config.ts` | What the `cf` CLI needs to build it: `cf` itself and Cloudflare's Vite plugin, as development dependencies |
 
 It runs on Cloudflare's free plan, which allows five Cron Triggers an account.
+
+## Why
+
+GitHub's own schedule (`on: schedule` in a workflow) started this repository's runs 5.5 to 11 hours late. That put the night's run in the working day, when a hosted Mac is hardest to get. A Cron Trigger starts on time, so the clock is here instead. [Testing](../../docs/testing.md#why-it-is-arranged-this-way) says why the run is at night at all.
 
 ## Set up
 
