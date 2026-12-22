@@ -21,17 +21,17 @@
 
 - [x] 3.1 First push: verify that `Patch check` passes on `ubuntu-latest`, and read its disk figures, its `patch` version and its time.
 - [x] 3.2 Second push, with one outermost context line of one Clair patch changed: verify that `Patch check` fails and names the patch on a `clair-patch-failed:` line.
-- [ ] 3.3 Set the timeout in `ci.yml`, in `engine-update-status.sh` and in its test from those runs (design D5), revert the break and remove the temporary step. Verify that `engine-update-status.test.sh` passes and that `Patch check` passes on the final state.
-- [ ] 3.4 Build the branch's engine. Verify that it updates in place and publishes, and read the Mac's `patch` version from its log.
-- [ ] 3.5 Compare the tree list from 3.1 with the engine build's `build/src` (design D8). Verify that only the toolchains, `Assets.car`, `app.icns` and the build's own files differ, and record the result in the pull request.
+- [x] 3.3 Set the timeout in `ci.yml`, in `engine-update-status.sh` and in its test from those runs (design D5), revert the break and remove the temporary step. Verify that `engine-update-status.test.sh` passes and that `Patch check` passes on the final state.
+- [x] 3.4 Build the branch's engine. Verify that it updates in place and publishes, and read the Mac's `patch` version from its log.
+- [x] 3.5 Compare the tree list from 3.1 with the engine build's `build/src` (design D8). Verify that only the toolchains, `Assets.car`, `app.icns` and the build's own files differ, and record the result in the pull request.
 
 ## 4. Specs
 
-- [ ] 4.1 Sync the delta into `openspec/specs/build-pipeline/spec.md`. Verify that `openspec validate --all --strict` passes.
+- [x] 4.1 Sync the delta into `openspec/specs/build-pipeline/spec.md`. Verify that `openspec validate --all --strict` passes.
 
 ## 5. After the merge
 
-- [ ] 5.1 Waits for the next engine update pull request: verify that its `Patch check` runs on Linux, and that the bot's comment and the draft state follow it.
+- [ ] 5.1 Waits for the next engine update pull request, after the merge: verify that its `Patch check` runs on Linux, and that the bot's comment and the draft state follow it.
 
 ## Workflow follow-up
 

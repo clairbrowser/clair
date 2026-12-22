@@ -92,6 +92,15 @@ The pull request changes `build.sh`, so its engine key changes and its own pushe
 4. **The engine build** for the branch, in place. Its log gives the Mac's `patch` and its version.
 5. **A comparison** of the list from run 1 with the engine build's `build/src`, read over the share, once the workspace's `build/engine_key` is this branch's key. Every file but the toolchains, `Assets.car`, `app.icns` and what the build itself writes must be identical: that shows the clone is the same on both hosts and that the two `patch` tools agree on today's series.
 
+**What the runs showed** (pull request 503):
+
+1. The first run failed, on two hunks GNU patch rejects and Apple's applies (D10).
+2. With those rewritten, the check passed in 11 minutes with GNU patch 2.8: 7 for the clone, 1.5 for pruning, 1 for Clair's layer, 1 for the temporary list. The tree took 12 GB of the runner's 86 GB free.
+3. With one outermost context line changed in `clair/no-extension-uninstall-page.patch`, it failed in under 8 minutes, after the series and before the overlay, naming that patch alone.
+4. The final state passed in 8 minutes 53 seconds.
+5. The engine build updated in place in 5 minutes, with Apple's patch (`patch 2.0-12u11-Apple`), and copied no file: the rewritten hunks produce the same source.
+6. Of the 526,377 files in the Linux tree, 526,371 are byte for byte the Mac's, and none differs. The other six are the esbuild module that `configure` replaces with a link. The Mac's tree has 3,812 files more, all written by `configure` (the bindgen build and cargo's cache) but one `.DS_Store`. The toolchains, `Assets.car`, `app.icns`, `out/` and Python's caches were left out of the comparison.
+
 ### D9. Two diagrams
 
 `docs/testing.md` gains a Mermaid flowchart of a pull request: a push's jobs, the merge group's, and the engine build as a side branch, since the engine check waits on it. `docs/releasing.md` gains one of a release: `Validate`, `Engine`, `Quality`, `Package`, `Publish`. A node is a job, and an arrow into it carries the condition under which it is skipped. Steps inside a job aren't drawn, but for a step with a condition of its own.
