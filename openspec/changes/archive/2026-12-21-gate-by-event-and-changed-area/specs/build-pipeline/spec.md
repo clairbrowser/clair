@@ -28,7 +28,7 @@ A draft pull request SHALL run the same merge gate jobs as any other pull reques
 - **THEN** no merge gate run starts for that commit again, and its engine check still fails until the engine is published
 
 ### Requirement: Merge gate jobs run by changed area
-Whether a job of the merge gate runs SHALL follow from the run's event and the paths the change touches alone: no job SHALL run or be skipped because of an earlier run's result or a commit's file tree. One path map SHALL say which paths belong to each area. A change to a workflow SHALL count as every area. A change that touches no area SHALL run no job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
+A job of the merge gate that belongs to an area SHALL run only when the run's event calls for it and the change touches a path in that area. One path map SHALL say which paths belong to each area. A change to a workflow SHALL count as every area. A change that touches no area SHALL run no job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
 
 #### Scenario: Documentation-only change
 - **WHEN** a pull request or a merge group changes only files under `openspec/`, `docs/` and `.changes/`
@@ -57,6 +57,10 @@ Whether a job of the merge gate runs SHALL follow from the run's event and the p
 #### Scenario: Workflow change
 - **WHEN** a merge group changes a file under `.github/workflows/`
 - **THEN** every area counts as changed, and every macOS job of the gate runs
+
+#### Scenario: New top-level folder
+- **WHEN** a change adds a top-level folder that is in no area and isn't listed as deliberately in none
+- **THEN** the path map's test fails and names the folder
 
 #### Scenario: Changed paths can't be listed
 - **WHEN** a run's event gives no base and head to compare
@@ -110,8 +114,12 @@ A pull request that changes the engine key and a path the patch check applies SH
 - **WHEN** a pull request changes the engine key and `chromium-engine-<key>` is already published for its head commit's key
 - **THEN** the patch check is skipped and the engine check passes
 
+#### Scenario: Icon change
+- **WHEN** a pull request changes an icon the engine compiles in, and its engine isn't published
+- **THEN** the patch check runs, and fails if a logo it replaces has no place in the source
+
 #### Scenario: Engine key changed by another input
-- **WHEN** a pull request changes only an icon the engine compiles in, so its engine key changes, and nothing under `engine/` but tests, nor the `ungoogled-chromium` pin, `build.sh` or `native/ClairHost.h`
+- **WHEN** a pull request changes only how the engine key is worked out, so its key changes, and nothing under `engine/` but tests or under `resources/icon/`, nor the `ungoogled-chromium` pin, `build.sh` or `native/ClairHost.h`
 - **THEN** the patch check is skipped, and the engine check fails until its engine is published
 
 ### Requirement: Verdict of the merge gate

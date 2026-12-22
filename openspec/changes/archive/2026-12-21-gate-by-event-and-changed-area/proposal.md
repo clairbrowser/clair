@@ -6,13 +6,13 @@ Hosted Macs are the pipeline's scarce resource: at most five at once, slow to ar
 
 The gate was also hard to read. Whether a job ran depended on whether the change was "documentation-only", on whether the pull request was a draft, and on which branch it came from. The engine update pull request was checked twice on one commit, because marking it ready started the gate again.
 
-The author asked for a pipeline in which every stage has one job, and whether a job runs can be read from the event and the changed paths alone.
+The author asked for a pipeline in which every stage has one job, and whether a job runs can be read at a glance, from the event and the changed paths, not worked out from skips added one at a time for speed. The macOS jobs are meant to move to a second provider's runners, with a monthly budget of minutes and two machines at once, so they belong in the merge queue, where minutes follow merges and not pushes.
 
 ## What Changes
 
 - **BREAKING (specified behavior):** a pull request's merge gate runs on Linux only. The native layer's build and tests, and the macOS script tests, no longer run for a pull request's pushes: they run in its merge group. The one macOS job a pull request can start is the patch check.
 - **BREAKING (specified behavior):** a draft pull request runs the gate like any other, and marking a pull request ready for review starts no run. The engine update pull request is no exception any more, and is no longer checked twice on the commit the bot marks ready.
-- One path map, `.github/scripts/merge-gate/changed-areas.sh`, replaces `docs-only.sh`. It names six areas (`native`, `patch`, `mac_scripts`, `linux_scripts`, `runtime_build`, `probe_build`) and the paths each owns; a change to a workflow counts as every area. Paths in no area start no path-filtered job.
+- One path map, `.github/scripts/merge-gate/changed-areas.sh`, replaces `docs-only.sh`. It names six areas (`native`, `patch`, `mac_scripts`, `linux_scripts`, `runtime_build`, `probe_build`) and the paths each owns; a change to a workflow counts as every area. Paths in no area start no path-filtered job, and the map's test fails when a new top-level file or folder is in no area and isn't listed as deliberately in none.
 - A merge group runs each macOS job whose area changed: `Native layer build and tests`, `Script tests`, and two new jobs, `Runtime compile` and `Probe compile`, which take the two builds that kept the runtime suite and the probe compiling.
 - The patch check runs for a pull request only, when it changes what the check applies (`patch`) and its engine isn't published.
 - `Linux script tests` runs only when a script changed (`linux_scripts`).

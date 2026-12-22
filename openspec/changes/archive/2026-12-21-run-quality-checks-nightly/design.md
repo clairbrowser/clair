@@ -16,7 +16,8 @@
 **Goals:**
 - A merge waits for the merge gate and nothing else.
 - A release is exactly as strict as before: it ships no commit the suite hasn't passed on.
-- Whether the suite runs follows from the event alone: no run looks for an earlier one.
+- A release of the commit the night tested needs no hosted Mac by day, when they are hardest to get.
+- Whether the suite runs can be said in one line for each event, with no skips layered on each other.
 - One flaky test or lost runner doesn't open an issue; a real failure does, and says which commits it covers.
 - No macOS job or matrix entry is added, and no repository setting changes.
 
@@ -39,19 +40,21 @@
 
 `workflow_dispatch` and `workflow_call` stay. `workflow_call`'s `report_issue` input goes: `release.yml` never set it, and `ci.yml` was the other caller.
 
-### D3. No run is reused (the release gate)
+### D3. A release counts a run on exactly its commit
 
-`find-quality-pass.sh` is deleted, with its test, `quality.yml`'s `lookup` job and `release.yml`'s lookup step. It found a passed run on the same file tree, or across documentation-only commits, and let the nightly run and a release skip the suite. With it, whether the suite ran depended on the history of earlier runs, which nobody can read from a commit; without it, every nightly run and every release runs the suite.
+`find-quality-pass.sh` found a passed run on a commit with the same file tree, walked back through documentation-only commits, and counted a merge group's `ci.yml` run. It is rewritten to one rule: a successful `quality.yml` run on exactly the given commit, asked for with `gh run list --workflow quality.yml --commit <sha> --status success`. It takes a full hash, checks that the run it is given is on that commit, and exits 1 when there is none and 2 when `gh` fails.
 
-- **`quality.yml`** has no `lookup` job: `Runtime Tests` needs nothing and has no condition, and `report` reads its result alone.
-- **`release.yml`**'s `validate` job no longer looks for a passed run, and loses `actions: read`, which only that step used. Its `quality` job calls `quality.yml` whenever `validate` passed and the engine is there, and `package` needs it to have succeeded: skipped no longer counts.
+- **`release.yml`**'s `validate` job calls it with the release's commit. Its `quality` job calls `quality.yml` unless a pass was found, so a failed lookup runs the suite. `package` needs that job to have succeeded, or to have been skipped with a pass found: a skip for any other reason no longer counts.
+- **`quality.yml`** has no `lookup` job: `Runtime Tests` needs nothing and has no condition, and `report` reads its result alone. The nightly run always runs the suite.
 - **`report-quality.sh`** still asks for the last run that passed on `main` (D5). That only adds a link to the issue's text; it decides nothing.
 
-What that costs: a night with no merges holds three Macs for half an hour to learn nothing new, and every release waits half an hour for the suite, even on the commit the night passed on. Both run when hosted Macs are idle or when someone has decided to release, not while pull requests wait.
+Why the release keeps a lookup: the night is when hosted Macs are easiest to get, so the nightly run is the one most likely to finish, and a release the morning after then needs none. Why the night has none: skipping a night on which nothing merged would save three idle Macs for half an hour, and cost a second rule.
+
+A successful `quality.yml` run is a true pass: the suite's three jobs passed, possibly on a second attempt. `gh run list --workflow quality.yml` doesn't list the runs `release.yml` makes by calling the workflow (those are `Release` runs), so a release that ran the suite leaves nothing a later release can count; the release commit it pushes is a new commit anyway.
 
 Alternatives:
-- **Keep the lookup for releases only.** It saves half an hour on a release the morning after a pass, and keeps a second definition of "passed" (same tree, or a documentation-only step from one) to keep right forever.
-- **Skip the night when `main` has no commit since the last night.** It reads only the checkout, but a scheduled run can start late or be dropped, so "since the last night" needs the last run's time, which is a lookup again.
+- **The old matching, by file tree and across documentation-only commits.** It found more passes, and was two more rules, each with its own failure modes, behind a check nobody watches until a release.
+- **No lookup at all.** Every release would wait for three hosted Macs by day.
 
 ### D4. One retry, by a `workflow_run` workflow
 
@@ -75,16 +78,16 @@ A failure now covers up to a day of merges. `report-quality.sh` asks for the new
 
 - `ci.yml`: the `Quality` job, its comment about holding five runners, and the gate's `QUALITY` argument.
 - `merge-gate.sh` and its test: the `quality` job, its two cases and their tests.
-- `find-quality-pass.sh` and its test, and their entries in `.github/scripts/README.md` and `ci.yml`'s `Linux script tests`.
+- `find-quality-pass.sh` and its test: the merge-group list, the file-tree matching, the walk through documentation-only commits, `--limit`, and the fake `gh`'s lists of runs and trees.
 - `quality.yml`: the `push` trigger, the `lookup` job, the `workflow_call` input, and the report job's test for a push to `main`.
-- `release.yml`: the lookup step and its output.
-- `ci.yml`'s `Linux script tests` gains `report-quality.test.sh`: the script runs on Linux in both workflows that use it.
+- `ci.yml`'s `Linux script tests` gains `report-quality.test.sh`, and loses `find-quality-pass.test.sh`: only `release.yml` runs that script now, on a Mac, so the macOS script tests cover it.
 
 ## Risks / Trade-offs
 
 - **`main` can be red.** A commit that breaks the suite stays on `main` until someone fixes it, and blocks every release meanwhile. The release gate is the safeguard; the issue is the signal.
 - **A failure names a range, not a pull request.** The issue links the range. A change likely to break the suite should run it on its branch first.
-- **GitHub may delay or drop a scheduled run.** Then a regression is found a night later, or by the release's own run: slower, not less safe.
+- **GitHub may delay or drop a scheduled run.** Then `main` isn't covered in the morning, and the release runs the suite itself: slower, not less safe.
 - **A real failure costs two runs.** A failed night holds three Macs for up to an hour, not half an hour, before the issue opens.
-- **Every release waits for the suite,** about half an hour, and a dry run does too.
+- **A release after a day's merges runs the suite itself,** by day, when a hosted Mac may not come: GitHub cancels a job no runner took after about half an hour, and the release fails before packaging. Releasing the commit the night tested avoids it.
+- **A documentation-only merge after the night's run** is a new commit, so a release of it runs the suite, where the old lookup would have found the night's run.
 - **Artifacts across attempts.** The second attempt's `report` job reads the `failures-<group>` artifacts; that it reads the re-run jobs' new ones is checked on the first real retry (task 5.2).

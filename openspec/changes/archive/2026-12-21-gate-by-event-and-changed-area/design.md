@@ -13,7 +13,7 @@
 ## Goals / Non-Goals
 
 **Goals:**
-- Whether a job runs follows from the event and the changed paths, and can be read in one table.
+- Whether a job runs can be read in one table, from the event and the changed paths, with no skips layered on each other.
 - A pull request's pushes build nothing on a Mac.
 - A merge group runs only the macOS jobs its change calls for.
 - A change to documentation, specs, release notes or the appcast uses no Mac.
@@ -56,19 +56,21 @@ Alternative: **keep the macOS jobs on pull requests and skip them in the merge q
 | Area | Paths | Job |
 |---|---|---|
 | `native` | `native/**`, `resources/icon/logo-mono-large.svg`, `resources/icon/logo-mono-tile.svg`, `scripts/package/fetch-sparkle.sh`, `scripts/check-localization.sh` | `Native layer build and tests` |
-| `patch` | `engine/**` but for `*.test.sh`, `ungoogled-chromium`, `build.sh`, `native/ClairHost.h` | `Patch check` |
+| `patch` | `engine/**` but for `*.test.sh`, `resources/icon/**`, `ungoogled-chromium`, `build.sh`, `native/ClairHost.h` | `Patch check` |
 | `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h`, `tests/probe/**` | `Script tests` |
 | `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**`, `tests/probe/**` | `Linux script tests` |
 | `runtime_build` | `tests/runtime/ClairRuntimeTests*` | `Runtime compile` |
 | `probe_build` | `tests/probe/ClairProbe*`, `tests/probe/lib.sh`, `tests/probe/tools/**` | `Probe compile` |
 
-- **What the areas were checked against.** `native`: the ClairUI project bundles the two logos, and its scheme's pre-action runs `fetch-sparkle.sh`. `mac_scripts`: the paths the script tests read outside their own folders, which are `resources/` (icons, the DMG's files), `engine/overlay/` (`order-key.test.sh` compiles it), `native/ClairHost.h`, `package.sh`, and `.changie.yaml`, which the release scripts' tests copy; the last was added to the author's list for that reason. `probe_build`: `tools/build.sh` sources `lib.sh`.
+- **What the areas were checked against.** `patch`: what `./build.sh fetch prepare` reads, which includes `resources/icon/`, for the logos it puts in place of Chromium's; that folder was added to the author's list. `native`: the ClairUI project bundles the two logos, and its scheme's pre-action runs `fetch-sparkle.sh`. `mac_scripts`: the paths the script tests read outside their own folders, which are `resources/` (icons, the DMG's files), `engine/overlay/` (`order-key.test.sh` compiles it), `native/ClairHost.h`, `package.sh`, and `.changie.yaml`, which the release scripts' tests copy; the last was added to the author's list for that reason. `probe_build`: `tools/build.sh` sources `lib.sh`.
 - **A workflow counts as every area.** A change under `.github/workflows/` can change what any job does.
 - **Areas overlap** where a file matters to several jobs: `native/ClairHost.h` is in `native`, `patch` and `mac_scripts`.
 - **A path git quoted** (a name with a tab or a newline) can't be matched, so it counts as every area.
 - **No range to compare.** `changed-areas.sh --all` prints every area as true. `Changes` uses it when the event gives no usable base and head.
 - **Paths are listed without rename detection**, so moving a file out of an area still lists its old path.
-- **Known gaps, left as they are.** `version.txt`, `.sparkle/` and `tests/runtime/update-key/` are read by a few script tests and are in no area: only a release changes the first two, past the gate, and the third never changes. `resources/icon/` is read by the patch check's logo step and isn't in `patch`: the engine build, which the engine check waits for, applies the same step. `tests/runtime/run.sh`, `server.py` and `pages/` are in no area: `Lint` checks `run.sh`, and the nightly run is their test.
+- **Known gaps, left as they are.** `version.txt`, `.sparkle/` and `tests/runtime/update-key/` are read by a few script tests and are in no area: only a release changes the first two, past the gate, and the third never changes. `tests/runtime/run.sh`, `server.py` and `pages/` are in no area: `Lint` checks `run.sh`, and the nightly run is their test.
+
+- **A new top-level file or folder has to be placed.** `changed-areas.test.sh` lists the repository's tracked top-level entries, and the children of `tests/` and `.github/`, and fails when one is in no area and isn't in its list of paths deliberately in none. It also fails when an entry of that list is in an area or no longer exists. Otherwise the map fails open: a folder nobody listed would start no job, and nobody would be told.
 
 The map is a shell script with one `case` per area, not a third-party action: it is tested with the gate's other scripts and reads the same on both events.
 
@@ -84,7 +86,7 @@ It refuses a missing or unknown job, area, event or result.
 
 ### D4. The patch check, by area
 
-`Patch check` needs `Changes` and `Engine key`, and runs for a pull request when `patch` changed, the engine key differs from the base's, and that key's engine isn't published. A change that moves the key without touching `patch` (an icon the engine compiles in, or `engine-key.sh` itself) starts no patch check: `Engine check` still fails until its engine is published, and the engine build applies everything.
+`Patch check` needs `Changes` and `Engine key`, and runs for a pull request when `patch` changed, the engine key differs from the base's, and that key's engine isn't published. A change that moves the key without touching `patch` (`engine-key.sh` itself) starts no patch check: `Engine check` still fails until its engine is published, and the engine build applies everything.
 
 `Engine check` is unchanged: it accepts a patch check that passed or was skipped, then looks for the engine.
 

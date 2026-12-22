@@ -7,8 +7,8 @@
 **Migration**: None for users. A pull request merges on the merge gate alone; the author can start `quality.yml` by hand on a branch to check it before merging.
 
 ### Requirement: Quality checks reuse a passed run
-**Reason**: No run of the quality checks is reused. The nightly run and a release each run the whole suite, so nothing lists earlier runs or compares file trees, and `find-quality-pass.sh` is retired.
-**Migration**: None for users. A release takes about half an hour longer than one that found a passed run.
+**Reason**: No merge group or push runs the quality checks, so there is nothing for them to reuse. What a release counts as a pass is now in "Releases need passing quality checks": a run on exactly its commit, not one on the same file tree or a documentation-only step from it.
+**Migration**: None for users. A release whose commit only a merge group's run covered, or only a run on another commit with the same files, runs the suite itself.
 
 ### Requirement: Merge gate verdict
 **Reason**: Replaced by "Verdict of the merge gate", which keeps its text and drops the scenario about quality checks skipped in the merge queue: the gate has no quality job.
@@ -17,7 +17,7 @@
 ## ADDED Requirements
 
 ### Requirement: Quality checks run nightly
-The quality checks SHALL run on hosted runners every night, on the latest commit of `main`, and MAY be started by hand on any branch. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. No pull request, merge group or push SHALL start them: they gate releases, not merges. Every run SHALL run the whole suite: none SHALL be skipped because an earlier run passed.
+The quality checks SHALL run on hosted runners every night, on the latest commit of `main`, and MAY be started by hand on any branch. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. No pull request, merge group or push SHALL start them: they gate releases, not merges. The nightly run SHALL run the whole suite each night, whatever merged.
 
 #### Scenario: Nightly run
 - **WHEN** the night's scheduled time comes
@@ -25,7 +25,7 @@ The quality checks SHALL run on hosted runners every night, on the latest commit
 
 #### Scenario: Night with no merges
 - **WHEN** the night's scheduled time comes and nothing has merged since the last nightly run passed
-- **THEN** the quality checks run the whole suite again, and no step looks for an earlier run
+- **THEN** the quality checks run the whole suite again
 
 #### Scenario: Pull request merged
 - **WHEN** the merge queue merges a pull request that changes code
@@ -99,10 +99,10 @@ Every pull request that is ready for review, and every merge group in `main`'s m
 - **THEN** the queue merges it without packaging the app or running the runtime suite
 
 ### Requirement: Releases need passing quality checks
-A release SHALL run the quality checks on the commit it ships, and SHALL stop before packaging if they fail or don't finish. No earlier run SHALL count in their place. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
+A release SHALL ship only a commit the quality checks passed on. A successful run of the quality checks' own workflow on exactly that commit SHALL count, and no other run. The release SHALL run the quality checks itself when there is none, and SHALL stop before packaging if they fail or don't finish. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
 
 #### Scenario: Quality checks failed
-- **WHEN** a release is started on a commit that fails a runtime test
+- **WHEN** a release is started on a commit no quality run passed on, and the suite fails there
 - **THEN** the release stops before packaging, with no tag, GitHub Release or appcast change
 
 #### Scenario: Engine missing at release
@@ -111,11 +111,19 @@ A release SHALL run the quality checks on the commit it ships, and SHALL stop be
 
 #### Scenario: Release the morning after
 - **WHEN** a release is started on the commit the nightly run passed on
+- **THEN** the release finds that run and packages without running the suite
+
+#### Scenario: Release after the day's merges
+- **WHEN** a release is started on a commit merged after the nightly run, whatever it changed
 - **THEN** the release runs the whole suite on that commit before packaging, and continues only if it passes
 
 #### Scenario: Only the merge gate passed
-- **WHEN** a release is started on a commit whose merge group passed the merge gate
+- **WHEN** a release is started on a commit whose merge group passed the merge gate, and no quality run passed on it
 - **THEN** the merge gate's run doesn't count, and the release runs the suite
+
+#### Scenario: Lookup fails
+- **WHEN** a release can't list the quality runs on its commit
+- **THEN** it runs the whole suite
 
 ### Requirement: Quality runs started by hand on a branch
 A quality run started by hand on a branch SHALL cancel an older run started by hand on that branch that is still running. No nightly run, run on `main` or run in a release SHALL be cancelled by a newer one.

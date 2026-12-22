@@ -1,5 +1,5 @@
 # The merge gate, for every pull request and every merge group in main's merge
-# queue. Which jobs run follows from the event and the changed paths alone:
+# queue. Which jobs run follows from the event and the changed paths:
 #
 #   Job                            Runner   pull_request           merge_group
 #   Changes                        Linux    always                 always
@@ -27,7 +27,7 @@
 # check, because the engine check passes only once the engine is published,
 # and engine.yml applied the same patches to build it; engine.yml re-runs the
 # engine check when it publishes an engine. The runtime suite is no part of
-# the gate: quality.yml runs it nightly on main, and a release runs it.
+# the gate: quality.yml runs it nightly on main, and releases wait for it.
 #
 # The Merge gate job passes only when every other job did what this table says
 # (.github/scripts/merge-gate/merge-gate.sh, which holds the same table), so

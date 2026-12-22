@@ -4,6 +4,7 @@
 set -uo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/changed-areas.sh"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 failures=0
 nl=$'\n'
 all="native patch mac_scripts linux_scripts runtime_build probe_build"
@@ -35,7 +36,7 @@ check "blank lines are ignored" "" "${nl}docs/a.md${nl}${nl}"
 check "Swift is native" "native" "native/ClairUI/App.swift${nl}"
 check "a unit test is native" "native" "native/ClairUITests/SplitTests.swift${nl}"
 check "Markdown under native/ is native" "native" "native/README.md${nl}"
-check "the logos ClairUI bundles are native and read by script tests" "native mac_scripts" \
+check "the logos ClairUI bundles are native, swapped in by the patch check and read by script tests" "native patch mac_scripts" \
   "resources/icon/logo-mono-large.svg${nl}resources/icon/logo-mono-tile.svg${nl}"
 check "the Sparkle fetch is native and a script" "native mac_scripts linux_scripts" "scripts/package/fetch-sparkle.sh${nl}"
 check "the localization check is native and a script" "native mac_scripts linux_scripts" "scripts/check-localization.sh${nl}"
@@ -45,6 +46,7 @@ check "the contract header is native, patched in and read by script tests" "nati
 check "a patch is patch" "patch" "engine/patches/clair/a.patch${nl}"
 check "the pin is patch" "patch" "ungoogled-chromium${nl}"
 check "build.sh is patch" "patch" "build.sh${nl}"
+check "an icon the engine compiles in is patch and read by script tests" "patch mac_scripts" "resources/icon/AppIcon.appiconset/icon_512.png${nl}resources/icon/product-logos.txt${nl}"
 check "the overlay is patch and read by script tests" "patch mac_scripts" "engine/overlay/chrome/browser/clair/a.cc${nl}"
 check "a build step is patch and a script" "patch mac_scripts linux_scripts" "engine/steps/apply-overlay.sh${nl}"
 check "a build step's test is a script only" "mac_scripts linux_scripts" "engine/steps/apply-overlay.test.sh${nl}"
@@ -87,6 +89,45 @@ if [[ "$("$script" --all </dev/null)" == "$expected" ]]; then
   echo "ok       --all prints every area as true"
 else
   echo "FAIL     --all prints every area as true"
+  failures=$((failures + 1))
+fi
+
+# Every tracked top-level file and folder is in an area, or listed here as
+# deliberately in none, so a new one can't go unchecked without a decision.
+# tests/ and .github/ hold folders with different owners, so their children
+# are looked at one by one.
+no_area=".changes .coderabbit.yaml .gitignore .gitmodules .sparkle CHANGELOG.md CLAUDE.md LICENSE README.md
+  SECURITY.md crowdin.yml docs openspec version.txt
+  .github/FUNDING.yml .github/ISSUE_TEMPLATE .github/actionlint.yaml .github/dependabot.yml"
+if entries="$(git -C "$root" ls-files 2>/dev/null |
+  awk -F/ '$1 == "tests" || $1 == ".github" { print $1 "/" $2; next } { print $1 }' | LC_ALL=C sort -u)" &&
+  [[ -n "$entries" ]]; then
+  unowned="" stale="" listed=" $(echo $no_area) "
+  while IFS= read -r entry; do
+    owned="$(git -C "$root" ls-files -- "$entry" | "$script")"
+    if [[ "$owned" == *"=true"* ]]; then
+      [[ "$listed" != *" $entry "* ]] || stale+=" $entry"
+    else
+      [[ "$listed" == *" $entry "* ]] || unowned+=" $entry"
+    fi
+  done <<<"$entries"
+  for entry in $no_area; do
+    grep -qxF -- "$entry" <<<"$entries" || stale+=" $entry"
+  done
+  if [[ -z "$unowned" ]]; then
+    echo "ok       every tracked top-level path is in an area or listed as in none"
+  else
+    echo "FAIL     in no area and not listed as such:$unowned. Add each to changed-areas.sh, or to no_area here"
+    failures=$((failures + 1))
+  fi
+  if [[ -z "$stale" ]]; then
+    echo "ok       every path listed as in no area exists and is in none"
+  else
+    echo "FAIL     listed as in no area, but now in one or no longer tracked:$stale"
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL     the repository's tracked files can't be listed with git"
   failures=$((failures + 1))
 fi
 

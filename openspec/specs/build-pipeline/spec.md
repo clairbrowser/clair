@@ -173,15 +173,19 @@ A pull request that changes the engine key and a path the patch check applies SH
 - **WHEN** a pull request changes the engine key and `chromium-engine-<key>` is already published for its head commit's key
 - **THEN** the patch check is skipped and the engine check passes
 
+#### Scenario: Icon change
+- **WHEN** a pull request changes an icon the engine compiles in, and its engine isn't published
+- **THEN** the patch check runs, and fails if a logo it replaces has no place in the source
+
 #### Scenario: Engine key changed by another input
-- **WHEN** a pull request changes only an icon the engine compiles in, so its engine key changes, and nothing under `engine/` but tests, nor the `ungoogled-chromium` pin, `build.sh` or `native/ClairHost.h`
+- **WHEN** a pull request changes only how the engine key is worked out, so its key changes, and nothing under `engine/` but tests or under `resources/icon/`, nor the `ungoogled-chromium` pin, `build.sh` or `native/ClairHost.h`
 - **THEN** the patch check is skipped, and the engine check fails until its engine is published
 
 ### Requirement: Releases need passing quality checks
-A release SHALL run the quality checks on the commit it ships, and SHALL stop before packaging if they fail or don't finish. No earlier run SHALL count in their place. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
+A release SHALL ship only a commit the quality checks passed on. A successful run of the quality checks' own workflow on exactly that commit SHALL count, and no other run. The release SHALL run the quality checks itself when there is none, and SHALL stop before packaging if they fail or don't finish. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
 
 #### Scenario: Quality checks failed
-- **WHEN** a release is started on a commit that fails a runtime test
+- **WHEN** a release is started on a commit no quality run passed on, and the suite fails there
 - **THEN** the release stops before packaging, with no tag, GitHub Release or appcast change
 
 #### Scenario: Engine missing at release
@@ -190,11 +194,19 @@ A release SHALL run the quality checks on the commit it ships, and SHALL stop be
 
 #### Scenario: Release the morning after
 - **WHEN** a release is started on the commit the nightly run passed on
+- **THEN** the release finds that run and packages without running the suite
+
+#### Scenario: Release after the day's merges
+- **WHEN** a release is started on a commit merged after the nightly run, whatever it changed
 - **THEN** the release runs the whole suite on that commit before packaging, and continues only if it passes
 
 #### Scenario: Only the merge gate passed
-- **WHEN** a release is started on a commit whose merge group passed the merge gate
+- **WHEN** a release is started on a commit whose merge group passed the merge gate, and no quality run passed on it
 - **THEN** the merge gate's run doesn't count, and the release runs the suite
+
+#### Scenario: Lookup fails
+- **WHEN** a release can't list the quality runs on its commit
+- **THEN** it runs the whole suite
 
 ### Requirement: Engine update pull request
 The repository SHALL check ungoogled-chromium-macos's tags on a schedule, at least once a day. When the newest one pins an ungoogled-chromium tag newer than `main`'s pin and no engine update pull request is open, it SHALL open a draft pull request that only moves the pin to that tag and adds its release note. It MUST NOT start an engine build or merge, and SHALL NOT open a pull request for a tag whose pull request was closed without merging.
@@ -330,7 +342,7 @@ A merge group whose commit's engine key differs from `main`'s SHALL NOT merge un
 - **THEN** that merge group's engine check fails, naming the key and how to build it, and it doesn't merge
 
 ### Requirement: Quality checks run nightly
-The quality checks SHALL run on hosted runners every night, on the latest commit of `main`, and MAY be started by hand on any branch. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. No pull request, merge group or push SHALL start them: they gate releases, not merges. Every run SHALL run the whole suite: none SHALL be skipped because an earlier run passed.
+The quality checks SHALL run on hosted runners every night, on the latest commit of `main`, and MAY be started by hand on any branch. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. No pull request, merge group or push SHALL start them: they gate releases, not merges. The nightly run SHALL run the whole suite each night, whatever merged.
 
 #### Scenario: Nightly run
 - **WHEN** the night's scheduled time comes
@@ -338,7 +350,7 @@ The quality checks SHALL run on hosted runners every night, on the latest commit
 
 #### Scenario: Night with no merges
 - **WHEN** the night's scheduled time comes and nothing has merged since the last nightly run passed
-- **THEN** the quality checks run the whole suite again, and no step looks for an earlier run
+- **THEN** the quality checks run the whole suite again
 
 #### Scenario: Pull request merged
 - **WHEN** the merge queue merges a pull request that changes code
@@ -422,7 +434,7 @@ A draft pull request SHALL run the same merge gate jobs as any other pull reques
 - **THEN** no merge gate run starts for that commit again, and its engine check still fails until the engine is published
 
 ### Requirement: Merge gate jobs run by changed area
-Whether a job of the merge gate runs SHALL follow from the run's event and the paths the change touches alone: no job SHALL run or be skipped because of an earlier run's result or a commit's file tree. One path map SHALL say which paths belong to each area. A change to a workflow SHALL count as every area. A change that touches no area SHALL run no job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
+A job of the merge gate that belongs to an area SHALL run only when the run's event calls for it and the change touches a path in that area. One path map SHALL say which paths belong to each area. A change to a workflow SHALL count as every area. A change that touches no area SHALL run no job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
 
 #### Scenario: Documentation-only change
 - **WHEN** a pull request or a merge group changes only files under `openspec/`, `docs/` and `.changes/`
@@ -451,6 +463,10 @@ Whether a job of the merge gate runs SHALL follow from the run's event and the p
 #### Scenario: Workflow change
 - **WHEN** a merge group changes a file under `.github/workflows/`
 - **THEN** every area counts as changed, and every macOS job of the gate runs
+
+#### Scenario: New top-level folder
+- **WHEN** a change adds a top-level folder that is in no area and isn't listed as deliberately in none
+- **THEN** the path map's test fails and names the folder
 
 #### Scenario: Changed paths can't be listed
 - **WHEN** a run's event gives no base and head to compare

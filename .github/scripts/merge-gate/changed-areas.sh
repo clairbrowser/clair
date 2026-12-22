@@ -4,7 +4,8 @@
 # only when that area changed (build-pipeline spec, "Merge gate jobs run by
 # changed area"). The map below is the one place that says which paths each
 # job owns; a path in no area, such as docs/, openspec/, .changes/, .sparkle/,
-# crowdin.yml or version.txt, starts no such job.
+# crowdin.yml or version.txt, starts no such job. A new top-level file or
+# folder has to be added here or to the test's list of paths in no area.
 #
 #   git diff --name-only --no-renames <base> <head> | changed-areas.sh
 #   changed-areas.sh --all
@@ -40,10 +41,11 @@ areas_of() {
       echo native ;;
   esac
 
-  # patch: what the patch check applies to the Chromium source (Patch check).
+  # patch: what the patch check applies to the Chromium source, the logos it
+  # swaps in among them (Patch check).
   case "$1" in
     engine/*.test.sh) ;;
-    engine/* | ungoogled-chromium | build.sh | native/ClairHost.h)
+    engine/* | resources/icon/* | ungoogled-chromium | build.sh | native/ClairHost.h)
       echo patch ;;
   esac
 

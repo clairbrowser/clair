@@ -4,7 +4,8 @@
 
 - [x] 1.1 Add `.github/scripts/merge-gate/changed-areas.sh` and its test (design D2). Verify that the test covers each area's paths, paths in no area, a workflow, a quoted path, `--all`, and bad arguments, and that `shellcheck -S warning` passes.
 - [x] 1.2 Check each area against what its job reads: the ClairUI project's references outside `native/`, the paths the script tests read outside their folders, and what the probe's tools source. Record what was added and what was left out in design D2.
-- [x] 1.3 Delete `docs-only.sh` and its test. Verify with a search that nothing names them.
+- [x] 1.3 Add the test that every tracked top-level path is in an area or listed as in none (design D2). Verify that it fails for a new top-level folder and for a stale entry of the list.
+- [x] 1.4 Delete `docs-only.sh` and its test. Verify with a search that nothing names them.
 
 ## 2. The verdict
 

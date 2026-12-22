@@ -5,9 +5,9 @@
 # every class the others don't name, so a new class always runs.
 #
 # They run every night on main's latest commit, whatever merged that day, and
-# gate releases, not merges: release.yml calls this workflow on the commit it
-# ships, and ships it only if the suite passes. The author can also start them
-# by hand on any branch. No run looks for an earlier one to reuse.
+# gate releases, not merges: release.yml ships a commit only when a run of this
+# workflow passed on exactly that commit, and calls this workflow itself when
+# none has. The author can also start them by hand on any branch.
 #
 # The nightly run reports to the quality-failure issue: a pass closes it, and a
 # failure opens it or comments on it, but only on the run's second attempt.
