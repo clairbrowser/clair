@@ -78,7 +78,7 @@ final class FavoriteTileView: ElementView {
   /// Starts a drag of the tile from a press that moved.
   var onDrag: ((FavoriteTileView, NSEvent) -> Void)?
 
-  private let fill = CALayer()
+  private let fill = FadingFillView(cornerRadius: Metrics.FavoriteTile.cornerRadius)
   private let ring = RingView()
   private var icons: [PageIconView] = []
   private var dividers: [NSView] = []
@@ -108,9 +108,7 @@ final class FavoriteTileView: ElementView {
     super.init(.button, identifier: "clair.favoriteTile")
     wantsLayer = true
     layer?.masksToBounds = false
-    fill.cornerRadius = Metrics.FavoriteTile.cornerRadius
-    fill.cornerCurve = .continuous
-    layer?.addSublayer(fill)
+    addSubview(constrained: fill)
     ring.isHidden = true
     addSubview(constrained: ring)
     badge.isHidden = true
@@ -124,6 +122,8 @@ final class FavoriteTileView: ElementView {
     // the tile's top-trailing corner.
     let size = Metrics.PeekBadge.size
     NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
       ring.leadingAnchor.constraint(equalTo: leadingAnchor), ring.trailingAnchor.constraint(equalTo: trailingAnchor),
       ring.topAnchor.constraint(equalTo: topAnchor), ring.bottomAnchor.constraint(equalTo: bottomAnchor),
       badge.centerXAnchor.constraint(equalTo: trailingAnchor, constant: Self.badgeInset - size / 2),
@@ -233,37 +233,18 @@ final class FavoriteTileView: ElementView {
 
   // MARK: Look
 
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    updateFill(animated: false)
-  }
-
   /// The tile's tint, white while shown, darker under the pointer; the hover
   /// fades over `IconButton.hoverFade`, as the sidebar's other hovers do.
   private func updateFill(animated: Bool) {
-    let color = PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false)
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      CATransaction.begin()
-      if animated {
-        CATransaction.setAnimationDuration(IconButton.hoverFade)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-      } else {
-        CATransaction.setDisableActions(true)
-      }
-      fill.backgroundColor = color.cgColor
-      CATransaction.commit()
-    }
+    fill.show(
+      PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false), animated: animated)
   }
 
-  /// The fill in the tile's bounds, the press's scale about its middle,
-  /// and the badge drawn at a row's badge's three quarters.
+  /// The press's scale about the tile's middle, and the badge drawn at a
+  /// row's badge's three quarters.
   override func layout() {
     super.layout()
     updateScale()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    fill.frame = bounds
-    CATransaction.commit()
     let size = Metrics.PeekBadge.size
     if let layer = badge.layer {
       layer.sublayerTransform = layer.scaling(Self.badgeScale, about: NSPoint(x: size / 2, y: size / 2))
