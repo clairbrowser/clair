@@ -10,7 +10,7 @@ A change is checked in four places, each with one job:
 | --- | --- | --- | --- |
 | Local | Before queueing | The only build and test of Swift before the merge queue | The development Mac |
 | Pull request | Each push | Fast feedback: lint, script tests, the engine check | Linux, about a minute |
-| Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
+| Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a GetMac runner for each area the change touches |
 | Night | Once a night, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
 
 A release ships only a commit the night's run passed on, and runs the suite itself when that commit has no passed run. The author can start a release with the checks skipped (`skip-quality`).
@@ -21,7 +21,7 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 - **GitHub's hosted Macs are scarce.** The organization gets at most five at once, on a preview image (`xcode-27`). By day a job can wait a long time, and GitHub cancels one that no runner took after about half an hour ("The job was not acquired by Runner of type hosted"). So Mac work is kept small, and placed where a missing runner hurts least.
 - **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. The one exception is the patch check, which is to move to Linux.
 - **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
-- **The gate's Mac jobs are to move to a second provider's runners,** with a monthly budget of minutes and two machines at once, which is why the gate has two Mac jobs and no more. Until then they stay on `xcode-27`. The night keeps GitHub's Macs either way.
+- **The gate's Mac jobs run on GetMac's runners** (`getmac-golden-gate-rc`), not GitHub's, so a merge doesn't wait on the scarce pool. GetMac gives two machines at once and a budget of minutes, which is why the gate has two Mac jobs and no more, and why they run for merges, not pushes. The night, the patch check and the engine's smoke test keep GitHub's `xcode-27`. [Third-party hosted runners](runner.md#third-party-hosted-runners) says how GetMac's runners are locked down.
 - **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are most likely to be free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
 - **A Cloudflare Worker starts the night's run at 07:00 UTC,** 2am in New York in winter and 3am in summer ([`infra/nightly-quality`](../infra/nightly-quality/README.md)). GitHub's own schedule started this repository's runs 5.5 to 11 hours late, in the working day, when a hosted Mac is hardest to get. This is the only place the time is written; the Worker's `cloudflare.config.ts` sets it.
 - **One retry, then an issue.** A failed night re-runs its failed jobs once, then opens the `quality-failure` issue with the failing tests and the commits since the last pass.
@@ -39,12 +39,12 @@ Every check, and the time it should stay under. The whole merge gate should take
 | `Lint` | shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the ClairUI project's format | Every pull request push and merge group | Linux | 1 min |
 | `Linux script tests` | The tests of the scripts that run on Linux: the engine update, the translation sync, the gate's own | The same, when `linux_scripts` changed | Linux | 1 min |
 | `Engine key`, `Engine check` | Works out the engine key; passes when it is unchanged or its engine is published | Every pull request push and merge group | Linux | 1 min |
-| `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos. Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Mac, to move to Linux | 20 min |
-| `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
-| `Script tests` | Two parts. The script tests: every other `*.test.sh`, three at a time, when `mac_scripts` changed. Then "Compile the runtime tests": builds the runtime tests without running them and checks their groups name real classes, when `runtime_build` changed | A merge group, when either area changed | Mac | 4 min |
+| `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos. Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | GitHub's Mac, to move to Linux | 20 min |
+| `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | GetMac | 5 min |
+| `Script tests` | Two parts. The script tests: every other `*.test.sh`, three at a time, when `mac_scripts` changed. Then "Compile the runtime tests": builds the runtime tests without running them and checks their groups name real classes, when `runtime_build` changed | A merge group, when either area changed | GetMac | 4 min |
 | `Merge gate` | The verdict: every job above did what this table says. The one required check | Every pull request push and merge group | Linux | seconds |
-| `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 25 min each, within 5 min of each other |
-| `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | Mac | 1 min |
+| `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 of GitHub's Macs | 25 min each, within 5 min of each other |
+| `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | GitHub's Mac | 1 min |
 | The probe (`tests/probe/`) | Compares a window with Dia's or another build's, and walks the window through its sizes. A development tool: `Lint` shellchecks its scripts, and no check builds, tests or runs it | By hand, when a view changes | The development Mac | |
 
 The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A change under `.github/workflows/` counts as every area.
