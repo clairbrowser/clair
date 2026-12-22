@@ -1,4 +1,4 @@
-// The Worker that starts the nightly quality checks (../README.md).
+// The Worker that starts the nightly quality checks (README.md).
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.js" with { type: "cf-worker" };
 

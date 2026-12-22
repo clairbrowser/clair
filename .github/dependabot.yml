@@ -37,7 +37,7 @@ updates:
         update-types: [minor, patch]
 
   # pnpm's lockfile. A merged update changes nothing until the Worker is
-  # deployed again (infra/README.md).
+  # deployed again (infra/nightly-quality/README.md).
   - package-ecosystem: npm
     directory: /infra/nightly-quality
     schedule:

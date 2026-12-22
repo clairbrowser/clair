@@ -4,7 +4,7 @@
 // schedule started the repository's runs hours late, so the clock is here.
 //
 // GITHUB_TOKEN is a Worker secret: a fine-grained token for clairbrowser/clair
-// with Actions read and write and nothing else (../README.md).
+// with Actions read and write and nothing else (README.md).
 
 const dispatchURL =
   "https://api.github.com/repos/clairbrowser/clair/actions/workflows/quality.yml/dispatches";

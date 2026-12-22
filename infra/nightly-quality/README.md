@@ -1,14 +1,8 @@
-# Infrastructure
+# The nightly quality checks' clock
 
-Services outside GitHub that the project runs, kept as code. Each folder is one service, deployed by hand from the development Mac: merging a change here deploys nothing.
+The Cloudflare Worker `clair-nightly-quality`, with a Cron Trigger and no URL. It is deployed by hand from the development Mac: merging a change here deploys nothing.
 
-| Folder | Service | What it does |
-| --- | --- | --- |
-| [`nightly-quality`](nightly-quality) | Cloudflare Worker `clair-nightly-quality` | Starts the quality checks (`quality.yml`) on `main` every night |
-
-## nightly-quality
-
-A Cloudflare Worker with a Cron Trigger and no URL. At 07:00 UTC it asks GitHub to start `quality.yml` on `main` with `report_issue` set, as `gh workflow run quality.yml -f report_issue=true` would. GitHub's own schedule started this repository's runs 5.5 to 11 hours late, so the clock is here instead ([Testing](../docs/testing.md#why-it-is-arranged-this-way)).
+At 07:00 UTC it asks GitHub to start `quality.yml` on `main` with `report_issue` set, as `gh workflow run quality.yml -f report_issue=true` would. GitHub's own schedule started this repository's runs 5.5 to 11 hours late, so the clock is here instead ([Testing](../../docs/testing.md#why-it-is-arranged-this-way)).
 
 | File | Holds |
 | --- | --- |
@@ -18,7 +12,7 @@ A Cloudflare Worker with a Cron Trigger and no URL. At 07:00 UTC it asks GitHub 
 
 It runs on Cloudflare's free plan, which allows five Cron Triggers an account.
 
-### Set up
+## Set up
 
 Once on a machine:
 
@@ -37,7 +31,7 @@ Once for the Worker, and again when the token expires:
 
 Deploy the Worker once before setting its secret. Until the secret is set, a night's invocation fails with GitHub's 401 and starts nothing.
 
-### Deploy
+## Deploy
 
 ```sh
 cd infra/nightly-quality
@@ -47,9 +41,9 @@ cf deploy
 
 Deploy after every change to this folder has merged. A new or changed Cron Trigger can take up to 15 minutes to reach Cloudflare's network, and a run due before then is missed.
 
-To change the time, edit the `schedule` in `cloudflare.config.ts`, which is in UTC, and the time in [Testing](../docs/testing.md#why-it-is-arranged-this-way), then deploy.
+To change the time, edit the `schedule` in `cloudflare.config.ts`, which is in UTC, and the time in [Testing](../../docs/testing.md#why-it-is-arranged-this-way), then deploy.
 
-### Check that it works
+## Check that it works
 
 - The morning after, the newest run should be the night's: `gh run list --workflow quality.yml --branch main --limit 3`.
 - The Worker's own log shows each night's invocation and GitHub's answer when it refused: the Worker's page in the Cloudflare dashboard, under Observability, or live with `cf observability tail --worker clair-nightly-quality`.
@@ -57,7 +51,7 @@ To change the time, edit the `schedule` in `cloudflare.config.ts`, which is in U
 
 Don't start the Worker by hand to test it: that starts the quality checks, which hold three hosted Macs for half an hour.
 
-### Remove
+## Remove
 
 ```sh
 cf workers delete clair-nightly-quality
