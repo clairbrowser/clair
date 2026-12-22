@@ -47,9 +47,11 @@ reset() {
   : >"$state/patch.log"
 }
 
-# jobs <engine key> <patch check> [<engine check>] [<patch check seconds>]
+# jobs <engine key> <patch check> [<engine check>] [<patch check seconds>] [<changes>]
 jobs() {
-  jq -n --arg key "$1" --arg patch "$2" --arg check "${3:-failure}" --argjson secs "${4:-1200}" '{jobs: [
+  jq -n --arg key "$1" --arg patch "$2" --arg check "${3:-failure}" --argjson secs "${4:-1200}" \
+    --arg changes "${5:-success}" '{jobs: [
+    {id: 500, name: "Changes", conclusion: $changes, html_url: "https://example.com/job/500"},
     {id: 501, name: "Engine key", conclusion: $key, html_url: "https://example.com/job/501"},
     {id: 502, name: "Patch check", conclusion: (if $patch == "" then null else $patch end),
      started_at: "2026-11-20T10:00:00Z",
@@ -173,6 +175,17 @@ run failure
 check "engine key failed: returns to draft" made_draft
 check "engine key failed: the comment links the Engine key job" \
   eval 'posted_has "**The engine key could not be worked out**" && posted_has "(https://example.com/job/501)"'
+
+# --- Changes job failed -------------------------------------------------------------
+
+# The Patch check needs the Changes job, so it is skipped when that job fails:
+# a skip that doesn't mean the patches apply.
+reset false
+jobs success skipped failure 1200 failure
+run failure
+check "changes job failed: returns to draft, though the patch check was skipped" made_draft
+check "changes job failed: the comment links the Changes job" \
+  eval 'posted_has "**What the commit changes could not be worked out**" && posted_has "(https://example.com/job/500)"'
 
 # --- Changes nothing ----------------------------------------------------------------
 

@@ -455,8 +455,9 @@ struct SelectionListTests {
   /// selection where none is given. One turn at least, for the effects the
   /// model runs a turn later, and two seconds at most.
   func settle(until condition: () -> Bool) {
-    for _ in 0..<200 {
-      RunLoop.main.run(until: .now + 0.01)
+    for turn in 0..<200 {
+      // What's still missing after two turns takes time of its own.
+      if turn < 2 { runLoopTurn() } else { RunLoop.main.run(until: .now + 0.01) }
       root.layoutSubtreeIfNeeded()
       if condition() { return }
     }

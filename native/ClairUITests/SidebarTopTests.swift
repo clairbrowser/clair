@@ -72,7 +72,7 @@ struct SidebarTopTests {
   /// the views what changed.
   private func settle() {
     for _ in 0..<2 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       window.layoutIfNeeded()
     }
   }

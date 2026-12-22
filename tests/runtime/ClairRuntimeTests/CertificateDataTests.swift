@@ -11,9 +11,8 @@ import XCTest
 @MainActor
 final class CertificateDataTests: RuntimeTestCase {
   override func setUp() async throws {
-    // The first component check runs about a minute after launch, and the
-    // test waits up to three minutes for the component, past run.sh's default
-    // allowance.
+    // The test waits up to three minutes for the component, past run.sh's
+    // default allowance.
     executionTimeAllowance = 300
     try await super.setUp()
   }
@@ -35,7 +34,12 @@ final class CertificateDataTests: RuntimeTestCase {
   }
 
   func testFetchesPKIMetadataOnAFreshDataFolder() async throws {
-    let browser = try await startBrowser()
+    // The updater makes its first check a minute after its first component
+    // registers, and Chromium's own switch makes that ten seconds. Not less:
+    // a component that registers after the check waits five hours for the
+    // next, and the components register one after another once the first
+    // has (the PKI metadata 0.2 s after it on a development Mac).
+    let browser = try await startBrowser(arguments: ["--component-updater=initial-delay=10"])
     try require(
       installedPKIMetadata(in: browser.dataDirectory).isEmpty,
       "A fresh data folder already holds PKI metadata")

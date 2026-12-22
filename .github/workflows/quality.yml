@@ -1,47 +1,39 @@
-# The quality checks (change 1 design D12): packages the app from the commit's
-# prebuilt engine and runs the static checks and the runtime suite against it. The
-# suite runs in three parallel jobs of about the same length, split by test class
-# from a full run's timings (.github/scripts/quality/runtime-test-group.sh); the last takes every
-# class the others don't name, so a new class always runs. A failure on main
-# opens or updates a quality-failure issue, and a later pass closes it. No
-# release ships without these passing.
+# The quality checks: packages the app from the commit's prebuilt engine and
+# runs the static checks and the runtime suite against it. The suite runs in
+# three parallel jobs of about the same length, split by test class from a full
+# run's timings (.github/scripts/quality/runtime-test-group.sh); the last takes
+# every class the others don't name, so a new class always runs.
 #
-# They run in main's merge queue, called by ci.yml for each merge group, so a
-# pull request merges only if they pass on the commit that lands
-# (run-quality-in-merge-queue). They also run on each push to main, and can be
-# started by hand on any branch; release.yml calls them when no passed run
-# covers its commit.
+# They run every night on main's latest commit, whatever merged that day, and
+# gate releases, not merges: release.yml ships a commit only when a run of this
+# workflow passed on exactly that commit, and calls this workflow itself when
+# none has. The author can also start them by hand on any branch.
 #
-# A merge group or a push to main skips the suite when a passed run already
-# covers it (.github/scripts/quality/find-quality-pass.sh): a run on a commit with the same file
-# tree, such as the merge group's own run once it lands on main, or the branch
-# run before a squash merge of an up-to-date branch, or, for a
-# documentation-only change, a run that covers its parent. The run then counts
-# as a pass.
+# The nightly run reports to the quality-failure issue: a pass closes it, and a
+# failure opens it or comments on it, but only on the run's second attempt.
+# retry-quality.yml re-runs the failed jobs of a first attempt, once.
 name: Quality
 
 on:
-  push:
-    branches: ["main"]
+  # GitHub's cron is in UTC, and a scheduled run may start late, or not at all
+  # when GitHub is busy: 07:00 UTC is 2am in New York in winter, 3am in summer.
+  schedule:
+    - cron: "0 7 * * *"
   workflow_dispatch:
     inputs:
       report_issue:
-        description: "Report the result to the quality-failure issue, as a run on main does"
+        description: "Report the result to the quality-failure issue, as the nightly run does"
         required: false
         default: false
         type: boolean
+  # For release.yml.
   workflow_call:
-    inputs:
-      report_issue:
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
 
 # A newer run started by hand on a branch cancels the older one. Every other
-# run (on main, in the merge queue, or in a release) has a group of its own, so
+# run (nightly, by hand on main, or in a release) has a group of its own, so
 # nothing cancels it.
 concurrency:
   group: quality-${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
@@ -52,41 +44,6 @@ env:
   ENGINE_REPO: clairbrowser/engine
 
 jobs:
-  lookup:
-    name: Look for a passed run that covers the commit
-    if: ${{ github.event_name == 'push' || github.event_name == 'merge_group' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      passed: ${{ steps.find.outputs.passed }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The documentation-only commits it may walk back through.
-          fetch-depth: 25
-          persist-credentials: false
-
-      - name: Find a passed run
-        id: find
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          status=0
-          url="$(./.github/scripts/quality/find-quality-pass.sh --commit HEAD)" || status=$?
-          case "$status" in
-            0) echo "::notice::Skipping the suite: $url already covers these files"
-               echo "passed=true" >> "$GITHUB_OUTPUT" ;;
-            1) echo "No passed run covers ${GITHUB_SHA:0:7}"
-               echo "passed=false" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::warning::Couldn't look for a passed run, so the suite runs"
-               echo "passed=false" >> "$GITHUB_OUTPUT" ;;
-          esac
-
   quality:
     # One key only: GitHub shows each job as "Runtime Tests (1)" and so on, and
     # a skipped one as "Runtime Tests", where a name built from the matrix
@@ -94,8 +51,6 @@ jobs:
     # .github/scripts/quality/runtime-test-group.sh, numbered, not described, since tests move
     # between them to keep them even.
     name: Runtime Tests
-    needs: lookup
-    if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 60
     # run.sh deletes Clair's data and keychain item for the current user, so it
@@ -191,12 +146,14 @@ jobs:
   report:
     # Only this job can write issues.
     name: Report to the quality-failure issue
-    needs: [lookup, quality]
-    if: ${{ always() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.report_issue) }}
+    needs: quality
+    if: ${{ always() && (github.event_name == 'schedule' || inputs.report_issue) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lists the last passed run, for the commits a failure covers.
     permissions:
       contents: read
+      actions: read
       issues: write
     steps:
       - name: Check out
@@ -216,10 +173,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          # A skipped suite passed on the same tree.
-          RESULT: ${{ needs.lookup.outputs.passed == 'true' && 'success' || needs.quality.result }}
+          RESULT: ${{ needs.quality.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
+          # A nightly run's first failure isn't reported: retry-quality.yml
+          # re-runs the failed jobs, and this job with them, as attempt 2.
+          if [[ "$EVENT" == schedule && "$RESULT" == failure && "$ATTEMPT" == 1 ]]; then
+            echo "::notice::The first attempt failed. Its failed jobs run once more before the quality-failure issue hears of it."
+            exit 0
+          fi
           find "$RUNNER_TEMP/failures" -name failures.txt -exec cat {} + > "$RUNNER_TEMP/failures.txt" 2>/dev/null || true
           ./.github/scripts/quality/report-quality.sh --result "$RESULT" --commit "$GITHUB_SHA" \
             --run-url "$RUN_URL" --failures "$RUNNER_TEMP/failures.txt"

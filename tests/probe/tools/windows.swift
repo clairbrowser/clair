@@ -12,7 +12,7 @@ import CoreGraphics
 
 let args = CommandLine.arguments
 guard args.count == 2 else {
-  print("usage: windows <owner name, e.g. Arc or Clair, or a process ID>")
+  print("usage: windows <owner name, e.g. Clair or Dia, or a process ID>")
   exit(2)
 }
 let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []

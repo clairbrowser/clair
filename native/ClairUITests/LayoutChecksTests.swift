@@ -195,7 +195,7 @@ struct LayoutCheckTests {
 struct SoundLayoutTests {
   private let sizes = [NSSize(width: 120, height: 40), NSSize(width: 600, height: 80)]
 
-  @Test func failsOnAnAmbiguousView() {
+  @Test func failsOnAnAmbiguousView() async {
     let container = NSView()
     let loose = NSView()
     container.addSubview(constrained: loose)
@@ -204,14 +204,14 @@ struct SoundLayoutTests {
       loose.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       loose.topAnchor.constraint(equalTo: container.topAnchor),
     ])
-    let faults = layoutFaults(of: container, sizes: sizes)
+    let faults = await layoutFaults(of: container, sizes: sizes)
     #expect(faults.count == 2, "\(faults)")
     #expect(faults.allSatisfy { $0.contains("NSView has an ambiguous layout") })
   }
 
   /// Two required widths that don't fit the container fail at the small size
   /// only (`native-layer`, "Constraints that conflict at a small size").
-  @Test func failsAtTheSizeThatConflicts() {
+  @Test func failsAtTheSizeThatConflicts() async {
     let container = NSView()
     let first = NSView(), second = NSView()
     for view in [first, second] { container.addSubview(constrained: view) }
@@ -223,17 +223,19 @@ struct SoundLayoutTests {
       first.topAnchor.constraint(equalTo: container.topAnchor), second.topAnchor.constraint(equalTo: container.topAnchor),
       first.heightAnchor.constraint(equalToConstant: 10), second.heightAnchor.constraint(equalToConstant: 10),
     ])
-    let faults = layoutFaults(of: container, sizes: [NSSize(width: 164, height: 40), NSSize(width: 500, height: 40)])
+    let faults = await layoutFaults(
+      of: container, sizes: [NSSize(width: 164, height: 40), NSSize(width: 500, height: 40)])
     #expect(!faults.isEmpty)
     #expect(faults.allSatisfy { $0.contains("at 164 × 40") }, "\(faults)")
   }
 
-  @Test func passesASoundStackView() {
+  @Test func passesASoundStackView() async {
     let stack = NSStackView(views: [NSTextField.label("A label"), NSImageView.symbol("plus", size: 16)])
     stack.orientation = .horizontal
     stack.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
     // Narrower than its content: the label cuts its text short.
-    #expect(layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)]).isEmpty)
+    let faults = await layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)])
+    #expect(faults.isEmpty)
   }
 
   /// A log that can't be read fails the check: no pass is taken for one

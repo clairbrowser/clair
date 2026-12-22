@@ -47,7 +47,7 @@ struct OverlayPlacementTests {
   /// a layout.
   func settle(turns: Int = 3) {
     for _ in 0..<turns {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }

@@ -34,7 +34,7 @@ struct TabListPerformanceTests {
     defer { window.orderOut(nil) }
     let root = w.controller.rootViewController.view
     func turn() {
-      RunLoop.main.run(until: .now + 0.01)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
       window.displayIfNeeded()
     }
@@ -91,8 +91,15 @@ struct TabListPerformanceTests {
       for tab in loading {
         w.browser.change(tab.with(title: "\(tab.title) \(step)", isLoading: step % 2 == 0))
       }
+      // Timed, unlike turn(): the loading time is measured with the run loop
+      // asleep between updates, as it is in the app, not laying out without
+      // a pause.
       let next = Date.now + 0.05
-      while Date.now < next { turn() }
+      while Date.now < next {
+        RunLoop.main.run(until: .now + 0.01)
+        root.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+      }
     }
     let elapsed = Date.now.timeIntervalSince(start)
     let scrolls = scrollTimes.map { String(format: "%.3f s", $0) }.joined(separator: ", ")

@@ -245,7 +245,15 @@ final class Browser {
     try require(answered, "Clair didn't answer over DevTools within two minutes")
   }
 
-  /// Quits the way the user would, so Clair finishes writing its logs.
+  /// Quits the way the user would, and returns once the process has ended.
+  /// By then Clair has written its logs, the session and Local State: the
+  /// quit ends every profile's session service first, which saves the
+  /// commands its 2.5 s timer hadn't yet (`chrome::ExitIgnoreUnloadHandlers`,
+  /// `SessionService::~SessionService`), and the browser process commits its
+  /// preferences as it goes. So nothing sleeps before a quit to let them be
+  /// written. What a test does wait for is its own last step: a key or a
+  /// click XCUITest sent reaches Clair after this command may, so wait until
+  /// the window shows what it did.
   func quit() async throws {
     let browser = try await browserSession()
     defer { browser.close() }

@@ -28,13 +28,17 @@ TODO
 | .changes           | release notes, as Changie fragments                                                    |
 | .github/scripts    | scripts for how the CI itself works, with tests                                        |
 | .sparkle           | the appcast that installed copies read for updates                                     |
-| docs               | building, releasing and operations documentation, and architecture decision records    |
+| docs               | building, testing, releasing and operations documentation, and architecture decisions  |
 | engine             | what the build adds to ungoogled-chromium: patches, new source files, flags and steps  |
 | native             | the native interface, ClairUI, and its contract with Chromium                          |
 | openspec           | specs and change proposals that plan the work                                          |
 | resources          | icon and logos, disk image layout and signing entitlements                             |
 | scripts            | engine, packaging, release and development tooling, with tests                         |
 | tests              | the runtime suite, and tooling for driving Clair and Arc side by side                  |
+
+### Testing
+
+How the tests are arranged, every check with where it runs and how long it may take, and why: [docs/testing.md](docs/testing.md).
 
 ### Architecture decision records
 

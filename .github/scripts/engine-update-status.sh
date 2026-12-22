@@ -7,8 +7,9 @@
 #   engine-update-status.sh
 #
 # For the run's head commit, if it is still the pull request's head: ready for
-# review when the Engine key job passed and the Patch check passed or was
-# skipped, a draft otherwise. One comment, found by its marker, says which
+# review when the Engine key and Changes jobs passed and the Patch check passed
+# or was skipped, a draft otherwise. The Patch check needs both jobs, so it is
+# also skipped when one of them fails; that skip says nothing about the patches. One comment, found by its marker, says which
 # Clair patches don't apply (from the Patch check's log) or how to build the
 # engine. A cancelled run, or one for an older commit, changes nothing.
 #
@@ -77,6 +78,8 @@ job_field() {
 }
 key_result="$(job_field "Engine key" conclusion)"
 key_url="$(job_field "Engine key" html_url)"
+changes_result="$(job_field "Changes" conclusion)"
+changes_url="$(job_field "Changes" html_url)"
 patch_result="$(job_field "Patch check" conclusion)"
 patch_url="$(job_field "Patch check" html_url)"
 patch_id="$(job_field "Patch check" id)"
@@ -104,6 +107,8 @@ ready=false
   echo "$marker"
   if [[ "$key_result" != success ]]; then
     echo "**The engine key could not be worked out** for $short, so the patch check didn't run. See the [Engine key job]($key_url)."
+  elif [[ "$changes_result" != success ]]; then
+    echo "**What the commit changes could not be worked out** for $short, so the patch check didn't run. See the [Changes job]($changes_url)."
   elif [[ "$patch_result" == success || "$patch_result" == skipped ]]; then
     ready=true
     if [[ "$engine_check_result" == success ]]; then

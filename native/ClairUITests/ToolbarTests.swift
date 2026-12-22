@@ -417,7 +417,7 @@ struct LocationBarPickerTests {
       browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
       toolbarPreference: preference)
     browser.clairWindow = controller
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     controller.rootViewController.view.layoutSubtreeIfNeeded()
     return controller
   }

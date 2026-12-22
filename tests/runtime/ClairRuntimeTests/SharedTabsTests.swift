@@ -331,7 +331,14 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertFalse(windowA.showsStill, "A tab of Home was taken")
   }
 
-  func testTabCommandsReachRowsFromAnotherWindow() async throws {
+  /// The tab commands reach rows whose tab another window shows: Cmd+2 in A
+  /// takes B's tab, and Next Tab goes on to A's own. Then, with B showing
+  /// its tab again, a tab B takes from A comes with its Peek, both pages as
+  /// they were.
+  ///
+  /// A runtime test for the engine: it moves a tab's page, and its Peek's,
+  /// between windows without reloading them.
+  func testTabCommandsAndAPeekAcrossWindows() async throws {
     let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()
     defer {
       a.close()
@@ -353,15 +360,11 @@ final class SharedTabsTests: NativeWindowTestCase {
     browser.ui.typeKey(.downArrow, modifierFlags: [.command, .option])
     shown = await windowA.waitForActiveRow("Counter a")
     XCTAssertTrue(shown, "Next Tab didn't go to the next row")
-  }
+    // A moved on, so B has its tab back for the Peek's steps
+    // (testTakingTabsAndStills checks that it does).
+    _ = await windowB.waitForStill(false)
 
-  func testAPeekMovesWithItsTab() async throws {
-    let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()
-    defer {
-      a.close()
-      b.close()
-    }
-    windowA.click()
+    // A Peek moves with its tab.
     let links = try await browser.open(url("peek.html"))
     defer { links.close() }
     _ = await windowA.waitForActiveRow(PeekTests.links)
@@ -391,8 +394,6 @@ final class SharedTabsTests: NativeWindowTestCase {
     _ = await windowB.waitForActiveRow("Counter a")
     let still = await windowA.waitForStill()
     try require(still, "A shows no still")
-    // Let session restore write the tabs.
-    try await Task.sleep(for: .seconds(3))
     a.close()
     b.close()
     try await browser.quit()

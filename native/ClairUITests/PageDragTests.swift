@@ -34,7 +34,7 @@ struct PageDragTests {
 
   func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }

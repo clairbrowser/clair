@@ -84,7 +84,7 @@ struct ObservationTrackingTests {
   /// A turn of the run loop, then AppKit's passes, with nothing telling the
   /// view to update.
   private static func pass(_ window: NSWindow) {
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     window.updateConstraintsIfNeeded()
     window.layoutIfNeeded()
     window.displayIfNeeded()

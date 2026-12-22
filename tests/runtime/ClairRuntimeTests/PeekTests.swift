@@ -425,8 +425,6 @@ final class PeekTests: NativeWindowTestCase {
 
     // A Peek open at quit doesn't come back with its tab.
     try await openPeek("plain", in: links, browser: browser, suffix: "?plain")
-    // Let session restore write the tabs.
-    try await Task.sleep(for: .seconds(3))
     links.close()
     other.close()
     try await browser.quit()

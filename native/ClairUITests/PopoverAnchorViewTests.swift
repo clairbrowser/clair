@@ -50,8 +50,8 @@ struct PopoverAnchorViewTests {
   }
 
   /// Lets the run loop's pending blocks run, and a popover's animation end.
-  private func settle(_ seconds: TimeInterval = 0.05) {
-    RunLoop.main.run(until: .now + seconds)
+  private func settle(_ seconds: TimeInterval? = nil) {
+    if let seconds { RunLoop.main.run(until: .now + seconds) } else { runLoopTurn() }
   }
 
   private func open() {
@@ -73,7 +73,8 @@ struct PopoverAnchorViewTests {
   @Test func closesWhenItsConditionStops() {
     open()
     model.isOpen = false
-    settle(0.8)
+    runLoop(within: 2) { anchor.popover == nil }
+    settle()
     #expect(anchor.popover == nil)
     #expect(model.closes == 0)
     #expect(!anchor.isAccessibilityElement())
@@ -124,7 +125,8 @@ struct PopoverAnchorViewTests {
     open()
     anchor.popover?.performClose(nil)
     // After the popover's closing animation.
-    settle(0.8)
+    runLoop(within: 2) { anchor.popover == nil && model.closes == 1 }
+    settle()
     #expect(anchor.popover == nil)
     #expect(model.closes == 1)
     #expect(!model.isOpen)

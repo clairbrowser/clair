@@ -47,6 +47,7 @@ jobs:
     name: Validate
     runs-on: [self-hosted, clair-release]
     timeout-minutes: 10
+    # actions: read lists the quality runs on the commit.
     permissions:
       contents: read
       actions: read
@@ -110,8 +111,9 @@ jobs:
             echo "published=$published"
           } >> "$GITHUB_OUTPUT"
 
-      # A pass that covers the commit counts: one on the same file tree, or on its
-      # parent when the commit changes only documentation.
+      # Only a quality.yml run that passed on exactly this commit counts,
+      # normally the nightly one. Without it, or when the lookup fails, the
+      # quality job below runs the suite.
       - name: Look for the commit's quality checks
         id: quality
         env:
@@ -119,11 +121,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           passed=false
-          if url="$(./.github/scripts/quality/find-quality-pass.sh --commit HEAD)"; then
+          if url="$(./.github/scripts/quality/find-quality-pass.sh --commit "$GITHUB_SHA")"; then
             passed=true
-            echo "Quality checks covering this commit passed: $url"
+            echo "Quality checks passed on this commit: $url"
           fi
-          echo "Quality checks already passed for ${GITHUB_SHA:0:7}: $passed"
+          echo "Quality checks already passed on ${GITHUB_SHA:0:7}: $passed"
           echo "passed=$passed" >> "$GITHUB_OUTPUT"
 
   engine:
@@ -149,7 +151,7 @@ jobs:
   quality:
     name: Quality
     needs: [validate, engine]
-    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && needs.validate.outputs.quality_passed == 'false' }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && needs.validate.outputs.quality_passed != 'true' }}
     uses: ./.github/workflows/quality.yml
     # What quality.yml's jobs ask for. It reports to no issue from here.
     permissions:
@@ -160,7 +162,7 @@ jobs:
   package:
     name: Package
     needs: [validate, engine, quality]
-    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && contains(fromJSON('["success", "skipped"]'), needs.quality.result) }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && (needs.quality.result == 'success' || (needs.quality.result == 'skipped' && needs.validate.outputs.quality_passed == 'true')) }}
     runs-on: [self-hosted, clair-release]
     environment: release
     timeout-minutes: 240

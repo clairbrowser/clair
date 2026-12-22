@@ -5,7 +5,7 @@
 // reveal <x,y,w,h> [--trials <n>] [--stay <ms>] [--trace] [@]<ms>:<dx> [[@]<ms>:<dx>]...
 //
 // Times how long a hidden sidebar takes to show once the pointer arrives at
-// the window's leading edge, in Arc or Clair. <x,y,w,h> is the window's frame
+// the window's leading edge, in Clair or another app. <x,y,w,h> is the window's frame
 // in screen points, as `windows` prints it; the window must be key and at
 // least 620 points wide, with its sidebar hidden and a still page.
 //

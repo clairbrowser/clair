@@ -27,8 +27,14 @@ final class FindTests: NativeWindowTestCase {
     browser.ui.typeText(text)
   }
 
-  /// Typing finds and counts the matches, Return and Shift+Return step
-  /// through them, and Esc closes the field and gives the page the keyboard.
+  /// Typing finds and counts the matches, and Return and Shift+Return step
+  /// through them. Cmd+F with the field open and the keyboard in the page
+  /// puts the keyboard back in the field with its text selected, so typing
+  /// replaces it (browser-window spec, "Cmd+F with the field open"). And Esc
+  /// closes the field and gives the page the keyboard.
+  ///
+  /// A runtime test for the keyboard crossing between ClairUI's field and
+  /// the page, and for Chromium's find.
   func testFindingStepsThroughMatchesAndCloses() async throws {
     let (browser, tab) = try await startWithPage("find.html")
     defer { tab.close() }
@@ -44,6 +50,18 @@ final class FindTests: NativeWindowTestCase {
     let previous = await waitForResult(browser, "1 of 3")
     XCTAssertTrue(previous, "Shift+Return didn't go back to the previous match: \(result(browser))")
 
+    // Cmd+F with the field open and the keyboard in the page.
+    browser.cardPoint(0.5, 0.8).click()
+    let clicked = await Harness.wait(for: 10) { try await tab.evaluate("document.hasFocus()") as? Bool == true }
+    try require(clicked, "A click in the page didn't give it the keyboard")
+    XCTAssertTrue(field(browser).exists, "A click in the page closed the find field")
+    browser.ui.typeKey("f", modifierFlags: .command)
+    browser.ui.typeText("two")
+    let replaced = await Harness.wait(for: 10) { self.text(browser) == "two" }
+    XCTAssertTrue(replaced, "Typing after Cmd+F didn't replace the field's text: \(text(browser))")
+    let found = await waitForResult(browser, "1 of 1")
+    XCTAssertTrue(found, "The replaced text wasn't found: \(result(browser))")
+
     browser.ui.typeText("x")
     let none = await waitForResult(browser, "0 of 0")
     XCTAssertTrue(none, "A text the page doesn't hold didn't count none: \(result(browser))")
@@ -53,30 +71,6 @@ final class FindTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Esc didn't close the find field")
     let pageHasKeyboard = await Harness.wait(for: 10) { try await tab.evaluate("document.hasFocus()") as? Bool == true }
     XCTAssertTrue(pageHasKeyboard, "Closing find didn't give the page the keyboard")
-  }
-
-  /// Cmd+F with the field open and the keyboard in the page puts the keyboard
-  /// back in the field with its text selected, so typing replaces it
-  /// (browser-window spec, "Cmd+F with the field open").
-  func testCmdFWithFindOpenTakesTheKeyboardFromThePage() async throws {
-    let (browser, tab) = try await startWithPage("find.html")
-    defer { tab.close() }
-    try find("clair", in: browser)
-    let counted = await waitForResult(browser, "1 of 3")
-    try require(counted, "Typing clair didn't count three matches: \(result(browser))")
-
-    browser.cardPoint(0.5, 0.8).click()
-    let pageHasKeyboard = await Harness.wait(for: 10) { try await tab.evaluate("document.hasFocus()") as? Bool == true }
-    try require(pageHasKeyboard, "A click in the page didn't give it the keyboard")
-    XCTAssertTrue(field(browser).exists, "A click in the page closed the find field")
-
-    browser.ui.typeKey("f", modifierFlags: .command)
-    browser.ui.typeText("two")
-    let replaced = await Harness.wait(for: 10) { self.text(browser) == "two" }
-    XCTAssertTrue(replaced, "Typing after Cmd+F didn't replace the field's text: \(text(browser))")
-    let found = await waitForResult(browser, "1 of 1")
-    XCTAssertTrue(found, "The replaced text wasn't found: \(result(browser))")
-    browser.ui.typeKey(.escape, modifierFlags: [])
   }
 
   /// Selects the first "clair" in the page with a double-click, as a person
@@ -105,9 +99,17 @@ final class FindTests: NativeWindowTestCase {
   /// selected, with its count, without scrolling the page: with find closed,
   /// and with it open after the user emptied it (browser-window spec, "Find
   /// takes text from the page and the system"; migrate-window-to-appkit 7.5).
-  func testCmdFTakesThePagesSelection() async throws {
-    let (browser, tab) = try await startWithPage("find.html")
-    defer { tab.close() }
+  ///
+  /// Then, with find open in two tabs, a tab left with the keyboard in its
+  /// page gets it back there, and one left with the keyboard in find gets it
+  /// back in find (browser-window spec, "Find keeps the keyboard's place
+  /// across tabs"; migrate-window-to-appkit 7.5).
+  ///
+  /// A runtime test for the keyboard crossing between ClairUI's field and
+  /// the page, and for the selection Chromium reads from the page's view.
+  func testCmdFTakesThePagesSelectionAndTabsKeepTheKeyboardsPlace() async throws {
+    let (browser, first) = try await startWithPage("find.html")
+    defer { first.close() }
     // A previous search, which find would otherwise open with.
     try find("three", in: browser)
     let counted = await waitForResult(browser, "1 of 1")
@@ -115,14 +117,14 @@ final class FindTests: NativeWindowTestCase {
     browser.ui.typeKey(.escape, modifierFlags: [])
     try require(await Harness.wait(for: 10) { !self.field(browser).exists }, "Esc didn't close the find field")
 
-    try await selectFirstWord(in: browser, tab)
+    try await selectFirstWord(in: browser, first)
     browser.ui.typeKey("f", modifierFlags: .command)
     try require(field(browser).waitForExistence(timeout: 10), "Cmd+F didn't open the find field")
     let shown = await Harness.wait(for: 10) { self.text(browser) == "clair" }
     XCTAssertTrue(shown, "Cmd+F didn't show the page's selection: \(text(browser))")
     let selectionCounted = await waitForResult(browser, "1 of 3")
     XCTAssertTrue(selectionCounted, "The selection's matches weren't counted: \(result(browser))")
-    let scrolled = try await tab.evaluate("scrollY") as? Double
+    let scrolled = try await first.evaluate("scrollY") as? Double
     XCTAssertEqual(scrolled, 0, "Cmd+F scrolled the page")
     // All selected: typing replaces it.
     browser.ui.typeText("t")
@@ -132,25 +134,25 @@ final class FindTests: NativeWindowTestCase {
     // Emptied, then Cmd+F with the word selected again.
     browser.ui.typeKey(.delete, modifierFlags: [])
     try require(await Harness.wait(for: 10) { self.text(browser).isEmpty }, "Delete didn't empty the field")
-    try await selectFirstWord(in: browser, tab)
+    try await selectFirstWord(in: browser, first)
     browser.ui.typeKey("f", modifierFlags: .command)
     let shownAgain = await Harness.wait(for: 10) { self.text(browser) == "clair" }
     XCTAssertTrue(shownAgain, "Cmd+F on an emptied field didn't show the selection: \(text(browser))")
     let countedAgain = await waitForResult(browser, "1 of 3")
     XCTAssertTrue(countedAgain, "The selection's matches weren't counted again: \(result(browser))")
     browser.ui.typeKey(.escape, modifierFlags: [])
-  }
+    try require(
+      await Harness.wait(for: 10) { !self.field(browser).exists }, "Esc didn't close the find field before the tabs")
 
-  /// With find open in two tabs, a tab left with the keyboard in its page
-  /// gets it back there, and one left with the keyboard in find gets it back
-  /// in find (browser-window spec, "Find keeps the keyboard's place across
-  /// tabs"; migrate-window-to-appkit 7.5).
-  func testSwitchingTabsKeepsTheKeyboardsPlace() async throws {
-    let (browser, first) = try await startWithPage("find.html")
-    defer { first.close() }
+    // Find open in two tabs. The first opens on whatever it held, selected
+    // or not: Cmd+A, so that typing replaces it.
     _ = try await first.evaluate("document.title = 'Find first'")
-    try find("clair", in: browser)
-    try require(await waitForResult(browser, "1 of 3"), "Typing clair didn't count three matches: \(result(browser))")
+    browser.ui.typeKey("f", modifierFlags: .command)
+    try require(field(browser).waitForExistence(timeout: 10), "Cmd+F didn't open the find field in the first tab")
+    browser.ui.typeKey("a", modifierFlags: .command)
+    browser.ui.typeText("clair")
+    try require(
+      await waitForResult(browser, "1 of 3"), "Typing clair in the first tab didn't count three: \(result(browser))")
     browser.cardPoint(0.5, 0.8).click()
     let firstHasKeyboard = await Harness.wait(for: 10) {
       try await first.evaluate("document.hasFocus()") as? Bool == true

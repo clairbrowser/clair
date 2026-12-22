@@ -1,10 +1,11 @@
-# The probe: driving Arc and Clair side by side
+# The probe: driving Clair from scripts
 
-These tools compare Clair with Arc, and check UI changes by hand, from scripts:
-an XCUITest **probe** that clicks, hovers and types in either app, a test copy
-of Clair, a page server, screen recordings at 60 fps, and pixel measurements
-of screenshots and frames. Synthetic mouse events don't work, since Arc
-ignores them; XCUITest's do.
+These tools check UI changes by hand, and compare Clair with Dia or with
+another build of Clair, from scripts: an XCUITest **probe** that clicks,
+hovers and types in an app, a test copy of Clair, a page server, screen
+recordings at 60 fps, and pixel measurements of screenshots and frames. The
+probe uses XCUITest's events, which reach an app that ignores synthetic
+mouse events.
 
 Everything they make goes to `build/probe/` (ignored by git). Never commit
 screenshots or recordings.
@@ -37,7 +38,7 @@ without its coordinates.
 ```
 tests/probe/serve.sh start                         # pages on http://localhost:8765/
 tests/probe/launch-clair.sh http://localhost:8765/colour.html
-tests/probe/probe.sh start com.clairbrowser.clair    # or no argument for Arc
+tests/probe/probe.sh start                           # Clair's test copy, or a bundle ID for another app
 tests/probe/probe.sh send "click 496 332 shift" "sleep 1.5" "key escape"
 tests/probe/probe.sh stop
 tests/probe/serve.sh stop
@@ -74,11 +75,11 @@ tests/probe/serve.sh stop
   "Onboarding"). Relaunch with `--keep-profile` alone to see it again until
   Get Started. With `--first-run` as well, the launch is a first run again,
   which marks onboarding unfinished even after Get Started.
-  `launch-clair.test.sh` checks the arguments each option gives Clair.
   `--app <path>` launches an already packaged Clair, and several URLs open as
   that many tabs.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches
-  it to the app (Arc, `company.thebrowser.Browser`, by default). For Clair it
+  it to the app (Clair's test copy, `com.clairbrowser.clair`, by default; Dia
+  is `company.thebrowser.dia`). For Clair it
   insists that the test copy runs. It also unregisters every other copy of
   Clair from Launch Services (except installed ones in `/Applications`):
   otherwise XCUITest may launch one, such as the runner's
@@ -141,7 +142,7 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   screen rectangle with `screencapture -v -R`, runs the lines 0.8 s in, and
   saves frames every 1/60 s as `build/probe/rec/<name>/frames/f<ms>.png`, at
   2 px per point. Take the rectangle from `build/probe/bin/windows <owner>`
-  (Arc, Clair). `measure` works in the image's pixels: halve them for points.
+  (Clair, Dia). `measure` works in the image's pixels: halve them for points.
   With `--run <command> [<argument>...]` in place of `-- <probe line>...`, it
   runs a command 0.8 s in instead, such as `build/probe/bin/drag` for a press
   or a drag with the mouse's own events (a drag from a point to the same point
@@ -155,7 +156,7 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
   Control held, and where the pointer is), `keys` (real key events with Ctrl, Shift or Esc held
   across steps, as for holding Esc to leave full screen, letters, Return, Tab and
   Delete that an input method sees, and screenshots between them), `reveal` (times the
-  hidden sidebar's reveal after real pointer moves, in Arc or Clair, over
+  hidden sidebar's reveal after real pointer moves, over
   repeated trials, and traces its slide frame by frame), `cdp` (DevTools
   protocol commands for the test copy), `frames` (a movie's frames), `sheet` (a
   labelled contact sheet), `crop` (a pixel rectangle; `sips --cropOffset`
@@ -226,7 +227,7 @@ These come from the add-peek change (its design.md has the numbers):
   and `C` from root, `A1`, `A2` and `A3` from A), so the sidebar's order, read
   from `tree`, shows which tab opened which after Cmd-clicks and reorders.
 - **The hidden sidebar's reveal.** With the app in front, its sidebar hidden
-  and 300 points free to its left, `build/probe/bin/windows Arc` gives the
+  and 300 points free to its left, `build/probe/bin/windows Clair` gives the
   window's frame, here `$f`, and `build/probe/bin/reveal $f`:
   - `--trials 20 0:3` times an arrival at the edge, and `0:3 --stay 500` also
     the hiding after the pointer goes back to the page;
@@ -236,8 +237,8 @@ These come from the add-peek change (its design.md has the numbers):
     once hid that Clair never revealed for one that kept moving;
   - `--trace` prints the slide frame by frame.
 
-  Arc's numbers are in the `sidebar` spec, "The hidden sidebar's timing, as
-  measured in Arc", so there's no need to measure Arc again. Sometimes macOS
+  The numbers Clair is held to are in the `sidebar` spec, "The hidden
+  sidebar's timing, as measured in Arc". Sometimes macOS
   refuses the screen capture as the tool starts, and it stops with "declined
   TCCs": run it again.
 - **Media.** `media.html` plays media the browser can control, for the
@@ -532,26 +533,15 @@ test settings right by hand. A discarded copy stays beside the lock as
   the change before you compare them. For an animation that's short or hard
   to catch, build a throwaway copy with its duration made long, and take
   screenshots partway through instead.
-- **Arc's windows**: the owner's blank test window is a
-  `standaloneBrowserWindow`. Shift+click inside a Peek there opens the link as
-  a tab in the owner's main window (their Personal space): close it there
-  afterwards. Cmd+W on a blank window's last tab closes the window. A drag
-  that misses Arc's sidebar edge moves the window.
-- **Arc's Developer Mode**: with Arc's toolbar on (⇧⌘D), `localhost`
-  pages, so `serve.sh`'s, show Arc's striped Developer Mode toolbar, with
-  the full URL and developer tools, in place of the normal one. To compare
-  with Arc's normal toolbar, use a public site.
 - **Cmd+T in Dia**: the new tab doesn't take Cmd+L, so a following
   `key l cmd` and `type` load the URL in the tab that was showing, which
   may be the owner's. Then a closing Cmd+W closes that tab, not yours.
   Check which tab is selected in a screenshot before navigating or closing.
-- **Drags in Clair and Arc**: the probe's `drag` is XCUITest's held click and
+- **Drags in Clair**: the probe's `drag` is XCUITest's held click and
   drag (`click(forDuration:thenDragTo:…)`), which Clair takes as the mouse's
   own drag: a row moved in the list or dropped on the page. XCUITest's
   `press(forDuration:thenDragTo:)`, which it used before, reached Clair with
-  no events at all. Arc takes real mouse drags from `build/probe/bin/drag`
-  (a tab dragged onto the page, into a folder), and whether it takes the
-  probe's isn't checked. To drag with the mouse's own events:
+  no events at all. To drag with the mouse's own events:
   `build/probe/bin/drag x1 y1 x2 y2`, in screen points, after `activate`.
   More points after the first two make it pass through each, so a drag can go
   somewhere and back, and an odd last number is how long it holds before
@@ -565,7 +555,7 @@ test settings right by hand. A discarded copy stays beside the lock as
   to post events. The XCUITest runner has no such permission, so the probe
   can't do this itself.
 - **A window that isn't key** takes a real press as a drag of the window: after
-  moving or resizing Arc's window from a script, click in it once before
+  moving or resizing a window from a script, click in it once before
   `build/probe/bin/drag`, or the drag moves the window (and macOS may tile it at
   the screen's top) instead of the row.
 - **A drag that reflows the list**, as one that opens the favorites drop zone,
@@ -581,18 +571,19 @@ test settings right by hand. A discarded copy stays beside the lock as
   coordinates (and `click-element.sh`'s) start at its corner, and its `hover`
   doesn't bring up a sidebar row's close button. Use `build/probe/bin/mouse
   move|click x y` in screen points instead.
-- **Modifier clicks in Arc**: Arc's sidebar takes `build/probe/bin/mouse click
-  <x> <y> cmd` and `… shift` as Cmd+click and Shift+click, and `mouse
-  rightclick <x> <y>` opens a row's menu. They move the real pointer in the
-  owner's own Arc, by fixed coordinates: read `mouse where` before each step
-  and stop when it isn't where the last step left it, since the owner moving
-  the mouse, or switching Space, puts the next click on another row.
+- **Modifier clicks with the real mouse**: `build/probe/bin/mouse click <x>
+  <y> cmd` and `… shift` post Cmd+click and Shift+click, and `mouse
+  rightclick <x> <y>` a right click, for an app the probe's `click … shift`
+  doesn't reach. They move the real pointer, by fixed coordinates: read
+  `mouse where` before each step and stop when it isn't where the last step
+  left it, since the owner moving the mouse puts the next click somewhere
+  else.
 - **Held modifiers**: the probe's `key` releases its modifiers after each key,
   so it can't hold Ctrl across Tabs for the tab switcher. Use
   `build/probe/bin/keys` after `activate`, for example
   `keys ctrldown tab sleep:0.5 shot:build/probe/s.png:0,30,963,976 tab ctrlup`:
   `shot:` captures a screen rectangle in points while Ctrl is still held, and
-  the tool lets go of Ctrl and Shift at the end. Arc takes these events.
+  the tool lets go of Ctrl and Shift at the end.
 - **Read a frame before clicking**: a button can disappear after the click,
   failing a later query.
 - **The emoji picker takes typing.** A field that opens macOS's emoji picker,

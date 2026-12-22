@@ -46,7 +46,7 @@ struct SidebarFooterTests {
   /// A turn for the model, then a layout pass, with nothing telling the
   /// footer what changed.
   private func settle() {
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     window.layoutIfNeeded()
   }
 
@@ -807,7 +807,7 @@ struct SidebarFooterTests {
     #expect(button.ignoresClicks)
     footer.popover?.performClose(nil)
     // After the popover's closing animation.
-    RunLoop.main.run(until: .now + 0.8)
+    #expect(wait { !w.model.isDownloadsListOpen && footer.popover == nil })
     settle()
     #expect(!w.model.isDownloadsListOpen)
     #expect(footer.popover == nil)
@@ -868,7 +868,7 @@ struct SpaceSwitcherPressTests {
   }
 
   private func settle() {
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 

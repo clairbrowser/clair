@@ -41,8 +41,8 @@ struct PageHeaderTests {
   private var model: BrowserWindowModel { controller.model }
 
   /// Lets observation updates run, and lays the window out.
-  private func settle(_ seconds: TimeInterval = 0.05) {
-    RunLoop.main.run(until: .now + seconds)
+  private func settle() {
+    runLoopTurn()
     controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 
@@ -506,7 +506,8 @@ struct PageHeaderTests {
     #expect(header.isShown(header.close) && header.isShown(header.link) && header.isShown(header.back))
     #expect(identifiers(header) == ["clair.hideSidebar", "clair.back", "clair.forward", "clair.urlField", "clair.copyURL", "clair.closePane"])
     model.hoveredPane = 0
-    settle(0.3)
+    runLoop(within: 2) { header.isShown(header.reload) && header.isShown(header.extensions[0]) }
+    settle()
     for view in [header.reload, header.split, header.siteControls] as [NSView] { #expect(header.isShown(view)) }
     #expect(header.isShown(header.indicators[0].1) && header.isShown(header.extensions[0]))
   }
@@ -911,7 +912,9 @@ struct PageHeaderTests {
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     #expect(controller.toolbar.siteControls.ignoresClicks)
     controller.toolbar.siteControlsAnchor.popover?.close()
-    settle(0.8)
+    // After the popover's closing animation.
+    runLoop(within: 2) { !model.isSiteControlCenterOpen }
+    settle()
     #expect(!model.isSiteControlCenterOpen)
   }
 
@@ -1031,7 +1034,8 @@ struct PageHeaderTests {
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     // Chromium tells the window it's closing, then closes it.
     browser.closeWindow()
-    settle(0.8)
+    runLoop(within: 2) { controller.toolbar.siteControlsAnchor.popover == nil && !model.isSiteControlCenterOpen }
+    settle()
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
     #expect(!model.isSiteControlCenterOpen)
   }

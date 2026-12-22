@@ -1,0 +1,56 @@
+# Re-runs the failed jobs of a nightly quality run, once: a run can't re-run
+# itself while it is in progress, so this workflow does it when the run's first
+# attempt ends in a failure. quality.yml reports to the quality-failure issue
+# only from the second attempt, so one flaky test or one lost runner doesn't
+# open it. A run started by hand isn't retried: whoever started it reads its
+# result.
+#
+# A workflow_run workflow always runs from main's copy of this file, with
+# main's code, whatever the run that set it off.
+name: Retry quality
+
+on:
+  workflow_run:
+    workflows: ["Quality"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Re-run the nightly run's failed jobs
+    # The second attempt's end sets this workflow off again, and stops here.
+    if: >-
+      ${{ github.event.workflow_run.event == 'schedule' &&
+          github.event.workflow_run.run_attempt == 1 &&
+          contains(fromJSON('["failure", "timed_out"]'), github.event.workflow_run.conclusion) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # actions: write re-runs the jobs. The others are for the step that reports
+    # when it can't.
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Re-run the failed jobs
+        run: gh run rerun "$RUN_ID" --failed
+
+      # Without a second attempt nothing would report the failure.
+      - name: Check out
+        if: ${{ failure() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report the failure when the jobs couldn't be re-run
+        if: ${{ failure() }}
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          ./.github/scripts/quality/report-quality.sh --result failure --commit "$COMMIT" --run-url "$RUN_URL"

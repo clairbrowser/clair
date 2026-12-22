@@ -219,8 +219,9 @@ final class SpacesTests: NativeWindowTestCase {
     browser.element("clair.spaceHeader").rightClick()
     XCTAssertFalse(browser.ui.menuItems["Delete Space"].isEnabled, "The only Space can be deleted")
     browser.ui.typeKey(.escape, modifierFlags: [])
+    try require(
+      browser.ui.menuItems["Delete Space"].waitForNonExistence(timeout: 10), "Esc didn't close the header's menu")
 
-    try await Task.sleep(for: .seconds(3))
     try await browser.quit()
     try await browser.start()
     try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")

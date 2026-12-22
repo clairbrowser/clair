@@ -49,25 +49,13 @@ extension Browser {
     folderRow(name).descendants(matching: .any).matching(identifier: "clair.folderIcon").firstMatch.label == "Open"
   }
 
-  /// Drags a row onto the middle of another, as onto a closed folder's row
-  /// (add-tab-folders D5), onto its lower half, as onto an open folder's row
-  /// (migrate-sidebar-to-appkit D6), or onto its top edge, the gap above it,
-  /// with the
-  /// mouse's own events at a hand's speed, as the probe's `drag` does:
-  /// XCUITest's synthesized drags never start a drag in the sidebar. Skips
-  /// when the runner may not post events.
-  func drag(_ row: XCUIElement, onto target: XCUIElement, topEdge: Bool = false, lowerHalf: Bool = false) throws {
-    let fraction = topEdge ? 0.08 : lowerHalf ? 0.8 : 0.5
-    try drag(
-      from: CGPoint(x: row.frame.midX, y: row.frame.midY),
-      to: CGPoint(x: target.frame.midX, y: target.frame.minY + target.frame.height * fraction))
-  }
-
-  /// Drags between two points on screen with the mouse's own events, and
-  /// with `escapeBeforeDrop`, presses Esc before letting go.
-  func drag(from: CGPoint, to: CGPoint, escapeBeforeDrop: Bool = false) throws {
+  /// Drags between two points on screen with the mouse's own events, at a
+  /// hand's speed, as the probe's `drag` does. Only where the runner may post
+  /// them, which a hosted runner may not: the caller checks
+  /// `CGPreflightPostEventAccess()` and goes on without the drag.
+  func drag(from: CGPoint, to: CGPoint) throws {
     guard CGPreflightPostEventAccess() else {
-      throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
+      throw XCTSkip("The test runner may not post mouse events, which a drag with them needs")
     }
     func post(_ type: CGEventType, _ point: CGPoint) {
       CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
@@ -84,13 +72,6 @@ extension Browser {
       usleep(16_000)
     }
     usleep(600_000)
-    if escapeBeforeDrop {
-      for down in [true, false] {
-        CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap)
-        usleep(100_000)
-      }
-      usleep(300_000)
-    }
     post(.leftMouseUp, to)
   }
 
@@ -121,9 +102,9 @@ extension Browser {
     (try clairState()["spaces"] as? [String: Any])?["spaces"] as? [String: [String: Any]] ?? [:]
   }
 
-  /// Quits, writing Local State, and runs `body` before starting again.
+  /// Quits, which writes Local State and the session (see `quit()`), and
+  /// runs `body` before starting again.
   func relaunch(between body: () throws -> Void = {}) async throws {
-    try await Task.sleep(for: .seconds(3))
     try await quit()
     try body()
     try await start()
@@ -157,7 +138,7 @@ extension Browser {
   /// Puts the pinned tabs titled `titles`, in that order, into the folder
   /// named `name`, by editing their records while Clair is quit, then
   /// starts it again. XCUITest's drags don't reach the sidebar on every Mac,
-  /// so only `testDraggingIntoAndOutOfFolders` drags.
+  /// so no test here drags; the unit tests cover the drops.
   func fileIntoFolder(_ titles: [String], folder name: String) async throws {
     var missing: [String] = []
     try await relaunch {
@@ -621,108 +602,12 @@ final class FoldersTests: NativeWindowTestCase {
     }
   }
 
-  /// Dragging into, within and out of folders, and reordering folders and
-  /// Spaces (tab-folders spec, "Dragging tabs into a folder", "Dragging tabs
-  /// out of a folder", "Reordering folders"; add-tab-folders D12). It drags
-  /// with the mouse's own events, and skips where the runner may not post them.
-  func testDraggingIntoAndOutOfFolders() async throws {
-    // Before launching, so a runner that may not post events skips at once.
-    guard CGPreflightPostEventAccess() else {
-      throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
-    }
-    executionTimeAllowance = 300
-    let (browser, home) = try await startWithPage("counter.html?home")
-    defer { home.close() }
-    let tabs = try await openCounters(browser, ["spec", "plan", "note"])
-    defer { tabs.forEach { $0.close() } }
-    try await browser.pinWithCmdD("Counter home")
-    try browser.newFolderFromPlusMenu("Docs")
-    _ = await browser.waitForPinnedSection { $0 == ["Counter home", "[Docs]"] }
-
-    // On the open folder's row, its lower half: the folder's first tab, with
-    // its page.
-    try browser.drag(try XCTUnwrap(browser.tabRow("Counter spec")), onto: browser.folderRow("Docs"), lowerHalf: true)
-    let onRow = await browser.waitForPinnedSection { $0 == ["Counter home", "[Docs]", "  Counter spec"] }
-    try require(onRow, "A drop on Docs' row didn't pin into it: \(browser.pinnedSection)")
-    let kept = try await browser.target(endingWith: "?spec")
-    XCTAssertNotNil(kept, "Pinning into the folder closed the page")
-    try browser.drag(try XCTUnwrap(browser.tabRow("Counter plan")), onto: browser.folderRow("Docs"), lowerHalf: true)
-    let firstIn = await browser.waitForPinnedSection {
-      $0 == ["Counter home", "[Docs]", "  Counter plan", "  Counter spec"]
-    }
-    XCTAssertTrue(firstIn, "The second drop isn't Docs' first tab: \(browser.pinnedSection)")
-
-    // A drop on the row of a closed folder that lists nothing lands in it too,
-    // and it then lists the tab, which the window shows.
-    browser.pinRow("Counter home").click()
-    _ = await Harness.wait(for: 10) { browser.pinRow("Counter home").isSelected }
-    browser.folderRow("Docs").click()
-    let listsNothing = await browser.waitForPinnedSection { $0 == ["Counter home", "[Docs]"] }
-    XCTAssertTrue(listsNothing, "Closed from another tab, Docs lists \(browser.pinnedSection)")
-    try browser.drag(try XCTUnwrap(browser.tabRow("Counter note")), onto: browser.folderRow("Docs"))
-    let listsNote = await browser.waitForPinnedSection { $0 == ["Counter home", "[Docs]", "  Counter note"] }
-    XCTAssertTrue(listsNote, "The closed folder doesn't list the tab dropped on it: \(browser.pinnedSection)")
-    browser.folderRow("Docs").click()
-    let closedDrop = await browser.waitForPinnedSection {
-      $0 == ["Counter home", "[Docs]", "  Counter note", "  Counter plan", "  Counter spec"]
-    }
-    XCTAssertTrue(closedDrop, "A drop on the closed folder didn't land in it: \(browser.pinnedSection)")
-
-    // A folder's tab dragged above the folder leaves it.
-    try browser.drag(browser.pinRow("Counter note"), onto: browser.folderRow("Docs"), topEdge: true)
-    let out = await browser.waitForPinnedSection {
-      $0 == ["Counter home", "Counter note", "[Docs]", "  Counter plan", "  Counter spec"]
-    }
-    XCTAssertTrue(out, "Dragging Note above Docs didn't take it out: \(browser.pinnedSection)")
-
-    // Into Today, below the divider, it's unpinned with its page.
-    try browser.drag(browser.pinRow("Counter spec"), onto: browser.element("clair.newTabRow"))
-    let today = await browser.waitForTabs { $0.contains("Counter spec") }
-    XCTAssertTrue(today, "Dragging Spec into Today didn't unpin it: \(browser.tabTitles)")
-
-    // The folder reorders above Home, with its tabs, and stays put when
-    // dropped below the divider.
-    try browser.drag(browser.folderRow("Docs"), onto: browser.pinRow("Counter home"), topEdge: true)
-    let reordered = await browser.waitForPinnedSection { $0.first == "[Docs]" }
-    XCTAssertTrue(reordered, "Docs didn't move above Home: \(browser.pinnedSection)")
-    let section = browser.pinnedSection
-    try browser.drag(browser.folderRow("Docs"), onto: try XCTUnwrap(browser.tabRow("Counter spec")))
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.pinnedSection, section, "Docs moved below the divider")
-
-    // Reordering Spaces rewrites only the Space that moved.
-    try await browser.createSpace("Work")
-    let spacesBefore = try await spaceRecordsAfterRelaunch(browser)
-    let items = browser.switcherItems
-    try require(items.count == 2, "The switcher doesn't show two Spaces")
-    let from = CGPoint(x: items[1].frame.midX, y: items[1].frame.midY)
-    let to = CGPoint(x: items[0].frame.minX + items[0].frame.width * 0.2, y: items[0].frame.midY)
-    // Esc before letting go cancels the drag (spaces spec, "Reordering
-    // Spaces").
-    try browser.drag(from: from, to: to, escapeBeforeDrop: true)
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.switcherItems.map(\.label), ["Home", "Work"], "Esc didn't cancel dragging a Space")
-    try browser.drag(from: from, to: to)
-    _ = await Harness.wait(for: 10) { browser.spacesMenuSpaces.first == "Work" }
-    let spacesAfter = try await spaceRecordsAfterRelaunch(browser)
-    XCTAssertEqual(browser.spacesMenuSpaces, ["Work", "Home"], "The Spaces' order didn't survive the relaunch")
-    let workID = try XCTUnwrap(spacesAfter.first { $0.value["name"] as? String == "Work" }?.key)
-    XCTAssertEqual(changed(spacesBefore, spacesAfter), [workID], "Reordering rewrote other Spaces")
-  }
-
-  /// Relaunches and returns clair.spaces' records as saved.
-  func spaceRecordsAfterRelaunch(_ browser: Browser) async throws -> [String: [String: Any]] {
-    var records: [String: [String: Any]] = [:]
-    try await browser.relaunch { records = try browser.spaceRecords() }
-    return records
-  }
-
   /// Profile IDs (add-tab-folders D13): one per profile in clair.profiles,
   /// kept across launches, saved by the Spaces and favorites in place of
   /// directories, dropped with the profile, and an entry for a missing
   /// directory dropped at the next launch.
   func testProfileIDs() async throws {
-    // Three relaunches.
+    // Two relaunches and a last quit.
     executionTimeAllowance = 420
     try Harness.setRestoreWindows(false)
     let (browser, home) = try await startWithPage("counter.html?home")
@@ -793,7 +678,13 @@ final class FoldersTests: NativeWindowTestCase {
     field.typeText("Work")
     browser.dialogElement("clair.dialogDefault").click()
     _ = await Harness.wait(for: 30) { browser.profileRow("Work") == nil }
-    try await browser.relaunch()
+    // What this launch saved as it quit is what the next would read: no
+    // third relaunch only to read the file. The sleep lets the profile's
+    // removal finish: its row goes when the removal is scheduled, and
+    // nothing shows when Chromium has removed the profile, which is when
+    // its entry leaves Local State.
+    try await Task.sleep(for: .seconds(3))
+    try await browser.quit()
     let remaining = try browser.clairState()["profiles"] as? [String: String] ?? [:]
     XCTAssertEqual(
       Array(remaining.values), ["Default"],
@@ -863,7 +754,6 @@ final class NestedFoldersTests: NativeWindowTestCase {
     try Harness.setRestoreWindows(true)
     let (browser, home) = try await startWithPage("counter.html?home", arguments: arguments)
     home.close()
-    try await Task.sleep(for: .seconds(3))
     try await browser.quit()
     try write(records, closed: closed, in: browser)
     try await browser.start(arguments: arguments)
@@ -1466,57 +1356,5 @@ final class NestedFoldersTests: NativeWindowTestCase {
     try browser.choose("Turn “Docs” into Space", inMenuOf: browser.folderRow("Docs"))
     await expect(
       ["Counter spec", "Counter left, Counter right", "[Drafts]"], in: browser, "The copy's Space lists")
-  }
-
-  /// Dragging into, out of and between nested folders, and what can't go
-  /// (tab-folders spec, "Dragging tabs into a folder", "Reordering folders",
-  /// "Drops where nested folders end"). With the mouse's own events; skips
-  /// where the runner may not post them.
-  func testDraggingNestedFolders() async throws {
-    guard CGPreflightPostEventAccess() else {
-      throw XCTSkip("The test runner may not post mouse events, which drags in the sidebar need")
-    }
-    executionTimeAllowance = 300
-    var records = Records()
-    let docs = records.folder("Docs")
-    let drafts = records.folder("Drafts", in: docs)
-    records.pin("Counter plan", counter("plan"), in: drafts)
-    let trip = records.folder("Trip")
-    records.pin("Counter flights", counter("flights"), in: trip)
-    let browser = try await start(with: records)
-    let trips = ["[Trip]", "  Counter flights"]
-    await expect(["[Docs]", "  [Drafts]", "    Counter plan"] + trips, in: browser, "The section lists")
-
-    // Just below Plan, which ends both folders: in the innermost.
-    let home = { try XCTUnwrap(browser.tabRow("Counter home")) }
-    try browser.drag(try home(), onto: browser.folderRow("Trip"), topEdge: true)
-    await expect(
-      ["[Docs]", "  [Drafts]", "    Counter plan", "    Counter home"] + trips, in: browser,
-      "Dropped below Plan, Home is")
-    // Out of Drafts, into Docs around it.
-    try browser.drag(browser.pinRow("Counter home"), onto: browser.folderRow("Drafts"), topEdge: true)
-    await expect(
-      ["[Docs]", "  Counter home", "  [Drafts]", "    Counter plan"] + trips, in: browser,
-      "Dropped above Drafts, Home is")
-    // Docs among its own rows stays.
-    try browser.drag(browser.folderRow("Docs"), onto: browser.pinRow("Counter plan"), topEdge: true)
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(
-      browser.pinnedSection, ["[Docs]", "  Counter home", "  [Drafts]", "    Counter plan"] + trips,
-      "Docs went into itself")
-    // Trip, with its tab, onto the middle of the closed Drafts: first in it.
-    browser.folderRow("Drafts").click()
-    await expect(["[Docs]", "  Counter home", "  [Drafts]"] + trips, in: browser, "Closed, Drafts lists")
-    try browser.drag(browser.folderRow("Trip"), onto: browser.folderRow("Drafts"))
-    await expect(["[Docs]", "  Counter home", "  [Drafts]"], in: browser, "With Trip in Drafts, the section lists")
-    browser.folderRow("Drafts").click()
-    await expect(
-      [
-        "[Docs]", "  Counter home", "  [Drafts]", "    [Trip]", "      Counter flights", "    Counter plan",
-      ], in: browser, "Drafts lists")
-    // And out again, above Docs.
-    try browser.drag(browser.folderRow("Trip"), onto: browser.folderRow("Docs"), topEdge: true)
-    await expect(
-      trips + ["[Docs]", "  Counter home", "  [Drafts]", "    Counter plan"], in: browser, "Dragged out, Trip is")
   }
 }
