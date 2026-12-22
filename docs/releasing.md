@@ -30,25 +30,25 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 
 A dry run stops after `package` and leaves the DMG as a workflow artifact. It adds no tag, Release or appcast change.
 
-Each box is a job, and the label on an arrow into a job says when the job is skipped:
+Each box is a job, and a label on an arrow says when the job it points to is skipped:
 
 ```mermaid
 flowchart TD
-  start(["gh workflow run release.yml, on main"])
-  night(["The night's quality run on main"])
-  released(["Released: main gets the appcast last"])
+  start(["Start a release"])
+  night(["Nightly quality run"])
+  released(["Released"])
 
-  validate["Validate<br/>self-hosted Mac: the preflight checks, then looks for<br/>the commit's engine and for a quality run that passed on it"]
-  engine["Engine<br/>engine.yml: build, upload, smoke test, publish"]
-  quality["Quality<br/>quality.yml: the runtime suite, on three hosted Macs"]
-  package["Package<br/>self-hosted Mac, release environment:<br/>sign, notarize, verify, make the deltas"]
-  publish["Publish<br/>self-hosted Mac, release environment:<br/>release commit, tag, GitHub Release, push to main"]
+  validate["Validate"]
+  engine["Engine"]
+  quality["Quality"]
+  package["Package"]
+  publish["Publish"]
 
   start --> validate
-  night -.->|"a run that passed on exactly this commit counts"| validate
-  validate -->|"skipped when the commit's engine is published"| engine
-  engine -->|"skipped when a quality run passed on this commit, or with skip-quality"| quality
-  quality -->|"skipped when the engine build or the quality checks failed"| package
+  validate -->|"skipped if the engine is published"| engine
+  engine -->|"skipped if a quality run passed on this commit, or with skip-quality"| quality
+  night -.->|"counts if it passed on this commit"| quality
+  quality --> package
   package -->|"skipped on a dry run"| publish
   publish --> released
 ```

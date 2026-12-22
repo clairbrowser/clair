@@ -13,7 +13,8 @@ The check is an early warning, not the gate: `engine.yml` applies the same patch
 - **BREAKING (specified behavior):** the patch check no longer compiles the app icon (`actool`, `iconutil`) and no longer downloads, verifies and unpacks the macOS toolchains (LLVM, Node.js, Rust, Crubit). It still checks that every logo destination exists and copies the logos. The engine build runs both steps, and the macOS script tests compile the real icon set.
 - The tests of the steps the check runs (`patch-no-fuzz.sh`, `apply-overlay.sh`, `install-native-contract.sh`, `filter-domain-substitution.sh`) also run in the Linux script tests, since those steps now run on Linux with GNU tools.
 - The checks `Linux script tests` and `Script tests` are renamed `Script tests (Linux)` and `Script tests (macOS)`: the two are divided by where their scripts run, and only one said so.
-- `.github/scripts/runner/prepare-runner.sh` prepares a Linux runner (free disk, Python packages) instead of a Mac, and refuses to run anywhere else.
+- `.github/scripts/runner/prepare-runner.sh`, which prepared the hosted Mac, is deleted: the Linux runner needs only two Python packages.
+- Two hunks in Clair's series are rewritten with equal context on both sides, which GNU patch needs with no fuzz and Apple's patch doesn't. What they change stays the same.
 - `docs/testing.md` and `docs/releasing.md` each gain a diagram of their workflow: the jobs, and the condition that skips each.
 
 Out of scope:
@@ -34,8 +35,8 @@ None.
 ## Impact
 
 - **Workflows:** `ci.yml` only: the patch check's runner, steps and timeout, the two names, and the Linux script tests' list.
-- **Scripts:** `build.sh`, `engine/steps/replace-icon-resources.sh` and its test, `.github/scripts/runner/prepare-runner.sh`, the timeout in `.github/scripts/engine-update-status.sh` and its test.
-- **Engine key:** changes, because `build.sh` and a file in `engine/steps/` are engine inputs. The engine updates in place: `engine/retrieve_and_unpack_resource.py` and `engine/downloads*.ini` are untouched, so the base key stays.
+- **Scripts:** `build.sh`, `engine/steps/replace-icon-resources.sh` and its test, `.github/scripts/runner/prepare-runner.sh` (deleted), the timeout in `.github/scripts/engine-update-status.sh` and its test.
+- **Engine key:** changes, because `build.sh`, a file in `engine/steps/` and two patches are engine inputs. The engine updates in place: `engine/retrieve_and_unpack_resource.py` and `engine/downloads*.ini` are untouched, so the base key stays.
 - **Runners:** one hosted Mac fewer. No pull request push holds a Mac, and the merge gate still holds two at most, in the merge queue.
 - **Repository settings:** none. `Merge gate` stays the one required check, with the same name.
 - **Specs and docs:** `build-pipeline`, ADR 003, `docs/building.md`, `docs/testing.md`, `docs/releasing.md`, `.github/scripts/README.md` and `CLAUDE.md`.

@@ -63,26 +63,26 @@ A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `te
 
 ### A pull request, from push to `main`
 
-Each box is a job. The label on an arrow into a job says when the job is skipped; an arrow with no label is always followed. The engine build is drawn beside the pull request because the engine check waits for it.
+Each box is a job. A label on an arrow says when the job it points to runs; a job with no label always runs. The engine build sits beside the pull request because the engine check waits for it.
 
 ```mermaid
 flowchart TD
-  push(["Push to a pull request"])
+  push(["Push"])
+  queue(["Merge queue"])
   merged(["Merged to main"])
   removed(["Removed from the queue"])
-  queue(["Merge queue"])
 
-  subgraph pr["Each push: ci.yml, on Linux only"]
-    changes["Changes<br/>maps the changed paths to areas"]
+  subgraph pr["Each push, on Linux"]
+    changes["Changes"]
     lint["Lint"]
-    key["Engine key<br/>is the key new, and is its engine published?"]
+    key["Engine key"]
     linux["Script tests (Linux)"]
     patch["Patch check"]
-    echeck["Engine check<br/>passes when the key is unchanged or its engine is published"]
-    gate["Merge gate<br/>the one required check"]
-    changes -->|"skipped unless linux_scripts changed"| linux
+    echeck["Engine check"]
+    gate["Merge gate"]
+    changes -->|"only if linux_scripts changed"| linux
     changes --> patch
-    key -->|"skipped unless patch changed, the key is new and its engine isn't published"| patch
+    key -->|"only if patch changed and the engine isn't published"| patch
     key --> echeck
     patch --> echeck
     lint --> gate
@@ -90,30 +90,30 @@ flowchart TD
     echeck --> gate
   end
 
-  subgraph engine["Engine build: engine.yml, started by hand for the branch"]
-    build["Build the engine<br/>self-hosted Mac"]
-    upload["Upload the packaged engine<br/>self-hosted Mac"]
-    smoke["Smoke test<br/>hosted Mac"]
+  subgraph engine["Engine build, started by hand"]
+    build["Build the engine"]
+    upload["Upload the packaged engine"]
+    smoke["Smoke test"]
     publish["Publish the engine"]
-    recheck["Re-run the engine check on open pull requests"]
-    build -->|"skipped when the engine is already published"| upload
+    recheck["Re-run the engine check"]
+    build -->|"skipped if already published"| upload
     upload --> smoke
     smoke --> publish
     publish --> recheck
   end
 
-  subgraph group["Merge group: ci.yml again, on the commit that will land, with no patch check"]
+  subgraph group["Merge group, with no patch check"]
     mchanges["Changes"]
     mlint["Lint"]
     mkey["Engine key"]
     mlinux["Script tests (Linux)"]
-    mecheck["Engine check<br/>needs the engine of the merge group's own key"]
-    clairui["ClairUI tests<br/>Mac"]
-    mac["Script tests (macOS)<br/>Mac: the script tests for mac_scripts,<br/>then the compiling of the runtime tests for runtime_build"]
+    mecheck["Engine check"]
+    clairui["ClairUI tests"]
+    mac["Script tests (macOS)"]
     mgate["Merge gate"]
-    mchanges -->|"skipped unless linux_scripts changed"| mlinux
-    mchanges -->|"skipped unless native changed"| clairui
-    mchanges -->|"skipped unless mac_scripts or runtime_build changed"| mac
+    mchanges -->|"only if linux_scripts changed"| mlinux
+    mchanges -->|"only if native changed"| clairui
+    mchanges -->|"only if mac_scripts or runtime_build changed"| mac
     mkey --> mecheck
     mlint --> mgate
     mlinux --> mgate
@@ -125,9 +125,9 @@ flowchart TD
   push --> changes
   push --> lint
   push --> key
-  echeck -.->|"fails until the engine is published"| build
+  echeck -.->|"waits for the engine"| build
   recheck -.-> echeck
-  gate -->|"passed, approved and queued"| queue
+  gate -->|"approved and queued"| queue
   queue --> mchanges
   queue --> mlint
   queue --> mkey

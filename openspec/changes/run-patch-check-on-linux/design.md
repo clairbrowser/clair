@@ -8,7 +8,7 @@
 - **Toolchains.** `prepare` then runs the same script with `-p arm64`: it downloads, verifies and unpacks LLVM, Node.js, Rust and Crubit, links them, and looks for Go. The script picks its downloads file and the Rust folder names by host architecture, and `engine/` has only `downloads-arm64.ini`, so it fails on `x86_64`. It is an input of the base key (`base_key` in `build.sh`): changing it makes the next engine build start from fresh source and compile everything, about 4 hours.
 - **The series needs no toolchain.** `engine/patches/` touches 152 paths, none under `third_party/llvm-build`, `third_party/rust-toolchain` or `third_party/node`. It has no rename, mode change, binary hunk, or file added or deleted.
 - **The icon.** `engine/steps/replace-icon-resources.sh` checks every destination, then calls `compile-icon.sh`, which needs `actool`, `iconutil`, `sips` and `plutil`, then copies. Only `compile-icon.sh` needs a Mac. `compile-icon.test.sh` and `replace-icon-resources.test.sh` compile the real icon set with `actool`, in the macOS script tests.
-- **`patch`.** `engine/steps/patch-no-fuzz.sh` runs whichever `patch` is first on `PATH`. Both Macs print `patching file 'x'` with quotes, which Apple's patch on the development Mac doesn't, and nothing installs GNU patch on either, so which tool they run isn't known from the logs.
+- **`patch`.** `engine/steps/patch-no-fuzz.sh` runs whichever `patch` is first on `PATH`: Apple's on the Macs (nothing installs GNU patch on either), GNU patch 2.8 on `ubuntu-latest`.
 - `engine-update-status.sh` reads `Patch check` by its name, and counts a cancelled one that ran for the job's `timeout-minutes` as timed out. Its default has to match `ci.yml`.
 - The script tests are split by where the scripts run: `Linux script tests` runs seven tests on `ubuntu-latest`, and `Script tests` every other `*.test.sh` on a Mac, in the merge group.
 
@@ -60,9 +60,9 @@ The copies are kept, so the tree a patch-only `prepare` leaves differs from the 
 
 ### D4. The job
 
-`Patch check` keeps its name, its `needs` and its condition, and runs on `ubuntu-latest`: check out with submodules, Python 3.13, `prepare-runner.sh`, then `./build.sh -c fetch prepare`.
+`Patch check` keeps its name, its `needs` and its condition, and runs on `ubuntu-latest`: check out with submodules, Python 3.13, two Python packages, then `./build.sh -c fetch prepare`.
 
-`.github/scripts/runner/prepare-runner.sh` keeps its name and purpose, for Linux: it prints the free disk, removes the large preinstalled toolchains the check doesn't use (Android, .NET, GHC, CodeQL), and installs `PySocks` and `httplib2` for gclient's gsutil. It exits unless it runs on Linux in GitHub Actions, so `CLAUDE.md`'s warning about running it on the self-hosted Mac goes. The source tree is about 13 GB with its git objects, and a hosted Linux runner guarantees 14 GB.
+`.github/scripts/runner/prepare-runner.sh` is deleted, and `CLAUDE.md`'s warning about running it on the self-hosted Mac with it. It freed disk on the hosted Mac, selected Xcode and installed Homebrew tools. The Linux runner needs none of that: the first run found 86 GB free, and the source tree takes about 13 GB with its git objects, so nothing is removed. What is left is one step that installs `PySocks` and `httplib2` for gclient's gsutil, and the job prints the free disk before and after, for the day an image leaves less.
 
 `merge-gate.sh`'s rules don't change: the patch check was never in its table, because the engine check needs it and fails unless it passed or was skipped.
 
@@ -96,10 +96,18 @@ The pull request changes `build.sh`, so its engine key changes and its own pushe
 
 `docs/testing.md` gains a Mermaid flowchart of a pull request: a push's jobs, the merge group's, and the engine build as a side branch, since the engine check waits on it. `docs/releasing.md` gains one of a release: `Validate`, `Engine`, `Quality`, `Package`, `Publish`. A node is a job, and an arrow into it carries the condition under which it is skipped. Steps inside a job aren't drawn, but for a step with a condition of its own.
 
+### D10. Two hunks rewritten for GNU patch
+
+The first run on Linux failed on two Clair patches that the Mac applies: `restore-web-store.patch` (`protocol_serializer.cc`, three unchanged lines before its change and one after) and `space-shortcut-modifier.patch` (`global_keyboard_shortcuts_mac.mm`, four before and three after). With no fuzz, GNU patch applies a hunk that has fewer unchanged lines after its change than before it only at the end of a file; Apple's patch applies it anywhere. Of the series' 301 hunks, seven have unequal context: the other five passed, four because they end at their file's last line and one because its shorter side is the leading one.
+
+Both hunks now have the same number of lines on each side, as `quilt refresh` writes them: two lines of context added to the first, one removed from the second. Neither changes what the patch does. `docs/building.md` says to let quilt write the hunks, and why.
+
+The difference is on the safe side: Linux rejects what the Mac accepts, so the check can fail for a patch the engine would build, and never passes one because of it. Rejected: giving GNU patch fuzz, which would accept a changed context line, the thing `patch-no-fuzz.sh` exists to refuse.
+
 ## Risks / Trade-offs
 
-- **A patch that GNU patch applies and the Mac's `patch` rejects, or the reverse.** The pull request's check passes, and the engine build fails later at `prepare`, before any compile. Nothing merges on a false pass, since the engine check needs the published engine. D8's comparison shows the two agree today, and the series has none of the forms where patch tools differ most (see Context). If the Mac's turns out to be Apple's, the pull request says so, and installing GNU patch on the runner is the author's decision.
+- **A patch that GNU patch rejects and Apple's applies.** Found in the first run (D10): a hunk with fewer unchanged lines after its change than before. The check fails and names the patch, though the engine would build; `quilt refresh` fixes it.
+- **A patch that GNU patch applies and Apple's rejects.** None is known. The pull request's check would pass, and the engine build would fail at `prepare`, before any compile. Nothing merges on a false pass, since the engine check needs the published engine. D8's comparison shows the two produce the same tree today, and the series has none of the forms where patch tools differ most (see Context). Installing GNU patch on the runner would remove the difference, and is the author's decision.
 - **A clash that differs only in case.** Linux's disk is case-sensitive, so an overlay file or a patch whose path differs from a Chromium file only in case passes the check and fails on the Mac. Only the engine build covers it.
 - **The icon and the toolchains are found later.** A broken icon set is found by the macOS script tests in the merge group, or by the engine build; a broken download by the engine build. Both are rare and neither can merge.
-- **Disk.** If the runner's free space falls short, the first run fails early and `prepare-runner.sh` removes more.
 - **The engine key changes.** This change needs an engine build, in place, of a few minutes.

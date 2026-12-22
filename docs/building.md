@@ -180,7 +180,9 @@ quilt add path/to/file.cc
 quilt refresh
 ```
 
-`git diff engine/patches/` should show only your change, plus any hunk line numbers that quilt updated. Then rebuild the engine from a branch of this repository:
+`git diff engine/patches/` should show only your change, plus any hunk line numbers that quilt updated.
+
+Let quilt write the hunks. A hunk edited by hand can end up with fewer unchanged lines after its change than before it, and the two `patch` tools disagree about that: Apple's, which the engine build runs, applies it anywhere, and GNU patch, which the patch check runs on Linux, applies it with no fuzz only at the end of a file. The patch check then names the patch (`Hunk #n FAILED`) although the engine would build. `quilt refresh` writes the same number of lines on both sides, which both tools accept. Then rebuild the engine from a branch of this repository:
 
 ```sh
 git switch -c fix/my-change

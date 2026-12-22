@@ -8,14 +8,16 @@
 
 ## 2. The job
 
-- [x] 2.1 Rewrite `.github/scripts/runner/prepare-runner.sh` for Linux (design D4), and update its row in `.github/scripts/README.md` and `CLAUDE.md`'s line about it. Verify that it refuses to run on the development Mac and that `shellcheck -S warning` passes.
-- [ ] 2.2 Move `Patch check` to `ubuntu-latest` in `ci.yml` (design D4), and update `ci.yml`'s header and the comment in `merge-gate.sh`. Verify that `actionlint` passes and that the job's `if` is unchanged.
-- [ ] 2.3 Add the four step tests to the Linux script tests' list (design D6). Verify that they pass in the pull request's run.
+- [x] 2.1 Delete `.github/scripts/runner/prepare-runner.sh` (design D4), with its row in `.github/scripts/README.md` and `CLAUDE.md`'s line about it. Verify with a search that nothing names it.
+- [x] 2.2 Move `Patch check` to `ubuntu-latest` in `ci.yml` (design D4), and update `ci.yml`'s header and the comment in `merge-gate.sh`. Verify that `actionlint` passes and that the job's `if` is unchanged.
+- [x] 2.3 Add the four step tests to the Linux script tests' list (design D6). Verify that they pass in the pull request's run.
 - [x] 2.4 Rename the two checks (design D7) in `ci.yml`, `docs/testing.md`, `docs/building.md`, ADR 003 and `CLAUDE.md`. Verify with a search that no script finds either job by its old name and that nothing still names `Linux script tests`.
 - [x] 2.5 Update `docs/testing.md`, `docs/building.md` and ADR 003 for the move: where the check runs, what it leaves out and where that is still checked. Verify with a search that nothing still says a pull request can start a macOS job.
-- [ ] 2.6 Add the two diagrams (design D9). Verify each against its workflow's `needs` and `if`, and that GitHub renders them.
+- [x] 2.6 Add the two diagrams (design D9). Verify each against its workflow's `needs` and `if`, and that GitHub renders them.
 
 ## 3. Proof
+
+- [x] 3.0 Give the two hunks GNU patch rejected equal context on both sides (design D10), and say in `docs/building.md` to let quilt write the hunks. Verify that the edited `protocol_serializer.cc` section applies with no fuzz to that file.
 
 - [ ] 3.1 First push: verify that `Patch check` passes on `ubuntu-latest`, and read its disk figures, its `patch` version and its time.
 - [ ] 3.2 Second push, with one outermost context line of one Clair patch changed: verify that `Patch check` fails and names the patch on a `clair-patch-failed:` line.
