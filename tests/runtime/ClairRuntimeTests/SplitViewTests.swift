@@ -101,20 +101,6 @@ extension Browser {
     try require(entry.waitForExistence(timeout: 5), "\(title) has no \(item)")
     entry.click()
   }
-
-  /// A middle-click on `element`, with the mouse's own events. Skips the
-  /// test where the runner may not post them.
-  func middleClick(_ element: XCUIElement) throws {
-    guard CGPreflightPostEventAccess() else {
-      throw XCTSkip("The test runner may not post mouse events, which a middle-click needs")
-    }
-    let point = CGPoint(x: element.frame.midX, y: element.frame.midY)
-    for type in [CGEventType.mouseMoved, .otherMouseDown, .otherMouseUp] {
-      let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .center)
-      event?.post(tap: .cghidEventTap)
-      usleep(150_000)
-    }
-  }
 }
 
 extension DevToolsSession {
@@ -584,7 +570,6 @@ final class SplitViewTests: NativeWindowTestCase {
       ("with Cmd+Shift+T", { browser.ui.typeKey("t", modifierFlags: [.command, .shift]) }),
       ("from the Dock", { try browser.clickDockIcon() }),
     ] as [(String, () throws -> Void)] {
-      try await Task.sleep(for: .seconds(3))
       try await browser.closeLastWindow()
       try reopen()
       for page in ["split.html", "?split-same"] {
@@ -676,7 +661,6 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(back, "Restore Last Closed Tab didn't bring the pinned split back: \(browser.splitRows)")
 
     // The last window's close leaves the open pinned split listed, not open.
-    try await Task.sleep(for: .seconds(3))
     try await browser.closeLastWindow()
     try browser.clickDockIcon()
     back = await browser.waitForSplitRows(60) { $0 == [split] }
@@ -717,7 +701,6 @@ final class SplitViewTests: NativeWindowTestCase {
     let todaySplit = "\(Self.links), Counter split-second"
     let today = await browser.waitForSplitRows { $0.contains(todaySplit) }
     try require(today, "Option+click in the favorite made no split of a copy: \(browser.splitRows)")
-    try await Task.sleep(for: .seconds(3))
     try await browser.closeLastWindow()
     try browser.clickDockIcon()
     let reopened = await browser.waitForSplitRows(60) { $0.contains(todaySplit) }
@@ -855,8 +838,9 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// The split row's buttons and its one menu (tasks 5.6): one × on a
   /// Today split that isn't selected, Duplicate, a page's Copy Link and
-  /// Mute, Rename… from either chip, Close Split View and a middle-click;
-  /// and a pinned split's and a favorited split's menus.
+  /// Mute, Rename… from either chip and Close Split View; and a pinned
+  /// split's and a favorited split's menus. `TabListCellTests` covers the
+  /// row's middle-click, which a hosted runner can't post.
   func testTheSplitRowsButtonsAndMenu() async throws {
     executionTimeAllowance = 420
     let (browser, links, counter) = try await startWithLinks()
@@ -919,26 +903,6 @@ final class SplitViewTests: NativeWindowTestCase {
       try await browser.pageCount(endingWith: "split.html") == before - 1 && browser.splitRows.isEmpty
     }
     XCTAssertTrue(closed, "Close Split View didn't close both pages: \(browser.splitRows)")
-  }
-
-  /// A middle-click on a split's row closes both its pages (tasks 5.6),
-  /// where the runner may post mouse events: hosted runners skip it, and
-  /// `TabListCellTests` covers the row's middle-click.
-  func testAMiddleClickClosesASplit() async throws {
-    let (browser, links, counter) = try await startWithLinks()
-    defer {
-      links.close()
-      counter.close()
-    }
-    try browser.splitWithTab("Counter a", inMenuOf: try XCTUnwrap(browser.tabRow(Self.links)))
-    let split = "\(Self.links), Counter a"
-    let made = await browser.waitForSplitRows { $0 == [split] }
-    try require(made, "Split with Tab made no split: \(browser.splitRows)")
-    try browser.middleClick(browser.element("clair.splitChip.1", in: browser.splitRow(split)))
-    let gone = await Harness.wait(for: 15) { browser.splitRows.isEmpty }
-    XCTAssertTrue(gone, "A middle-click didn't close the split")
-    let open = try await browser.pageCount(endingWith: "split.html")
-    XCTAssertEqual(open, 0, "A middle-click left a page of the split open")
   }
 
   /// A pinned split's menu: Duplicate opens a Today split of copies first,

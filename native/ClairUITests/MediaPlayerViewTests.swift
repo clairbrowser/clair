@@ -48,7 +48,8 @@ struct MediaPlayerViewTests {
     let deadline = Date.now + 2
     var turns = 0
     repeat {
-      RunLoop.main.run(mode: .default, before: .now + 0.02)
+      // What's still missing after two turns takes time of its own.
+      if turns < 2 { runLoopTurn() } else { RunLoop.main.run(mode: .default, before: .now + 0.02) }
       controller.rootViewController.view.layoutSubtreeIfNeeded()
       turns += 1
       let caughtUp = sidebar.players?.cards.map(\.tabID) == controller.model.mediaPlayers.cards

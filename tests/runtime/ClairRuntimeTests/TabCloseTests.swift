@@ -206,41 +206,19 @@ final class TabCloseTests: NativeWindowTestCase {
     XCTAssertEqual(browser.pinTitles, ["New Tab"], "Closing the pinned tab removed its pin")
   }
 
-  /// The Space's last tab asks before leaving: Cmd+W, then staying, keeps it
-  /// active and the only tab (spaces spec, "Staying on a page that asks").
-  func testStayingOnTheSpacesLastTab() async throws {
-    let (browser, home) = try await startInHome()
-    defer { home.close() }
-    try await createSpace("Work", in: browser)
-    let asking = try await browser.open(url("beforeunload.html"))
-    defer { asking.close() }
-    let page = "Clair leave page"
-    _ = await browser.waitForActiveRow(page)
-    try await closeNewTabRow(in: browser)
-    let alone = await browser.waitForTabs { $0 == [page] }
-    try require(alone, "Work doesn't list the page that asks alone: \(browser.tabTitles)")
-    // The page asks only after a click.
-    _ = try await asking.evaluate("document.body.id = 'body'; 1")
-    try await asking.click("body")
-
-    let pagesBefore = try await browser.newTabPageCount()
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.waitForExistence(timeout: 15), "Closing the tab didn't ask about the page")
-    cancel.click()
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
-    XCTAssertEqual(browser.tabTitles, [page], "Staying on the page changed Work's list")
-    let pagesAfter = try await browser.newTabPageCount()
-    XCTAssertEqual(pagesAfter, pagesBefore, "Staying on the page opened a new tab page")
-    XCTAssertEqual(browser.spaceName, "Work", "Staying on the page left Work")
-    _ = try await asking.evaluate("window.guard = false; 1")
-  }
-
   /// A page that closes its own tab (window.close()): the window shows the
   /// tab a close by the user would, in the same Space, and never another
   /// Space's tab (spaces spec, "A tab closed by its page or an extension").
-  func testATabClosedByItsPage() async throws {
+  /// On the way, with the Space the first close emptied: switching back to
+  /// it shows its new tab page, not a second one
+  /// (refine-tab-close-and-launch D4). And at the end, a page that asks
+  /// before leaving, the Space's only Today tab: Cmd+W, then staying, keeps
+  /// it active and the only tab, though an open favorite could show instead
+  /// (spaces spec, "Staying on a page that asks").
+  ///
+  /// A runtime test for the engine: it closes the tab, asks about the page
+  /// and chooses the tab shown next.
+  func testATabClosedByItsPageAndOneThatStays() async throws {
     executionTimeAllowance = 300
     let (browser, home) = try await startInHome()
     defer { home.close() }
@@ -261,6 +239,22 @@ final class TabCloseTests: NativeWindowTestCase {
     let homeHidden = try await browser.visibility(of: home)
     XCTAssertEqual(homeHidden, "hidden", "The page's close showed Home's tab")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The page's close closed the window")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+
+    // Switching back to Work, emptied, shows its new tab page, not a second
+    // one.
+    let emptied = try await browser.newTabPages().map(\.id)
+    XCTAssertEqual(emptied.count, 1, "\(emptied.count) new tab pages are open in the emptied Work")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let backInWork = await browser.waitForSpace("Work")
+    try require(backInWork, "Ctrl+2 didn't show Work: \(browser.spaceName)")
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.tabTitles, ["New Tab"], "Switched back to, Work lists more than its new tab page")
+    let afterSwitch = try await browser.newTabPages().map(\.id)
+    XCTAssertEqual(afterSwitch, emptied, "Switching back to Work opened another new tab page")
+    // The command bar, if the new tab page opened it again.
     browser.ui.typeKey(.escape, modifierFlags: [])
 
     // T above U, T not selected from another tab: U shows, in Work.
@@ -308,6 +302,30 @@ final class TabCloseTests: NativeWindowTestCase {
     let favoritePagesAfter = try await browser.newTabPageCount()
     XCTAssertEqual(favoritePagesAfter, favoritePagesBefore, "The page's close opened a new tab page")
     XCTAssertEqual(browser.spaceName, "Travel", "The page's close left Travel")
+
+    // A page that asks, Travel's only Today tab now: Cmd+W, then staying.
+    let asking = try await browser.open(url("beforeunload.html"))
+    defer { asking.close() }
+    let page = "Clair leave page"
+    _ = await browser.waitForActiveRow(page)
+    let only = await browser.waitForTabs { $0 == [page] }
+    try require(only, "Travel doesn't list the page that asks alone: \(browser.tabTitles)")
+    // The page asks only after a click.
+    _ = try await asking.evaluate("document.body.id = 'body'; 1")
+    try await asking.click("body")
+
+    let askingPagesBefore = try await browser.newTabPageCount()
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let cancel = browser.ui.buttons["Cancel"]
+    try require(cancel.waitForExistence(timeout: 15), "Closing the tab didn't ask about the page")
+    cancel.click()
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
+    XCTAssertEqual(browser.tabTitles, [page], "Staying on the page changed Travel's list")
+    let askingPagesAfter = try await browser.newTabPageCount()
+    XCTAssertEqual(askingPagesAfter, askingPagesBefore, "Staying on the page opened a new tab page")
+    XCTAssertEqual(browser.spaceName, "Travel", "Staying on the page left Travel")
+    _ = try await asking.evaluate("window.guard = false; 1")
   }
 
   /// An extension that removes the active tab (chrome.tabs.remove): the
@@ -381,33 +399,5 @@ final class TabCloseTests: NativeWindowTestCase {
     pagesAfter = try await browser.newTabPageCount()
     XCTAssertEqual(pagesAfter, pagesBefore, "Leaving the page opened a new tab page")
     XCTAssertEqual(browser.spaceName, "Work", "Leaving the page left Work")
-  }
-
-  /// Switching back to an emptied Space shows its new tab page, not a second
-  /// one (refine-tab-close-and-launch D4).
-  func testSwitchingBackToAnEmptiedSpace() async throws {
-    let (browser, home) = try await startInHome()
-    defer { home.close() }
-    try await createSpace("Work", in: browser)
-    let w = try await browser.open(counter("w"))
-    defer { w.close() }
-    _ = await browser.waitForActiveRow("Counter w")
-    try await closeNewTabRow(in: browser)
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let emptied = await browser.waitForTabs { $0 == ["New Tab"] }
-    try require(emptied, "Closing Work's last tab didn't leave a new tab page: \(browser.tabTitles)")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    let pages = try await browser.newTabPages().map(\.id)
-    try require(pages.count == 1, "\(pages.count) new tab pages are open in Work")
-
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    browser.ui.typeKey("2", modifierFlags: .control)
-    let back = await browser.waitForSpace("Work")
-    try require(back, "Ctrl+2 didn't show Work: \(browser.spaceName)")
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.tabTitles, ["New Tab"], "Work lists more than its new tab page")
-    let after = try await browser.newTabPages().map(\.id)
-    XCTAssertEqual(after, pages, "Switching back to Work opened another new tab page")
   }
 }

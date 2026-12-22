@@ -41,7 +41,7 @@ How do we arrange checks, merges and releases so that a pull request gets its an
 
 Chosen option: "Quality checks in a merge queue, behind a fast merge gate", because it makes the suite a gate that nobody waits on, runs it at most once per merge, and keeps a pull request's checks at a few minutes.
 
-A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
+A pull request runs only the merge gate. When it is queued, its merge group runs the gate again and then the suite, and merges if both pass. The gate's two macOS jobs are skipped there when they already passed on the same files, normally in the pull request's own run minutes earlier (since `reuse-passed-gate-jobs`). The suite is skipped when it has already passed on the same files, or when the change adds only documentation to a commit that passed. The queue builds one entry at a time. Documentation-only changes skip the gate's macOS jobs. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
 Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and tests still run `caffeinate` to keep the display awake: on a Mac whose display is asleep, AppKit finishes no animation. The macOS jobs once ran partly on a third-party provider's Macs, which start each job with the display asleep and the screen locked; [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how to lock such runners down if a job moves there again.
 
@@ -49,11 +49,11 @@ Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and 
 |---|---|---|
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
 | Merge gate: lint, engine check | Linux | Every pull request and merge group |
-| Merge gate: script tests | GitHub-hosted Mac | The same, unless documentation-only |
-| Merge gate: native build and tests | GitHub-hosted Mac | The same, unless documentation-only |
+| Merge gate: script tests | GitHub-hosted Mac | The same, unless documentation-only, or a merge group whose files already passed them |
+| Merge gate: native build and tests | GitHub-hosted Mac | The same, with the same exceptions |
 | Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published |
 | Patch check | GitHub-hosted Mac | A pull request that changes the engine, until its engine is published |
-| Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | The merge queue, after the gate's macOS jobs pass |
+| Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | The merge queue, after the gate's macOS jobs pass or are skipped |
 | Release: package, sign, notarize, publish | Self-hosted Mac | The author, by hand from `main` |
 
 ### Consequences
@@ -65,7 +65,7 @@ Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and 
 * Bad, because code merges go one at a time, about two an hour.
 * Bad, because we still depend on GitHub Actions and on hosted macOS runners being available. When they aren't, nothing merges.
 * Bad, because the suite still takes about 23 minutes, and only faster tests can shorten it, not more runners.
-* Bad, because the gate runs twice for each code change, on the pull request and in the queue.
+* Bad, because the gate runs twice for each code change, on the pull request and in the queue. Since `reuse-passed-gate-jobs`, only its Linux jobs do, about a minute, when the pull request's run tested the files the merge group holds; the two macOS jobs, 13 to 16 minutes of each merge, run again only when `main` has moved since.
 * Bad, because an interface regression shows up when the pull request is queued, not while it is being written.
 
 ### Confirmation

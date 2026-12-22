@@ -8,13 +8,17 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
 
+# What the lookup said of each macOS job, for the calls that follow.
+scripts_passed=false native_passed=false
+
 # gate <event> <docs-only> [<job>=<result>...]: every job passes unless given,
 # with the engine check and the quality checks as the event expects.
 gate() {
   local event="$1" docs="$2" engine=success quality=skipped
   shift 2
   [[ "$event" != merge_group ]] || quality=success
-  "$script" --event "$event" --docs-only "$docs" changes=success lint=success \
+  "$script" --event "$event" --docs-only "$docs" \
+    --scripts-passed "$scripts_passed" --native-passed "$native_passed" changes=success lint=success \
     scripts=success linux-scripts=success native=success engine-check="$engine" \
     quality="$quality" "$@" >"$work/out" 2>&1
 }
@@ -29,7 +33,9 @@ override() {
   for job in "${defaults[@]}"; do
     [[ " $* " == *" ${job%%=*}="* ]] || args+=("$job")
   done
-  "$script" --event "$event" --docs-only "$docs" ${args[@]+"${args[@]}"} "$@" >"$work/out" 2>&1
+  "$script" --event "$event" --docs-only "$docs" \
+    --scripts-passed "$scripts_passed" --native-passed "$native_passed" \
+    ${args[@]+"${args[@]}"} "$@" >"$work/out" 2>&1
 }
 
 check() {
@@ -79,6 +85,41 @@ check "skipped lint fails" 1 $?
 override pull_request true lint=skipped scripts=skipped native=skipped
 check "skipped lint fails a docs-only change" 1 $?
 
+# A merge group may skip a macOS job that a run already passed on its tree.
+scripts_passed=true native_passed=true
+override merge_group false scripts=skipped native=skipped
+check "a merge group may skip both macOS jobs when each already passed on its tree" 0 $?
+gate merge_group false
+check "a merge group whose macOS jobs ran anyway passes" 0 $?
+override merge_group false scripts=failure native=skipped
+check "a merge group whose script tests ran and failed fails" 1 $?
+override merge_group false scripts=cancelled native=skipped
+check "a merge group whose script tests were cancelled fails" 1 $?
+override merge_group false changes=failure scripts=skipped native=skipped
+check "skipped macOS jobs fail when the changes job failed, whatever the lookup said" 1 $?
+override merge_group false scripts=skipped native=skipped quality=skipped
+check "skipped quality checks still fail a merge group whose macOS jobs were skipped" 1 $?
+override pull_request false scripts=skipped native=skipped
+check "a pull request may not skip the macOS jobs for a passed run" 1 $?
+scripts_passed=true native_passed=false
+override merge_group false scripts=skipped
+check "a merge group may skip the script tests alone" 0 $?
+override merge_group false native=skipped
+check "a merge group may not skip the native build when only the script tests passed before" 1 $?
+grep -q "FAIL     native: skipped, expected success" "$work/out"
+check "it names the native build" 0 $?
+scripts_passed=false native_passed=true
+override merge_group false native=skipped
+check "a merge group may skip the native build alone" 0 $?
+override merge_group false scripts=skipped
+check "a merge group may not skip the script tests when only the native build passed before" 1 $?
+for said in false ""; do
+  scripts_passed="$said" native_passed="$said"
+  override merge_group false scripts=skipped native=skipped
+  check "skipped macOS jobs fail a merge group when the lookup said '$said'" 1 $?
+done
+scripts_passed=false native_passed=false
+
 # The Linux script tests run on every event, documentation-only or not.
 for event in pull_request merge_group; do
   override "$event" false linux-scripts=skipped
@@ -120,9 +161,11 @@ override pull_request false quality=failure
 check "failed quality checks fail a pull request" 1 $?
 
 # Bad input is refused.
-"$script" --event pull_request --docs-only false changes=success >"$work/out" 2>&1
+"$script" --event pull_request --docs-only false --scripts-passed false --native-passed false \
+  changes=success >"$work/out" 2>&1
 check "a missing job is refused" 2 $?
-"$script" --event pull_request --docs-only false changes=success lint=success scripts=success \
+"$script" --event pull_request --docs-only false --scripts-passed false --native-passed false \
+  changes=success lint=success scripts=success \
   native=success engine-check=success quality=skipped >"$work/out" 2>&1
 check "a missing Linux script tests result is refused" 2 $?
 grep -q "no result given for 'linux-scripts'" "$work/out"
@@ -139,12 +182,29 @@ gate push false
 check "a push is refused, as ci.yml doesn't run for one" 2 $?
 gate pull_request yes
 check "an unknown docs-only value is refused" 2 $?
-"$script" --docs-only false changes=success lint=success scripts=success linux-scripts=success \
+"$script" --docs-only false --scripts-passed false --native-passed false \
+  changes=success lint=success scripts=success linux-scripts=success \
   native=success engine-check=success quality=skipped >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
-"$script" --event pull_request changes=success lint=success scripts=success \
+"$script" --event pull_request --scripts-passed false --native-passed false \
+  changes=success lint=success scripts=success \
   linux-scripts=success native=success engine-check=success quality=skipped >"$work/out" 2>&1
 check "a missing docs-only value is refused" 2 $?
+"$script" --event merge_group --docs-only false --scripts-passed true \
+  changes=success lint=success scripts=skipped \
+  linux-scripts=success native=success engine-check=success quality=success >"$work/out" 2>&1
+check "a missing native-passed value is refused" 2 $?
+"$script" --event merge_group --docs-only false --native-passed true \
+  changes=success lint=success scripts=success \
+  linux-scripts=success native=skipped engine-check=success quality=success >"$work/out" 2>&1
+check "a missing scripts-passed value is refused" 2 $?
+scripts_passed=yes
+gate merge_group false
+check "an unknown scripts-passed value is refused" 2 $?
+scripts_passed=false native_passed=1
+gate merge_group false
+check "an unknown native-passed value is refused" 2 $?
+native_passed=false
 gate pull_request false --verbose
 check "an unknown option is refused" 2 $?
 

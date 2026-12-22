@@ -397,16 +397,26 @@ extension RuntimeTestCase {
 /// input.
 @MainActor
 final class IdleInstallTests: RuntimeTestCase {
-  // Three of these per blocker is most of the test's time. Clair checks every
-  // half period once an update is waiting, and tries to install at most once
-  // a period (IdleInstaller), so each blocker alone sees two or three tries.
-  // The download starts within seconds of launch and the update waits 15 to
-  // 25 seconds after it, so the first check, half a period later, finds the
-  // download. Every step that hands one blocker to the next starts the
-  // next first and waits until Clair sees it, so the period doesn't race
-  // them; what's left is the audible tab's two-second tail after its tone
-  // stops, which still leaves the page that asks alone for two tries.
+  // Clair checks every half period once an update is waiting, and tries to
+  // install at most once a period (IdleInstaller), so a blocker alone sees
+  // its first try within a period and a half, which is as long as the test
+  // holds it: until Clair logs that try (heldInstalls). The download starts
+  // within seconds of launch and the update waits 15 to 25 seconds after it,
+  // so the first check, half a period later, finds the download. Every step
+  // that hands one blocker to the next starts the next first and waits until
+  // Clair sees it, so the period doesn't race them; what's left is the
+  // audible tab's two-second tail after its tone stops, during which a try
+  // names both.
   private let idleSeconds = 5
+
+  /// The engine's reasons not to relaunch, as `ClairRelaunchBlockers` numbers
+  /// them in ClairHost.h and Clair logs them.
+  private enum Blocker: Int {
+    case incognitoWindow = 1
+    case unloadPrompt = 2
+    case downloadInProgress = 4
+    case audioPlaying = 8
+  }
 
   override func setUp() async throws {
     // This waits for the update, which may take up to three minutes, four
@@ -422,13 +432,57 @@ final class IdleInstallTests: RuntimeTestCase {
       "No update was waiting after three minutes")
   }
 
-  /// Checks that Clair stays as it is for three idle periods.
-  private func assertStaysRunning(_ browser: Browser, reason: String) async throws {
-    let process = try browser.runningProcessID()
-    try await Task.sleep(for: .seconds(idleSeconds * 3))
+  /// The blockers of each idle install Clair held back since `time`, oldest
+  /// first, from the line UpdateController logs when the user has been away
+  /// long enough and something would be interrupted ("Not installing the
+  /// update while idle: blockers 4, onboarding false"). run.sh reads the same
+  /// log for the layout check.
+  private func heldInstalls(by process: Int32, since time: Date) throws -> [Int] {
+    let start = DateFormatter()
+    start.locale = Locale(identifier: "en_US_POSIX")
+    start.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    let stamp = DateFormatter()
+    stamp.locale = Locale(identifier: "en_US_POSIX")
+    stamp.dateFormat = "yyyy-MM-dd HH:mm:ss.SSSSSSZ"
+    let prefix = "Not installing the update while idle: blockers "
+    let result = try Harness.run(
+      "/usr/bin/log",
+      [
+        "show", "--start", start.string(from: time), "--info", "--style", "ndjson", "--predicate",
+        "processID == \(process) AND subsystem == \"com.clairbrowser.clair\" AND category == \"Updates\""
+          + " AND eventMessage BEGINSWITH \"\(prefix)\"",
+      ])
+    try require(result.status == 0, "Couldn't read Clair's log: \(result.output.suffix(300))")
+    return result.output.split(separator: "\n").compactMap { line -> Int? in
+      // --start takes whole seconds, so each entry's own time decides.
+      guard let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+        let message = entry["eventMessage"] as? String, message.hasPrefix(prefix),
+        let logged = (entry["timestamp"] as? String).flatMap(stamp.date(from:)), logged > time
+      else { return nil }
+      return Int(message.dropFirst(prefix.count).prefix { $0.isNumber })
+    }
+  }
+
+  /// Waits until Clair has tried to install with `blocker` alone in the way,
+  /// since `time`, when the blocker before it ended, and held back: the
+  /// engine reported the blocker, and the install had its chance. Checks
+  /// that Clair is still as it was. ClairUITests' UpdateTests and
+  /// IdleInstallScheduleTests pin that any blocker holds every later try.
+  private func assertHolds(
+    _ browser: Browser, _ blocker: Blocker, since time: Date, reason: String
+  ) async throws {
+    let process = try XCTUnwrap(try browser.runningProcessID(), "Clair isn't running")
+    var held: [Int] = []
+    // A try comes at most a period and a half after the last, or after the
+    // input that opened the incognito window.
+    let tried = await Harness.wait(for: TimeInterval(idleSeconds * 9)) {
+      held = try self.heldInstalls(by: process, since: time)
+      return held.contains(blocker.rawValue)
+    }
     // A relaunch here makes the rest of the test pointless, so this stops it.
     try require(try browser.runningProcessID() == process, "Clair relaunched despite \(reason)")
     try require(browser.installedVersion == fixture.version, "The update installed despite \(reason)")
+    try require(tried, "Clair logged no idle install held back by \(reason) alone: blockers \(held)")
   }
 
   /// Checks that Clair installs the update once nothing stands in the way.
@@ -439,10 +493,13 @@ final class IdleInstallTests: RuntimeTestCase {
     assertUpdateLeftNothingBeside(browser, before: beside)
   }
 
-  /// Each blocker in turn holds the install for three idle periods on its own:
-  /// the next one is in place before the last one ends, so the update never
-  /// sees a moment with none. Once the last one ends, the update installs and the tabs
+  /// Each blocker in turn holds an idle install on its own: the next one is
+  /// in place before the last one ends, so the update never sees a moment
+  /// with none. Once the last one ends, the update installs and the tabs
   /// come back.
+  ///
+  /// A runtime test for the package (Sparkle's install and the relaunch) and
+  /// for the engine, which reports each blocker.
   func testIdleInstallWaitsForEveryBlocker() async throws {
     let browser = try await startBrowser(feed: updateFeed, idleSeconds: idleSeconds)
     let idleTab = try await browser.open("\(page)?idle")
@@ -461,8 +518,9 @@ final class IdleInstallTests: RuntimeTestCase {
     _ = try await tab.evaluate("location.href = '/slow-download'; 1")
     let started = await Harness.wait(for: 30) { !folder.contents.isEmpty }
     try require(started, "The download didn't start")
+    let launched = Date.now
     try waitForWaitingUpdate(browser)
-    try await assertStaysRunning(browser, reason: "a download in progress")
+    try await assertHolds(browser, .downloadInProgress, since: launched, reason: "a download in progress")
 
     // An audible tab.
     let audio = try await browser.open("\(fixture.baseURL)/pages/audio.html")
@@ -473,10 +531,11 @@ final class IdleInstallTests: RuntimeTestCase {
     // shows; only then may the download end. Reading the sidebar isn't input.
     let speaker = browser.element("clair.tabSpeaker")
     let audible = await Harness.wait(for: 15) { speaker.exists }
-    try require(audible, "The tab playing the tone shows no speaker")
+    try require(audible, "The tab playing the tone shows no speaker: \(browser.tabTitles)")
     let finish = URL(string: "\(fixture.baseURL)/slow-download/finish")!
+    var handed = Date.now
     _ = try await URLSession.shared.data(from: finish)
-    try await assertStaysRunning(browser, reason: "an audible tab")
+    try await assertHolds(browser, .audioPlaying, since: handed, reason: "an audible tab")
 
     // A page that would ask "Leave site?" (follow-chromium-restart-check D3):
     // it holds the install rather than asking.
@@ -485,8 +544,9 @@ final class IdleInstallTests: RuntimeTestCase {
     // The page asks only after a click.
     _ = try await asking.evaluate("document.body.id = 'body'; 1")
     try await asking.click("body")
+    handed = Date.now
     _ = try await audio.evaluate("stopTone()")
-    try await assertStaysRunning(browser, reason: "a page that would ask before leaving")
+    try await assertHolds(browser, .unloadPrompt, since: handed, reason: "a page that would ask before leaving")
     XCTAssertFalse(browser.ui.buttons["Leave"].exists, "The idle install asked before leaving a page")
 
     // An incognito window.
@@ -496,8 +556,9 @@ final class IdleInstallTests: RuntimeTestCase {
     let opened = await Harness.wait(for: 30) { browser.ui.windows.count >= 2 }
     try require(opened, "No incognito window opened")
     // Its handler stays until the page is left, so the page goes elsewhere.
+    handed = Date.now
     _ = try await asking.evaluate("window.guard = false; location.href = '\(page)'; 1")
-    try await assertStaysRunning(browser, reason: "an incognito window")
+    try await assertHolds(browser, .incognitoWindow, since: handed, reason: "an incognito window")
 
     let process = try browser.runningProcessID()
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])

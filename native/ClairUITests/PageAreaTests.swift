@@ -140,7 +140,7 @@ struct PageAreaTests {
   /// a layout.
   func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }
@@ -443,8 +443,9 @@ struct PageAreaTests {
     settle()
     #expect(panesFrame.minX == halves[0].minX && abs(panesFrame.width - halves[0].width) <= 0.5)
     #expect(abs(frame(of: area.dropZone).maxX - halves[1].maxX) <= 0.5)
-    // Leaving: the whole page area again, and no zone.
+    // Leaving: the whole page area again, and no zone, once the slide ends.
     controller.model.pageDrop = nil
+    #expect(run(within: 2) { area.panesAtRest })
     settle()
     #expect(panesFrame == area.paneArea)
     #expect(area.dropZone.isHidden && area.panesAtRest)

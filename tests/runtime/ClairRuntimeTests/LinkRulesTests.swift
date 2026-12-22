@@ -28,7 +28,14 @@ extension Browser {
   }
 
   func closeLinksPage() {
-    ui.windows["Links"].typeKey("w", modifierFlags: .command)
+    let links = ui.windows["Links"]
+    links.typeKey("w", modifierFlags: .command)
+    // Gone before the next step, which may be a quit. Looked for at once:
+    // XCTest's own wait makes its first check a second in.
+    let deadline = Date.now.addingTimeInterval(10)
+    while links.exists, Date.now < deadline {
+      usleep(100_000)
+    }
   }
 
   /// The dialog's rule rows, in order.
@@ -263,7 +270,6 @@ final class LinkRulesTests: NativeWindowTestCase {
 
     // With restoring windows on, the link opens one window, not two.
     try Harness.setRestoreWindows(true)
-    try await Task.sleep(for: .seconds(3))
     try await browser.quit()
     try await browser.start()
     try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
@@ -296,7 +302,6 @@ final class LinkRulesTests: NativeWindowTestCase {
 
     // Kept across a relaunch; an "exact" rule from before goes.
     home.close()
-    try await Task.sleep(for: .seconds(2))
     try await browser.quit()
     try browser.editClairState { clair in
       var stored = clair["link_rules"] as? [String: Any] ?? [:]
@@ -356,7 +361,6 @@ final class LinkRulesTests: NativeWindowTestCase {
     try await browser.saveLinkRules()
     browser.closeLinksPage()
     [home, setter].forEach { $0.close() }
-    try await Task.sleep(for: .seconds(2))
     try await browser.quit()
 
     try? FileManager.default.removeItem(at: browser.dataDirectory.appending(path: "DevToolsActivePort"))

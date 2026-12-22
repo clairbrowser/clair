@@ -34,7 +34,7 @@ struct TabListPerformanceTests {
     defer { window.orderOut(nil) }
     let root = w.controller.rootViewController.view
     func turn() {
-      RunLoop.main.run(until: .now + 0.01)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
       window.displayIfNeeded()
     }

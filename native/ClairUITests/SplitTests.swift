@@ -289,7 +289,7 @@ struct SplitWindowTests {
   /// A turn of the run loop, for the model's effects, then a layout.
   private func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       controller.rootViewController.view.layoutSubtreeIfNeeded()
     }
   }

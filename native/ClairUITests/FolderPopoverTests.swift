@@ -279,7 +279,7 @@ struct FolderPopoverControllerTests {
 
   /// Lets the model's effects run.
   private func turn() {
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
   }
 
   @Test func restingOnAClosedFolderShowsIt() {
@@ -651,7 +651,7 @@ struct FolderPopoverViewTests {
     view.moveHighlight(by: 1)
     #expect(titles(view) == ["Plan", "Planner"])
     w.host.removePin(pins[0])
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
     view.layoutSubtreeIfNeeded()
     #expect(titles(view) == ["Planner"])
     #expect(view.highlighted == 0)
@@ -764,7 +764,7 @@ struct FolderPopoverViewTests {
     let view = popover(actions: w.controller)
     type("pl", in: view)
     try rowView(0, in: view).button.performClick(nil)
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
     view.layoutSubtreeIfNeeded()
     #expect(titles(view) == ["Planner"])
     #expect(view.field.stringValue == "pl")
@@ -772,7 +772,7 @@ struct FolderPopoverViewTests {
     let spec = try rowView(1, in: view)
     #expect(spec.button.help == "Close and Keep Pinned")
     spec.button.performClick(nil)
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
     view.layoutSubtreeIfNeeded()
     #expect(w.host.boundTab(of: pins[2]) == nil)
     #expect(titles(view) == ["Planner", "Spec"])

@@ -51,7 +51,7 @@ struct SidebarPaneTests {
   private func settle(_ controller: BrowserWindowController) {
     let root = controller.rootViewController.view
     for turn in 0..<50 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       let settled = turn >= 2 && !isMarked(root)
       root.layoutSubtreeIfNeeded()
       if settled { return }
@@ -388,7 +388,7 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.pageArea.card, in: controller).minX == Metrics.Window.hiddenInset)
     // Docking: the item expands under the panel, then takes the sidebar.
     controller.toggleSidebar()
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
     #expect(root.split.splitView.arrangedSubviews == arranged)
     settle(controller)
     #expect(root.split.splitView.arrangedSubviews == arranged)
@@ -629,7 +629,7 @@ struct SidebarPaneTests {
     }
     change()
     // The model's effect starts the motion a turn later.
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
   }
 
   /// Reveals the sidebar over the page, and waits for the panel to rest.
@@ -745,7 +745,7 @@ struct SidebarPaneTests {
     let split = root.split
     // A turn for the model's effect, and a layout.
     func turn() {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.view.layoutSubtreeIfNeeded()
     }
     controller.toggleSidebar()

@@ -8,15 +8,19 @@
 # - changes, lint, linux-scripts (the Linux script tests, which run on every
 #   event): must pass.
 # - scripts, native (the macOS jobs): must pass, or be skipped because the
-#   change is documentation-only, which the changes job, having passed, said.
+#   change is documentation-only, or, each for itself and in a merge group
+#   only, because a run already passed that job on the same file tree
+#   (find-gate-pass.sh). The changes job, having passed, said which.
 # - engine-check: must pass.
 # - quality: must pass on merge_group; skipped otherwise, as it runs only in
 #   the merge queue.
 #
-#   merge-gate.sh --event <event> --docs-only <true|false|> <job>=<result>...
+#   merge-gate.sh --event <event> --docs-only <true|false|> \
+#     --scripts-passed <true|false|> --native-passed <true|false|> <job>=<result>...
 #
-# <event> is the run's event (pull_request or merge_group); --docs-only
-# is the changes job's output, empty when it didn't finish; each <result> is a
+# <event> is the run's event (pull_request or merge_group); --docs-only,
+# --scripts-passed and --native-passed are the changes job's outputs, empty
+# when it didn't finish or didn't look; each <result> is a
 # job's result (success, failure, cancelled or skipped). Every job above must be
 # given. Prints a line per job. Exits 0 when the gate passes, 1 when it doesn't,
 # and 2 on bad input.
@@ -30,12 +34,15 @@ die() {
   exit 2
 }
 
-event="" docs_only="" event_set=false docs_set=false
+event="" docs_only="" scripts_passed="" native_passed=""
+event_set=false docs_set=false scripts_set=false native_set=false
 results=" "
 while (( $# > 0 )); do
   case "$1" in
     --event) event="${2-}"; event_set=true; shift 2 || die "--event needs a value" ;;
     --docs-only) docs_only="${2-}"; docs_set=true; shift 2 || die "--docs-only needs a value" ;;
+    --scripts-passed) scripts_passed="${2-}"; scripts_set=true; shift 2 || die "--scripts-passed needs a value" ;;
+    --native-passed) native_passed="${2-}"; native_set=true; shift 2 || die "--native-passed needs a value" ;;
     *=*)
       job="${1%%=*}" result="${1#*=}"
       [[ " $jobs " == *" $job "* ]] || die "unknown job '$job'"
@@ -48,7 +55,10 @@ while (( $# > 0 )); do
 done
 [[ "$event_set" == true && "$docs_set" == true ]] || die "--event and --docs-only are required"
 [[ "$event" =~ ^(pull_request|merge_group)$ ]] || die "unknown event '$event'"
+[[ "$scripts_set" == true && "$native_set" == true ]] || die "--scripts-passed and --native-passed are required"
 [[ "$docs_only" =~ ^(true|false)?$ ]] || die "--docs-only must be true, false or empty"
+[[ "$scripts_passed" =~ ^(true|false)?$ ]] || die "--scripts-passed must be true, false or empty"
+[[ "$native_passed" =~ ^(true|false)?$ ]] || die "--native-passed must be true, false or empty"
 for job in $jobs; do
   [[ "$results" == *" $job="* ]] || die "no result given for '$job'"
 done
@@ -77,13 +87,18 @@ expect() {
 expect changes success
 expect lint success
 expect linux-scripts success
-if [[ "$docs_only" == true && "$(result_of changes)" == success ]]; then
-  expect scripts success skipped
-  expect native success skipped
-else
-  expect scripts success
-  expect native success
-fi
+# expect_macos <job> <passed>: a macOS job may be skipped only for a reason the
+# changes job gave, and only if that job passed.
+expect_macos() {
+  if [[ "$(result_of changes)" == success ]] &&
+    [[ "$docs_only" == true || ( "$event" == merge_group && "$2" == true ) ]]; then
+    expect "$1" success skipped
+  else
+    expect "$1" success
+  fi
+}
+expect_macos scripts "$scripts_passed"
+expect_macos native "$native_passed"
 expect engine-check success
 case "$event" in
   merge_group) expect quality success ;;

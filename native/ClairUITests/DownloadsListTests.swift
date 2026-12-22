@@ -68,7 +68,7 @@ struct DownloadsListTests {
   private var list: DownloadsListView { controller.view as! DownloadsListView }
 
   private func settle() {
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     list.layoutSubtreeIfNeeded()
   }
 

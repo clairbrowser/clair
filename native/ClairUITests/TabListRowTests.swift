@@ -482,7 +482,7 @@ struct TabListRowLayoutTests {
   /// A line under the title, as a pinned tab's "Back to Pinned URL", comes
   /// and goes without the two ends of the title's block ever holding at
   /// once.
-  @Test func aLineUnderTheTitleComesAndGoesSoundly() throws {
+  @Test func aLineUnderTheTitleComesAndGoesSoundly() async throws {
     let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
@@ -493,8 +493,7 @@ struct TabListRowLayoutTests {
     line.isHidden = true
     let end = cell.addLine(line)
     cell.layoutSubtreeIfNeeded()
-    let start = Date().addingTimeInterval(-0.05)
-    let before = try appKitLayoutErrors(since: start)
+    let start = LayoutLogMark()
     for shows in [true, false, true, false] {
       cell.showLine(line, endingBlock: end, shows)
       cell.layoutSubtreeIfNeeded()
@@ -512,7 +511,8 @@ struct TabListRowLayoutTests {
     cell.showLine(line, endingBlock: end, false)
     #expect(line.isHidden && line.alphaValue == 1)
     cell.layoutSubtreeIfNeeded()
-    #expect(try appKitLayoutErrors(since: start).count == before.count)
+    let errors = try await appKitLayoutErrors(since: start)
+    #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
   }
 
   /// A reused cell shows its new row at once, and keeps nothing of the one
@@ -731,7 +731,7 @@ struct TabListObservationTests {
 
   func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }

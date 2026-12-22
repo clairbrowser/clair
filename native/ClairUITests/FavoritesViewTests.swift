@@ -47,8 +47,8 @@ struct FavoritesViewTests {
   }
 
   /// Lets the view follow the model, and lays it out.
-  private func settle(for seconds: TimeInterval = 0.05) {
-    RunLoop.main.run(until: .now + seconds)
+  private func settle(for seconds: TimeInterval? = nil) {
+    if let seconds { RunLoop.main.run(until: .now + seconds) } else { runLoopTurn() }
     view.superview?.layoutSubtreeIfNeeded()
   }
 
@@ -56,8 +56,11 @@ struct FavoritesViewTests {
   /// at most two seconds.
   private func settle(until done: () -> Bool) {
     let deadline = Date.now + 2
+    var turns = 0
     repeat {
-      RunLoop.main.run(mode: .default, before: .now + 0.02)
+      // What's still missing after two turns takes time of its own.
+      if turns < 2 { runLoopTurn() } else { RunLoop.main.run(mode: .default, before: .now + 0.02) }
+      turns += 1
       view.superview?.layoutSubtreeIfNeeded()
     } while !done() && Date.now < deadline
   }
@@ -184,8 +187,8 @@ struct FavoritesViewTests {
   /// Favorites coming and going never leave the grid holding cells whose
   /// tiles are gone, whose empty columns AppKit would ask to be no width at
   /// all, against the grid's own.
-  @Test func favoritesComingAndGoingLogNoLayoutErrors() throws {
-    let start = Date()
+  @Test func favoritesComingAndGoingLogNoLayoutErrors() async throws {
+    let start = LayoutLogMark()
     let pins = (0..<3).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
     settle()
     w.host.removePin(pins[1])
@@ -198,7 +201,7 @@ struct FavoritesViewTests {
     settle()
     w.model.favoritesDropSlot = nil
     settle()
-    let errors = try appKitLayoutErrors(since: start)
+    let errors = try await appKitLayoutErrors(since: start)
     #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
   }
 
@@ -290,7 +293,7 @@ struct FavoritesViewTests {
     defer { window.orderOut(nil) }
     let superview = try #require(view.superview)
     w.model.favoritesDropSlot = 1
-    RunLoop.main.run(until: .now + 0.01)
+    runLoopTurn()
     view.removeFromSuperview()
     defer {
       superview.addSubview(constrained: view)
@@ -314,7 +317,10 @@ struct FavoritesViewTests {
     w.model.favoritesDropSlot = 0
     settle(for: 0.02)
     w.controller.removePin(w.model.favorites[0].pinID)
-    settle(for: 0.7)
+    settle {
+      view.tiles.isEmpty && w.model.favoritesDropSlot == nil && view.section == .dropZone(isOpen: false)
+        && view.frame.height == 0
+    }
     #expect(view.tiles.isEmpty)
     #expect(w.model.favoritesDropSlot == nil)
     #expect(view.section == .dropZone(isOpen: false))

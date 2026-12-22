@@ -125,7 +125,7 @@ Every pull request that is ready for review, and every merge group in `main`'s m
 
 #### Scenario: Merge group
 - **WHEN** a pull request is added to `main`'s merge queue
-- **THEN** the merge gate runs on its merge group's commit, and the queue merges it only if the gate passes there
+- **THEN** the merge gate runs on its merge group's commit, but for a macOS job that already passed on that commit's file tree, and the queue merges it only if the gate passes there
 
 ### Requirement: Draft pull requests run no merge gate
 A draft pull request SHALL run no job of the merge gate, the engine and patch checks included, until it is marked ready for review. The engine update pull request SHALL run them as a draft too, because its patch check is what marks it ready.
@@ -189,7 +189,7 @@ Each merge group in `main`'s merge queue SHALL run quality checks on hosted runn
 
 #### Scenario: Merge group's quality checks wait for the fast checks
 - **WHEN** a merge group's merge gate runs
-- **THEN** its quality checks start only once its script tests and native layer tests have passed, or been skipped for a documentation-only change, so the merge group never uses more than three macOS runners at once
+- **THEN** its quality checks start only once its script tests and native layer tests have passed, or been skipped for a documentation-only change or because they already passed on the merge group's file tree, so the merge group never uses more than three macOS runners at once
 
 #### Scenario: Merge group that fails the fast checks
 - **WHEN** a merge group's script tests or native layer tests fail
@@ -353,7 +353,7 @@ The native layer's unit tests and the runtime suite SHALL run Clair and its nati
 - **THEN** that test copy of Clair runs in French
 
 ### Requirement: Merge gate verdict
-One job of the merge gate SHALL pass only when each other job of the gate passed, or was skipped where the gate expects it to be. It SHALL be the required check for merging into `main`.
+One job of the merge gate SHALL pass only when each other job of the gate passed, or was skipped where the gate expects it to be. It SHALL be the required check for merging into `main`. A skipped macOS job SHALL count only when the job that decides what runs passed and said why: that the change is documentation-only, or, in a merge group, that a run already passed that job on the merge group's file tree.
 
 #### Scenario: A job skipped after a failure
 - **WHEN** a job of the merge gate is skipped because a job it needs failed
@@ -366,6 +366,14 @@ One job of the merge gate SHALL pass only when each other job of the gate passed
 #### Scenario: Quality checks skipped in the merge queue
 - **WHEN** a merge group's quality checks are skipped because its engine check or one of its macOS jobs failed
 - **THEN** the merge gate fails, and the merge group doesn't merge
+
+#### Scenario: macOS job skipped for a passed run
+- **WHEN** a merge group's macOS job is skipped, and the lookup found a run that passed that job on the merge group's file tree
+- **THEN** the merge gate counts the job as passed, and still needs every other job, the quality checks among them
+
+#### Scenario: macOS job skipped with no passed run
+- **WHEN** a macOS job is skipped in a merge group whose lookup found no run for that job, found one only for the other job, or didn't finish, or in a pull request that isn't documentation-only
+- **THEN** the merge gate fails
 
 ### Requirement: Documentation-only changes use no Mac in the merge gate
 A pull request or merge group that changes only documentation (`openspec/`, `docs/`, `.changes/` and Markdown files at the repository root) SHALL run no merge gate job on macOS, and SHALL still run the OpenSpec validation and the Changie check.
@@ -395,3 +403,45 @@ A merge group whose commit's engine key differs from `main`'s SHALL NOT merge un
 #### Scenario: Two engine changes meet in the merge queue
 - **WHEN** two queued pull requests each change engine inputs and each has its own engine published, but no engine is published for the key of the merge group that holds both
 - **THEN** that merge group's engine check fails, naming the key and how to build it, and it doesn't merge
+
+### Requirement: Merge gate reuses a passed macOS job
+A merge group SHALL skip a macOS job of the merge gate (the script tests, or the native layer's build and tests) only when a run already passed that job on a commit with the merge group's file tree. Each of the two jobs SHALL be decided by itself. When no such run is found, or the lookup fails, the job SHALL run. A pull request's own merge gate SHALL always run both jobs, unless the change is documentation-only.
+
+#### Scenario: Queued pull request whose merge already passed
+- **WHEN** a pull request's merge gate passed while `main` was where it is when the pull request is queued, so its merge group has the file tree those jobs tested
+- **THEN** the merge group runs neither macOS job of the merge gate, and its quality checks start without waiting for them
+
+#### Scenario: Main moved after the pull request's run
+- **WHEN** `main` gained a commit that changes files after the pull request's merge gate ran, so the merge group's file tree is one no run has tested
+- **THEN** the merge group runs both macOS jobs
+
+#### Scenario: Only one job passed before
+- **WHEN** the pull request's run passed the script tests, and its native layer tests failed or were cancelled
+- **THEN** the merge group skips the script tests and runs the native layer's build and tests
+
+#### Scenario: Lookup fails
+- **WHEN** the merge group can't list the records or read a run, as when GitHub's API fails or limits it
+- **THEN** the job runs, with a warning in the log
+
+#### Scenario: Merge group queued again
+- **WHEN** a merge group passed its macOS jobs and failed its quality checks, and the pull request is queued again with `main` unchanged
+- **THEN** the new merge group skips both macOS jobs
+
+### Requirement: Passed macOS jobs are recorded by the tree they tested
+A macOS job of the merge gate that passes SHALL be recorded under the file tree of the commit it checked out, which for a pull request is the merge of its branch into its base, not the branch's head. A record SHALL count only when its run is the merge gate's, for a pull request or a merge group of this repository, not of a fork, and the job concluded successfully in that run's latest attempt, whatever the run's other jobs did.
+
+#### Scenario: Branch head with the merge group's tree, tested on another merge
+- **WHEN** the pull request's run tested the merge of its branch into a base that held changes the merge group doesn't have, though the branch's head has the merge group's file tree
+- **THEN** the run's record names the tree it tested, not the branch head's, and the merge group runs both macOS jobs
+
+#### Scenario: Job skipped in the earlier run
+- **WHEN** the earlier run skipped its macOS jobs, as a draft's run or a documentation-only one does
+- **THEN** it leaves no record, though the run passed
+
+#### Scenario: Job failed when the run was started again
+- **WHEN** a job passed in a run's first attempt, and failed when the run was started again
+- **THEN** its record doesn't count
+
+#### Scenario: Record from a fork or another workflow
+- **WHEN** the only record for the merge group's tree was left by a fork's pull request run, or by a workflow other than the merge gate's
+- **THEN** it doesn't count, and the job runs

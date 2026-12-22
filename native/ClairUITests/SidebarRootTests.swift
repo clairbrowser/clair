@@ -39,7 +39,7 @@ struct SidebarRootTests {
   /// them out in the next.
   private func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.05)
+      runLoopTurn()
       controller.rootViewController.view.layoutSubtreeIfNeeded()
     }
   }
@@ -127,16 +127,22 @@ struct SidebarRootTests {
   /// hadn't moved, from the moving sidebar's corner, and asked the split
   /// view for a sidebar wider than its maximum, which AppKit then reported as
   /// constraints it couldn't satisfy.
-  @Test func theWindowControlsAreReadOnlyAtRest() throws {
+  @Test func theWindowControlsAreReadOnlyAtRest() async throws {
     let root = controller.rootViewController
     root.reducesMotion = { false }
     controller.browserWindow.orderFront(nil)
     defer { controller.browserWindow.orderOut(nil) }
     settle()
-    let start = Date().addingTimeInterval(-0.05)
+    let start = LayoutLogMark()
     let docked = controller.model.windowControls
+    // A turn for the model's effect, which starts the motion, then until the
+    // split view's item and the revealed panel are both at rest.
     func waitForMotions() {
-      RunLoop.main.run(until: .now + WindowMotion.deadline + 0.2)
+      settle()
+      let panel = root.revealedPanel
+      runLoop(within: WindowMotion.deadline + 0.2) {
+        !root.split.isSidebarMoving && (panel.isHidden || panel.frame.minX == Metrics.Window.revealedInset)
+      }
       settle()
     }
     controller.toggleSidebar()
@@ -149,7 +155,7 @@ struct SidebarRootTests {
     waitForMotions()
     #expect(controller.model.windowControls == docked)
     #expect(controller.model.windowControls.narrowestSidebar <= SidebarState.widthRange.upperBound)
-    let faults = try appKitLayoutErrors(since: start)
+    let faults = try await appKitLayoutErrors(since: start)
     #expect(faults.isEmpty, "\(faults.map(\.message))")
   }
 

@@ -9,6 +9,7 @@ Each script's test, `<name>.test.sh`, sits beside it and runs in the merge gate.
 | Script            | Purpose                                                                                                   | Run by                     |
 | ----------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `docs-only.sh`    | Decides whether a change is documentation-only, so the merge gate can skip its macOS jobs.                | [`.github/workflows/ci.yml`](../workflows/ci.yml), [`.github/scripts/quality/find-quality-pass.sh`](quality/find-quality-pass.sh) |
+| `find-gate-pass.sh` | Finds a run that already passed one of the merge gate's macOS jobs on a commit's file tree, so a merge group doesn't run it again. | [`.github/workflows/ci.yml`](../workflows/ci.yml) |
 | `merge-gate.sh`   | The merge gate's verdict: passes only when every other job passed or was skipped on purpose.              | [`.github/workflows/ci.yml`](../workflows/ci.yml)                   |
 | `run-tests.sh`    | Runs the script tests a few at a time, and prints each one's output whole when it finishes.               | [`.github/workflows/ci.yml`](../workflows/ci.yml)                   |
 
