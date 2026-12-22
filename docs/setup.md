@@ -1,204 +1,75 @@
 # Setting up the project's services
 
-Everything Clair depends on that isn't in this repository: the GitHub organization and its settings, the GitHub Apps, the secrets, and the services outside GitHub. Follow it top to bottom to rebuild them from nothing. Each step ends with a command that shows it's in place, and [Checking everything](#checking-everything) runs them all.
+What Clair depends on outside this repository, and what to get right when setting any of it up again. GitHub's, Apple's, Crowdin's and Cloudflare's own documentation covers the steps; this page holds what they don't.
 
-Secrets can't be read back from GitHub, Cloudflare or Crowdin. The author's 1Password holds the only copies: put each one there as you make it.
+Secrets can't be read back from GitHub, Cloudflare or Crowdin. The author's 1Password holds the only copies.
 
 ## What there is
 
-| What | Where | Used for | Details |
-|---|---|---|---|
-| Organization `clairbrowser` | GitHub | Owns both repositories and the Apps | [1](#1-the-organization) |
-| Repository `clairbrowser/clair` | GitHub, public | The source, the app's releases, the appcast | [2](#2-the-repository), [3](#3-mains-ruleset), [4](#4-environments) |
-| Repository `clairbrowser/engine` | GitHub, public | The prebuilt engines | [5](#5-the-engines-repository) |
-| Four GitHub Apps of our own | The organization | Acting where a workflow's own token can't | [6](#6-our-github-apps) |
-| CodeRabbit | GitHub App | The approval `main` requires | [7](#7-coderabbit) |
-| GetMac | GitHub App, runner group | The merge group's macOS jobs | [8](#8-getmac) |
-| The self-hosted Mac | The author's Mac | Engine builds and releases | [9](#9-the-self-hosted-mac) |
-| Apple Developer account | Apple | Signing and notarizing a release | [10](#10-release-secrets) |
-| Sparkle's EdDSA key | 1Password | Signing updates | [10](#10-release-secrets) |
-| Crowdin project "Clair Browser" | Crowdin | Translations | [11](#11-crowdin) |
-| Worker `clair-nightly-quality` | Cloudflare | Starting the nightly quality checks | [12](#12-the-nightly-worker) |
+| What | Used for | More |
+|---|---|---|
+| GitHub organization `clairbrowser` | Owns the repositories and the Apps | [GitHub](#github) |
+| Repository `clairbrowser/clair`, public | The source, the app's releases, the appcast | [GitHub](#github) |
+| Repository `clairbrowser/engine`, public | The prebuilt engines | [The engines repository](building.md#the-engines-repository) |
+| Four GitHub Apps of our own | Acting where a workflow's own token can't | [GitHub Apps](#github-apps) |
+| CodeRabbit, a GitHub App | The approval `main` requires | [Review](CONTRIBUTING.md#review), `.coderabbit.yaml` |
+| GetMac, a GitHub App and runner group | The merge group's macOS jobs | [Third-party hosted runners](runner.md#third-party-hosted-runners) |
+| The self-hosted Mac | Engine builds and releases | [The self-hosted runner](runner.md) |
+| Apple Developer account | Signing and notarizing a release | [Secrets](releasing.md#secrets) |
+| Sparkle's EdDSA key | Signing updates | [Keys](updates.md#keys) |
+| Crowdin project "Clair Browser" | Translations | [Crowdin](#crowdin) |
+| Cloudflare Worker `clair-nightly-quality` | Starting the nightly quality checks | [`infra/nightly-quality`](../infra/nightly-quality/README.md) |
 
-## 1. The organization
+## GitHub
 
-In `clairbrowser`'s settings:
+- **Deploy keys are enabled for the organization** (Member privileges → Deploy keys). While they're disabled, the release's deploy key authenticates but its pushes are refused.
+- **Only squash merging,** with "Pull request title and commit details" as the commit message, so a pull request's title becomes the commit on `main`.
+- **Fork pull requests need approval** to run workflows, on both repositories: "Require approval for all external contributors". Without it a fork's pull request can run on the paid Macs.
+- **GetMac's runner group is limited to `clair`,** with "Allow public repositories" on. Never register the self-hosted Mac for the organization or for `clairbrowser/engine`.
+- **Private vulnerability reporting is on:** `SECURITY.md` sends reports there.
+- **The labels `ai-review` and `quality-failure` exist.** CodeRabbit reviews only a pull request with the first, and a failed night's issue takes the second.
 
-- **Member privileges → Deploy keys** is enabled. While they're disabled, the release's deploy key authenticates but its pushes are refused ([Releasing](releasing.md#secrets)).
-- **Actions → Runner groups:** the default group, named "GetMac Runners", has repository access "Selected repositories" with only `clair`, and "Allow public repositories" on ([8](#8-getmac)).
+### `main`'s ruleset
 
-The second check needs a token with the `admin:org` scope (`gh auth refresh -h github.com -s admin:org`):
-
-```sh
-gh api orgs/clairbrowser --jq .deploy_keys_enabled_for_repositories
-gh api orgs/clairbrowser/actions/runner-groups --jq '.runner_groups[] | {id, name, visibility, allows_public_repositories}'
-gh api orgs/clairbrowser/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'
-```
-
-## 2. The repository
-
-`clairbrowser/clair` is public.
-
-- **Settings → General → Pull Requests:** only "Allow squash merging", with the default commit message "Pull request title and commit details", so a pull request's title becomes the commit on `main`. "Allow auto-merge" on, so `gh pr merge` can queue a pull request before its checks finish.
-- **Settings → Actions → General:** "Approval for running fork pull request workflows from contributors" is "Require approval for all external contributors". [Third-party hosted runners](runner.md#third-party-hosted-runners) says why it matters.
-- **Settings → Advanced Security:** private vulnerability reporting on, since `SECURITY.md` sends reports there.
-- **Labels** that the tooling looks for:
-
-  ```sh
-  gh label create ai-review --color 2049d4 --description "Ask CodeRabbit to review PR"        # .coderabbit.yaml
-  gh label create quality-failure --color D93F0B --description "A quality run on main failed"  # report-quality.sh
-  ```
+[`setup/main-ruleset.json`](setup/main-ruleset.json) is a copy of it. Import it under Settings → Rules → Rulesets, and export it again after changing it:
 
 ```sh
-gh api repos/clairbrowser/clair --jq '{allow_squash_merge, allow_merge_commit, allow_rebase_merge, allow_auto_merge, squash_merge_commit_title}'
-gh api repos/clairbrowser/clair/actions/permissions/fork-pr-contributor-approval
-gh api repos/clairbrowser/clair/private-vulnerability-reporting
-```
-
-## 3. `main`'s ruleset
-
-One ruleset, `main`, on the default branch. [`setup/main-ruleset.json`](setup/main-ruleset.json) is a copy of it: import it under Settings → Rules → Rulesets → New ruleset → Import a ruleset, or with `gh api repos/clairbrowser/clair/rulesets --input docs/setup/main-ruleset.json`.
-
-| Rule | Setting |
-|---|---|
-| Bypass list | Deploy keys and organization admins, always. The release's deploy key is why ([Releasing](releasing.md#secrets)) |
-| Restrict deletions, block force pushes | On |
-| Require status checks | `Merge gate`, from GitHub Actions, and no other: that job passes only when every other job did what it should ([Testing](testing.md#what-runs)). Branches needn't be up to date |
-| Require a pull request | One approval; stale approvals dismissed on a new push; conversations resolved; squash only |
-| Require merge queue | Squash; build concurrency 1; groups of 1 to 5, waiting 5 minutes; all entries must pass; a check that hasn't reported in 90 minutes fails |
-
-After changing the ruleset on GitHub, export it again, so the copy stays what would be restored:
-
-```sh
-gh api repos/clairbrowser/clair/rulesets --jq '.[] | select(.name == "main") | .id'
 gh api repos/clairbrowser/clair/rulesets/<id> --jq '{name, target, enforcement, conditions, bypass_actors, rules}' | python3 -m json.tool > docs/setup/main-ruleset.json
 ```
 
-## 4. Environments
+- **It requires one check, `Merge gate`,** which passes only when every other job did what it should ([What runs](testing.md#what-runs)).
+- **Deploy keys are on its bypass list,** so the release can push its commit to `main`.
+- **Changing the required check:** a required check that nothing reports blocks every pull request and stalls the queue. Merge the workflow that reports the new name first, change the ruleset right after, and only then remove the old job. To go back, change the ruleset first.
 
-Settings → Environments. Each holds the credentials of one job, and "Deployment branches" decides which branches' workflows can read them.
+### Environments
 
-| Environment | Deployment branches | Variables | Secrets | Used by |
-|---|---|---|---|---|
-| `release` | `main` only | none | The seven in [Release secrets](#10-release-secrets) | `release.yml`'s `package` and `publish` jobs |
-| `engine-update` | `main` only | `ENGINE_UPDATE_APP_CLIENT_ID` | `ENGINE_UPDATE_APP_PRIVATE_KEY` | `engine-update.yml`, `engine-update-status.yml` |
-| `engine-publish` | every branch | `ENGINE_PUBLISH_APP_CLIENT_ID` | `ENGINE_PUBLISH_APP_PRIVATE_KEY` | `engine.yml`'s `publish` job |
-| `crowdin` | `main` only | `CROWDIN_APP_CLIENT_ID` | `CROWDIN_APP_PRIVATE_KEY`, `CROWDIN_PERSONAL_TOKEN` | `crowdin.yml` |
+Each environment holds one workflow's credentials, under the names that workflow reads. All are limited to `main` but `engine-publish`, which is open to every branch so that a branch's engine build can publish.
 
-`engine-publish` is open to every branch so that an engine build started for a branch can publish ([The engine publish App](building.md#the-engine-publish-app)). The repository itself has no secrets or variables: everything is in an environment.
+## GitHub Apps
 
-```sh
-gh api repos/clairbrowser/clair/environments --jq '.environments[].name'
-gh secret list --env release      # and each of the others
-gh variable list --env crowdin
-```
+Each belongs to the organization, has its webhook off, and is installed on one repository only.
 
-## 5. The engines repository
+| App | Repository permissions | Installed on | Its credentials |
+|---|---|---|---|
+| `clair-engine-update` | Contents, Pull requests: write | `clair` | `engine-update` environment ([more](building.md#the-engine-update-app)) |
+| `clair-engine-publish` | Contents: write | `engine` | `engine-publish` environment ([more](building.md#the-engine-publish-app)) |
+| `clair-translations` | Contents, Pull requests: write | `clair` | `crowdin` environment |
+| `clair-nightly-quality` | Actions: write | `clair` | The Worker's secrets ([more](../infra/nightly-quality/README.md#set-up)) |
 
-`clairbrowser/engine` is public and holds a README, the licenses, `lint.yml` and `prune.yml`, and the engine prereleases. Like this repository, it requires approval for every external contributor's workflow runs. [The engines repository](building.md#the-engines-repository) describes how engines get there and how they're pruned. Never register the self-hosted Mac for it or for the organization.
+An App's key doesn't expire. To replace one, generate a new key on the App's page, update the secret and delete the old key there.
 
-## 6. Our GitHub Apps
+## Release secrets
 
-Four Apps belong to the organization. A workflow's own token can't open a pull request that starts checks, write to another repository, or start a workflow from outside GitHub, so each of these does one of those things and nothing else.
+[Secrets](releasing.md#secrets) lists them. A dry run (`gh workflow run release.yml -f release-type=auto -f dry-run=true`) uses every one but the deploy key, so it shows whether the others work.
 
-| App | Repository permissions | Installed on | Its credentials | Details |
-|---|---|---|---|---|
-| `clair-engine-update` | Contents and Pull requests: read and write | `clair` | `engine-update` environment | [The engine update App](building.md#the-engine-update-app) |
-| `clair-engine-publish` | Contents: read and write | `engine` | `engine-publish` environment | [The engine publish App](building.md#the-engine-publish-app) |
-| `clair-translations` | Contents and Pull requests: read and write | `clair` | `crowdin` environment | [Localization](native-window.md#localization) |
-| `clair-nightly-quality` | Actions: read and write | `clair` | The Worker's secrets | [The nightly Worker](../infra/nightly-quality/README.md#set-up) |
+- **Never generate a new Sparkle key.** Installed copies trust only the public half in `.sparkle/public-ed-key.txt`: restore the private key from 1Password.
+- **Apple lets you download the App Store Connect key's `.p8` once.**
+- **The deploy key** is the repository's only one with write access. It works only with deploy keys enabled for the organization and on the ruleset's bypass list.
 
-To make one:
+## Crowdin
 
-1. Organization Settings → Developer settings → GitHub Apps → New GitHub App. Name it, give any homepage URL, turn **Webhook → Active** off, set the permissions from the table and no others, and leave "Only on this account" selected.
-2. On the App's page, note its **Client ID** and generate a private key. A `.pem` file downloads.
-3. **Install App** → `clairbrowser` → "Only select repositories", with the one repository from the table.
-4. Store the client ID and the key where the table says, then delete the `.pem`:
+Translations are made in the Crowdin project [Clair Browser](https://crowdin.com/project/clairbrowser), whose id is `project_id` in `crowdin.yml` ([ADR 004](adrs/004-how-clairs-interface-gets-its-translations.md)).
 
-   ```sh
-   gh variable set ENGINE_UPDATE_APP_CLIENT_ID --env engine-update --body "<client ID>"
-   gh secret set ENGINE_UPDATE_APP_PRIVATE_KEY --env engine-update < ~/Downloads/<name>.private-key.pem
-   ```
-
-To replace a key, generate a new one on the App's page, update the secret and delete the old key there. An App's key doesn't expire.
-
-```sh
-gh api orgs/clairbrowser/installations --jq '.installations[] | "\(.app_slug) \(.repository_selection) \(.permissions)"'
-```
-
-## 7. CodeRabbit
-
-`main` requires one approval, and [CodeRabbit](https://coderabbit.ai) gives it. Install its GitHub App on `clairbrowser`, for `clair` only, and sign in to CodeRabbit with the organization. Everything else is `.coderabbit.yaml`: it reviews only a pull request labelled `ai-review`, once, and approves on `@coderabbitai approve`. [Contributing](CONTRIBUTING.md#review) describes how a pull request uses it.
-
-## 8. GetMac
-
-The merge group's two macOS jobs run on [GetMac](https://getmac.io)'s runners, with the label `getmac-golden-gate-rc` (`ci.yml`, and `.github/actionlint.yaml` for the lint). Install its GitHub App for `clair` only, then follow [Setting up a provider](runner.md#setting-up-a-provider): the runner group its runners join, the organization's default group "GetMac Runners" ([1](#1-the-organization)), must be limited to `clair`, or a fork's pull request could run on Macs that are paid for by the minute.
-
-## 9. The self-hosted Mac
-
-Engine builds and releases run on the author's Mac, as the runner labelled `clair-release`, registered on `clairbrowser/clair` only. [The self-hosted runner](runner.md) sets it up with one script and checks it:
-
-```sh
-scripts/self-hosted-runner.sh setup
-gh workflow run runner-check.yml
-```
-
-A new Mac has no engine workspace, so its first engine build compiles Chromium from scratch, in about 4 hours.
-
-## 10. Release secrets
-
-The `release` environment's secrets, which [Releasing](releasing.md#secrets) lists with what each is for. To set them again from 1Password:
-
-| Secret | How to make it |
-|---|---|
-| `DEVELOPER_ID_CERT_P12_BASE64` | Export the "Developer ID Application" certificate with its private key from Keychain Access as a `.p12`, then `base64 -i <file>.p12 \| gh secret set DEVELOPER_ID_CERT_P12_BASE64 --env release`. A lost certificate is replaced by a new one under the same team |
-| `DEVELOPER_ID_CERT_PASSWORD` | The password chosen at that export |
-| `AC_API_KEY_P8_BASE64` | An App Store Connect team API key (Users and Access → Integrations) with the Developer role, for notarizing. Apple lets you download the `.p8` once: `base64 -i AuthKey_<id>.p8 \| gh secret set AC_API_KEY_P8_BASE64 --env release` |
-| `AC_API_KEY_ID`, `AC_API_ISSUER_ID` | Shown beside the key on that page |
-| `SPARKLE_ED_PRIVATE_KEY` | Restore it from 1Password, never generate a new one: installed copies trust only the public half in `.sparkle/public-ed-key.txt` ([Keys](updates.md#keys)) |
-| `RELEASE_DEPLOY_KEY` | See below |
-
-The deploy key lets the release push its commit to `main` past the ruleset:
-
-```sh
-ssh-keygen -t ed25519 -N "" -C "Clair release" -f clair-release-key
-gh repo deploy-key add clair-release-key.pub --title "Clair release" --allow-write
-gh secret set RELEASE_DEPLOY_KEY --env release < clair-release-key
-```
-
-Store the private half in 1Password and delete both files. It should be the repository's only deploy key with write access, and it works only with the organization's deploy keys enabled ([1](#1-the-organization)) and deploy keys on the ruleset's bypass list ([3](#3-mains-ruleset)).
-
-A dry run uses every secret but the deploy key, so it shows whether the others work: `gh workflow run release.yml -f release-type=auto -f dry-run=true`.
-
-## 11. Crowdin
-
-Translations are made in the Crowdin project [Clair Browser](https://crowdin.com/project/clairbrowser), whose id is `project_id` in `crowdin.yml`. [ADR 004](adrs/004-how-clairs-interface-gets-its-translations.md) records why, and [Localization](native-window.md#localization) how the sync works.
-
-1. The project: source language English, with the target languages translators may work in. `crowdin.yml` describes its one file, and `export_languages` there lists the languages Clair ships. A new project has a new id: put it in `crowdin.yml`.
-2. The token: in Crowdin, Account Settings → API → New Token, limited to what the sync does: reading and writing the project's source files and translations. It is the owner's personal access token, so it stops working if that account leaves the project.
-
-   ```sh
-   gh secret set CROWDIN_PERSONAL_TOKEN --env crowdin
-   ```
-
-3. The `clair-translations` App, from [6](#6-our-github-apps), opens the translation pull request.
-
-Check it with `gh workflow run crowdin.yml`: the run uploads the catalog's English and opens or updates the pull request from `l10n_crowdin`.
-
-## 12. The nightly Worker
-
-GitHub's own schedule started the night's run hours late, so a Cloudflare Worker starts `quality.yml` each night, as the `clair-nightly-quality` App. Its code, its Cloudflare settings and its set-up are in [`infra/nightly-quality`](../infra/nightly-quality/README.md).
-
-## Checking everything
-
-```sh
-gh api orgs/clairbrowser --jq .deploy_keys_enabled_for_repositories
-gh api orgs/clairbrowser/installations --jq '.installations[].app_slug'
-gh api repos/clairbrowser/clair/rulesets --jq '.[] | "\(.name) \(.enforcement)"'
-gh api repos/clairbrowser/clair/environments --jq '.environments[].name'
-gh api repos/clairbrowser/clair/keys --jq '.[] | "\(.title) read_only=\(.read_only) enabled=\(.enabled)"'
-gh api repos/clairbrowser/clair/actions/runners --jq '.runners[] | "\(.name) \(.status)"'
-gh api repos/clairbrowser/clair/actions/permissions/fork-pr-contributor-approval --jq .approval_policy
-```
-
-They print: `true`; six Apps (`clair-engine-update`, `clair-engine-publish`, `clair-translations`, `clair-nightly-quality`, `coderabbitai`, `getmac-runners`); `main active`; four environments; one deploy key, writable and enabled; the self-hosted Mac, online; and `all_external_contributors`. Then start the workflows that use the credentials, none of which changes `main`: a release dry run, `gh workflow run runner-check.yml`, `gh workflow run crowdin.yml` and `gh workflow run engine-update.yml`.
+- **The token** (`CROWDIN_PERSONAL_TOKEN`) is the owner's personal access token with the scopes Projects, Source files & strings, Translations and Translation Status. The token `crowdin login` stores expires after 30 days: don't use it.
+- **"Import translations" stays off** in the project's String Catalog parser settings. The catalog the workflow uploads holds the shipped translations, and importing them would write over a translator's work.
+- **The first upload is by hand,** before the workflow's first run: `crowdin upload sources`, after `crowdin login`. The workflow then only updates the file.

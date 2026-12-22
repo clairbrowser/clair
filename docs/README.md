@@ -13,7 +13,7 @@ Where do I find...
 
 ## Running the project
 
-- **[Setting up the project's services](setup.md).** The GitHub organization, the repositories' settings, `main`'s ruleset, the environments, the GitHub Apps, the secrets, Crowdin and Cloudflare: how to rebuild all of it from nothing.
+- **[Setting up the project's services](setup.md).** What Clair depends on outside the repository (the GitHub organization, its Apps, the secrets, Crowdin, Cloudflare) and what to get right when setting it up again.
 - **[Releasing](releasing.md).** Starting a release, the manual checklist, what to do when publishing fails, the release's secrets, rolling back.
 - **[Updates](updates.md).** How Clair updates itself with Sparkle, the signing keys, and testing against a local appcast.
 - **[The self-hosted runner](runner.md).** Setting up and looking after the Mac that builds the engine, and the rules for third-party hosted runners.
