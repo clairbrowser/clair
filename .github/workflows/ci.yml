@@ -8,8 +8,8 @@
 #   Engine key                     Linux    always                 always
 #   Patch check                    macOS    patch, engine unbuilt  never
 #   Engine check                   Linux    always                 always
-#   ClairUI tests                  GetMac   never                  native
-#   Script tests                   GetMac   never                  mac_scripts or runtime_build
+#   ClairUI tests                  macOS    never                  native
+#   Script tests                   macOS    never                  mac_scripts or runtime_build
 #   Merge gate                     Linux    always                 always
 #
 # A lower-case name is an area of the repository: the job runs only when the
@@ -18,14 +18,8 @@
 # every area. Documentation, OpenSpec files, Changie fragments, the appcast,
 # crowdin.yml and version.txt are in no area, so they run only the jobs marked
 # always. Script tests has two parts: the script tests, for mac_scripts, and
-# the compiling of the runtime tests, for runtime_build.
-#
-# The merge group's two macOS jobs run on GetMac's runners
-# (getmac-golden-gate-rc), which give two Macs at once, so the gate has two
-# such jobs and no more. Only a merge group reaches them, and only someone with
-# write access can queue one, so no fork's code runs there (docs/runner.md).
-# The patch check stays on GitHub's xcode-27 runner: a pull request's pushes
-# would spend GetMac's minutes.
+# the compiling of the runtime tests, for runtime_build. The merge gate holds
+# two Macs at most.
 #
 # A pull request gets fast feedback from Linux, and uses a Mac only for the
 # patch check. The merge group is the last check before main: it runs each
@@ -197,7 +191,7 @@ jobs:
   scripts:
     # Two parts, each for its own area: the script tests (mac_scripts), then
     # the compiling of the runtime tests (runtime_build). They share a job so
-    # that the merge gate holds two Macs at most, which is what GetMac gives.
+    # that the merge gate holds two Macs at most.
     name: Script tests
     needs: changes
     if: >-
@@ -313,7 +307,7 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native == 'true' }}
     runs-on: getmac-golden-gate-rc
-    # The build and tests took 13 to 16 minutes on GitHub's xcode-27 runner.
+    # The build and tests take 13 to 16 minutes on a hosted Mac.
     timeout-minutes: 25
     steps:
       - name: Check out
@@ -324,10 +318,9 @@ jobs:
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
 
-      # GetMac's Macs start each job with the display asleep, and with it asleep
-      # AppKit finishes no animation, such as a popover's close (ADR 003). This
-      # wakes it and keeps it awake. The runner stops caffeinate when the job
-      # ends.
+      # Wakes the hosted Mac's display and keeps it awake: with it asleep,
+      # AppKit finishes no animation, such as a popover's close (ADR 003). The
+      # runner stops caffeinate when the job ends.
       - name: Keep the display awake
         run: caffeinate -d -u -t 1800 >/dev/null 2>&1 &
 
