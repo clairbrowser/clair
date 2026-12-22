@@ -9,14 +9,18 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 sha="0123456789abcdef0123456789abcdef01234567"
 url="https://github.com/clairbrowser/clair/actions/runs/1"
+passed="89abcdef0123456789abcdef0123456789abcdef"
 
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$*" >>"$FAKE_GH_LOG"
-if [[ "$1 $2" == "issue list" ]]; then
-  printf '%s' "${FAKE_OPEN_ISSUE-}"
-fi
+case "$1 $2" in
+  "issue list") printf '%s' "${FAKE_OPEN_ISSUE-}" ;;
+  "run list")
+    [[ "${FAKE_FAIL-}" != run ]] || exit 1
+    printf '%s' "${FAKE_LAST_PASS-}" ;;
+esac
 FAKE
 chmod +x "$work/bin/gh"
 
@@ -70,11 +74,30 @@ check "the issue names the first test" 'AppTests/testOne\(\)'
 check "the issue names the second test" 'UpdateMenuTests/testTwo\(\)'
 check "the issue links the run" "$url"
 
+check_not "with no passed run, the issue links no range" "compare/"
+
+# A failure links the commits since the last run that passed on main.
+FAKE_OPEN_ISSUE="" FAKE_LAST_PASS="$passed" run --result failure --commit "$sha" --run-url "$url" --failures "$work/failed"
+check "it asks for the last passed run on main" "run list --workflow quality.yml --branch main --status success --limit 1 "
+check "the issue links the commits since that run" "https://github.com/clairbrowser/clair/compare/$passed\.\.\.$sha"
+FAKE_OPEN_ISSUE="" FAKE_LAST_PASS="$sha" run --result failure --commit "$sha" --run-url "$url"
+check_not "a pass on the same commit gives no range" "compare/"
+FAKE_OPEN_ISSUE="" FAKE_LAST_PASS="not a commit" run --result failure --commit "$sha" --run-url "$url"
+check_not "an answer that isn't a commit gives no range" "compare/"
+FAKE_OPEN_ISSUE="" FAKE_LAST_PASS="$passed" FAKE_FAIL=run run --result failure --commit "$sha" --run-url "$url"
+check_exit "a failed lookup of the last pass still reports" 0 $?
+check "it opens the issue" "issue create"
+check_not "it links no range" "compare/"
+FAKE_OPEN_ISSUE="" FAKE_LAST_PASS="$passed" run --result failure --commit "$sha" --run-url "https://example.com/elsewhere"
+check_not "a URL that isn't a run's gives no range" "compare/"
+
 # A failure with an open issue comments on it, and opens nothing new.
 FAKE_OPEN_ISSUE=12 run --result failure --commit "$sha" --run-url "$url" --failures "$work/failed"
 check "another failure comments on the open issue" "issue comment 12 --body"
 check_not "another failure opens no second issue" "issue create"
 check "the comment names the test" 'AppTests/testOne\(\)'
+FAKE_OPEN_ISSUE=12 FAKE_LAST_PASS="$passed" run --result failure --commit "$sha" --run-url "$url"
+check "the comment links the commits since the last pass" "compare/$passed\.\.\.$sha"
 
 # A failure before the suite had results still says so.
 FAKE_OPEN_ISSUE="" run --result failure --commit "$sha" --run-url "$url"
@@ -84,6 +107,7 @@ check "a failure without results says so" "No test results"
 FAKE_OPEN_ISSUE=12 run --result success --commit "$sha" --run-url "$url"
 check "a pass closes the issue" "issue close 12 --comment"
 check "the closing comment links the run" "$url"
+check_not "a pass looks for no earlier pass" "run list"
 
 # A pass with no open issue does nothing.
 FAKE_OPEN_ISSUE="" run --result success --commit "$sha" --run-url "$url"

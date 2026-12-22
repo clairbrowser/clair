@@ -4,7 +4,7 @@ Which tests Clair keeps, where each belongs, and how they're looked after. `CLAU
 
 ## What the tests cost
 
-Every pull request waits for all of them: the unit tests in the merge gate, and the runtime suite in the merge queue. Counts and times are from 21 December 2026; measure again before relying on them.
+Every pull request waits for the unit tests, in the merge gate. The runtime suite runs every night on `main` and before a release, so its time is paid once a day, but a test that fails there fails for everyone who merged that day. Counts and times are from 21 December 2026; measure again before relying on them.
 
 | Layer | Where | Tests | Time on a hosted Mac | What one more costs |
 | --- | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Every pull request waits for all of them: the unit tests in the merge gate, and 
 | Script test | `*.test.sh` beside its script | one file a script | seconds | seconds |
 | Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 168 | 71 minutes, over three jobs | 26 s on average, 6 s before its first step |
 
-The unit tests grew from 444 to 1,478 in five weeks, and the runtime suite from 103 to 168. 12 of the last 18 merge queue failures were in the runtime suite, each costing about 50 minutes.
+The unit tests grew from 444 to 1,478 in five weeks, and the runtime suite from 103 to 168. While the suite ran in the merge queue, 12 of its last 18 failures there were in the runtime suite, each costing about 50 minutes; that is why it now runs nightly.
 
 A runtime test's cheapest part is the launch: the tests that do almost nothing else take 6 to 7 s (`NativeWindowStructureTests.testBrowserWindowLayoutWithoutTheToolbar`, `EngineTextTests.testTheEnginesTextComesFromTheCatalog`). A second profile and its Space add about 10 s (`ProfilesTests.startWithWorkProfile`), and a relaunch 8 to 12 s.
 
@@ -130,7 +130,7 @@ A scenario still has to fail clearly. Keep it under about 60 s (the allowance is
 
 ### A retried pass is a failure
 
-`tests/runtime/run.sh` retries a failed test once, so a test that fails half the time passes most runs and fails the queue now and then. A test that failed and then passed has a bug, in the test or in Clair. Find them in a job's log:
+`tests/runtime/run.sh` retries a failed test once, so a test that fails half the time passes most runs and fails a night now and then. A test that failed and then passed has a bug, in the test or in Clair. Find them in a job's log:
 
 ```sh
 gh run view --job <id> --log | grep -E "Test Case .* failed \("
@@ -153,7 +153,7 @@ Each time a change adds or changes a test:
 
 1. **Read the suite or the class it lands in**, all of it, before writing the test.
 2. **Merge or remove what the new test supersedes**, in the same pull request: a test whose path the new one walks, a variant that now takes the same branch, a runtime test whose decision moved into `ClairUI`. Delete a removed test with the helpers only it used.
-3. **Say what it cost.** For a runtime class, give in the pull request the class's time in the latest run on `main`, and the launches and relaunches the change adds and removes (6 s a launch, 8 to 12 s a relaunch). Don't start a quality run only to time it: that takes three hosted Macs for half an hour. The merge group's run has the real time; read the class there, and follow up if it grew by more than the pull request predicted. Each job's log has a line for each class and each test:
+3. **Say what it cost.** For a runtime class, give in the pull request the class's time in the latest run on `main`, and the launches and relaunches the change adds and removes (6 s a launch, 8 to 12 s a relaunch). Don't start a quality run only to time it: that takes three hosted Macs for half an hour. The next nightly run after the merge has the real time; read the class there, and follow up if it grew by more than the pull request predicted. Each job's log has a line for each class and each test:
 
    ```sh
    gh run view --job <id> --log | grep -E "Test Case .* (passed|failed) \(|Executed [0-9]+ tests"

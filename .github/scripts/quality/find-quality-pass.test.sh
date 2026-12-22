@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tests for find-quality-pass.sh, in a scratch repository with a fake gh that
-# serves quality runs (FAKE_RUNS) and merge queue CI runs (FAKE_QUEUE_RUNS), and
+# serves quality runs (FAKE_RUNS), answers nothing for any other workflow's, and
 # reads commits' trees from that repository.
 
 set -uo pipefail
@@ -43,8 +43,8 @@ moved="$(git -C "$repo" rev-parse HEAD)"
 branch_1="$(git -C "$repo" commit-tree "$(git -C "$repo" rev-parse "$code_1^{tree}")" -m branch)"
 
 url() { echo "https://github.com/clairbrowser/clair/actions/runs/$1"; }
-# A run as gh lists it: "<created> <sha> <url>", the run's number as its minute.
-listed() { printf '2026-12-02T10:%02d:00Z %s %s\n' "$2" "$1" "$(url "$2")"; }
+# A run as gh lists it: "<sha> <url>". gh lists the newest first.
+listed() { printf '%s %s\n' "$1" "$(url "$2")"; }
 
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<'FAKE'
@@ -53,10 +53,8 @@ printf '%s\n' "$*" >>"$FAKE_GH_LOG"
 [[ "$1" != "${FAKE_FAIL-}" ]] || exit 1
 case "$1" in
   run)
-    [[ "$*" != *"--workflow ci.yml"* || "${FAKE_FAIL-}" != queue ]] || exit 1
     case "$*" in
       *"--workflow quality.yml"*) printf '%s' "${FAKE_RUNS-}" ;;
-      *"--workflow ci.yml --event merge_group"*) printf '%s' "${FAKE_QUEUE_RUNS-}" ;;
     esac ;;
   api) git -C "$FAKE_REPO" rev-parse "${2##*/}^{tree}" ;;
 esac
@@ -110,7 +108,9 @@ run --commit "$code_1"
 check_exit "a run on the same tree is found" 0 $?
 check_out "it prints that run's URL" "$(url 1)"
 check_calls "it asks for passed quality runs" "run list --workflow quality.yml --status success --limit 30 " 1
-check_calls "it asks for passed merge queue runs" "run list --workflow ci.yml --event merge_group --status success --limit 30 " 1
+# Only quality.yml's runs say the suite passed: a merge group's run of ci.yml
+# runs the merge gate alone.
+check_calls "it lists no other workflow's runs" "^run list" 1
 
 # HEAD by default.
 run
@@ -150,32 +150,13 @@ check_exit "no runs exits 1" 1 $?
 
 # The limit is passed on.
 run --commit "$code_1" --limit 5
-check_calls "the limit is passed on for both kinds of run" "--limit 5( |$)" 2
+check_calls "the limit is passed on" "--limit 5( |$)" 1
 
 # gh failures aren't mistaken for "no run".
 FAKE_FAIL=run run --commit "$code_1"
 check_exit "a failed run list exits 2" 2 $?
-FAKE_RUNS="$(listed "$code_1" 1)" FAKE_FAIL=queue run --commit "$code_1"
-check_exit "a failed merge queue run list exits 2" 2 $?
 FAKE_RUNS="$(listed "$code_1" 1)" FAKE_FAIL=api run --commit "$code_1"
 check_exit "a failed commit lookup exits 2" 2 $?
-
-# A merge group whose CI run passed covers the commit the queue merged: it has
-# the merge group's tree, whether or not it is the same commit.
-merged="$(git -C "$repo" commit-tree "$(git -C "$repo" rev-parse "$code_2^{tree}")" -p "$code_1" -m "merge group")"
-FAKE_RUNS="" FAKE_QUEUE_RUNS="$(listed "$merged" 6)" run --commit "$code_2"
-check_exit "a passed merge group covers the merged commit" 0 $?
-check_out "it prints the merge group's run" "$(url 6)"
-FAKE_RUNS="" FAKE_QUEUE_RUNS="$(listed "$merged" 6)" run --commit "$docs_2"
-check_exit "a passed merge group covers a docs-only commit after it" 0 $?
-FAKE_RUNS="" FAKE_QUEUE_RUNS="$(listed "$code_1" 6)" run --commit "$code_2"
-check_exit "a merge group on another tree doesn't cover the commit" 1 $?
-
-# Both kinds of run are read newest first, together.
-FAKE_RUNS="$(listed "$code_2" 2; listed "$code_2" 1)" FAKE_QUEUE_RUNS="$(listed "$merged" 7; listed "$merged" 3)" run --commit "$code_2"
-check_out "a newer merge group wins over an older quality run" "$(url 7)"
-FAKE_RUNS="$(listed "$code_2" 8)" FAKE_QUEUE_RUNS="$(listed "$merged" 7)" run --commit "$code_2"
-check_out "a newer quality run wins over an older merge group" "$(url 8)"
 
 # Bad input is refused.
 run --commit "nosuchcommit"

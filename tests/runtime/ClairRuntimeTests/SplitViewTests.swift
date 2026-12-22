@@ -56,7 +56,7 @@ extension Browser {
   /// Drags from `start` to `end` as a person does, with XCUITest's held
   /// click and drag, at a hand's speed, holding a moment before letting go.
   /// macOS takes it as the mouse's own events, and the runner needs no
-  /// permission to post events for it, so it runs in the merge queue too;
+  /// permission to post events for it, so it runs on a hosted runner too;
   /// XCUITest's `press(forDuration:thenDragTo:)` reaches Clair with no events
   /// at all.
   func heldDrag(from start: XCUICoordinate, to end: XCUICoordinate) {

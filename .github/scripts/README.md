@@ -17,9 +17,9 @@ Each script's test, `<name>.test.sh`, sits beside it and runs in the merge gate.
 
 | Script                    | Purpose                                                                                        | Run by                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `find-quality-pass.sh`    | Finds a passed quality run that covers a commit, so the suite doesn't run again on the same files. | [`.github/workflows/ci.yml`](../workflows/ci.yml), [`.github/workflows/quality.yml`](../workflows/quality.yml), [`.github/workflows/release.yml`](../workflows/release.yml) |
+| `find-quality-pass.sh`    | Finds a passed quality run that covers a commit, so the nightly run and a release don't run the suite again on the same files. | [`.github/workflows/quality.yml`](../workflows/quality.yml), [`.github/workflows/release.yml`](../workflows/release.yml) |
 | `runtime-test-group.sh`   | Prints the test classes of one group of the runtime suite; each group runs in its own job.     | [`.github/workflows/quality.yml`](../workflows/quality.yml)                        |
-| `report-quality.sh`       | Opens, comments on or closes the `quality-failure` issue after a quality run on `main`.        | [`.github/workflows/quality.yml`](../workflows/quality.yml)                        |
+| `report-quality.sh`       | Opens, comments on or closes the `quality-failure` issue after a nightly quality run, with the commits since the last pass. | [`.github/workflows/quality.yml`](../workflows/quality.yml), [`.github/workflows/retry-quality.yml`](../workflows/retry-quality.yml) |
 
 ## `runner/`
 

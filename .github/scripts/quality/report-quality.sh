@@ -1,14 +1,19 @@
 #!/bin/bash
 # Keeps the quality-failure issue up to date with the result of a quality run on
-# main (change 1 design D12). A failure opens the issue, or comments on the open
-# one; a pass closes it.
+# main: the nightly run, or one started by hand that asks for it (quality.yml).
+# A failure opens the issue, or comments on the open one; a pass closes it.
 #
 #   report-quality.sh --result <success|failure> --commit <sha> --run-url <url>
 #                     [--failures <file>]
 #
 # <file> names one failing test per line. Without any, the run failed before
 # the runtime suite had results. Other results, such as a cancelled run, change
-# nothing. Uses gh, with GH_TOKEN and GH_REPO from the environment.
+# nothing.
+#
+# A failure covers every commit merged since the last run that passed on main,
+# so the issue links that range when <url> is a run's
+# (https://<host>/<owner>/<repo>/actions/runs/<id>) and gh can list that run. It
+# is left out otherwise. Uses gh, with GH_TOKEN and GH_REPO from the environment.
 
 set -euo pipefail
 
@@ -37,6 +42,12 @@ open_issue() {
   gh issue list --state open --label "$label" --limit 1 --json number --jq '.[0].number // empty'
 }
 
+# The commit of the last quality run that passed on main, or nothing.
+last_pass() {
+  gh run list --workflow quality.yml --branch main --status success --limit 1 \
+    --json headSha --jq '.[0].headSha // empty'
+}
+
 case "$result" in
   success)
     issue="$(open_issue)"
@@ -55,12 +66,17 @@ case "$result" in
       done <"$failures_file"
     fi
     [[ -n "$tests" ]] || tests="No test results: the run failed before the runtime suite finished. See the run's log."$'\n'
+    range=""
+    passed="$(last_pass)" || passed=""
+    if [[ "$passed" =~ ^[0-9a-f]{40}$ && "$passed" != "$commit"* && "$run_url" == */actions/runs/* ]]; then
+      range=$'\n'"Commits since the last run that passed on main (${passed:0:7}): ${run_url%/actions/runs/*}/compare/$passed...$commit"
+    fi
     body="Quality checks failed on $commit.
 
 Failing tests:
 
 $tests
-Run: $run_url"
+Run: $run_url$range"
     issue="$(open_issue)"
     if [[ -n "$issue" ]]; then
       gh issue comment "$issue" --body "$body"

@@ -11,25 +11,22 @@ failures=0
 # What the lookup said of each macOS job, for the calls that follow.
 scripts_passed=false native_passed=false
 
-# gate <event> <docs-only> [<job>=<result>...]: every job passes unless given,
-# with the engine check and the quality checks as the event expects.
+# gate <event> <docs-only> [<job>=<result>...]: every job passes unless given.
 gate() {
-  local event="$1" docs="$2" engine=success quality=skipped
+  local event="$1" docs="$2"
   shift 2
-  [[ "$event" != merge_group ]] || quality=success
   "$script" --event "$event" --docs-only "$docs" \
     --scripts-passed "$scripts_passed" --native-passed "$native_passed" changes=success lint=success \
-    scripts=success linux-scripts=success native=success engine-check="$engine" \
-    quality="$quality" "$@" >"$work/out" 2>&1
+    scripts=success linux-scripts=success native=success engine-check=success \
+    "$@" >"$work/out" 2>&1
 }
 
 # A job given twice is refused, so the overrides go through this instead.
 override() {
-  local event="$1" docs="$2" job args=() engine=success quality=skipped
+  local event="$1" docs="$2" job args=()
   shift 2
-  [[ "$event" != merge_group ]] || quality=success
   local -a defaults=(changes=success lint=success scripts=success linux-scripts=success
-    native=success "engine-check=$engine" "quality=$quality")
+    native=success engine-check=success)
   for job in "${defaults[@]}"; do
     [[ " $* " == *" ${job%%=*}="* ]] || args+=("$job")
   done
@@ -55,7 +52,7 @@ check "a pull request whose jobs passed passes" 0 $?
 grep -q "The merge gate passed" "$work/out"
 check "it says so" 0 $?
 gate merge_group false
-check "a merge group whose jobs and quality checks passed passes" 0 $?
+check "a merge group whose jobs passed passes" 0 $?
 
 # Documentation-only changes skip the macOS jobs.
 override pull_request true scripts=skipped native=skipped
@@ -97,8 +94,6 @@ override merge_group false scripts=cancelled native=skipped
 check "a merge group whose script tests were cancelled fails" 1 $?
 override merge_group false changes=failure scripts=skipped native=skipped
 check "skipped macOS jobs fail when the changes job failed, whatever the lookup said" 1 $?
-override merge_group false scripts=skipped native=skipped quality=skipped
-check "skipped quality checks still fail a merge group whose macOS jobs were skipped" 1 $?
 override pull_request false scripts=skipped native=skipped
 check "a pull request may not skip the macOS jobs for a passed run" 1 $?
 scripts_passed=true native_passed=false
@@ -146,27 +141,13 @@ check "a skipped engine check fails a pull request" 1 $?
 override merge_group false engine-check=skipped
 check "a skipped engine check fails a merge group" 1 $?
 
-# The quality checks.
-override merge_group false quality=skipped
-check "skipped quality checks fail a merge group" 1 $?
-override merge_group false quality=failure
-check "failed quality checks fail a merge group" 1 $?
-override merge_group false quality=cancelled
-check "cancelled quality checks fail a merge group" 1 $?
-override merge_group true scripts=skipped native=skipped quality=skipped
-check "skipped quality checks fail a docs-only merge group" 1 $?
-override pull_request false quality=success
-check "quality checks that ran on a pull request fail, as they never should" 1 $?
-override pull_request false quality=failure
-check "failed quality checks fail a pull request" 1 $?
-
 # Bad input is refused.
 "$script" --event pull_request --docs-only false --scripts-passed false --native-passed false \
   changes=success >"$work/out" 2>&1
 check "a missing job is refused" 2 $?
 "$script" --event pull_request --docs-only false --scripts-passed false --native-passed false \
   changes=success lint=success scripts=success \
-  native=success engine-check=success quality=skipped >"$work/out" 2>&1
+  native=success engine-check=success >"$work/out" 2>&1
 check "a missing Linux script tests result is refused" 2 $?
 grep -q "no result given for 'linux-scripts'" "$work/out"
 check "it names the missing job" 0 $?
@@ -184,19 +165,19 @@ gate pull_request yes
 check "an unknown docs-only value is refused" 2 $?
 "$script" --docs-only false --scripts-passed false --native-passed false \
   changes=success lint=success scripts=success linux-scripts=success \
-  native=success engine-check=success quality=skipped >"$work/out" 2>&1
+  native=success engine-check=success >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
 "$script" --event pull_request --scripts-passed false --native-passed false \
   changes=success lint=success scripts=success \
-  linux-scripts=success native=success engine-check=success quality=skipped >"$work/out" 2>&1
+  linux-scripts=success native=success engine-check=success >"$work/out" 2>&1
 check "a missing docs-only value is refused" 2 $?
 "$script" --event merge_group --docs-only false --scripts-passed true \
   changes=success lint=success scripts=skipped \
-  linux-scripts=success native=success engine-check=success quality=success >"$work/out" 2>&1
+  linux-scripts=success native=success engine-check=success >"$work/out" 2>&1
 check "a missing native-passed value is refused" 2 $?
 "$script" --event merge_group --docs-only false --native-passed true \
   changes=success lint=success scripts=success \
-  linux-scripts=success native=skipped engine-check=success quality=success >"$work/out" 2>&1
+  linux-scripts=success native=skipped engine-check=success >"$work/out" 2>&1
 check "a missing scripts-passed value is refused" 2 $?
 scripts_passed=yes
 gate merge_group false

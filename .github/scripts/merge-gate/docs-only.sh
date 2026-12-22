@@ -4,7 +4,7 @@
 # The one definition for the merge gate, which runs no macOS job for such a
 # change, and for .github/scripts/quality/find-quality-pass.sh, which lets a pass on the parent
 # cover such a commit (build-pipeline spec, "Documentation-only changes use no
-# Mac in the merge gate" and "Quality checks reuse a passed run").
+# Mac in the merge gate" and "Nightly run reuses a passed quality run").
 #
 #   git diff --name-only --no-renames <base> <head> | docs-only.sh
 #

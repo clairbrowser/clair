@@ -1,20 +1,19 @@
 #!/bin/bash
 # Finds a passed quality run that covers a commit, so the suite doesn't run
-# again on files that have already passed (build-pipeline spec, "Quality checks
-# reuse a passed run"). A passed quality run is either a successful run of
-# quality.yml, or a successful run of ci.yml for a merge group in main's merge
-# queue: that run calls quality.yml, and its Merge gate passes only when the
-# quality checks did. A run covers the commit when:
+# again on files that have already passed (build-pipeline spec, "Nightly run
+# reuses a passed quality run"). A passed quality run is a successful run of
+# quality.yml and nothing else: no other workflow's run says the suite passed.
+# A run covers the commit when:
 #
 # - its commit has the same file tree, as after squash-merging an up-to-date
-#   branch whose quality run passed, or merging a merge group whose checks
-#   passed; or
+#   branch whose quality run passed, or on main when nothing has merged since
+#   the nightly run; or
 # - the commit changes only documentation (.github/scripts/merge-gate/docs-only.sh) and a run
 #   covers its first parent.
 #
 #   find-quality-pass.sh [--commit <rev>] [--limit <n>]
 #
-# Looks through the <n> most recent successful runs of each kind (default 30)
+# Looks through the <n> most recent successful runs (default 30)
 # and prints the URL of the newest that covers <rev> (default HEAD). Exits 0
 # when it finds one, 1 when none does, and 2 on bad input or when gh fails. Run
 # it in a checkout with the history it should walk back through. Uses gh, with
@@ -44,17 +43,13 @@ done
 commit="$(git rev-parse --verify --quiet "$rev^{commit}")" || die "no commit '$rev' in this checkout"
 [[ "$limit" =~ ^[1-9][0-9]{0,2}$ ]] || die "--limit must be a number from 1 to 999"
 
-# "created sha url" for each run, newest first.
-fields='.[] | "\(.createdAt) \(.headSha) \(.url)"'
-quality="$(gh run list --workflow quality.yml --status success --limit "$limit" \
-  --json createdAt,headSha,url --jq "$fields")" || die "gh couldn't list the quality runs"
-queue="$(gh run list --workflow ci.yml --event merge_group --status success --limit "$limit" \
-  --json createdAt,headSha,url --jq "$fields")" || die "gh couldn't list the merge queue's runs"
-runs="$(printf '%s\n%s\n' "$quality" "$queue" | LC_ALL=C sort -r)"
+# "sha url" for each run, newest first, as gh lists them.
+runs="$(gh run list --workflow quality.yml --status success --limit "$limit" \
+  --json headSha,url --jq '.[] | "\(.headSha) \(.url)"')" || die "gh couldn't list the quality runs"
 
 # "tree url" for each run, newest first, reading each commit's tree once.
 passed="" trees=" "
-while read -r _ sha url; do
+while read -r sha url; do
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
   if [[ "$trees" == *" $sha="* ]]; then
     tree="${trees#* "$sha"=}"

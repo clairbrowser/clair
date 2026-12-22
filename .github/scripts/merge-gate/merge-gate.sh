@@ -1,7 +1,7 @@
 #!/bin/bash
 # The merge gate's verdict: the Merge gate job in ci.yml runs it after every
 # other job of the gate, whatever their results, and passes only if this does
-# (build-pipeline spec, "Merge gate verdict"). GitHub counts a skipped required
+# (build-pipeline spec, "Verdict of the merge gate"). GitHub counts a skipped required
 # check as passed, and a job is skipped when a job it needs fails, so the gate
 # accepts a skipped job only where skipping is intended:
 #
@@ -12,8 +12,6 @@
 #   only, because a run already passed that job on the same file tree
 #   (find-gate-pass.sh). The changes job, having passed, said which.
 # - engine-check: must pass.
-# - quality: must pass on merge_group; skipped otherwise, as it runs only in
-#   the merge queue.
 #
 #   merge-gate.sh --event <event> --docs-only <true|false|> \
 #     --scripts-passed <true|false|> --native-passed <true|false|> <job>=<result>...
@@ -27,7 +25,7 @@
 
 set -euo pipefail
 
-jobs="changes lint scripts linux-scripts native engine-check quality"
+jobs="changes lint scripts linux-scripts native engine-check"
 
 die() {
   echo "merge-gate: $1" >&2
@@ -100,10 +98,6 @@ expect_macos() {
 expect_macos scripts "$scripts_passed"
 expect_macos native "$native_passed"
 expect engine-check success
-case "$event" in
-  merge_group) expect quality success ;;
-  *) expect quality skipped ;;
-esac
 
 if (( failed )); then
   echo "The merge gate failed: see the jobs above."
