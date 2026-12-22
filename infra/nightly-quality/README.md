@@ -14,7 +14,7 @@ It runs on Cloudflare's free plan, which allows five Cron Triggers an account.
 
 ## Why
 
-GitHub's own schedule (`on: schedule` in a workflow) started this repository's runs 5.5 to 11 hours late. That put the night's run in the working day, when a hosted Mac is hardest to get. A Cron Trigger starts on time, so the clock is here instead. [Testing](../../docs/testing.md#why-it-is-arranged-this-way) says why the run is at night at all.
+GitHub's own schedule (`on: schedule` in a workflow) started this repository's runs 5.5 to 11 hours late. That put the night's run in the working day, when a hosted Mac is hardest to get. Cloudflare's Cron Trigger starts on time, so the clock is here instead. [Testing](../../docs/testing.md#why-it-is-arranged-this-way) says why the run is at night at all.
 
 ## Set up
 
