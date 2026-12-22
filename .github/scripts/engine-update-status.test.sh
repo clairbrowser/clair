@@ -157,7 +157,7 @@ check "failed elsewhere: stays a draft" draft_untouched
 # --- Patch check timed out ----------------------------------------------------------
 
 reset false
-jobs success cancelled failure 7205
+jobs success cancelled failure 1805
 run cancelled
 check "timed out (reported as cancelled): returns to draft" made_draft
 check "timed out: the comment says so" posted_has "(timed_out)"

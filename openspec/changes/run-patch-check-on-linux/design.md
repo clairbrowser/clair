@@ -62,13 +62,13 @@ The copies are kept, so the tree a patch-only `prepare` leaves differs from the 
 
 `Patch check` keeps its name, its `needs` and its condition, and runs on `ubuntu-latest`: check out with submodules, Python 3.13, two Python packages, then `./build.sh -c fetch prepare`.
 
-`.github/scripts/runner/prepare-runner.sh` is deleted, and `CLAUDE.md`'s warning about running it on the self-hosted Mac with it. It freed disk on the hosted Mac, selected Xcode and installed Homebrew tools. The Linux runner needs none of that: the first run found 86 GB free, and the source tree takes about 13 GB with its git objects, so nothing is removed. What is left is one step that installs `PySocks` and `httplib2` for gclient's gsutil, and the job prints the free disk before and after, for the day an image leaves less.
+`.github/scripts/runner/prepare-runner.sh` is deleted, and `CLAUDE.md`'s warning about running it on the self-hosted Mac with it. It freed disk on the hosted Mac, selected Xcode and installed Homebrew tools. The Linux runner needs none of that: the first run found 86 GB free, and the source tree takes 12 GB with its git objects, so nothing is removed. What is left is one step that installs `PySocks` and `httplib2` for gclient's gsutil, and the job prints the free disk before and after, for the day an image leaves less.
 
 `merge-gate.sh`'s rules don't change: the patch check was never in its table, because the engine check needs it and fails unless it passed or was skipped.
 
 ### D5. The timeout
 
-`timeout-minutes` drops from 60 to about twice what the job takes on Linux, measured in D8's runs, in `ci.yml` and in `engine-update-status.sh`'s default, with its test. On the Mac, 60 minutes allowed for a slow runner; a Linux runner starts at once and its time varies less.
+`timeout-minutes` drops from 60 to 30, in `ci.yml` and in `engine-update-status.sh`'s default, with its test: the job takes about 11 minutes on Linux (7 for the clone, 1.5 for pruning, 1 for Clair's layer), and 8 when a patch fails. On the Mac, 60 minutes allowed for a slow runner; a Linux runner starts at once and its time varies less.
 
 ### D6. The steps' tests run on Linux too
 

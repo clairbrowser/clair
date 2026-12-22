@@ -435,8 +435,9 @@ jobs:
       ${{ github.event_name == 'pull_request' && needs.changes.outputs.patch == 'true' &&
           needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
     runs-on: ubuntu-latest
-    # Keep .github/scripts/engine-update-status.sh's default the same.
-    timeout-minutes: 60
+    # It takes about 11 minutes. Keep .github/scripts/engine-update-status.sh's
+    # default the same.
+    timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -454,29 +455,13 @@ jobs:
       - name: Install the fetch's Python packages
         run: python3 -m pip install --disable-pip-version-check PySocks httplib2
 
-      # The source tree takes about 13 GB with its git objects. The disk
+      # The source tree takes about 12 GB with its git objects. The disk
       # figures are for the day a runner image leaves less than that free.
       - name: Fetch and patch (patch-only mode)
         run: |
           df -h /
           ./build.sh -c fetch prepare
           df -h /
-
-      # Temporary, for run-patch-check-on-linux (design D8): every file of the
-      # patched tree with its hash, to compare with the engine build's tree.
-      - name: List the patched tree
-        run: |
-          cd build/src
-          find . \( -name .git -o -path ./uc_staging -o -path ./out \) -prune -o -type f -print0 |
-            sort -z | xargs -0 sha256sum >"$RUNNER_TEMP/patched-tree.sha256"
-          wc -l "$RUNNER_TEMP/patched-tree.sha256"
-
-      - name: Upload the list
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: patched-tree
-          path: ${{ runner.temp }}/patched-tree.sha256
-          retention-days: 7
 
   engine-check:
     # A pull request or merge group that changes the engine key passes only
