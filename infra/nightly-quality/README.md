@@ -29,17 +29,26 @@ Once for the Worker, the GitHub App it acts as. An App belongs to the organizati
 1. On GitHub, open the `clairbrowser` organization's Settings > Developer settings > GitHub Apps > New GitHub App. Name it, give any homepage URL, and turn **Webhook > Active** off. Under Repository permissions set **Actions: Read and write** and nothing else. Leave "Only on this account" selected, and create it.
 2. On the App's page, note its **Client ID**, then under Private keys click **Generate a private key**. A `.pem` file downloads.
 3. Open **Install App**, install it on `clairbrowser`, and choose "Only select repositories" with `clair` alone.
-4. Deploy the Worker (below), then store the two secrets. The key is converted on the way in, because GitHub hands it out as PKCS#1 and the Worker reads PKCS#8:
+4. Deploy the Worker for the first time with its two secrets: `cf deploy` refuses a new Worker whose secrets aren't set. The key is converted on the way in, because GitHub hands it out as PKCS#1 and the Worker reads PKCS#8, and the file that holds both is deleted straight after:
 
    ```sh
-   cf workers secrets update NIGHTLY_QUALITY_APP_CLIENT_ID --worker clair-nightly-quality --type secret_text --text "<client ID>"
-   cf workers secrets update NIGHTLY_QUALITY_APP_PRIVATE_KEY --worker clair-nightly-quality --type secret_text \
-     --text "$(openssl pkcs8 -topk8 -nocrypt -in ~/Downloads/<name>.private-key.pem)"
+   cd infra/nightly-quality
+   secrets="$(mktemp)"
+   jq -n --arg id "<client ID>" \
+     --arg key "$(openssl pkcs8 -topk8 -nocrypt -in ~/Downloads/<name>.private-key.pem)" \
+     '{NIGHTLY_QUALITY_APP_CLIENT_ID: $id, NIGHTLY_QUALITY_APP_PRIVATE_KEY: $key}' > "$secrets"
+   cf deploy --secrets-file "$secrets"
+   rm "$secrets"
    ```
 
-5. Delete the downloaded `.pem` file. If the key is ever lost or leaked, generate a new one on the App's page, store it the same way, and delete the old one there.
+5. Delete the downloaded `.pem` file.
 
-Until both secrets are set, a night's invocation fails and starts nothing.
+Later deploys keep the secrets. To replace one, such as a new key after the old one was lost or leaked (generate it on the App's page and delete the old one there):
+
+```sh
+cf workers secrets update NIGHTLY_QUALITY_APP_PRIVATE_KEY --worker clair-nightly-quality --type secret_text \
+  --text "$(openssl pkcs8 -topk8 -nocrypt -in ~/Downloads/<name>.private-key.pem)"
+```
 
 ## Deploy
 
