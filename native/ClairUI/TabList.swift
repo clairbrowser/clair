@@ -71,8 +71,8 @@ struct TabList {
 
     /// The row as a press sees it (migrate-sidebar-to-appkit D8), with
     /// whether its tab records, which moves its icon in, and whether it shows
-    /// its speaker.
-    func pressKind(isRecording: Bool, showsSpeaker: Bool) -> TabListPress.RowKind {
+    /// its speaker, and for a split, whether each chip shows a ×.
+    func pressKind(isRecording: Bool, showsSpeaker: Bool, closesChips: Bool) -> TabListPress.RowKind {
       switch self {
       case .pinned(.pin(let pin, _)):
         .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin), showsSpeaker: showsSpeaker, isRecording: isRecording)
@@ -81,7 +81,7 @@ struct TabList {
       case .pinned(.folder(let folder, _)): .folder(showsClose: PinsLogic.listsTabs(folder))
       case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? Metrics.Divider.height : 0)
       case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
-        tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit
+        tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit(closesChips: closesChips)
       case .tab: .todayTab(showsSpeaker: showsSpeaker, isRecording: isRecording)
       }
     }
@@ -142,12 +142,16 @@ struct TabList {
     return TabListTable(
       space: spaceID, pinsCollapsed: collapsed,
       rows: listItems.map { item in
-        TabListTable.Row(
+        let rowContent = content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets)
+        var closesChips = false
+        if case .split(let split) = rowContent { closesChips = split.onChipClose != nil }
+        return TabListTable.Row(
           listRow: item.listRow, height: item.height, indent: item.indent, dropRow: dropRow(item),
-          pressKind: item.pressKind(isRecording: isRecording(item), showsSpeaker: showsSpeaker(item)),
+          pressKind: item.pressKind(
+            isRecording: isRecording(item), showsSpeaker: showsSpeaker(item), closesChips: closesChips),
           isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
-          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets),
+          content: rowContent,
           isSelected: isSelected(item), isSelectedWithOthers: selected.count > 1 && isSelected(item))
       },
       isLive: isLive,

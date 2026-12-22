@@ -22,8 +22,9 @@ enum TabListPress {
     /// records. Its speaker shows as a Today tab's, after the "/" while
     /// navigated away.
     case pinnedTab(navigated: Bool, showsSpeaker: Bool = false, isRecording: Bool = false)
-    /// A Today split's row, with a × on each chip.
-    case todaySplit
+    /// A Today split's row: with a × on each chip while it's selected
+    /// (`closesChips`), and otherwise one × at its trailing end.
+    case todaySplit(closesChips: Bool)
     /// A pinned split's row, with − or × at its trailing end.
     case pinnedSplit
     /// A named split's row, Today's or pinned, one row with its button at
@@ -146,13 +147,13 @@ enum TabListPress {
       }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .todaySplit, .pinnedSplit:
-      // The chips share the pill; each Today chip has its × at its trailing
-      // end, a pinned split's button is the row's.
+      // The chips share the pill; each chip of a selected Today split has its
+      // × at its trailing end, and any other split's button is the row's.
       let contentMinX = pillMinX + Metrics.Split.inset
       let contentMaxX = pillMaxX - Metrics.Split.inset
       let chipWidth = (contentMaxX - contentMinX - Metrics.Split.chipGap) / 2
       let chip = point.x < contentMinX + chipWidth + Metrics.Split.chipGap / 2 ? 0 : 1
-      if kind == .pinnedSplit {
+      if kind != .todaySplit(closesChips: true) {
         if point.x >= contentMaxX - Metrics.Row.closeSize { return Effect() }
       } else {
         let chipMaxX = contentMinX + chipWidth * CGFloat(chip + 1) + Metrics.Split.chipGap * CGFloat(chip)

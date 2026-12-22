@@ -358,12 +358,20 @@ struct TabListPressTests {
   }
 
   @Test func aSplitsChipIsTheHalfUnderThePress() {
-    #expect(effect(.todaySplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true, picks: .endsOnPress))
-    #expect(effect(.todaySplit, x: 140) == TabListPress.Effect(shrinks: true, selects: .chip(1), drags: true, picks: .endsOnPress))
-    #expect(effect(.pinnedSplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true, picks: .endsOnPress))
-    // Each Today chip's × at its trailing end.
-    #expect(effect(.todaySplit, x: 228 - 8 - 4 - 10) == TabListPress.Effect())
-    #expect(effect(.todaySplit, x: 114 - 1.5 - 10) == TabListPress.Effect())
+    let chip = { (index: Int) in
+      TabListPress.Effect(shrinks: true, selects: .chip(index), drags: true, picks: .endsOnPress)
+    }
+    #expect(effect(.todaySplit(closesChips: true), x: 40) == chip(0))
+    #expect(effect(.todaySplit(closesChips: true), x: 140) == chip(1))
+    #expect(effect(.pinnedSplit, x: 40) == chip(0))
+    // Each chip's × at its trailing end, while the split is selected.
+    #expect(effect(.todaySplit(closesChips: true), x: 228 - 8 - 4 - 10) == TabListPress.Effect())
+    #expect(effect(.todaySplit(closesChips: true), x: 114 - 1.5 - 10) == TabListPress.Effect())
+    // Regression: a split that wasn't selected kept the leading chip's ×
+    // from the press, so a press near the row's middle did nothing. It has
+    // the row's × alone, at its trailing end.
+    #expect(effect(.todaySplit(closesChips: false), x: 114 - 1.5 - 10) == chip(0))
+    #expect(effect(.todaySplit(closesChips: false), x: 228 - 8 - 4 - 10) == TabListPress.Effect())
   }
 
   /// split-view spec, "The named split's row": one row, its button at its
@@ -443,7 +451,7 @@ struct TabListPressTests {
   /// row and what it does unheld.
   private static let selectable: [(TabListPress.RowKind, TabListPress.Selection, shrinks: Bool)] = [
     (.todayTab(showsSpeaker: false), .row, true), (.pinnedTab(navigated: false), .row, true),
-    (.todaySplit, .chip(0), true), (.pinnedSplit, .chip(0), true), (.namedSplit, .row, true),
+    (.todaySplit(closesChips: false), .chip(0), true), (.pinnedSplit, .chip(0), true), (.namedSplit, .row, true),
     (.folder(showsClose: false), .none, false),
   ]
 
@@ -611,7 +619,7 @@ struct TabListRenameRowsTests {
     #expect(!splitRow.isRenamed(by: nil, panes: [1, 2]))
     // Each protected row takes no press.
     #expect(
-      TabListPress.effect(of: .todaySplit, at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
+      TabListPress.effect(of: .todaySplit(closesChips: true), at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
         == TabListPress.Effect())
   }
 }
