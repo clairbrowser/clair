@@ -81,3 +81,7 @@ resources/icon/.font-cache/
 .claude/settings.local.json
 CLAUDE.local.md
 .claude/worktrees/
+
+# The Workers in infra/
+node_modules/
+.cloudflare/

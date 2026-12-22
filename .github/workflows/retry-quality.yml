@@ -1,9 +1,11 @@
-# Re-runs the failed jobs of a nightly quality run, once: a run can't re-run
+# Re-runs the failed jobs of a quality run on main, once: a run can't re-run
 # itself while it is in progress, so this workflow does it when the run's first
 # attempt ends in a failure. quality.yml reports to the quality-failure issue
 # only from the second attempt, so one flaky test or one lost runner doesn't
-# open it. A run started by hand isn't retried: whoever started it reads its
-# result.
+# open it. That covers the nightly run, which the Worker in
+# infra/nightly-quality starts on main, and one the author starts there. A run
+# on another branch isn't retried: whoever started it reads its result. A
+# release's run belongs to release.yml and never comes here.
 #
 # A workflow_run workflow always runs from main's copy of this file, with
 # main's code, whatever the run that set it off.
@@ -18,10 +20,11 @@ permissions: {}
 
 jobs:
   retry:
-    name: Re-run the nightly run's failed jobs
+    name: Re-run the failed jobs
     # The second attempt's end sets this workflow off again, and stops here.
     if: >-
-      ${{ github.event.workflow_run.event == 'schedule' &&
+      ${{ github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.head_branch == 'main' &&
           github.event.workflow_run.run_attempt == 1 &&
           contains(fromJSON('["failure", "timed_out"]'), github.event.workflow_run.conclusion) }}
     runs-on: ubuntu-latest

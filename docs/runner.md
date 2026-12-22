@@ -100,9 +100,9 @@ Deleting the account also deletes the engine workspace, so the next engine build
 
 ## Third-party hosted runners
 
-No hosted macOS job runs on a third-party provider's Macs now: [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) puts them all on GitHub's `xcode-27` runner. If one moves to such a provider, set it up as below. The provider's runners are deleted when their job ends, but they are paid for by the minute and shared by whatever can reach them, so a fork's pull request never runs on them. A job on one has a `runs-on` that picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one; keep that check in any job you move to a third-party runner.
+Some hosted macOS jobs run on a third-party provider's Macs: [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) says which, and why. The provider's runners are deleted when their job ends, but they are paid for by the minute and shared by whatever can reach them, so a fork's pull request never runs on them. A job there either runs only for a merge group, which only someone with write access can create, or has a `runs-on` that picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one. Keep one of the two in any job you move to a third-party runner.
 
-The check alone isn't enough: a fork's pull request runs its own copy of the workflows, so it can remove it. Two settings close that gap. The runner group the provider's runners join can only be used by `clair`, and every workflow run from an outside contributor waits for approval, which you give only after checking that the pull request changes nothing in `.github/`.
+The workflow alone isn't enough: a fork's pull request runs its own copy of the workflows, so it can change which runner a job asks for. Two settings close that gap. The runner group the provider's runners join can only be used by `clair`, and every workflow run from an outside contributor waits for approval, which you give only after checking that the pull request changes nothing in `.github/`.
 
 ### Setting up a provider
 

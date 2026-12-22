@@ -197,7 +197,7 @@ jobs:
     if: >-
       ${{ github.event_name == 'merge_group' &&
           (needs.changes.outputs.mac_scripts == 'true' || needs.changes.outputs.runtime_build == 'true') }}
-    runs-on: xcode-27
+    runs-on: getmac-golden-gate-rc
     timeout-minutes: 15
     env:
       SCRIPTS_CHANGED: ${{ needs.changes.outputs.mac_scripts }}
@@ -306,7 +306,7 @@ jobs:
     name: ClairUI tests
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native == 'true' }}
-    runs-on: xcode-27
+    runs-on: getmac-golden-gate-rc
     # The build and tests take 13 to 16 minutes on a hosted Mac.
     timeout-minutes: 25
     steps:
@@ -318,8 +318,8 @@ jobs:
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
 
-      # Prevents the hosted Mac's display from sleeping: with it asleep, AppKit
-      # finishes no animation, such as a popover's close (ADR 003). The
+      # Wakes the hosted Mac's display and keeps it awake: with it asleep,
+      # AppKit finishes no animation, such as a popover's close (ADR 003). The
       # runner stops caffeinate when the job ends.
       - name: Keep the display awake
         run: caffeinate -d -u -t 1800 >/dev/null 2>&1 &

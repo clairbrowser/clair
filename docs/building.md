@@ -117,7 +117,7 @@ The DMG is built with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which 
 
 ### When they run
 
-- **Every night**, at 07:00 UTC (2am in New York in winter, 3am in summer), on `main`'s latest commit, whatever merged that day. GitHub's schedule is in UTC and a run can start late.
+- **Every night**, on `main`'s latest commit, whatever merged that day, at a time when GitHub's hosted Macs are more likely to be free ([Testing](testing.md#why-it-is-arranged-this-way) has the time). GitHub's schedule doesn't start it: a Cloudflare Worker does, as a run started by hand with `report_issue` set ([`infra/nightly-quality`](../infra/nightly-quality/README.md)).
 - **By hand**, on any branch, when the author starts them: `gh workflow run quality.yml`, with `--ref <branch>` for a branch other than `main`. A newer run started by hand on a branch cancels the older one. Add `-f report_issue=true` to have it report to the `quality-failure` issue as the nightly run does. An agent never starts them ("Testing policy" in `CLAUDE.md`).
 - **In a release**, when no run has passed on exactly the commit being released (`.github/scripts/quality/find-quality-pass.sh`). A release of the commit the night tested runs none.
 
@@ -127,7 +127,7 @@ The nightly run and a run started by hand always run the whole suite. If there's
 
 A failed nightly run covers every commit merged since the last run that passed, up to a day of them, and `main` stays red until a fix merges and a run passes. A release started meanwhile runs the suite on its own commit and stops when it fails.
 
-- **One retry.** When the nightly run's first attempt fails, `.github/workflows/retry-quality.yml` re-runs its failed jobs once. A run can't re-run itself, so that workflow starts when the run ends. A run started by hand isn't retried.
+- **One retry.** When the first attempt of a run on `main` fails, the nightly run or one the author started, `.github/workflows/retry-quality.yml` re-runs its failed jobs once. A run can't re-run itself, so that workflow starts when the run ends. A run on another branch isn't retried.
 - **The issue.** If the second attempt fails too, the run opens the `quality-failure` issue, or comments on the open one, with the commit, the failing tests, the run, and a link to the commits since the last run that passed on `main` (`.github/scripts/quality/report-quality.sh`). A later pass closes the issue.
 - **Fixing it.** Read the failing tests in the issue and find the pull request among the linked commits. The author can check the fix on its branch before merging (`gh workflow run quality.yml --ref <branch>`) and, after it merges, close the issue without waiting for the night (`gh workflow run quality.yml -f report_issue=true`); otherwise the next night's pass closes it.
 - **A test that passed on the retry** hid a bug all the same: fix it or delete it ([Testing](testing.md#a-retried-pass-is-a-failure)).

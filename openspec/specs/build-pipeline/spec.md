@@ -186,7 +186,7 @@ A pull request that changes the engine key and a path the patch check applies SH
 - **THEN** the patch check is skipped, and the engine check fails until its engine is published
 
 ### Requirement: Releases need passing quality checks
-A release SHALL ship only a commit the quality checks passed on. A successful run of the quality checks' own workflow on exactly that commit SHALL count, and no other run. The release SHALL run the quality checks itself when there is none, and SHALL stop before packaging if they fail or don't finish. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
+A release SHALL ship only a commit the quality checks passed on, unless the author starts it with them skipped. A successful run of the quality checks' own workflow on exactly that commit SHALL count, and no other run. The release SHALL run them itself when there is none, and SHALL stop before packaging if they fail or don't finish. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
 
 #### Scenario: Quality checks failed
 - **WHEN** a release is started on a commit no quality run passed on, and the suite fails there
@@ -203,6 +203,10 @@ A release SHALL ship only a commit the quality checks passed on. A successful ru
 #### Scenario: Release after the day's merges
 - **WHEN** a release is started on a commit merged after the nightly run, whatever it changed
 - **THEN** the release runs the whole suite on that commit before packaging, and continues only if it passes
+
+#### Scenario: Quality checks skipped by the author
+- **WHEN** the author starts a release with the quality checks skipped
+- **THEN** the release looks for no quality run and runs no suite, says so in a warning on the run, and packages the commit
 
 #### Scenario: Only the merge gate passed
 - **WHEN** a release is started on a commit whose merge group passed the merge gate, and no quality run passed on it
@@ -373,7 +377,7 @@ The quality checks SHALL run on hosted runners every night, on the latest commit
 - **THEN** the runtime suite also covers the native window's fundamentals: the window's structure, launch and session restore, the page shown in the card, tab selection, creation (at the top), closing and reordering in the sidebar, navigation controls, opening and switching tabs through the command bar, hiding and revealing the sidebar, a permission prompt with the sidebar shown and hidden, an extension action's popup, the downloads indicator, page full screen, and docked DevTools
 
 ### Requirement: A failed nightly run retries once, then reports
-A nightly quality run whose first attempt fails SHALL have its failed jobs run once more, without anyone starting them. Its result SHALL be reported in the `quality-failure` issue only once no retry remains: a failure opens the issue, or adds to the open one, and a pass closes it. A run started by hand SHALL NOT be retried, and SHALL report to the issue only when asked to.
+A quality run on `main` whose first attempt fails, the nightly run or one started by hand, SHALL have its failed jobs run once more, without anyone starting them. The nightly run's result SHALL be reported in the `quality-failure` issue only once no retry remains: a failure opens the issue, or adds to the open one, and a pass closes it. A run on another branch SHALL NOT be retried. A run started by hand SHALL report to the issue only when asked to.
 
 #### Scenario: Regression on main
 - **WHEN** a commit that reached `main` breaks a runtime test, and the nightly run fails in its first attempt and again when its failed jobs are re-run

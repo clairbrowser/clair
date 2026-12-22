@@ -9,16 +9,16 @@
 # workflow passed on exactly that commit, and calls this workflow itself when
 # none has. The author can also start them by hand on any branch.
 #
-# The nightly run reports to the quality-failure issue: a pass closes it, and a
-# failure opens it or comments on it, but only on the run's second attempt.
-# retry-quality.yml re-runs the failed jobs of a first attempt, once.
+# The nightly run is started from outside GitHub, by the Worker in
+# infra/nightly-quality, with report_issue set: GitHub's own schedule started
+# this repository's runs hours late. It reports to the quality-failure issue: a
+# pass closes it, and a failure opens it or comments on it, but only on the
+# run's second attempt. retry-quality.yml re-runs the failed jobs of a first
+# attempt on main, once.
 name: Quality
 
 on:
-  # GitHub's cron is in UTC, and a scheduled run may start late, or not at all
-  # when GitHub is busy: 07:00 UTC is 2am in New York in winter, 3am in summer.
-  schedule:
-    - cron: "0 7 * * *"
+  # No schedule here: the Worker in infra/nightly-quality starts the nightly run.
   workflow_dispatch:
     inputs:
       report_issue:
@@ -147,7 +147,7 @@ jobs:
     # Only this job can write issues.
     name: Report to the quality-failure issue
     needs: quality
-    if: ${{ always() && (github.event_name == 'schedule' || inputs.report_issue) }}
+    if: ${{ always() && inputs.report_issue }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # actions: read lists the last passed run, for the commits a failure covers.
@@ -175,12 +175,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RESULT: ${{ needs.quality.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
           ATTEMPT: ${{ github.run_attempt }}
         run: |
-          # A nightly run's first failure isn't reported: retry-quality.yml
-          # re-runs the failed jobs, and this job with them, as attempt 2.
-          if [[ "$EVENT" == schedule && "$RESULT" == failure && "$ATTEMPT" == 1 ]]; then
+          # A first failure on main isn't reported: retry-quality.yml re-runs
+          # the failed jobs, and this job with them, as attempt 2.
+          if [[ "$GITHUB_REF" == refs/heads/main && "$RESULT" == failure && "$ATTEMPT" == 1 ]]; then
             echo "::notice::The first attempt failed. Its failed jobs run once more before the quality-failure issue hears of it."
             exit 0
           fi
