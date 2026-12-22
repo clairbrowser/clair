@@ -33,11 +33,6 @@
 # (.github/scripts/merge-gate/merge-gate.sh, which holds the same table), so
 # it is the one check main's ruleset needs to require.
 #
-# A draft pull request runs the same jobs as any other, and marking one ready
-# for review starts no run: its last push was already checked. So the engine
-# update pull request, which the bot marks ready once its patch check passes
-# (engine-update-status.yml), isn't checked twice on one commit.
-#
 # A push to main runs no gate. A commit that came through the merge queue
 # already passed it as its merge group. One pushed past main's ruleset never
 # did: the release commit, pushed with the release deploy key (marked
