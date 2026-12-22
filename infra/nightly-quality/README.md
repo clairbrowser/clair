@@ -32,8 +32,8 @@ Once for the Worker, the GitHub App it acts as. An App belongs to the organizati
 4. Deploy the Worker (below), then store the two secrets. The key is converted on the way in, because GitHub hands it out as PKCS#1 and the Worker reads PKCS#8:
 
    ```sh
-   cf workers secrets update NIGHTLY_QUALITY_APP_CLIENT_ID --worker clair-nightly-quality --text "<client ID>"
-   cf workers secrets update NIGHTLY_QUALITY_APP_PRIVATE_KEY --worker clair-nightly-quality \
+   cf workers secrets update NIGHTLY_QUALITY_APP_CLIENT_ID --worker clair-nightly-quality --type secret_text --text "<client ID>"
+   cf workers secrets update NIGHTLY_QUALITY_APP_PRIVATE_KEY --worker clair-nightly-quality --type secret_text \
      --text "$(openssl pkcs8 -topk8 -nocrypt -in ~/Downloads/<name>.private-key.pem)"
    ```
 
