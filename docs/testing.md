@@ -13,7 +13,7 @@ A change is checked in four places, each with one job:
 | Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
 | Night | Once a night, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
 
-A release ships only a commit the night's run passed on, and runs the suite itself when that commit has no passed run.
+A release ships only a commit the night's run passed on, and runs the suite itself when that commit has no passed run. The author can start a release with the checks skipped (`skip-quality`).
 
 ## Why it is arranged this way
 

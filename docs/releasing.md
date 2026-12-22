@@ -7,7 +7,7 @@ A release runs from `main` through `.github/workflows/release.yml`, mostly on th
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
 - **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
 - **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
-- **Quality checks:** the release ships only a commit that a run of `quality.yml` passed on, that exact commit. Merging doesn't run them. They run every night on `main` (see [Quality checks](building.md#quality-checks)), at a time when GitHub's hosted Macs are more likely to be free, so the morning after, `main` is covered unless something merged after the night's run. Check with `gh run list --workflow quality.yml --branch main --limit 3`: the newest run should be a success on `main`'s commit. If it isn't, the release's `quality` job runs the suite itself before anything is packaged, about half an hour when hosted Macs are free, and fails if none is. If the `quality-failure` issue is open, fix it first: the release would run the suite and stop at the same failure.
+- **Quality checks:** the release ships only a commit that a run of `quality.yml` passed on, that exact commit. Merging doesn't run them. They run every night on `main` (see [Quality checks](building.md#quality-checks)), at a time when GitHub's hosted Macs are more likely to be free, so the morning after, `main` is covered unless something merged after the night's run. Check with `gh run list --workflow quality.yml --branch main --limit 3`: the newest run should be a success on `main`'s commit. If it isn't, the release's `quality` job runs the suite itself before anything is packaged, about half an hour when hosted Macs are free, and fails if none is. If the `quality-failure` issue is open, fix it first: the release would run the suite and stop at the same failure. To release without them, as when no hosted Mac can be had, add `-f skip-quality=true`: the release then looks for no run and runs no suite, and its run carries a warning saying so. Go through the [manual release checklist](#manual-release-checklist) on a dry run first.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
 
 ## Start a release
@@ -24,7 +24,7 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 |---|---|---|
 | `validate` | Mac | Refuses a run with no fragments, an existing tag or notes, a build number Sparkle wouldn't offer, or notes that won't render |
 | `engine` | Mac, then hosted | Builds the engine only if `chromium-engine-<key>` isn't published in `clairbrowser/engine`, which can take about 4 hours. A hosted Mac smoke-tests it, and a hosted job in the `engine-publish` environment publishes it there |
-| `quality` | Hosted | Runs the quality checks, only if no run passed on the commit |
+| `quality` | Hosted | Runs the quality checks, only if no run passed on the commit and they aren't skipped |
 | `package` | Mac, `release` environment | Checks the credentials, then signs, notarizes and staples the app and the DMG, verifies them, makes the deltas and signs every asset |
 | `publish` | Mac, `release` environment | Makes the release commit, tags it, creates the GitHub Release, and pushes to `main` |
 
